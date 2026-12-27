@@ -13,7 +13,6 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { claimMarks } from '$lib/features/build/claim-marks';
 import { dayText } from '$lib/features/build/first-port';
-import { planAccount } from './account/plan-account.svelte';
 import {
   SHIP_SYSTEM,
   TWO_SITE_SYSTEM,
@@ -29,6 +28,7 @@ import PlanChooser from './PlanChooserTestHost.svelte';
 import axe from 'axe-core';
 import type { PlanBodiesV1, PlanEvaluationV1 } from '$lib/api';
 import { toPlanRequest } from './model';
+import { leaveOut } from './new-site';
 import { STAT_ROWS, signedStat } from './stats-presentation';
 import real from './__fixtures__/plan-propose-real.json';
 import stats from './__fixtures__/plan-stats-real.json';
@@ -219,16 +219,26 @@ describe('choosing the system to plan', () => {
       TWO_SITE_SYSTEM,
       SHIP_SYSTEM,
     ]);
-    for (const card of cards)
+    // The card and its key open the plan. Each site leads to its goods in Haul,
+    // and so does the key beside it.
+    for (const card of cards) {
+      const id = card.dataset.systemCard;
+      const here = sites
+        .filter((site) => site.system_id64 === id)
+        .sort((a, b) => b.progress - a.progress);
       expect(
         within(card)
           .getAllByRole('link')
           .map((link) => link.getAttribute('href')),
-      ).toEqual(
-        Array(2).fill(
-          `/build/plan?system=${card.dataset.systemCard}`,
-        ) as string[],
-      );
+      ).toEqual([
+        `/build/plan?system=${id}`,
+        ...here.map(
+          (site) => `/build/haul?system=${id}&build=${site.market_id}`,
+        ),
+        `/build/haul?system=${id}`,
+        `/build/plan?system=${id}`,
+      ]);
+    }
     expect(cards[0]).toHaveTextContent('2 being built');
     expect(screen.getByRole('link', { name: 'Factions' })).toHaveAttribute(
       'href',
@@ -237,17 +247,9 @@ describe('choosing the system to plan', () => {
     // BGS-Tally's colonisation ship is in this system.
     expect(cards[1]).toHaveTextContent('Bleae Thua ED-D c12-5');
     expect(cards[1]).toHaveTextContent('1 being built');
-    // No plan: said once, above the cards and not on each, with no made-up
-    // figures and nothing asked.
-    const said = screen.getAllByText(/Import from Raven/);
-    expect(said).toHaveLength(1);
-    expect(said[0]).toHaveTextContent('None of these systems has a plan');
-    expect(
-      said[0].compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    // No plan: no made-up figures and nothing asked.
     for (const card of cards) {
-      expect(card).not.toHaveTextContent(/no plan|Raven/i);
-      expect(within(card).getByRole('link', { name: /^Open / })).toBeVisible();
+      expect(within(card).getByRole('link', { name: /^Plan / })).toBeVisible();
       // How far along each site is: the game's own share, at the last docking.
       const here = sites.filter(
         (site) => site.system_id64 === card.dataset.systemCard,
@@ -701,21 +703,103 @@ describe('choosing the system to plan', () => {
     expect(ids()).toEqual([TWO_SITE_SYSTEM, SHIP_SYSTEM]);
   });
 
-  it('says where a system has no plan yet: in this browser, or on the account', async () => {
-    render(PlanChooser);
-    expect(await screen.findByText(/Import from Raven/)).toHaveTextContent(
-      'None of these systems has a plan in this browser yet.',
+  it('has one line for a system where nothing goes on, under the cards, and a card for it once it has a star', async () => {
+    const [done, ...rest] = realSites().filter(
+      (site) => site.system_id64 === TWO_SITE_SYSTEM,
     );
-    cleanup();
-    planAccount.shown = 'a member';
-    try {
+    const ship = realSites().filter((site) => site.system_id64 === SHIP_SYSTEM);
+    // The member has been there since: it is no news.
+    const over = { state: 'complete' as const, progress: 1 };
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: [done, ...rest].map((site) => ({ ...site, ...over })).concat(ship),
+    });
+    vi.mocked(api.getMyPopulation).mockResolvedValue({
+      systems: [
+        {
+          system_id64: TWO_SITE_SYSTEM,
+          population: 12_400,
+          population_then: null,
+          since: null,
+        },
+      ],
+    });
+    const { container } = render(PlanChooser);
+    const lines = await screen.findByRole('list', {
+      name: 'Systems with nothing going on',
+    });
+    expect(within(lines).getAllByRole('listitem')).toHaveLength(1);
+    expect(lines).toHaveTextContent('2 finished');
+    await vi.waitFor(() => expect(lines).toHaveTextContent('12,400 people'));
+    const cards = () =>
+      screen.getAllByRole('article').map((card) => card.dataset.systemCard);
+    expect(cards()).toEqual([SHIP_SYSTEM]);
+    // Its name opens its plan, as a card does.
+    expect(within(lines).getByRole('link')).toHaveAttribute(
+      'href',
+      `/build/plan?system=${TWO_SITE_SYSTEM}`,
+    );
+    // It is counted with the others.
+    expect(screen.getByTestId('plan-choose-totals')).toHaveTextContent(
+      /2\s+systems/,
+    );
+    const result = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(result.violations).toEqual([]);
+
+    await fireEvent.click(
+      within(lines).getByRole('button', { name: /^Favourite: / }),
+    );
+    expect(cards()).toEqual([TWO_SITE_SYSTEM, SHIP_SYSTEM]);
+    expect(screen.queryByTestId('plan-choose-lines')).toBeNull();
+    // The hand stays on its star.
+    await vi.waitFor(() =>
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: /^Favourite: /,
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
+  describe('sites of the member’s that the plan does not have', () => {
+    const outside = (market_id: number) => ({
+      ...sites[0],
+      market_id,
+      system_id64: REAL_SYSTEM,
+      system_name: real.system_name,
+      site_name: `Test Site ${market_id}`,
+      state: 'complete' as const,
+    });
+
+    it('need attention, and are the first of what does', async () => {
+      keep(realRecord());
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites: [outside(1), outside(2)],
+      });
       render(PlanChooser);
-      expect(await screen.findByText(/Import from Raven/)).toHaveTextContent(
-        'None of these systems has a plan on your account yet.',
+      const card = await cardOf(REAL_SYSTEM);
+      await vi.waitFor(() => expect(card).toHaveTextContent('T2 +1'));
+      const attention = card.querySelector<HTMLElement>(
+        '[data-card-attention]',
+      )!;
+      expect(within(attention).getAllByRole('listitem')[0]).toHaveTextContent(
+        /^2 of your sites here are not in the plan$/u,
       );
-    } finally {
-      planAccount.shown = null;
-    }
+      expect(attention).not.toHaveTextContent('Nothing needs attention');
+      const count = Number(/(\d+) need/u.exec(attention.textContent)![1]);
+      cleanup();
+
+      // Those the member has said are not to be in it are asked about no more.
+      leaveOut(localStorage, 1);
+      leaveOut(localStorage, 2);
+      render(PlanChooser);
+      const again = await cardOf(REAL_SYSTEM);
+      await vi.waitFor(() => expect(again).toHaveTextContent('T2 +1'));
+      expect(again).not.toHaveTextContent('not in the plan');
+      const left = /(\d+) needs? attention/u.exec(again.textContent);
+      expect(left ? Number(left[1]) : 0).toBe(count - 2);
+    });
   });
 
   it('has no axe violations, with and without a plan', async () => {
@@ -744,7 +828,7 @@ describe('choosing the system to plan', () => {
       'That is not a system number.',
     );
     await fireEvent.input(
-      screen.getByRole('combobox', { name: 'System name' }),
+      screen.getByRole('combobox', { name: 'Plan any system' }),
       { target: { value: 'Sol' } },
     );
     await fireEvent.click(await screen.findByRole('option', { name: /Sol/ }));

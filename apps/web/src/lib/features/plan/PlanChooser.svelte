@@ -14,7 +14,6 @@
   import { queryKeys } from '$lib/api/query';
   import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
-  import { findHome } from '$lib/features/explore/find-link';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import {
@@ -44,16 +43,17 @@
   import { HAUL_SITES_KEY, followsTheGame } from './haul-sites';
   import {
     favouritesFirst,
+    goesOn,
     systemOverviews,
     toggleFavourite,
     totalCounts,
   } from './overview';
-  import { noPlanText } from './no-plan';
   import PlanAccountNotice from './account/PlanAccountNotice.svelte';
   import PlanKept from './account/PlanKept.svelte';
   import { planAccount } from './account/plan-account.svelte';
   import PlanIcon from './PlanIcon.svelte';
   import SystemCard from './SystemCard.svelte';
+  import SystemLineCard from './SystemLineCard.svelte';
 
   let { problem = null }: { problem?: string | null } = $props();
 
@@ -136,15 +136,17 @@
     who ? listed.filter(({ id64 }) => !whose.has(id64)).length : 0,
   );
   const totals = $derived(totalCounts(shown));
-  const noPlan = $derived(
-    noPlanText(
-      shown.filter(({ plan }) => !plan).length,
-      shown.length,
-      planAccount.onAccount,
-    ),
+  // A card for each where something goes on, and for each favourite; the others
+  // are a line each under them.
+  const starred = $derived(new Set<string>(favourites.systems));
+  const cards = $derived(
+    shown.filter((system) => goesOn(system) || starred.has(system.id64)),
   );
+  const lines = $derived(shown.filter((system) => !cards.includes(system)));
+  const whoseOf = (id64: string): string | null =>
+    whoseText(whose.get(id64) ?? { fids: [], claimed: false }, commanders);
 
-  let grid = $state<HTMLUListElement>();
+  let grid = $state<HTMLElement>();
   let onlySwitch = $state<HTMLButtonElement>();
   /** Stars a system or takes the star off. The card may move, or go when only
    * favourites are shown: focus stays on its star, or goes to the switch. */
@@ -186,27 +188,21 @@
     </div>
   {/if}
 {/snippet}
-{#snippet switches()}<BuildSwitch on="plan" />{/snippet}
+{#snippet switches()}
+  <div class="plan-choose-search">
+    <ReferenceSystemCombobox
+      bind:selected={picked}
+      inputId="plan-choose-system"
+      label="Plan any system"
+    />
+  </div>
+  <BuildSwitch on="plan" />
+{/snippet}
 
 <main class="product-page plan-chooser">
-  <PageHeader title="Plan" {facts} {switches} />
+  <PageHeader title="Build" {facts} {switches} />
   <PlanAccountNotice />
   {#if problem}<p role="alert">{problem}</p>{/if}
-
-  <section class="kit-panel plan-choose-any" aria-labelledby="plan-choose-any">
-    <h2 id="plan-choose-any">Plan any system</h2>
-    <div class="plan-choose-search">
-      <ReferenceSystemCombobox
-        bind:selected={picked}
-        inputId="plan-choose-system"
-        label="System name"
-      />
-    </div>
-    <nav aria-label="Other ways to choose a system">
-      <a class="secondary-button" href={resolve(findHome())}>Find</a>
-      <a class="secondary-button" href={resolve('/system')}>System</a>
-    </nav>
-  </section>
 
   <section aria-labelledby="plan-choose-yours">
     <div class="plan-choose-bar">
@@ -253,7 +249,7 @@
           Your construction sites could not be read just now.
           {systems.length
             ? 'Only the systems you have a plan for are shown.'
-            : 'You can still open a system by name above.'}
+            : 'You can still open a system by its name above.'}
         </p>
         <button
           type="button"
@@ -270,33 +266,47 @@
 
     {#if systems.length > 0}
       {#if shown.length > 0}
-        {#if noPlan}
-          <p class="state-copy plan-choose-no-plan" data-testid="plan-no-plan">
-            {noPlan}
-          </p>
-        {/if}
-        <ul
-          class="plan-choose-grid"
-          aria-label="Your systems"
-          data-testid="plan-choose-systems"
-          bind:this={grid}
-        >
-          {#each shown as system (system.id64)}
-            <li class:with-plan={system.plan !== null}>
-              <SystemCard
-                {system}
-                favourite={favourites.systems.some((id) => id === system.id64)}
-                onfavourite={() => void star(system.id64)}
-                whose={whoseText(
-                  whose.get(system.id64) ?? { fids: [], claimed: false },
-                  commanders,
-                )}
-                people={people.get(system.id64)}
-                ready={settled}
-              />
-            </li>
-          {/each}
-        </ul>
+        <div bind:this={grid}>
+          {#if cards.length > 0}
+            <ul
+              class="plan-choose-grid"
+              aria-label="Your systems"
+              data-testid="plan-choose-systems"
+            >
+              {#each cards as system (system.id64)}
+                <li class:with-plan={system.plan !== null}>
+                  <SystemCard
+                    {system}
+                    favourite={starred.has(system.id64)}
+                    onfavourite={() => void star(system.id64)}
+                    whose={whoseOf(system.id64)}
+                    people={people.get(system.id64)}
+                    ready={settled}
+                  />
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if lines.length > 0}
+            <h3 class="plan-choose-lines">Nothing going on ({lines.length})</h3>
+            <ul
+              class="kit-panel"
+              aria-label="Systems with nothing going on"
+              data-testid="plan-choose-lines"
+            >
+              {#each lines as system (system.id64)}
+                <li>
+                  <SystemLineCard
+                    {system}
+                    onfavourite={() => void star(system.id64)}
+                    whose={whoseOf(system.id64)}
+                    people={people.get(system.id64)}
+                  />
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
       {:else if who && listed.length > 0}
         <p class="state-copy" data-testid="plan-choose-none-picked">
           None of these systems is {who.commander_name}'s.
@@ -367,21 +377,13 @@
     gap: 0.25rem 1.25rem;
     font-variant-numeric: tabular-nums;
   }
-  /* One line: any system by its name, or the two pages that find one. */
-  .plan-choose-any {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem 1.25rem;
-    margin-bottom: 1.25rem;
-    padding: 0.7rem 1rem;
-  }
-  .plan-choose-any nav {
-    gap: 0.5rem;
-  }
   .plan-choose-search {
     flex: 1 1 16rem;
-    max-width: 34rem;
+    width: min(20rem, 100%);
+  }
+  .plan-choose-lines {
+    margin: 1.5rem 0.35rem 0.6rem;
+    font-size: 1.1rem;
   }
   .plan-choose-failed {
     display: flex;
@@ -411,10 +413,6 @@
     color: var(--text-muted);
     font-size: 0.9rem;
   }
-  /* Beside the heading; "Favourites only" keeps the far end. */
-  .plan-choose-bar > :global(.commander-switch) {
-    margin-right: auto;
-  }
   .plan-choose-only {
     display: flex;
     margin-left: auto;
@@ -432,9 +430,5 @@
   }
   .plan-choose-grid .with-plan {
     grid-row: span 2;
-  }
-  .plan-choose-no-plan {
-    margin: 0 0.35rem 0.9rem;
-    font-size: 0.85rem;
   }
 </style>

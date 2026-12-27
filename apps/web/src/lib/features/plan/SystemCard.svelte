@@ -22,10 +22,12 @@
   import { planStatsWeighting } from '$lib/persistence/stores';
   import { attentionCount, attentionItems, attentionLine } from './attention';
   import { signedPoints } from './header';
+  import { sitesLeftOut } from './new-site';
   import { planKey } from './history';
   import { toPlanRequest } from './model';
   import {
     finishedShare,
+    goesOn,
     systemLabel,
     type BuildingSite,
     type SystemOverview,
@@ -84,6 +86,10 @@
   });
 
   const label = $derived(systemLabel(system));
+  const haulOf = (market: number) =>
+    resolve(
+      `/build/haul?system=${system.id64}&build=${market}` as '/build/haul',
+    );
   const plan = $derived(system.plan);
   const figures = createQuery(() => ({
     queryKey: [
@@ -138,7 +144,26 @@
         })
       : [],
   );
-  const needing = $derived(attentionCount(attention));
+  // Sites the plan does not know of are the first of them, but for those the
+  // member has said are not to be in it.
+  const leftOut = sitesLeftOut(
+    typeof localStorage === 'undefined' ? null : localStorage,
+  );
+  const outside = $derived(
+    system.notInPlan.filter((market) => !leftOut.includes(market)).length,
+  );
+  const needing = $derived(attentionCount(attention) + outside);
+  /** What is said of it, in lines. */
+  const lines = $derived([
+    ...(outside > 0
+      ? [
+          outside === 1
+            ? '1 of your sites here is not in the plan'
+            : `${outside} of your sites here are not in the plan`,
+        ]
+      : []),
+    ...attention.map(attentionLine),
+  ]);
   const finished = $derived(plan ? finishedShare(system.counts) : null);
   const percent = (progress: number): number =>
     Math.floor(Math.min(1, Math.max(0, progress)) * 100 + 1e-9);
@@ -200,17 +225,22 @@
       {#each sites.slice(0, NAMED) as site (site.market_id)}
         {@const share = percent(site.progress)}
         <li>
-          {#if gauges}<Gauge
-              value={share}
-              max={100}
-              text={`${share}%`}
-              label={site.name}
-            />{:else}<StatBar
-              label={site.name}
-              value={share}
-              max={100}
-              text={`${share}%`}
-            />{/if}
+          <a
+            href={haulOf(site.market_id)}
+            aria-label={`${site.name}, ${share}%: its goods in Haul`}
+            title="Its goods in Haul"
+            >{#if gauges}<Gauge
+                value={share}
+                max={100}
+                text={`${share}%`}
+                label={site.name}
+              />{:else}<StatBar
+                label={site.name}
+                value={share}
+                max={100}
+                text={`${share}%`}
+              />{/if}</a
+          >
         </li>
       {/each}
       {#if sites.length > NAMED}<li class="card-muted">
@@ -218,6 +248,16 @@
         </li>{/if}
     </ul>
   {/if}
+{/snippet}
+
+<!-- To the goods, where there are any to bring: of a build under way, of the
+     first port, or of what is planned next. -->
+{#snippet haulKey()}
+  {#if goesOn(system)}<a
+      class="secondary-button card-open"
+      href={resolve(`/build/haul?system=${system.id64}`)}
+      aria-label={`Haul for ${label}`}>Haul</a
+    >{/if}
 {/snippet}
 
 {#snippet counts()}
@@ -313,11 +353,11 @@
               >{needing} {needing === 1 ? 'needs' : 'need'} attention</Badge
             >
             <ul>
-              {#each attention.slice(0, NAMED) as item (item.key)}
-                <li>{attentionLine(item)}</li>
+              {#each lines.slice(0, NAMED) as line (line)}
+                <li>{line}</li>
               {/each}
-              {#if attention.length > NAMED}<li>
-                  and {attention.length - NAMED} more in the plan
+              {#if lines.length > NAMED}<li>
+                  and {lines.length - NAMED} more in the plan
                 </li>{/if}
             </ul>
           {:else}
@@ -355,14 +395,12 @@
             onclick={() => void figures.refetch()}>Try again</button
           >{/if}
       {/if}
-      {#if system.notInPlan}<p class="card-muted" data-card-not-in-plan>
-          {system.notInPlan === 1
-            ? '1 of your sites here is not in the plan, so the points and stats leave it out.'
-            : `${system.notInPlan} of your sites here are not in the plan, so the points and stats leave them out.`}
-        </p>{/if}
       {@render beingBuilt(system.building, false)}
     </div>
-    {@render changes()}
+    <div class="card-foot">
+      {@render changes()}
+      <div class="card-keys">{@render haulKey()}</div>
+    </div>
   {:else}
     <!-- What the page says above the cards of a system with no plan is not
          said again on each: this one is as small as what is known of it. -->
@@ -383,11 +421,14 @@
     </div>
     <div class="card-foot">
       {@render changes()}
-      <a
-        class="secondary-button card-open"
-        href={resolve(`/build/plan?system=${system.id64}`)}
-        aria-label={`Open ${label}`}>Open</a
-      >
+      <div class="card-keys">
+        {@render haulKey()}
+        <a
+          class="secondary-button card-open"
+          href={resolve(`/build/plan?system=${system.id64}`)}
+          aria-label={`Plan ${label}`}>Plan</a
+        >
+      </div>
     </div>
   {/if}
 </article>
@@ -447,9 +488,19 @@
   .card-name > :global(.copy-text),
   .card-star,
   .card-again,
+  .card-building a,
   .card-open {
     position: relative;
     z-index: 1;
+  }
+  .card-building a {
+    display: block;
+    border-radius: var(--radius-sm);
+    color: inherit;
+    text-decoration: none;
+  }
+  .card-building a:hover {
+    background: var(--neon-soft);
   }
   .card-name > :global(.copy-text) {
     margin: -0.3rem 0 -0.3rem -1.5rem;
@@ -598,6 +649,7 @@
   }
   .card-foot {
     display: flex;
+    margin-top: auto;
     align-items: end;
     justify-content: space-between;
     gap: 0.5rem 1rem;
@@ -630,7 +682,9 @@
     margin-top: 0.4rem;
     line-height: 1.4;
   }
-  .card-open {
+  .card-keys {
+    display: flex;
+    gap: 0.5rem;
     margin-left: auto;
   }
   .card-open,
@@ -644,7 +698,6 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.1rem 1rem;
-    margin-top: auto;
     font-size: 0.75rem;
   }
   /* The five stats on small instruments, all on one scale. */

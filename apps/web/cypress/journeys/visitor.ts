@@ -214,7 +214,7 @@ describe('What a visitor does', () => {
 
     // It goes along to another page, a list of systems and all.
     cy.contains('header nav a', 'Build').click();
-    cy.contains('h1', /^Plan$/);
+    cy.contains('h1', /^Build$/);
     lookIs('hud');
     cy.checkA11y();
     cy.contains('[aria-label=Look] button', 'Steel').click();
@@ -235,7 +235,7 @@ describe('What a visitor does', () => {
         }).observe(win.document, { childList: true, subtree: true });
       },
     });
-    cy.contains('h1', /^Plan$/);
+    cy.contains('h1', /^Build$/);
     cy.window().its('firstLook').should('eq', 'hud');
 
     // On a phone the switch is in the header too, on the logo's row.
@@ -297,7 +297,7 @@ describe('What a visitor does', () => {
       expect(boxes[0].left, 'left edge').to.be.at.least(0);
       expect(boxes[4].right, 'right edge').to.be.at.most(390);
     });
-    cy.contains('h1', /^Plan$/).should('be.visible');
+    cy.contains('h1', /^Build$/).should('be.visible');
     cy.get('nav[aria-label="Plan or Haul"] a[aria-current=page]').should(
       'have.text',
       'Plan',

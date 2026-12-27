@@ -55,8 +55,9 @@ export interface SystemOverview {
   building: BuildingSite[];
   /** The ones other players say are finished, the newest first. */
   finished: FinishedSite[];
-  /** Real sites that are no step of the plan: its points leave them out. */
-  notInPlan: number;
+  /** Real sites that are no step of the plan, by market number: its points
+   * leave them out. */
+  notInPlan: number[];
   /** The newest of the sites' readings, the plan's last change and, where
    * there is neither yet, the claim. */
   changedAt: string | null;
@@ -117,7 +118,7 @@ export function systemOverviews(
       const counts = { complete: 0, building: 0, planned: 0, failed: 0 };
       const steps = kept ? kept.sites.map((site) => ({ ...site })) : [];
       const taken = new Set<number>();
-      let notInPlan = 0;
+      const notInPlan: number[] = [];
       for (const site of sites) {
         if (site.state === 'failed') counts.failed += 1;
         const step = planStep(site, steps, joined);
@@ -128,7 +129,7 @@ export function systemOverviews(
           if (follow && next) steps[step].status = next;
         } else if (site.state !== 'failed') {
           counts[site.state] += 1;
-          if (kept) notInPlan += 1;
+          if (kept) notInPlan.push(site.market_id);
         }
       }
       for (const step of steps)
@@ -185,6 +186,17 @@ export function systemOverviews(
           : timeOf(b.changedAt) - timeOf(a.changedAt)) ||
         systemLabel(a).localeCompare(systemLabel(b)),
     );
+}
+
+/** Whether there is something to do there or to hear of: a build under way or
+ * planned, a claim that waits for its first port, one that was finished since
+ * the member was there. The others are a line each on the Build page. */
+export function goesOn(system: SystemOverview): boolean {
+  return (
+    system.counts.building + system.counts.planned > 0 ||
+    system.claim !== null ||
+    system.finished.length > 0
+  );
 }
 
 export function systemLabel(system: SystemOverview): string {
