@@ -40,6 +40,7 @@ from edfinder_api.deps import get_pool, secrets_equal
 from edfinder_api import changes, invites, just_replaced, members
 from edfinder_api.changes import Changes
 from edfinder_api.haul import carrier_runner, frontier_link as carrier_keys
+from edfinder_api.haul.sharing import PLACEHOLDER as NO_NAME_YET
 from edfinder_api.journal.commanders import (
     associate_verified_commander,
     fid_from_customer_id,
@@ -100,7 +101,10 @@ class ExternalIdentityResponse(BaseModel):
 
     external_identity_id: uuid.UUID
     provider: str
+    # When it was signed in with last.
     linked_at: datetime
+    # As which commander that was; empty when Frontier has not said.
+    commander_names: list[str] = []
 
 
 class VerifiedCommanderResponse(BaseModel):
@@ -1196,7 +1200,11 @@ async def list_identities(
     """List the active login identities owned by the current account.
 
     Provider subjects and other Frontier identifiers stay server-side. The
-    browser only needs an opaque row id to render safe unlink controls.
+    browser gets an opaque row id to unlink one by, and the name of the
+    commander it signed in as last, so that a member with two knows which is
+    which. A sign-in writes the same moment on the account and on the commander
+    it proved, which is how one is found by the other; the first commander of an
+    account has the account's own number too.
     """
     user = await get_request_user(request)
     if user is None:
@@ -1205,12 +1213,24 @@ async def list_identities(
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             """
-            SELECT external_identity_id, provider, verified_at AS linked_at
-            FROM v3_identity.external_identity
-            WHERE account_id = $1 AND disabled_at IS NULL
-            ORDER BY verified_at, external_identity_id
+            SELECT login.external_identity_id, login.provider, login.verified_at AS linked_at,
+                   ARRAY(
+                       SELECT commander.commander_name
+                       FROM v3_identity.account_commander_access AS access
+                       JOIN v3_identity.commander AS commander USING (commander_id)
+                       JOIN v3_identity.commander_external_identity AS proof USING (commander_id)
+                       WHERE access.account_id = login.account_id AND access.revoked_at IS NULL
+                         AND proof.provider = login.provider AND proof.issuer = login.issuer
+                         AND (proof.verified_at = login.verified_at OR proof.subject = 'F' || login.subject)
+                         AND NOT starts_with(commander.commander_name, $2)
+                       ORDER BY proof.verified_at DESC, commander.commander_name
+                   ) AS commander_names
+            FROM v3_identity.external_identity AS login
+            WHERE login.account_id = $1 AND login.disabled_at IS NULL
+            ORDER BY login.verified_at, login.external_identity_id
             """,
             user.account_id,
+            NO_NAME_YET,
         )
     return [ExternalIdentityResponse.model_validate(dict(row)) for row in rows]
 
