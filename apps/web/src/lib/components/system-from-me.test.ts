@@ -131,8 +131,11 @@ describe('how far a system is from the member', () => {
     );
     // How old each place is stands behind its name.
     const behind = async (name: string) => {
-      await fireEvent.click(screen.getByRole('button', { name }));
-      return screen.getByRole('tooltip').textContent;
+      const word = screen.getByRole('button', { name });
+      await fireEvent.click(word);
+      const said = screen.getByRole('tooltip').textContent;
+      await fireEvent.click(word);
+      return said;
     };
     expect(await behind('From Test Commander One')).toBe(
       'Achenar, 21 days ago.',
