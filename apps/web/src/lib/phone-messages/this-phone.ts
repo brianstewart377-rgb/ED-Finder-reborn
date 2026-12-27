@@ -104,10 +104,12 @@ export async function switchOnHere(siteKey: string): Promise<Address> {
   });
   const { endpoint, keys } = has.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('no address');
+  // Some browsers fill the end up with "=", and the site takes it without.
+  const bare = (text: string) => text.replace(/=+$/u, '');
   return {
     push_address: endpoint,
-    phone_key: keys.p256dh,
-    phone_secret: keys.auth,
+    phone_key: bare(keys.p256dh),
+    phone_secret: bare(keys.auth),
   };
 }
 
