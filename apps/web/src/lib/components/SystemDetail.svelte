@@ -56,8 +56,9 @@
     placedInWords,
     stationInWords,
   } from '$lib/system-map/words';
+  import { apart } from '$lib/spatial/apart';
   import CopyText from './CopyText.svelte';
-  import { apart, awayText, createMyPlaces } from './system-from-me.svelte';
+  import { awayText, createMyPlaces } from './system-from-me.svelte';
   import { livedIn } from './system-lived';
   import SystemGlance from './SystemGlance.svelte';
   import YourHistory from './YourHistory.svelte';

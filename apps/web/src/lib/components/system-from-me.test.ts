@@ -20,7 +20,8 @@ import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
-import { apart, awayText } from './system-from-me.svelte';
+import { apart } from '$lib/spatial/apart';
+import { awayText } from './system-from-me.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),

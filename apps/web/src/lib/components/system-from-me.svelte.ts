@@ -13,7 +13,6 @@ import { lastHeard } from '$lib/features/last-seen/last-seen';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { apart, type Place } from '$lib/spatial/apart';
 
-export { apart };
 export interface Away {
   /** "you", "Test Commander One", "carrier AAA-000", "Sol". */
   from: string;
