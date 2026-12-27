@@ -740,6 +740,7 @@ describe('the front page of a member', () => {
         commander: whose.commander!,
         journal_fid: whose.journal_fid!,
         plays: { now: plays, since: '2026-12-14T20:00:00Z', pc: null },
+        explored_at: null as string | null,
       };
     };
     const theyAre = (...commanders: ReturnType<typeof seen>[]) =>
