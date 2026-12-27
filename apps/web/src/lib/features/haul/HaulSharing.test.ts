@@ -537,7 +537,7 @@ describe('the stops sent to EDMC for a shared build', () => {
     await waitFor(() => expect(where()).toHaveClass('main'));
     first.unmount();
     await sent(shared.market_id);
-    expect(where()).not.toHaveClass('main');
+    await waitFor(() => expect(where()).not.toHaveClass('main'));
     cleanup();
     const [all] = theRoutes.routes;
     theRoutes.routes = [{ ...all, done: all.stops.length }];
