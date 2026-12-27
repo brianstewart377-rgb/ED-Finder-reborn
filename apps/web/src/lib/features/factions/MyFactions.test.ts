@@ -138,7 +138,7 @@ describe('the member’s systems', () => {
     await open();
     await fireEvent.click(screen.getByRole('button', { name: 'Needs a look' }));
     expect(text(screen.getByRole('tooltip'))).toMatch(
-      /under 5 points or would be gone within 7 days.*from 7% up/u,
+      /^Another faction took over.*under 5 points, or gone within 7 days\.$/u,
     );
   });
 });

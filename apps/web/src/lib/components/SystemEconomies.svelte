@@ -145,9 +145,9 @@
   aria-busy={economies.isPending && active}
 >
   <h2 id={`${headingId}-economies`}>
-    {#if picks.length}<Term
-        label={lived ? 'What each economy could reach' : 'Economies'}
-        help={`Strongest first, each at the body that suits it best${lived ? ', as if nothing stood there yet' : ''}.`}
+    {#if picks.length && lived}<Term
+        label="What each economy could reach"
+        help="As if nothing stood there yet."
       />{:else}Economies{/if}
   </h2>
   {#if economies.isPending}
@@ -189,8 +189,9 @@
             <th scope="col">Economy</th>
             <th scope="col"
               ><Term
+                of="up-to"
                 label="Up to"
-                help={[HELP.up_to, alternatives].filter(Boolean).join(' ')}
+                help={alternatives ?? undefined}
               /></th
             >
             <th scope="col">Best body</th>

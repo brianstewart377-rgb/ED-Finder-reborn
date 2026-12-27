@@ -12,7 +12,7 @@
 
 {#if short !== name}
   <span class="whole">{name}</span>
-  <span aria-hidden="true">{kind} {short}</span>
+  <span class="short" aria-hidden="true">{kind} {short}</span>
 {:else}{name}{/if}
 
 <style>
@@ -22,6 +22,12 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* In a list whose spans are the small print, it is still the name. */
+  .short {
+    color: inherit;
+    font: inherit;
     white-space: nowrap;
   }
 </style>

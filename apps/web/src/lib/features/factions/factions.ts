@@ -357,8 +357,8 @@ export function readAgo(when: string | null | undefined, now: Date): string {
 
 const inPoints = (share: number) => `${Math.round(share * 100)}`;
 export const HELP = {
-  look: `Another faction took over, a conflict is on or coming, or the lead is shrinking and is under ${inPoints(LOOK.smallLead)} points or would be gone within ${LOOK.goneWithinDays} days. A conflict starts when two factions meet at the same share, from ${inPoints(LOOK.conflictShare)}% up.`,
-  lead: 'How many points the faction in control is ahead of the next one. When two factions meet at the same share, a conflict can start.',
+  /** After the glossary's words: the figures it goes by. */
+  look: `Small is under ${inPoints(LOOK.smallLead)} points, or gone within ${LOOK.goneWithinDays} days.`,
   change:
     'How much the lead has changed since a reading about a week older, or the last one before.',
   read: 'When a player was last there and their game sent the figures in. For the systems on your own list the site takes them over at once, for any other once a night.',

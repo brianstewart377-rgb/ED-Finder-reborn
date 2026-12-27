@@ -10,11 +10,7 @@
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
-  import {
-    amount,
-    economyLabel,
-    HELP,
-  } from '$lib/features/explore/economy-words';
+  import { amount, economyLabel } from '$lib/features/explore/economy-words';
   import Term from '$lib/features/explore/Term.svelte';
   import {
     allCounted,
@@ -186,7 +182,7 @@
           >
           at <BodyName name={best.body.name} system={detail.name} />
           {#if best.also_at_that_port.length === 0}<Badge tone="good"
-              >pure</Badge
+              ><Term of="pure" label="pure" /></Badge
             >{/if}
         </p>
       {:else if card}
@@ -259,7 +255,7 @@
                 ? '+'
                 : ''}</strong
             >
-            <Term label="ground slots" help={HELP.room} />
+            <Term of="ground-slots" label="ground slots" />
           </li>
         {/if}
         {#if counted && mine.orbital}
@@ -272,8 +268,9 @@
               >{room.orbital_slots.low} to {room.orbital_slots.high}</strong
             >
             <Term
+              of="orbital-slots"
               label="orbital slots"
-              help="Probably so many: check each body in the game."
+              help="So many are likely round all its bodies together."
             />
           </li>
         {/if}
@@ -297,6 +294,7 @@
         max={Math.max(FULL, upTo)}
         text={amount(upTo)}
         label={`${economyLabel(best.economies[0])}, up to`}
+        means="up-to"
       />
     {/if}
   </div>

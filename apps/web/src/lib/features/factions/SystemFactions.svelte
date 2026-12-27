@@ -152,7 +152,8 @@
             <p class="run-by">Run by</p>
             <p class="ruler">{controlling.name}</p>
             <p class="by">
-              <strong>{percent(controlling.influence)}</strong> of the influence
+              <strong>{percent(controlling.influence)}</strong> of the
+              <Term of="influence" label="influence" />
             </p>
             {#if reasons.length > 0}<ReasonLine {reasons} />{/if}
           </div>
@@ -164,7 +165,7 @@
                 max={WIDE_LEAD}
                 text={signed(lead)}
               />
-              <Term label="Lead, in points" help={HELP.lead} />
+              <Term of="lead" label="Lead, in points" />
             </div>
           {/if}
         </div>
