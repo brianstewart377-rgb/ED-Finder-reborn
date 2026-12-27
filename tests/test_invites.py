@@ -11,7 +11,7 @@ What must hold:
 * the secret of a link is nowhere but in the link: not in the database, a log,
   an address or the security record;
 * every address of the owner's page is the owner's alone, from the site's own
-  pages, and letting somebody in needs a recent sign-in;
+  pages, and letting somebody in or stopping them needs a recent sign-in;
 * a stopped member is out at once and stays out, and nothing of theirs is
   deleted;
 * two accounts are never put together: only one with nothing on it can be
@@ -184,7 +184,7 @@ def test_every_address_of_the_owners_page_is_in_the_list_that_is_tried():
     ("owner", "https://evil.invalid", False, [500, 403, 403, 403, 403]),
     ("owner", None, False, [500, 403, 403, 403, 403]),
     ("owner", "null", False, [500, 403, 403, 403, 403]),
-    ("owner", THE_SITE, True, [500, 403, 500, 500, 403]),
+    ("owner", THE_SITE, True, [500, 403, 500, 403, 403]),
     ("owner", THE_SITE, False, [500] * 5),
 ])
 def test_only_the_owner_gets_as_far_as_the_database(no_database, monkeypatch, who, origin, old, answers):
@@ -668,7 +668,7 @@ def test_nobody_but_the_owner_gets_an_answer_and_nothing_changes(database, front
 
 
 @pg
-def test_letting_somebody_in_needs_a_recent_sign_in_and_putting_out_does_not(database, frontier):  # noqa: F811
+def test_letting_somebody_in_and_putting_them_out_needs_a_recent_sign_in(database, frontier):  # noqa: F811
     async def scenario(open_browser):
         owner = await the_owner(open_browser)
         await a_member(owner, open_browser, ONE)
@@ -683,9 +683,10 @@ def test_letting_somebody_in_needs_a_recent_sign_in_and_putting_out_does_not(dat
                 for method, address, more in owners_requests(account_of(database, ONE), invite_id)]
 
     answers = through(database, frontier, scenario)
-    assert [answer.status_code for answer in answers] == [200, 403, 204, 204, 403]
+    assert [answer.status_code for answer in answers] == [200, 403, 204, 403, 403]
     assert answers[0].json()["recently_signed_in"] is False, "the page asks for a sign-in before it is refused"
     assert answers[1].json()["detail"] == answers[4].json()["detail"] == members_route.SIGN_IN_AGAIN
+    assert answers[3].json()["detail"] == members_route.SIGN_IN_TO_STOP
 
 
 # -- stopping -------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 """Everything the site keeps that is the member's own, as one file:
 ``GET /api/v1/my-data``. What is in it, and what is asked of the Pi, is in
-edfinder_api/my_data.py. Only the signed-in member's own, always.
+edfinder_api/my_data.py. Only the signed-in member's own, always, and only with a
+recent sign-in: a browser that was left open somewhere does not hand out all of it.
 """
 from __future__ import annotations
 
@@ -31,6 +32,8 @@ async def download_my_data(request: Request, pool: asyncpg.Pool = Depends(get_po
     user = await get_request_user(request)
     if user is None:
         raise HTTPException(401, "Sign-in required")
+    if not user.recently_authenticated:
+        raise HTTPException(403, "Sign in again to download what is yours")
     mine = my_data.turn.take(time.monotonic())
     if mine is None:
         raise HTTPException(503, "Somebody is downloading just now.", headers={"Retry-After": "60"})

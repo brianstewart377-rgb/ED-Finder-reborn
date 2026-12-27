@@ -214,8 +214,20 @@ describe('Who gets in', () => {
     });
   }
 
-  it('a member stops being let in, after the owner was asked, and can be let back in', () => {
+  /** Frontier, and straight back to where they were, signed in a moment ago. */
+  function frontierSignsThemIn(): { fresh: boolean } {
+    const now = { fresh: false };
+    cy.intercept('GET', '/api/v1/auth/frontier/login*', (request) => {
+      now.fresh = true;
+      const from = new URL(request.url).searchParams.get('return_to');
+      request.redirect(from ?? '/');
+    }).as('again');
+    return now;
+  }
+
+  it('a member stops being let in, after the owner signed in again and was asked, and can be let back in', () => {
     cy.viewport(1280, 800);
+    const now = frontierSignsThemIn();
     const other = {
       account_id: '00000000-0000-4000-8000-000000000002',
       commander_names: ['Test Commander Two'],
@@ -228,7 +240,7 @@ describe('Who gets in', () => {
     cy.intercept('GET', '/api/v1/members', (request) =>
       request.reply({
         invites_ready: true,
-        recently_signed_in: true,
+        recently_signed_in: now.fresh,
         invites: [],
         members: [other],
       }),
@@ -247,11 +259,47 @@ describe('Who gets in', () => {
     cy.contains('Nothing of theirs is deleted');
     cy.injectAxe();
     cy.checkA11y();
+    // It was hours ago that they signed in. Frontier, and back at the question.
+    cy.contains('button', 'Yes, stop access').should('not.exist');
+    cy.contains('.ask button', 'Sign in again').click();
+    cy.wait('@again');
+    cy.location('pathname').should('eq', '/account/members');
+    cy.contains('.kit-badge', 'Stopped').should('not.exist');
     cy.contains('button', 'Yes, stop access').click();
     cy.contains('.kit-badge', 'Stopped');
+    cy.injectAxe();
     cy.checkA11y();
     cy.contains('button', 'Let back in').click();
     cy.contains('.kit-badge', 'Stopped').should('not.exist');
     cy.contains('button', 'Stop access');
+  });
+
+  it('all that is theirs is downloaded by itself once a member has signed in again', () => {
+    cy.viewport(390, 844);
+    const now = frontierSignsThemIn();
+    signedInAs('Test Commander Two', false);
+    theAccountPageAnswers('Test Commander Two');
+    cy.intercept('GET', '/api/v1/my-data', (request) =>
+      now.fresh
+        ? request.reply({
+            headers: { 'content-type': 'application/octet-stream' },
+            body: '{"notes": [],\n"complete": true}\n',
+          })
+        : request.reply({
+            statusCode: 403,
+            body: { detail: 'Sign in again to download what is yours' },
+          }),
+    ).as('file');
+    visit('/account');
+    cy.contains('button', 'Download everything').click();
+    cy.contains('section', 'Download all that’s yours').within(() => {
+      cy.contains('[role=alert]', 'needs a sign-in from the last 15 minutes');
+      cy.contains('button', 'Sign in again').click();
+    });
+    cy.wait('@again');
+    cy.location('pathname').should('eq', '/account');
+    cy.contains('[role=status]', 'is ready').should('be.visible');
+    cy.get('@file.all').should('have.length', 2);
+    nothingScrollsSideways();
   });
 });
