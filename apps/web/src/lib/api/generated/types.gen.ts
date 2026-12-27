@@ -3058,6 +3058,10 @@ export type ExobiologySystemLife = {
      */
     lived_in: boolean;
     /**
+     * Nobody Lives Yet
+     */
+    nobody_lives_yet?: boolean;
+    /**
      * Planets
      */
     planets: Array<ExobiologyPlanetLife>;
@@ -3101,6 +3105,14 @@ export type ExobiologyTarget = {
      * Geological Signals
      */
     geological_signals?: number | null;
+    /**
+     * Land From Signals
+     */
+    land_from_signals?: number | null;
+    /**
+     * Chance With One Fewer
+     */
+    chance_with_one_fewer?: number | null;
     walked: ExobiologyWalked;
     bonus: ExobiologyBonus;
     /**

@@ -4,6 +4,7 @@
     "name": "Stock 14 Sector GW-W d1-14"
   },
   "lived_in": false,
+  "nobody_lives_yet": false,
   "planets": [
     {
       "body_id": "396317260064475803",
@@ -161,6 +162,8 @@
         ],
         "biological_signals": 7,
         "geological_signals": 0,
+        "land_from_signals": 7,
+        "chance_with_one_fewer": 0.18,
         "walked": {
           "state": "unknown",
           "seen_at": null,
