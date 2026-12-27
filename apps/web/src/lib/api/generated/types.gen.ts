@@ -12958,6 +12958,31 @@ export type AddMemberPhoneResponses = {
 
 export type AddMemberPhoneResponse = AddMemberPhoneResponses[keyof AddMemberPhoneResponses];
 
+export type OpenedOnMemberPhoneData = {
+    body: PhoneAddress;
+    path?: never;
+    query?: never;
+    url: '/api/v1/phones/here';
+};
+
+export type OpenedOnMemberPhoneErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type OpenedOnMemberPhoneError = OpenedOnMemberPhoneErrors[keyof OpenedOnMemberPhoneErrors];
+
+export type OpenedOnMemberPhoneResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type OpenedOnMemberPhoneResponse = OpenedOnMemberPhoneResponses[keyof OpenedOnMemberPhoneResponses];
+
 export type LeaveMemberPhoneData = {
     body: PhoneAddress;
     path?: never;

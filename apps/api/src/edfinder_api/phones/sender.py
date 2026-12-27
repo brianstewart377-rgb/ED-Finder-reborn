@@ -25,10 +25,12 @@ The log says how many went and through whom, and never whose, where to, or what.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from itertools import groupby
 import logging
+from types import MappingProxyType
 from typing import Final, Optional
 import uuid
 
@@ -56,10 +58,13 @@ TEST: Final = due.Kind("A test from ED-Finder. It works.", "/account")
 
 
 async def send(pool: asyncpg.Pool, phone: phones.Phone, kind: due.Kind, mark: str, key: ec.EllipticCurvePrivateKey,
-               now: datetime, *, transport: Optional[httpx.AsyncBaseTransport] = None) -> push.Outcome:
+               now: datetime, *, moment: Mapping[str, int] = MappingProxyType({}),
+               transport: Optional[httpx.AsyncBaseTransport] = None) -> push.Outcome:
     """One message to one phone, and what became of it kept with the phone. ``mark``: a second
-    one with the same takes the first one's place."""
-    said = {"says": LITTLE if phone.says_little else kind.says, "opens": kind.opens, "mark": mark}
+    one with the same takes the first one's place. ``moment``: what it is about (due.moment)."""
+    said: dict[str, str | int] = {"says": kind.says, "opens": kind.opens, "mark": mark, **moment}
+    if phone.says_little:
+        said = {"says": LITTLE, "opens": kind.opens, "mark": mark}
     outcome, status = await push.hand_in(
         phone.push_address, phone.phone_key, phone.phone_secret, said, key=key, now=now, transport=transport)
     if outcome in (push.TAKEN, push.GONE):
@@ -120,7 +125,7 @@ class Sender:
                         return
                     phone, before = replace(phone, told_until=one.at), phone.told_until
                     outcome = await send(self.pool, phone, due.KINDS[one.kind], f"{one.kind}-{one.at.timestamp():.0f}",
-                                         key, now, transport=self._transport)
+                                         key, now, moment=due.moment(one), transport=self._transport)
                     if outcome == push.LATER:
                         await self._written(phone, before)
                         times = self._waits.get(phone.phone_id, (0, now))[0] + 1

@@ -63,7 +63,7 @@ ROOM: Final = 512
 RECORD: Final = 4096
 # How long the company may keep one for a phone that is switched off, and that a phone which
 # sleeps is woken for it. The same for every message: see above.
-KEEP_FOR: Final = timedelta(hours=12)
+KEEP_FOR: Final = timedelta(days=2)
 URGENCY: Final = "high"
 # How long the companies may believe that a message is from here: they take a day at most.
 SIGNED_FOR: Final = timedelta(hours=12)
@@ -161,7 +161,7 @@ def _how_it_went(status: int) -> Outcome:
     return LATER if status in (408, 425, 429) or status >= 500 else REFUSED
 
 
-async def hand_in(address: str, phone_key: bytes, phone_secret: bytes, said: dict[str, str], *,
+async def hand_in(address: str, phone_key: bytes, phone_secret: bytes, said: dict[str, str | int], *,
                   key: ec.EllipticCurvePrivateKey, now: datetime,
                   transport: Optional[httpx.AsyncBaseTransport] = None) -> tuple[Outcome, Optional[int]]:
     """One message to one phone: how it went, and the number the company answered

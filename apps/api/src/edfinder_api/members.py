@@ -94,7 +94,7 @@ async def end_sessions(conn: Any, account_id: uuid.UUID, reason: str) -> None:
                   SET session_state = 'REVOKED', revoked_at = clock_timestamp(), revocation_reason = $2
                 WHERE account_id = $1 AND session_state = 'ACTIVE'""", account_id, reason)
     await conn.execute('DELETE FROM v3_identity.oauth_login_state WHERE account_id = $1', account_id)
-    # And the messages on their phones: one where nobody is signed in any more is told nothing.
+    # And the messages on their phones.
     await phones.forget_all(conn, account_id)
 
 

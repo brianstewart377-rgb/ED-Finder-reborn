@@ -66,6 +66,7 @@ NOTHING = {
     "DELETE /api/v1/members/invites/{invite_id}": "an invite",
     # Seen where it is done, and nowhere else.
     "POST /api/v1/phones": "messages on this phone, on Account",
+    "POST /api/v1/phones/here": "the site is open on this phone",
     "POST /api/v1/phones/off": "the phone itself, as it signs out",
     "PUT /api/v1/phones/{phone_id}": "which messages, on Account",
     "DELETE /api/v1/phones/{phone_id}": "no more messages on it, on Account",
