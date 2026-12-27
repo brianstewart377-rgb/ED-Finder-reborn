@@ -52,3 +52,20 @@ afterEach(() => {
     ).to.deep.equal([]),
   );
 });
+
+// SCRATCH, never merged: the real clock three weeks ahead where a journey does not hold it.
+Cypress.on('window:before:load', (page) => {
+  const Real = page.Date as DateConstructor & { isFake?: boolean };
+  if (Real.isFake) return;
+  const AHEAD = 21 * 86_400_000;
+  class Ahead extends Real {
+    constructor(...given: unknown[]) {
+      // @ts-expect-error scratch
+      super(...(given.length ? given : [Real.now() + AHEAD]));
+    }
+    static now(): number {
+      return Real.now() + AHEAD;
+    }
+  }
+  (page as unknown as { Date: unknown }).Date = Ahead;
+});
