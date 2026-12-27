@@ -512,6 +512,12 @@
      carrier holds is one line, with what is to buy of it under that heading.
      Its two figures would be the same one twice. */
   @media (max-width: 40rem) {
+    /* Room at the side for the mark of what has just come in: this box cuts
+       off what is outside it. */
+    .haul-table-scroll {
+      margin-left: -0.6rem;
+      padding-left: 0.6rem;
+    }
     .haul-table,
     .haul-table thead,
     .haul-table tbody,
