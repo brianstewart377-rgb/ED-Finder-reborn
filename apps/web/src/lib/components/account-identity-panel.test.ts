@@ -42,6 +42,7 @@ describe('linking another Frontier account', () => {
         external_identity_id: '00000000-0000-4000-8000-000000000001',
         provider: 'frontier',
         linked_at: '2026-12-01T00:00:00Z',
+        commander_names: ['Test Commander One'],
       },
     ]);
   });
@@ -54,7 +55,7 @@ describe('linking another Frontier account', () => {
       }),
     );
     render(AccountIdentityPanel);
-    await screen.findByText(/00000001/);
+    await screen.findByText('Test Commander One');
     await fireEvent.click(screen.getByTestId('link-frontier-identity'));
     const said = await screen.findByRole('alert');
     expect(said).toHaveTextContent('needs a sign-in from the last 15 minutes');
@@ -65,10 +66,47 @@ describe('linking another Frontier account', () => {
     expect(auth.signIn).toHaveBeenCalledOnce();
   });
 
+  it('says which commander each one is, and asks by that name before it unlinks', async () => {
+    const [one] = await api.getAuthIdentities();
+    vi.mocked(api.getAuthIdentities).mockResolvedValue([
+      one,
+      {
+        ...one,
+        external_identity_id: '00000000-0000-4000-8000-000000000002',
+        linked_at: '2026-12-20T12:00:00Z',
+        commander_names: ['Test Commander Two'],
+      },
+      {
+        ...one,
+        external_identity_id: '00000000-0000-4000-8000-000000000003',
+        commander_names: [],
+      },
+    ]);
+    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(AccountIdentityPanel);
+    await screen.findByText('Test Commander One');
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((row) => row.querySelector('div')?.textContent?.trim()),
+    ).toEqual([
+      'Test Commander One Signed in last on 1 Dec 2026',
+      'Test Commander Two Signed in last on 20 Dec 2026',
+      'Commander not known yet Signed in last on 1 Dec 2026',
+    ]);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Unlink Test Commander Two' }),
+    );
+    expect(asked).toHaveBeenCalledWith(
+      'Unlink the Frontier account of Test Commander Two? You can link it again with Frontier.',
+    );
+    expect(api.unlinkAuthIdentity).not.toHaveBeenCalled();
+  });
+
   it('signs out everywhere once the member has said yes, saving plans first', async () => {
     const asked = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
     render(AccountIdentityPanel);
-    await screen.findByText(/00000001/);
+    await screen.findByText('Test Commander One');
     const button = screen.getByRole('button', { name: 'Sign out everywhere' });
     await fireEvent.click(button);
     expect(api.signOutEverywhere).not.toHaveBeenCalled();
@@ -89,7 +127,7 @@ describe('linking another Frontier account', () => {
       new ApiError(500, '/api/v1/auth/frontier/link', '<html>oops</html>'),
     );
     render(AccountIdentityPanel);
-    await screen.findByText(/00000001/);
+    await screen.findByText('Test Commander One');
     await fireEvent.click(screen.getByTestId('link-frontier-identity'));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'That did not work just now. Try again in a minute.',

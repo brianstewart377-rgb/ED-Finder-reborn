@@ -3227,6 +3227,10 @@ export type ExternalIdentityResponse = {
      * Linked At
      */
     linked_at: string;
+    /**
+     * Commander Names
+     */
+    commander_names?: Array<string>;
 };
 
 /**

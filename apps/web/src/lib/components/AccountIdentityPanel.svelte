@@ -20,15 +20,14 @@
   let wasAuthenticated = false;
   let refreshGeneration = 0;
 
-  function identityLabel(identity: AuthIdentity): string {
-    const suffix = identity.external_identity_id.slice(-8);
-    return `${identity.provider} account · …${suffix}`;
-  }
+  /** Whose it is: the commander it signed in as last. */
+  const whose = (identity: AuthIdentity): string =>
+    identity.commander_names?.join(' and ') || 'Commander not known yet';
 
-  function linkedAt(identity: AuthIdentity): string {
+  function lastUsed(identity: AuthIdentity): string {
     const date = new Date(identity.linked_at);
-    if (Number.isNaN(date.valueOf())) return 'Linked recently';
-    return `Linked ${new Intl.DateTimeFormat(LANGUAGE, {
+    if (Number.isNaN(date.valueOf())) return '';
+    return `Signed in last on ${new Intl.DateTimeFormat(LANGUAGE, {
       dateStyle: 'medium',
     }).format(date)}`;
   }
@@ -74,7 +73,9 @@
 
   async function unlinkIdentity(identity: AuthIdentity): Promise<void> {
     if (identities.length <= 1) return;
-    const label = identityLabel(identity);
+    const label = identity.commander_names?.length
+      ? `the Frontier account of ${whose(identity)}`
+      : 'this Frontier account';
     if (
       !window.confirm(`Unlink ${label}? You can link it again with Frontier.`)
     )
@@ -174,15 +175,15 @@
               : 'Unlink'}
           <li>
             <div>
-              <strong>{identityLabel(identity)}</strong>
-              <small>{linkedAt(identity)}</small>
+              <strong>{whose(identity)}</strong>
+              <small>{lastUsed(identity)}</small>
             </div>
             <button
               type="button"
               class="quiet-button"
               onclick={() => void unlinkIdentity(identity)}
               disabled={identities.length <= 1 || actionId !== null}
-              aria-label={`${unlink} ${identityLabel(identity)}`}
+              aria-label={`${unlink} ${whose(identity)}`}
               data-testid={`unlink-frontier-identity-${identity.external_identity_id}`}
               >{unlink}</button
             >

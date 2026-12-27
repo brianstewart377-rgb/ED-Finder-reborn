@@ -22,8 +22,10 @@ from edfinder_api.routers import auth as auth_route  # noqa: E402
 from tests.test_carrier_link import (  # noqa: E402,F401
     REAL_CLIENT, Frontier, an_invite, carrier_database, database, lock_key, plain_sign_in, through_the_routes,
 )
+from tests.test_carrier_link import signed_in as as_member  # noqa: E402
 
 SESSION = "/api/v1/auth/session"
+IDENTITIES = "/api/v1/auth/identities"
 FIRST = "Test Commander One"
 SECOND = "Test Commander Two"
 
@@ -96,6 +98,45 @@ def test_the_session_lists_every_commander_of_the_account_in_a_steady_order(data
 
     # One commander at the first sign-in, both after; the order never follows who signed in last.
     assert through_the_routes(database, scenario) == [[FIRST], [FIRST, SECOND], [FIRST, SECOND], [FIRST, SECOND]]
+
+
+def test_each_linked_account_is_named_by_the_commander_it_signed_in_as(database, one_login):
+    """Account lists them to be unlinked: a member with two has to know which is which."""
+    async def scenario(client, pool):
+        one_login.customer_id, one_login.name = one_login.first, FIRST
+        await plain_sign_in(client, pool)
+        account = await pool.fetchval(
+            "SELECT account_id FROM v3_identity.external_identity WHERE subject = $1", one_login.parent)
+        found = []
+
+        async def listed():
+            answer = await client.get(IDENTITIES, headers=as_member(account))
+            assert answer.status_code == 200, answer.text
+            found.append([one["commander_names"] for one in answer.json()])
+
+        await listed()
+        # The other commander of the same login: it is named by the one who came last.
+        one_login.customer_id, one_login.name = one_login.second, SECOND
+        await plain_sign_in(client, pool)
+        await listed()
+        # An account that came later, whose commander has its number; and one of whom nothing is known.
+        for subject in (one_login.first, "spare-" + a_number()):
+            await pool.execute(
+                "INSERT INTO v3_identity.external_identity (external_identity_id, account_id, provider, issuer, "
+                "subject, verified_at) VALUES (gen_random_uuid(), $1, 'frontier', $2, $3, clock_timestamp())",
+                account, auth_route.FRONTIER_ISSUER, subject)
+        await listed()
+        # Frontier has given no name yet: its number is not shown for one.
+        renamed = await pool.execute(
+            "UPDATE v3_identity.commander SET commander_name = $2 WHERE commander_id = "
+            "(SELECT commander_id FROM v3_identity.commander_external_identity WHERE subject = $1)",
+            f"F{one_login.first}", f"Verified commander F{one_login.first}")
+        assert renamed == "UPDATE 1"
+        await listed()
+        return found
+
+    assert through_the_routes(database, scenario) == [
+        [[FIRST]], [[SECOND]], [[SECOND], [FIRST], []], [[SECOND], [], []]]
 
 
 def test_a_commander_whose_access_was_taken_away_is_not_listed(database, one_login):
