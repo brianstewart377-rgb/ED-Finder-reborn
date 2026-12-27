@@ -11,7 +11,7 @@ import type {
 } from '$lib/api/client';
 import type { Marks } from '$lib/features/exobiology/exobiology';
 import { leg } from '$lib/features/exobiology/good-order';
-import { credits } from '$lib/features/exobiology/my-samples';
+import { credits, worthSelling } from '$lib/features/exobiology/my-samples';
 import { nextTarget } from '$lib/features/exobiology/next-targets';
 import {
   countedIds,
@@ -179,8 +179,6 @@ export function tripsLeft(
     : null;
 }
 
-/** Under this it is not worth a place on the front page. */
-const WORTH_A_WORD_CR = 1_000_000;
 /** With what may be sold or lost already. */
 const cargo = (one: ExobiologyHolding): number =>
   (one.older ?? []).reduce((sum, { worth_cr }) => sum + worth_cr, one.total_cr);
@@ -206,15 +204,13 @@ export function holdingOf(
           .toSorted((one, other) => cargo(other) - cargo(one))[0]) ?? null
   );
 }
-/** What is carried unsold, where that is worth a word. */
+/** What is carried unsold, where that is worth a flight to sell it. */
 export function unsoldOf(
   answer: ExobiologyMySamples | undefined,
   whose: Whose = 'all',
 ): ExobiologyHolding | null {
   const holding = holdingOf(answer, whose);
-  return holding && holding.total_cr > 0 && cargo(holding) >= WORTH_A_WORD_CR
-    ? holding
-    : null;
+  return holding && worthSelling(holding) ? holding : null;
 }
 
 /** "117 M in samples, 3.0 M in scans". */
