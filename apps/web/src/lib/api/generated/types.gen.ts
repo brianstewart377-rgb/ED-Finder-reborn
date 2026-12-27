@@ -8223,6 +8223,14 @@ export type PluginTargetStop = {
      */
     pay_if_there_cr: number;
     /**
+     * All Life Least Cr
+     */
+    all_life_least_cr?: number | null;
+    /**
+     * All Life Most Cr
+     */
+    all_life_most_cr?: number | null;
+    /**
      * Planets
      */
     planets: Array<PluginTargetPlanet>;

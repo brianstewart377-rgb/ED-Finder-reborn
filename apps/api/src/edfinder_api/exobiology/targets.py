@@ -244,6 +244,16 @@ class Target:
         return kinds(self.finds)
 
     @property
+    def pays(self) -> all_life.AllLife:
+        """What the page says beside it (``planetPay`` in exobiology.ts): all the life on it, and
+        where nobody has counted that, what is looked for, from the surest kind alone to all of it."""
+        looked_for = [max(int(one["value_cr"]) for one in kind.species)
+                      for kind in sorted(self.kinds, key=lambda kind: -kind.chance)]
+        least, most = self.all_life or (looked_for[0], 0)
+        # What is looked for may be there, however few planets like it had it.
+        return all_life.AllLife(least, max(most, sum(looked_for)))
+
+    @property
     def chances(self) -> list[float]:
         """How likely each kind of life is that counts."""
         return [one.chance for one in self.kinds]
