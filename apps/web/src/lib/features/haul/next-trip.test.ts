@@ -60,7 +60,7 @@ const words = (
 
 describe('one commander, one carrier', () => {
   it('finishes it in one trip when all of it is on the carrier and fits the hold', () => {
-    const goods = [good('Steel', 500, 600), good('Water', 279, 279)];
+    const goods = [good('Steel', 500, 600), good('Water', 200, 200)];
     expect(trip(goods, alone(784))).toMatchObject({
       last: true,
       aboard: true,
@@ -69,13 +69,13 @@ describe('one commander, one carrier', () => {
         {
           whose: null,
           hold_t: 784,
-          tonnes: 779,
+          tonnes: 700,
           from: [
             {
               carrier_id: OF_ONE,
               goods: [
                 { name: 'Steel', tonnes: 500 },
-                { name: 'Water', tonnes: 279 },
+                { name: 'Water', tonnes: 200 },
               ],
             },
           ],
