@@ -27,6 +27,7 @@
     cameBack,
     isRefused,
     linkName,
+    refusedSteps,
     needsYou,
     returnedNote,
     saidNoToFuel,
@@ -228,6 +229,13 @@
               <span data-testid="haul-carrier-link-status"
                 >{statusLine(link, now(), counted)}</span
               >
+              {#if isRefused(link) && answer.available}
+                <ol class="steps" data-testid="haul-carrier-link-steps">
+                  {#each refusedSteps(link) as step (step)}<li>
+                      {step}
+                    </li>{/each}
+                </ol>
+              {/if}
               <button
                 type="button"
                 class="secondary-button"
@@ -317,7 +325,7 @@
     display: grid;
     gap: 0.5rem;
   }
-  .haul-carrier-links li {
+  .haul-carrier-links > li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.25rem 1rem;
@@ -330,7 +338,13 @@
     grid-column: 1 / -1;
     line-height: 1.5;
   }
-  .haul-carrier-links li > button {
+  .steps {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-left: 1.4rem;
+    line-height: 1.6;
+  }
+  .haul-carrier-links > li > button {
     grid-row: 1;
     grid-column: 2;
   }

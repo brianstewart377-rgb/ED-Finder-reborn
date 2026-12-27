@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
@@ -557,7 +558,17 @@ describe('the carrier link box on the Haul page', () => {
           },
         });
         const refused = await screen.findByTestId('haul-carrier-link-F1000002');
-        expect(refused).toHaveTextContent('Frontier refused this list.');
+        expect(refused).toHaveTextContent(
+          'Frontier did not give the newest list',
+        );
+        expect(
+          within(refused)
+            .getAllByRole('listitem')
+            .map((step) => step.textContent),
+        ).toEqual([
+          'Start the game as Test Commander Two.',
+          'While you are in the game, press Sign in again here.',
+        ]);
         expect(refused).toHaveTextContent('Last list counted 2 days ago.');
         expect(refused).toHaveTextContent('“Still to buy” may be too high');
         expect(

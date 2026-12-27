@@ -7,6 +7,7 @@ import {
   carrierState,
   isRefused,
   needsYou,
+  refusedSteps,
   returnedNote,
   shortStatus,
   statusLine,
@@ -118,23 +119,21 @@ describe('the line about each commander', () => {
     );
   });
 
-  it('says what may help when Frontier refuses the list, and does not claim to know the store', () => {
-    const said = statusLine(
-      link({
-        last_problem: 'list_refused',
-        last_read_at: minutesBefore(50 * 60),
-      }),
-      NOW,
+  it('says what may help when Frontier does not give the list, and does not claim to know the store', () => {
+    const refused = link({
+      last_problem: 'list_refused',
+      last_read_at: minutesBefore(50 * 60),
+    });
+    expect(statusLine(refused, NOW)).toBe(
+      'Frontier did not give the newest list, as is known to happen with Epic accounts. Last list counted 2 days ago.',
     );
-    expect(said).toMatch(/^Frontier refused this list\./);
-    expect(said).toContain(
-      'known to happen to accounts that play through Epic',
+    expect(refusedSteps(refused)).toEqual([
+      'Start the game as Test Commander.',
+      'While you are in the game, press Sign in again here.',
+    ]);
+    expect(refusedSteps(link({ commander_name: null }))[0]).toBe(
+      'Start the game as this commander.',
     );
-    expect(said).not.toMatch(/your epic|you play through epic/i);
-    expect(said).toContain(
-      'Start the game as this commander, then sign in here again while you are in it.',
-    );
-    expect(said).toMatch(/Last list counted 2 days ago\.$/);
   });
 
   it('says it is asking once more after the member has signed in again', () => {
@@ -319,10 +318,20 @@ describe('what the Carrier button says', () => {
     ).toBe('updated 12 minutes ago');
   });
 
-  it('says when Frontier refuses the list, in its own word', () => {
+  it('says how old the list is when Frontier does not give a newer one, with a mark', () => {
+    const late = 'Frontier did not give the newest list';
+    const refused = {
+      last_problem: 'list_refused',
+      last_read_at: minutesBefore(50 * 60),
+    };
+    expect(says([link(refused)], minutesBefore(12))).toEqual({
+      text: 'list is 2 days old',
+      needsYou: false,
+      late,
+    });
     expect(
-      says([link({ last_problem: 'list_refused' })], minutesBefore(12)),
-    ).toEqual({ text: 'list refused', needsYou: false });
+      says([link({ ...refused, last_read_at: null })], minutesBefore(12)),
+    ).toEqual({ text: 'no list yet', needsYou: false, late });
     expect(
       says([link({ last_problem: 'asking_again' })], minutesBefore(12)).text,
     ).toBe('updated 12 minutes ago');
@@ -340,21 +349,26 @@ describe('what the Carrier button says', () => {
         ...more,
       });
 
-    it('names the one whose list is refused', () => {
+    it('names the one whose list is old, as Frontier gives no newer one', () => {
       const state = says(
         [well, two({ last_problem: 'list_refused' })],
         minutesBefore(50 * 60),
       );
       expect(state).toMatchObject({
-        text: 'Test Commander Two’s list refused',
+        text: 'Test Commander Two’s list is 2 days old',
         needsYou: false,
+        late: 'Test Commander Two: Frontier did not give the newest list',
       });
       // The healthy one is not hidden: how each stands is a line of its own.
       expect(state.each).toBe(
-        'Test Commander One: list 3 minutes ago\nTest Commander Two: list refused',
+        'Test Commander One: list 3 minutes ago\nTest Commander Two: list is 2 days old',
       );
       const refused = two({ last_problem: 'list_refused' });
-      expect(says([refused, refused]).text).toBe('2 lists refused');
+      expect(says([refused, refused]).text).toBe('2 lists are old');
+      expect(
+        says([well, two({ last_problem: 'list_refused', last_read_at: null })])
+          .text,
+      ).toBe('no list of Test Commander Two’s yet');
     });
 
     it('is about the healthy one, with a mark for the other, when the trouble is Frontier’s', () => {
@@ -425,9 +439,6 @@ describe('the one line about each commander, and when the member is needed', () 
     );
     expect(shortStatus(link({ last_problem: 'frontier_down' }), NOW)).toBe(
       'Frontier not answering',
-    );
-    expect(shortStatus(link({ last_problem: 'list_refused' }), NOW)).toBe(
-      'list refused',
     );
     expect(shortStatus(link({ last_problem: 'asking_again' }), NOW)).toBe(
       'asking Frontier again',
