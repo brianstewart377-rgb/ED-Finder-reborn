@@ -2,10 +2,13 @@
   // "Add to trip": systems from where the member is looking at them, for the
   // planned trip changed last that is not flown yet (or a new one). Nothing is
   // asked before it is pressed; then one line says which trip they are in, with
-  // an Undo, and a key that puts them in a new one instead.
+  // an Undo, and a key that puts them in a new one instead. Among the keys at the
+  // top of a page that line would move all of the page: there it is `floating`,
+  // in a box over it.
   import { tick } from 'svelte';
   import type { TripAheadStop } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import FloatBox from '$lib/components/kit/FloatBox.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { plannedHref } from '$lib/galaxy-map/trip-ahead';
@@ -24,6 +27,7 @@
     about,
     button,
     called,
+    floating = false,
   }: {
     stops: readonly TripAheadStop[];
     /** The trip that is open on this page. */
@@ -39,12 +43,16 @@
     /** What a new trip from here is for, the beginning of its name:
      *  "Exobiology". */
     called?: string;
+    floating?: boolean;
   } = $props();
 
   let busy = $state(false);
   let said = $state.raw<Added | null>(null);
   let takenOff = $state(false);
   let line = $state<HTMLElement>();
+  let all = $state<HTMLElement>();
+  /** The box, where what is said is in one. */
+  let open = $state(false);
 
   // Of other systems nothing has been said yet.
   const which = $derived(stops.map((one) => one.system_id64).join());
@@ -62,8 +70,12 @@
     const for_ = which;
     const answer = await trips.addSystems(stops, { trip: into, called });
     if (for_ === which) said = answer;
+    open = true;
     busy = false;
   }
+
+  const theKey = (): HTMLElement | undefined =>
+    all?.querySelector<HTMLElement>('[data-add-to-trip]') ?? undefined;
 
   async function undo(): Promise<void> {
     if (busy || !said) return;
@@ -77,7 +89,7 @@
     busy = false;
     await tick();
     // Undo has gone from under the keyboard.
-    const key = line?.previousElementSibling;
+    const key = floating ? theKey() : line?.previousElementSibling;
     if (done && key instanceof HTMLElement) key.focus({ preventScroll: true });
   }
 
@@ -121,7 +133,7 @@
   const label = $derived(about ? `${words}: ${about}` : undefined);
 </script>
 
-{#if $auth.authenticated}
+{#snippet key()}
   {#if button}
     <button
       type="button"
@@ -139,22 +151,80 @@
       onclick={() => void add()}>{words}</Key
     >
   {/if}
+{/snippet}
+{#snippet further()}
+  {#if said?.trip}
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route -->
+    <a href={mapHref(null, plannedHref(said.trip.trip_id))}>Open the trip</a>
+    {#if said.systems.length}
+      <button type="button" onclick={() => void undo()}>Undo</button>
+    {/if}
+    {#if !said.made && into === null}
+      <button type="button" onclick={() => void anew()}>Into a new trip</button>
+    {/if}
+  {/if}
+{/snippet}
+
+{#if !$auth.authenticated}
+  <!-- Trips are for members. -->
+{:else if floating}
+  <span class="floating" bind:this={all}>
+    {@render key()}
+    <!-- It is there before there is anything to say: else a new one is not read. -->
+    <span class="unseen" role="status">{answer}</span>
+    {#if open && answer}
+      <FloatBox
+        by={theKey}
+        inside={() => all}
+        onclose={() => (open = false)}
+        aria-label={`${words}: ${stops[0]?.system ?? ''}`}
+        data-added-to-trip=""
+      >
+        <span class="says">{answer}</span>
+        {@render further()}
+      </FloatBox>
+    {/if}
+  </span>
+{:else}
+  {@render key()}
   <UnderKeys
     bind:line
     words={answer}
-    data-added-to-trip={answer ? '' : undefined}
+    data-added-to-trip={answer ? '' : undefined}>{@render further()}</UnderKeys
   >
-    {#if said?.trip}
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route -->
-      <a href={mapHref(null, plannedHref(said.trip.trip_id))}>Open the trip</a>
-      {#if said.systems.length}
-        <button type="button" onclick={() => void undo()}>Undo</button>
-      {/if}
-      {#if !said.made && into === null}
-        <button type="button" onclick={() => void anew()}
-          >Into a new trip</button
-        >
-      {/if}
-    {/if}
-  </UnderKeys>
 {/if}
+
+<style>
+  /* The key stands in the row as if it stood there alone. */
+  .floating {
+    display: contents;
+  }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .says {
+    flex: 1 0 100%;
+  }
+  .floating :global(:is(a, .box button)) {
+    color: var(--neon-hi);
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+  .floating :global(.box button) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  .floating :global(:is(a, .box button):focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+</style>

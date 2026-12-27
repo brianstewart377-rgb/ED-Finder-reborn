@@ -46,8 +46,8 @@
   });
 </script>
 
-<!-- On a phone that none was found is said once, right below. -->
-{#if !short || page.total > 0}
+<!-- That none was found is said once, right below. -->
+{#if page.total > 0 || (uncounted && !short)}
   <p class="ranking-summary" data-matches-counted={!uncounted}>
     <span>{shown}</span>
     {#if uncounted}
