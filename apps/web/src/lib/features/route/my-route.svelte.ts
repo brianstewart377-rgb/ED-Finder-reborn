@@ -185,6 +185,12 @@ export function createMyRoute() {
     get ready() {
       return there !== undefined;
     },
+    /** Whether it is still being asked what is there. */
+    get asking() {
+      return (
+        session.current.loading || (accountId !== null && answer.isPending)
+      );
+    },
     /** One at most for each commander, the one sent last first. */
     get routes(): readonly MyRoute[] {
       return there?.routes ?? [];

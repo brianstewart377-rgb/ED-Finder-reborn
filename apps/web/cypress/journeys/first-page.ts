@@ -159,11 +159,21 @@ describe('What a member meets first', () => {
         );
         cy.injectAxe();
         cy.checkA11y();
+        // It looks by itself: the stops are there with nothing more pressed.
+        cy.fixture('journeys/haul/where-to-buy.json').then((answers) =>
+          cy.intercept(
+            'GET',
+            `/api/v1/haul/builds/${build.market_id}/sellers*`,
+            answers.within_150,
+          ),
+        );
         cy.contains('[data-testid=now-build] a', 'Where to buy').click();
         cy.location('pathname').should('eq', '/build/haul');
         cy.get('[data-testid=haul-where-panel]')
           .should('be.visible')
-          .and('contain.text', build.site_name);
+          .and('contain.text', build.site_name)
+          .find('[data-testid=haul-stops] > li')
+          .should('have.length', 5);
       });
     });
   }
@@ -597,7 +607,6 @@ describe('What a member meets first', () => {
           'true',
         );
         cy.get('[data-testid=haul-where-open]').click();
-        cy.get('[data-testid=haul-find]').click();
         cy.get('[data-testid=haul-stops] > li').should('have.length', 5);
         cy.get('[data-testid=haul-tell-others]').should('not.exist');
         cy.contains('button', 'Send to EDMC').click();

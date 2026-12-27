@@ -482,10 +482,9 @@ describe('the Haul page', () => {
     ).toHaveLength(
       answer.together.goods.filter((good) => good.to_buy > 0).length,
     );
-    // Nothing is looked up until Find stations is pressed; then it is the ticked
-    // builds (the old one is unticked), not one build.
-    expect(api.getHaulSellersTogether).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByTestId('haul-find'));
+    // It looks by itself, once: for the ticked builds (the old one is
+    // unticked), not for one build.
+    expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(1);
     expect(api.getHaulSellers).not.toHaveBeenCalled();
     expect(vi.mocked(api.getHaulSellersTogether).mock.calls[0][0]).toEqual([
       answer.builds[0].market_id,
@@ -510,8 +509,7 @@ describe('the Haul page', () => {
     expect(panel).toHaveAccessibleName(/^Where to buy for /);
     expect(within(panel).getByTestId('haul-where')).toBeTruthy();
     expect(screen.getByTestId(`haul-build-${build.market_id}`)).toBeTruthy();
-    expect(api.getHaulSellers).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByTestId('haul-find'));
+    expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
     expect(api.getHaulSellersTogether).not.toHaveBeenCalled();
     expect(vi.mocked(api.getHaulSellers).mock.calls[0][0]).toBe(
       build.market_id,
@@ -1553,10 +1551,8 @@ describe('the Haul page', () => {
       );
       // Where to buy is asked for both builds, listed or not.
       await fireEvent.click(screen.getByTestId('haul-where-open'));
-      await fireEvent.click(
-        within(screen.getByTestId('haul-where-panel')).getByRole('button', {
-          name: /Find|Search|sells/,
-        }),
+      await waitFor(() =>
+        expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(1),
       );
       expect(
         vi.mocked(api.getHaulSellersTogether).mock.calls.at(-1)?.[0],
@@ -2912,7 +2908,6 @@ describe('the Haul page', () => {
         expect(screen.getByTestId('haul-all')).toHaveTextContent(
           '2 of 2 builds',
         );
-        await fireEvent.click(within(where).getByTestId('haul-find'));
         expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(1);
         expect(vi.mocked(api.getHaulSellersTogether).mock.calls[0][0]).toEqual([
           small.market_id,
@@ -2989,7 +2984,6 @@ describe('the Haul page', () => {
         );
         await fireEvent.click(within(panel).getByTestId('haul-fit-where'));
         const where = await screen.findByTestId('haul-where-panel');
-        await fireEvent.click(within(where).getByTestId('haul-find'));
         expect(
           await within(where).findByTestId('haul-bring-to'),
         ).toHaveTextContent(/ABC-012\s*Shinrarta Dezhra/u);

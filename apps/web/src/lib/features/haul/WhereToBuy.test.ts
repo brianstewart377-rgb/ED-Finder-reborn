@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
@@ -18,6 +19,8 @@ import type {
   HaulStop,
   HaulStopGood,
   HaulTable,
+  MyRoutes,
+  RouteStop,
 } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
 import {
@@ -28,7 +31,7 @@ import {
 import { goto } from '$app/navigation';
 import { stopsOf } from '$lib/features/route/my-route.svelte';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
-import { rememberedOptions } from './haul';
+import { rememberOptions, rememberSearch, rememberedOptions } from './haul';
 import { forgetStations, keptStations } from './kept-stations';
 import WhereToBuy from './WhereToBuyTestHost.svelte';
 
@@ -263,6 +266,13 @@ const needs: HaulTable = {
   trips: null,
 };
 const SITE = 3954301442;
+/** A carrier in a real system, as the last stop of what is bought for it. */
+const CARRIER: RouteStop = {
+  system_id64: parseId64('3932277478106'),
+  system: 'Shinrarta Dezhra',
+  market_id: 3700000011,
+  station: 'ABC-011',
+};
 
 async function findStations(): Promise<HTMLElement> {
   await fireEvent.click(screen.getByTestId('haul-find'));
@@ -421,6 +431,194 @@ describe('where to buy', () => {
     );
   });
 
+  describe('looking by itself', () => {
+    const opened = (more: object = {}) => ({
+      marketId: SITE,
+      needs,
+      shown: true,
+      ...more,
+    });
+
+    it('looks when its panel is opened, with the options picked last, and not while it is shut', async () => {
+      rememberOptions({ ...rememberedOptions(), pad: 'M', reach: 150 });
+      const { rerender } = render(WhereToBuy, opened({ shown: false }));
+      await tick();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+      await rerender(opened());
+      // The stops are what the panel shows: the options are folded away.
+      await screen.findByTestId('haul-stops');
+      expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(api.getHaulSellers).mock.calls[0]).toEqual([
+        SITE,
+        expect.objectContaining({ pad: 'M', reach: 150, nearId64: null }),
+      ]);
+      expect(screen.getByTestId('haul-criteria')).not.toHaveAttribute('open');
+      expect(screen.queryByTestId('haul-where-start')).toBeNull();
+    });
+
+    it('asks nothing again within ten minutes, and does after them', async () => {
+      const kept = (minutes: number) =>
+        rememberSearch(SITE, {
+          answer,
+          searchedAt: new Date(Date.now() - minutes * 60_000).toISOString(),
+        });
+      kept(9);
+      const first = render(WhereToBuy, opened());
+      await tick();
+      expect(screen.getByTestId('haul-stops')).toBeInTheDocument();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+      first.unmount();
+
+      kept(11);
+      render(WhereToBuy, opened());
+      await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(1));
+    });
+
+    it('looks again once what is needed has changed, however lately it looked', async () => {
+      rememberSearch(SITE, { answer, searchedAt: new Date().toISOString() });
+      const [first, ...rest] = needs.goods;
+      const less = [
+        { ...first, left: first.left - 1, to_buy: first.to_buy - 1 },
+      ];
+      render(
+        WhereToBuy,
+        opened({ needs: { ...needs, goods: [...less, ...rest] } }),
+      );
+      await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(1));
+    });
+
+    it('leaves its stops alone while they are being flown, and looks again after the last', async () => {
+      rememberSearch(SITE, { answer, searchedAt: '2026-01-01T00:00:00Z' });
+      const list = (done: number) => ({
+        routes: [
+          {
+            route_id: '00000000-0000-4000-8000-000000000056',
+            kind: 'buying' as const,
+            stops: stopsOf(answer),
+            done,
+            sent_at: '2026-12-23T14:00:00Z',
+          },
+        ],
+        commanders: [],
+      });
+      vi.mocked(api.getMyRoute).mockResolvedValue(list(0));
+      const { rerender, unmount } = render(
+        WhereToBuy,
+        opened({ shown: false }),
+      );
+      await screen.findByTestId('edmc-sent');
+      await rerender(opened());
+      await tick();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+      unmount();
+
+      vi.mocked(api.getMyRoute).mockResolvedValue(list(answer.stops.length));
+      const again = render(WhereToBuy, opened({ shown: false }));
+      await screen.findByTestId('edmc-sent');
+      await again.rerender(opened());
+      await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(1));
+    });
+
+    it('waits until it is known what is in EDMC, on a page that is loaded afresh', async () => {
+      rememberSearch(SITE, { answer, searchedAt: '2026-01-01T00:00:00Z' });
+      let known: (routes: MyRoutes) => void = () => {};
+      vi.mocked(api.getMyRoute).mockReturnValue(
+        new Promise((done) => (known = done)),
+      );
+      render(WhereToBuy, opened());
+      await tick();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+      known({
+        routes: [
+          {
+            route_id: '00000000-0000-4000-8000-000000000056',
+            kind: 'buying',
+            // The carrier it was all for has jumped since.
+            stops: stopsOf(answer, [CARRIER]),
+            done: 1,
+            sent_at: '2026-12-23T14:00:00Z',
+          },
+        ],
+        commanders: [],
+      });
+      await screen.findByTestId('edmc-sent');
+      await tick();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+    });
+
+    it('looks all the same when what is in EDMC cannot be read', async () => {
+      vi.mocked(api.getMyRoute).mockRejectedValue(
+        new ApiError(502, 'a page', null),
+      );
+      render(WhereToBuy, opened());
+      await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(1));
+    });
+
+    it('says that it is looking again, and not to press for it', async () => {
+      rememberSearch(SITE, { answer, searchedAt: new Date().toISOString() });
+      vi.mocked(api.getHaulSellers).mockReturnValue(new Promise(() => {}));
+      const [first, ...rest] = needs.goods;
+      const more = [
+        { ...first, left: first.left + 1, to_buy: first.to_buy + 1 },
+      ];
+      render(
+        WhereToBuy,
+        opened({ needs: { ...needs, goods: [...more, ...rest] } }),
+      );
+      expect(await screen.findByTestId('haul-where-again')).toHaveTextContent(
+        'Looking again…',
+      );
+      expect(screen.queryByTestId('haul-where-stale')).toBeNull();
+    });
+
+    it('looks near the same place again for a day, and then from the build', async () => {
+      const near = {
+        ...answer,
+        near_id64: CARRIER.system_id64,
+        near_name: CARRIER.system,
+        places: {
+          ...answer.places,
+          [String(CARRIER.system_id64)]: { x: 1, y: 2, z: 3 },
+        },
+      };
+      const kept = (hours: number) =>
+        rememberSearch(SITE, {
+          answer: near,
+          searchedAt: new Date(Date.now() - hours * 3_600_000).toISOString(),
+        });
+      const from = () => vi.mocked(api.getHaulSellers).mock.calls.at(-1)?.[1];
+      kept(23);
+      const first = render(WhereToBuy, opened());
+      await waitFor(() =>
+        expect(from()).toHaveProperty('nearId64', CARRIER.system_id64),
+      );
+      first.unmount();
+      kept(25);
+      render(WhereToBuy, opened());
+      await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(2));
+      expect(from()).toHaveProperty('nearId64', null);
+    });
+
+    it('opens the options when it was not answered, to look again by hand', async () => {
+      vi.mocked(api.getHaulSellers).mockRejectedValueOnce(
+        new ApiError(502, 'a page', null),
+      );
+      render(WhereToBuy, opened());
+      expect(await screen.findByTestId('haul-where-problem')).toHaveTextContent(
+        'could not be reached',
+      );
+      expect(screen.getByTestId('haul-criteria')).toHaveAttribute('open');
+      await findStations();
+      expect(screen.queryByTestId('haul-where-problem')).toBeNull();
+    });
+
+    it('asks nothing when nothing is left to buy', async () => {
+      render(WhereToBuy, opened({ needs: { ...needs, goods: [] } }));
+      await tick();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+    });
+  });
+
   it('searches for the ticked builds together when no build is named, and says so', async () => {
     vi.mocked(api.getHaulSellersTogether).mockResolvedValue({
       ...answer,
@@ -545,10 +743,10 @@ describe('where to buy', () => {
     for (const column of [
       'Station',
       'Pad',
-      'Matches',
+      'Enough of',
       'System',
       'Distance',
-      'Arrival',
+      'From the star',
       'Market',
     ])
       expect(
@@ -647,7 +845,7 @@ describe('where to buy', () => {
       ).toBeTruthy();
   });
 
-  it('lists what is still to buy at the top, and folds the criteria away once a search is kept', async () => {
+  it('lists what is still to buy at the top, and folds the options away once a search is kept', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     const buying = screen.getByTestId('haul-buying');
     for (const want of toBuy)
@@ -656,7 +854,7 @@ describe('where to buy', () => {
     expect(criteria.open).toBe(true);
     await findStations();
     expect(criteria.open).toBe(false);
-    expect(within(criteria).getByText('Change criteria')).toBeTruthy();
+    expect(within(criteria).getByText('Change options')).toBeTruthy();
   });
 
   it('shrinks what is still to buy to one line once there is an answer, and it can be opened', async () => {

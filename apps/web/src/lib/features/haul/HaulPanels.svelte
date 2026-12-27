@@ -178,6 +178,7 @@
       </p>
       {#key oneLoad}
         <parts.WhereToBuy
+          shown={panel === 'where'}
           carriers={carriers.places?.carriers}
           marketId={null}
           {needs}
@@ -205,6 +206,7 @@
         </p>
         {#key loadBuilds.map((build) => build.market_id).join(',')}
           <parts.WhereToBuy
+            shown={panel === 'where'}
             carriers={carriers.places?.carriers}
             marketId={null}
             needs={loadTable}
@@ -220,6 +222,7 @@
     {:else if table && somethingToBuy}
       {#key chosenBuild ? chosenBuild.market_id : (whereMemory ?? 'together')}
         <parts.WhereToBuy
+          shown={panel === 'where'}
           carriers={carriers.places?.carriers}
           marketId={chosenBuild && !isPlanned(chosenBuild)
             ? chosenBuild.market_id
