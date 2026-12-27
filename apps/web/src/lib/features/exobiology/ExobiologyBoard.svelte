@@ -316,6 +316,7 @@
   const stops = $derived.by(() => {
     const at = new Map(ranking.map((id64, place) => [id64, place]));
     return (measured?.stops ?? [])
+      .filter(({ targets }) => targets.length > 0)
       .toSorted(
         (one, other) => at.get(one.system.id64)! - at.get(other.system.id64)!,
       )

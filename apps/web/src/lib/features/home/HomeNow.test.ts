@@ -24,6 +24,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { claimAnswer, CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
 import {
+  isOver,
   keepNextTargets,
   nextTargets,
 } from '$lib/features/exobiology/next-targets';
@@ -1305,7 +1306,14 @@ describe('the front page of a member', () => {
           kinds: [],
           walked: target.walked,
           bonus: target.bonus,
-          target: { ...target, sampled_at: NOW.toISOString() },
+          target: {
+            ...target,
+            sampled_at: NOW.toISOString(),
+            finds: target.finds.map((find) => ({
+              ...find,
+              sampled_at: NOW.toISOString(),
+            })),
+          },
           sampled: 1,
           done: false,
         })),
@@ -1321,6 +1329,8 @@ describe('the front page of a member', () => {
         here.system.id64,
         expect.any(AbortSignal),
       );
+      // Of a planet that turned out to have none of it the same is so.
+      expect(isOver(nextTargets.read().value, {}, here.system.id64)).toBe(true);
       // EDMC goes on as they jump, or now with one press, and the trip is as it was.
       await fireEvent.click(
         within(card).getByRole('button', {

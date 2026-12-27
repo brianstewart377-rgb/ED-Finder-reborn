@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
@@ -151,7 +152,8 @@ describe('the list, once more is known of one of its systems', () => {
       ...life,
       planets: [{ ...first, target: null }],
     });
-    expect(at(none)).toBeUndefined();
+    // The system stays in the list, for a trip that goes through it.
+    expect(at(none)!.targets).toEqual([]);
     expect(none.total_stops).toBe(all.total_stops - 1);
     // Of what would be new in their codex no other planet comes in.
     const onlyNew = { ...all, only_new: true };
@@ -182,6 +184,23 @@ describe('the list, once more is known of one of its systems', () => {
     const known = renewed(list, sampledBy(['stratum-tectonicas']));
     expect(at(known)!.targets[0].sampled_at).toBe(WHEN);
     expect(at(known)!.targets[0].kinds).toHaveLength(1);
+    // Its map shows other life and none of that.
+    const [first, ...others] = life.planets;
+    const none = renewed(list, {
+      ...life,
+      planets: [
+        {
+          ...first,
+          target: {
+            ...first.target!,
+            finds: first.target!.finds.slice(1),
+          },
+        },
+        ...others,
+      ],
+    });
+    expect(at(none)!.targets).toEqual([]);
+    expect(none.total_stops).toBe(list.total_stops - 1);
   });
 
   it('goes by what is on board too, with all three scans of each kind', () => {
@@ -302,6 +321,43 @@ describe('the page while they are at a target', () => {
     const kept = nextTargets.read().value!.stops.map(({ id64 }) => id64);
     expect(kept).not.toContain(HERE.system.id64);
     expect(kept).toHaveLength(all.stops.length - 1);
+  });
+
+  it('goes on along the trip from one that turned out to have none of it', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 40rem)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const [best, second] = all.stops;
+    const stops = [HERE, second, best].map(({ system }) => ({
+      system_id64: system.id64,
+      system: system.name,
+      words: 'To sample',
+    }));
+    theRoutes.has({ kind: 'trip', commander: ONE.journal_fid, stops });
+    render(ExobiologyBoard);
+    await waitFor(() => expect(card()).toHaveTextContent(HERE.system.name));
+    // Its map: nothing of what is looked for.
+    vi.mocked(api.getExobiologySystem).mockResolvedValue({
+      ...life,
+      planets: life.planets.map((one) => ({ ...one, target: null })),
+    });
+    vi.setSystemTime(Date.now() + 61_000);
+    fakeChanges.say('flown');
+    await waitFor(() => expect(card()).toHaveTextContent(second.system.name));
+    expect(card()).toHaveTextContent(
+      `Nothing is left for you in ${HERE.system.name}.`,
+    );
+    // It is no place that the trip has yet to go to, and it is passed over.
+    expect(screen.queryByTestId('exo-trip-elsewhere')).toBeNull();
+    expect(screen.getAllByTestId('exo-row')).toHaveLength(all.stops.length - 1);
+    await fireEvent.click(
+      within(card()).getByRole('button', { name: /^Next stop in EDMC/u }),
+    );
+    await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
+    expect(theRoutes.routes[0]).toMatchObject({ done: 1, stops });
+    vi.unstubAllGlobals();
   });
 
   it('keeps it in its place while something is left there', async () => {

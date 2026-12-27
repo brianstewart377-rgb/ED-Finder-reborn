@@ -18,6 +18,7 @@ import {
   worthTogether,
   type Marks,
 } from './exobiology';
+import { ofOneSpecies } from './renewed';
 
 /** Enough for an evening. */
 const KEPT_STOPS = 20;
@@ -40,6 +41,9 @@ export function keepNextTargets(
     found_at: now.toISOString(),
     start: found.start.name,
     range_ly: found.jump_range_ly,
+    ...(found.looking_for.species.length === 1
+      ? { species: found.looking_for.species[0].id }
+      : {}),
     stops: found.stops
       .filter((stop) => unsampled(stop).length > 0)
       .slice(0, KEPT_STOPS)
@@ -75,26 +79,27 @@ export function keepNextTargets(
   });
 }
 
-/** Takes out what they have sampled by now in the system they are in. The system
- * itself stays, with nothing left in it. */
-export function takeOutSampled({ planets }: ExobiologySystemLife): void {
-  const over = new Set(
-    planets
-      .filter(
-        ({ done, sampled, target }) =>
-          done || target?.sampled_at || (sampled > 0 && !target),
-      )
-      .map(({ body_id }) => body_id),
-  );
+/** Takes out what they have sampled by now in the system they are in, and what
+ * turned out not to be there, as the list itself does (renewed.ts). The system
+ * stays, with nothing left in it. */
+export function takeOutSampled({
+  system,
+  planets,
+}: ExobiologySystemLife): void {
   const kept = nextTargets.read().value;
-  if (!kept?.stops.some((stop) => stop.planets.some(({ id }) => over.has(id))))
-    return;
+  const stop = kept?.stops.find(({ id64 }) => id64 === system.id64);
+  if (!kept || !stop) return;
+  const left = stop.planets.filter(({ id }) => {
+    if (kept.species) return ofOneSpecies(kept.species, id, planets) === null;
+    const now = planets.find(({ body_id }) => body_id === id);
+    return now?.target && !now.target.sampled_at;
+  });
+  if (left.length === stop.planets.length) return;
   nextTargets.set({
     ...kept,
-    stops: kept.stops.map((stop) => ({
-      ...stop,
-      planets: stop.planets.filter(({ id }) => !over.has(id)),
-    })),
+    stops: kept.stops.map((one) =>
+      one === stop ? { ...one, planets: left } : one,
+    ),
   });
 }
 

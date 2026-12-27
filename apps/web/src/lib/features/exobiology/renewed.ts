@@ -14,6 +14,19 @@ import type {
 import { SPECIES, unsampled } from './exobiology';
 import { renewedStop } from './what-is-left';
 
+/** What is known now of one species on a planet: when it was sampled there, 'none'
+ * where it is not there after all, and null where there is still something to do. */
+export function ofOneSpecies(
+  species: string,
+  body: string,
+  planets: ExobiologySystemLife['planets'],
+): string | null {
+  const find = planets
+    .find(({ body_id }) => body_id === body)
+    ?.target?.finds.find(({ species_id }) => species_id === species);
+  return find ? (find.sampled_at ?? null) : 'none';
+}
+
 /** The planets of a stop as they are known now. */
 function planetsNow(
   { targets }: ExobiologyStop,
@@ -21,19 +34,16 @@ function planetsNow(
   { looking_for: lookingFor, only_new: onlyNew }: ExobiologyTargets,
 ): ExobiologyTarget[] {
   // The question is about all the well paid species. Of a list for one of them it
-  // tells what is sampled, and no more.
+  // tells where that is sampled, and where it turned out not to be.
   if (lookingFor.id !== SPECIES[0].id)
-    return targets.map((one) => {
-      const now = planets.find(({ body_id }) => body_id === one.body_id);
-      const counted = one.finds.filter((find) => find.counted);
-      const at = counted.map(
-        ({ species_id }) =>
-          now?.target?.finds.find((find) => find.species_id === species_id)
-            ?.sampled_at,
+    return targets.flatMap((one) => {
+      const state = ofOneSpecies(
+        lookingFor.species[0].id,
+        one.body_id,
+        planets,
       );
-      return !one.sampled_at && at.length > 0 && at.every(Boolean)
-        ? { ...one, sampled_at: at.toSorted().at(-1) }
-        : one;
+      if (state === 'none') return [];
+      return state && !one.sampled_at ? { ...one, sampled_at: state } : one;
     });
   const listed = new Set(targets.map(({ body_id }) => body_id));
   return planets
@@ -48,7 +58,7 @@ function planetsNow(
 
 /** The list with what is known by now of the system they are in. A planet that
  * turned out to have none of what is looked for is not on it any more, and one that
- * was found to have it is. */
+ * was found to have it is. A system can be left with no planet. */
 export function renewed(
   answer: ExobiologyTargets,
   life: ExobiologySystemLife,
@@ -75,10 +85,9 @@ function withTargets(
     ...answer,
     total: answer.total + left - were,
     total_stops: answer.total_stops + Number(left > 0) - Number(were > 0),
-    stops: answer.stops.flatMap((stop) => {
-      if (stop !== before) return stop;
-      return targets.length > 0 ? after : [];
-    }),
+    // It stays in the list with nothing in it too: a trip through the list goes past
+    // it then, and does not take it for a place that is no target.
+    stops: answer.stops.map((stop) => (stop === before ? after : stop)),
   };
 }
 
