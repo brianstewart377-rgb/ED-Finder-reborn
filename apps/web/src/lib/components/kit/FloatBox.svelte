@@ -50,7 +50,9 @@
   });
 </script>
 
-<span class="float" role="group" {...rest} {@attach floatBy(by)}>
+<!-- It can have the focus itself: a press on its words would give it to the page
+     around it, which means elsewhere. -->
+<span class="float" role="group" tabindex="-1" {...rest} {@attach floatBy(by)}>
   <span class="box cut-main">{@render children()}</span>
 </span>
 

@@ -81,7 +81,10 @@ describe('What a member notes about systems', () => {
         top = topOf($notes);
       });
       cy.get('[data-add-to-trip]').click();
-      cy.contains('[data-added-to-trip]', /Added to Trip of \d+ \p{L}+\./u);
+      // A press on what it says leaves it open.
+      cy.contains('[data-added-to-trip]', /Added to Trip of \d+ \p{L}+\./u)
+        .click('topLeft')
+        .should('be.visible');
       // It is said over the page, which stays where it is.
       cy.get('[data-your-notes]').should(($notes) =>
         expect(topOf($notes), 'the notes').to.equal(top),
