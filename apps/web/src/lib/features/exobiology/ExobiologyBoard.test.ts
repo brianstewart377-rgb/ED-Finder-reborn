@@ -900,6 +900,12 @@ describe('only what is new for their codex', () => {
     expect(said).toHaveTextContent(
       'Of what is looked for, nothing within 50 ly of Eta Carinae would be new in your codex.',
     );
+    // On a phone that is what they came for, and not the search.
+    expect(
+      within(screen.getByTestId('searched-for')).getByRole('button', {
+        name: 'Change',
+      }),
+    ).toHaveAttribute('aria-expanded', 'false');
     asked.mockResolvedValue(real);
     await fireEvent.click(
       within(said).getByRole('button', { name: 'Show all targets' }),
