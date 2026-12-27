@@ -953,11 +953,11 @@
     margin: 0;
     font-variant-numeric: tabular-nums;
   }
-  /* Building now: one line for each build, its number and name, then its
-     body, so the list stays short. */
   .next-shop {
     margin: 0.4rem 0 0;
   }
+  /* Building now: one line for each build, its number and name, then its
+     body, so the list stays short. */
   .building-list li {
     margin: 0.2rem 0;
   }

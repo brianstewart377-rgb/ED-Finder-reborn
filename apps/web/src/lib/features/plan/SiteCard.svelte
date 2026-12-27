@@ -669,7 +669,7 @@
             >{/if}
           <span>{progressText(real)}, {asOf(real.read_at)}</span>
         </p>{/if}
-      {#if cargoTonnes !== null}<p class:stale>
+      {#if cargoTonnes !== null && !real}<p class:stale>
           About {tonnes(cargoTonnes)} to haul (estimate).
         </p>{/if}
       {#if canLink || real?.state === 'building' || (cargoTonnes !== null && realSites !== null && real === null)}
