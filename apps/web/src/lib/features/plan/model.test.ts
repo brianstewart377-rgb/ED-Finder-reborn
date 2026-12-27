@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PlanBodiesV1, PlanFacilityV1, PlanSystemBodyV1 } from '$lib/api';
 import { colonyProjectsCodec } from '$lib/persistence/storage';
@@ -298,6 +300,34 @@ describe('planner request and slots', () => {
       body_ref: 'belt:10',
       economy: { kind: null, parent_ref: '1', has_rings: true },
     });
+  });
+
+  it("sends a real base in a star's belt with the belt's star, where Plan counts it", () => {
+    // The request is what the engine is asked in tests/test_cpe_real_colonies.py,
+    // whose answer is what the game shows at that system's ports.
+    const belt = JSON.parse(
+      readFileSync(
+        resolve(
+          process.cwd(),
+          '../../tests/fixtures/belt_base/a-base-in-a-stars-belt.json',
+        ),
+        'utf8',
+      ),
+    ) as {
+      bodies: PlanBodiesV1;
+      sites: PlannerSite[];
+      request: { bodies: { is_belt?: boolean; economy: object }[] };
+    };
+    const model = { system_id64: '1', sites: belt.sites, slots: {} };
+    expect(toPlanRequest(model, belt.bodies)).toEqual(belt.request);
+    expect(
+      belt.request.bodies
+        .filter((body) => body.is_belt)
+        .map((body) => body.economy),
+    ).toEqual([
+      { kind: null, parent_ref: '0', has_rings: true },
+      { kind: null, parent_ref: '0', has_rings: true },
+    ]);
   });
 
   it("counts a star's asteroid belt as a ring for its economies", () => {

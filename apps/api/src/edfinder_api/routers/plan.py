@@ -858,7 +858,9 @@ def engine_inputs(body: PlanRequestV1) -> tuple[Plan, tuple[EconomyBody, ...], E
         sites=tuple(Site(**item.model_dump()) for item in body.sites),
     )
     bodies = tuple(
-        EconomyBody(item.body_ref, **item.economy.model_dump())
+        # A belt's parent is its star, where its builds count.
+        EconomyBody(item.body_ref, **item.economy.model_dump(),
+                    counts_at=item.economy.parent_ref if item.is_belt else None)
         if item.economy is not None else EconomyBody(item.body_ref)
         for item in body.bodies
     )
