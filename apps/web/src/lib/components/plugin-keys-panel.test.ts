@@ -15,6 +15,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import {
   BOXES,
   NEVER_SENT,
+  SEND_EXPLORATION,
   SENT_EACH_MINUTE,
   SENT_FOR_HAUL,
   SENT_IF_USED,
@@ -74,11 +75,36 @@ describe('keys for the EDMC plugin on the Account page', () => {
     expect(link).toHaveClass('primary-button');
     expect(
       screen.getByTestId('plugin-steps').querySelectorAll('li'),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
     // With no key yet they are open: this is what to do next.
     await waitFor(() =>
       expect(screen.getByTestId('plugin-steps')).toBeVisible(),
     );
+  });
+
+  it('is of use to who has never seen EDMC, and has them tick before they send the past', async () => {
+    vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+    render(PluginKeysPanel);
+    await screen.findByText('You have no keys yet.');
+    const steps = [
+      ...screen.getByTestId('plugin-steps').querySelectorAll('li'),
+    ];
+    expect(
+      within(steps[0]).getByRole('link', { name: 'Get it from its makers' }),
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/EDCD/EDMarketConnector/releases/latest',
+    );
+    // Sent before it is ticked, nothing of what they flew goes along.
+    const at = (words: string) =>
+      steps.findIndex((step) =>
+        step.textContent?.replace(/\s+/gu, ' ').includes(words),
+      );
+    expect(at(SEND_EXPLORATION.name)).toBeGreaterThan(0);
+    expect(at('Send past journals')).toBeGreaterThan(at(SEND_EXPLORATION.name));
+    // There is nothing to update yet.
+    expect(screen.getByText('How to install it')).toBeVisible();
+    expect(screen.queryByTestId('plugin-update-steps')).toBeNull();
   });
 
   it('says how to put a newer one in place, in the words of EDMC and of the plugin’s README', async () => {

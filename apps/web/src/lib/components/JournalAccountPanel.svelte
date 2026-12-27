@@ -13,6 +13,7 @@
   } from '$lib/api/client';
   import { JOURNAL_PARSER_VERSION } from '@ed-finder/planner-core/journal';
   import { heldInAll, heldWords } from '$lib/journal/held';
+  import CopyText from '$lib/components/CopyText.svelte';
   import { streamJournals } from '$lib/journal/parse';
   import { createOldJournalsNote } from '$lib/persistence/stores';
   import {
@@ -32,6 +33,11 @@
 
   const STOPPED =
     'Stopped. What was sent is kept. To go on, press Import journals again.';
+
+  /** Where Windows has them. In the window that asks for files, this as the file
+   * name goes to the folder. */
+  const JOURNAL_FOLDER =
+    '%USERPROFILE%\\Saved Games\\Frontier Developments\\Elite Dangerous';
 
   let commanders = $state<VerifiedCommanderResponse[]>([]);
   let selected = $state<FileList | undefined>();
@@ -248,7 +254,15 @@
         </span>
       </div>
       <p class="state-copy">
-        Up to 2,000 files. You can stop and carry on later.
+        The files are on the PC you play on, in
+        <code>Saved Games\Frontier Developments\Elite Dangerous</code><CopyText
+          text={JOURNAL_FOLDER}
+          what="folder, to paste as the file name in the window that opens"
+        />
+      </p>
+      <p class="state-copy">
+        Up to 2,000 files. You can stop and carry on later. With the plugin you
+        need not do this: press Send past journals in EDMC.
       </p>
       <div class="identity-panel-heading">
         <button
