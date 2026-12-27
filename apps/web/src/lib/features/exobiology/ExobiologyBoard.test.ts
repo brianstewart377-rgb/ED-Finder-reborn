@@ -831,11 +831,11 @@ describe('all the high-value species', () => {
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
 
-  it('says how the list is ordered, in the help of its column', async () => {
+  it('says for which species the chance is, in the help of its column', async () => {
     await searchForAll();
-    await fireEvent.click(screen.getByRole('button', { name: 'On average' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Chance' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'each species by its own chance, and the time for each too',
+      'The big figure is for the one named first.',
     );
   });
 });
@@ -1310,15 +1310,14 @@ describe('the words', () => {
     expect(screen.queryByTestId('exo-vents')).toBeNull();
   });
 
-  it('says whether the site keeps a record of who walked where', async () => {
-    for (const [walks_recorded, said] of [
-      [false, 'no record yet of who has walked where'],
-      [true, 'come from what players reported'],
-    ] as const) {
+  it('says what players saw only where the site keeps a record of it', async () => {
+    for (const walks_recorded of [false, true]) {
       asked.mockResolvedValue({ ...real, walks_recorded });
       await openAndSearch();
       await fireEvent.click(screen.getByRole('button', { name: 'Untouched' }));
-      expect(screen.getByRole('tooltip')).toHaveTextContent(said);
+      const help = screen.getByRole('tooltip').textContent;
+      expect(help).toContain('Of ten planets like this one');
+      expect(help.includes('are what players saw')).toBe(walks_recorded);
       cleanup();
     }
   });
