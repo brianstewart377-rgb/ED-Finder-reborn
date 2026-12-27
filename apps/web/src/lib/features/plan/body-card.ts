@@ -270,7 +270,8 @@ function isStar(body: PlanSystemBodyV1): boolean {
   return body.body_type?.trim().toLowerCase() === 'star';
 }
 
-/** A gas giant is all air: the game names no atmosphere for one. */
+/** A gas giant is all air: the game names no atmosphere for one, though a few
+ * records say it has none. */
 function isGiant(body: PlanSystemBodyV1): boolean {
   return (
     body.economy_kind === 'gas_giant' || body.economy_kind === 'water_giant'
@@ -399,7 +400,7 @@ export function bodyFacts(
               scannedAt: body.source_updated_at,
             }),
           },
-          ...(isGiant(body) && !body.atmosphere
+          ...(isGiant(body)
             ? []
             : [
                 {

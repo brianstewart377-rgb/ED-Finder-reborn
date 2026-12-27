@@ -46,8 +46,10 @@
   <Panel title="Life" data-testid="system-life">
     {#if planets.length > 0}
       <p class="sum" data-testid="system-life-sum">
-        <strong>{lifeInAll(life)}</strong>{#if life.lived_in}. People live or
-          build here, so the first-time bonus is gone.{/if}
+        <strong>{lifeInAll(life)}</strong>{#if life.nobody_lives_yet}. There is
+          a station or a building site here. Whether the first-time bonus still
+          pays is not known.{:else if life.lived_in}. People live here, so the
+          first-time bonus is gone.{/if}
       </p>
       <ul>
         {#each planets as one (one.body_id)}

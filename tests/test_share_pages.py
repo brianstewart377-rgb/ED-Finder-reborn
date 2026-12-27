@@ -144,6 +144,15 @@ def test_a_preview_robot_is_told_the_systems_name_place_and_picture(share_databa
     assert (meta(page, "og:image:width"), meta(page, "og:image:height")) == ("1200", "630")
 
 
+def test_the_bodies_are_counted_as_the_game_counts_them(share_database):
+    """Maia has 50 stars and planets, and six empty points that pairs circle."""
+    async def scenario(client):
+        return await client.get("/s/8216113749", headers=DISCORD)
+
+    described = meta(through_the_routes(share_database, scenario).text, "og:description")
+    assert "50 catalogued bodies." in described
+
+
 def test_a_robot_asking_about_a_system_that_does_not_exist_is_told_so(share_database):
     async def scenario(client):
         return await client.get("/s/9000000000000000001", headers=DISCORD)
@@ -189,7 +198,7 @@ def test_a_picture_drawn_once_is_served_from_the_cache_the_next_time(share_datab
     assert (first.headers["x-cache"], second.headers["x-cache"]) == ("MISS", "HIT")
     assert first.content == second.content and second.content.startswith(share_router.PNG_SIGNATURE)
     # Kept under the data set it was drawn from, so a new data set gets a new card.
-    assert list(cache.values) == ["og:v3:%s:%d" % (generation, system["id64"])]
+    assert list(cache.values) == ["og:v4:%s:%d" % (generation, system["id64"])]
 
 
 def test_no_picture_for_a_system_or_a_data_set_that_does_not_exist(share_database):

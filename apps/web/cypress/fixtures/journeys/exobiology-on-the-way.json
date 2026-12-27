@@ -151,6 +151,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": null,
+            "chance_with_one_fewer": null,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -234,6 +236,8 @@
             ],
             "biological_signals": 2,
             "geological_signals": 0,
+            "land_from_signals": 4,
+            "chance_with_one_fewer": 0.25,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -304,6 +308,8 @@
             ],
             "biological_signals": 5,
             "geological_signals": 0,
+            "land_from_signals": 4,
+            "chance_with_one_fewer": 0.25,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -374,6 +380,8 @@
             ],
             "biological_signals": 5,
             "geological_signals": 0,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.07,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -444,6 +452,8 @@
             ],
             "biological_signals": 5,
             "geological_signals": 0,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.07,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -532,6 +542,8 @@
             ],
             "biological_signals": 3,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.15,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -602,6 +614,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.49,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -685,6 +699,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.49,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -750,6 +766,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.15,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -815,6 +833,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.15,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -898,6 +918,8 @@
             ],
             "biological_signals": 2,
             "geological_signals": 0,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.15,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -986,6 +1008,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.07,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1031,9 +1055,9 @@
         "evidence": "known",
         "pay_cr": 58001951,
         "pay_if_there_cr": 150185320,
-        "minutes": 32.2,
+        "minutes": 34.2,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 108058601,
+        "cr_per_hour": 101621626,
         "targets": [
           {
             "body_id": "108086487257388202",
@@ -1069,6 +1093,8 @@
             ],
             "biological_signals": 1,
             "geological_signals": 0,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.49,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1090,7 +1116,7 @@
               "least_with_bonus_cr": 5000000,
               "most_with_bonus_cr": 95000000
             },
-            "minutes": 18.38,
+            "minutes": 20.41,
             "far_minutes": null,
             "gravity_g": 0.399445600081574,
             "temperature_k": 180.545197,
@@ -1139,6 +1165,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.49,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1182,11 +1210,11 @@
         "jumps": 0,
         "planets_known": 13,
         "evidence": "known",
-        "pay_cr": 47502348,
+        "pay_cr": 48122476,
         "pay_if_there_cr": 52483567,
-        "minutes": 38.5,
+        "minutes": 38.9,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 74020317,
+        "cr_per_hour": 74229428,
         "targets": [
           {
             "body_id": "612492518084061513",
@@ -1202,10 +1230,10 @@
                 "value_with_bonus_cr": 64674500,
                 "sample_spacing_m": 150,
                 "grows_on": null,
-                "chance": 0.714078374455733,
+                "chance": 0.7092348284960422,
                 "basis": "genus_list",
                 "sightings": null,
-                "measured_on": 1283,
+                "measured_on": 1572,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null,
@@ -1219,10 +1247,10 @@
                 "value_with_bonus_cr": 71568500,
                 "sample_spacing_m": 150,
                 "grows_on": null,
-                "chance": 0.2597968069666183,
+                "chance": 0.27598944591029023,
                 "basis": "genus_list",
                 "sightings": null,
-                "measured_on": 1283,
+                "measured_on": 1572,
                 "seen_at": null,
                 "counted": true,
                 "sampled_at": null,
@@ -1233,12 +1261,14 @@
               {
                 "genus": "Recepta",
                 "species": ["Recepta Umbrux", "Recepta Conditivus"],
-                "chance": 0.9739,
+                "chance": 0.9852,
                 "new_for_codex": []
               }
             ],
             "biological_signals": 2,
             "geological_signals": 0,
+            "land_from_signals": null,
+            "chance_with_one_fewer": null,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1252,7 +1282,7 @@
               "people_ly": 3117.5,
               "walked_share": 0.444
             },
-            "pay_cr": 47502348,
+            "pay_cr": 48122476,
             "pay_if_there_cr": 52483567,
             "all_life": {
               "least_cr": 14624700,
@@ -1260,7 +1290,7 @@
               "least_with_bonus_cr": 73123500,
               "most_with_bonus_cr": 89463000
             },
-            "minutes": 36.52,
+            "minutes": 36.95,
             "far_minutes": null,
             "gravity_g": 0.270116141531559,
             "temperature_k": 198.645401,
@@ -1324,6 +1354,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.15,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1389,6 +1421,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.15,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1472,6 +1506,8 @@
             ],
             "biological_signals": null,
             "geological_signals": null,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.15,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1517,9 +1553,9 @@
         "evidence": "known",
         "pay_cr": 6501694,
         "pay_if_there_cr": 72241040,
-        "minutes": 7.9,
+        "minutes": 11.6,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 49287553,
+        "cr_per_hour": 33760972,
         "targets": [
           {
             "body_id": "324259906746042963",
@@ -1555,6 +1591,8 @@
             ],
             "biological_signals": 1,
             "geological_signals": 0,
+            "land_from_signals": 2,
+            "chance_with_one_fewer": 0.09,
             "walked": {
               "state": "unknown",
               "seen_at": null,
@@ -1576,7 +1614,7 @@
               "least_with_bonus_cr": 8500000,
               "most_with_bonus_cr": 9500000
             },
-            "minutes": 3.38,
+            "minutes": 7.02,
             "far_minutes": null,
             "gravity_g": 0.569558682573672,
             "temperature_k": 305.873383,

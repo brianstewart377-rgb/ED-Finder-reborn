@@ -132,6 +132,17 @@ class Options:
     threads: int | None = None
 
 
+def nothing_meets_it(options: Options) -> NoPlan:
+    """No layout meets the request, in words a member reads too."""
+    budget = "" if options.budget is None else ", the budget"
+    return NoPlan("No layout meets everything asked for. A body with no port needs one founded there, "
+                  f"within the points{budget} and the free slots.")
+
+
+def nothing_in_time() -> NoPlan:
+    return NoPlan("No layout was found in the time there is. Asking for less at once may help.")
+
+
 def second_lead(lead: int) -> int:
     """How far a target's second economy must lead the rest, in hundredths,
     where its first must lead the second by ``lead``: half of that, but never

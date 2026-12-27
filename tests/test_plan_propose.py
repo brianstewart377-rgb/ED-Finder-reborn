@@ -305,7 +305,7 @@ def test_the_time_limit_and_the_thread_are_the_servers(monkeypatch):
     answer = ask(hr_w())
     assert (answer.status_code, answer.json()) == (400, {
         "error": "no_layout",
-        "message": "No layout was found within the time limit of 0.001 s. Allow more time."})
+        "message": "No layout was found in the time there is. Asking for less at once may help."})
 
 
 def test_the_route_can_be_switched_off(monkeypatch):

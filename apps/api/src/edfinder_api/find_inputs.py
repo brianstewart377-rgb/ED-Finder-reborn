@@ -74,7 +74,9 @@ SELECT body.system_id64, signal.body_pk,
  GROUP BY body.system_id64, signal.body_pk
 """
 # The body types counted as a system's known bodies: not barycentres or belt
-# clusters.
+# clusters. A barycentre is the empty point two bodies circle. Spansh's file
+# lists those that were scanned among the bodies, and ``systems.loaded_body_count``
+# counts them; the game's own count of a system's bodies does not.
 COUNTED_BODY_TYPES = ("star", "planet")
 
 
@@ -109,6 +111,18 @@ def known_bodies(rows: SystemRows) -> int:
     """How many of the system's stars, planets and moons are held."""
     return sum(1 for body in rows.bodies
                if body["lifecycle_state"] == "ACTIVE" and body["body_type"] in COUNTED_BODY_TYPES)
+
+
+def known_bodies_sql(schema: str, system: str) -> str:
+    """The same count, as a value in a statement, for a page that shows it and
+    reads no bodies. ``system``: the column that has the system's number. It
+    reads that system's own bodies and no others, by bodies_system_idx."""
+    counted = ", ".join(f"'{code}'" for code in COUNTED_BODY_TYPES)
+    return f"""(SELECT count(*)
+              FROM {schema}.bodies body
+              JOIN v3_vocab.body_type body_type USING (body_type_id)
+             WHERE body.system_id64 = {system} AND body.lifecycle_state = 'ACTIVE'
+               AND body_type.public_code IN ({counted}))"""
 
 
 @dataclass(frozen=True)
