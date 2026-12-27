@@ -15,14 +15,19 @@
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import { figure } from '$lib/words/figures';
   import { lightYearsAway, runBy, WHOSE_HELP } from './can-claim';
+  import GoAndClaim from './GoAndClaim.svelte';
 
   let {
     system,
+    name: claimed,
     seller,
     now,
   }: {
     /** The system to be claimed. */
     system: Id64;
+    /** Its name, or null where it cannot be claimed now: then nobody is sent
+     *  there. */
+    name: string | null;
     /** The place the box names already. */
     seller: ClaimSeller;
     now: number;
@@ -114,6 +119,12 @@
             >{#if !near}{name}<CopyText text={name} />{/if}
             <span class="quiet">Run by {by.who}</span></span
           >
+          {#if claimed !== null}<GoAndClaim
+              {system}
+              name={claimed}
+              seller={other}
+              there
+            />{/if}
         {:else}
           <strong>{by.words}</strong>
           {#if near}
@@ -125,6 +136,12 @@
               ></span
             >
           {/if}
+          {#if claimed !== null}<GoAndClaim
+              {system}
+              name={claimed}
+              seller={other}
+              brief
+            />{/if}
         {/if}
       </span>
     {/each}

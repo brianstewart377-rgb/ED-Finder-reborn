@@ -9,6 +9,19 @@ export interface ClaimStops {
   beacon: RouteStop;
 }
 
+const BUY = 'Buy the claim at ';
+
+/** Of a list in EDMC: whether a stop buys the claim on this system. Bought at
+ *  another station, that is no stop any more. */
+export const buysClaimOn =
+  (system: Id64) =>
+  (stop: RouteStop, then: RouteStop | undefined): boolean =>
+    !!stop.put_in &&
+    !!stop.words?.startsWith(BUY) &&
+    !!then?.put_in &&
+    then.system_id64 === system &&
+    then.words === beaconStop(system, '').words;
+
 export const beaconStop = (system: Id64, name: string): RouteStop => ({
   system_id64: system,
   system: name,
@@ -25,7 +38,7 @@ export const claimStops = (
     system_id64: seller.system_id64,
     system: seller.system_name ?? `System ${seller.system_id64}`,
     words: wordsForAStop(
-      `Buy the claim at ${seller.station_name}. The 24 hours start then.`,
+      `${BUY}${seller.station_name}. The 24 hours start then.`,
     ),
   },
   beacon: beaconStop(system, name),

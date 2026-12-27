@@ -139,7 +139,12 @@
               {#if line.tone === 'yes'}
                 <GoAndClaim system={line.inReach} {name} {seller} />
               {/if}
-              <ClaimPlaces system={line.inReach} {seller} {now} />
+              <ClaimPlaces
+                system={line.inReach}
+                name={line.tone === 'yes' ? name : null}
+                {seller}
+                {now}
+              />
             {/if}
           {/if}
           {#if line.inARow}

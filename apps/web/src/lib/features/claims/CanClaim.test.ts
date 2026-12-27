@@ -356,7 +356,11 @@ describe('going to claim it', () => {
     show(state);
     await fireEvent.click(screen.getByRole('button'));
   };
-  const key = () => screen.findByRole('button', { name: /^Go and claim it/u });
+  // The one for the station the box names; each of the others has its own.
+  const key = () =>
+    screen.findByRole('button', {
+      name: new RegExp(`^Go and claim it( for [^:]+)?: ${NAME}$`, 'u'),
+    });
 
   it('puts the station and then the system next in EDMC, and says so', async () => {
     const pressed: string[] = [];
@@ -388,6 +392,78 @@ describe('going to claim it', () => {
     );
     expect(await screen.findByText('Next in EDMC')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Go and/u })).toBeNull();
+  });
+
+  it('goes by whichever of the stations they press, their own faction’s first', async () => {
+    follow("Aisling's Angels");
+    const [here, corps, angels] = CLAIM_PLACES.places;
+    const sol = {
+      ...angels.seller,
+      system_id64: '10477373803',
+      system_name: 'Sol',
+      distance_ly: 12.1,
+    };
+    vi.mocked(api.getClaimPlaces).mockResolvedValue({
+      places: [here, corps, { ...angels, seller: sol }],
+      more: 0,
+    });
+    await open(there([trip([stop('1')])]));
+    const theirs = await screen.findByRole('button', {
+      name: 'Go and claim it there: Matsubayashi Town',
+    });
+    expect(theirs.closest('[role=listitem]')).toHaveTextContent(
+      'Two stops in EDMC: Matsubayashi Town, then this system. Your trip goes on after them.',
+    );
+    await fireEvent.click(theirs);
+    const words = () =>
+      vi
+        .mocked(api.sendMyRoute)
+        .mock.lastCall![1].stops.map((one) => [one.system, one.words]);
+    const then = [
+      [NAME, beacon.words],
+      ['System 1', 'A look'],
+    ];
+    expect(words()).toEqual([
+      ['Sol', 'Buy the claim at Matsubayashi Town. The 24 hours start then.'],
+      ...then,
+    ]);
+    await screen.findByText('Next in EDMC');
+    // Another one instead: the claim is bought once.
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Buy it there: Mackenzie Shirilla Driving School',
+      }),
+    );
+    expect(words()).toEqual([
+      [
+        corps.seller.system_name,
+        'Buy the claim at Mackenzie Shirilla Driving School. The 24 hours start then.',
+      ],
+      ...then,
+    ]);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Mackenzie Shirilla/u }),
+      ).toBeNull(),
+    );
+    await fireEvent.click(await key());
+    expect(words()).toEqual([[buy.system, buy.words], ...then]);
+  });
+
+  it('offers no way to the other stations once the claim is bought, nor where the game may refuse', async () => {
+    const elsewhere = () =>
+      screen.queryByRole('button', { name: /^Buy it there|^Go and/u });
+    await open(there([trip([put(buy), put(beacon)], { done: 1 })]));
+    await screen.findByRole('list');
+    await screen.findByText('Next in EDMC');
+    expect(elsewhere()).toBeNull();
+    cleanup();
+    queryClient.clear();
+    await open(there(), RUINS);
+    await screen.findByRole('list');
+    // Long enough for what may be sent to be known, and nothing comes of it.
+    await new Promise((done) => setTimeout(done, 30));
+    expect(elsewhere()).toBeNull();
   });
 
   it('says what becomes of what they sent before, and for whom it is', async () => {

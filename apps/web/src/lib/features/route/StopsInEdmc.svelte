@@ -6,7 +6,13 @@
   import type { RouteStop } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import { createMyRoute } from './my-route.svelte';
-  import { areNext, asNextStops, whatOfTheRest } from './next-stop';
+  import {
+    areNext,
+    asNextStops,
+    isNextStop,
+    whatOfTheRest,
+    without,
+  } from './next-stop';
 
   let {
     stops,
@@ -14,6 +20,8 @@
     about,
     what,
     commander,
+    goes = () => false,
+    brief = false,
   }: {
     stops: readonly RouteStop[];
     /** On the key: "Go and claim it". */
@@ -25,6 +33,12 @@
     /** Whose they are, by their Frontier ID or by name; else the one who is
      *  picked, or who flew last. */
     commander?: string | null;
+    /** Which stops still ahead these take the place of: asked of each, with the
+     *  one after it. */
+    goes?: Parameters<typeof without>[1];
+    /** One of many: a few small words, and nothing once the first of these is
+     *  behind them. */
+    brief?: boolean;
   } = $props();
 
   const route = createMyRoute();
@@ -35,7 +49,7 @@
     ),
   );
   const before = $derived(route.before(whom));
-  const next = $derived(asNextStops(before, stops));
+  const next = $derived(asNextStops(without(before, goes), stops));
   const rest = $derived(whatOfTheRest(before));
   const count = $derived(['One stop', 'Two stops'][stops.length - 1]);
   /** Said where there are two of them. */
@@ -57,7 +71,22 @@
   }
 </script>
 
-{#if route.ready && stops.length}
+{#if route.ready && brief}
+  {#if isNextStop(before, stops[0])}
+    <span class="sent small" role="status"
+      ><Check aria-hidden="true" size={14} />Next in EDMC{forWhom}</span
+    >
+  {:else if !areNext(before, stops)}
+    <button
+      type="button"
+      class="small"
+      disabled={route.busy}
+      aria-label={`${words}${forWhom}: ${about}`}
+      title={[`In EDMC${forWhom}: ${what}.`, rest].filter(Boolean).join(' ')}
+      onclick={send}>{words}</button
+    >
+  {/if}
+{:else if route.ready && stops.length}
   {@const sent = areNext(before, stops)}
   <span class="go" data-stops-in-edmc={sent ? 'sent' : 'open'}>
     {#if sent}
@@ -100,5 +129,24 @@
   .quiet {
     color: var(--text-muted);
     font-size: 0.8rem;
+  }
+  .small {
+    justify-self: start;
+    min-height: 1.75rem;
+    font-size: 0.82rem;
+  }
+  button.small {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font-family: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    cursor: pointer;
+  }
+  button.small:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 </style>
