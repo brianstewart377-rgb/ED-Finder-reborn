@@ -63,7 +63,7 @@ class Bank(NamedTuple):
     def until(self) -> float:
         """The first Thursday whose payment it cannot make."""
         first = self.at + (THURSDAY - self.at) % WEEK
-        # The little on top: 78.3 divided by 26.1 is 2.9999999999999996 here.
+        # The little on top: 55.05 divided by 18.35 is 2.9999999999999996 here.
         return first + int(max(0.0, self.held) / self.weekly + 1e-6) * WEEK
 
 

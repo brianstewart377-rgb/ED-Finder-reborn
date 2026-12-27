@@ -65,13 +65,13 @@ def test_it_lasts_until_the_first_thursday_it_cannot_pay():
 
 @pytest.mark.parametrize("weeks", range(1, 8))
 def test_a_bank_that_holds_so_many_whole_weeks_pays_each_of_them(weeks):
-    """78.3 divided by 26.1 is a little less than 3 in the computer's arithmetic."""
-    services = {"Refuel", "Repair", "Rearm", "Exploration", "Bartender", "Shipyard", "Outfitting", "VistaGenomics"}
-    one = bank.bank_of(stats(26_100_000 * weeks, services))
-    assert one.weekly == pytest.approx(26.1)
+    """55.05 divided by 18.35 is a little less than 3 in the computer's arithmetic."""
+    services = {"Exploration", "Outfitting", "Shipyard"}
+    one = bank.bank_of(stats(18_350_000 * weeks, services))
+    assert one.weekly == pytest.approx(18.35)
     first = seconds_of("2026-02-26T07:00:00Z")
     assert (one.until() - first) / bank.WEEK == weeks
-    assert (bank.bank_of(stats(26_100_000 * weeks - 1_000, services)).until() - first) / bank.WEEK == weeks - 1
+    assert (bank.bank_of(stats(18_350_000 * weeks - 1_000, services)).until() - first) / bank.WEEK == weeks - 1
 
 
 def test_weeks_later_it_is_still_known_and_a_day_that_has_passed_is_said_to_have():

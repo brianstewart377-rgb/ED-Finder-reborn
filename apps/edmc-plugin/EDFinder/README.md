@@ -190,8 +190,9 @@ and with it, which is five times as much. Where it can be several sums it says f
 
 The bonus goes to the first who **sells** a species there, not to the first who walks there. So the second
 figure is there for a planet that says **walked on** too: somebody may have walked there and sold
-nothing. Nobody knows before you sell. Where people live or build in the system there is no bonus, and
-no word of one: the game says how many live there, and a station you dock at says it too.
+nothing. Nobody knows before you sell. Where people live or build in the system the plugin counts no bonus, as
+ED-Finder does, and has no word of one: the game says how many live there, and a station you dock at says it too.
+Whether it is still paid beside a building site where nobody lives yet is not known.
 
 `ls` is how far it is from the star you arrive at, and `g` its gravity. From 1 g on it says **heavy**.
 
