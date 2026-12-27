@@ -11,12 +11,15 @@ from typing import Any, Callable
 import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
+from edfinder_planets import Table, table
 from edfinder_watcher import changes_what_is_on_board
 from edfinder_this_pc import LEAVE_IT, TICK_HERE
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _copy_choice, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread, scaled)
 
-COPY, COPIED, COPY_LARGE = "Copy name", "Copied", "Copy name (large pad)"
+# Without a key: what to do, and nothing that does nothing yet.
+NOT_CONNECTED = "Not connected yet"
+SET_UP = "1. Open the Account page and make a key.\n2. Here in EDMC: File, Settings, ED-Finder. Paste the key there and press Save."
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
 # the window does not grow and shrink with what is said. The second stands beside a name.
 # In pixels where letters have their usual size (``edfinder_wiring.scaled``).
@@ -32,10 +35,36 @@ def _show_status(_event: Any = None) -> None:
         _ui["status"]["text"] = text
         _show_unread()
         _show_this_pc()
+    if _ui.get("tested"):
+        _say_in_prefs(_ui.pop("tested"))
+
+
+def _say_in_prefs(text: str) -> None:
+    label = _ui.get("prefs_status")
+    if label is not None:
+        try:
+            label["text"] = text
+        except Exception:  # noqa: BLE001 - the settings window has been closed
+            _ui.pop("prefs_status", None)
+
+
+def copy_words(system: str, copied: bool = False) -> str:
+    """What stands on a key that copies a system's name: several can be there at once."""
+    return "%s %s" % ("Copied" if copied else "Copy", system)
+
+
+def _show_set_up() -> None:
+    if _ui.get("set_up") is not None:
+        key = bool(_settings()[0])
+        _show_or_hide("set_up", not key)
+        _show_or_hide("keys", key)
+        if key and _ui["status"]["text"] == NOT_CONNECTED:
+            _ui["status"]["text"] = "Waiting for the game"
 
 
 def _show_this_pc(_event: Any = None) -> None:
-    """What this PC sends, always; and what only another PC does."""
+    """What this PC does not send, or what waits; and what only another PC sends."""
+    _show_set_up()
     here, sender = wiring._this_pc, wiring._sender
     if here is None or _ui.get("sends") is None:
         return
@@ -100,13 +129,13 @@ def _show_unsold() -> None:
         said += "\nSell at %s" % whole_parts(buyers[0].words())
         said += "\nLarge pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 else ""
     _ui["unsold_text"]["text"] = said
+    # The two can be in one system: one key then.
+    names = tuple(dict.fromkeys(one.system for one in buyers))
     for number, name in enumerate(("unsold_copy", "unsold_copy_large")):
-        _show_or_hide(name, number < len(buyers))
-    names = tuple(one.system for one in buyers)
-    if names != _ui.get("unsold_systems"):
-        _ui["unsold_systems"] = names
-        _ui["unsold_copy"]["text"] = COPY
-        _ui["unsold_copy_large"]["text"] = COPY_LARGE
+        _show_or_hide(name, number < len(names))
+        if number < len(names) and names != _ui.get("unsold_systems"):
+            _ui[name]["text"] = copy_words(names[number])
+    _ui["unsold_systems"] = names
 
 
 def _copy_buyer(number: int, button: str) -> None:
@@ -115,7 +144,7 @@ def _copy_buyer(number: int, button: str) -> None:
         return
     frame.clipboard_clear()
     frame.clipboard_append(names[number])
-    _ui[button]["text"] = COPIED
+    _ui[button]["text"] = copy_words(names[number], True)
 
 
 def _show_unread() -> None:
@@ -156,7 +185,7 @@ def _copy_when_done() -> None:
     frame.clipboard_clear()
     frame.clipboard_append(found[1])
     if _ui.get("target_name") == found[1]:
-        _ui["target_copy"]["text"] = COPIED
+        _ui["target_copy"]["text"] = copy_words(found[1], True)
     _tell("Copied the next system: %s" % found[1])
 
 
@@ -169,7 +198,7 @@ def whole_parts(line: str) -> str:
 
 def _show_planets(_event: Any = None) -> None:
     if wiring._life is not None and _ui.get("planets") is not None:
-        _show_lines("planets", "\n".join(whole_parts(line) for line in wiring._life.lines()))
+        _ui["planets"].show(*table(*wiring._life.looked()))
         _copy_when_done()
 
 
@@ -243,11 +272,14 @@ def _show_target(_event: Any = None) -> None:
     if wiring._target is None or _ui.get("target") is None:
         return
     seen = wiring._target.view()
+    if seen.system is None and wiring._route is not None and not wiring._route.playing:
+        # "after your next jump" is no news while the game is shut.
+        seen.lines = []
     _show_or_hide("target", bool(seen.lines))
     _ui["target_text"]["text"] = "\n".join(seen.lines)
     _show_or_hide("target_buttons", seen.system is not None)
     if seen.system != _ui.get("target_system"):
-        _ui["target_copy"]["text"] = COPY
+        _ui["target_copy"]["text"] = copy_words(seen.name) if seen.name else ""
     _ui["target_system"], _ui["target_name"] = seen.system, seen.name
     _copy_when_done()
 
@@ -266,7 +298,7 @@ def _copy_target() -> None:
         return
     frame.clipboard_clear()
     frame.clipboard_append(name)
-    _ui["target_copy"]["text"] = COPIED
+    _ui["target_copy"]["text"] = copy_words(name, True)
 
 
 def _skip_target() -> None:
@@ -305,78 +337,73 @@ def plugin_app(parent: Any) -> Any:
     wide = scaled(parent, WIDEST)
     frame = tk.Frame(parent)
     frame.columnconfigure(1, weight=1)
+    # What has keys stands on top, and below it what grows and shrinks as they fly: a key that
+    # moves under the pointer is another key, and Skip is one of them.
     tk.Label(frame, text="ED-Finder:").grid(row=0, column=0, sticky=tk.NW)
-    _ui["status"] = tk.Label(frame, text="Waiting for the game" if _settings()[0] else "Add your key in Settings",
+    _ui["status"] = tk.Label(frame, text="Waiting for the game" if _settings()[0] else NOT_CONNECTED,
                              anchor=tk.W, justify=tk.LEFT, wraplength=scaled(parent, WIDEST_STATUS))
     _ui["status"].grid(row=0, column=1, sticky=tk.EW)
-    _ui["sends"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["sends"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
-    _ui["offer"] = tk.Frame(frame)
-    _ui["offer"].grid(row=10, column=0, columnspan=2, sticky=tk.EW)
-    _ui["offer_text"] = tk.Label(_ui["offer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["offer_text"].grid(row=0, column=0, sticky=tk.W)
-    answers = tk.Frame(_ui["offer"])
-    answers.grid(row=1, column=0, sticky=tk.W)
-    tk.Button(answers, text=TICK_HERE, command=_tick_here_too).grid(row=0, column=0, sticky=tk.W)
-    tk.Button(answers, text=LEAVE_IT, command=_leave_it).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
-    _ui["site"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["site"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
-    _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["goods"].grid(row=3, column=0, columnspan=2, sticky=tk.EW)
-    if wiring._route is not None:
-        wiring._route.attach(frame, 4, wide)
-    _ui["carriers"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["carriers"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
-    _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["planets"].grid(row=6, column=0, columnspan=2, sticky=tk.EW)
-    _ui["target"] = tk.Frame(frame)
-    _ui["target"].grid(row=7, column=0, columnspan=2, sticky=tk.EW)
-    _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["target_text"].grid(row=0, column=0, sticky=tk.W)
-    _ui["target_buttons"] = tk.Frame(_ui["target"])
-    _ui["target_buttons"].grid(row=1, column=0, sticky=tk.W)
-    _ui["target_copy"] = tk.Button(_ui["target_buttons"], text=COPY, command=_copy_target)
-    _ui["target_copy"].grid(row=0, column=0, sticky=tk.W)
-    tk.Button(_ui["target_buttons"], text="Skip", command=_skip_target).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
-    _ui["unsold"] = tk.Frame(frame)
-    _ui["unsold"].grid(row=8, column=0, columnspan=2, sticky=tk.EW)
-    _ui["unsold_text"] = tk.Label(_ui["unsold"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["unsold_text"].grid(row=0, column=0, sticky=tk.W)
-    copies = tk.Frame(_ui["unsold"])
-    copies.grid(row=1, column=0, sticky=tk.W)
-    _ui["unsold_copy"] = tk.Button(copies, text=COPY, command=lambda: _copy_buyer(0, "unsold_copy"))
-    _ui["unsold_copy"].grid(row=0, column=0, sticky=tk.W)
-    _ui["unsold_copy_large"] = tk.Button(copies, text=COPY_LARGE, command=lambda: _copy_buyer(1, "unsold_copy_large"))
-    _ui["unsold_copy_large"].grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
-    _ui["deaths"] = tk.Frame(frame)
-    _ui["deaths"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
-    tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=wide).grid(
-        row=0, column=0, sticky=tk.W)
-    tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
-    # In the same place: that one is for a ticked box, and this one for an empty one.
-    _ui["not_sent"] = tk.Label(frame, text=NOT_SENT_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["not_sent"].grid(row=9, column=0, columnspan=2, sticky=tk.EW)
-    _ui["not_sent"].grid_remove()
-    buttons = tk.Frame(frame)
-    buttons.grid(row=11, column=0, columnspan=2, sticky=tk.W)
-    tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
-    tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+
+    def words(name: str, row: int, text: str = "", inside: Any = None) -> None:
+        _ui[name] = tk.Label(frame if inside is None else inside, text=text, anchor=tk.W, justify=tk.LEFT, wraplength=wide)
+        _ui[name].grid(row=row, column=0, columnspan=2, sticky=tk.EW)
+
+    def part(name: str, row: int, inside: Any = None) -> Any:
+        _ui[name] = tk.Frame(frame if inside is None else inside)
+        _ui[name].grid(row=row, column=0, columnspan=2, sticky=tk.W if inside is not None else tk.EW)
+        return _ui[name]
+
+    def key(inside: Any, text: str, press: Callable[[], None], column: int = 0) -> Any:
+        made = tk.Button(inside, text=text, command=press)
+        made.grid(row=0, column=column, sticky=tk.W, padx=(6 if column else 0, 0))
+        return made
+
+    set_up = part("set_up", 1)
+    words("set_up_text", 0, SET_UP, set_up)
+    key(part("set_up_keys", 1, set_up), "Open Account page", _open_account_page)
+    keys = part("keys", 1)
+    key(keys, "Send past journals", _send_past_journals_now)
+    key(keys, "Open Haul page", _open_haul_page, 1)
     if wiring._tracker is not None:
-        show = tk.Button(buttons)
-        show.grid(row=0, column=2, sticky=tk.W, padx=(6, 0))
-        wiring._tracker.attach(show, _ui["status"])
-    _ui["newer"] = tk.Frame(frame)
-    _ui["newer"].grid(row=12, column=0, columnspan=2, sticky=tk.EW)
-    _ui["newer_text"] = tk.Label(_ui["newer"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["newer_text"].grid(row=0, column=0, columnspan=2, sticky=tk.W)
-    tk.Button(_ui["newer"], text="Open Account page", command=_get_newer).grid(row=1, column=0, sticky=tk.W)
-    tk.Button(_ui["newer"], text="Not now", command=_put_newer_away).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
-    # Below the button whose end it can be about.
-    _ui["unread"] = tk.Frame(frame)
-    _ui["unread"].grid(row=13, column=0, columnspan=2, sticky=tk.EW)
-    _ui["unread_text"] = tk.Label(_ui["unread"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
-    _ui["unread_text"].grid(row=0, column=0, sticky=tk.W)
-    tk.Button(_ui["unread"], text="OK, read", command=_put_unread_away).grid(row=1, column=0, sticky=tk.W)
+        wiring._tracker.attach(key(keys, "", lambda: None, 2), _ui["status"])
+    words("sends", 2)
+    if wiring._route is not None:
+        wiring._route.attach(frame, 3, wide)
+    target = part("target", 4)
+    words("target_text", 0, inside=target)
+    beside = part("target_buttons", 1, target)
+    _ui["target_copy"] = key(beside, "", _copy_target)
+    key(beside, "Skip", _skip_target, 1)
+    unsold = part("unsold", 5)
+    words("unsold_text", 0, inside=unsold)
+    beside = part("unsold_keys", 1, unsold)
+    _ui["unsold_copy"] = key(beside, "", lambda: _copy_buyer(0, "unsold_copy"))
+    _ui["unsold_copy_large"] = key(beside, "", lambda: _copy_buyer(1, "unsold_copy_large"), 1)
+    words("carriers", 6)
+    words("site", 7)
+    words("goods", 8)
+    _ui["planets"] = Table(tk, frame, wide)
+    _ui["planets"].frame.grid(row=9, column=0, columnspan=2, sticky=tk.EW)
+    # What asks for an answer comes seldom, and is at the foot: nothing moves for it.
+    deaths = part("deaths", 10)
+    words("deaths_text", 0, DEATHS_LINE, deaths)
+    key(part("deaths_keys", 1, deaths), "OK, send deaths too", _agree_to_deaths)
+    # In the same place: that one is for a ticked box, and this one for an empty one.
+    words("not_sent", 10, NOT_SENT_LINE)
+    _ui["not_sent"].grid_remove()
+    offer = part("offer", 11)
+    words("offer_text", 0, inside=offer)
+    beside = part("offer_keys", 1, offer)
+    key(beside, TICK_HERE, _tick_here_too)
+    key(beside, LEAVE_IT, _leave_it, 1)
+    newer = part("newer", 12)
+    words("newer_text", 0, inside=newer)
+    beside = part("newer_keys", 1, newer)
+    key(beside, "Open Account page", _get_newer)
+    key(beside, "Not now", _put_newer_away, 1)
+    unread = part("unread", 13)
+    words("unread_text", 0, inside=unread)
+    key(part("unread_keys", 1, unread), "OK, read", _put_unread_away)
     _ui["frame"] = frame
     frame.bind("<<EDFinderStatus>>", _show_status)
     frame.bind("<<EDFinderTarget>>", _show_target)
@@ -384,8 +411,9 @@ def plugin_app(parent: Any) -> Any:
     frame.bind("<<EDFinderPlanets>>", _show_planets)
     # An event from a thread is lost while the window is not on the screen yet.
     frame.bind("<Map>", _on_the_screen)
-    for name in ("site", "goods", "planets"):
+    for name in ("site", "goods"):
         _show_lines(name, "")
+    _ui["planets"].show("", [])
     _show_this_pc()
     _look_at_the_carriers()
     _on_the_screen()

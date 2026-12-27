@@ -577,8 +577,7 @@ class Sender:
             refused = self.refused_in(batch, receipt)
             self.explore_sent += self.answered(batch, receipt, refused)
             self.refused += refused
-            self.tell(self.with_refused("Sent %s line%s of exploration · %s" % (
-                "{:,}".format(self.explore_sent), "" if self.explore_sent == 1 else "s", time.strftime("%H:%M"))))
+            self.tell(self.with_refused(self.went()))
         elif status == 403:
             self.not_taken("This commander is not linked to your ED-Finder account", NOT_LINKED)
         else:
@@ -620,8 +619,7 @@ class Sender:
             self.places_told[fid] = place.at
             if status == 200:
                 self.taken_at = time.strftime("%H:%M")
-                self.tell(self.with_refused("Sent: you are in %s · %s" % (
-                    place.name, time.strftime("%H:%M"))))
+                self.tell(self.with_refused(self.went()))
             elif status == 403:
                 self.tell("This commander is not linked to your ED-Finder account")
             else:
@@ -670,6 +668,15 @@ class Sender:
             self.place_problem = problem
             self.tell(problem)
 
+    def went(self) -> str:
+        """What the window says when something was taken: "All sent 22:41" while every box is ticked and
+        nothing waits, else "Sent 22:41"; and of past journals how much is still to go."""
+        waiting = len(self.items) + len(self.explored)
+        if waiting and (self.reading_past or self.past_last is not None):
+            return "Sending past journals: %s line%s to go" % ("{:,}".format(waiting), "" if waiting == 1 else "s")
+        everything = all(box is not None and box.on() for box in (self.choice, self.explore, self.carrier))
+        return "%s %s" % ("All sent" if everything and not waiting else "Sent", time.strftime("%H:%M"))
+
     def with_refused(self, text: str) -> str:
         """With the running total of events the site refused, if any, added: the
         window keeps only the last line, and "send past journals" is many
@@ -707,8 +714,7 @@ class Sender:
                 refused = self.refused_in(batch, receipt)
                 self.sent += self.answered(batch, receipt, refused)
                 self.refused += refused
-                self.tell(self.with_refused("Sent %s events · %s" % (
-                    "{:,}".format(self.sent), time.strftime("%H:%M"))))
+                self.tell(self.with_refused(self.went()))
             elif status == 403:
                 self.not_taken("This commander is not linked to your ED-Finder account", NOT_LINKED)
             elif status == 413:

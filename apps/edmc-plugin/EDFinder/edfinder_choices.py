@@ -128,7 +128,7 @@ SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you for the life you choose beside it, from ED-Finder's own list. Needs "
     "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
     "the distance below, what you look for and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
-    "While a trip you sent has stops left, only the trip's next stop is shown and nothing is asked. "
+    "While a trip you sent has stops left, or stops to buy at, only the next stop is shown and nothing is asked. "
     "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
     "for all your commanders, until you put them back there.")
 

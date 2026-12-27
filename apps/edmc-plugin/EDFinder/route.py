@@ -74,7 +74,7 @@ BUYING, TRIP = "buying", "trip"
 FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
 # For how many lists it is kept what was bought: one for each commander, and some.
 LISTS_KEPT = 8
-COPY, COPIED, NEXT, BACK = "Copy name", "Copied", "Next", "Back"
+NEXT, BACK = "Next", "Back"
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -109,6 +109,11 @@ def whole(value: Any) -> Optional[int]:
     except (TypeError, ValueError, OverflowError):
         return None
     return number if number > 0 else None
+
+
+def copy_words(system: str, copied: bool = False) -> str:
+    """What stands on a key that copies a system's name: several can be there at once."""
+    return "%s %s" % ("Copied" if copied else "Copy", system)
 
 
 def ago(seconds: float) -> str:
@@ -244,8 +249,10 @@ class Route:
         self.on_change: Callable[[], None] = lambda: None
         # Told what ED-Finder says of the jumps of the member's carriers.
         self.on_carriers: Callable[[Any], None] = lambda jumps: None
-        # Its part of EDMC's main window: what was drawn last, and for which of the changes.
+        # Its part of EDMC's main window: what was drawn last, and for which of the changes. And
+        # whether the tracker's window is open, which has the same stop with the same keys.
         self.panel: Any = None
+        self.shown_elsewhere: Callable[[], bool] = lambda: False
         self.drawn: Any = None
         self.told = -1
         self.route: Optional[Stops] = None
@@ -805,6 +812,11 @@ class Route:
             stop = self._stop()
             return stop is not None and not stop.trip
 
+    def leads(self) -> bool:
+        """Whether a stop of either kind says where to go next."""
+        with self.lock:
+            return self._stop() is not None
+
     def on_trip(self) -> bool:
         """Whether a system of a trip is next."""
         with self.lock:
@@ -826,22 +838,22 @@ class Route:
         self._look()
 
     def keys_in(self, tk: Any, frame: Any, **looks: Any) -> "Keys":
-        """Copy name, Next and Back in a frame of any window."""
+        """Copy (the system), Next and Back in a frame of any window."""
         return Keys(self, tk, frame, **looks)
 
     @quietly
     def _look(self) -> None:
         self.panel.after(LOOK_EVERY_MS, self._look)
-        seen = self.seen()
-        if self.drawn == seen:
+        elsewhere, seen = self.shown_elsewhere(), self.seen()
+        if self.drawn == (seen, elsewhere):
             return
-        self.drawn = seen
+        self.drawn = seen, elsewhere
         if self.told != seen[0]:
             self.told = seen[0]
             self.on_change()
         said = self.said()
         # No empty line in the window while there is nothing to say.
-        if said is None:
+        if said is None or elsewhere:
             self.panel.grid_remove()
             return
         self.text["text"] = "\n".join(said.lines())
@@ -850,19 +862,19 @@ class Route:
 
 
 class Keys:
-    """Copy name, Next and Back: in EDMC's main window, and in the tracker's."""
+    """Copy (the system), Next and Back: in EDMC's main window, and in the tracker's."""
 
     def __init__(self, route: Route, tk: Any, frame: Any, **looks: Any):
         self.frame = frame
         self.system = ""
-        self.copy = tk.Button(frame, text=COPY, command=self._copy, **looks)
+        self.copy = tk.Button(frame, text="", command=self._copy, **looks)
         self.next = tk.Button(frame, text=NEXT, command=route.next, **looks)
         self.back = tk.Button(frame, text=BACK, command=route.back, **looks)
         self.all = (self.copy, self.next, self.back)
 
     def show(self, said: Said) -> None:
         if said.system != self.system:
-            self.copy["text"] = COPY
+            self.copy["text"] = copy_words(said.system)
         self.system = said.system
         for place, (key, shown) in enumerate(((self.copy, bool(said.system)), (self.next, bool(said.system)),
                                               (self.back, said.back))):
@@ -876,4 +888,4 @@ class Keys:
         if self.system:
             self.frame.clipboard_clear()
             self.frame.clipboard_append(self.system)
-            self.copy["text"] = COPIED
+            self.copy["text"] = copy_words(self.system, True)

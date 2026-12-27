@@ -48,7 +48,8 @@ def edmc(monkeypatch):
     for name in ("_sender", "_target", "_tracker", "_route", "_newer"):
         monkeypatch.setattr(plugin.wiring, name, None)
     named = dict.fromkeys(("Frame", "Label", "EntryMenu", "Checkbutton"), Widget)
-    tk = types.SimpleNamespace(**named, Button=Button, OptionMenu=lambda parent, *_: Widget(parent), W="w", NW="nw", EW="ew",
+    tk = types.SimpleNamespace(**named, Button=Button, OptionMenu=lambda parent, *_: Widget(parent), W="w", NW="nw", E="e", EW="ew",
+                               font=types.SimpleNamespace(Font=lambda **_: types.SimpleNamespace(configure=lambda **_: None)),
                                LEFT="left", StringVar=lambda value: value, IntVar=lambda value: value)
     monkeypatch.setitem(sys.modules, "tkinter", tk)
     monkeypatch.setitem(sys.modules, "myNotebook", tk)
@@ -161,7 +162,7 @@ def test_what_was_said_before_that_is_there_too_and_no_line_makes_the_window_wid
     assert edmc.ui["status"]["text"] == "Waiting for the game"
     edmc.ui["frame"].bound["<Map>"](None)
     assert edmc.ui["status"]["text"] == "Connected to ED-Finder"
-    for line in ("status", "site", "goods", "planets", "target_text", "not_sent", "newer_text", "unread_text"):
+    for line in ("status", "sends", "site", "goods", "target_text", "not_sent", "newer_text", "unread_text"):
         assert 0 < int(edmc.ui[line]["wraplength"]) <= 420, line
 
 

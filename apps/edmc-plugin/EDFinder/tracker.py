@@ -817,6 +817,10 @@ class Tracker:
         # EDMC paints its theme once every plugin's part is made.
         button.after(LOOK_EVERY_MS, self.window.open_as_left)
 
+    def is_open(self) -> bool:
+        """Whether its window is there. For EDMC's main thread."""
+        return self.window is not None and self.window.top is not None
+
     @quietly
     def opened(self, on: bool) -> None:
         self.choices.set_open(on)

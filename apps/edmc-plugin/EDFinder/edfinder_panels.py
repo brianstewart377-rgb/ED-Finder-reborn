@@ -213,7 +213,7 @@ KINDS_SHOWN = 7
 SPOTS_SHOWN, SPOTS_BESIDE = 4, 2
 
 
-def _signals(left: Optional[int]) -> str:
+def signals(left: Optional[int]) -> str:
     return "not counted" if left is None else "%d signal%s" % (left, "" if left == 1 else "s")
 
 
@@ -258,7 +258,7 @@ def _planet(panel: Panel, spot: Spot) -> None:
     if not spot.kinds and spot.likely:
         panel.lines(spot.likely[:1].upper() + spot.likely[1:], WHITE)
     if not spot.kinds:
-        panel.pair("%s of life" % _signals(spot.left) if spot.left else "Life not counted", "map it to see which")
+        panel.pair("%s of life" % signals(spot.left) if spot.left else "Life not counted", "map it to see which")
 
 
 def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: int, beside: bool) -> None:
@@ -267,7 +267,7 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: int, beside: bool) -> 
         first = number == 0
         name = "Then %s" % spot.name if beside and first else spot.name
         panel.words(fitted(name, 84), ORANGE if beside or not first else WHITE)
-        panel.words(fitted(spot.in_short, 95) or _signals(spot.left), WHITE if spot.in_short and first else QUIET, PAD + 88)
+        panel.words(fitted(spot.in_short, 95) or signals(spot.left), WHITE if spot.in_short and first else QUIET, PAD + 88)
         if spot.walked is False:
             panel.words("×5", GREEN, PAD + 184)
         panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 250)
@@ -359,7 +359,7 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", s
         _needed(panel, view)
     if spots and spots[0].left:
         panel.rule()
-        panel.pair("Life here too: %s" % spots[0].name, spots[0].in_short or _signals(spots[0].left), QUIET)
+        panel.pair("Life here too: %s" % spots[0].name, spots[0].in_short or signals(spots[0].left), QUIET)
     _foot(panel, clocks, unsold)
     return panel
 

@@ -18,7 +18,7 @@ from edfinder_choices import (
     NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
     SITE_SETTING, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_window import _open_account_page, _queue_past_journals, _show_this_pc, explore_chosen
+from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_this_pc, explore_chosen
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
     _target_choice, _taken, _tell, _ui, scaled)
@@ -29,6 +29,8 @@ logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 # EDMC's settings do not scroll, and OK is at the foot of them, below the tallest plugin's
 # tab: this one stays short, and has a Save of its own at the top.
 WIDE = 700
+# Where the stops are asked for (route.py): with the key alone it says whether that is right.
+STOPS_ADDRESS = "/api/v1/plugin/route"
 
 
 def _tidy_up(_event: Any = None) -> None:
@@ -206,15 +208,6 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     _show_this_pc()
 
 
-def _say_in_prefs(text: str) -> None:
-    label = _ui.get("prefs_status")
-    if label is not None:
-        try:
-            label["text"] = text
-        except Exception:  # noqa: BLE001 - the settings window has been closed
-            _ui.pop("prefs_status", None)
-
-
 def _test_connection(cmdr: str) -> None:
     _save_settings()
     key, site = _settings()
@@ -222,30 +215,34 @@ def _test_connection(cmdr: str) -> None:
     if not key:
         _say_in_prefs("Paste your key first.")
         return
-    if not fid:
-        _say_in_prefs("Start the game first, so the plugin knows your commander.")
-        return
     if not safe_address(site):
         _say_in_prefs("The address must start with https://, so the key is not sent in the open.")
         return
     _say_in_prefs("Testing…")
 
+    def says(text: str) -> None:
+        # In the main window, and beside the key as well (_show_status).
+        _ui["tested"] = "%s." % text
+        _tell(text)
+
     def run() -> None:
+        # Before the game has said who plays the key alone is tried, with the question for the stops.
+        where, body = (ADDRESS, {"fid": fid, "plugin_version": VERSION, "events": []}) if fid else (STOPS_ADDRESS, {})
         try:
-            answer = _post(site.rstrip("/") + ADDRESS, {"fid": fid, "plugin_version": VERSION, "events": []}, key)
+            answer = _post(site.rstrip("/") + where, body, key)
         except Exception as failure:  # noqa: BLE001
             logger.info("ED-Finder: test failed: %s", failure)
-            _tell("ED-Finder can't be reached")
+            says("ED-Finder can't be reached")
             return
         # A 200 whose body is a JSON object (the receipt, which an empty batch also gets)
         # comes as (200, receipt): only the status matters here.
         status = answer[0] if isinstance(answer, tuple) else answer
-        _tell({200: "Connected to ED-Finder", 401: "ED-Finder did not accept the key",
-               403: "This commander is not linked to your ED-Finder account",
-               503: "ED-Finder is not ready for the plugin yet"}.get(status, "ED-Finder answered %d" % status))
+        says({200: "Connected to ED-Finder" if fid else "ED-Finder accepts the key. Start the game, and it connects",
+              401: "ED-Finder did not accept the key",
+              403: "This commander is not linked to your ED-Finder account",
+              503: "ED-Finder is not ready for the plugin yet"}.get(status, "ED-Finder answered %d" % status))
 
     threading.Thread(target=run, name="ED-Finder test", daemon=True).start()
-    _say_in_prefs("Testing… the answer appears in EDMC's main window.")
 
 
 def _send_past_journals() -> None:

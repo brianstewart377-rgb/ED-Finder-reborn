@@ -17,6 +17,7 @@ import types
 import pytest
 
 from tests.test_edmc_plugin import MY_FID, plugin, samples
+from tests.test_plugin_life import planet
 from tests.test_plugin_newer import edmc  # noqa: F401 - a fixture
 from tests.test_plugin_route import Pilot
 from tests.test_plugin_tracker import Clock, hauler, site  # noqa: F401 - fixtures
@@ -196,10 +197,10 @@ def test_a_word_about_the_planets_that_never_came_is_made_good_by_the_next_look(
     life = plugin.Life(lambda: None)
     monkeypatch.setattr(wiring, "_life", life)
     life.told = True
-    said = ["A 1: 3 life signals"]
-    monkeypatch.setattr(life, "lines_now", lambda most=4: said)
+    for line in planet("A 1"):
+        life.line(MY_FID, line)
     plugin._look_at_the_carriers()
-    assert edmc.ui["planets"]["text"].replace("\u00a0", " ") == said[0] and life.told is False
+    assert edmc.ui["planets"].shown[1][0].name == "A 1" and life.told is False
 
 
 def test_when_the_settings_close_their_old_variables_are_thrown_away_on_edmcs_own_thread(edmc, monkeypatch):  # noqa: F811

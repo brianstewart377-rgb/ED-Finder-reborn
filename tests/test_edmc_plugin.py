@@ -409,7 +409,7 @@ def test_sent_events_leave_the_queue_and_the_key_goes_with_them():
     out.send_waiting()
     ((url, body, key),) = site.posted
     assert url == "https://ed-finder.test/api/v1/plugin/events" and key == "edfp_key"
-    assert len(body["events"]) == 5 and not out.items and told[-1].startswith("Sent 5 events")
+    assert len(body["events"]) == 5 and not out.items and told[-1].startswith("Sent ")
 
 
 AHEAD = "event 0: the event's time is more than a day ahead of the site's clock"
@@ -455,7 +455,7 @@ def test_events_the_site_refused_are_said_in_the_window_and_written_to_the_log(c
         out.send_waiting()
     assert not out.items, "refused events are not sent again"
     assert out.sent == 0, "none of them counts as sent"
-    assert told[-1].startswith("Sent 0 events") and told[-1].endswith("· 3 refused, see EDMC's log")
+    assert told[-1].startswith("Sent ") and told[-1].endswith("· 3 refused, see EDMC's log")
     assert "the site refused 3 of 3 events" in caplog.text
     assert "more than a day ahead of the site's clock" in caplog.text
     assert "a fourth" not in caplog.text, "the first three reasons are enough for the log"
@@ -467,7 +467,7 @@ def test_only_the_events_the_site_kept_are_counted_as_sent():
     for line in samples()[:3]:
         out.add(MY_FID, line, None)
     out.send_waiting()
-    assert out.sent == 2 and told[-1].startswith("Sent 2 events") and "· 1 refused" in told[-1]
+    assert out.sent == 2 and told[-1].startswith("Sent ") and "· 1 refused" in told[-1]
 
 
 def test_a_receipt_without_a_usable_count_is_a_plain_sent(caplog):
@@ -481,7 +481,7 @@ def test_a_receipt_without_a_usable_count_is_a_plain_sent(caplog):
         with caplog.at_level("WARNING"):
             out.send_waiting()
         assert not out.items and out.sent == 1, answer
-        assert told[-1].startswith("Sent 1 events") and "refused" not in told[-1], answer
+        assert told[-1].startswith("Sent ") and "refused" not in told[-1], answer
     assert "refused" not in caplog.text
 
 
@@ -497,8 +497,8 @@ def test_a_refusal_in_an_early_batch_is_still_said_after_the_later_batches():
     out.send_waiting()
     assert len(site.posted) == 3 and not out.items
     assert out.sent == 3 and out.refused == 1
-    assert told[0].startswith("Sent 1 events") and told[0].endswith("· 1 refused, see EDMC's log")
-    assert told[-1].startswith("Sent 3 events") and told[-1].endswith("· 1 refused, see EDMC's log")
+    assert told[0].startswith("Sent ") and told[0].endswith("· 1 refused, see EDMC's log")
+    assert told[-1].startswith("Sent ") and told[-1].endswith("· 1 refused, see EDMC's log")
 
 
 def test_a_count_larger_than_the_batch_is_held_to_the_batch():
@@ -619,7 +619,7 @@ def test_nothing_is_sent_to_an_address_that_is_not_https_and_the_window_says_so(
     address[0] = "https://ed-finder.test/"
     out.settings_changed()
     out.send_waiting()
-    assert not out.items and len(site.posted) == 1 and told[-1].startswith("Sent 1 event")
+    assert not out.items and len(site.posted) == 1 and told[-1].startswith("Sent ")
 
 
 def test_testing_the_connection_refuses_an_address_that_is_not_https(settings_tab, monkeypatch):
@@ -697,7 +697,7 @@ def test_an_error_while_sending_is_said_and_the_next_round_tries_again(monkeypat
     out.one_round()
     assert told == ["Not sending: an error (ValueError), see EDMC's log; will try again"] and out.items
     out.one_round()
-    assert not out.items and told[-1].startswith("Sent 1 events")
+    assert not out.items and told[-1].startswith("Sent ")
 
 
 class FakeConfig:
@@ -1459,7 +1459,7 @@ def test_ticked_it_sends_the_system_and_the_time_and_nothing_else(tmp_path):
     assert site.posted[-1] == (PLACE, {"fid": MY_FID, "system": 101, "at": "2026-12-22T10:00:00Z"}, "edfp_key")
     # Only the newest: the site keeps no other.
     assert len(places_sent(site)) == 1
-    assert told[-1].startswith("Sent: you are in Next System · ")
+    assert told[-1].startswith("Sent ")
     # Told once.
     out.one_round()
     assert len(places_sent(site)) == 1
@@ -1525,7 +1525,7 @@ def test_a_commander_the_account_does_not_have_does_not_stop_the_other(tmp_path)
     out.one_round()
     out.one_round()
     assert [body["fid"] for body in places_sent(site)] == [MY_FID, OTHER_FID]
-    assert told[0] == "This commander is not linked to your ED-Finder account" and "you are in" in told[1]
+    assert told[0] == "This commander is not linked to your ED-Finder account" and told[1].startswith("Sent ")
 
 
 def test_unticking_the_box_has_the_site_forget_and_say_so(tmp_path):
@@ -1863,6 +1863,8 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert arrived.wait(20)
         whole.journal_entry("Test Commander One", False, None, None, depot(), {"FID": MY_FID})
         assert whole.wiring._watcher.site_lines[0].startswith("This site: ")
+        # While stops to buy at lead the way, or a trip, the next target waits.
+        assert whole._target.on_trip == whole.wiring._route.leads
     finally:
         whole.plugin_stop()
     for thread in started:

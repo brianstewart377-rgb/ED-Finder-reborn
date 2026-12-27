@@ -1126,11 +1126,13 @@ def test_a_trip_that_waited_is_back_with_the_answer_to_the_last_move(pilot):
 def test_only_a_system_of_a_trip_still_to_go_to_is_being_on_a_trip(tripper, pilot):
     # Stations to buy at are not, and nor is nothing at all.
     assert pilot.route.on_trip() is False and Pilot().route.on_trip() is False
+    # Stops to buy at say where to go next as much as a trip does.
+    assert pilot.route.leads() and pilot.route.shopping() and not Pilot().route.leads() and not Pilot().route.shopping()
     assert tripper.route.on_trip() is True
     tripper.route.next()
     assert tripper.route.on_trip() is True
     tripper.route.next()
-    assert tripper.route.on_trip() is False
+    assert tripper.route.on_trip() is False and not tripper.route.leads()
     tripper.route.back()
     assert tripper.route.on_trip() is True
 
@@ -1181,9 +1183,10 @@ def test_edmcs_window_shows_it_with_its_keys(on_screen, pilot, monkeypatch):
     monkeypatch.setattr(keys.frame, "clipboard_clear", copied.clear, raising=False)
     monkeypatch.setattr(keys.frame, "clipboard_append", copied.append, raising=False)
     press(keys.copy)
-    assert copied == [STOPS[0]["system"]] and keys.copy["text"] == route.COPIED
+    assert copied == [STOPS[0]["system"]] and keys.copy["text"] == "Copied %s" % STOPS[0]["system"]
     press(keys.next)
     panel.waiting.pop()()
+    assert keys.copy["text"].endswith(STOPS[1]["system"])
     assert pilot.route.text["text"].startswith("Next stop 2 of 3") and [key.shown for key in keys.all] == [True] * 3
     press(keys.back)
     panel.waiting.pop()()
@@ -1192,6 +1195,16 @@ def test_edmcs_window_shows_it_with_its_keys(on_screen, pilot, monkeypatch):
     pilot.later()
     panel.waiting.pop()()
     assert panel.shown is False
+
+
+def test_with_the_trackers_window_open_edmcs_own_does_not_show_it_again(on_screen, pilot):
+    panel, opened = pilot.route.panel, [True]
+    pilot.route.shown_elsewhere = lambda: opened[0]
+    panel.waiting.pop()()
+    assert panel.shown is False
+    opened[0] = False
+    panel.waiting.pop()()
+    assert panel.shown is True
 
 
 def test_the_windows_say_how_long_ago_as_time_goes_by(on_screen, pilot):
@@ -1282,6 +1295,6 @@ def test_the_settings_and_the_guide_say_what_is_sent():
     for said in ("stops from the Haul page, or a trip, it says which of them is next", "Once a minute it asks",
                  "says whether the game is running"):
         assert said in plugin.ALWAYS_SENT, said
-    for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off",
+    for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", "**Copy** with the system's name", "Take it off",
                  "sold out 20 minutes ago", "says whose they are", "whether the game is running", "not written down"):
         assert said in guide, said
