@@ -50,10 +50,13 @@
   let {
     where,
     shown: inView = true,
+    onnearme,
   }: {
     where: LastSeen;
     /** The view is open. */
     shown?: boolean;
+    /** Opens the targets near them, with only what is not in this codex yet. */
+    onnearme?: () => void;
   } = $props();
 
   let codex = $state.raw<ExobiologyCodex | null>(null);
@@ -355,6 +358,13 @@
             {/if}
           </p>
         </div>
+        {#if kind === LIFE && here !== null && onnearme}
+          <Key
+            title="Targets near you with a well paid species or colour that you have not found in their region"
+            onclick={onnearme}
+            data-testid="codex-near-me">New ones near me</Key
+          >
+        {/if}
         <Switch
           label="What to show"
           options={choices}

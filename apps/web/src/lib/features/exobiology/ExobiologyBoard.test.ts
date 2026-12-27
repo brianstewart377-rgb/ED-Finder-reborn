@@ -840,6 +840,94 @@ describe('all the high-value species', () => {
   });
 });
 
+describe('only what is new for their codex', () => {
+  const shown = () => screen.queryByTestId('exo-codex-switch');
+
+  it('is asked of the site, which chooses before it cuts the list, and undone', async () => {
+    asked.mockResolvedValue({ ...real, new_for_codex: 7 });
+    await openAndSearch();
+    await fireEvent.click(
+      within(shown()!).getByRole('button', { name: 'New for my codex: 7' }),
+    );
+    expect(asked.mock.lastCall![0]).toMatchObject({
+      system: real.start.id64,
+      onlyNew: true,
+    });
+    // What the site chose is what is on the page.
+    asked.mockResolvedValue({
+      ...real,
+      stops: [SECOND],
+      total: 2,
+      total_stops: 1,
+      new_for_codex: 2,
+      only_new: true,
+    });
+    await search();
+    await waitFor(() => expect(rowsShown()).toHaveLength(1));
+    expect(
+      within(shown()!).getByRole('button', { name: 'New for my codex: 2' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    asked.mockResolvedValue(real);
+    await fireEvent.click(
+      within(shown()!).getByRole('button', { name: 'All targets' }),
+    );
+    expect(asked.mock.lastCall![0].onlyNew).toBeUndefined();
+    await waitFor(() => expect(rowsShown()).toHaveLength(real.stops.length));
+  });
+
+  it('is not offered where nothing would be new, or the codex was not read', async () => {
+    for (const new_for_codex of [0, null]) {
+      asked.mockResolvedValue({ ...real, new_for_codex });
+      await openAndSearch();
+      expect(shown()).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('says so where there is none, with a way back', async () => {
+    asked.mockResolvedValue({
+      ...real,
+      stops: [],
+      total: 0,
+      total_stops: 0,
+      new_for_codex: 0,
+      only_new: true,
+    });
+    await open();
+    await search();
+    const said = await screen.findByTestId('exo-nothing-new');
+    expect(said).toHaveTextContent(
+      'Of what is looked for, nothing within 50 ly of Eta Carinae would be new in your codex.',
+    );
+    asked.mockResolvedValue(real);
+    await fireEvent.click(
+      within(said).getByRole('button', { name: 'Show all targets' }),
+    );
+    await screen.findByTestId('exo-table');
+  });
+
+  it('can be left when their codex could not be read', async () => {
+    asked.mockResolvedValue({ ...real, new_for_codex: 7 });
+    await openAndSearch();
+    asked.mockRejectedValue(
+      new ApiError(503, '', { detail: 'Your codex could not be read.' }),
+    );
+    await fireEvent.click(
+      within(shown()!).getByRole('button', { name: 'New for my codex: 7' }),
+    );
+    expect(await screen.findByTestId('exo-problem')).toHaveTextContent(
+      'Your codex could not be read.',
+    );
+    asked.mockResolvedValue(real);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Show all targets' }),
+    );
+    await screen.findByTestId('exo-table');
+    expect(asked.mock.lastCall![0].onlyNew).toBeUndefined();
+  });
+});
+
 describe('the next stop', () => {
   const go = () => screen.getByTestId('exo-go');
   const card = () => screen.getByTestId('exo-next');

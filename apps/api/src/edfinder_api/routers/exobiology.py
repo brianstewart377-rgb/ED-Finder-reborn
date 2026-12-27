@@ -63,6 +63,7 @@ router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
 
 NOT_READY = "The galaxy is not ready on this site yet."
 NOT_READ = "Your journals could not be read right now. Please try again."
+NO_CODEX = "Your codex could not be read right now. Please try again."
 TOO_SLOW = "That search took too long. Try a smaller distance, or try again in a minute."
 WAY_TOO_SLOW = "That took too long. Try again: a second time is often quicker."
 NO_WAY = "ED-Finder does not know where two of these systems are, so there is no way to look along."
@@ -277,6 +278,12 @@ class ExobiologyTargets(_Model):
     searched_ly: float
     # Whether the site keeps a record of who has walked where.
     walks_recorded: bool
+    # The list is only of what would be new in the member's codex, as was asked.
+    only_new: bool = False
+    # On how many planets of all that were found something would be: of all the
+    # member's commanders together, or of the one that was named. None where their
+    # codex was not read.
+    new_for_codex: Optional[int] = None
     # How many targets and systems there are, less what the member has sampled;
     # the list holds the best, and then those they have sampled.
     total: int
@@ -653,10 +660,23 @@ def _sample(one: my_samples.Unsold) -> ExobiologySample:
 
 
 def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_range_ly: float,
-           found: targets.Found, now: datetime, marks: codex_marks.Marks = NO_MARKS) -> ExobiologyTargets:
-    """The answer, from what was read."""
-    stops = targets.ranked(choice.species, found, jump_range_ly, now)
-    kept, marked = targets.listed(stops), _marked(marks, found)
+           found: targets.Found, now: datetime, marks: codex_marks.Marks = NO_MARKS,
+           only_new: bool = False, whose: str | None = None) -> ExobiologyTargets:
+    """The answer, from what was read. ``only_new``: of all that was found, before the
+    list is cut to the best, only what would be new in the member's codex; in that of
+    ``whose`` commander, or of all of them together."""
+    stops, marked = targets.ranked(choice.species, found, jump_range_ly, now), _marked(marks, found)
+    if len(marks.commanders) < 2:
+        whose = None
+
+    def new(one: targets.Target, system: targets.System) -> bool:
+        return one.sampled_at is None and any(
+            mark.commander == whose for kind in one.kinds for mark in marked(kind.species, system, one.planet))
+    fresh = {stop.system.id64: [one for one in stop.targets if new(one, stop.system)] for stop in stops}
+    if only_new:
+        stops = targets.in_order([targets.with_only(stop, fresh[stop.system.id64]) for stop in stops
+                                  if fresh[stop.system.id64]])
+    kept = targets.listed(stops)
     return ExobiologyTargets(
         looking_for=ExobiologyLookingFor(id=choice.id, name=choice.name, species=[
             ExobiologySpecies(id=one["id"], name=one["name"], value_cr=one["value_cr"],
@@ -664,7 +684,8 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
             for one in filter(cells.looked_for, choice.species)]),
         start=start, radius_ly=radius_ly, jump_range_ly=jump_range_ly,
         systems_looked_at=found.systems_looked_at, searched_ly=round(found.searched_ly, 1),
-        walks_recorded=found.walks_recorded,
+        walks_recorded=found.walks_recorded, only_new=only_new,
+        new_for_codex=sum(map(len, fresh.values())) if marks.commanders else None,
         total=sum(target.sampled_at is None for one in stops for target in one.targets),
         total_stops=sum(not one.sampled for one in stops),
         stops=[_stop(place, one, marked) for place, one in enumerate(kept, start=1)],
@@ -773,6 +794,10 @@ async def exobiology_targets(
     jump_range_ly: float = Query(ge=targets.JUMP_RANGE_MIN_LY, le=targets.JUMP_RANGE_MAX_LY,
                                  allow_inf_nan=False),
     species: str = Query(rules.HIGH_VALUE, max_length=60),
+    only_new: bool = Query(False, description="Only planets with something that is not in the member's codex yet "
+                                              "in that region: chosen before the list is cut to the best."),
+    commander: Optional[Fid] = Query(None, description="Whose codex that goes by, by the Frontier ID; all of "
+                                                       "the member's commanders together without one."),
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> ExobiologyTargets:
     user = await _member(request)
@@ -795,8 +820,10 @@ async def exobiology_targets(
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a search of %s ly was ended after %s ms", radius_ly, targets.STATEMENT_TIMEOUT_MS)
         raise HTTPException(503, TOO_SLOW, headers={"Retry-After": "30"}) from error
+    if only_new and found.planets and not marks.commanders:
+        raise HTTPException(503, NO_CODEX, headers={"Retry-After": "30"})
     result = answer(chosen, ExobiologyPlace(id64=str(start["id64"]), name=start["name"]),
-                    radius_ly, jump_range_ly, found, datetime.now(timezone.utc), marks)
+                    radius_ly, jump_range_ly, found, datetime.now(timezone.utc), marks, only_new, commander)
     log_slow("exobiology_targets", (time.monotonic() - started) * 1000)
     return result
 
