@@ -1,12 +1,14 @@
 """Can these systems be claimed, and from where (``POST /api/v1/can-claim``);
 and for one of them every place in reach, with who runs it
-(``GET /api/v1/can-claim/{system_id64}/sellers``).
+(``GET /api/v1/can-claim/{system_id64}/sellers``), and which systems a claim on
+it opens (``GET /api/v1/can-claim/{system_id64}/opens``).
 
 One question for all the systems on a page: Find's results, Compare, the saved
 systems, or the one a page is about. Whoever claimed a system is never said.
 Nothing in the answer is about the member who asks, but one thing: who runs a
 system on their own list is said as of the last player there, and to nobody
-else. See edfinder_api/can_claim.py and edfinder_api/whose_colony.py.
+else. See edfinder_api/can_claim.py, edfinder_api/whose_colony.py and
+edfinder_api/claim_opens.py.
 """
 from __future__ import annotations
 
@@ -18,16 +20,18 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from edfinder_api import can_claim, factions, whose_colony
+from edfinder_api import can_claim, claim_opens, factions, whose_colony
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log
 from edfinder_api.deps import get_pool, get_readonly_pool
+from edfinder_api.models_economy import EconomyName
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1", tags=["can-claim"])
 
 READ_TIMEOUT_SECONDS = 5.0
 NOT_NOW = "Whether these systems can be claimed could not be read just now."
+NOTHING_KEPT = "What a claim here opens is not known: it is over 500 ly from where people live."
 _BIGGEST = 9_223_372_036_854_775_807
 
 SystemInPath = Annotated[int, Path(ge=1, le=_BIGGEST)]
@@ -105,6 +109,33 @@ class ClaimPlaces(BaseModel):
     places: list[ClaimPlace]
     # More factions, or systems, that are not listed.
     more: int
+
+
+class OpenedForEconomy(BaseModel):
+    """Of the systems a claim opens, the one an economy can get strongest in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    economy: EconomyName
+    # The same "up to" as Find's and the system's own page.
+    up_to: float
+    system_id64: str
+    system_name: Optional[str] = None
+    # From the system asked about, in light years.
+    distance_ly: float
+
+
+class ClaimOpens(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # How far a claim reaches, in light years.
+    reach_ly: int
+    # How many systems nobody can claim today could be claimed from here.
+    systems: int
+    # Of these, how many no body is known of.
+    nothing_known: int
+    # The strongest first; an economy that suits none of them is left out.
+    best: list[OpenedForEconomy]
 
 
 def _seller(one: can_claim.Seller) -> ClaimSeller:
@@ -186,3 +217,32 @@ async def get_claim_places(
             found = whose_colony.with_who_runs_the_system(found, await factions.seen_since(
                 conn, user.account_id, (one.seller.system_id64 for one in found.listed)))
     return places_of(found)
+
+
+@router.get("/can-claim/{system_id64}/opens", response_model=ClaimOpens, operation_id="getClaimOpens")
+@limiter.limit("60/minute")
+async def get_claim_opens(
+    request: Request,
+    system_id64: SystemInPath,
+    pool: asyncpg.Pool = Depends(get_readonly_pool),
+) -> ClaimOpens:
+    """Which systems nobody can claim today could be claimed from this one, once
+    a port stands there."""
+    async def work() -> Optional[claim_opens.Opens]:
+        schema = await current_generation_schema(pool)
+        if schema is None:
+            raise HTTPException(503, NOT_NOW)
+        async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read", readonly=True):
+            return await claim_opens.load(conn, schema, system_id64)
+
+    try:
+        found = await asyncio.wait_for(work(), timeout=READ_TIMEOUT_SECONDS)
+    except (TimeoutError, asyncpg.PostgresError) as exc:
+        log.warning("what a claim opens could not be read: %s", type(exc).__name__)
+        raise HTTPException(503, NOT_NOW) from exc
+    if found is None:
+        raise HTTPException(404, NOTHING_KEPT)
+    return ClaimOpens(
+        reach_ly=can_claim.CLAIM_REACH_LY, systems=found.systems, nothing_known=found.nothing_known,
+        best=[OpenedForEconomy(economy=one.economy, up_to=one.up_to, system_id64=str(one.system_id64),
+                               system_name=one.system_name, distance_ly=one.distance_ly) for one in found.best])
