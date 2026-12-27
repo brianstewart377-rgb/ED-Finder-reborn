@@ -185,13 +185,13 @@ describe('choosing a system', () => {
   it('lists systems to choose from when none has been opened', async () => {
     renderPage('');
     expect(
-      await screen.findByRole('heading', { name: 'Plan' }),
+      await screen.findByRole('heading', { name: 'Build' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Your systems' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('combobox', { name: 'System name' }),
+      screen.getByRole('combobox', { name: 'Plan any system' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });

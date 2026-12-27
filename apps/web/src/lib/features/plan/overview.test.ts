@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { HaulSite } from '$lib/api/client';
+import type { HaulClaim, HaulSite } from '$lib/api/client';
 import { planFavouritesCodec } from '$lib/persistence/storage';
 import {
   SHIP_SYSTEM,
@@ -10,6 +10,7 @@ import { realRecord } from './__fixtures__/kept-plan';
 import { emptyPlan, plannerToRecord, type PlannerSite } from './model';
 import {
   favouritesFirst,
+  goesOn,
   systemLabel,
   systemOverviews,
   toggleFavourite,
@@ -90,7 +91,7 @@ describe('one entry for each system', () => {
     expect(found.name).toBe(ship()[0].system_name);
     // The game says the port is being built: counted once, as that.
     expect(found.counts).toEqual({ ...NONE, building: 1, planned: 1 });
-    expect(found.notInPlan).toBe(0);
+    expect(found.notInPlan).toEqual([]);
     expect(found.plan?.sites[0].status).toBe('building');
   });
 
@@ -114,19 +115,42 @@ describe('one entry for each system', () => {
     expect(found.counts).toEqual({ ...NONE, complete: 1 });
   });
 
-  it('counts the sites that are no step of the plan, and says how many', () => {
+  it('counts the sites that are no step of the plan, and says which', () => {
     const two = sites.filter((site) => site.system_id64 === TWO_SITE_SYSTEM);
     const plan = kept(TWO_SITE_SYSTEM, [step('port', 'Elsewhere', 'complete')]);
     expect(systemOverviews(plan, two)[0]).toMatchObject({
       counts: { complete: 1, building: 2, planned: 0 },
-      notInPlan: 2,
+      notInPlan: two.map((site) => site.market_id),
     });
     // Two sites of the step's own name: the step is one of them, not both.
     const same = two.map((site) => ({ ...site, site_name: 'Elsewhere' }));
     expect(systemOverviews(plan, same)[0]).toMatchObject({
       counts: { complete: 1, building: 1, planned: 0 },
-      notInPlan: 1,
+      notInPlan: [expect.any(Number)],
     });
+  });
+
+  it('tells a system where something goes on from one where nothing does', () => {
+    const [ship_] = ship();
+    const over = { ...ship_, state: 'complete' as const };
+    const of = (...args: Parameters<typeof systemOverviews>) =>
+      goesOn(systemOverviews(...args)[0]);
+    expect(of({}, ship())).toBe(true);
+    expect(of({}, [over])).toBe(false);
+    expect(of({}, [{ ...ship_, state: 'failed' }])).toBe(false);
+    // Finished by others since the member was there: that is news.
+    expect(of({}, [{ ...over, finished_at: '2999-01-01T00:00:00Z' }])).toBe(
+      true,
+    );
+    const plan = (status: 'planned' | 'complete') =>
+      kept(SHIP_SYSTEM, [step('port', 'Elsewhere', status)]);
+    expect(of(plan('planned'), [])).toBe(true);
+    expect(of(plan('complete'), [])).toBe(false);
+    expect(
+      of({}, [], {}, true, [
+        { system_id64: SHIP_SYSTEM, first_port: 'waiting' } as HaulClaim,
+      ]),
+    ).toBe(true);
   });
 
   it('counts a failed build apart, and nothing twice in the totals', () => {
