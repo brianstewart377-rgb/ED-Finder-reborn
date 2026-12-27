@@ -977,7 +977,6 @@ describe('What a visitor does', () => {
           {
             method: 'GET',
             pathname: '/api/find/economy/system/*',
-            query: { economies: 'Refinery' },
           },
           (request) => {
             const { pathname, searchParams } = new URL(request.url);
