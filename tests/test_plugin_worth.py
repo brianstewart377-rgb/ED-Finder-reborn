@@ -189,6 +189,11 @@ def test_where_people_live_or_build_there_is_no_word_of_a_bonus():
     docked = {"timestamp": "2026-12-24T20:30:00Z", "event": "Docked", "SystemAddress": HOME_ADDRESS, "StationType": "SpaceConstructionDepot"}
     assert pays({**arrived, "Population": 0}) == pays() == "21 M, or 104 M with the bonus"
     assert pays({**arrived, "Population": 12_000}) == pays(after=[docked]) == "21 M"
+    # The game is started aboard a station: there is no line of docking then.
+    aboard = {**arrived, "event": "Location", "Population": 0, "Docked": True, "StationType": "SpaceConstructionDepot"}
+    assert pays(aboard) == pays(after=[aboard]) == "21 M"
+    for other in ({"StationType": "FleetCarrier"}, {"StationType": None}, {"Docked": False}, {"Docked": "x"}):
+        assert pays({**aboard, **other}) == "21 M, or 104 M with the bonus", other
     # A carrier comes and goes; and the next system is another one.
     assert pays(after=[{**docked, "StationType": "FleetCarrier"}]) == pays(after=[{**docked, "SystemAddress": 7}]) == "21 M, or 104 M with the bonus"
     assert pays({**arrived, "SystemAddress": 7, "Population": 12_000}, {**arrived, "Population": 0}) == "21 M, or 104 M with the bonus"
