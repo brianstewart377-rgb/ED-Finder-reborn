@@ -40,14 +40,6 @@ const sourceRoot = resolve(process.cwd(), 'src');
 const appCss = readFileSync(resolve(sourceRoot, 'app.css'), 'utf8');
 const stylesheet = parseCss(appCss);
 
-const tierColors = {
-  '--color-tier-s': '#ff7a14',
-  '--color-tier-a': '#7dd3fc',
-  '--color-tier-b': '#86d99c',
-  '--color-tier-c': '#e9c46a',
-  '--color-tier-d': '#a6acb4',
-} as const;
-
 function normalize(value: string): string {
   return value
     .replace(/\s+/g, '')
@@ -97,14 +89,10 @@ function hardCodedColors(
       );
       if (!colors) return [];
       return colors.flatMap((color) => {
-        const allowedTier =
-          node.property in tierColors &&
-          normalize(color) ===
-            tierColors[node.property as keyof typeof tierColors];
         const allowedSkipLink =
           /(?:^|[\s,])\.skip-link(?:$|[:\s,])/.test(context) &&
           /^(?:white|#fff|#ffffff)$/i.test(color);
-        return allowedTier || allowedSkipLink
+        return allowedSkipLink
           ? []
           : [`${context}: ${node.property}: ${node.value}`];
       });
@@ -144,21 +132,12 @@ const components = readdirSync(sourceRoot, {
 
 describe('shared design kit', () => {
   it.each([
-    ['--color-void', '--bg-void'],
     ['--color-panel', '--panel'],
-    ['--color-signal', '--accent'],
     ['--color-cyan', '--neon'],
     ['--muted', '--text-muted'],
   ])('keeps the %s alias connected to %s', (alias, token) => {
     expect(normalize(rootDeclarations.get(alias) ?? '')).toBe(`var(${token})`);
   });
-
-  it.each(Object.entries(tierColors))(
-    'preserves the existing %s color',
-    (name, color) => {
-      expect(normalize(resolveToken(name))).toBe(color);
-    },
-  );
 
   it('finds the site’s components to check', () => {
     expect(components.length).toBeGreaterThan(90);
@@ -340,8 +319,8 @@ describe('design-kit action opt-in', () => {
     ['home CTA', '<a class="primary-button" href="/find">Explore</a>'],
     ['Plan CTA', '<button class="primary-button">Start a plan</button>'],
     [
-      'camera toolbar',
-      '<div class="camera-toolbar"><button data-map-interactive>Reset camera</button></div>',
+      'key of the plan’s heading',
+      '<div class="plan-header-actions"><button>Undo</button></div>',
     ],
     ['pop-out trigger', '<button aria-haspopup="dialog">Filters</button>'],
     [

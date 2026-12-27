@@ -45,15 +45,6 @@ export function sitesBySystem(sites: readonly HaulSite[]): SystemSites[] {
   return [...found.values()];
 }
 
-/** "2 being built, 1 finished". */
-export function countsText(system: SystemSites): string {
-  const parts = [];
-  if (system.building) parts.push(`${system.building} being built`);
-  if (system.complete) parts.push(`${system.complete} finished`);
-  if (system.failed) parts.push(`${system.failed} failed`);
-  return parts.join(', ');
-}
-
 export function sitesIn(
   sites: readonly HaulSite[],
   systemId: string,

@@ -1033,31 +1033,6 @@ export function normalisePlanRecord(
   return plans;
 }
 
-export interface ExpansionPlanSlotSystemUpdate extends JsonRecord {
-  system_id64: Id64;
-  system_name: string;
-  scores: Record<string, number>;
-  distance_from_anchor_ly: number | null;
-}
-
-/** Immutable slot replacement; changing a system invalidates only its old project link. */
-export function replaceExpansionPlanSlotSystem(
-  plan: ExpansionPlanRecord,
-  slotIndex: number,
-  system: ExpansionPlanSlotSystemUpdate,
-  updatedAt = new Date().toISOString(),
-): ExpansionPlanRecord {
-  return {
-    ...plan,
-    slots: plan.slots.map((slot) =>
-      slot.slot_index === slotIndex
-        ? { ...slot, ...system, colony_project_id: null }
-        : slot,
-    ),
-    updated_at: updatedAt,
-  };
-}
-
 export const pinnedCodec = jsonCodec<PinnedEntry[]>(
   (value) =>
     entryArray<PinnedEntry>(

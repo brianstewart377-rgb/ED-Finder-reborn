@@ -1266,11 +1266,6 @@
   .plan-body.child .compact-body-row {
     padding-left: calc(0.2rem + var(--under, 0) * 0.8rem);
   }
-  .plan-body.selected > .body-line > .compact-body-row > .body-name {
-    color: var(--heading-on-plate);
-    text-decoration: underline 2px;
-    text-underline-offset: 0.2em;
-  }
   .body-line {
     display: grid;
     gap: 0.1rem;

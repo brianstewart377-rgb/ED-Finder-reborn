@@ -28,12 +28,6 @@ export function allTonnes(cargo: PlanCargoV1): number {
   return cargo.tonnes + (cargo.first_port?.tonnes ?? 0);
 }
 
-/** Trips to carry that much at `hold` tonnes a trip; none where the hold
- * size is not known. */
-export function tripsAt(tonnes: number, hold: number | null): number | null {
-  return hold !== null && hold > 0 ? Math.ceil(tonnes / hold) : null;
-}
-
 /** What Haul knows of the member's ships, as far as trips go. */
 export type Ships = Pick<
   HaulAnswer,
