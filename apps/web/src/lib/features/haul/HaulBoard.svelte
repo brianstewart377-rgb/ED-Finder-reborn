@@ -11,6 +11,7 @@
   import LateNotice from '$lib/components/LateNotice.svelte';
   import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
@@ -271,23 +272,25 @@
 {:else if !$auth.authenticated && $auth.error}
   <SiteAway />
 {:else if !$auth.authenticated}
-  <section class="identity-panel">
-    <h2>Sign in to see your builds</h2>
-    <p class="state-copy">
-      Haul lists the construction sites you are working on. Use the sign-in
-      button above to continue with Frontier.
-    </p>
-  </section>
+  <Nothing title="Sign in to see your builds">
+    Haul lists the construction sites you are working on. Use the sign-in button
+    above to continue with Frontier.
+  </Nothing>
 {:else if asking.notReady}
-  <p role="status" data-testid="haul-not-ready">
+  <Nothing title="Nothing to show yet" data-testid="haul-not-ready">
     Haul is not ready on this site yet.
-  </p>
+  </Nothing>
 {:else if answer === null}
   {#if asking.problem}
-    <p role="alert" data-testid="haul-problem">
+    <Nothing
+      trouble
+      title="Your builds could not be read"
+      data-testid="haul-problem"
+    >
       {asking.problem}
-      <Key onclick={() => first()}>Try again</Key>
-    </p>
+      {#snippet keys()}<Key kind="main" onclick={() => first()}>Try again</Key
+        >{/snippet}
+    </Nothing>
   {:else}
     <p aria-live="polite">Loading your builds…</p>
   {/if}
@@ -302,33 +305,36 @@
   />
   <MarksUnreachable marks={buildMarks} what="Your ticks" />
   {#if builds.length + shared.length === 0}
-    <section class="identity-panel" data-testid="haul-empty">
+    <Nothing
+      title={answer?.claims_known
+        ? 'No builds in your systems'
+        : 'No builds yet'}
+      data-testid="haul-empty"
+    >
       {#if answer?.claims_known}
-        <h2>No builds in your systems</h2>
-        <p class="state-copy" data-testid="haul-empty-claimed">
-          Haul lists the construction sites in the systems you have claimed, and
-          it has read none there that is still being built. Dock at one of your
-          sites while ED-Finder's plugin for EDMC is running and it will be
-          listed. Sites in other commanders' systems are not.
-        </p>
+        <span data-testid="haul-empty-claimed"
+          >Haul lists the construction sites in the systems you have claimed,
+          and it has read none there that is still being built. Dock at one of
+          your sites while ED-Finder's plugin for EDMC is running and it will be
+          listed. Sites in other commanders' systems are not.</span
+        >
       {:else}
-        <h2>No builds yet</h2>
-        <p class="state-copy">
-          Haul lists the construction sites you dock at while ED-Finder's plugin
-          for EDMC is running. Set it up below, then dock at a site, or press
-          Send past journals in the plugin's settings.
-        </p>
+        Haul lists the construction sites you dock at while ED-Finder's plugin
+        for EDMC is running. Set it up below, then dock at a site, or press Send
+        past journals in the plugin's settings.
       {/if}
-      <p class="state-copy friend" data-testid="haul-empty-friend">
-        <strong>Hauling for a friend?</strong> Their build is here once they
-        share it, with what to buy and where. You need no plugin for that. They
-        open it in Haul, press Share and add
-        {#if myName}<strong>{myName}</strong><CopyText
-            text={myName}
-            what="name"
-          />{:else}your commander's name.{/if}
-      </p>
-    </section>
+      {#snippet also()}
+        <span data-testid="haul-empty-friend">
+          <strong>Hauling for a friend?</strong> Their build is here once they
+          share it, with what to buy and where. You need no plugin for that.
+          They open it in Haul, press Share and add
+          {#if myName}<strong>{myName}</strong><CopyText
+              text={myName}
+              what="name"
+            />{:else}your commander's name.{/if}
+        </span>
+      {/snippet}
+    </Nothing>
     {#if setUpFirst}<FinishedBuilds
         builds={answer.finished ?? []}
         onputback={bringBack}
@@ -444,12 +450,8 @@
   />{/if}
 
 <style>
-  [data-testid='haul-empty'] {
+  :global([data-testid='haul-empty']) {
     margin-bottom: 1rem;
-  }
-
-  .friend {
-    margin-top: 0.8rem;
   }
 
   .haul-none-here {
@@ -474,18 +476,6 @@
     grid-column: 2;
   }
 
-  h2 {
-    margin: 0;
-    color: var(--name);
-    font-size: 1.55rem;
-    line-height: 1.15;
-  }
-
-  @media (max-width: 87.5rem) {
-    h2 {
-      font-size: 1.3rem;
-    }
-  }
   @media (max-width: 56.25rem) {
     .haul-layout {
       grid-template-columns: minmax(0, 1fr);

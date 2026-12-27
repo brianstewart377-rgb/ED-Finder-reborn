@@ -7,6 +7,7 @@
   import AccountIdentityPanel from '$lib/components/AccountIdentityPanel.svelte';
   import JournalAccountPanel from '$lib/components/JournalAccountPanel.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import MyData from '$lib/components/MyData.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
@@ -43,12 +44,9 @@
   {:else if $auth.error}
     <SiteAway />
   {:else}
-    <section class="identity-panel">
-      <h2>Sign in to manage your account</h2>
-      <p class="state-copy">
-        Use the button above. You can use Find, Map, System and Plan without
-        signing in.
-      </p>
-    </section>
+    <Nothing title="Sign in to manage your account">
+      Use the sign-in button above to continue with Frontier. You can use Find,
+      Map, System and Plan without signing in.
+    </Nothing>
   {/if}
 </main>

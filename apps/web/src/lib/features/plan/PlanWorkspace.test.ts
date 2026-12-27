@@ -793,7 +793,7 @@ describe('Build order’s side panel', () => {
       render(PlanWorkspaceTestHost);
       await advance(0);
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'The catalogue or system bodies could not be loaded.',
+        "The system's bodies could not be read",
       );
       expect(orderButton()).toBeNull();
       expect(screen.queryByTestId('plan-panel-order')).toBeNull();

@@ -248,7 +248,7 @@ describe('who may look, and where the search starts', () => {
     session.set({ loading: false, authenticated: false, error: 'HTTP 502' });
     render(ExobiologyBoard);
     expect(screen.getByRole('status')).toHaveTextContent(
-      'ED-Finder does not answer just now.',
+      'ED-Finder does not answer just now',
     );
     expect(screen.queryByTestId('exo-signed-out')).toBeNull();
   });

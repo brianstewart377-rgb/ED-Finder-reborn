@@ -13,6 +13,7 @@
   import { whenChanged } from '$lib/api/pulse';
   import { signInEnded } from '$lib/api/while-open';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
@@ -253,13 +254,18 @@
 </script>
 
 {#if trouble && !codex}
-  <p role="alert" data-testid="codex-problem">
+  {#snippet again()}<Key kind="main" onclick={() => void ask()}>Try again</Key
+    >{/snippet}
+  <Nothing
+    trouble
+    title="Your codex could not be read"
+    keys={signInEnded(trouble) ? undefined : again}
+    data-testid="codex-problem"
+  >
     {signInEnded(trouble)
       ? 'Sign in again to see your codex.'
-      : 'Your codex could not be read right now.'}
-    {#if !signInEnded(trouble)}<Key onclick={() => void ask()}>Try again</Key
-      >{/if}
-  </p>
+      : 'ED-Finder did not answer just now.'}
+  </Nothing>
 {:else if codex === null}
   <p role="status">Opening your codex…</p>
 {:else}

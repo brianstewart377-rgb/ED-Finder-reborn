@@ -81,6 +81,7 @@
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
   import { askForOnMap, keepPlace, keepResults } from './kept-results';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
@@ -1080,31 +1081,32 @@
         </div>
         {#if results.isError}
           <!-- Not worked out yet is no fault: it is said, not sounded. -->
-          <Panel role={claimableNotReady ? 'status' : 'alert'} class="says">
-            <h3 class="says-what">
-              {economyNotReady
-                ? 'Find cannot answer just now'
-                : 'Find did not answer'}
-            </h3>
-            <p class="says-what">
-              {economyNotReady ??
-                'The results could not be loaded. Try again shortly.'}
-            </p>
-            <Key
-              kind={claimableNotReady ? 'quiet' : 'main'}
-              onclick={() => results.refetch()}>Try again</Key
-            >
-            {#if economyNotReady && viewState.claimable}
+          <Nothing
+            trouble={!claimableNotReady}
+            role={claimableNotReady ? 'status' : 'alert'}
+            title={economyNotReady
+              ? 'Find cannot answer just now'
+              : 'Find did not answer'}
+          >
+            {economyNotReady ??
+              'The results could not be loaded. Try again shortly.'}
+            {#snippet keys()}
               <Key
-                kind={claimableNotReady ? 'main' : 'quiet'}
-                onclick={() => commitClaimable(false)}>See every system</Key
+                kind={claimableNotReady ? 'quiet' : 'main'}
+                onclick={() => results.refetch()}>Try again</Key
               >
-            {/if}
-          </Panel>
+              {#if economyNotReady && viewState.claimable}
+                <Key
+                  kind={claimableNotReady ? 'main' : 'quiet'}
+                  onclick={() => commitClaimable(false)}>See every system</Key
+                >
+              {/if}
+            {/snippet}
+          </Nothing>
         {:else if currentResponse && !results.isFetching && results.data?.page.total === 0}
-          <Panel class="says" data-economy-empty>
-            <p class="says-what">{economyEmptyWords}</p>
-            {#if Object.keys(viewState.bodyFilters).length}
+          {@const filtered = Object.keys(viewState.bodyFilters).length > 0}
+          {#snippet wider()}
+            {#if filtered}
               <Key kind="main" onclick={() => void commitBodyFilters({})}
                 >Clear the body filters</Key
               >
@@ -1119,7 +1121,14 @@
                 >See what can be claimed later</Key
               >
             {/if}
-          </Panel>
+          {/snippet}
+          <Nothing
+            title="None found"
+            keys={filtered || viewState.claimable ? wider : undefined}
+            data-economy-empty
+          >
+            {economyEmptyWords}
+          </Nothing>
         {/if}
 
         <FoundList
@@ -1374,23 +1383,6 @@
   }
   .ranking-status p {
     margin: 0;
-  }
-  .results :global(.says) {
-    display: grid;
-    justify-items: center;
-    gap: 0.9rem;
-    padding: 3rem 1.5rem;
-    text-align: center;
-  }
-  .says-what {
-    max-width: 40rem;
-    margin: 0;
-  }
-  h3.says-what {
-    font-size: 1.4rem;
-  }
-  .results :global(.says[role='status'] h3) {
-    color: var(--heading);
   }
   .first-choice {
     display: grid;

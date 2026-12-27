@@ -501,7 +501,7 @@
       </p>
     {/if}
     {#if !$auth.authenticated && $auth.error}
-      <SiteAway />
+      <SiteAway line />
     {:else if !$auth.authenticated}
       <p class="plan-muted" data-testid="plan-propose-sign-in">{SIGN_IN}</p>
     {/if}

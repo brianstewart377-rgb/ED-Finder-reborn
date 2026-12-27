@@ -12,6 +12,7 @@
   import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
@@ -262,20 +263,25 @@
   {:else if !accountId && $auth.error}
     <SiteAway />
   {:else if !accountId}
-    <p class="state-copy" data-testid="my-factions-sign-in">
-      Sign in, with the button above, to see who runs your colonies, your plans
-      and your bookmarks.
-    </p>
+    <Nothing
+      title="Sign in to see your systems"
+      data-testid="my-factions-sign-in"
+    >
+      Factions shows who runs your colonies, your plans and your bookmarks. Use
+      the sign-in button above to continue with Frontier.
+    </Nothing>
   {:else if asked.isError && !answer}
-    <div class="failed" role="alert">
-      <p class="state-copy">Your systems could not be read just now.</p>
-      <Key onclick={() => void asked.refetch()}>Try again</Key>
-    </div>
+    <Nothing trouble title="Your systems could not be read">
+      ED-Finder did not answer just now.
+      {#snippet keys()}<Key kind="main" onclick={() => void asked.refetch()}
+          >Try again</Key
+        >{/snippet}
+    </Nothing>
   {:else if every.length === 0}
-    <p class="state-copy" data-testid="my-factions-none">
-      Nothing here yet. A system is, once you have claimed, planned or
-      bookmarked it and somebody lives there.
-    </p>
+    <Nothing title="No systems yet" data-testid="my-factions-none">
+      A system is here once you have claimed, planned or bookmarked it and
+      somebody lives there.
+    </Nothing>
   {:else}
     <MarksUnreachable marks={followMarks} what="The factions you follow" />
     {#if names.length > 0}
@@ -396,7 +402,6 @@
     gap: 0.25rem 1.25rem;
     font-variant-numeric: tabular-nums;
   }
-  .failed,
   .bar {
     display: flex;
     flex-wrap: wrap;

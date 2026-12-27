@@ -73,6 +73,7 @@ round corners instead.
 | `Gauge`                | One figure on an instrument: a `level`, or a `balance` either side of nothing  |
 | `StatBar`, `BigNumber` | One line to compare by; the figure a panel is about                            |
 | `SystemName`           | A system's name with its copy button                                           |
+| `Nothing`              | Nothing is here, a sign-in is wanted, or no answer came: always this frame     |
 | `ask()`                | A question that has to be answered first, in place of the browser's grey box   |
 | `Grip`                 | The handle of a row that is moved by hand (`rows-by-hand.svelte.ts`)           |
 

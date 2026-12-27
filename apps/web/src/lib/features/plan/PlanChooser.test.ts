@@ -378,7 +378,7 @@ describe('choosing the system to plan', () => {
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites: [] });
     render(PlanChooser);
     const none = await screen.findByTestId('plan-choose-none');
-    expect(none).toHaveTextContent('None yet. Find a system to build in');
+    expect(none).toHaveTextContent('No systems yet Find a system to build in');
     expect(
       within(none).getByRole('link', { name: 'Find a system' }),
     ).toHaveAttribute('href', '/find?by=economy');

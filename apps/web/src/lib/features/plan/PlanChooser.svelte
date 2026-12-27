@@ -33,6 +33,7 @@
   import { findHome } from '$lib/features/explore/find-link';
   import { peopleOnCard } from '$lib/features/factions/people';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import SavedSystems from '$lib/features/notes/SavedSystems.svelte';
@@ -258,12 +259,17 @@
     {:else if !$auth.authenticated && $auth.error}
       <SiteAway />
     {:else if !$auth.authenticated}
-      <p class="state-copy" data-testid="plan-choose-sign-in">
-        Sign in, with the button above, to see the plans on your account and the
-        systems Haul knows you are building in.{planAccount.onAccount
-          ? ''
-          : ' Until then, plans are kept in this browser.'}
-      </p>
+      <div class="plan-choose-nothing">
+        <Nothing
+          title="Sign in to see your systems"
+          data-testid="plan-choose-sign-in"
+        >
+          Here are the plans on your account and the systems Haul knows you are
+          building in. Use the sign-in button above to continue with Frontier.{planAccount.onAccount
+            ? ''
+            : ' Until then, plans are kept in this browser.'}
+        </Nothing>
+      </div>
     {:else if all.isPending}
       <p role="status">Loading your systems…</p>
     {:else if !all.data}
@@ -281,16 +287,21 @@
         >
       </div>
     {:else if due.length === 0 && !all.data.sites.some((site) => site.system_id64)}
-      <div class="plan-choose-failed" data-testid="plan-choose-none">
-        <p class="state-copy">
-          {systems.length
-            ? 'Haul has no construction sites of yours yet. It learns of one when you dock there with the ED-Finder plugin running in EDMC.'
-            : 'None yet. Find a system to build in, or type the name of one above to plan it. One you build in is here by itself, with the ED-Finder plugin running in EDMC.'}
+      {#if systems.length}
+        <p class="state-copy plan-choose-none" data-testid="plan-choose-none">
+          Haul has no construction sites of yours yet. It learns of one when you
+          dock there with the ED-Finder plugin running in EDMC.
         </p>
-        {#if systems.length === 0}
-          <Key kind="main" href={resolve(findHome())}>Find a system</Key>
-        {/if}
-      </div>
+      {:else}
+        <Nothing title="No systems yet" data-testid="plan-choose-none">
+          Find a system to build in, or type the name of one above to plan it.
+          One you build in is here by itself, with the ED-Finder plugin running
+          in EDMC.
+          {#snippet keys()}
+            <Key kind="main" href={resolve(findHome())}>Find a system</Key>
+          {/snippet}
+        </Nothing>
+      {/if}
     {/if}
     {#if settled && !planAccount.waiting && $auth.authenticated && systems.every(({ plan }) => !plan)}
       <p class="state-copy plan-choose-raven" data-testid="plan-choose-raven">
@@ -477,8 +488,12 @@
     margin: 1rem 0.35rem 0;
     font-size: 0.85rem;
   }
-  .plan-choose-raven {
+  .plan-choose-raven,
+  .plan-choose-none {
     margin: 0 0.35rem 0.75rem;
+  }
+  .plan-choose-nothing {
+    margin-bottom: 1rem;
   }
   .plan-choose-kept {
     display: inline-flex;

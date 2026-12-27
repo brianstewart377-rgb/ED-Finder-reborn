@@ -15,6 +15,7 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Select from '$lib/components/kit/Select.svelte';
@@ -151,24 +152,25 @@
 {#if !account && $auth.error}
   <SiteAway />
 {:else if !$auth.loading && !account}
-  <Panel title="Sign in to see your year">
-    <p>
-      It is made from your own journals and your builds, and only you see it.
-    </p>
-  </Panel>
+  <Nothing title="Sign in to see your year">
+    It is made from your own journals and your builds, and only you see it. Use
+    the sign-in button above to continue with Frontier.
+  </Nothing>
 {:else if answer.isError && !told}
-  <Panel title="Your year could not be read">
-    <p role="alert">
-      {signInEnded(answer.error)
-        ? 'Sign in again to see it.'
-        : tooMuch
-          ? 'One of its months has more lines than ED-Finder adds up at once.'
-          : 'ED-Finder could not add it up right now.'}
-    </p>
-    {#if !signInEnded(answer.error) && !tooMuch}
-      <Key onclick={() => void answer.refetch()}>Try again</Key>
-    {/if}
-  </Panel>
+  {#snippet again()}<Key kind="main" onclick={() => void answer.refetch()}
+      >Try again</Key
+    >{/snippet}
+  <Nothing
+    trouble
+    title="Your year could not be read"
+    keys={signInEnded(answer.error) || tooMuch ? undefined : again}
+  >
+    {signInEnded(answer.error)
+      ? 'Sign in again to see it.'
+      : tooMuch
+        ? 'One of its months has more lines than ED-Finder adds up at once.'
+        : 'ED-Finder could not add it up right now.'}
+  </Nothing>
 {:else if !told}
   <Panel>
     <p role="status">
@@ -177,13 +179,11 @@
     </p>
   </Panel>
 {:else if !something}
-  <Panel title={`Nothing of ${periodName(period)} here`}>
-    <p>
-      Your journals on ED-Finder have no flying in it. You can upload older ones
-      on your Account page.
-    </p>
-    <Key href={resolve('/account')}>Account</Key>
-  </Panel>
+  <Nothing title={`Nothing of ${periodName(period)} here`}>
+    Your journals on ED-Finder have no flying in it. You can upload older ones
+    on your Account page.
+    {#snippet keys()}<Key href={resolve('/account')}>Account</Key>{/snippet}
+  </Nothing>
 {:else}
   <div class="top">
     <Panel class="map" data-testid="year-map"><YearMap {told} {marks} /></Panel>
