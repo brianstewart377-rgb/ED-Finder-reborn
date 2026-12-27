@@ -349,7 +349,7 @@
   }
   .economies thead th {
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 500;
     white-space: nowrap;
   }

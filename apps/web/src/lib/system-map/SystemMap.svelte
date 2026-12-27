@@ -942,7 +942,7 @@
   .system-map-note {
     margin: 0;
     color: var(--text-dim);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
   }
 
   .system-map-note {

@@ -435,7 +435,7 @@
     padding: 0.05rem 0.45rem;
     border: 1px solid;
     border-radius: var(--radius-pill);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
     text-decoration: none;
   }
@@ -591,7 +591,7 @@
       content: attr(data-label);
       display: block;
       color: var(--text-muted);
-      font-size: 0.72rem;
+      font-size: 0.75rem;
       font-weight: 400;
       line-height: 1.25;
       overflow-wrap: anywhere;

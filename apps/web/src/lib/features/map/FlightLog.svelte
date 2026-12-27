@@ -722,6 +722,12 @@
     padding: 0.05rem 0;
     overflow-wrap: anywhere;
   }
+  @media (pointer: coarse) {
+    .name > :first-child {
+      margin-block: -0.35rem;
+      padding-block: 0.4rem;
+    }
+  }
   .name > button:first-child {
     flex: 1;
     border: 0;

@@ -1014,7 +1014,7 @@
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     color: var(--text);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     text-align: center;
     white-space: nowrap;
@@ -1027,7 +1027,7 @@
   .picker-cost {
     max-width: 11rem;
     padding-right: 0.3rem;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
     text-align: right;
@@ -1044,7 +1044,7 @@
     gap: 0.15rem 0.6rem;
     padding: 0 0.3rem 0 0.4rem;
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .picker-gives {
     display: inline-flex;
@@ -1072,13 +1072,13 @@
   .picker-unlocks-toggle {
     margin-left: auto;
     padding: 0.05rem 0.45rem;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
   .picker-prerequisites {
     grid-column: 1 / -1;
     padding: 0 0.4rem 0.25rem;
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .picker-requirement:not([data-requirement='met']) {
     color: var(--warn);
@@ -1092,7 +1092,7 @@
     padding: 0.3rem 0.5rem;
     border-left: 2px solid var(--neon);
     background: var(--panel-sunken);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .picker-unlocks li + li {
     margin-top: 0.15rem;

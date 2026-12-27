@@ -211,7 +211,7 @@
     inset: var(--gauge-number-top) 0 auto;
     color: var(--gauge-number);
     font-family: var(--font-hud);
-    font-size: 27cqi;
+    font-size: max(27cqi, 0.75rem);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -221,7 +221,7 @@
   .balance strong {
     top: 74%;
     color: var(--neon);
-    font-size: 21cqi;
+    font-size: max(21cqi, 0.75rem);
   }
   figcaption {
     color: var(--text-muted);
