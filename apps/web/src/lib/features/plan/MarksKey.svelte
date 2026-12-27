@@ -140,7 +140,7 @@
       </dt>
       <dd>
         The body, in the colour of its type; a star or a gas giant in the colour
-        of its class. Rest the pointer on it for the type in words; the body's
+        of its class. Point at it, or tap it, for the type in words; the body's
         card has it too.
         {#each SHADE_GROUPS as group (group.name)}
           <span class="key-colours-name" aria-hidden="true">{group.name}</span>
@@ -253,13 +253,13 @@
       <dd>
         Its economies side by side, each as wide as its share; or, with Charts:
         Market links, its strong and weak links for each economy (one strong
-        link as wide as eight weak ones). Rest the pointer on a part for its
+        link as wide as eight weak ones). Point at a part, or press it, for its
         figures; Port economies has them all.
       </dd>
     </div>
   </dl>
   <p>
-    Rest the pointer on a letter for the body's details. On a belt, the letters
+    Point at a letter, or tap it, for the body's details. On a belt, the letters
     are the first letters of its type and its reserves.
   </p>
 </div>

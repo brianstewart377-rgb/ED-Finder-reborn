@@ -10,6 +10,7 @@ import { facilityKind, facilityName } from './facility-names';
 import type { PlannerSite } from './model';
 import { needsMorePoints, pointsShort } from './presentation';
 import { STAT_ROWS, signedStat } from './stats-presentation';
+import { plainUnlock } from './summary-extras';
 
 export interface FacilityEconomy {
   /** The economy's catalogue name, for its colour: "HighTech", "Colony". */
@@ -125,13 +126,13 @@ export const UNLOCK_KIND_WORDS: Readonly<
   strong_link: 'For ports it links to strongly',
 };
 
-/** What it unlocks, each with its kind in words; the texts are the sheet's. */
+/** What it unlocks, each with its kind in words. */
 export function facilityUnlocks(
   facility: PlanFacilityV1,
 ): { kind: string; text: string }[] {
   return (facility.unlocks ?? []).map((unlock) => ({
     kind: UNLOCK_KIND_WORDS[unlock.kind] ?? unlock.kind,
-    text: unlock.text,
+    text: plainUnlock(unlock.text),
   }));
 }
 

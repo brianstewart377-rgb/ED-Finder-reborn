@@ -27,10 +27,10 @@
 </script>
 
 <header class="workspace-header">
-  <a class="brand" href={resolve('/')} aria-label="ED-Finder V3 home">
+  <a class="brand" href={resolve('/')} aria-label="ED-Finder, to Now">
     <BrandLogo />
   </a>
-  <nav aria-label="Product journey">
+  <nav aria-label="Pages">
     {#each links as link (link.path)}
       <a
         href={resolve(link.href)}

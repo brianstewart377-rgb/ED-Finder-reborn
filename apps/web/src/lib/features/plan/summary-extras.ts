@@ -41,13 +41,13 @@ export const UNLOCK_WORDS: readonly (readonly [string, string])[] = [
   ['T3', 'Tier 3'],
 ];
 
-/** An unlock in plain words: each short form of `UNLOCK_WORDS`, where it
- * stands as a word of its own, written out. */
+/** An unlock in plain words: "and" for "&", and each short form of
+ * `UNLOCK_WORDS`, where it stands as a word of its own, written out. */
 export function plainUnlock(text: string): string {
   return UNLOCK_WORDS.reduce(
     (words, [short, long]) =>
       words.replace(new RegExp(`\\b${short}\\b`, 'g'), long),
-    text.trim(),
+    text.trim().replaceAll(' & ', ' and '),
   );
 }
 

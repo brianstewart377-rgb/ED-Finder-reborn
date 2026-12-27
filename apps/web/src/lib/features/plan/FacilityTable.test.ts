@@ -309,7 +309,7 @@ describe('the table', () => {
     const unlocks = cell(military, 'unlocks').querySelector('details')!;
     expect(unlocks.open).toBe(false);
     expect(unlocks.querySelector('summary')).toHaveTextContent(
-      /^Military Hub, Shipyard at T1 surface ports/,
+      /^Military Hub, Shipyard at Tier 1 surface ports/,
     );
     expect(
       within(unlocks).getByRole('list', {
@@ -317,7 +317,7 @@ describe('the table', () => {
         hidden: true,
       }),
     ).toHaveTextContent(
-      'For the whole system: Military Hub, Shipyard at T1 surface ports, Outfitting at non-Military Outposts and non-Industrial T1 surface ports',
+      'For the whole system: Military Hub, Shipyard at Tier 1 surface ports, Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
     );
 
     const comm = tableRow(table, 'orbital_installation_comm_station');

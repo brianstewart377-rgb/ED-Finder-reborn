@@ -202,8 +202,8 @@
           up or down by more than {ECONOMY_CHANGE_THRESHOLD} (as from 40% to 46%).
         </li>
         <li>
-          Rest the pointer on a colour, or move to it with the Tab key, to see
-          where its strength comes from.
+          Point at a colour, or move to it with the Tab key, to see where its
+          strength comes from.
         </li>
       </ul>
     </InspectPopout>

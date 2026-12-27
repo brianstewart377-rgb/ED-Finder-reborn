@@ -123,7 +123,7 @@ describe('a row of the table', () => {
     expect(military.unlocks).toEqual([
       {
         kind: 'For the whole system',
-        text: 'Military Hub, Shipyard at T1 surface ports, Outfitting at non-Military Outposts and non-Industrial T1 surface ports',
+        text: 'Military Hub, Shipyard at Tier 1 surface ports, Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
       },
     ]);
     expect(row('coriolis_station').economy?.words).toBe(

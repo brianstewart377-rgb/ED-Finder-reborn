@@ -110,7 +110,7 @@ describe('What a member sees of the factions of their systems', () => {
       // The wars come first, then the lead that is nearly gone.
       cy.contains('nav a', 'Factions').click();
       cy.location('pathname').should('eq', '/system/factions');
-      cy.contains('nav[aria-label="Product journey"] a', 'System').should(
+      cy.contains('nav[aria-label="Pages"] a', 'System').should(
         'have.attr',
         'aria-current',
         'page',

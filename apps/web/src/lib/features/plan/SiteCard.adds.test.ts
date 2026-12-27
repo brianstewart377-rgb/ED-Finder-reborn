@@ -216,8 +216,8 @@ describe('what it unlocks', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent?.trim()),
     ).toEqual([
-      'For the whole system: Outfitting at non-Military Outposts and non-Industrial T1 surface ports',
-      'For ports it links to strongly: Shipyard at T1 surface ports',
+      'For the whole system: Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
+      'For ports it links to strongly: Shipyard at Tier 1 surface ports',
     ]);
   });
 

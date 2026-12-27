@@ -321,7 +321,7 @@ describe('unlocks', () => {
         .map((item) => item.textContent?.trim()),
     ).toEqual([
       'For the whole system: Exploration Hub',
-      'For ports it links to strongly: UC & VG, Commodities at Pirate, Scientific or Military Outposts',
+      'For ports it links to strongly: Universal Cartographics and Vista Genomics, Commodities at Pirate, Scientific or Military Outposts',
     ]);
     await fireEvent.click(button);
     expect(list).not.toBeVisible();
@@ -362,7 +362,7 @@ describe('the preview', () => {
       expect(fact(name)).toHaveTextContent(value);
     expect(
       within(preview).getByText(
-        'For the whole system: UC at T1 Surface or T2 orbital ports',
+        'For the whole system: Universal Cartographics at Tier 1 Surface or Tier 2 orbital ports',
       ),
     ).toBeVisible();
     expect(

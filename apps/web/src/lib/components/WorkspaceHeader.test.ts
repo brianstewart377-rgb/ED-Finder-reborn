@@ -31,7 +31,7 @@ describe('WorkspaceHeader', () => {
     render(WorkspaceHeader);
 
     const links = within(
-      screen.getByRole('navigation', { name: 'Product journey' }),
+      screen.getByRole('navigation', { name: 'Pages' }),
     ).getAllByRole('link');
     expect(
       links.map((link) => [link.textContent, link.getAttribute('href')]),
