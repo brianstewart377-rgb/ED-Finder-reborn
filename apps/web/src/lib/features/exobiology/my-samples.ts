@@ -9,6 +9,7 @@ import type {
   ExobiologySample,
   ExobiologyUnseen,
 } from '$lib/api/client';
+import { ago } from '$lib/words/ago';
 import { atTime } from './as-of';
 import { millions, onDay } from './exobiology';
 
@@ -57,10 +58,14 @@ export function counted(number: number, one: string, more = `${one}s`): string {
   return `${figure(number, 0)} ${number === 1 ? one : more}`;
 }
 
-/** How fresh it is, and what that means. */
-export function freshLine(holding: ExobiologyHolding): string {
+/** How fresh it is, and what that means. `now`: the time, where the figures are
+ * today's. */
+export function freshLine(
+  holding: ExobiologyHolding,
+  now: Date | null = null,
+): string {
   return holding.read_to
-    ? `From your journals, up to ${onDay(holding.read_to)}`
+    ? `From your journals, up to ${now ? ago(holding.read_to, now.valueOf()) : onDay(holding.read_to)}`
     : 'ED-Finder has no journals of this commander yet.';
 }
 

@@ -64,6 +64,7 @@
   import { pickedOne, type Whose } from './codex-mark';
   import {
     betterFurtherOut,
+    canLookFurther,
     bonusBadge,
     chanceText,
     eachWithItsChance,
@@ -447,6 +448,7 @@
     if (DISTANCES.some((one) => one === kept.distance))
       distance = kept.distance!;
     species = SPECIES.find(({ id }) => id === kept.lookFor)?.id ?? species;
+    onlyNew = kept.onlyNew ?? false;
   });
 
   // Once it is known who is asking: what was found before.
@@ -476,6 +478,7 @@
     }
     if (welcomed) return;
     welcomed = true;
+    onlyNew = exobiology.read().value.onlyNew ?? false;
     const before = lastSearch($auth.user?.account_id);
     if (before) {
       ({ answer, now, start, filled, follows, begun, species, order, aside } =
@@ -698,6 +701,8 @@
   function showOnlyNew(only: boolean): void {
     if (onlyNew === only && answer?.only_new === only) return;
     onlyNew = only;
+    // For the next visit too, as how far and what for.
+    exobiology.set({ ...exobiology.read().value, onlyNew });
     // For the one whom the key names.
     void findTargets(
       begun?.fid ?? here?.fid ?? null,
@@ -753,6 +758,9 @@
 {#snippet allTargets()}<Key onclick={() => showOnlyNew(false)}
     >Show all targets</Key
   >{/snippet}
+{#snippet further()}<Key onclick={lookFurther}>Look {WIDEST} ly out</Key
+  >{/snippet}
+{#snippet allOrFurther()}{@render allTargets()}{@render further()}{/snippet}
 {#if $auth.loading}
   <p role="status">Loading your account…</p>
 {:else if !$auth.authenticated && $auth.error}
@@ -890,7 +898,7 @@
     {:else if answer.only_new && answer.total === 0}
       <Nothing
         title="Nothing sure to be new here"
-        keys={allTargets}
+        keys={canLookFurther(answer) ? allOrFurther : allTargets}
         data-testid="exo-nothing-new"
       >
         Of what is looked for, nothing within {lookedTo(answer)} ly of {answer
@@ -899,8 +907,10 @@
           : 'your'} codex.
       </Nothing>
     {:else if answer.total === 0 && sampledHere === 0}
-      <Nothing title="No likely planets here" data-testid="exo-empty"
-        >{noneLine(answer)}</Nothing
+      <Nothing
+        title="No likely planets here"
+        keys={canLookFurther(answer) ? further : undefined}
+        data-testid="exo-empty">{noneLine(answer)}</Nothing
       >
     {:else}
       <MarksUnreachable marks={planetMarks} what="Done and Skip" />
@@ -966,6 +976,8 @@
               toSend={waiting.slice(0, 2).map(asStop)}
               commander={begun?.fid ?? here?.fid ?? null}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
+              further={canLookFurther(answer) ? further : undefined}
+              goesAlong={follows && own !== null}
             />{/if}
         {/key}
       </div>
@@ -1005,8 +1017,10 @@
               >Many of these are close to where people live, and such planets
               have often been walked on. Looking {WIDEST} ly out may find better ones.</span
             >
-            <Key onclick={lookFurther}>Look {WIDEST} ly out</Key>
+            {@render further()}
           </p>
+        {:else if answer.total === 0 && canLookFurther(answer)}
+          <p class="whose">{@render further()}</p>
         {/if}
       </div>
 

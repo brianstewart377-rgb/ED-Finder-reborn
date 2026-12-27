@@ -376,7 +376,9 @@ const SYSTEMS_MAX = 10_000;
 export function noneLine(answer: ExobiologyTargets): string {
   const none = `ED-Finder knows of none within ${lookedTo(answer)} ly of ${answer.start.name}`;
   if (lookedTo(answer) === answer.radius_ly)
-    return `${none}. Try a longer distance, or search again once you have moved on.`;
+    return canLookFurther(answer)
+      ? `${none}.`
+      : `${none}. Search again once you have moved on.`;
   const what =
     answer.systems_looked_at >= SYSTEMS_MAX
       ? `the nearest ${figure(SYSTEMS_MAX, 0)} systems`
@@ -389,6 +391,10 @@ export function searchedLine(answer: ExobiologyTargets): string | null {
   if (answer.searched_ly >= answer.radius_ly) return null;
   return `There is so much here that the search stopped at ${answer.searched_ly} ly.`;
 }
+
+/** Whether a wider search would look at more. */
+export const canLookFurther = (answer: ExobiologyTargets): boolean =>
+  answer.radius_ly < WIDEST && searchedLine(answer) === null;
 
 /** Up to here from people, planets have often been walked on (walked_shares in
  * rules.json). */
@@ -405,8 +411,7 @@ export function betterFurtherOut(answer: ExobiologyTargets): boolean {
     ),
   );
   return (
-    answer.radius_ly < WIDEST &&
-    searchedLine(answer) === null &&
+    canLookFurther(answer) &&
     close.length > 0 &&
     close.length * 2 >= answer.stops.length
   );

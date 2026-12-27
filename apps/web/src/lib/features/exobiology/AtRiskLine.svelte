@@ -40,7 +40,7 @@
          off the first screen. -->
     {#if old !== null && asOf}<div class="more">
         <SoldSince {asOf} {now} short {onbring} />
-      </div>{:else if holding?.read_to}<span class="more"
+      </div>{:else if holding?.read_to && !asOf?.now}<span class="more"
         >by your journals up to {onDay(holding.read_to)}.</span
       >{/if}
     {#if line.nearest}<span>{line.nearest}</span>{/if}

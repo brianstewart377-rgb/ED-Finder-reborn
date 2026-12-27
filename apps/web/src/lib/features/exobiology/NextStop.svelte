@@ -3,7 +3,7 @@
   // to look for on each planet, and one large button that stays where it is. It
   // copies the system's name; once that is done it marks the stop done and
   // copies the one after.
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { Copy } from '@lucide/svelte';
   import type {
     ExobiologyStop,
@@ -45,6 +45,8 @@
     forAll = false,
     toSend = null,
     commander = null,
+    further,
+    goesAlong = false,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
@@ -71,6 +73,10 @@
     toSend?: readonly RouteStop[] | null;
     /** Whose list it is, by their Frontier ID. */
     commander?: string | null;
+    /** The key that looks further out, where that finds more. */
+    further?: Snippet;
+    /** The page looks from where they are by itself. */
+    goesAlong?: boolean;
   } = $props();
 
   const LINES = 3;
@@ -220,8 +226,13 @@
   {:else}
     <Panel class="all-marked">
       <p data-testid="exo-all-marked">
-        You have marked every target here. Move on and search again.
+        You have marked every target here.{further
+          ? ''
+          : goesAlong
+            ? ' Fly on, and the page looks again from there.'
+            : ' Move on and search again.'}
       </p>
+      {@render further?.()}
     </Panel>
   {/if}
   <p class="exo-said">
@@ -269,6 +280,9 @@
   }
   section :global(.all-marked p) {
     margin: 0;
+  }
+  section :global(.all-marked .kit-key) {
+    margin-top: 0.8rem;
   }
   .exo-said {
     min-height: 1.4rem;

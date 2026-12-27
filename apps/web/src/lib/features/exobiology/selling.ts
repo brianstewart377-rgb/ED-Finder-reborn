@@ -11,6 +11,7 @@ import type {
 import { runBy } from '$lib/features/claims/can-claim';
 import { jumpLine } from '$lib/features/haul/carrier-where';
 import { lightSeconds, lightYears, padText } from '$lib/features/haul/haul';
+import { ago } from '$lib/words/ago';
 import { figure } from '$lib/words/figures';
 import { onDay } from './exobiology';
 import { leg } from './good-order';
@@ -172,12 +173,21 @@ export function carriedBy(
   return theirs.length === 1 ? (theirs[0].journal_fid ?? null) : null;
 }
 
-/** Where the distances are from. */
-export function measuredFrom(where: ExobiologyWhereToSell): string | null {
+const HOUR = 3_600_000;
+/** Where the distances are from. A place of the last hour is where they are. */
+export function measuredFrom(
+  where: ExobiologyWhereToSell,
+  now: Date,
+): string | null {
   const { system, seen_at } = where.last_seen;
-  return system
-    ? `From ${system.name}${seen_at ? `, where you were on ${onDay(seen_at)}` : ''}.`
-    : null;
+  if (!system) return null;
+  if (!seen_at) return `From ${system.name}.`;
+  const hours = (now.valueOf() - Date.parse(seen_at)) / HOUR;
+  const when =
+    hours <= 1
+      ? 'are now'
+      : `were ${hours < 24 ? ago(seen_at, now.valueOf()) : `on ${onDay(seen_at)}`}`;
+  return `From ${system.name}, where you ${when}.`;
 }
 
 /** The line above the targets: what is not sold, and how far it is to sell

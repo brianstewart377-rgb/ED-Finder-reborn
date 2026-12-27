@@ -30,6 +30,7 @@ import {
   carrierJump,
   carrierStop,
   MUCH_AT_RISK,
+  measuredFrom,
   MINUTES_A_JUMP,
   nearestInWords,
   nearestIsOwn,
@@ -116,7 +117,7 @@ describe('the nearest place to sell', () => {
       'NGC 5315 Sector PD-S b4-1',
       '3,118.5 ly · large pad · 5,037 ls from the star',
       'Vista Genomics and Universal Cartographics seen on 17 December 2026',
-      'From Eta Carinae, where you were on 21 December 2026.',
+      'From Eta Carinae, where you are now.',
     ])
       expect(said).toContain(part);
     expect(
@@ -204,13 +205,26 @@ describe('the nearest place to sell', () => {
   });
 });
 
+it('says where they are, or when they were there', () => {
+  const from = (now: string) => measuredFrom(where, new Date(now));
+  expect(from('2026-12-21T20:59:00Z')).toBe(
+    'From Eta Carinae, where you are now.',
+  );
+  expect(from('2026-12-22T01:00:00Z')).toBe(
+    'From Eta Carinae, where you were 5 hours ago.',
+  );
+  expect(from('2026-12-23T01:00:00Z')).toBe(
+    'From Eta Carinae, where you were on 21 December 2026.',
+  );
+});
+
 describe('above the target list', () => {
   it('says what is not sold and how far it is to sell it, and leads there', async () => {
     samples.mockResolvedValue({ holdings: [FIRST] });
     render(ExobiologyViews);
     await waitFor(() =>
       expect(text('exo-at-risk')).toContain(
-        '108 M not sold by your journals up to 21 December 2026. Nearest place to sell: 3,118.5 ly.',
+        '108 M not sold Nearest place to sell: 3,118.5 ly.',
       ),
     );
     await fireEvent.click(

@@ -373,9 +373,31 @@ describe('the search', () => {
     asked.mockResolvedValue({ ...real, total: 0, total_stops: 0, stops: [] });
     await open();
     await search();
-    expect(await screen.findByTestId('exo-empty')).toHaveTextContent(
-      'within 50 ly of Eta Carinae',
+    const none = await screen.findByTestId('exo-empty');
+    expect(none).toHaveTextContent(
+      'ED-Finder knows of none within 50 ly of Eta Carinae.',
     );
+    // What helps is a press away, and no longer once it has been tried.
+    asked.mockResolvedValue({
+      ...real,
+      radius_ly: 100,
+      searched_ly: 100,
+      total: 0,
+      total_stops: 0,
+      stops: [],
+    });
+    await fireEvent.click(
+      within(none).getByRole('button', { name: 'Look 100 ly out' }),
+    );
+    expect(asked.mock.lastCall![0].radiusLy).toBe(100);
+    await waitFor(() =>
+      expect(screen.getByTestId('exo-empty')).toHaveTextContent(
+        'within 100 ly of Eta Carinae. Search again once you have moved on.',
+      ),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Look 100 ly out' }),
+    ).toBeNull();
   });
 
   it.each([
@@ -881,6 +903,11 @@ describe('only what is new for their codex', () => {
       within(shown()!).getByRole('button', { name: 'New for my codex: 2' }),
     ).toHaveAttribute('aria-pressed', 'true');
     expect((await axe.run(document.body)).violations).toEqual([]);
+    // It is chosen on the next visit too, as how far and what for are.
+    cleanup();
+    forgetSearch();
+    await openAndSearch();
+    expect(asked.mock.lastCall![0].onlyNew).toBe(true);
     asked.mockResolvedValue(real);
     await fireEvent.click(
       within(shown()!).getByRole('button', { name: 'All targets' }),
@@ -1067,6 +1094,13 @@ describe('the next stop', () => {
     expect(screen.getByTestId('exo-all-marked')).toBeVisible();
     expect(screen.queryByTestId('exo-go')).toBeNull();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
+    // On to more of them, with one press.
+    await fireEvent.click(
+      within(screen.getByTestId('exo-next')).getByRole('button', {
+        name: 'Look 100 ly out',
+      }),
+    );
+    expect(asked.mock.lastCall![0].radiusLy).toBe(100);
   });
 });
 
