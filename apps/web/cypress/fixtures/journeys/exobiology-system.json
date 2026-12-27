@@ -1,0 +1,270 @@
+{
+  "system": {
+    "id64": "492855872155",
+    "name": "Stock 14 Sector GW-W d1-14"
+  },
+  "lived_in": false,
+  "planets": [
+    {
+      "body_id": "396317260064475803",
+      "body_name": "Stock 14 Sector GW-W d1-14 A 4",
+      "biological_signals": 7,
+      "kinds": [
+        {
+          "name": "Stratum Tectonicas",
+          "known": true
+        },
+        {
+          "name": "Cactoida Vermis",
+          "known": true
+        },
+        {
+          "name": "Tussock Virgam",
+          "known": true
+        },
+        {
+          "name": "Clypeus Margaritus",
+          "known": true
+        },
+        {
+          "name": "Concha Renibus",
+          "known": true
+        },
+        {
+          "name": "Fungoida",
+          "known": true
+        },
+        {
+          "name": "Bacterium",
+          "known": true
+        }
+      ],
+      "all_life": {
+        "least_cr": 70343000,
+        "most_cr": 71252200,
+        "least_with_bonus_cr": 351715000,
+        "most_with_bonus_cr": 356261000
+      },
+      "walked": {
+        "state": "unknown",
+        "seen_at": null,
+        "visited_since": false
+      },
+      "bonus": {
+        "chance": 0.363,
+        "basis": "genus_list",
+        "measured_walked": null,
+        "measured": null,
+        "people_ly": 2308.5,
+        "walked_share": 0.85
+      },
+      "target": {
+        "body_id": "396317260064475803",
+        "body_name": "Stock 14 Sector GW-W d1-14 A 4",
+        "distance_to_arrival_ls": 977.811315,
+        "evidence": "known",
+        "finds": [
+          {
+            "species_id": "stratum-tectonicas",
+            "name": "Stratum Tectonicas",
+            "genus": "Stratum",
+            "value_cr": 19010800,
+            "value_with_bonus_cr": 95054000,
+            "sample_spacing_m": 500,
+            "grows_on": null,
+            "chance": 1.0,
+            "basis": "genus_list",
+            "sightings": null,
+            "measured_on": null,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null,
+            "new_for_codex": []
+          },
+          {
+            "species_id": "cactoida-vermis",
+            "name": "Cactoida Vermis",
+            "genus": "Cactoida",
+            "value_cr": 16202800,
+            "value_with_bonus_cr": 81014000,
+            "sample_spacing_m": 300,
+            "grows_on": null,
+            "chance": 1.0,
+            "basis": "genus_list",
+            "sightings": null,
+            "measured_on": 137,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null,
+            "new_for_codex": []
+          },
+          {
+            "species_id": "tussock-virgam",
+            "name": "Tussock Virgam",
+            "genus": "Tussock",
+            "value_cr": 14313700,
+            "value_with_bonus_cr": 71568500,
+            "sample_spacing_m": 200,
+            "grows_on": null,
+            "chance": 1.0,
+            "basis": "genus_list",
+            "sightings": null,
+            "measured_on": 3738,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null,
+            "new_for_codex": []
+          },
+          {
+            "species_id": "clypeus-margaritus",
+            "name": "Clypeus Margaritus",
+            "genus": "Clypeus",
+            "value_cr": 11873200,
+            "value_with_bonus_cr": 59366000,
+            "sample_spacing_m": 150,
+            "grows_on": null,
+            "chance": 1.0,
+            "basis": "genus_list",
+            "sightings": null,
+            "measured_on": 1576,
+            "seen_at": null,
+            "counted": true,
+            "sampled_at": null,
+            "new_for_codex": []
+          }
+        ],
+        "kinds": [
+          {
+            "genus": "Stratum",
+            "species": ["Stratum Tectonicas"],
+            "chance": 1.0,
+            "new_for_codex": []
+          },
+          {
+            "genus": "Cactoida",
+            "species": ["Cactoida Vermis"],
+            "chance": 1.0,
+            "new_for_codex": []
+          },
+          {
+            "genus": "Tussock",
+            "species": ["Tussock Virgam"],
+            "chance": 1.0,
+            "new_for_codex": []
+          },
+          {
+            "genus": "Clypeus",
+            "species": ["Clypeus Margaritus"],
+            "chance": 1.0,
+            "new_for_codex": []
+          }
+        ],
+        "biological_signals": 7,
+        "geological_signals": 0,
+        "walked": {
+          "state": "unknown",
+          "seen_at": null,
+          "visited_since": false
+        },
+        "bonus": {
+          "chance": 0.363,
+          "basis": "genus_list",
+          "measured_walked": null,
+          "measured": null,
+          "people_ly": 2308.5,
+          "walked_share": 0.85
+        },
+        "pay_cr": 150431225,
+        "pay_if_there_cr": 150431225,
+        "all_life": {
+          "least_cr": 70343000,
+          "most_cr": 71252200,
+          "least_with_bonus_cr": 351715000,
+          "most_with_bonus_cr": 356261000
+        },
+        "minutes": 85.5,
+        "far_minutes": null,
+        "gravity_g": 0.0536831854797594,
+        "temperature_k": 411.526184,
+        "atmosphere": "Thin Water",
+        "pressure_atm": 0.0730880482013323,
+        "star": {
+          "state": "fits",
+          "star_class": "F"
+        },
+        "landing": "yes",
+        "record_at": "2024-06-11T14:45:47Z",
+        "record_before_odyssey": false,
+        "sampled_at": null
+      },
+      "sampled": 0,
+      "done": false
+    },
+    {
+      "body_id": "540432448140331675",
+      "body_name": "Stock 14 Sector GW-W d1-14 A 7",
+      "biological_signals": 3,
+      "kinds": [
+        {
+          "name": "Bacterium Aurasus",
+          "known": false
+        }
+      ],
+      "all_life": {
+        "least_cr": 2700000,
+        "most_cr": 10200000,
+        "least_with_bonus_cr": 13500000,
+        "most_with_bonus_cr": 51000000
+      },
+      "walked": {
+        "state": "unknown",
+        "seen_at": null,
+        "visited_since": false
+      },
+      "bonus": {
+        "chance": 0.775,
+        "basis": "signals",
+        "measured_walked": null,
+        "measured": null,
+        "people_ly": 2308.5,
+        "walked_share": 0.3
+      },
+      "target": null,
+      "sampled": 0,
+      "done": false
+    },
+    {
+      "body_id": "576461245159295643",
+      "body_name": "Stock 14 Sector GW-W d1-14 A 8",
+      "biological_signals": 4,
+      "kinds": [
+        {
+          "name": "Bacterium Aurasus",
+          "known": false
+        }
+      ],
+      "all_life": {
+        "least_cr": 2700000,
+        "most_cr": 10200000,
+        "least_with_bonus_cr": 13500000,
+        "most_with_bonus_cr": 51000000
+      },
+      "walked": {
+        "state": "unknown",
+        "seen_at": null,
+        "visited_since": false
+      },
+      "bonus": {
+        "chance": 0.775,
+        "basis": "signals",
+        "measured_walked": null,
+        "measured": null,
+        "people_ly": 2308.5,
+        "walked_share": 0.3
+      },
+      "target": null,
+      "sampled": 0,
+      "done": false
+    }
+  ]
+}

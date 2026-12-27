@@ -307,6 +307,11 @@ def _landing(planet: Planet) -> str | None:
     return None
 
 
+def can_be_landed_on(planet: Planet) -> bool:
+    """Whether it can, as far as its record says or could say."""
+    return _landing(planet) is not None
+
+
 def _never_landable(species: Mapping[str, Any], planet: Planet) -> bool:
     """Where nothing says that it can be landed on."""
     return not planet.is_landable and any(

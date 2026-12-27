@@ -43,7 +43,7 @@ from typing import Any, Literal, Optional
 import uuid
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from edfinder_api import changes, member_marks, playing
@@ -52,7 +52,7 @@ from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import (
-    all_life, along, cells, codex, codex_marks, flown_past, jump_range, my_samples, own_carrier, ranking, rules, targets,
+    all_life, along, cells, codex, codex_marks, flown_past, in_system, jump_range, my_samples, own_carrier, ranking, rules, targets,
     to_sell)
 from edfinder_api.haul import claims, heard, keys
 from edfinder_api.journal.commanders import verified_commanders
@@ -251,6 +251,44 @@ class ExobiologyTarget(_Model):
     # When the member had sampled everything that counts there: nothing is
     # left to do. None while something is.
     sampled_at: Optional[datetime] = None
+
+
+class ExobiologyKindHere(_Model):
+    """One kind of life on a planet."""
+
+    # The species where it is known or nearly certain ("Stratum Tectonicas"), else its genus.
+    name: str
+    # A map or a sample told it. Otherwise nearly every planet like it had it.
+    known: bool
+
+
+class ExobiologyPlanetLife(_Model):
+    """What lives on one planet of a system."""
+
+    # The number the system's own page has for it.
+    body_id: str
+    body_name: str
+    # None where nobody has counted its life.
+    biological_signals: Optional[int] = None
+    # The best paid first. Without those that are only possible.
+    kinds: list[ExobiologyKindHere]
+    all_life: Optional[ExobiologyAllLife] = None
+    walked: ExobiologyWalked
+    bonus: ExobiologyBonus
+    # The same planet as the target list has it, where a well paid species may be there.
+    target: Optional[ExobiologyTarget] = None
+    # How many kinds the member has sampled there, and whether that is all of them.
+    sampled: int
+    done: bool
+
+
+class ExobiologySystemLife(_Model):
+    system: ExobiologyPlace
+    # People live or build in it: there is no first-time bonus.
+    lived_in: bool
+    # Those with thin air that can be landed on, the nearest to the star first; not those that
+    # were found to have no life.
+    planets: list[ExobiologyPlanetLife]
 
 
 class ExobiologyCoords(_Model):
@@ -743,6 +781,16 @@ def _marked(marks: codex_marks.Marks, found: targets.Found | None) -> Marked:
     return new
 
 
+def _walked(one: ranking.Walked) -> ExobiologyWalked:
+    return ExobiologyWalked(state=one.state, seen_at=one.seen_at, visited_since=one.visited_since)
+
+
+def _bonus(one: ranking.Bonus) -> ExobiologyBonus:
+    return ExobiologyBonus(chance=round(one.chance, 3), basis=one.basis, measured_walked=one.walked, measured=one.of,
+                           people_ly=None if one.people_ly is None else round(one.people_ly, 1),
+                           walked_share=None if one.walked_share is None else round(one.walked_share, 3))
+
+
 def _all_life(one: all_life.AllLife | None) -> ExobiologyAllLife | None:
     return one and ExobiologyAllLife(least_cr=one.least_cr, most_cr=one.most_cr,
                                      least_with_bonus_cr=one.with_bonus.least_cr,
@@ -767,13 +815,7 @@ def _target(one: targets.Target, system: targets.System, marked: Marked) -> Exob
                               chance=round(kind.chance, 4),
                               new_for_codex=marked(kind.species, system, planet)) for kind in one.kinds],
         biological_signals=first.biological_signals, geological_signals=planet.geological_signals,
-        walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at,
-                                visited_since=one.walked.visited_since),
-        bonus=ExobiologyBonus(chance=round(one.bonus.chance, 3), basis=one.bonus.basis,
-                              measured_walked=one.bonus.walked, measured=one.bonus.of,
-                              people_ly=None if one.bonus.people_ly is None else round(one.bonus.people_ly, 1),
-                              walked_share=None if one.bonus.walked_share is None
-                              else round(one.bonus.walked_share, 3)),
+        walked=_walked(one.walked), bonus=_bonus(one.bonus),
         pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr), all_life=_all_life(one.all_life),
         minutes=round(one.landing_minutes, 2), far_minutes=ranking.FAR_MINUTES if one.far else None,
         gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
@@ -846,6 +888,47 @@ async def exobiology_targets(
     result = answer(chosen, ExobiologyPlace(id64=str(start["id64"]), name=start["name"]),
                     radius_ly, jump_range_ly, found, datetime.now(timezone.utc), marks, only_new, commander)
     log_slow("exobiology_targets", (time.monotonic() - started) * 1000)
+    return result
+
+
+def system_answer(start: ExobiologyPlace, found: targets.Found, lived_in: bool, now: datetime,
+                  marks: codex_marks.Marks = NO_MARKS) -> ExobiologySystemLife:
+    """The answer, from what was read."""
+    marked = _marked(marks, found)
+    return ExobiologySystemLife(system=start, lived_in=lived_in, planets=[ExobiologyPlanetLife(
+        body_id=str(one.planet.body_pk), body_name=one.planet.name, biological_signals=one.signals,
+        kinds=[ExobiologyKindHere(name=kind.name, known=kind.known) for kind in one.kinds], all_life=_all_life(one.all_life),
+        walked=_walked(one.walked), bonus=_bonus(one.bonus),
+        target=one.target and _target(one.target, found.systems[one.planet.system_id64], marked),
+        sampled=len(one.sampled), done=one.done) for one in in_system.planets(found, now)])
+
+
+@router.get("/system/{system}", response_model=ExobiologySystemLife, operation_id="getExobiologySystem")
+@limiter.limit(settings.rate_limit_search)
+async def exobiology_system(request: Request, response: Response,
+                            system: str = Path(pattern=r"^[0-9]{1,19}$", description="The system, by its id64."),
+                            pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologySystemLife:
+    """What lives in one system, planet by planet."""
+    user = await _member(request)
+    response.headers.update(PRIVATE)
+    id64 = int(system)
+    if id64 > targets.BIGGEST_ID:
+        raise HTTPException(422, "system is not a system's number.")
+    schema = await _galaxy(pool)
+    started = time.monotonic()
+    try:
+        async with pool.acquire() as connection:
+            start = await targets.start_system(connection, schema, id64)
+            if start is None:
+                raise HTTPException(404, "ED-Finder does not have that system.", headers=PRIVATE)
+            found, lived_in = await in_system.read(connection, schema, user.account_id, start)
+            marks = await codex_marks.read(connection, schema, user.account_id, in_system.SPECIES, found)
+    except asyncpg.exceptions.QueryCanceledError as error:
+        log.warning("exobiology: the life of a system could not be read in time")
+        raise HTTPException(503, WAY_TOO_SLOW, headers=PRIVATE) from error
+    result = system_answer(ExobiologyPlace(id64=str(start["id64"]), name=start["name"]), found, lived_in,
+                           datetime.now(timezone.utc), marks)
+    log_slow("exobiology_system", (time.monotonic() - started) * 1000)
     return result
 
 
