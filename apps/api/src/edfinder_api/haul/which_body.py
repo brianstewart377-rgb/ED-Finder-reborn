@@ -27,6 +27,14 @@ one was left it was the right one. (A station that circles the star itself, and 
 just as far from it as a planet, would be taken for the planet's.) Which body is NEAREST that distance in the
 galaxy file says little: moons move, and it was the wrong one half the time.
 
+**By the orbits** (``by_orbit``; for the system map, routers/v3.py). The
+distance is of one moment, and where every body was at that moment can be
+worked out (edfinder_api/orbits.py). A body that was not that far then, within
+a few of its own radii, is not the one either. On 635 stations in orbit of 96
+real colonies whose body players had typed in elsewhere: one body was left for
+376, the typed one in 354 of them; in most of the rest the typed one was among
+two or three. An asteroid base is only at a body with a ring or a belt.
+
 Nothing is guessed: ``Found.body`` is what the journals say, ``Found.likely``
 the bodies left. Where two things disagree, neither is taken.
 
