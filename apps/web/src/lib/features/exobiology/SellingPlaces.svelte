@@ -52,7 +52,7 @@
   } = $props();
 
   const parts = $derived(toSell(holding, where));
-  const from = $derived(measuredFrom(where));
+  const from = $derived(measuredFrom(where, now));
   const route = createMyRoute();
   const lastSeen = createLastSeen();
   /** How far the one who carries it jumps, for the number of jumps. */

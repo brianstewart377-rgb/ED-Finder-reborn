@@ -1352,6 +1352,8 @@ export interface ExobiologyChoices {
   jumpRange: string;
   distance: number | null;
   lookFor?: string | null;
+  /** Only what would be new in their codex. */
+  onlyNew?: boolean;
   marks: Record<string, ExobiologyMark>;
 }
 
@@ -1367,6 +1369,7 @@ export const exobiologyCodec = jsonCodec<ExobiologyChoices>((value) => {
     jumpRange: typeof value.jumpRange === 'string' ? value.jumpRange : '',
     distance: finiteNumberOrNull(value.distance),
     lookFor: typeof value.lookFor === 'string' ? value.lookFor : null,
+    onlyNew: value.onlyNew === true,
     marks,
   };
 });

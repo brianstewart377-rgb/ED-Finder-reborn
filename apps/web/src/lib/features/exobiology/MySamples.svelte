@@ -156,10 +156,13 @@
   <div class="top">
     <p data-testid="exo-fresh">
       {#if holding.read_to}<Term
-          label={freshLine(holding)}
+          label={freshLine(holding, old === null ? now : null)}
           help="What you did after that is not in it."
         />{:else}{freshLine(holding)}{/if}
-      {#if old === null}<a href={resolve('/account')}>Upload newer ones</a>{/if}
+      <!-- What the plugin sends comes by itself. -->
+      {#if old === null && !holding.by_plugin && !answer.plugin_sends}<a
+          href={resolve('/account')}>Upload newer ones</a
+        >{/if}
     </p>
     <CommanderSwitch
       {commanders}

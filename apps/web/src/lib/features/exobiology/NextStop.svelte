@@ -3,7 +3,7 @@
   // to look for on each planet, and one large button that stays where it is. It
   // copies the system's name; once that is done it marks the stop done and
   // copies the one after.
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { Copy } from '@lucide/svelte';
   import type {
     ExobiologyStop,
@@ -41,6 +41,8 @@
     onmark,
     onundo,
     onwhy,
+    further,
+    goesAlong = false,
     skipMeans,
     forAll = false,
     toSend = null,
@@ -64,6 +66,10 @@
     onundo: (planets: readonly ExobiologyTarget[]) => void;
     /** Asks for the panel about a planet. */
     onwhy: (planet: ExobiologyTarget) => void;
+    /** The key that looks further out, where that finds more. */
+    further?: Snippet;
+    /** The page looks from where they are by itself. */
+    goesAlong?: boolean;
     /** What Skip does, in a few words. */
     skipMeans: string;
     /** The member has more commanders than one, and it is skipped for each. */
@@ -224,8 +230,13 @@
   {:else}
     <Panel class="all-marked">
       <p data-testid="exo-all-marked">
-        You have marked every target here. Move on and search again.
+        You have marked every target here.{further
+          ? ''
+          : goesAlong
+            ? ' Fly on, and the page looks again from there.'
+            : ' Move on and search again.'}
       </p>
+      {@render further?.()}
     </Panel>
   {/if}
   <p class="exo-said">
@@ -273,6 +284,9 @@
   }
   section :global(.all-marked p) {
     margin: 0;
+  }
+  section :global(.all-marked .kit-key) {
+    margin-top: 0.8rem;
   }
   .exo-said {
     min-height: 1.4rem;

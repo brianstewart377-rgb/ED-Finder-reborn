@@ -339,15 +339,25 @@ describe('what the member would lose', () => {
     );
     expect(said('exo-lose')).toContain('3.0 M 5 bodies in 3 systems, 1 mapped');
     expect(screen.queryByTestId('sold-since')).toBeNull();
-    expect(said('exo-fresh')).toContain(
-      'From your journals, up to 21 December 2026',
-    );
+    expect(said('exo-fresh')).toContain('From your journals, up to 1 hour ago');
+    expect(
+      screen.getByRole('link', { name: 'Upload newer ones' }),
+    ).toBeVisible();
     await fireEvent.click(
       screen.getByRole('button', { name: 'What you lose if you die' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       'Lose your ship and you lose all of it.',
     );
+  });
+
+  it('asks for no upload of what the plugin sends by itself', async () => {
+    asked.mockResolvedValue({ ...only({}), plugin_sends: true });
+    await openAndRead();
+    expect(said('exo-fresh')).toContain('up to 1 hour ago');
+    expect(
+      screen.queryByRole('link', { name: 'Upload newer ones' }),
+    ).toBeNull();
   });
 
   const whose = () =>
