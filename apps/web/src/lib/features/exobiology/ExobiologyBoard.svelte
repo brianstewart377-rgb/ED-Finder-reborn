@@ -35,6 +35,7 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
+  import FlyTonight from '$lib/features/trips-ahead/FlyTonight.svelte';
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import {
     anotherOne,
@@ -1053,6 +1054,13 @@
                   stops={these.map(asStop)}
                   words={`Add these ${these.length} to trip`}
                   {trips}
+                />
+                <FlyTonight
+                  stops={these.map(asStop)}
+                  called="Exobiology"
+                  commander={begun?.fid}
+                  start={measured?.places[measured.start.id64]}
+                  rangeLy={answer.jump_range_ly}
                 />
               {/if}
               <span role="status" data-testid="exo-order-said"
