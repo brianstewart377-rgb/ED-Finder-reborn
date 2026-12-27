@@ -20,9 +20,10 @@ from edfinder_carriers import Carriers
 from edfinder_choices import (
     KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
+from edfinder_journal import ARRIVED
 from edfinder_life import Life
 from edfinder_missed import Taken
-from edfinder_panels import Note, Told
+from edfinder_panels import GREEN, Note, Told
 from edfinder_sending import RETRY_AFTER_MAX_SECONDS, Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
 from edfinder_this_pc import ThisPC
@@ -60,6 +61,8 @@ _route: Any = None
 _newer: Optional[str] = None
 # The commander EDMC follows, by "fid" and "cmdr".
 _last_fid: dict = {}
+# The system that commander is in, by "name" and "number", from EDMC's own feed.
+_where: dict = {}
 # ED-Finder's addresses that gave no answer since it last did, and when it was last told that it is back.
 _silent: "set[str]" = set()
 _back_at = float("-inf")
@@ -178,6 +181,24 @@ def _new_notes() -> "list[Note]":
     return _carriers.notes() if _carriers is not None else []
 
 
+def _now_in(entry: Any) -> None:
+    if not isinstance(entry, dict) or entry.get("event") not in (*ARRIVED, "StartUp"):
+        return
+    name, number = entry.get("StarSystem"), entry.get("SystemAddress")
+    if isinstance(name, str) and name and isinstance(number, int) and not isinstance(number, bool):
+        _where.update(name=name, number=number)
+
+
+def _sell_here(entry: Any) -> None:
+    """A note over the game as they dock where what they carry unsold is bought."""
+    if _over is None or _watcher is None or not _watcher.buys_samples or not isinstance(entry, dict) or entry.get("event") != "Docked":
+        return
+    worth, _ = _on_board()
+    if worth:
+        _over.note(Note("Sell your samples here: %s" % worth, "Vista Genomics is on board" if entry.get("StationType") == "FleetCarrier"
+                        else "Vista Genomics is at this station", GREEN))
+
+
 def _wants_unsold() -> bool:
     """Whether to ask ED-Finder what is on board and where to sell it: only where it is sent the
     samples, the sales and the deaths."""
@@ -186,7 +207,11 @@ def _wants_unsold() -> bool:
 
 def _next_when_done() -> "Optional[tuple[Any, str]]":
     """The system they are in and the name of the next, once nothing is left here: only
-    when that is sure. While they shop: where to go with what was bought."""
+    when that is sure. While they shop: where to go with what was bought. And a stop that they
+    have just sent from ED-Finder, wherever they are."""
+    came = _route.just_came() if _route is not None else None
+    if came is not None:
+        return came
     shopping = _route.copy_next() if _route is not None else None
     if shopping is not None:
         return shopping

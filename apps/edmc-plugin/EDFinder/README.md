@@ -143,8 +143,11 @@ clipboard, to paste into the game's galaxy map.
   one after another, with your note for the stop if it has one, and it moves on when
   you have been in a system and jumped out.
   There is one list at a time. A trip you planned waits while you shop, and is back when
-  you have left the last of those stops, or taken them off: "Back to your trip". It waits
-  for two weeks at most.
+  you have left the last of those stops, or taken them off: "Back to your trip". Stops to buy
+  at wait in the same way while you go to claim a system or to sell samples, and what you had
+  bought is still counted when they are back. A list waits for two weeks at most.
+- **A stop at your own carrier** goes with the carrier: when it has jumped, EDMC names the
+  system where it is now, within a minute while the game runs.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom
   you send the stops to, and EDMC shows those of the commander who is flying. While
   you have not started the game since EDMC, it shows the stops you sent last, and says
@@ -247,12 +250,15 @@ nearest station that has a Vista Genomics:
 
 **Copy Sol** puts that system's name on the clipboard, for the game's galaxy map. When that
 station has no large pad, or it is not known, the nearest that has one stands below it, with a button of
-its own if that is in another system. A flight of more than 1,000 ls from the star is said, and `in this system` when you are there
-already. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
+its own if that is in another system. Docked at a station or a carrier that buys them it says
+`They are bought here`. A flight of more than 1,000 ls from the star is said, and `in this system`
+when you are there already. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
 
 ED-Finder works it out as its Exobiology page does, from the journals of all your PCs and last
-night's list of stations. So it needs **Send my exploration to ED-Finder** ticked. Fleet carriers are left
-out, as they move. After a sale or a death it is gone at once.
+night's list of stations. So it needs **Send my exploration to ED-Finder** ticked. Other people's
+fleet carriers are left out, as they move. Your own is one of the places once you have sold samples
+there: `Sell at your carrier ABC-011, Achenar · 3.3 ly`, and it says when it is about to jump. After a
+sale or a death the line is gone at once.
 
 ### Without leaving the game
 
@@ -267,13 +273,15 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   system. Where the game does not write every scan, in a system scanned long ago, it is
   not sure and copies nothing: use the **Copy** button. While you shop for a build: when all is
   bought at a stop the next one's system is copied, when you leave with a part of it that of
-  the site, and at the site that of the shop you are going back to.
+  the site, and at the site that of the shop you are going back to. What you send from ED-Finder,
+  from a phone too, is copied as soon as EDMC hears of it, within a minute: its first stop.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
   While there is something to do in the system this has the screen, and the tracker's waits: there
   is only ever one of the two. With stops to buy at it is the other way round: the next stop stays,
-  with the best planet of the system in one line below it, until you map or sample a planet. It is
+  with the best planet of the system in one line below it, until you explore: until you use the full
+  spectrum scanner, map a planet or take a sample. It is
   not there while you are docked. The older EDMCOverlay has
   the first of these in plain lines, low on the right.
   - **The planet you are at**, or have just mapped: whether anyone has walked there, each kind of
@@ -290,7 +298,10 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     ED-Finder** ticked. After a sale or a death it is gone at once.
   - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
     near a planet with life that nobody has walked on, a minute before your carrier leaves, and
-    when it can jump again. Untick them under **Where on the screen**.
+    when it can jump again; as you jump away from a planet that nobody has walked on and that is likely
+    worth 50 million or more with the bonus (**You are leaving A 2 behind**, once in a system, and not
+    while you have stops to buy at); and as you dock with samples worth 100 million or more where they
+    are bought, your own carrier among them. Untick them under **Where on the screen**.
 
 ### When your carrier jumps
 
@@ -398,7 +409,10 @@ Then in EDMC's main window:
 - **While a trip has stops left** (a list you sent from ED-Finder's Map page, or one
   place to sell at), **or stops to buy at**, EDMC shows only the **Next stop**, so that there are
   never two different systems to go to. **Next target** is back after the last stop,
-  or when you press **Take it off** on the page. The line **Here** stays.
+  or when you press **Take it off** on the page. The line **Here** stays. A list to buy at that you left
+  unfinished hides it only until you explore: use the full spectrum scanner, map a planet or take a
+  sample, and both are there. Dock at a stop of the list, or press **Next** or **Back**, and the list
+  leads again.
 - **At a stop of a trip** it says **Here** too, with the life to look for: `Here: Stratum
   Tectonicas on D 4 and D 6`. An older trip names the planets alone.
 - When you arrive, the line **Here** says which planets to look at, until you have
@@ -480,6 +494,12 @@ what you fly while EDMC is closed is sent when you next start EDMC, up to 60 day
 That goes from the moment you ticked the box; for what is from before that there is
 **Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
 journal file ED-Finder has taken, so a line is not sent again and again.
+
+## The system's page, one click from EDMC
+
+Right-click the system's name at the top of EDMC's window and choose **Open in ED-Finder**: its map,
+bodies, stations and your notes. To have a plain click do that, choose **ED-Finder** beside **System**
+in **File → Settings → Configuration**. Nothing is sent for it but the page's address.
 
 ## What this PC sends, in a line
 

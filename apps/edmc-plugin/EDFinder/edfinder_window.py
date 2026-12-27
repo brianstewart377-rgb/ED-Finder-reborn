@@ -6,7 +6,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 from __future__ import annotations
 
 import threading
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
@@ -125,6 +125,8 @@ def _show_unsold() -> None:
     if not worth:
         return
     said = "Unsold samples on board: %s" % worth
+    if wiring._watcher is not None and wiring._watcher.buys_samples:
+        said, buyers = said + "\nThey are bought here", ()
     if buyers:
         said += "\nSell at %s" % whole_parts(buyers[0].words())
         said += "\nLarge pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 else ""
@@ -315,6 +317,15 @@ def haul_page(site: str) -> str:
 def account_page(site: str) -> str:
     """The address of the page with the download, and how to put it in place."""
     return (site.strip() or DEFAULT_SITE).rstrip("/") + "/account"
+
+
+def system_page(site: str, name: Any) -> Optional[str]:
+    """The address of ED-Finder's page of the system they are in; None where the game has not
+    given its number yet, or EDMC asks for another."""
+    here = wiring._where
+    if not name or here.get("name") != name:
+        return None
+    return "%s/system?system=%d" % ((site.strip() or DEFAULT_SITE).rstrip("/"), here["number"])
 
 
 def _open_haul_page() -> None:

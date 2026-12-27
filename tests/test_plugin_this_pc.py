@@ -196,6 +196,9 @@ WORTH = {"worth_cr": 190_000_000, "samples": 2, "as_of": "2026-12-26T12:00:00+00
 @pytest.mark.parametrize("told, words", [
     (NEAR, "Abraham Lincoln, Sol · 14 ly"), (SMALL, "Test Outpost, Achenar · 3.3 ly, 25,940 ls out · no large pad"),
     ({**NEAR, "distance_ly": 0, "distance_to_arrival_ls": None, "largest_pad": None}, "Abraham Lincoln, Sol · in this system"),
+    # The member's own carrier, as ED-Finder names it.
+    ({"station": "your carrier ABC-011 (leaves in 12 min)", "system": "Achenar", "distance_ly": 3.3, "distance_to_arrival_ls": None,
+      "largest_pad": "L"}, "your carrier ABC-011 (leaves in 12 min), Achenar · 3.3 ly"),
     ({**NEAR, "distance_ly": 3118.2, "largest_pad": "S"}, "Abraham Lincoln, Sol · 3,118 ly · small pads only"),
     *((odd, None) for odd in (None, "Sol", {}, {**NEAR, "system": ""}, {**NEAR, "station": 5}, {**NEAR, "distance_ly": None},
                               {**NEAR, "distance_ly": True}, {**NEAR, "distance_ly": -1}))], ids=str)
@@ -243,6 +246,11 @@ def test_the_window_says_where_and_copies_the_system(window, monkeypatch):
     show()
     assert "Large pad: Abraham Lincoln, Achenar" in window.said("unsold")
     assert window.ui["unsold_copy"]["text"] == "Copy Achenar" and not window.ui["unsold_copy_large"].shown
+    # Docked where they are bought: no other place is named.
+    wiring._watcher.buys_samples = True
+    show()
+    assert window.said("unsold") == "Unsold samples on board: 190 M\nThey are bought here" and not window.ui["unsold_copy"].shown
+    wiring._watcher.buys_samples = False
     wiring._unsold.told(MY_FID, None)
     show()
     assert window.said("unsold") is None

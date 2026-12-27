@@ -45,6 +45,9 @@ class Trip:
     def copy_next(self):
         return None
 
+    def just_came(self):
+        return None
+
     def said(self):
         return types.SimpleNamespace(lines=lambda: ["At stop 1 of 2: Achenar", "Here: Stratum Tectonicas on A 2"])
 
@@ -251,6 +254,23 @@ def test_the_next_name_is_copied_once_when_nothing_is_left(clipboard):
     clipboard.target.now = (HOME_ADDRESS, "Sol", 1, False)
     plugin._copy_when_done()
     assert clipboard.copied == ["Achenar", "Sol"]
+
+
+def test_a_stop_sent_from_a_page_is_copied_at_once_wherever_they_are(clipboard, monkeypatch):
+    came = [(("r1", "came", 5), "Sol")]
+    trip = Trip()
+    trip.just_came = lambda: came.pop() if came else None
+    monkeypatch.setattr(plugin.wiring, "_route", trip)
+    plugin._copy_when_done()
+    plugin._copy_when_done()
+    assert clipboard.copied == ["Sol"] and clipboard.said == ["Copied the next system: Sol"]
+    # With the box empty it is let go, not kept for when it is ticked.
+    came.append((("r2", "came", 6), "Achenar"))
+    clipboard.config.set(plugin.COPY_SETTING, "")
+    plugin._copy_when_done()
+    clipboard.config.set(plugin.COPY_SETTING, plugin.YES)
+    plugin._copy_when_done()
+    assert clipboard.copied == ["Sol"]
 
 
 def test_a_system_without_life_is_done_once_its_last_body_is_scanned(clipboard):

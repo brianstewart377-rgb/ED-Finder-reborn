@@ -85,6 +85,8 @@ def changes_what_is_on_board(entry: Any) -> bool:
 
 # These say so with ``Docked``. EDMC makes the last, when it is started with the game running.
 ALSO_DOCKED = ("Location", "CarrierJump", "StartUp")
+# Vista Genomics, in the game's list of what a station has.
+VISTA = "vistagenomics"
 DOCKING = ("DockingRequested", "DockingGranted")
 DOCKING_IS_OVER = ("Docked", "DockingCancelled", "DockingDenied", "DockingTimeout", "Undocked", "SupercruiseEntry",
                    "StartJump", "FSDJump", "Died", "Resurrect", "LoadGame", "Location", "Shutdown", "ShutDown")
@@ -111,6 +113,8 @@ class Watcher:
         # On the way in to a station: nothing new comes into the window meanwhile.
         self.docking = False
         self.in_dock = False
+        # Whether they can sell samples where they are docked: a station, or a carrier with that service.
+        self.buys_samples = False
 
     def entry(self, entry: dict, is_beta: bool = False) -> bool:
         """True when what is shown changed."""
@@ -121,6 +125,8 @@ class Watcher:
         docked = kind == "Docked" or (kind in ALSO_DOCKED and entry.get("Docked") is True)
         if docked or kind in ("Undocked", *ALSO_DOCKED, *ARRIVED):
             self.in_dock = docked
+            services = entry.get("StationServices")
+            self.buys_samples = docked and isinstance(services, list) and VISTA in services
         if kind in DOCKING or kind in DOCKING_IS_OVER:
             self.docking = kind in DOCKING
         if is_beta:

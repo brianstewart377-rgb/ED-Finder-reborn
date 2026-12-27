@@ -128,7 +128,7 @@ SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you for the life you choose beside it, from ED-Finder's own list. Needs "
     "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
     "the distance below, what you look for and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
-    "While a trip you sent has stops left, or stops to buy at, only the next stop is shown and nothing is asked. "
+    "While a trip you sent has stops left, only the next stop is shown and nothing is asked. The same with stops to buy at, until you explore. "
     "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
     "for all your commanders, until you put them back there.")
 
@@ -141,7 +141,8 @@ TELL_CARRIER_SHORT = "Sends which system it is in, and its jumps. ED-Finder keep
 SEND_EXPLORATION_SHORT = (
     "Sends your jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths. ED-Finder keeps them.")
 SHOW_TARGET_SHORT = "In EDMC's main window. Needs the first box ticked. Sends your system, jump range and what you look for."
-COPY_NEXT_SHORT = "It goes on the clipboard once nothing is left to sample or to buy where you are."
+COPY_NEXT_SHORT = (
+    "It goes on the clipboard once nothing is left to sample or to buy where you are, and when you send a stop from ED-Finder.")
 DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
 WHAT_IS_SENT = "What is sent, in full"
 ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
@@ -162,12 +163,13 @@ def taken_from(now: float) -> str:
 COPY_NEXT = "Copy the next system's name when I am done here"
 COPY_NEXT_MEANS = (
     "When every body was scanned and no life is left to sample, your next target or your trip's next stop goes on the "
-    "clipboard. While you shop for a build: the next shop, or the site. Paste it in the galaxy map.")
+    "clipboard. While you shop for a build: the next shop, or the site. And at once the first stop of what you send from "
+    "ED-Finder, from your phone too. Paste it in the galaxy map.")
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
     "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
     "when something happens. What your build needs waits meanwhile: only one of the two is there. With stops to buy at, "
-    "those stay instead.")
+    "those stay instead, until you explore.")
 NO_OVERLAY = (
     "What to do here can be drawn over the game too, once EDMC has an overlay plugin: EDMCModernOverlay or EDMCOverlay.")
 

@@ -1752,7 +1752,7 @@ HOOKS = {"plugin_start3", "plugin_stop", "plugin_app", "plugin_prefs", "prefs_ch
          "capi_squadron", "critical_error", "shipyard_url", "system_url", "station_url", "inara_notify_location",
          "inara_notify_ship", "edsm_notify_system"}
 OURS = {"plugin_start3", "plugin_stop", "plugin_app", "plugin_prefs", "prefs_changed", "journal_entry", "cmdr_data",
-        "capi_fleetcarrier"}
+        "capi_fleetcarrier", "system_url"}
 
 
 @pytest.fixture
@@ -1865,6 +1865,11 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert whole.wiring._watcher.site_lines[0].startswith("This site: ")
         # While stops to buy at lead the way, or a trip, the next target waits.
         assert whole._target.on_trip == whole.wiring._route.leads
+        # Its page here, for the system's name in EDMC's window; of another system it knows none.
+        assert whole.system_url("Sol") is None
+        whole.journal_entry("Test Commander One", False, "Sol", None, jumped(name="Sol"), {"FID": MY_FID})
+        assert whole.system_url("Sol") == plugin.DEFAULT_SITE + "/system?system=10477373803"
+        assert whole.system_url("Achenar") is None and whole.system_url(None) is None
     finally:
         whole.plugin_stop()
     for thread in started:

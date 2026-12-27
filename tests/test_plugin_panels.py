@@ -393,6 +393,68 @@ def test_notes_a_minute_before_the_carrier_leaves_and_when_it_can_jump_again(fly
     assert notes(flying.screen) == []
 
 
+def away(kind="Hyperspace"):
+    """MADE UP from the game's field names: the countdown of a jump begins."""
+    return {"event": "StartJump", "JumpType": kind, "StarClass": "K"}
+
+
+def test_as_they_jump_away_from_something_good_that_is_said_once(flying):
+    flying.say(away("Supercruise"))
+    flying.look()
+    assert not notes(flying.screen)
+    flying.say(away())
+    flying.look()
+    # The figure is the one the panel has for that planet.
+    assert notes(flying.screen) == ["You are leaving A 2 behind", "Likely 104 M with the ×5 bonus · 812 ls · 0.24 g"]
+    flying.look(9)
+    # The jump was called off and is made after all.
+    flying.say(away())
+    flying.look()
+    assert not notes(flying.screen)
+    flying.say(jumped(), *THE_SYSTEM, away())
+    flying.look()
+    assert notes(flying.screen)
+
+
+def test_nothing_is_said_of_what_is_poor_or_walked_on_or_not_known_or_left_while_hauling(flying, monkeypatch):
+    for system in (planet("A 1", 1, walked=True, life=5), planet("A 1", 1, life=None),
+                   [*planet("A 1", 1, life=1), mapped(1, "Bacterium")]):
+        flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(1), *system, found(1), away())
+        flying.look()
+        assert not notes(flying.screen), system
+    flying.life.hauls = lambda: True
+    flying.say(jumped(), *THE_SYSTEM, away())
+    flying.look()
+    assert not notes(flying.screen)
+    # Asked with no lock of its own held: the stops have one too.
+    held = []
+    flying.life.hauls = lambda: held.append(flying.life.lock.locked()) or False
+    flying.say(away())
+    assert held == [False]
+
+
+@pytest.mark.parametrize("kind, where", [("Orbis", "Vista Genomics is at this station"), ("FleetCarrier", "Vista Genomics is on board")])
+def test_docked_where_they_are_bought_the_unsold_samples_are_said(flying, kind, where):
+    docked = {"timestamp": AT, "event": "Docked", "StationName": "Test Port", "StationType": kind, "MarketID": 3200000001,
+              "StationServices": ["dock", "vistagenomics", "refuel"]}
+
+    def docks(**changes):
+        line = {**docked, **changes}
+        plugin.wiring._watcher.entry(line)
+        plugin.wiring._sell_here(line)
+        flying.look(9)
+        return notes(flying.screen)
+    # Nothing worth a word on board, and then a place that does not buy them.
+    assert docks() == []
+    flying.unsold.told(MY_FID, told(312_400_000))
+    assert docks(StationServices=["dock", "refuel"]) == [] and not plugin.wiring._watcher.buys_samples
+    assert docks() == ["Sell your samples here: 312 M", where] and plugin.wiring._watcher.buys_samples
+    # A session that starts there is no docking, and away from there nothing is bought.
+    assert docks(event="Location", Docked=True) == [] and plugin.wiring._watcher.buys_samples
+    plugin.wiring._watcher.entry({"event": "Undocked"})
+    assert not plugin.wiring._watcher.buys_samples
+
+
 def test_two_notes_take_turns_and_one_that_waited_too_long_is_not_said():
     clock = Clock(10.0)
     waiting = over.Notes(clock)

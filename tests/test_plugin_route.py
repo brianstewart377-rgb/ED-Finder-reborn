@@ -1123,6 +1123,82 @@ def test_a_trip_that_waited_is_back_with_the_answer_to_the_last_move(pilot):
     assert pilot.lines()[0] == "Next stop 3 of 4: Achenar"
 
 
+def test_a_stop_that_has_just_been_sent_is_there_to_copy_once(pilot):
+    # The list that was there when EDMC was started is no news.
+    assert pilot.route.just_came() is None
+    pilot.site.send(STOPS[1:])
+    pilot.later()
+    found, name = pilot.route.just_came()
+    assert name == STOPS[1]["system"] and pilot.route.just_came() is None
+    # Nothing was there, and then something: that is one too, and the same again is not.
+    pilot.site.now = None
+    pilot.later()
+    assert pilot.route.just_came() is None
+    pilot.site.send()
+    pilot.later()
+    pilot.later()
+    assert pilot.route.just_came()[1] == STOPS[0]["system"] and pilot.route.just_came() is None
+    # Another commander comes into the game: theirs was there before.
+    pilot.line("LoadGame", {"FID": "F1000022"})
+    pilot.site.send(STOPS[2:])
+    pilot.later()
+    assert pilot.lines() and pilot.route.just_came() is None
+
+
+def jumps_to(pilot, system, number):
+    """The carrier that the goods are for has jumped: ED-Finder gives the same list, with where it is now."""
+    stops = pilot.site.now["stops"]
+    pilot.site.now = {**pilot.site.now, "stops": [*stops[:-1], {**stops[-1], "system": system, "system_id64": number}]}
+    pilot.later()
+
+
+def test_a_carrier_that_has_jumped_is_named_where_it_is_now_and_what_was_bought_stays(builder):
+    left = STOPS[0]["goods"][0]["tonnes"] - 5
+    builder.dock(FIRST)
+    builder.buy(0, tonnes=5)
+    builder.line("Undocked")
+    first, seen = builder.route.copy_next(), builder.route.seen()
+    assert first[1] == "Achenar"
+    jumps_to(builder, "Sol", "10477373803")
+    assert builder.lines()[:2] == ["Bring it to Test Site", "Sol"] and builder.route.seen() != seen
+    # The name that was copied is of no use now: the new one is.
+    assert builder.route.copy_next()[1] == "Sol" and builder.route.just_came() is None
+    # What was bought is still counted, and the place in the list is the same.
+    builder.dock(SITE["market_id"])
+    assert builder.place() == 0 and " %d t" % left in builder.lines()[-1]
+    builder.line("Undocked")
+    # With all of it on board the carrier is the stop that is next.
+    for _ in SHOPS:
+        builder.route.next()
+    assert builder.route.just_came() is None
+    jumps_to(builder, "LP 634-1", "5")
+    assert builder.lines() == ["Stop 3 of 3: bring it to Test Site", "LP 634-1"]
+    assert builder.route.just_came()[1] == "LP 634-1" and builder.route.just_came() is None
+    # Aboard while it jumps there is nowhere to go; and the same answer again changes nothing.
+    builder.dock(SITE["market_id"])
+    jumps_to(builder, "Sol", "10477373803")
+    seen = builder.route.seen()
+    builder.later()
+    assert builder.route.just_came() is None and builder.route.seen() == seen and builder.route.said().system == "Sol"
+
+
+def test_moved_on_here_while_the_site_answers_it_has_the_new_system_too(builder):
+    def pressed():
+        builder.route.next()
+        stops = builder.site.now["stops"]
+        return 200, {"route": {**builder.site.now, "stops": [*stops[:-1], {**stops[-1], "system": "Sol", "system_id64": "10477373803"}]}}
+    builder.site.answers = [pressed]
+    builder.later()
+    assert builder.place() == 1 and builder.route.route.stops[-1].system == "Sol"
+
+
+def test_a_stop_in_the_system_they_are_in_is_not_copied(pilot):
+    pilot.line("FSDJump", SystemAddress=int(STOPS[1]["system_id64"]))
+    pilot.site.send(STOPS[1:])
+    pilot.later()
+    assert pilot.route.just_came() is None
+
+
 def test_only_a_system_of_a_trip_still_to_go_to_is_being_on_a_trip(tripper, pilot):
     # Stations to buy at are not, and nor is nothing at all.
     assert pilot.route.on_trip() is False and Pilot().route.on_trip() is False
@@ -1135,6 +1211,39 @@ def test_only_a_system_of_a_trip_still_to_go_to_is_being_on_a_trip(tripper, pilo
     assert tripper.route.on_trip() is False and not tripper.route.leads()
     tripper.route.back()
     assert tripper.route.on_trip() is True
+
+
+@pytest.mark.parametrize("explores", [
+    ("Scan", {"ScanType": "Detailed"}), ("SAAScanComplete", {}), ("SAASignalsFound", {}), ("ScanOrganic", {"ScanType": "Log"})], ids=str)
+def test_a_list_left_unfinished_says_where_to_go_until_they_explore(pilot, explores):
+    """It can be left for a week: then the next target is what they want to see."""
+    kind, more = explores
+    # What the ship does by itself on the way to a shop is no exploring.
+    for passing in ({"ScanType": "AutoScan"}, {"ScanType": "Basic"}, {}):
+        pilot.line("Scan", **passing)
+    pilot.line("FSSDiscoveryScan", BodyCount=9)
+    assert pilot.route.leads() and pilot.route.shopping()
+    said, seen = pilot.lines(), pilot.route.seen()
+    pilot.line(kind, **more)
+    assert not pilot.route.leads() and not pilot.route.shopping() and pilot.route.seen() != seen
+    # The stop stays in the window, and another place they dock at brings nothing back.
+    assert pilot.lines() == said
+    pilot.later()
+    pilot.dock(ELSEWHERE)
+    pilot.line("Undocked")
+    assert not pilot.route.leads()
+    pilot.dock(THIRD)
+    assert pilot.route.leads() and pilot.route.shopping()
+    for again in (pilot.route.next, pilot.route.back, lambda: (pilot.site.send(), pilot.later())):
+        pilot.line(kind, **more)
+        assert not pilot.route.leads()
+        again()
+        assert pilot.route.leads(), again
+
+
+def test_a_trip_says_where_to_go_also_while_they_explore(tripper):
+    tripper.line("ScanOrganic", ScanType="Log")
+    assert tripper.route.leads() and not tripper.route.shopping()
 
 
 def test_the_next_target_goes_with_a_trip_and_comes_back_after_it(screen, tripper, monkeypatch):  # noqa: F811

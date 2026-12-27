@@ -174,7 +174,7 @@ class NextTarget:
     once every target it gave has been skipped; and at most once a minute. A
     target stays until then, so it does not change on the way there.
 
-    While the member is on a trip they sent, or has stops to buy at (``on_trip``), the next stop is
+    While the member is on a trip they sent, or buys at stops and does not explore (``on_trip``), the next stop is
     the one system to go to: no other is named beside it, and none is asked for.
     What there is still to sample where they are stays.
 

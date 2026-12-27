@@ -241,6 +241,8 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._sender.target = wiring._target
     wiring._life = wiring._sender.life = Life(_life_changed, wiring._target.new_here)
     wiring._life.on_board = wiring._unsold.happened
+    if wiring._route is not None:
+        wiring._life.hauls = wiring._route.shopping
     if wiring._over is not None:
         wiring._life.on_note = wiring._over.note
     wiring._sender.start()
@@ -316,16 +318,25 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
             wiring._target.follow(fid)
         if wiring._life is not None:
             wiring._life.follow(fid)
+    wiring._now_in(entry)
     if wiring._tracker is not None:
         wiring._tracker.entry(entry, state, is_beta)
     if wiring._route is not None:
         wiring._route.entry(entry, state, is_beta)
     if wiring._watcher.entry(entry, is_beta):
         _show_site()
+    if not is_beta:
+        wiring._sell_here(entry)
     _say_not_sent(entry, is_beta)
     # Heard of while they were docking.
     _show_newer()
     return None
+
+
+def system_url(system_name: str) -> Optional[str]:
+    """For the system's name in EDMC's window: with this EDMC lists "Open in ED-Finder" when it is
+    right-clicked, and its settings can make that the plain click too."""
+    return window.system_page(_settings()[1], system_name)
 
 
 def cmdr_data(data: Any, is_beta: bool) -> Optional[str]:
@@ -339,7 +350,7 @@ def cmdr_data(data: Any, is_beta: bool) -> Optional[str]:
 if not WHOLE:
     # Only load.py was copied over an older version, say. EDMC calls the hooks it finds
     # here: then only these two, which say what to do.
-    del plugin_stop, plugin_prefs, prefs_changed, capi_fleetcarrier, journal_entry, cmdr_data
+    del plugin_stop, plugin_prefs, prefs_changed, capi_fleetcarrier, journal_entry, cmdr_data, system_url
 
     def plugin_start3(plugin_dir: str) -> str:
         return PLUGIN_NAME
