@@ -195,7 +195,7 @@ class Plugin:
         assert answer.status_code == 200, answer.text
         assert "unsold" in answer.json() and answer.json()["route"] is None and answer.json()["moved"] is False
         found = answer.json()["unsold"]
-        return found and {name: value for name, value in found.items() if value is not None or not name.startswith("sell_at")}
+        return found and {name: value for name, value in found.items() if value is not None or not name.startswith("sell_")}
 
     async def sends(self, *lines, fid=upload.MY_FID) -> None:
         self.files += 1

@@ -700,6 +700,11 @@ async def exobiology_on_the_way(
     try:
         async with pool.acquire() as connection:
             where = await _places(connection, schema, systems)
+            if systems and systems[0] not in where:
+                # Where they are now may be a system that nobody has reported yet.
+                own = await targets.start_system(connection, schema, systems[0], user.account_id)
+                if own is not None and (at := targets.placed(own)) is not None:
+                    where[systems[0]] = at
             places = [where[one] for one in systems if one in where]
             if len(set(places)) < 2:
                 raise HTTPException(422, NO_WAY)

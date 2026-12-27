@@ -711,7 +711,7 @@ class Route:
             # The plugin's own line in the window says so already.
             return self._later(GAME_EVERY_SECONDS)
         with self.lock:
-            route, pilot, owed = self.route, self.pilot, self.owed[0] if self.owed else None
+            route, pilot, system, owed = self.route, self.pilot, self.system, self.owed[0] if self.owed else None
             asked = route.done if route is not None else 0
             moving = owed or (self._moving(route) if route is not None and asked != self.known else None)
         body: dict = {"move": moving} if moving else {}
@@ -766,7 +766,9 @@ class Route:
                 self.owed.remove(owed)
             again = bool(self.owed) or self.pilot != pilot or self.playing != playing or (
                 self.route is not None and self.route.done != self.known)
-        return 0.0 if again else self._later(GAME_EVERY_SECONDS if self.running() else IDLE_EVERY_SECONDS)
+            jumped = "unsold" in body and self.system != system
+        return 0.0 if again else self._later(
+            JUMPED_SECONDS if jumped else GAME_EVERY_SECONDS if self.running() else IDLE_EVERY_SECONDS)
 
     def _later(self, seconds: float) -> float:
         self.not_before = self.clock() + seconds

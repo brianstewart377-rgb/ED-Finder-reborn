@@ -640,10 +640,15 @@ def test_soon_after_a_jump_it_is_asked_how_far_the_samples_have_to_go_now(pilot)
     # Said again of the same system: it is put off no further.
     pilot.line("Location", {"FID": ONE}, SystemAddress=10477373803)
     assert pilot.later(soon - 1) == every and len(pilot.site.asked) == asked + 1
+    # They jump while it answers.
+    def meanwhile():
+        pilot.line("FSDJump", {"FID": ONE}, SystemAddress=164098653)
+    pilot.site.answers = [meanwhile]
+    assert pilot.later(every) == soon and pilot.later(soon) == every
     # An ED-Finder that does not answer is left alone as long as before.
     pilot.site.answers = [OSError("no way")]
     waits = pilot.later()
-    pilot.line("FSDJump", {"FID": ONE}, SystemAddress=164098653)
+    pilot.line("FSDJump", {"FID": ONE}, SystemAddress=10477373803)
     assert pilot.later(1) == waits - 1
 
 
