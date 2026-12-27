@@ -13,7 +13,7 @@ import type {
   HaulSellersAnswer,
   HaulTable,
 } from '$lib/api/client';
-import { ago } from '$lib/words/ago';
+import { ago, daysBefore, daysOld, nearDay } from '$lib/words/ago';
 
 const SITE_TYPES: Readonly<Record<string, string>> = {
   SpaceConstructionDepot: 'Orbital site',
@@ -49,15 +49,6 @@ export interface TimeOptions {
   timeZone?: string;
 }
 
-function day(date: Date, timeZone?: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-}
-
 /** Whether the first time is after the second. False unless both are times. */
 function isLater(
   first: string | null | undefined,
@@ -84,10 +75,8 @@ export function clockAndDay(
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
-  const yesterday = new Date(now.valueOf() - 24 * 60 * 60 * 1000);
-  if (day(date, timeZone) === day(now, timeZone)) return `${clock} today`;
-  if (day(date, timeZone) === day(yesterday, timeZone))
-    return `${clock} yesterday`;
+  const near = nearDay(daysBefore(date, now, timeZone));
+  if (near) return `${clock} ${near}`;
   const when = new Intl.DateTimeFormat(LANGUAGE, {
     timeZone,
     day: 'numeric',
@@ -617,20 +606,6 @@ export function saveChoices(
   }
 }
 
-/** How old a market's figures are: "today", "1 day old", "45 days old".
- * Empty when the time is not a time. */
-export function ageText(
-  value: string | null | undefined,
-  now: Date = thisMinute(),
-): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return '';
-  const days = Math.max(0, Math.floor((now.valueOf() - date.valueOf()) / DAY));
-  if (days === 0) return 'today';
-  return days === 1 ? '1 day old' : `${figure(days)} days old`;
-}
-
 /** When a market was last seen: "seen 12 minutes ago" by a player since the
  * night's markets came in, and otherwise by the day, as those have it. */
 export const marketText = (
@@ -639,7 +614,7 @@ export const marketText = (
 ): string =>
   market.live
     ? `seen ${ago(market.market_updated_at, now.valueOf())}`
-    : ageText(market.market_updated_at, now);
+    : daysOld(market.market_updated_at, now);
 
 /** How the stations are listed: the ones with the most of the goods first
  * (the order the site sends them in), or the nearest first. */

@@ -249,7 +249,8 @@
         <li><strong>{landable}</strong> landable</li>
         {#if counted && mine.ground}
           <li data-counted="ground">
-            <strong>{counted.ground.slots}</strong> ground slots, you counted
+            <strong>{counted.ground.slots}</strong>
+            ground {counted.ground.slots === 1 ? 'slot' : 'slots'}, you counted
           </li>
         {:else if room}
           <li>
@@ -258,12 +259,19 @@
                 ? '+'
                 : ''}</strong
             >
-            <Term of="ground-slots" label="ground slots" />
+            <Term
+              of="ground-slots"
+              label={room.ground_slots === 1 && !room.ground_slots_at_limit
+                ? 'ground slot'
+                : 'ground slots'}
+            />
           </li>
         {/if}
         {#if counted && mine.orbital}
           <li data-counted="orbital">
-            <strong>{counted.orbital.slots}</strong> orbital slots, you counted
+            <strong>{counted.orbital.slots}</strong>
+            orbital {counted.orbital.slots === 1 ? 'slot' : 'slots'}, you
+            counted
           </li>
         {:else if room?.orbital_slots}
           <li>

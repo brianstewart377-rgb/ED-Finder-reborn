@@ -2,9 +2,10 @@
 to build, from the Commodities tab of DaftMav's "Colonization Construction"
 sheet, version 3.4.
 
-Every number checked here is a cell of that sheet. The file is checked against
-the sheet's own totals (each structure's, and its combined ones), which were
-read from other cells than the amounts they add up.
+Six facilities are not the sheet's: real sites of those kinds ask for something
+else (``source.corrected`` in the file has both). With those taken off again,
+the file is checked against the sheet's own totals (each structure's, and its
+combined ones), which were read from other cells than the amounts they add up.
 
 A plan's cargo is checked on the plan saved for a real system (the layout
 solver's fixture), through the engine and through the Plan page's own route.
@@ -64,8 +65,43 @@ def test_every_facility_plan_can_build_has_a_figure_under_the_sheets_own_name_fo
         assert entry['structure'] == structures[facility_id], facility_id
 
 
+def corrected() -> dict:
+    return json.loads(FILE.read_text(encoding='utf-8'))['source']['corrected']
+
+
+def as_the_sheet_has_them() -> dict:
+    """The figures with each correction taken off again."""
+    found = figures()
+    for facility_id, was in corrected().items():
+        entry = found[facility_id]
+        assert entry['tonnes'] == was['tonnes']['real'], facility_id
+        entry['tonnes'] = was['tonnes']['sheet']
+        for good, tonnes in was['goods'].items():
+            assert entry['goods'].pop(good) == tonnes['real'], (facility_id, good)
+            if tonnes['sheet']:
+                entry['goods'][good] = tonnes['sheet']
+    return found
+
+
+@pytest.mark.parametrize(('facility_id', 'tonnes', 'goods'), [
+    ('surface_hub_outpost', 9_922, {'polymers': 724}),
+    ('surface_hub_civilian', 9_924, {'powergenerators': 26, 'terrainenrichmentsystems': 126}),
+    ('industrial_facility', 9_919, {'cmmcomposite': 166}),
+    ('extraction_facility', 9_919, {'powergenerators': 26}),
+    ('tourism_installation', 10_078, {'steel': 2_589}),
+    ('orbital_installation_space_bar', 10_085, {'tea': 187}),
+])
+def test_six_builds_take_what_real_sites_of_their_kind_ask_for(facility_id, tonnes, goods):
+    # The totals are of real sites, as Raven Colonial's public records have them.
+    found = cargo.facility_cargo(facility_id).cargo
+    assert found.tonnes == sum(found.goods.values()) == tonnes
+    assert {good: found.goods.get(good) for good in goods} == goods
+    was = corrected()
+    assert len(was) == 6 and {good: each['real'] for good, each in was[facility_id]['goods'].items()} == goods
+
+
 def test_each_figure_adds_up_to_the_sheets_own_total_for_that_structure():
-    for facility_id, entry in figures().items():
+    for facility_id, entry in [*figures().items(), *as_the_sheet_has_them().items()]:
         for kind in (entry, entry.get('first_port')):
             if kind is None:
                 continue
@@ -76,7 +112,7 @@ def test_each_figure_adds_up_to_the_sheets_own_total_for_that_structure():
 
 
 def test_the_figures_add_up_to_the_sheets_combined_totals():
-    found = figures()
+    found = as_the_sheet_has_them()
     # The sheet's "Combined Totals" for all structures, the orbital ones and
     # the surface ones.
     assert sum(entry['tonnes'] for entry in found.values()) == 1_500_817
@@ -177,7 +213,7 @@ def test_a_plans_cargo_is_what_its_planned_sites_take():
     for site, counted in zip(planned, found.sites, strict=True):
         assert counted.facility_id == site.facility_id and counted.later_tonnes is None
         assert counted.cargo == cargo.facility_cargo(site.facility_id).cargo
-    assert found.tonnes == sum(site.cargo.tonnes for site in found.sites) == 353_544
+    assert found.tonnes == sum(site.cargo.tonnes for site in found.sites) == 353_622
     assert sum(found.goods.values()) == found.tonnes and len(found.goods) == 39
     assert (found.goods['steel'], found.goods['aluminium'], found.goods['titanium']) == (124_331, 76_434, 35_655)
 
@@ -235,7 +271,7 @@ def test_the_plan_page_is_sent_the_cargo_with_each_goods_name():
     assert answer.status_code == 200
     found = answer.json()['cargo']
     assert set(found) == {'source', 'first_port', 'tonnes', 'goods', 'sites'}
-    assert (found['source'], found['first_port'], found['tonnes']) == (SOURCE, None, 353_544)
+    assert (found['source'], found['first_port'], found['tonnes']) == (SOURCE, None, 353_622)
     # Good by good, most tonnes first, under the name Haul shows.
     assert found['goods'][:3] == [
         {'symbol': 'steel', 'name': 'Steel', 'tonnes': 124_331},
@@ -243,7 +279,7 @@ def test_the_plan_page_is_sent_the_cargo_with_each_goods_name():
         {'symbol': 'titanium', 'name': 'Titanium', 'tonnes': 35_655},
     ]
     amounts = [good['tonnes'] for good in found['goods']]
-    assert amounts == sorted(amounts, reverse=True) and sum(amounts) == 353_544 and len(amounts) == 39
+    assert amounts == sorted(amounts, reverse=True) and sum(amounts) == 353_622 and len(amounts) == 39
     # And each planned site's own figure, in the plan's order.
     planned = [site for site in plan['sites'] if site['status'] == 'planned']
     assert [(each['site_id'], each['facility_id']) for each in found['sites']] == [
@@ -264,7 +300,7 @@ def test_the_plan_page_is_sent_a_planned_first_port_apart():
     assert sum(good['tonnes'] for good in first['goods']) == 21_835 and first['goods'][0]['name'] == 'Steel'
     # The other 49 sites are counted without it.
     assert len(found['sites']) == 49 and first['site_id'] not in {each['site_id'] for each in found['sites']}
-    assert found['tonnes'] == sum(each['tonnes'] for each in found['sites']) == 544_872
+    assert found['tonnes'] == sum(each['tonnes'] for each in found['sites']) == 544_950
 
 
 def test_the_haul_page_is_sent_what_every_facility_takes():

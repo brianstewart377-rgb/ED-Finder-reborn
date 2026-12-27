@@ -50,6 +50,7 @@ import {
   TWO,
 } from '$lib/features/route/__fixtures__/the-routes';
 import { asNextStop } from '$lib/features/route/next-stop';
+import { carries } from './my-samples';
 import { commanderShown } from '$lib/persistence/stores';
 
 vi.mock('$lib/api/client', async () => ({
@@ -292,6 +293,13 @@ describe('above the target list', () => {
       sum: '120 M on board',
       nearest: null,
     });
+  });
+
+  it('says "at least" where something on board is not in the sum, as Home does', () => {
+    const scans = { ...TOGETHER.scans!, complete: false };
+    const some = { ...TOGETHER, scans };
+    expect(carries(some)).toBe('at least 120 M');
+    expect(atRiskLine(some, null)!.sum).toBe('At least 120 M on board');
   });
 
   it('goes by the greater part of it, and makes up no distance', () => {

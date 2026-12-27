@@ -213,14 +213,16 @@ export function unsoldOf(
   return holding && worthSelling(holding) ? holding : null;
 }
 
-/** "117 M in samples, 3.0 M in scans". */
+/** "117 M in samples, 3.0 M in scans", and "at least 3.0 M" where not every scan
+ * is added up, as My samples says it. */
 export function unsoldParts(holding: ExobiologyHolding): string {
   const scans = holding.scans?.worth_cr ?? 0;
+  const least = holding.scans?.complete ? '' : 'at least ';
   return [
     ...(holding.samples_cr > 0
       ? [`${credits(holding.samples_cr)} in samples`]
       : []),
-    ...(scans > 0 ? [`${credits(scans)} in scans`] : []),
+    ...(scans > 0 ? [`${least}${credits(scans)} in scans`] : []),
   ].join(', ');
 }
 

@@ -1,4 +1,5 @@
 // Words for the owner's page of invites and members.
+import { daysBefore, nearDay } from '$lib/words/ago';
 import { LANGUAGE } from '$lib/words/figures';
 import { ApiError } from '@ed-finder/api-client/core';
 import type { Member } from '$lib/api/client';
@@ -23,17 +24,9 @@ export function lastHere(
   now = new Date(),
 ): string {
   if (!day) return 'never';
-  const then = Date.parse(`${day}T00:00:00Z`);
-  if (Number.isNaN(then)) return 'not known';
-  const today = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-  );
-  const days = Math.round((today - then) / 86_400_000);
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
-  return days < 31 ? `${days} days ago` : dayOf(day);
+  const days = Math.max(0, daysBefore(day, now, 'UTC'));
+  if (Number.isNaN(days)) return 'not known';
+  return nearDay(days) ?? (days < 31 ? `${days} days ago` : dayOf(day));
 }
 
 export function nameOf(member: Member): string {

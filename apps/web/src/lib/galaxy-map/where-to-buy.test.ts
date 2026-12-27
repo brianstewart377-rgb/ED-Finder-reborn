@@ -161,6 +161,13 @@ describe('Where to buy, in words', () => {
     expect(marketAge({ updatedAt: ASKED, old: false }, now)).toBe(
       'Market reported today',
     );
+    // Yesterday evening is not today, the next morning.
+    expect(
+      marketAge(
+        { updatedAt: new Date(2026, 8, 19, 21, 30).toISOString(), old: false },
+        new Date(2026, 8, 20, 9),
+      ),
+    ).toBe('Market reported yesterday');
   });
 
   it('says to the minute what a player saw since, and keeps that with the station', () => {
