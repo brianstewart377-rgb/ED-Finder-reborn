@@ -275,6 +275,23 @@ describe('What a member sees in a window between a phone and a desk', () => {
     open('/exobiology?view=mine');
     cy.contains('[data-testid=exo-sample]', 'TESTCOMMANDERSEVENTEEN');
     everythingHasItsPlace('My samples, on a phone');
+
+    // And with such a name beside the trips that are left.
+    cy.fixture('journeys/haul/haul.json').then((haul) =>
+      cy.intercept('GET', '/api/v1/haul', {
+        ...haul,
+        commanders: ['TESTCOMMANDERSEVENTEEN', 'Test Commander Two'].map(
+          (commander_name) => ({
+            commander_name,
+            hold_size_t: 1238,
+            hold_size_at: haul.builds[0].read_at,
+          }),
+        ),
+      }),
+    );
+    open('/');
+    cy.contains('[data-testid=now-build]', 'TESTCOMMANDERSEVENTEEN, hold');
+    everythingHasItsPlace('Home, on a phone');
   });
 
   // Chrome's "Very large". A window has the page of a narrower one then.

@@ -111,6 +111,8 @@
   }
   small {
     margin-top: 0.3rem;
+    /* A commander's name can be 22 letters with no space. */
+    overflow-wrap: anywhere;
     color: var(--text-muted);
     font-size: 0.75rem;
   }
