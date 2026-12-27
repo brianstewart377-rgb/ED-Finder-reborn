@@ -81,6 +81,8 @@
       ? leg(who.place, target.place, kept.range_ly)
       : null,
   );
+  /** They have arrived. */
+  const isHere = $derived(target?.id64 === who.system.id64);
   const found = $derived(
     kept && now.valueOf() - Date.parse(kept.found_at) > HOUR
       ? ` Found ${ago(kept.found_at, now.valueOf())}.`
@@ -169,7 +171,7 @@
   {eyebrow}
   name={target?.name ?? who.system.name}
   system
-  read={target
+  read={target && !isHere
     ? `From ${who.system.name}, ${where}.${found}`
     : where.charAt(0).toUpperCase() + where.slice(1)}
   list={target
@@ -191,9 +193,9 @@
 >
   {#snippet under()}
     {#if target}<p class="way" data-testid="now-target-way">
-        Next target: {jumpsText((way ?? target).jumps)}, {lightYears(
-          way?.ly ?? target.distance_ly,
-        )}
+        Next target: {isHere
+          ? 'here'
+          : `${jumpsText((way ?? target).jumps)}, ${lightYears(way?.ly ?? target.distance_ly)}`}
       </p>{/if}
   {/snippet}
   {#snippet acts()}

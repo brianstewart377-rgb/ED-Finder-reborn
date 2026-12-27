@@ -183,6 +183,14 @@ it('has nothing to add to a trip that has them all', async () => {
   await waitFor(() => expect(card()).toHaveTextContent(D.name));
   expect(screen.queryByRole('button', { name: /^Add these/u })).toBeNull();
   expect(screen.getByText(/^These are in EDMC already/u)).toBeVisible();
+  // Nor to one that has gone past some of them.
+  has(
+    [D, C, E, B, A].map((one) => asStop(one)),
+    2,
+  );
+  fakeChanges.say('stops');
+  await waitFor(() => expect(card()).toHaveTextContent(E.name));
+  expect(screen.queryByRole('button', { name: /^Add these/u })).toBeNull();
 });
 
 it('goes on along the trip with Done on a phone, to the place to sell too, and changes nothing in it', async () => {

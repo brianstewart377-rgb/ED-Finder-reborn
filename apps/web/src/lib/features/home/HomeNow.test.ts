@@ -1233,6 +1233,16 @@ describe('the front page of a member', () => {
       ).toBeNull();
       cleanup();
 
+      // They have arrived.
+      theyAre(seen(first, 2, true));
+      render(HomeNow);
+      await waitFor(() =>
+        expect(screen.getByTestId('now-flight')).toHaveTextContent(
+          `Next target: here Where ${first.commander} is now`,
+        ),
+      );
+      cleanup();
+
       // Nothing is left there: no other system is called the next one.
       theAccount.has.one = {
         planet: Object.fromEntries(

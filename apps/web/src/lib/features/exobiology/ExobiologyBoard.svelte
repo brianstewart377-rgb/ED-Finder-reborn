@@ -344,7 +344,11 @@
   );
   /** All of those are in the trip: there is nothing to add to it. */
   const allInTrip = $derived(
-    onTrip && these.every(({ stop }) => trip!.ahead.includes(stop.system.id64)),
+    onTrip &&
+      these.every(
+        ({ stop: { system } }) =>
+          trip!.ahead.includes(system.id64) || trip!.behind.has(system.id64),
+      ),
   );
   const oneSpecies = $derived(answer?.looking_for.species.length === 1);
   const pays = $derived(answer ? payRange(answer) : null);
