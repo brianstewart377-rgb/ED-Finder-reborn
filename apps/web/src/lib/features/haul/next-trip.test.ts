@@ -137,6 +137,12 @@ describe('one commander, one carrier', () => {
     expect(words([good('Tea', 5)], alone(null))).toBeNull();
   });
 
+  it('says nothing of goods that no listed carrier is said to hold', () => {
+    const goods = [{ ...good('Steel', 300, 300), by_carrier: undefined }];
+    expect(trip(goods, alone(784))).toBeNull();
+    expect(trip([good('Steel', 300, 300)], { hold_size_t: 784 })).toBeNull();
+  });
+
   it('has nothing to say once nothing is left', () => {
     expect(trip([], alone(784))).toBeNull();
     expect(tripWords(null)).toBeNull();

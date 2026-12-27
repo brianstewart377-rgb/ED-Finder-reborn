@@ -93,18 +93,19 @@
     haulingKey,
     coming,
     countedAll,
+    oneBuild,
     somethingListed,
     active,
     elsewhere,
   } = $derived(at);
   const note = $derived(answer ? carriersNote(answer, now) : null);
-  const goodsTitle = $derived(
-    chosenBuild
-      ? `Goods for ${buildNames(chosenBuild).site}`
-      : countedAll === 1
-        ? 'Goods for 1 build'
-        : `Goods for ${countedAll} builds`,
-  );
+  const goodsTitle = $derived.by(() => {
+    const about = chosenBuild ?? oneBuild;
+    if (about) return `Goods for ${buildNames(about).site}`;
+    return countedAll === 1
+      ? 'Goods for 1 build'
+      : `Goods for ${countedAll} builds`;
+  });
   const carriers = createHaulCarriers(
     {
       get answer() {

@@ -20,6 +20,7 @@
   } from './haul';
   import type { HaulAsking } from './haul-asking.svelte';
   import type { HaulLooking } from './haul-looking.svelte';
+  import { nextTrip, tripWords } from './next-trip';
   import { isPlanned } from './planned';
   import ShareBuild from './ShareBuild.svelte';
   import { readText } from './sharing';
@@ -50,6 +51,9 @@
   // Two or more commanders with a hold size of their own: trips are counted
   // at each one's hold instead of at the one the account has.
   const ownHolds = $derived(commanderHolds(answer?.commanders));
+  // The one build all of this is about: the one that was pressed, or the only
+  // one that is ticked.
+  const about = $derived(chosenBuild ?? oneBuild);
   // Until a carrier is known, still to buy is still needed: one column says
   // it.
   const buyColumn = $derived(carrierColumn);
@@ -57,11 +61,7 @@
   // game's own share for one build; for the builds being counted, the tonnes
   // delivered out of all they ask for.
   const done = $derived(
-    chosenBuild
-      ? percentDone(chosenBuild.progress)
-      : table
-        ? shareDelivered(table)
-        : null,
+    about ? percentDone(about.progress) : table ? shareDelivered(table) : null,
   );
   const aboardT = $derived(table ? table.left_t - table.to_buy_t : 0);
   const carrierWord = $derived(
@@ -79,6 +79,20 @@
         answer && whoseHold(answer),
       ),
   );
+  // What to do next, where that is one thing: nothing of a build that is only
+  // planned, and nothing of several builds, which are not one trip.
+  const next = $derived(
+    table && answer && about && !isPlanned(about)
+      ? nextTrip(
+          table,
+          answer,
+          answer.my_commanders?.find(
+            (one) => one.journal_fid === about.journal_fid,
+          )?.commander_name,
+        )
+      : null,
+  );
+  const say = $derived(tripWords(next));
 </script>
 
 {#if table && answer}
@@ -88,34 +102,34 @@
     aria-labelledby="haul-needs-heading"
     data-testid="haul-now"
   >
-    {#if done !== null && (chosenBuild ? !isPlanned(chosenBuild) : allPlanned.length === 0 && countedAll > 0)}
+    {#if done !== null && (about ? !isPlanned(about) : allPlanned.length === 0 && countedAll > 0)}
       <Gauge value={done} max={100} text={`${done}%`} label="done" />
     {/if}
     <div class="haul-about">
       <h2 id="haul-needs-heading">
-        {chosenBuild
-          ? buildTitle(chosenBuild)
+        {about
+          ? buildTitle(about)
           : allPlanned.length > 0
             ? `Planned in ${active?.name}`
-            : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
-            text={chosenBuild.system_name}
+            : 'Builds you are counting'}{#if about?.system_name}<CopyText
+            text={about.system_name}
           />{/if}
       </h2>
       <p data-testid="haul-about">
-        {#if estimated.length > 0 && (chosenBuild || allPlanned.length > 0)}
+        {#if estimated.length > 0 && (about || allPlanned.length > 0)}
           <Term
             label="Planned, an estimate"
             help="A real site asks a little more or less. Once you have docked there, the game's own list takes over."
           />
-        {:else if chosenBuild}
+        {:else if about}
           {#if chosenShared}
             <strong data-testid="haul-whose-build"
               >{chosenShared.owner_name}'s build.</strong
             >
           {/if}
           <Term
-            label={readText(chosenBuild).replace(/^a/u, 'A')}
-            help={`The game's own list from ${chosenBuild.read_by ? 'the last docking' : 'your last docking'} there.`}
+            label={readText(about).replace(/^a/u, 'A')}
+            help={`The game's own list from ${about.read_by ? 'the last docking' : 'your last docking'} there.`}
           />
         {:else}
           <Term
@@ -127,7 +141,13 @@
               : `${estimated.length} of them are only planned: an estimate.`}{/if}
         {/if}
       </p>
-      {#if trips && table.goods.length > 0}
+      {#if say}
+        <p class="haul-next" role="status" data-testid="haul-next">
+          <strong>{say.what}</strong>
+          {say.where ?? ''}
+        </p>
+      {/if}
+      {#if trips && table.goods.length > 0 && !next?.last}
         <p class="haul-trips" data-testid="haul-trips">
           <span><Term label="Trips left" help={trips.help} />:</span>
           {#each trips.each as one, index (index)}
@@ -135,13 +155,13 @@
           {/each}
         </p>
       {/if}
-      {#if chosenBuild && !chosenShared && !isPlanned(chosenBuild) && answer.sharing_ready}
-        {#key chosenBuild.market_id}
+      {#if about && !chosenShared && !isPlanned(about) && answer.sharing_ready}
+        {#key about.market_id}
           <div class="haul-sharing">
             <ShareBuild
-              marketId={chosenBuild.market_id}
-              title={buildTitle(chosenBuild)}
-              sharing={chosenBuild.sharing}
+              marketId={about.market_id}
+              title={buildTitle(about)}
+              sharing={about.sharing}
               onchanged={() => asking.refresh(true)}
             />
           </div>
@@ -206,6 +226,15 @@
   }
   .haul-about .haul-trips {
     color: var(--text);
+  }
+  /* The next step: the one sentence here that is to be read first. */
+  .haul-about .haul-next {
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  .haul-next strong {
+    color: var(--ok);
+    font-size: 1.05rem;
   }
   /* When it would be done, and by when it has to be: a line of their own. */
   .haul-when {
