@@ -97,7 +97,9 @@ jobs to the backups, is in `README.md`; why it came to be so is in
 - **What the site calls by itself.** Frontier, for a member who agreed to the
   carrier link, and the three companies behind phones' browsers, for a member who
   switched messages on: Google, Mozilla and Apple (`edfinder_api/phones/push.py`
-  has the list, and refuses every other address). Both only from the live site,
+  has the list, and refuses every other address). Each of them sees the network
+  address the call comes from, and none sees what a message says or of which kind
+  it is. Both only from the live site,
   from a loop inside the API that looks once a minute.
 
 ## Tests

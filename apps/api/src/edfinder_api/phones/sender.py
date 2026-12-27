@@ -52,7 +52,7 @@ AT_A_TIME: Final = 4
 LONGEST_WAIT: Final = timedelta(hours=1)
 
 LITTLE: Final = "ED-Finder has news"
-TEST: Final = due.Kind("A test from ED-Finder. It works.", "/account", timedelta(minutes=5), soon=True)
+TEST: Final = due.Kind("A test from ED-Finder. It works.", "/account")
 
 
 async def send(pool: asyncpg.Pool, phone: phones.Phone, kind: due.Kind, mark: str, key: ec.EllipticCurvePrivateKey,
@@ -61,8 +61,7 @@ async def send(pool: asyncpg.Pool, phone: phones.Phone, kind: due.Kind, mark: st
     one with the same takes the first one's place."""
     said = {"says": LITTLE if phone.says_little else kind.says, "opens": kind.opens, "mark": mark}
     outcome, status = await push.hand_in(
-        phone.push_address, phone.phone_key, phone.phone_secret, said, key=key, now=now, keep_for=kind.keep_for,
-        soon=kind.soon, transport=transport)
+        phone.push_address, phone.phone_key, phone.phone_secret, said, key=key, now=now, transport=transport)
     if outcome in (push.TAKEN, push.GONE):
         async with pool.acquire() as conn:
             await (phones.reached(conn, phone, now) if outcome == push.TAKEN else phones.gone(conn, phone))

@@ -26,6 +26,7 @@ from starlette.requests import Request
 
 from edfinder_api.request_logging import (
     configure_uvicorn_access_log_redaction,
+    leave_out_calls_the_site_makes,
     redact_frontier_oauth_sentry_event,
 )
 
@@ -176,6 +177,9 @@ logging.basicConfig(
     format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
     handlers=[logging.StreamHandler(sys.stdout)],
 )
+# httpx writes a line with the whole address of each call it makes. The address of a
+# member's phone is one of them (edfinder_api/phones/push.py), and belongs in no log.
+logging.getLogger('httpx').setLevel(logging.WARNING)
 log = logging.getLogger('ed_finder')
 configure_uvicorn_access_log_redaction()
 
@@ -199,6 +203,7 @@ if settings.sentry_dsn:
         max_request_body_size='never',
         traces_sample_rate=0,
         before_send=redact_frontier_oauth_sentry_event,
+        before_breadcrumb=leave_out_calls_the_site_makes,
     )
 
 

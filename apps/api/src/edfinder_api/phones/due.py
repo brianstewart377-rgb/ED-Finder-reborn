@@ -43,15 +43,11 @@ class Kind:
     says: str
     # The page it opens.
     opens: str
-    # How long it may wait for a phone that is switched off.
-    keep_for: timedelta
-    # Whether a phone that sleeps is woken for it.
-    soon: bool
 
 
 KINDS: Final[Mapping[str, Kind]] = {
-    CARRIER: Kind("Your carrier can jump again", "/build/haul", timedelta(hours=4), soon=True),
-    CLAIM: Kind("Your claim runs out in 2 days", "/build", timedelta(days=1), soon=False),
+    CARRIER: Kind("Your carrier can jump again", "/build/haul"),
+    CLAIM: Kind("Your claim runs out in 2 days", "/build"),
 }
 
 

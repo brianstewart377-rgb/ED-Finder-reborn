@@ -4,8 +4,10 @@
 The phone's browser gives the site an address with the company behind it. The site
 packs a line so that only that phone can open it, signs that it comes from here, and
 hands it in at that address. The company brings it to the phone. It sees that
-ED-Finder sent this phone something, and when; not what it says. And not how long it
-is: every message is filled up to one length.
+ED-Finder sent this phone something, when, and from which network address; not what it says.
+Nor which kind it is: every message is filled up to one length, and goes with the same
+words about how long to keep it and how soon it is wanted. This code is public, so a
+difference there would tell them.
 
 **The site calls nobody else.** The address comes from a browser, so it could be any.
 Only https, only the port that belongs to it, and only the three companies in
@@ -59,6 +61,10 @@ KEY_LINE: Final = re.compile(rb"([0-9a-f]{64})\n?")
 # What a message is filled up to, before it is packed.
 ROOM: Final = 512
 RECORD: Final = 4096
+# How long the company may keep one for a phone that is switched off, and that a phone which
+# sleeps is woken for it. The same for every message: see above.
+KEEP_FOR: Final = timedelta(hours=12)
+URGENCY: Final = "high"
 # How long the companies may believe that a message is from here: they take a day at most.
 SIGNED_FOR: Final = timedelta(hours=12)
 SECONDS_TO_ANSWER: Final = 10.0
@@ -156,19 +162,18 @@ def _how_it_went(status: int) -> Outcome:
 
 
 async def hand_in(address: str, phone_key: bytes, phone_secret: bytes, said: dict[str, str], *,
-                  key: ec.EllipticCurvePrivateKey, now: datetime, keep_for: timedelta, soon: bool,
+                  key: ec.EllipticCurvePrivateKey, now: datetime,
                   transport: Optional[httpx.AsyncBaseTransport] = None) -> tuple[Outcome, Optional[int]]:
     """One message to one phone: how it went, and the number the company answered
-    with. ``keep_for``: how long it may wait there for a phone that is switched off.
-    ``soon``: a phone that sleeps may be woken for it. ``transport`` is for tests."""
+    with. ``transport`` is for tests."""
     if service_of(address) is None:
         return REFUSED, None
     headers = {
         "Authorization": signed(key, address, now),
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
-        "TTL": str(int(keep_for.total_seconds())),
-        "Urgency": "high" if soon else "normal",
+        "TTL": str(int(KEEP_FOR.total_seconds())),
+        "Urgency": URGENCY,
     }
     body = pack(json.dumps(said, separators=(",", ":")).encode(), phone_key, phone_secret)
     try:

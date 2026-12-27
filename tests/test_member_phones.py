@@ -347,8 +347,10 @@ def test_a_phone_that_is_gone_is_taken_off_and_one_that_is_refused_is_not(databa
     a_phone(database, MINE, IPHONE)
     a_jump(database, MINE, ONE, NOW - 5 * MINUTE)
     companies.answers.update({CHROME: 410, FIREFOX: 403})
-    caplog.set_level(logging.INFO, "ed_finder")
+    caplog.set_level(logging.INFO)
     assert passes(database, NOW, NOW + MINUTE, each=companies.said) == [[(IPHONE, CAN_JUMP)], []]
+    # In the whole log, whoever writes it.
+    assert not [address for address in (CHROME, FIREFOX, IPHONE) if address.rsplit("/", 1)[1] in caplog.text]
     assert database.execute(f"SELECT push_address, reached_at FROM {TABLE} ORDER BY 1").fetchall() == [
         (FIREFOX, None), (IPHONE, NOW)]
     lines = [record.getMessage() for record in caplog.records if "Phone messages" in record.getMessage()]

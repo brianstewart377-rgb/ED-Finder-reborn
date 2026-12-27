@@ -1,17 +1,21 @@
 """How a message is packed for one phone, and whom the site calls for it:
 edfinder_api/phones/push.py. No database and no network.
 
-What must hold: the packing is the standard's own; only the phone can read it, and nothing
-of it, not even its length, tells the company what it is; and no address that a browser could
-send makes the site call anybody but the three companies.
+What must hold: the packing is the standard's own; only the phone can read it, and nothing of
+it, not its length and not how soon it is wanted, tells the company which kind it is; no address
+that a browser could send makes the site call anybody but the three companies; and the address of
+a phone is in no log and no error report.
 """
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
+import logging
 import os
 from pathlib import Path
+import subprocess
+import sys
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -131,11 +135,11 @@ def test_nobody_else_is_ever_called(address):
     assert handed_in(address, anybody) == ("refused", None) and called == []
 
 
-def handed_in(address, answers, key=None, **more):
+def handed_in(address, answers, key=None, says="Your carrier can jump again"):
     async def run():
         return await push.hand_in(
-            address, PHONE_KEY, PHONE_SECRET, {"says": "Your carrier can jump again"}, key=key or ec.generate_private_key(ec.SECP256R1()),
-            now=NOW, transport=httpx.MockTransport(answers), **{"keep_for": timedelta(hours=4), "soon": True, **more})
+            address, PHONE_KEY, PHONE_SECRET, {"says": says}, key=key or ec.generate_private_key(ec.SECP256R1()),
+            now=NOW, transport=httpx.MockTransport(answers))
     return asyncio.run(run())
 
 
@@ -171,10 +175,12 @@ def test_what_the_company_is_given_has_nothing_readable_and_is_signed_for_it_alo
         return httpx.Response(201)
     key = ec.generate_private_key(ec.SECP256R1())
     assert handed_in(address, company, key) == ("taken", 201)
-    assert handed_in(address, company, key, keep_for=timedelta(minutes=5), soon=False) == ("taken", 201)
-    (headers, body), (later, _) = seen
-    assert headers["content-encoding"] == "aes128gcm" and (headers["ttl"], headers["urgency"]) == ("14400", "high")
-    assert (later["ttl"], later["urgency"]) == ("300", "normal")
+    assert handed_in(address, company, key, says="Your claim runs out in 2 days") == ("taken", 201)
+    (headers, body), (other, other_body) = seen
+    assert headers["content-encoding"] == "aes128gcm" and (headers["ttl"], headers["urgency"]) == ("43200", "high")
+    # The two kinds cannot be told apart by anything that goes with them.
+    assert {**headers, "authorization": ""} == {**other, "authorization": ""} and len(body) == len(other_body)
+    assert len(headers["authorization"]) == len(other["authorization"])
     assert b"carrier" not in body and b"carrier" not in repr(headers).encode() and json.loads(opened(body)) == {
         "says": "Your carrier can jump again"}
     # RFC 8292: a signature for this company, for half a day, by the key that the phones know.
@@ -190,6 +196,49 @@ def test_what_the_company_is_given_has_nothing_readable_and_is_signed_for_it_alo
     whose.verify(pair, f"{head}.{said}".encode(), ec.ECDSA(hashes.SHA256()))
     with pytest.raises(InvalidSignature):
         whose.verify(pair, f"{head}.{said}x".encode(), ec.ECDSA(hashes.SHA256()))
+
+
+# -- what is written down -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("status", [201, 410, 403, 503])
+def test_the_address_is_in_no_line_of_the_log(caplog, status):
+    """The whole log, at the level the site has it: httpx writes a line of its own for each call."""
+    caplog.set_level(logging.INFO)
+    assert handed_in(CHROME, lambda request: httpx.Response(status))[1] == status
+    logging.getLogger("somebody else's").info("this one is seen")
+    assert "this one is seen" in caplog.text and "APA91b" not in caplog.text and "googleapis" not in caplog.text
+
+
+def test_the_address_is_in_no_error_report():
+    """Asked of the error reporter itself, as the API starts it: a message goes, and then something
+    else goes wrong. Nothing is sent; the address of the reports is made up."""
+    code = """
+import asyncio, json, sentry_sdk
+from sentry_sdk.transport import Transport
+sent = []
+class Kept(Transport):
+    def capture_envelope(self, envelope): sent.extend(item.payload.json for item in envelope.items)
+    def flush(self, *_, **__): pass
+    def kill(self): pass
+start = sentry_sdk.init
+sentry_sdk.init = lambda **how: start(**how, transport=Kept)
+from edfinder_api import config
+import httpx, logging
+from tests.test_phone_push import CHROME, handed_in
+sentry_sdk.add_breadcrumb(category="another", message="this one is kept")
+handed_in(CHROME, lambda request: httpx.Response(201))
+sentry_sdk.capture_message("something else went wrong")
+sentry_sdk.flush()
+text = json.dumps(sent, default=str)
+print("something else went wrong" in text, "this one is kept" in text, "APA91b" in text)
+"""
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, cwd=root,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join([str(root / "apps" / "api" / "src"), str(root)]),
+             "SENTRY_DSN": "https://made-up@errors.invalid/1"})
+    assert done.stdout.split() == ["True", "True", "False"], done.stderr
 
 
 # -- the site's own key -------------------------------------------------------------------
