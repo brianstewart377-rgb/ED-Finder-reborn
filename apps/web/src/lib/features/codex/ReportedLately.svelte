@@ -147,8 +147,9 @@
       {#if elsewhere}Nobody lately in {nameOf(region)}. These are in other
         regions.{/if}
       {answer.near ? `Nearest to ${answer.near} first.` : 'Newest first.'}
-      The first-time bonus is probably gone there.{#if answer.places.some(spotOf)}
-        The two figures after a planet are latitude and longitude.{/if}
+      The first-time bonus is probably gone there.
+      {#if answer.places.some(spotOf)}The two figures after a planet are
+        latitude and longitude.{/if}
     </p>
     <ul>
       {#each answer.places as place (place.system_id64)}
