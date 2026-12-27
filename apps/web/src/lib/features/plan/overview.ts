@@ -236,7 +236,8 @@ export function toggleFavourite(
  * never rounded up; null with no builds. */
 export function finishedShare(counts: SiteCounts): number | null {
   const all = counts.complete + counts.building + counts.planned;
-  return all > 0 ? Math.floor((counts.complete / all) * 100) : null;
+  // Multiplied first: 29 / 50 * 100 is a hair under 58.
+  return all > 0 ? Math.floor((counts.complete * 100) / all) : null;
 }
 
 /** Every count of the systems shown, added up. */

@@ -14,6 +14,7 @@ import {
   recordedEngine as engine,
   REAL_END as realEnd,
   reordered,
+  smallEngine,
   starts,
   type Recorded,
 } from './__fixtures__/auto-order-real';
@@ -263,6 +264,45 @@ describe('putting a real plan in a buildable order', () => {
     expect(autoOrderWords(result, names)).toBe(
       'Nothing could be moved. Still blocked: Step 47 Dodecahedron (it needs 7 more Tier 3 points, and the later steps earn only 2). 1 more step further down is also blocked.',
     );
+  });
+
+  it('counts later steps that are blocked themselves, where the order cures them too', async () => {
+    // An Orbis 3 Tier 3 points short. The later steps earn just those 3: a
+    // Refinery hub that waits for Tier 2 points as well, and a Large mining
+    // settlement.
+    const { model, check } = smallEngine('eight_builds');
+    const result = await autoOrder(model, facilities, check);
+    expect(result).toMatchObject({ stop: 'done', stuck: null, moves: 5 });
+    expect(result.stillBlocked).toEqual([]);
+    expect(result.evaluation.steps.map((step) => step.result)).toEqual([
+      'COUNTED',
+      ...Array<string>(7).fill('OK'),
+    ]);
+    // The Orbis comes last but for what it does not need.
+    const order = result.model.sites.map((site) => site.facility_id);
+    expect(order.indexOf('refinery')).toBeLessThan(order.indexOf('orbis_t3'));
+  });
+
+  it('moves a blocked step up also where the slots of its body are not known', async () => {
+    // A Tourist installation needs a Tourism settlement, which needs a
+    // Satellite: each is the very next step.
+    const { model, check } = smallEngine('slots_not_known');
+    const result = await autoOrder(model, facilities, check);
+    expect(result).toMatchObject({ stop: 'done', stuck: null, moves: 2 });
+    expect(ids(result.model)).toEqual([
+      'site-01',
+      'site-02',
+      'site-05',
+      'site-04',
+      'site-03',
+    ]);
+    expect(
+      result.evaluation.steps.map((step) => [step.result, step.reasons]),
+    ).toEqual([
+      ['COUNTED', []],
+      ['COUNTED', []],
+      ...Array<unknown>(3).fill(['NEEDS_INFO', ['SLOTS_UNKNOWN']]),
+    ]);
   });
 
   it('leaves a plan with nothing blocked as it is', async () => {

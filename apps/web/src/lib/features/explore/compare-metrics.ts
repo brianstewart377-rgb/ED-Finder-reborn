@@ -12,7 +12,7 @@ import {
   allCounted,
   type CountedSlots,
 } from '$lib/features/plan/counted-slots';
-import { figure } from '$lib/words/figures';
+import { figure, peopleWords } from '$lib/words/figures';
 import { shortBodyName } from '$lib/features/plan/locations';
 import { apart, type Place } from '$lib/spatial/apart';
 import { dayOf, lightYearsAway } from '$lib/features/claims/can-claim';
@@ -140,10 +140,7 @@ function population(entry: CompareEntry): string {
       ? 'Population unknown'
       : 'Uninhabited';
   }
-  if (value >= 1_000_000_000) return `${(value / 1e9).toFixed(1)}B`;
-  if (value >= 1_000_000) return `${(value / 1e6).toFixed(1)}M`;
-  if (value >= 1_000) return `${(value / 1e3).toFixed(1)}K`;
-  return String(value);
+  return peopleWords(value);
 }
 
 function status(entry: CompareEntry): string {

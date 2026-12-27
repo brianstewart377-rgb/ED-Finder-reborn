@@ -10,9 +10,8 @@
 import { figure } from '$lib/words/figures';
 import { thisMinute } from '$lib/words/this-minute';
 import type { HaulOffer, HaulSellersAnswer } from '$lib/api/client';
-import { ago } from '$lib/words/ago';
+import { ago, daysOld } from '$lib/words/ago';
 import {
-  ageText,
   asOf,
   fromArrival,
   isLongFlight,
@@ -284,16 +283,18 @@ export const othersOf = (buying: WhereToBuy): StationToBuyAt[] =>
 export const howMany = (count: number, one: string, more: string): string =>
   `${figure(count)} ${count === 1 ? one : more}`;
 
-/** "Seen 12 minutes ago" or "Market 3 days old", always said: a market is only
- *  as good as its age. */
+/** "Seen 12 minutes ago", "Market reported yesterday" or "Market 3 days old",
+ *  always said: a market is only as good as its age. */
 export function marketAge(
   station: Pick<StationToBuyAt, 'updatedAt' | 'old' | 'live'>,
   now = thisMinute(),
 ): string {
   if (station.live) return `Seen ${ago(station.updatedAt, now.valueOf())}`;
-  const age = ageText(station.updatedAt, now);
+  const age = daysOld(station.updatedAt, now);
   return [
-    age === 'today' ? 'Market reported today' : age && `Market ${age}`,
+    age === 'today' || age === 'yesterday'
+      ? `Market reported ${age}`
+      : age && `Market ${age}`,
     station.old ? 'may be out of date' : '',
   ]
     .filter(Boolean)

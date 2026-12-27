@@ -388,11 +388,17 @@ spreadsheet by DaftMav, released through the Frontier Forums
 ([the post for version 3.4](https://forums.frontier.co.uk/threads/v3-of-the-colonization-construction-spreadsheet-is-now-available.635762/post-10831804)):
 
 - `apps/api/src/edfinder_api/domain/facility_catalogue_v1.json`, Plan's catalogue of
-  facilities, from the sheet's Stats tab;
+  facilities, from the sheet's Stats tab, with seven unlocks added that it
+  leaves out;
 - the layout names in `apps/web/src/lib/features/plan/raven-import.ts`, from
   its Lists tab;
 - `apps/api/src/edfinder_api/cpe/data/cargo.json`, what each facility takes to build, from
-  the Commodities tab of version 3.4, read on 8 December 2026.
+  the Commodities tab of version 3.4, read on 8 December 2026. Six of its 55
+  structures are held at other figures than the sheet's, corrected on 27
+  December 2026 from what real sites of those kinds ask for: the totals as
+  Raven Colonial's public records have them, and the goods from the game's own
+  lists and the players' table of construction requirements on Frontier's
+  forum. The file has the sheet's figure beside each.
 
 The sheet states no licence. Its data is used with the author's permission,
 given to the repository owner. The sheet itself is not committed. Its figures

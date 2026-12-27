@@ -23,7 +23,9 @@
         "time_zone": "Europe/London",
         "day": "2026-12-20",
         "jumps": 6,
-        "light_years": 252.4,
+        "light_years": 205.6,
+        "carrier_jumps": 1,
+        "carried_ly": 46.8,
         "bodies_scanned": 13,
         "earned_cr": 72875486,
         "stops": [
@@ -203,6 +205,8 @@
         "day": "2026-12-19",
         "jumps": 1,
         "light_years": 31.3,
+        "carrier_jumps": 0,
+        "carried_ly": 0.0,
         "bodies_scanned": 1,
         "earned_cr": 0,
         "stops": [
@@ -242,6 +246,8 @@
         "day": "2026-12-17",
         "jumps": 2,
         "light_years": 45.0,
+        "carrier_jumps": 0,
+        "carried_ly": 0.0,
         "bodies_scanned": 2,
         "earned_cr": 0,
         "stops": [
@@ -307,6 +313,8 @@
         "day": "2026-11-30",
         "jumps": 2,
         "light_years": 50.1,
+        "carrier_jumps": 0,
+        "carried_ly": 0.0,
         "bodies_scanned": 2,
         "earned_cr": 5000000,
         "stops": [
@@ -379,6 +387,8 @@
       "day": "2026-11-30",
       "jumps": 2,
       "light_years": 50.1,
+      "carrier_jumps": 0,
+      "carried_ly": 0.0,
       "bodies_scanned": 2,
       "earned_cr": 5000000,
       "stops": [
@@ -448,6 +458,8 @@
       "day": "2026-12-17",
       "jumps": 2,
       "light_years": 45.0,
+      "carrier_jumps": 0,
+      "carried_ly": 0.0,
       "bodies_scanned": 2,
       "earned_cr": 0,
       "stops": [
@@ -511,6 +523,8 @@
       "day": "2026-12-19",
       "jumps": 1,
       "light_years": 31.3,
+      "carrier_jumps": 0,
+      "carried_ly": 0.0,
       "bodies_scanned": 1,
       "earned_cr": 0,
       "stops": [
@@ -549,7 +563,9 @@
       "time_zone": "Europe/London",
       "day": "2026-12-20",
       "jumps": 6,
-      "light_years": 252.4,
+      "light_years": 205.6,
+      "carrier_jumps": 1,
+      "carried_ly": 46.8,
       "bodies_scanned": 13,
       "earned_cr": 72875486,
       "stops": [
@@ -729,7 +745,9 @@
     "time_zone": "Europe/London",
     "day": "2026-12-20",
     "jumps": 8,
-    "light_years": 297.4,
+    "light_years": 250.6,
+    "carrier_jumps": 1,
+    "carried_ly": 46.8,
     "bodies_scanned": 14,
     "earned_cr": 77875486,
     "stops": [

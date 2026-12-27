@@ -52,6 +52,7 @@ export function cameOfInWords({
   stops_planned: planned,
   stops_visited: visited,
   sampled_cr: sampled,
+  sampled_is_least: mayPayMore,
   route,
 }: JournalTripFlown): string | null {
   // Some of the way is missing: there may have been more.
@@ -63,7 +64,7 @@ export function cameOfInWords({
       : []),
     ...(sampled
       ? [
-          `${sampled < 9_950_000 ? credits(sampled) : millions(sampled, 0)} sampled`,
+          `${mayPayMore ? 'at least ' : ''}${sampled < 9_950_000 ? credits(sampled) : millions(sampled, 0)} sampled`,
         ]
       : []),
   ];

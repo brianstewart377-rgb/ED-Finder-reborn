@@ -1,7 +1,8 @@
 // A port as players last saw it in the game: the words for it, which port a
 // finished step of a plan became, and how that stands beside the plan's own
 // figures. Nothing here changes a plan.
-import { figure, LANGUAGE } from '$lib/words/figures';
+import { daysBefore, nearDay } from '$lib/words/ago';
+import { LANGUAGE } from '$lib/words/figures';
 import { thisMinute } from '$lib/words/this-minute';
 import type { HaulSite, SeenPort } from '$lib/api/client';
 import { economyWords } from '$lib/features/plan/economy-presentation';
@@ -29,13 +30,7 @@ export function seenWords(
   time: string | null | undefined,
   now: Date = thisMinute(),
 ): string {
-  const date = new Date(time ?? '');
-  if (Number.isNaN(date.valueOf())) return '';
-  const midnight = (one: Date) =>
-    new Date(one.getFullYear(), one.getMonth(), one.getDate()).valueOf();
-  const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
-  if (days === 0) return 'today';
-  return days === 1 ? 'yesterday' : dayWords(time, now);
+  return nearDay(daysBefore(time ?? '', now)) ?? dayWords(time, now);
 }
 
 /** When the figures were last known to stand: at the last docking, where they
@@ -123,16 +118,6 @@ export function padWords(
   }
   const size = { L: 'large', M: 'medium', S: 'small' } as const;
   return port.largest_pad ? `Largest pad: ${size[port.largest_pad]}` : null;
-}
-
-/** "1,234" under ten thousand, then "1.2 million". */
-export function peopleWords(people: number): string {
-  if (people < 10_000) return figure(people);
-  return new Intl.NumberFormat(LANGUAGE, {
-    notation: 'compact',
-    compactDisplay: 'long',
-    maximumSignificantDigits: people < 1_000_000 ? 3 : 2,
-  }).format(people);
 }
 
 /**

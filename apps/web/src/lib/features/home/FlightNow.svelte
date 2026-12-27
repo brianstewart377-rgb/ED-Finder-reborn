@@ -86,10 +86,17 @@
   );
   /** "Sold today", "Sold yesterday", "Sold 12 December": the day they flew last. */
   const when = $derived(day && seenWords(`${day.day}T12:00:00`, now));
-  const flew = $derived(
-    day &&
-      `${day.jumps === 1 ? '1 jump' : `${day.jumps} jumps`}, ${lightYears(day.light_years)}`,
-  );
+  /** What a carrier carried them is no flying: it is said after it. */
+  const flew = $derived.by(() => {
+    if (!day) return null;
+    const [own, far] = [day.jumps - day.carrier_jumps, day.carried_ly];
+    const flown = `${counted(own, 'jump')}, ${lightYears(day.light_years)}`;
+    if (!day.carrier_jumps) return flown;
+    if (own)
+      return far ? `${flown}, and ${lightYears(far)} on a carrier` : flown;
+    const aboard = `${counted(day.carrier_jumps, 'jump')} on a carrier`;
+    return far ? `${aboard}, ${lightYears(far)}` : aboard;
+  });
   const way = $derived(
     who.place && target?.place && kept?.range_ly
       ? leg(who.place, target.place, kept.range_ly)
@@ -196,6 +203,27 @@
       format={credits}
       note={flew ?? ''}
     />
+  {:else if day && day.carrier_jumps > 0}
+    {#if day.light_years > 0}
+      <BigNumber
+        label={`Flown ${when}`}
+        value={day.light_years}
+        format={lightYears}
+        note={[
+          counted(day.jumps - day.carrier_jumps, 'jump'),
+          ...(day.carried_ly
+            ? [`and ${lightYears(day.carried_ly)} on a carrier`]
+            : []),
+        ].join(', ')}
+      />
+    {:else if day.carried_ly > 0}
+      <BigNumber
+        label={`On a carrier ${when}`}
+        value={day.carried_ly}
+        format={lightYears}
+        note={counted(day.carrier_jumps, 'jump')}
+      />
+    {/if}
   {:else if day && day.jumps > 0}
     <BigNumber
       label={`Flown ${when}`}

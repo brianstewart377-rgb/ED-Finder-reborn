@@ -11,15 +11,17 @@ out from the member's journals each time they are asked for, by the flight
 log's own rules:
 
 - Its jumps are read and made into stops by the flight log's own code, so its
-  light years, and where the route is broken, are what its days say.
+  light years, those a carrier carried them, and where the route is broken, are
+  what its days say.
 - A body is counted once however often it was scanned, and it is a first
-  discovery when the game said nobody had found it and this commander had not
-  scanned it before the trip.
+  discovery when the game said nobody had found it (journal/firsts.py,
+  ``nobody_had_found``) and this commander had not scanned it before the trip.
 - A trip can be months long. Of its jumps only the few fields the route needs
   are read, and the scans are counted by PostgreSQL and never leave it. Each
   question has the time limit the flight log's have.
 - What was sampled is worth what My samples would say of it
-  (exobiology/my_samples.py).
+  (exobiology/my_samples.py), and that is the least of it where the game did not say
+  whether the first-time bonus is there.
 - The route the map gets has at most ``MAX_ROUTE_STOPS`` stops. A longer one is
   thinned to every second, third... stop, and the answer says so. The sums are
   always of all of it.
@@ -51,7 +53,7 @@ from edfinder_api import trips_ahead
 from edfinder_api.exobiology.my_samples import SALES, finished_in, sale_income
 from edfinder_api.journal import flight_log
 from edfinder_api.journal.commanders import verified_commanders
-from edfinder_api.journal.firsts import JUMPS
+from edfinder_api.journal.firsts import JUMPS, NOBODY_HAD_FOUND_SQL
 from edfinder_api.journal.flight_log import NotTheirs, Stop
 
 # More trips than anyone will name.
@@ -118,8 +120,7 @@ SCANS_SQL = f'''
       FROM (
         SELECT e.event_key->>'SystemAddress' AS system_id64,
                e.event_key->>'BodyID' AS body_id,
-               bool_or(e.event_payload->>'WasDiscovered' = 'false'
-                       AND e.event_payload->>'WasMapped' IS DISTINCT FROM 'true') AS new,
+               bool_or({NOBODY_HAD_FOUND_SQL}) AS new,
                min(e.event_timestamp) AS first_at
           FROM v3_private.journal_event e
          WHERE {_ON_THE_TRIP}
@@ -389,7 +390,7 @@ async def one_trip(pool: asyncpg.Pool, account_id: uuid.UUID, trip_id: uuid.UUID
         before = await conn.fetchrow(
             flight_log.BEFORE_SQL, account_id, trip.commander_id, list(JUMPS), jumps[0]['event_timestamp'],
             timeout=flight_log.QUERY_TIMEOUT_SECONDS) if jumps else None
-        finished, sampled_cr = await finished_in(conn, account_id, samples)
+        finished, sampled_cr, is_least = await finished_in(conn, account_id, samples)
         planned = await _stops_planned(conn, account_id, trip, zone)
     # A long trip takes the processor a while: not on the thread that answers
     # everybody else.
@@ -402,6 +403,7 @@ async def one_trip(pool: asyncpg.Pool, account_id: uuid.UUID, trip_id: uuid.UUID
         'first_discoveries': scans[0]['first_discoveries'],
         'samples': finished,
         'sampled_cr': sampled_cr,
+        'sampled_is_least': is_least,
         'earned_cr': sum(sale_income(one['event_type'], one['payload']) for one in sales),
         'stops_planned': None if planned is None else len(planned),
         'stops_visited': visited(planned, jumps, sums['route']),
@@ -449,8 +451,7 @@ def sums_from(jumps: Sequence[Any], before: Any) -> dict[str, Any]:
         stops = stops[1:]
     route, every = route_from(stops)
     return {
-        'jumps': len(flown),
-        'light_years': round(sum(stop.distance_ly or 0 for stop in flown), 1),
+        **flight_log.how_far(stops),
         'systems': len({stop.system_id64 for stop in flown}),
         'route': route,
         'one_in': every,

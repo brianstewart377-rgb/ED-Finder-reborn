@@ -1,7 +1,8 @@
 <script lang="ts">
   // How many people live in the system, and how safe it is, with the day.
   import type { SystemPorts } from '$lib/api/client';
-  import { dayWords, peopleWords } from './ports';
+  import { peopleWords } from '$lib/words/figures';
+  import { dayWords } from './ports';
 
   let { system }: { system: SystemPorts } = $props();
 </script>
