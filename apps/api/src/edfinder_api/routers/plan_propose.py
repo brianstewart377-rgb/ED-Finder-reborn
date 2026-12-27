@@ -54,7 +54,7 @@ class PlanTargetV1(BaseModel):
     """The market wanted at one port: its first economy and, if named, its
     second. The port is named by ``site_id`` (a port in the plan) or by
     ``body_ref`` and ``port``; where the body has no such port yet, one is
-    proposed. ``lead``: how far the first economy must stay ahead (0.5
+    proposed. ``lead``: how far the first economy must stay ahead (0.05
     unless set)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -159,8 +159,8 @@ class PlanProposedShortV1(PlanModel):
 class PlanProposedTargetV1(PlanModel):
     """A port asked about, as the layout leaves it, in Plan's own figures,
     strongest economy first. ``short_by``: each asked-for lead it does not
-    reach. ``second_to``: the economy ``first`` is second to, where no layout
-    makes it the strongest: a port sells what its two strongest make."""
+    reach. ``second_to``: the economy ``first`` is second to there, where that
+    is enough: a port sells what its two strongest make."""
 
     site_id: str
     body_ref: str

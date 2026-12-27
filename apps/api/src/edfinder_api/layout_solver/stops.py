@@ -56,7 +56,7 @@ from typing import Any
 from . import highs
 from .engine import MAX_SITES
 from .model import Model
-from .problem import BadRequest, NoPlan, Options, Problem, Target
+from .problem import BadRequest, Options, Problem, Target, nothing_in_time, nothing_meets_it
 from .solving import Solution, laid_out, prepare, solution_to_json
 
 # What taking down one build that stands must win, in hundredths: of the leads
@@ -173,9 +173,7 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
             left = min(left, share * options.time_limit)
         outcome, values = highs.run(model.lp, gain, left, options.threads, within)
         if outcome == highs.IMPOSSIBLE:
-            raise NoPlan(
-                "No layout meets everything asked for. A target at a body with no port needs a port "
-                "founded there, within the points, the budget and the free slots.")
+            raise nothing_meets_it(options)
         if outcome == highs.NOTHING_FOUND:
             if instead is None:
                 raise _ShareOver if options.floors else _OutOfTime
@@ -326,7 +324,7 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
     except _OutOfTime:
         complete = False
     if not found:
-        raise NoPlan(f"No layout was found within the time limit of {options.time_limit:g} s. Allow more time.")
+        raise nothing_in_time()
     stops, left_out = _in_order(found)
     # Counted from an answer, as a stat no build here can change has no part
     # in the solving.

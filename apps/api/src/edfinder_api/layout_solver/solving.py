@@ -27,11 +27,12 @@ from .problem import (
     BadRequest,
     Disagreement,
     Floor,
-    NoPlan,
     Options,
     Problem,
     Target,
     check_options,
+    nothing_in_time,
+    nothing_meets_it,
     second_lead,
 )
 
@@ -220,11 +221,9 @@ def laid_out(problem: Problem, options: Options, kept: Kept, model: Model, value
 def _run(model: Model, gain: Mapping[int, float], seconds: float, options: Options) -> tuple[str, list[int]]:
     outcome, values = highs.run(model.lp, gain, seconds, options.threads)
     if outcome == highs.IMPOSSIBLE:
-        raise NoPlan(
-            "No layout meets everything asked for. A target at a body with no port needs a port "
-            "founded there, within the points, the budget and the free slots.")
+        raise nothing_meets_it(options)
     if outcome == highs.NOTHING_FOUND:
-        raise NoPlan(f"No layout was found within the time limit of {options.time_limit:g} s. Allow more time.")
+        raise nothing_in_time()
     return outcome, values or [0] * len(model.lp.upper)
 
 

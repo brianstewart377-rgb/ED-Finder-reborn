@@ -4,6 +4,8 @@ import {
   recorded,
 } from '$lib/features/explore/economy-fixtures';
 import { economiesLabel } from '$lib/features/explore/economy-words';
+import { onTheGround } from '$lib/words/facilities';
+import catalogue from './__fixtures__/plan-propose-real.json';
 import {
   adviceWords,
   askOf,
@@ -49,6 +51,29 @@ describe('what Find advised, in Plan’s address', () => {
     expect(adviceWords(read(planHereQuery(refinery, mine))!, 'body 2')).toBe(
       'Refinery at body 2, a port and 1 Refinery hub',
     );
+  });
+
+  it('says of an economy with no slot of its own what the port gives it, not a hub in orbit', () => {
+    const says = (find: string) =>
+      adviceWords(readFindAdvice(new URLSearchParams({ find }))!, 'body 2');
+    expect(says('5.Industrial*industrial_facility*0.Refinery*refinery*2')).toBe(
+      'Industrial + Refinery at body 2, a port and 2 Refinery hubs. Industrial is only what the port starts with',
+    );
+    expect(says('5.Refinery*refinery*0')).toBe(
+      'Refinery at body 2, a port. Refinery is only what the port starts with',
+    );
+    // What is built in orbit is still said to be there.
+    expect(says('5.Tourism*tourism_installation*0')).toBe(
+      'Tourism at body 2, a port and Tourist installations in orbit',
+    );
+  });
+
+  it('knows what stands on the ground, by the catalogue', () => {
+    for (const { id, allowed_location } of catalogue.facilities)
+      expect([id, onTheGround(id)]).toEqual([
+        id,
+        allowed_location === 'surface',
+      ]);
   });
 
   it('says nothing for a system with no advice, or an address that was changed', () => {

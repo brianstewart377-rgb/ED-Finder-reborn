@@ -13,7 +13,7 @@ import {
   inWords,
   mainWay,
 } from '$lib/features/explore/economy-words';
-import { FACILITY_NAMES } from '$lib/words/facilities';
+import { FACILITY_NAMES, onTheGround } from '$lib/words/facilities';
 import type { CountedSlots } from './counted-slots';
 import type { PlannerLocation } from './locations';
 import { locationSlots, type PlannerModel } from './model';
@@ -23,7 +23,8 @@ export interface AdvisedBuilds {
   readonly economy: (typeof ECONOMY_NAMES)[number];
   /** A facility of the catalogue; '' for a small port of the economy. */
   readonly facility: string;
-  /** How many on the ground; 0 for as many as fit in orbit. */
+  /** How many on the ground; 0 for as many as fit in orbit, or for one of the
+   * ground that is given no slot. */
   readonly count: number;
 }
 export interface FindAdvice {
@@ -79,9 +80,15 @@ export function withoutFindAdvice(source: URL): URL {
   return url;
 }
 
-/** "Refinery at body 2, a port and 7 Refinery hubs". */
+/** "Refinery at body 2, a port and 7 Refinery hubs". An economy that is given
+ * no slot, and whose builds stand on the ground, has only what the port itself
+ * starts with. */
 export function adviceWords(advice: FindAdvice, where: string): string {
-  const things = advice.builds.map(({ economy, facility, count }) => {
+  const startsWith = advice.builds.filter(
+    ({ facility, count }) => count === 0 && onTheGround(facility),
+  );
+  const built = advice.builds.filter((one) => !startsWith.includes(one));
+  const things = built.map(({ economy, facility, count }) => {
     const name = facility
       ? facilityWords([facility])
       : `small ${economyLabel(economy)} port`;
@@ -89,7 +96,13 @@ export function adviceWords(advice: FindAdvice, where: string): string {
     return `${count} ${name}${count === 1 ? '' : 's'}`;
   });
   const economies = economiesLabel(advice.builds.map((one) => one.economy));
-  return `${economies} at ${where}, ${inWords(['a port', ...things], 'and')}`;
+  const says = `${economies} at ${where}, ${inWords(['a port', ...things], 'and')}`;
+  if (!startsWith.length) return says;
+  const few = inWords(
+    startsWith.map((one) => economyLabel(one.economy)),
+    'and',
+  );
+  return `${says}. ${few} ${startsWith.length === 1 ? 'is' : 'are'} only what the port starts with`;
 }
 
 /** The same as a request to the solver: that port, with its economies. */

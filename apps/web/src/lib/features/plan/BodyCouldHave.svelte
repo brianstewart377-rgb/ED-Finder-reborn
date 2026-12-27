@@ -103,7 +103,7 @@
       {#if choice.second_to}<small
           ><Term
             label={`second to ${economyWords(choice.second_to)}`}
-            help="It cannot be the strongest here. That is enough: a port sells what its two strongest economies make."
+            help="Another economy is stronger here. That is enough: a port sells what its two strongest economies make."
           /></small
         >{/if}
     </h4>

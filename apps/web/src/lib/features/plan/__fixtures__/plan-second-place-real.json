@@ -1,0 +1,3126 @@
+{
+  "source": "Two answers of POST /api/v1/plan/propose for the system and the plan of plan-propose-real.json, as the route really gave them on 27 December 2026. full: Military at world 7, with every slot kept empty, so that nothing can be built. demolish: Agriculture at world 14 b, where builds may be taken down: second in the first two layouts, the strongest in the third, level with Industrial in the last.",
+  "full": {
+    "request": {
+      "targets": [
+        {
+          "body_ref": "504408235051787801",
+          "first": "Military"
+        }
+      ],
+      "floors": []
+    },
+    "answer": {
+      "complete": true,
+      "seconds": 0.015,
+      "missed": 3.2,
+      "left_out": 0,
+      "points_before": {
+        "t2": 3,
+        "t3": -9
+      },
+      "set_aside": [
+        "site-17",
+        "site-19",
+        "site-24",
+        "site-26",
+        "site-28",
+        "site-30",
+        "site-32",
+        "site-33",
+        "site-34",
+        "site-36",
+        "site-37",
+        "site-38",
+        "site-39",
+        "site-40",
+        "site-41",
+        "site-42",
+        "site-43",
+        "site-44",
+        "site-45",
+        "site-46",
+        "site-47",
+        "site-48",
+        "site-49",
+        "site-50"
+      ],
+      "blocked_kept": [],
+      "stops": [
+        {
+          "cheapest": true,
+          "strongest": true,
+          "proven": true,
+          "tonnes": 0,
+          "points_after": {
+            "t2": 3,
+            "t3": -9
+          },
+          "new_sites": [],
+          "links": {
+            "ports": 0,
+            "strong": 0,
+            "weak_only": 0,
+            "none": 0
+          },
+          "targets": [
+            {
+              "site_id": "site-04",
+              "body_ref": "504408235051787801",
+              "first": "Military",
+              "second": null,
+              "economies": [
+                {
+                  "name": "Tourism",
+                  "strength": 2.2,
+                  "weak": 0.0
+                },
+                {
+                  "name": "Agriculture",
+                  "strength": 1.4,
+                  "weak": 0.0
+                },
+                {
+                  "name": "Military",
+                  "strength": 0.25,
+                  "weak": 0.25
+                },
+                {
+                  "name": "HighTech",
+                  "strength": 0.2,
+                  "weak": 0.2
+                },
+                {
+                  "name": "Refinery",
+                  "strength": 0.05,
+                  "weak": 0.05
+                }
+              ],
+              "short_by": [
+                {
+                  "lead": "Military over Agriculture",
+                  "by": 1.2
+                },
+                {
+                  "lead": "Military over Tourism",
+                  "by": 2.0
+                }
+              ],
+              "second_to": null
+            }
+          ],
+          "notes": [],
+          "floors": [],
+          "stats": {
+            "security": 22.0,
+            "tech_level": 71.0,
+            "wealth": 47.0,
+            "standard_of_living": 42.0,
+            "development_level": 46.0
+          },
+          "taken_down": [],
+          "lost_goods": []
+        }
+      ],
+      "missed_floors": 0.0
+    }
+  },
+  "demolish": {
+    "request": {
+      "targets": [
+        {
+          "body_ref": "2485992071094806041",
+          "first": "Agriculture"
+        }
+      ],
+      "floors": [],
+      "may_demolish": true
+    },
+    "answer": {
+      "complete": true,
+      "seconds": 4.268,
+      "missed": 0.0,
+      "left_out": 0,
+      "points_before": {
+        "t2": 3,
+        "t3": -9
+      },
+      "set_aside": [
+        "site-17",
+        "site-19",
+        "site-24",
+        "site-26",
+        "site-28",
+        "site-30",
+        "site-32",
+        "site-33",
+        "site-34",
+        "site-36",
+        "site-37",
+        "site-38",
+        "site-39",
+        "site-40",
+        "site-41",
+        "site-42",
+        "site-43",
+        "site-44",
+        "site-45",
+        "site-46",
+        "site-47",
+        "site-48",
+        "site-49",
+        "site-50"
+      ],
+      "blocked_kept": [],
+      "stops": [
+        {
+          "cheapest": true,
+          "strongest": false,
+          "proven": true,
+          "tonnes": 8517,
+          "points_after": {
+            "t2": 3,
+            "t3": -8
+          },
+          "new_sites": [
+            {
+              "site_id": "solver-1",
+              "facility_id": "surface_settlement_agriculture_t2_l",
+              "body_ref": "2485992071094806041",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 2,
+              "tonnes": 8517,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.4,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 10.0,
+                "development_level": 0.0
+              }
+            }
+          ],
+          "links": {
+            "ports": 0,
+            "strong": 1,
+            "weak_only": 0,
+            "none": 0
+          },
+          "targets": [
+            {
+              "site_id": "site-08",
+              "body_ref": "2485992071094806041",
+              "first": "Agriculture",
+              "second": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 0.9,
+                  "weak": 0.0
+                },
+                {
+                  "name": "Agriculture",
+                  "strength": 0.45,
+                  "weak": 0.05
+                },
+                {
+                  "name": "Military",
+                  "strength": 0.25,
+                  "weak": 0.25
+                },
+                {
+                  "name": "HighTech",
+                  "strength": 0.2,
+                  "weak": 0.2
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.05,
+                  "weak": 0.05
+                }
+              ],
+              "short_by": [],
+              "second_to": "Industrial"
+            }
+          ],
+          "notes": [],
+          "floors": [],
+          "stats": {
+            "security": 23.0,
+            "tech_level": 68.0,
+            "wealth": 42.0,
+            "standard_of_living": 54.0,
+            "development_level": 39.0
+          },
+          "taken_down": [
+            {
+              "site_id": "site-06",
+              "facility_id": "refinery",
+              "body_ref": "2485992071094806041",
+              "tonnes": 9919,
+              "t2": 1,
+              "t3": -1,
+              "adds": [
+                {
+                  "port_site_id": "site-01",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-02",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-04",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-05",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Refinery",
+                  "strength": 1.2,
+                  "link": "strong"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-20",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-29",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-31",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-35",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 1.0,
+                "tech_level": -3.0,
+                "wealth": -5.0,
+                "standard_of_living": 2.0,
+                "development_level": -7.0
+              }
+            }
+          ],
+          "lost_goods": [
+            {
+              "site_id": "site-01",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-04",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            },
+            {
+              "site_id": "site-05",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-08",
+              "goods": [
+                "aluminium",
+                "ceramiccomposites",
+                "cmmcomposite",
+                "copper",
+                "liquidoxygen",
+                "militarygradefabrics",
+                "polymers",
+                "semiconductors",
+                "steel",
+                "superconductors",
+                "surfacestabilisers",
+                "titanium"
+              ]
+            },
+            {
+              "site_id": "site-20",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            },
+            {
+              "site_id": "site-31",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-35",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            }
+          ]
+        },
+        {
+          "cheapest": false,
+          "strongest": false,
+          "proven": true,
+          "tonnes": 14195,
+          "points_after": {
+            "t2": 5,
+            "t3": -8
+          },
+          "new_sites": [
+            {
+              "site_id": "solver-1",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-2",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-3",
+              "facility_id": "surface_settlement_agriculture_t2_l",
+              "body_ref": "2485992071094806041",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 2,
+              "tonnes": 8517,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.4,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 10.0,
+                "development_level": 0.0
+              }
+            }
+          ],
+          "links": {
+            "ports": 0,
+            "strong": 1,
+            "weak_only": 2,
+            "none": 0
+          },
+          "targets": [
+            {
+              "site_id": "site-08",
+              "body_ref": "2485992071094806041",
+              "first": "Agriculture",
+              "second": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 0.9,
+                  "weak": 0.0
+                },
+                {
+                  "name": "Agriculture",
+                  "strength": 0.55,
+                  "weak": 0.15
+                },
+                {
+                  "name": "Military",
+                  "strength": 0.25,
+                  "weak": 0.25
+                },
+                {
+                  "name": "HighTech",
+                  "strength": 0.2,
+                  "weak": 0.2
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.05,
+                  "weak": 0.05
+                }
+              ],
+              "short_by": [],
+              "second_to": "Industrial"
+            }
+          ],
+          "notes": [],
+          "floors": [],
+          "stats": {
+            "security": 23.0,
+            "tech_level": 68.0,
+            "wealth": 42.0,
+            "standard_of_living": 60.0,
+            "development_level": 39.0
+          },
+          "taken_down": [
+            {
+              "site_id": "site-06",
+              "facility_id": "refinery",
+              "body_ref": "2485992071094806041",
+              "tonnes": 9919,
+              "t2": 1,
+              "t3": -1,
+              "adds": [
+                {
+                  "port_site_id": "site-01",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-02",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-04",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-05",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Refinery",
+                  "strength": 1.2,
+                  "link": "strong"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-20",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-29",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-31",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-35",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 1.0,
+                "tech_level": -3.0,
+                "wealth": -5.0,
+                "standard_of_living": 2.0,
+                "development_level": -7.0
+              }
+            }
+          ],
+          "lost_goods": [
+            {
+              "site_id": "site-01",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-04",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            },
+            {
+              "site_id": "site-05",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-08",
+              "goods": [
+                "aluminium",
+                "ceramiccomposites",
+                "cmmcomposite",
+                "copper",
+                "liquidoxygen",
+                "militarygradefabrics",
+                "polymers",
+                "semiconductors",
+                "steel",
+                "superconductors",
+                "surfacestabilisers",
+                "titanium"
+              ]
+            },
+            {
+              "site_id": "site-20",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            },
+            {
+              "site_id": "site-31",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-35",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            }
+          ]
+        },
+        {
+          "cheapest": false,
+          "strongest": false,
+          "proven": true,
+          "tonnes": 88318,
+          "points_after": {
+            "t2": 20,
+            "t3": -5
+          },
+          "new_sites": [
+            {
+              "site_id": "solver-1",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-2",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-3",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-4",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-5",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-6",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-7",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-8",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-9",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-10",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-11",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1621300942639670809",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-12",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1657329739658634777",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-13",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1693358536677598745",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-14",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-15",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-16",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-17",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-18",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-19",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-20",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2089675303886202393",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-21",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "HighTech",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 3.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-22",
+              "facility_id": "orbital_installation_space_bar",
+              "body_ref": "540437032070751769",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 10085,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-35",
+                  "economy": "Tourism",
+                  "strength": 1.2,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": -2.0,
+                "tech_level": 0.0,
+                "wealth": 3.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-23",
+              "facility_id": "orbital_installation_military",
+              "body_ref": "576465829089715737",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 10080,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-01",
+                  "economy": "Military",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 7.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-24",
+              "facility_id": "surface_settlement_agriculture_t2_l",
+              "body_ref": "2485992071094806041",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 2,
+              "tonnes": 8517,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.4,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 10.0,
+                "development_level": 0.0
+              }
+            }
+          ],
+          "links": {
+            "ports": 0,
+            "strong": 1,
+            "weak_only": 23,
+            "none": 0
+          },
+          "targets": [
+            {
+              "site_id": "site-08",
+              "body_ref": "2485992071094806041",
+              "first": "Agriculture",
+              "second": null,
+              "economies": [
+                {
+                  "name": "Agriculture",
+                  "strength": 1.2,
+                  "weak": 0.8
+                },
+                {
+                  "name": "Industrial",
+                  "strength": 0.9,
+                  "weak": 0.0
+                },
+                {
+                  "name": "Military",
+                  "strength": 0.55,
+                  "weak": 0.55
+                },
+                {
+                  "name": "HighTech",
+                  "strength": 0.25,
+                  "weak": 0.25
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.1,
+                  "weak": 0.1
+                }
+              ],
+              "short_by": [],
+              "second_to": null
+            }
+          ],
+          "notes": [
+            {
+              "code": "floor_applied",
+              "site_id": "solver-5",
+              "body_ref": "1116897784374175257",
+              "message": "Agriculture: RB-0019 minimum applied."
+            },
+            {
+              "code": "floor_applied",
+              "site_id": "solver-6",
+              "body_ref": "1116897784374175257",
+              "message": "Agriculture: RB-0019 minimum applied."
+            }
+          ],
+          "floors": [],
+          "stats": {
+            "security": 38.0,
+            "tech_level": 71.0,
+            "wealth": 45.0,
+            "standard_of_living": 102.0,
+            "development_level": 40.0
+          },
+          "taken_down": [
+            {
+              "site_id": "site-06",
+              "facility_id": "refinery",
+              "body_ref": "2485992071094806041",
+              "tonnes": 9919,
+              "t2": 1,
+              "t3": -1,
+              "adds": [
+                {
+                  "port_site_id": "site-01",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-02",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-04",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-05",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Refinery",
+                  "strength": 1.2,
+                  "link": "strong"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-20",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-29",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-31",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-35",
+                  "economy": "Refinery",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 1.0,
+                "tech_level": -3.0,
+                "wealth": -5.0,
+                "standard_of_living": 2.0,
+                "development_level": -7.0
+              }
+            }
+          ],
+          "lost_goods": [
+            {
+              "site_id": "site-01",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-04",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            },
+            {
+              "site_id": "site-05",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-08",
+              "goods": [
+                "aluminium",
+                "ceramiccomposites",
+                "cmmcomposite",
+                "copper",
+                "liquidoxygen",
+                "militarygradefabrics",
+                "polymers",
+                "semiconductors",
+                "steel",
+                "superconductors",
+                "surfacestabilisers",
+                "titanium"
+              ]
+            },
+            {
+              "site_id": "site-20",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            },
+            {
+              "site_id": "site-31",
+              "goods": ["surfacestabilisers"]
+            },
+            {
+              "site_id": "site-35",
+              "goods": [
+                "copper",
+                "liquidoxygen",
+                "semiconductors",
+                "surfacestabilisers"
+              ]
+            }
+          ]
+        },
+        {
+          "cheapest": false,
+          "strongest": true,
+          "proven": true,
+          "tonnes": 246334,
+          "points_after": {
+            "t2": 38,
+            "t3": 2
+          },
+          "new_sites": [
+            {
+              "site_id": "solver-1",
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "216177858900076057",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 1.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-2",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "252206655919040025",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-3",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-4",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-5",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-6",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "Military",
+                  "strength": 0.4,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-7",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "396321843994895897",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-8",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "396321843994895897",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-9",
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 1.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-10",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-11",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-12",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-13",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-14",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-15",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-16",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-17",
+              "facility_id": "surface_settlement_agriculture_t1_s",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2839,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 3.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-18",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1261012972450031129",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-19",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1261012972450031129",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-20",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1297041769468995097",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-21",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1513214551582778905",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-22",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1513214551582778905",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-23",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1549243348601742873",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-24",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1585272145620706841",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-25",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1621300942639670809",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-26",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1621300942639670809",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-27",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1621300942639670809",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-28",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "1657329739658634777",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 5.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-29",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1657329739658634777",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-30",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1693358536677598745",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-31",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-32",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-33",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-34",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-35",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-36",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-37",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2089675303886202393",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-38",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2089675303886202393",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-39",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2161732897924130329",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-40",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2161732897924130329",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-41",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2197761694943094297",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-42",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2197761694943094297",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-43",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2305848085999986201",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-44",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2305848085999986201",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-45",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2341876883018950169",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-46",
+              "facility_id": "surface_settlement_military_t1_s",
+              "body_ref": "2341876883018950169",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2842,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": 2.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-47",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "HighTech",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 0.0,
+                "tech_level": 3.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 1.0
+              }
+            },
+            {
+              "site_id": "solver-48",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-49",
+              "facility_id": "tourism_installation",
+              "body_ref": "540437032070751769",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 10078,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-35",
+                  "economy": "Tourism",
+                  "strength": 1.2,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": -3.0,
+                "tech_level": 0.0,
+                "wealth": 6.0,
+                "standard_of_living": 0.0,
+                "development_level": 3.0
+              }
+            },
+            {
+              "site_id": "solver-50",
+              "facility_id": "orbital_installation_military",
+              "body_ref": "576465829089715737",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 10080,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Military",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-01",
+                  "economy": "Military",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ],
+              "stats": {
+                "security": 7.0,
+                "tech_level": 0.0,
+                "wealth": 0.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-51",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-52",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "2449963274075842073",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-53",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "2522020868113770009",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-54",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "2558049665132733977",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-55",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "2558049665132733977",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-56",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "2594078462151697945",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            },
+            {
+              "site_id": "solver-57",
+              "facility_id": "surface_settlement_tourism_t1_s",
+              "body_ref": "2630107259170661913",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2846,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ],
+              "stats": {
+                "security": -1.0,
+                "tech_level": 0.0,
+                "wealth": 1.0,
+                "standard_of_living": 0.0,
+                "development_level": 0.0
+              }
+            }
+          ],
+          "links": {
+            "ports": 0,
+            "strong": 0,
+            "weak_only": 57,
+            "none": 0
+          },
+          "targets": [
+            {
+              "site_id": "site-08",
+              "body_ref": "2485992071094806041",
+              "first": "Agriculture",
+              "second": null,
+              "economies": [
+                {
+                  "name": "Agriculture",
+                  "strength": 1.25,
+                  "weak": 1.25
+                },
+                {
+                  "name": "Industrial",
+                  "strength": 1.25,
+                  "weak": 0.35
+                },
+                {
+                  "name": "Refinery",
+                  "strength": 1.2,
+                  "weak": 0.0
+                },
+                {
+                  "name": "Military",
+                  "strength": 0.95,
+                  "weak": 0.95
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.5,
+                  "weak": 0.5
+                },
+                {
+                  "name": "HighTech",
+                  "strength": 0.35,
+                  "weak": 0.35
+                }
+              ],
+              "short_by": [],
+              "second_to": null
+            }
+          ],
+          "notes": [
+            {
+              "code": "floor_applied",
+              "site_id": "solver-10",
+              "body_ref": "1116897784374175257",
+              "message": "Agriculture: RB-0019 minimum applied."
+            }
+          ],
+          "floors": [],
+          "stats": {
+            "security": 46.0,
+            "tech_level": 74.0,
+            "wealth": 61.0,
+            "standard_of_living": 146.0,
+            "development_level": 89.0
+          },
+          "taken_down": [],
+          "lost_goods": []
+        }
+      ],
+      "missed_floors": 0.0
+    }
+  }
+}

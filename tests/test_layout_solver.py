@@ -564,7 +564,7 @@ def test_when_the_time_runs_out_the_best_found_so_far_is_given(monkeypatch):
     confirm(problem, solution)
     assert solution.new_sites and solution.proven is False
     monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.NOTHING_FOUND, []))
-    with pytest.raises(NoPlan, match="within the time limit of 60 s"):
+    with pytest.raises(NoPlan, match="in the time there is"):
         solve(problem, Options(targets=hr_w_targets(ref)))
 
 
@@ -769,7 +769,7 @@ def test_when_the_time_runs_out_the_stops_found_so_far_are_given(monkeypatch):
         " (The time ran out on this one: the best found so far.)")
 
     monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.NOTHING_FOUND, []))
-    with pytest.raises(NoPlan, match="within the time limit of 60 s"):
+    with pytest.raises(NoPlan, match="in the time there is"):
         solve_stops(problem, options)
 
 

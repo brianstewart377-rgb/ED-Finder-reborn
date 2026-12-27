@@ -269,7 +269,7 @@
     <span
       ><Term
         label="May demolish builds that stand"
-        help={`Each one is named first, with what you lose. ${DEMOLISH_HELP}`}
+        help={`Each one is named first, with what you lose, and only where it wins enough. ${DEMOLISH_HELP}`}
       /></span
     ></label
   >
