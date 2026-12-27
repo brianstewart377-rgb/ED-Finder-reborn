@@ -214,7 +214,7 @@ export const GLOSSARY = {
   // -- Exobiology --------------------------------------------------------------
   'first-time-bonus': entry(
     'First-time bonus',
-    'You are paid five times as much, such as 104 M in place of 21 M. It goes to the first commander who sells that species from that planet. Where people live there is none.',
+    'You are paid five times as much, such as 95 M in place of 19 M. It goes to the first commander who sells that species from that planet. Where people live there is none.',
     'exobiology',
   ),
   untouched: entry(
