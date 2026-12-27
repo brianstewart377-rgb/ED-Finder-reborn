@@ -11,7 +11,6 @@ import evaluated from './__fixtures__/plan-evaluate-real.json';
 import recorded from './__fixtures__/plan-goods-real.json';
 import {
   closeWords,
-  decidesHelp,
   goodsTable,
   listed,
   notSold,
@@ -155,7 +154,6 @@ describe('what a port sells', () => {
     expect(readWords(table.read)).toBe(
       'From 6,810 real ports, read 10 December to 22 December 2026.',
     );
-    expect(decidesHelp(table.read)).toContain('two strongest economies');
     expect([
       listed(['A']),
       listed(['A', 'B']),

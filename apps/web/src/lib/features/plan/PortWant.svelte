@@ -13,7 +13,7 @@
   import Select from '$lib/components/kit/Select.svelte';
   import { tonnes } from '$lib/features/haul/haul';
   import Term from '$lib/features/explore/Term.svelte';
-  import { decidesHelp, listed, type GoodsTable } from './goods';
+  import { listed, readWords, type GoodsTable } from './goods';
   import {
     addedWords,
     buildsWords,
@@ -197,7 +197,11 @@
     {/if}
     {#each cannotWords(answer) as line (line)}<p class="muted">{line}</p>{/each}
     <p class="muted">
-      <Term label="How sure is this?" help={decidesHelp(table.read)} />
+      <Term
+        of="two-strongest"
+        label="How sure is this?"
+        help={readWords(table.read)}
+      />
     </p>
   {/if}
 </div>

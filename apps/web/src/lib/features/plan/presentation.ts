@@ -97,10 +97,6 @@ export function ordinal(count: number): string {
   return `${count}${suffix}`;
 }
 
-/** What a port's number in the plan's count of big ports means. */
-export const PORT_NUMBER_TITLE =
-  "Tier 2 and Tier 3 ports after the Primary Port are counted in order. The 1st and 2nd cost the catalogue's price; each one after that costs more.";
-
 /** "Port number for pricing: 1st". */
 export function portNumberWords(number: number): string {
   return `Port number for pricing: ${ordinal(number)}`;

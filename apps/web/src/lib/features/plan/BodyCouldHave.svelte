@@ -23,7 +23,7 @@
     type CouldHave,
   } from './body-could-have';
   import { economyColour, economyWords } from './economy-presentation';
-  import { decidesHelp } from './goods';
+  import { readWords } from './goods';
 
   let {
     bodyRef,
@@ -178,8 +178,9 @@
       </p>{/if}
     {#if could.table}<p class="muted">
         <Term
+          of="two-strongest"
           label="How sure is this?"
-          help={`The rest of your plan stays as it is. ${decidesHelp(could.table.read)}`}
+          help={`The rest of your plan stays as it is. ${readWords(could.table.read)}`}
         />
       </p>{/if}
   {/if}

@@ -9,6 +9,7 @@ import {
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlanEvaluationV1, PlanFacilityV1, PlanStepV1 } from '$lib/api';
+import { GLOSSARY } from '$lib/words/glossary';
 import WhyDrawer from './WhyDrawer.svelte';
 import realPlan from './__fixtures__/plan-propose-real.json';
 import realEvaluation from './__fixtures__/plan-evaluate-real.json';
@@ -196,7 +197,7 @@ describe('plan step Why drawer', () => {
     opener.remove();
   });
 
-  it('shows every API reason, point value, port number and rule explanation', () => {
+  it('shows every API reason, point value, port number and rule explanation', async () => {
     render(WhyDrawer, props());
     expect(screen.getByText('✕ Blocked')).toBeInTheDocument();
     for (const reason of step.reasons) {
@@ -216,9 +217,11 @@ describe('plan step Why drawer', () => {
         String(t3),
       ]);
     }
-    expect(screen.getByText('Port number for pricing: 2nd')).toHaveAttribute(
-      'title',
-      "Tier 2 and Tier 3 ports after the Primary Port are counted in order. The 1st and 2nd cost the catalogue's price; each one after that costs more.",
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Port number for pricing: 2nd' }),
+    );
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      GLOSSARY['port-price'].says,
     );
     expect(
       screen.getByRole('heading', {
