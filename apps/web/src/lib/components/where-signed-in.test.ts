@@ -87,6 +87,9 @@ describe('where a member is signed in', () => {
     expect(ask).toHaveBeenLastCalledWith(
       expect.objectContaining({
         title: 'Sign out the browser with the last visit 26 Dec 2026, 21:05?',
+        words: expect.stringContaining(
+          'gets messages from ED-Finder, they end',
+        ),
       }),
     );
     expect(vi.mocked(api.endSignIn).mock.calls).toEqual([[PHONE.sign_in_id]]);

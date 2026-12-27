@@ -58,7 +58,7 @@
       title: `Sign out the browser with the last visit ${when(one.last_visit_at)}?`,
       // Signing it out from here takes nothing off it (plan-account.svelte.ts).
       words:
-        'It can no longer ask for anything of yours, or change it. It keeps its copy of your plans, which can still be read there.',
+        'It can no longer ask for anything of yours, or change it. If it is a phone that gets messages from ED-Finder, they end too. It keeps its copy of your plans, which can still be read there.',
       yes: 'Sign it out',
       no: 'Leave it signed in',
     });
@@ -89,7 +89,7 @@
     const agreed = await ask({
       title: 'Sign out in every browser, this one too?',
       words:
-        'Your plugin goes on working. Another browser keeps its copy of your plans, which can still be read there.',
+        'Your plugin goes on working. Messages on your phones end. Another browser keeps its copy of your plans, which can still be read there.',
       yes: 'Sign out everywhere',
       no: 'Stay signed in',
     });
