@@ -274,7 +274,16 @@
     inset: 0;
   }
   .economy-result
-    :global(:is(.over, .copy-text, [data-been-here], .note-mark, .can-claim)) {
+    :global(
+      :is(
+        .over,
+        .copy-text,
+        [data-been-here],
+        .note-mark,
+        .can-claim,
+        .term-word
+      )
+    ) {
     position: relative;
     z-index: 1;
   }

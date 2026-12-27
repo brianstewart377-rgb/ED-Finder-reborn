@@ -586,6 +586,15 @@ describe('What a visitor does', () => {
       .eq(1)
       .should('contain.text', 'A long flight in')
       .and('contain.text', '122,844 ls');
+    // A word on the card that is explained is itself to press, and opens no
+    // panel: Cypress presses nothing that something else lies over.
+    cy.get(`li[data-system-result="${HD_52057}"]`)
+      .contains('button.term-word', 'pure')
+      .click();
+    cy.contains('[role=tooltip]', 'A port here gets this economy');
+    cy.get('[role=dialog]:visible').should('not.exist');
+    cy.get('body').type('{esc}');
+    cy.get('[role=tooltip]').should('not.exist');
     // The whole card opens it, not only its key, large or small.
     cy.get('[data-system-result]').eq(1).click(200, 20);
     cy.contains('[role=dialog]:visible button', 'Close').click();
