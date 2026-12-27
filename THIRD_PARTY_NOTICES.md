@@ -390,7 +390,12 @@ spreadsheet by DaftMav, released through the Frontier Forums
 - the layout names in `apps/web/src/lib/features/plan/raven-import.ts`, from
   its Lists tab;
 - `apps/api/src/edfinder_api/cpe/data/cargo.json`, what each facility takes to build, from
-  the Commodities tab of version 3.4, read on 8 December 2026.
+  the Commodities tab of version 3.4, read on 8 December 2026. Six of its 55
+  structures are held at other figures than the sheet's, corrected on 27
+  December 2026 from what real sites of those kinds ask for: the totals as
+  Raven Colonial's public records have them, and the goods from the game's own
+  lists and the players' table of construction requirements on Frontier's
+  forum. The file has the sheet's figure beside each.
 
 The sheet states no licence. Its data is used with the author's permission,
 given to the repository owner. The sheet itself is not committed. Its figures

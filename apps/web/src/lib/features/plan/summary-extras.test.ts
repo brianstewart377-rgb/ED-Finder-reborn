@@ -236,9 +236,9 @@ describe('system unlocks', () => {
 describe('still to haul', () => {
   it("is every planned build's tonnes from Plan's check, and how many builds", () => {
     const left = stillToHaul(evaluated.answer.cargo as PlanCargoV1);
-    expect(left).toEqual({ tonnes: 715_807, builds: 24 });
+    expect(left).toEqual({ tonnes: 715_825, builds: 24 });
     expect(stillToHaulText(left!)).toBe(
-      'about 715,807 t (estimate) for 24 planned builds',
+      'about 715,825 t (estimate) for 24 planned builds',
     );
   });
 

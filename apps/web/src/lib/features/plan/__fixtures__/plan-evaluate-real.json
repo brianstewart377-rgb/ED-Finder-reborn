@@ -1,5 +1,5 @@
 {
-  "source": "Plan's own evaluate route (POST /api/v1/plan/evaluate), run on 21 December 2026 at commit 412ce5e on the request in plan-propose-real.json (request.plan): the real 50-site plan of a real system, with its real bodies and the bundled catalogue. Made by running the route in-process with httpx's ASGI transport, as tests/test_plan_cargo.py does.",
+  "source": "Plan's own evaluate route (POST /api/v1/plan/evaluate), run on 21 December 2026 at commit 412ce5e on the request in plan-propose-real.json (request.plan): the real 50-site plan of a real system, with its real bodies and the bundled catalogue. Made by running the route in-process with httpx's ASGI transport, as tests/test_plan_cargo.py does. Its cargo is the same route's answer on 27 December 2026, after six builds' figures were put right (two of these are Space bars).",
   "request": {
     "system_id64": "5076786292249",
     "system_economy": {
@@ -7301,7 +7301,7 @@
     "cargo": {
       "source": "Colonization Construction v3 (By DaftMav), version 3.4",
       "first_port": null,
-      "tonnes": 715807,
+      "tonnes": 715825,
       "goods": [
         {
           "symbol": "steel",
@@ -7366,7 +7366,7 @@
         {
           "symbol": "tea",
           "name": "Tea",
-          "tonnes": 3416
+          "tonnes": 3434
         },
         {
           "symbol": "fruitandvegetables",
@@ -7553,12 +7553,12 @@
         {
           "site_id": "site-24",
           "facility_id": "orbital_installation_space_bar",
-          "tonnes": 10076
+          "tonnes": 10085
         },
         {
           "site_id": "site-26",
           "facility_id": "orbital_installation_space_bar",
-          "tonnes": 10076
+          "tonnes": 10085
         },
         {
           "site_id": "site-28",
