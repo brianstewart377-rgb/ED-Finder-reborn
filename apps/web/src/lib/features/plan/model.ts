@@ -493,37 +493,6 @@ export function insertSiteBefore(
   };
 }
 
-export function canMoveSite(
-  model: PlannerModel,
-  siteId: string,
-  direction: 'up' | 'down',
-): boolean {
-  const index = model.sites.findIndex((site) => site.site_id === siteId);
-  const target = index + (direction === 'up' ? -1 : 1);
-  return (
-    index > 0 &&
-    target > 0 &&
-    model.sites[index]?.status === 'planned' &&
-    model.sites[target]?.status === 'planned'
-  );
-}
-
-export function moveSite(
-  model: PlannerModel,
-  siteId: string,
-  direction: 'up' | 'down',
-): PlannerModel {
-  if (!canMoveSite(model, siteId, direction))
-    throw new Error(
-      'Only adjacent planned builds can change order, and none can move above the Primary Port.',
-    );
-  const index = siteIndex(model, siteId);
-  const target = index + (direction === 'up' ? -1 : 1);
-  const sites = [...model.sites];
-  [sites[index], sites[target]] = [sites[target], sites[index]];
-  return { ...model, sites };
-}
-
 /**
  * The places in the list that hold a planned step, after the Primary Port.
  * A planned step can move to any of them; built, building and demolished

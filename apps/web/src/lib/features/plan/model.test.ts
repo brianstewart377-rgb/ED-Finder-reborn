@@ -14,7 +14,6 @@ import {
   PRIMARY_PORT_PROTECTION,
   abandonPlan,
   addSite,
-  canMoveSite,
   canMoveSiteTo,
   countLocationSlots,
   locationAliases,
@@ -27,7 +26,6 @@ import {
   importPlan,
   insertSiteBefore,
   isProtectedPrimary,
-  moveSite,
   moveSiteTo,
   plannedPlaces,
   plannerToRecord,
@@ -828,30 +826,6 @@ describe('planner actions', () => {
     expect(() => addSite(initial, site('last'))).toThrow('unique');
   });
 
-  it('allows adjacent planned steps to move without crossing the Primary Port or fixed statuses', () => {
-    const initial = plan(
-      site('primary'),
-      site('first'),
-      site('last'),
-      site('building', { status: 'building' }),
-    );
-    expect(
-      moveSite(initial, 'last', 'up').sites.map(({ site_id }) => site_id),
-    ).toEqual(['primary', 'last', 'first', 'building']);
-    expect(
-      moveSite(initial, 'first', 'down').sites.map(({ site_id }) => site_id),
-    ).toEqual(['primary', 'last', 'first', 'building']);
-    for (const [id, direction] of [
-      ['primary', 'down'],
-      ['first', 'up'],
-      ['last', 'down'],
-      ['building', 'up'],
-    ] as const) {
-      expect(canMoveSite(initial, id, direction)).toBe(false);
-      expect(() => moveSite(initial, id, direction)).toThrow('planned builds');
-    }
-  });
-
   describe('moving a planned step to any planned place', () => {
     // A real 50-site plan: built, building, demolished and planned steps mixed.
     const real: PlannerModel = {
@@ -939,18 +913,6 @@ describe('planner actions', () => {
         expect(() => moveSiteTo(model, id, to)).toThrow('planned build');
       }
     });
-
-    it('keeps the adjacent moves of the up and down buttons as they were', () => {
-      // site-19 sits under a complete step, so ↑ cannot swap it ...
-      expect(canMoveSite(real, 'site-19', 'up')).toBe(false);
-      // ... while a move to a place can take it past that step.
-      expect(moveSiteTo(real, 'site-19', 16).sites[16].site_id).toBe('site-19');
-      expect(ids(moveSite(real, 'site-37', 'up')).slice(35, 38)).toEqual([
-        'site-37',
-        'site-36',
-        'site-38',
-      ]);
-    });
   });
 
   it('renames, moves, changes status and removes non-protected sites', () => {
@@ -974,7 +936,7 @@ describe('planner actions', () => {
 
   it('protects a completed Primary Port from move, facility or status changes and import replacement', () => {
     const initial = plan(site('primary', { status: 'complete' }), site('next'));
-    expect(() => moveSite(initial, 'primary', 'down')).toThrow();
+    expect(() => moveSiteTo(initial, 'primary', 1)).toThrow();
     for (const patch of [
       { body_ref: 'other' },
       { facility_id: 'other' },

@@ -6,8 +6,6 @@ export const AVAILABILITY_LABELS = {
   unavailable: 'Temporarily unavailable',
 } as const;
 
-export type Availability = keyof typeof AVAILABILITY_LABELS;
-
 /** Which of Find's fills Inspect's economies were read from: from the query
  *  Inspect already makes for them; never a new request. */
 export type FactsSourceState = Readonly<{

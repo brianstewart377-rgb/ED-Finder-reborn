@@ -66,8 +66,7 @@
   .screen p {
     margin: 0;
   }
-  p + .screen,
-  :global(.kit-key) + .screen {
+  p + .screen {
     margin-top: 0.9rem;
     padding-top: 0.9rem;
     border-top: 1px solid var(--line);

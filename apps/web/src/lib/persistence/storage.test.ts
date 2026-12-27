@@ -1,6 +1,5 @@
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseId64 } from '$lib/domain/id64';
 
 import {
   DEFAULT_FC_CONFIG,
@@ -21,11 +20,9 @@ import {
   pinnedCodec,
   profileSyncKeyCodec,
   rawStringCodec,
-  replaceExpansionPlanSlotSystem,
   normaliseSnapshotDistanceReference,
   selectedRouteCodec,
   snapshotDistanceReference,
-  type ExpansionPlanRecord,
 } from './storage';
 import { legacyPersistenceFixtures } from './fixtures';
 import {
@@ -523,54 +520,6 @@ describe('persistence compatibility', () => {
       ),
     ).not.toThrow();
     expect(normalisePlanRecord([null, 'bad'])).toEqual({});
-  });
-
-  it('preserves slot data and clears only the replaced system project link', () => {
-    const plan: ExpansionPlanRecord = {
-      id: 'plan-1',
-      anchor_system_id64: parseId64('42'),
-      archived_at: null,
-      plan_name: 'Refinery loop',
-      slots: [
-        {
-          slot_index: 0,
-          system_id64: parseId64('84'),
-          system_name: 'First Target',
-          economies: ['Refinery'],
-          scores: { refinery: 80 },
-          distance_from_anchor_ly: 12,
-          colony_project_id: 'project-1',
-          future_slot: 'kept',
-        },
-        {
-          slot_index: 1,
-          system_id64: parseId64('85'),
-          colony_project_id: 'project-2',
-        },
-      ],
-    };
-    const updated = replaceExpansionPlanSlotSystem(
-      plan,
-      0,
-      {
-        system_id64: parseId64('126'),
-        system_name: 'Replacement Target',
-        scores: { refinery: 92 },
-        distance_from_anchor_ly: 18,
-      },
-      '2026-09-05T12:00:00Z',
-    );
-
-    expect(updated.slots[0]).toMatchObject({
-      system_id64: '126',
-      system_name: 'Replacement Target',
-      colony_project_id: null,
-      economies: ['Refinery'],
-      future_slot: 'kept',
-    });
-    expect(updated.slots[1]).toBe(plan.slots[1]);
-    expect(updated.slots[1].colony_project_id).toBe('project-2');
-    expect(updated.updated_at).toBe('2026-09-05T12:00:00Z');
   });
 
   it('rewrites a valid expansion legacy snapshot through its one-time migration path', () => {

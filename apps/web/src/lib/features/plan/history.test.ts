@@ -18,7 +18,6 @@ import {
 import { locationLabel, resolvePlanLocations } from './locations';
 import {
   abandonPlan,
-  moveSite,
   moveSiteTo,
   removeSite,
   replacePlan,
@@ -127,7 +126,7 @@ describe('what a change was, in words', () => {
 
   it('names a build moved in the order, and two neighbours swapped', () => {
     const before = model.sites.at(-2)!;
-    expect(say(moveSite(model, last.site_id, 'up'))).toBe(
+    expect(say(moveSiteTo(model, last.site_id, model.sites.length - 2))).toBe(
       `${words.site(before)} and ${lastName} swapped in the build order`,
     );
     // The last planned build taken five places up.
@@ -175,7 +174,12 @@ describe('what a change was, in words', () => {
         updateSite(model, last.site_id, { status: 'building' }),
       ),
     ).toBeNull();
-    expect(renamedSite(model, moveSite(model, last.site_id, 'up'))).toBeNull();
+    expect(
+      renamedSite(
+        model,
+        moveSiteTo(model, last.site_id, model.sites.length - 2),
+      ),
+    ).toBeNull();
   });
 });
 

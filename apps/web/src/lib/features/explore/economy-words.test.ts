@@ -6,6 +6,7 @@ import {
   recordedSystemEconomies,
 } from './economy-fixtures';
 import {
+  economyLabel,
   alternativesWords,
   amount,
   arrivalWords,
@@ -45,14 +46,12 @@ import {
   placeWords,
   populationWords,
   reserveRangeWords,
-  roomBrief,
   roomWords,
   scopeWords,
   signalsWords,
   signedAmount,
   SPECIALISED_PORT_WORDS,
   summaryPlaces,
-  summaryWords,
   systemGroundWords,
   unknownNames,
   warningWords,
@@ -569,12 +568,6 @@ describe("the system's room, and its place in the list", () => {
       if (total === null) totals.notOnRecord += 1;
       else if (all) totals.all += 1;
       else totals.some += 1;
-      const count = `${known} ${known === 1 ? 'body' : 'bodies'}`;
-      expect(roomBrief(room)).toBe(
-        known === 0
-          ? 'no bodies known'
-          : `${total === null ? `${count} known` : all ? count : `${known} of ${total} bodies known`} · ${room.landable_bodies} landable`,
-      );
       // "The whole system" is said only where every body of it is known.
       expect(systemGroundWords(room)).toMatch(
         room.landable_bodies === 0
@@ -600,7 +593,6 @@ describe("the system's room, and its place in the list", () => {
 
   it('says of a system only what its known bodies can tell', () => {
     // Every body known: HD 52057, 51 of 51.
-    expect(roomBrief(roomOf('HD 52057'))).toBe('51 bodies · 33 landable');
     expect(roomWords(roomOf('HD 52057'))).toBe(
       'the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game.',
     );
@@ -609,7 +601,6 @@ describe("the system's room, and its place in the list", () => {
     );
     // Five bodies nobody has found yet: Eol Prou WY-P c6-0, 51 of 56.
     const partly = roomOf('Eol Prou WY-P c6-0');
-    expect(roomBrief(partly)).toBe('51 of 56 bodies known · 34 landable');
     expect(roomWords(partly)).toBe(
       'the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game. Only 51 of its 56 bodies are known, so it may be better than this.',
     );
@@ -619,7 +610,6 @@ describe("the system's room, and its place in the list", () => {
     // The game's count is not on record: Eol Prou NH-V d2-183, 44 known.
     const uncounted = roomOf('Eol Prou NH-V d2-183');
     expect(uncounted.bodies_total).toBeNull();
-    expect(roomBrief(uncounted)).toBe('44 bodies known · 22 landable');
     expect(roomWords(uncounted)).toBe(
       'the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each, predicted); orbital slots probably 50 to 67 across these 44 bodies; check each body in game.',
     );
@@ -631,10 +621,7 @@ describe("the system's room, and its place in the list", () => {
       'None of them can be landed on.',
     );
     // One star: EE Leonis.
-    expect(roomBrief(roomOf('EE Leonis'))).toBe('1 body · 0 landable');
     expect(landableWords(roomOf('EE Leonis'))).toBe('It cannot be landed on.');
-    // None of its bodies known: Witch's Reach.
-    expect(roomBrief(roomOf("Witch's Reach"))).toBe('no bodies known');
     // No recorded system has one known body of several, nor one body that
     // can be landed on: EE Leonis's room, given eight more bodies not found
     // yet, and then given ground.
@@ -896,6 +883,20 @@ describe('the search, in words', () => {
       '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',
     );
   });
+
+  /** As EconomySummary.svelte shows them. */
+  const summaryWords = (places: ReturnType<typeof summaryPlaces>): string =>
+    places
+      .map(
+        ({ body, items }) =>
+          `${items
+            .map(
+              ({ economies, upTo }) =>
+                `${economies.map(economyLabel).join(' or ')} up to ${amount(upTo)}`,
+            )
+            .join(' · ')} at ${body.name}`,
+      )
+      .join(' · ');
 
   it('says a result in one line: each economy, how far it goes, and where', () => {
     const line = (answer: string, system: string) =>

@@ -3,23 +3,16 @@
 import type {
   AuthSessionResponse,
   ExternalIdentityResponse,
-  HealthResponse,
 } from './generated/types.gen';
 import {
   authLogoutApiV1AuthLogoutPost,
   authSessionApiV1AuthSessionGet,
   claimOwnerApiV1AuthOwnerClaimPost,
   frontierLinkApiV1AuthFrontierLinkPost,
-  healthApiHealthGet,
   listIdentitiesApiV1AuthIdentitiesGet,
   signOutEverywhere as signOutEverywhereCall,
   unlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDelete,
 } from './generated/sdk.gen';
-
-export const getHealth = async (
-  signal?: AbortSignal,
-): Promise<HealthResponse> =>
-  (await healthApiHealthGet({ throwOnError: true, signal })).data;
 
 export type AuthIdentity = ExternalIdentityResponse;
 

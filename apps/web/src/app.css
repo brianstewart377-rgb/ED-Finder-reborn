@@ -51,9 +51,7 @@
 }
 
 @theme inline {
-  --color-void: var(--bg-void);
   --color-panel: var(--panel);
-  --color-signal: var(--accent);
   --color-cyan: var(--neon);
   --font-sans: 'Inter', 'Inter stand-in', 'Segoe UI', sans-serif;
 }
@@ -172,7 +170,6 @@
   --shadow-plate:
     inset 0 1px 0 rgba(169, 184, 204, 0.75), inset 0 -2px 0 #050910,
     0 0 0 1px #03060b, 0 8px 20px -6px #000000;
-  --metal: var(--plate-face);
   --row-face: linear-gradient(180deg, #1b2536, #111927);
   --tile-line: transparent;
   --tile-face:
@@ -204,7 +201,6 @@
     -30px 0 60px #000000;
   --line-glow:
     0 0 0 1px rgba(255, 140, 50, 0.6), 0 0 24px rgba(255, 122, 20, 0.34);
-  --accent-glow: 0 0 26px rgba(255, 122, 20, 0.55);
   --title-glow: 0 0 26px rgba(255, 122, 20, 0.75), 0 2px 2px #000000;
 
   /* Keys: how one looks, lit under the pointer, and pressed. */
@@ -411,18 +407,9 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Compatibility aliases for existing components and Tailwind utilities. */
-  --color-void: var(--bg-void);
   --color-panel: var(--panel);
-  --color-signal: var(--accent);
   --color-cyan: var(--neon);
   --muted: var(--text-muted);
-
-  /* Tier identity stays fixed when the application palette changes. */
-  --color-tier-s: #ff7a14;
-  --color-tier-a: #7dd3fc;
-  --color-tier-b: #86d99c;
-  --color-tier-c: #e9c46a;
-  --color-tier-d: #a6acb4;
 }
 
 :root[data-look='hud'] {
@@ -516,7 +503,6 @@
     inset 2px 0 0 #ff7a14, -10px 0 50px rgba(255, 110, 10, 0.45),
     -30px 0 60px #000000;
   --line-glow: 0 0 0 1px #ffbf47, 0 0 22px rgba(255, 140, 40, 0.5);
-  --accent-glow: 0 0 34px rgba(255, 140, 40, 0.85);
   --title-glow: 0 0 26px rgba(255, 122, 20, 0.8);
 
   --key-text: #ffe6c8;
@@ -828,27 +814,6 @@ h2 {
   line-height: 1.7;
   max-width: 43rem;
 }
-.status-panel {
-  margin: 3rem 0;
-  padding: 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.status-panel h2 {
-  margin: 0.25rem 0;
-}
-.status-panel dl {
-  display: flex;
-  gap: 3rem;
-}
-.status-panel dt {
-  color: var(--text-dim);
-  font-size: 0.8rem;
-}
-.status-panel dd {
-  margin: 0.25rem 0;
-}
 .identity-panel {
   margin: 0;
   padding: 1.1rem 1.3rem 1.3rem;
@@ -897,7 +862,6 @@ h2 {
   cursor: pointer;
 }
 .primary-button,
-.hero-actions .quiet-button,
 .account-controls .quiet-button {
   display: inline-flex;
   align-items: center;
@@ -1170,30 +1134,14 @@ footer {
 .product-page > [role='status']:first-child {
   padding: 1rem 0.35rem;
 }
-.product-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.6fr);
-  align-items: end;
-  gap: 1.5rem;
-  margin-bottom: 1rem;
-}
-.product-intro h1,
 .system-detail h1 {
   margin: 0.55rem 0 0;
   font-size: clamp(1.7rem, 3vw, 3.2rem);
   line-height: 1.05;
 }
-.product-intro > p {
-  display: none;
-}
-.product-intro > p,
 .state-copy {
   color: var(--muted);
   line-height: 1.65;
-}
-.panel-heading h2 {
-  margin: 0.25rem 0 0;
-  font-size: 1.2rem;
 }
 .combobox-wrap {
   position: relative;
@@ -1292,22 +1240,6 @@ footer {
   color: var(--text-dim);
   font-size: 0.76rem;
 }
-.panel-heading {
-  min-height: 5rem;
-  padding: 1rem 1.15rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  border-bottom: 1px solid var(--line);
-}
-.panel-heading > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
 .selection-status {
   margin: 0;
   padding: 0.65rem 1rem;
@@ -1399,10 +1331,6 @@ footer {
 }
 .detail-grid dd {
   margin: 0;
-}
-.detail-grid .detail-unavailable dd {
-  color: var(--muted);
-  font-style: italic;
 }
 .system-map-panel {
   margin-top: 2rem;
@@ -1562,103 +1490,12 @@ footer {
   font-size: inherit;
   font-weight: 600;
 }
-.system-ratings,
 .system-stations {
   margin-top: 2rem;
 }
-.system-ratings h2,
 .system-stations h2 {
   margin: 0.2rem 0 0.75rem;
   font-size: clamp(1.15rem, 2vw, 1.55rem);
-}
-.system-ratings-note {
-  max-width: 48rem;
-  margin: 0 0 1rem;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  line-height: 1.55;
-}
-.rating-table,
-.rating-contributions {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-.rating-table th,
-.rating-table td,
-.rating-contributions th,
-.rating-contributions td {
-  padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.rating-table thead th,
-.rating-contributions thead th {
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 500;
-}
-.rating-potential {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.rating-meter {
-  flex: 0 1 10rem;
-  height: 0.45rem;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--line);
-}
-.rating-meter > div {
-  height: 100%;
-  background: var(--neon);
-}
-.rating-why {
-  padding: 0.3rem 0.7rem;
-  cursor: pointer;
-}
-.rating-why[aria-expanded='true'] {
-  border-color: var(--neon);
-}
-.rating-explanation-row > td {
-  background: var(--panel-sunken);
-}
-.rating-explanation p {
-  margin: 0.5rem 0;
-}
-.rating-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2rem;
-  margin: 0 0 0.75rem;
-}
-.rating-facts dt {
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-.rating-facts dd {
-  margin: 0.2rem 0 0;
-}
-.rating-contributions caption {
-  padding-bottom: 0.4rem;
-  color: var(--muted);
-  font-size: 0.78rem;
-  text-align: left;
-}
-.rating-adjustments,
-.rating-unknown,
-.rating-version {
-  color: var(--text-muted);
-  font-size: 0.82rem;
-}
-.rating-unknown ul {
-  margin: 0;
-  padding-left: 1.1rem;
-}
-.rating-table-scroll {
-  overflow-x: auto;
 }
 .station-carriers {
   margin-top: 0.9rem;
@@ -1672,37 +1509,6 @@ footer {
 }
 .station-carriers-note {
   max-width: 48rem;
-}
-@media (max-width: 37.5rem) {
-  .rating-table th,
-  .rating-table td,
-  .rating-contributions th,
-  .rating-contributions td {
-    padding: 0.45rem 0.25rem;
-  }
-  .rating-table thead th,
-  .rating-contributions thead th {
-    font-size: 0.75rem;
-  }
-  .rating-table tbody th {
-    font-size: 0.9rem;
-  }
-  /* The number carries the value; the meter is decoration on a phone. */
-  .rating-meter {
-    display: none;
-  }
-  .rating-why {
-    padding: 0.25rem 0.5rem;
-  }
-  /* The "Why?" buttons name themselves; keep the header for screen readers. */
-  .rating-column-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 .detail-actions {
   display: flex;
@@ -1778,16 +1584,8 @@ footer {
   .product-page {
     --page-sides: 1rem;
   }
-  .status-panel {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .hero {
     padding-block: 4rem;
-  }
-  .product-intro {
-    grid-template-columns: 1fr;
-    align-items: start;
   }
   .detail-grid {
     grid-template-columns: 1fr 1fr;
@@ -1832,9 +1630,7 @@ footer {
   :is(
     .panel,
     .kit-panel,
-    .status-panel,
     .identity-panel,
-    .tool-card,
     .system-detail,
     .dialog,
     .plan-pane
@@ -1847,12 +1643,7 @@ footer {
 }
 /* A frame inside a frame is a plain sunk screen. */
 :where(#main-content, .overlay)
-  :is(
-    .system-map-panel,
-    .dialog .system-detail,
-    .side-panel .plan-pane,
-    .plan-side-panel .plan-pane
-  ),
+  :is(.system-map-panel, .dialog .system-detail, .side-panel .plan-pane),
 .identity-list li {
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -1867,10 +1658,6 @@ footer {
   corner-shape: var(--shape-main);
   background: var(--float-face);
   box-shadow: var(--shadow-panel);
-}
-.tool-card:hover,
-.tool-card:focus-visible {
-  box-shadow: var(--shadow-frame), var(--line-glow);
 }
 /* A tile: a whole panel that is one link, on metal. */
 :where(#main-content, .overlay) .kit-tile {
@@ -1889,7 +1676,7 @@ footer {
   box-shadow: var(--shadow-tile), var(--line-glow);
 }
 /* A plate: metal with words on it. */
-:where(#main-content, .overlay) :is(.panel-heading, .kit-plate) {
+:where(#main-content, .overlay) .kit-plate {
   --text-muted: var(--text-on-plate);
   --heading: var(--heading-on-plate);
   background: var(--plate-face);
@@ -1907,12 +1694,8 @@ footer {
     .apply,
     .add-build,
     .dialog-close,
-    .rating-why,
     button:where([aria-haspopup='dialog']),
     :where(
-        .camera-toolbar,
-        .product-region-actions,
-        .map-layer-controls,
         .plan-header-actions,
         .pane-heading,
         .picker-heading,
@@ -1944,12 +1727,8 @@ footer {
     .apply,
     .add-build,
     .dialog-close,
-    .rating-why,
     button:where([aria-haspopup='dialog']),
     :where(
-        .camera-toolbar,
-        .product-region-actions,
-        .map-layer-controls,
         .plan-header-actions,
         .pane-heading,
         .picker-heading,
@@ -1980,12 +1759,8 @@ footer {
     .apply,
     .add-build,
     .dialog-close,
-    .rating-why,
     button:where([aria-haspopup='dialog']),
     :where(
-        .camera-toolbar,
-        .product-region-actions,
-        .map-layer-controls,
         .plan-header-actions,
         .pane-heading,
         .picker-heading,

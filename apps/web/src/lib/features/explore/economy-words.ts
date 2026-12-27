@@ -452,23 +452,6 @@ export const allBodiesKnown = (room: EconomyCardRoom): boolean =>
   room.bodies_total != null && room.bodies_total <= room.bodies_known;
 
 /**
- * "31 bodies · 12 landable": the head of a card. Where the game's count is
- * not on record it says "31 bodies known", which claims no more than that.
- */
-export function roomBrief(room: EconomyCardRoom): string {
-  // Nothing can be landed on in a system none of whose bodies are known.
-  if (room.bodies_known === 0) return 'no bodies known';
-  const known = `${figure(room.bodies_known)} ${room.bodies_known === 1 ? 'body' : 'bodies'}`;
-  const bodies =
-    room.bodies_total == null
-      ? `${known} known`
-      : room.bodies_total > room.bodies_known
-        ? `${figure(room.bodies_known)} of ${figure(room.bodies_total)} bodies known`
-        : known;
-  return `${bodies} · ${figure(room.landable_bodies)} landable`;
-}
-
-/**
  * Room on the ground in the whole system, or on as much of it as is known:
  * every landable body's slots together, said as that, with how many bodies
  * share them and the average.
@@ -781,21 +764,6 @@ export function summaryPlaces(
       });
   }
   return places;
-}
-
-/** A result's line in words, as it reads on the page. */
-export function summaryWords(places: readonly SummaryPlace[]): string {
-  return places
-    .map(
-      (place) =>
-        `${place.items
-          .map(
-            (item) =>
-              `${item.economies.map(economyLabel).join(' or ')} up to ${amount(item.upTo)}`,
-          )
-          .join(' · ')} at ${place.body.name}`,
-    )
-    .join(' · ');
 }
 
 /**

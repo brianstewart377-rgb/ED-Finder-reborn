@@ -8,7 +8,6 @@ import {
   claimOwner,
   getAuthIdentities,
   getAuthSession,
-  getHealth,
   getCommanderTravelHeatmap,
   getCommanderJournalSummary,
   getSystem,
@@ -196,13 +195,9 @@ describe('typed V3 API facade over the generated Hey API SDK', () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
-        jsonResponse({ status: 'ok', database: 'connected' }),
-      )
-      .mockResolvedValueOnce(
         jsonResponse({ authenticated: false, user: null }),
       );
 
-    await expect(getHealth()).resolves.toMatchObject({ status: 'ok' });
     await expect(getAuthSession()).resolves.toMatchObject({
       authenticated: false,
     });
@@ -210,13 +205,9 @@ describe('typed V3 API facade over the generated Hey API SDK', () => {
     // The generated client-fetch transport dispatches a single Request object,
     // not a (url, init) pair — proving the facade delegates to the generated
     // operation rather than hand-rolling the fetch.
-    const healthRequest = fetchMock.mock.calls[0]?.[0] as Request;
-    const sessionRequest = fetchMock.mock.calls[1]?.[0] as Request;
-    expect(healthRequest).toBeInstanceOf(Request);
-    expect(fetchMock.mock.calls[0]?.[1]).toBeUndefined();
-    expect(healthRequest.url).toContain('/api/health');
-    expect(healthRequest.credentials).toBe('include');
+    const sessionRequest = fetchMock.mock.calls[0]?.[0] as Request;
     expect(sessionRequest).toBeInstanceOf(Request);
+    expect(fetchMock.mock.calls[0]?.[1]).toBeUndefined();
     expect(sessionRequest.url).toContain('/api/v1/auth/session');
     expect(sessionRequest.credentials).toBe('include');
   });
@@ -349,10 +340,10 @@ describe('typed V3 API facade over the generated Hey API SDK', () => {
       jsonResponse({ detail: 'unavailable' }, { status: 503 }),
     );
 
-    const error = await getHealth().catch((cause: unknown) => cause);
+    const error = await getAuthSession().catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(503);
-    expect((error as ApiError).path).toContain('/api/health');
+    expect((error as ApiError).path).toContain('/api/v1/auth/session');
   });
 
   it('keeps identity management on the credentialed same-origin facade', async () => {
