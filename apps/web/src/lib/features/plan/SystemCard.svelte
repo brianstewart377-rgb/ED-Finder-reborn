@@ -591,7 +591,7 @@
   .card-tier small {
     grid-column: 1 / -1;
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     text-align: right;
   }
   .card-tier.short :is(strong, small) {
@@ -729,7 +729,7 @@
   }
   .card-stats dt {
     color: var(--text-muted);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     line-height: 1.2;
     text-align: center;
   }

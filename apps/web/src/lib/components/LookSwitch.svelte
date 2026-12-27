@@ -22,7 +22,7 @@
   }
   @media (max-width: 40rem) {
     .look-switch {
-      font-size: 0.72rem;
+      font-size: 0.75rem;
     }
     .look-switch :global(button) {
       min-height: 2rem;

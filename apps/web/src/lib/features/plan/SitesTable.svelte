@@ -647,7 +647,7 @@
   }
   thead th {
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 650;
   }
   tbody th {
@@ -696,7 +696,7 @@
   .sort-caret {
     min-width: 0.6rem;
     color: var(--neon-hi);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
   }
   :global(.plan-workspace) .sites-step,
   :global(.plan-workspace) .sites-name,

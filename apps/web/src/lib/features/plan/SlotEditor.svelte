@@ -302,7 +302,7 @@
   .slot-source {
     display: block;
     color: var(--text-muted);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     line-height: 1.2;
     text-align: center;
     white-space: nowrap;
@@ -356,7 +356,7 @@
     background: color-mix(in srgb, var(--accent) 12%, var(--panel));
   }
   .warning {
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     font-weight: 650;
   }
   .slot-sr-only {

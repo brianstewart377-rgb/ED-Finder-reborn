@@ -462,6 +462,12 @@
     height: 1.15rem;
     cursor: pointer;
   }
+  @media (pointer: coarse) {
+    .haul-builds input[type='checkbox'] {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
   .haul-row {
     position: relative;
   }

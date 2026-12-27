@@ -321,7 +321,7 @@
     justify-content: flex-end;
     gap: 0.2rem 0.75rem;
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
   .plan-schematic.folded {
     margin-bottom: 0.6rem;
