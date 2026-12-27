@@ -1085,6 +1085,36 @@ describe('the front page of a member', () => {
     expect(screen.getByTestId('now-sell')).toBeInTheDocument();
   });
 
+  it('asks where to sell for the other one too, who is in the same system', async () => {
+    const [together, one, two] = SAMPLES.holdings;
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      ...SAMPLES,
+      holdings: [together, one, { ...two, total_cr: one.total_cr }],
+    });
+    const commanders = [one, two].map((whose) => ({
+      system: TARGETS.stops[0].system,
+      seen_at: NOW.toISOString(),
+      source: 'plugin' as const,
+      commander: whose.commander!,
+      journal_fid: whose.journal_fid!,
+    }));
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...commanders[0],
+      commanders,
+    });
+    render(HomeNow);
+    await screen.findByTestId('now-sell');
+    whosePlace.pick({ fid: two.journal_fid!, during: '' });
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(api.getExobiologyWhereToSell)
+          .mock.calls.map(([whose]) => whose),
+      ).toEqual([one.journal_fid, two.journal_fid]),
+    );
+    whosePlace.pick(null);
+  });
+
   it('goes by what was marked and ticked on another device', async () => {
     keepNextTargets(TARGETS, NOW);
     const [first, second] = TARGETS.stops;

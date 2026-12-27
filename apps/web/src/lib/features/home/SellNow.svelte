@@ -52,7 +52,7 @@
     return {
       queryKey: queryKeys.whereToSell(
         account,
-        commander,
+        asked,
         from?.system.id64 ?? null,
       ),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
