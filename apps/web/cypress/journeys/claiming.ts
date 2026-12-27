@@ -157,10 +157,18 @@ describe('What a member is told about claiming a system', () => {
         'have.text',
         'You can claim it now: 5.3 ly from Furbaide',
       );
-      cy.get('#explore-result [data-opens]').should(
+      cy.get('#explore-result [data-opens] button').should(
         'have.text',
-        'Opens nothing new',
+        'Opens nothing new that is known',
       );
+      cy.contains('#explore-result button', 'Opens nothing new').click();
+      cy.get('[data-opens-more]').should(
+        'contain.text',
+        'There may be others that nobody has reported yet.',
+      );
+      cy.checkA11y('#explore-result');
+      cy.get('body').type('{esc}');
+      cy.get('[data-opens-more]').should('not.exist');
       cy.get('#explore-result')
         .contains('button', /^Compare$/u)
         .click();
@@ -172,7 +180,7 @@ describe('What a member is told about claiming a system', () => {
         .and('contain.text', 'You can claim it now');
       cy.contains('.compare-panel tbody tr', 'A claim opens').should(
         'contain.text',
-        'Nothing new',
+        'Nothing new known',
       );
       cy.get('.compare-panel').within(() => {
         // With what Find advises there.

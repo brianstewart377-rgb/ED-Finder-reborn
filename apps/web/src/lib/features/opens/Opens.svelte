@@ -48,12 +48,11 @@
   >
     {#if !answer}
       <span class="line waiting" aria-hidden="true">&nbsp;</span>
-    {:else if answer.systems === 0}
-      <span class="line quiet">{opensWords(answer, inARow)}</span>
     {:else}
       <button
         type="button"
         class="line press"
+        class:quiet={answer.systems === 0}
         bind:this={word}
         aria-expanded={open}
         aria-controls={open ? `${id}-more` : undefined}

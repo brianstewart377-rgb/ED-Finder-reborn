@@ -9,12 +9,15 @@ import { figure } from '$lib/words/figures';
 const systems = (count: number): string =>
   `${figure(count, 0)} ${count === 1 ? 'system' : 'systems'}`;
 
-/** On a line of its own, and where the row says already what it is about. */
+/** On a line of its own, and where the row says already what it is about. None is
+ * only none that is known: at the edge of what is explored nobody may have
+ * reported what lies round it. */
 export function opensWords(
   answer: Pick<ClaimOpens, 'systems'>,
   inARow = false,
 ): string {
-  if (answer.systems === 0) return inARow ? 'Nothing new' : 'Opens nothing new';
+  if (answer.systems === 0)
+    return inARow ? 'Nothing new known' : 'Opens nothing new that is known';
   return inARow
     ? systems(answer.systems)
     : `Opens ${systems(answer.systems)} nobody can claim today`;
@@ -44,8 +47,15 @@ export function bestSystems(answer: ClaimOpens): {
 /** What has to be known of it, a sentence each. */
 export function opensBehind(answer: ClaimOpens): string[] {
   const { nothing_known: unknown, systems: all, reach_ly: reach } = answer;
+  const from = `Once a first port is finished here: a claim reaches ${reach}\u00a0ly.`;
+  if (all === 0)
+    return [
+      from,
+      'No system known there would be new.',
+      'Only what somebody has reported is counted. There may be others that nobody has reported yet.',
+    ];
   return [
-    `Once a first port is finished here: a claim reaches ${reach}\u00a0ly.`,
+    from,
     ...(unknown === 0
       ? []
       : [
@@ -57,7 +67,9 @@ export function opensBehind(answer: ClaimOpens): string[] {
   ];
 }
 
-/** Whether it is worth asking for: a claim here is still to be made. Not known
- * while the claim's own line is on its way. */
+/** Whether it is worth asking for: a claim here is still to be made, and the game
+ * is not known to refuse it. Not known while the claim's own line is on its way. */
 export const asksWhatItOpens = (line: ClaimLine | null): boolean =>
-  line !== null && (line.tone === 'yes' || line.tone === 'not-yet');
+  line !== null &&
+  (line.tone === 'yes' || line.tone === 'not-yet') &&
+  !line.mayBeRefused;
