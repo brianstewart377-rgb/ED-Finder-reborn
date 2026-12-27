@@ -457,10 +457,12 @@ function economyRows(
       ? `${own.slots}, you counted`
       : `${predicted}. You counted ${own.slots} at ${own.bodies} ${own.bodies === 1 ? 'body' : 'bodies'}`;
   };
-  const purest = !pair && needsItsCard(looking);
-  const economyRow = (economy: LookedFor['economies'][number]) =>
-    numeric(
-      purest && isAsked(economy)
+  const economyRow = (
+    economy: LookedFor['economies'][number],
+  ): CompareMetricRow => {
+    const byItsCard = needsItsCard(looking) && isAsked(economy);
+    const row = numeric(
+      byItsCard && !pair
         ? `${economyLabel(economy)}, purest`
         : economyLabel(economy),
       (entry) => upTo(entry, economy),
@@ -471,6 +473,21 @@ function economyRows(
           : noBody(entry, economy);
       },
     );
+    if (!byItsCard) return row;
+    // For a pair and for Purest Find goes by the fewest other economies first:
+    // the most is not the best where another system has fewer of those.
+    const others = entries.map(
+      (entry) => pickOf(entry, economy)?.third_economies ?? Infinity,
+    );
+    const fewest = Math.min(...others);
+    return {
+      ...row,
+      cells: row.cells.map((cell, at) => ({
+        ...cell,
+        best: cell.best && others[at] === fewest,
+      })),
+    };
+  };
   /** What a port at the body for what is looked for is like. */
   const there = (): CompareMetricRow[] => {
     const arrival = (entry: CompareEntry): number | null => {

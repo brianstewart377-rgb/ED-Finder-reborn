@@ -681,8 +681,7 @@
     () => systems,
     () => ({
       economies: economyAnswer?.economy.economies ?? [],
-      order:
-        economyAnswer?.economy.order === 'purest' ? 'purest' : 'strongest',
+      order: economyAnswer?.economy.order === 'purest' ? 'purest' : 'strongest',
     }),
   );
   /** What their counts change in what Find says of it. */
@@ -930,11 +929,7 @@
     beside={finderPanel}
     onclose={() => (compareOpen = false)}
   >
-    <ComparePanel
-      inPopout
-      asked={viewState.economyState}
-      offer={systems}
-    />
+    <ComparePanel inPopout asked={viewState.economyState} offer={systems} />
   </InspectPopout>
 
   <SearchStage
@@ -1337,9 +1332,8 @@
             <nav aria-label={`Where to go from ${name}`}>
               <Key
                 kind="main"
-                href={resolve(
-                  `/build/plan?${planHereQuery(system)}`,
-                )}>Plan here</Key
+                href={resolve(`/build/plan?${planHereQuery(system)}`)}
+                >Plan here</Key
               >
               <Key
                 href={inspectHref(system.id64, page.url)}

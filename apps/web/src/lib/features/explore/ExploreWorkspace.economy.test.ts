@@ -15,6 +15,11 @@ import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { applicationStores, compare } from '$lib/persistence/stores';
 import {
   answerTo,
+  countedAtHd52057,
+  countedNothing,
+  HD_16_I,
+  hd52057,
+  HD_52057,
   NOTHING_FOUND,
   recorded,
   RECORDED,
@@ -59,6 +64,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getCommanderJournalSummary: vi.fn(),
     getAuthSession: vi.fn(),
     getCanClaim: vi.fn(),
+    getSystemEconomies: vi.fn(),
     getClaimPlaces: vi.fn(),
     getHaulSites: vi.fn(),
     ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
@@ -189,6 +195,7 @@ beforeEach(async () => {
   vi.mocked(api.getSystemSummary).mockReturnValue(never());
   vi.mocked(api.getCanClaim).mockReturnValue(never());
   vi.mocked(api.getClaimPlaces).mockReturnValue(never());
+  vi.mocked(api.getSystemEconomies).mockReturnValue(never());
   vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
     systems: [],
     truncated: false,
@@ -203,6 +210,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   compare.set([]);
+  countedNothing();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -930,6 +938,58 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.getByRole('button', { name: 'Bookmarks' }),
     ).toBeInTheDocument();
+  });
+
+  it('says beside its own numbers what the slots the member counted come to, and explains those', async () => {
+    countedAtHd52057(2);
+    vi.mocked(api.getSystemEconomies).mockResolvedValue(hd52057('counted'));
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const [first] = rows();
+    // The list is the same for everybody. Of ten systems one is asked about.
+    expect(said(first)).toContain('Refinery up to 9.8 at');
+    await waitFor(() =>
+      expect(said(first.querySelector('[data-by-my-counts]'))).toBe(
+        'With your counts: Refinery up to 7.2 at body 6.',
+      ),
+    );
+    expect(document.querySelectorAll('[data-by-my-counts]')).toHaveLength(1);
+    expect(api.getSystemEconomies).toHaveBeenCalledExactlyOnceWith(
+      HD_52057,
+      expect.any(AbortSignal),
+      { ground_slots: { [HD_16_I]: 2 } },
+    );
+    const panel = await openPanel(first);
+    expect(said(panel.querySelector('[data-you-counted]'))).toBe(
+      'You counted 2 ground slots at 1 body. That makes it Refinery up to 7.2 at body 6. In the list it goes by our own guess: Refinery up to 9.8 at body 16 i.',
+    );
+    expect(
+      within(panel).getByRole('heading', { name: 'Refinery at body 6' }),
+    ).toBeInTheDocument();
+    expect(said(panel)).toContain('= up to 7.2');
+    expect(said(panel)).not.toContain('= up to 9.8');
+    expect(
+      within(panel).getByRole('link', { name: 'Plan here' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/&find=828662331604460109\.Refinery\*\w+\*6$/u),
+    );
+  });
+
+  it('says that the numbers go by its own guess where the counts could not be worked out', async () => {
+    countedAtHd52057(2);
+    vi.mocked(api.getSystemEconomies).mockRejectedValue(
+      new api.ApiError(422, '/api/find/economy/system/168288845', {}),
+    );
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const panel = await openPanel(rows()[0]);
+    await waitFor(() =>
+      expect(said(panel.querySelector('[data-count-changes]'))).toBe(
+        'What that changes could not be worked out just now: the numbers here go by our own guess.',
+      ),
+    );
+    expect(said(panel)).toContain('= up to 9.8');
   });
 
   it('shows another result in the same place, and gives the keyboard back to its line', async () => {
