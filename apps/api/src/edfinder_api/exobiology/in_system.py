@@ -92,7 +92,7 @@ def planets(found: targets.Found, now: datetime) -> list[Planet]:
         seen = {**planet.seen, **mine}
         walked, bonus = targets.nobody_yet(planet, found, now)
         genera = {code.split("_")[0].casefold() for code in mine}
-        told.append(Planet(planet, signals, all_life.kinds(planet, bodies, seen), all_life.of(planet, bodies, seen),
+        told.append(Planet(planet, signals, all_life.kinds(planet, bodies, seen), all_life.left(planet, bodies, planet.seen, mine),
                            walked, bonus, target, mine, bool(signals) and len(genera) >= signals))  # type: ignore[operator]
     return told
 

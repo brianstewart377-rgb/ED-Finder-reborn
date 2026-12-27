@@ -229,3 +229,21 @@ def of(planet: rules.Planet, bodies: Mapping[int, rules.Neighbour], seen: Collec
             least = most = sum(low for low, _ in each) / 1e6
     there = sum(logged.values())
     return AllLife(max(round(least * 1e6), there), max(round(most * 1e6), there))
+
+
+# There is no planet with life that pays less for a kind of it.
+_CHEAPEST: Final = min(price for code, price in PRICES.items() if code.split("_")[0] in rules.ODYSSEY_GENERA)
+
+
+def left(planet: rules.Planet, bodies: Mapping[int, rules.Neighbour], seen: Collection[str],
+         mine: Collection[str]) -> AllLife | None:
+    """The same less what the member has sampled there (``mine``), as the plugin says what is left on a
+    planet. All of it where nothing is."""
+    everything, done = of(planet, bodies, {*seen, *mine}), _logged(mine)
+    kinds = (rules.life_signals(planet) or len(planet.genera)) - len(done)
+    if everything is None or not done or kinds <= 0:
+        return everything
+    taken = sum(done.values())
+    # So many kinds are left, whatever planets like it paid.
+    least = max(everything.least_cr - taken, kinds * _CHEAPEST)
+    return AllLife(least, max(everything.most_cr - taken, least))
