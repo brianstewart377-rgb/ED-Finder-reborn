@@ -13,7 +13,12 @@ import { auth } from '$lib/auth/auth';
 
 export type SystemLife = ReturnType<typeof createSystemLife>;
 
-export function createSystemLife(id64: () => string | null) {
+export function createSystemLife(
+  id64: () => string | null,
+  /** The least time, in seconds, between two answers while they fly: all they do
+   * counts as a change. Where they are at it now, a minute. */
+  again = 600,
+) {
   const session = fromStore(auth);
   const account = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
@@ -23,9 +28,8 @@ export function createSystemLife(id64: () => string | null) {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getExobiologySystem(id64()!, signal),
     enabled: account !== null && id64() !== null,
-    // All they fly counts as a change: not for each jump.
-    ...goesWith({ flown: 600 }),
-    staleTime: 10 * 60_000,
+    ...goesWith({ flown: again }),
+    staleTime: again * 1_000,
     retry: 0,
   }));
 
@@ -35,6 +39,10 @@ export function createSystemLife(id64: () => string | null) {
       return account === null || signInEnded(answer.error)
         ? null
         : (answer.data ?? null);
+    },
+    /** When that came. */
+    get at(): number {
+      return answer.dataUpdatedAt;
     },
     get failed(): boolean {
       return account !== null && answer.isError && !answer.data;

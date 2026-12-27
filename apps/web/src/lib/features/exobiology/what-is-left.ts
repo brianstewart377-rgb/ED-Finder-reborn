@@ -8,14 +8,25 @@ import type { ExobiologyMark } from '$lib/persistence/storage';
 const SURE = ['known', 'possible', 'not_counted'] as const;
 const notSampled = ({ sampled_at }: ExobiologyTarget) => !sampled_at;
 
+/** A stop whose planets are known better by now (renewed.ts): it keeps the trip
+ * that the site worked out, and what is left is worked out from that. */
+type Renewed = ExobiologyStop & Readonly<{ was?: ExobiologyStop }>;
+export const wasOf = (stop: Renewed): ExobiologyStop => stop.was ?? stop;
+export const renewedStop = (
+  stop: ExobiologyStop,
+  targets: ExobiologyTarget[],
+): Renewed => ({ ...stop, targets, was: wasOf(stop) });
+
 /** The stop as a trip for these of its planets alone. It is as it was where
  * nothing is marked, and where nothing is left. */
 export function withOnly(
   stop: ExobiologyStop,
   open: readonly ExobiologyTarget[],
 ): ExobiologyStop {
-  const before = stop.targets.filter(notSampled);
-  if (open.length === 0 || open.length === before.length) return stop;
+  const was = wasOf(stop);
+  const before = was.targets.filter(notSampled);
+  if (open.length === 0 || (was === stop && open.length === before.length))
+    return stop;
   // Landing, by the chance of it; the flight to the far ones, once; and what a
   // system with nothing costs, by the chance of that (ranking.py, `none_there`).
   const noneThere = (planets: readonly ExobiologyTarget[]) =>
@@ -27,7 +38,7 @@ export function withOnly(
     return (
       planets.reduce((sum, { minutes }) => sum + minutes, 0) +
       (far[0]?.far_minutes ?? 0) * (1 - noneThere(far)) +
-      stop.minutes_if_nothing * noneThere(planets)
+      was.minutes_if_nothing * noneThere(planets)
     );
   };
   const evidence = SURE.find((sure) =>
@@ -36,8 +47,8 @@ export function withOnly(
   // Only the planets as sure as the surest are in the sums.
   const counted = open.filter((planet) => planet.evidence === evidence);
   const minutes =
-    stop.minutes -
-    minutesOf(before.filter((planet) => planet.evidence === stop.evidence)) +
+    was.minutes -
+    minutesOf(before.filter((planet) => planet.evidence === was.evidence)) +
     minutesOf(counted);
   const pay_cr = counted.reduce((sum, planet) => sum + planet.pay_cr, 0);
   return {
@@ -68,7 +79,9 @@ export function bestFirst(
     const there = here
       ? here === stop.system.id64
       : stop.targets.some(({ body_id }) => marks[body_id] === 'done');
-    const { evidence, cr_per_hour } = there ? stop : withOnly(stop, open);
+    const { evidence, cr_per_hour } = there
+      ? wasOf(stop)
+      : withOnly(stop, open);
     return {
       id64: stop.system.id64,
       by: [
