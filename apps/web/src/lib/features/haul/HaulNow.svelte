@@ -8,6 +8,7 @@
   import { clockOf } from '$lib/features/build/first-port';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import type { BroughtNow } from './brought';
   import BuildPace from './BuildPace.svelte';
   import {
     buildTitle,
@@ -28,10 +29,13 @@
   let {
     asking,
     at,
+    brought = null,
     element = $bindable(),
   }: {
     asking: HaulAsking;
     at: HaulLooking;
+    /** What has just been brought to it. */
+    brought?: BroughtNow | null;
     element?: HTMLElement;
   } = $props();
 
@@ -93,6 +97,14 @@
       : null,
   );
   const say = $derived(tripWords(next));
+  /** "Steel 500 t, Water 200 t, Tea 84 t and 2 more". */
+  function broughtGoods({ goods }: BroughtNow): string {
+    const named = goods
+      .slice(0, 3)
+      .map((good) => `${good.name} ${tonnes(good.tonnes)}`)
+      .join(', ');
+    return goods.length > 3 ? `${named} and ${goods.length - 3} more` : named;
+  }
 </script>
 
 {#if table && answer}
@@ -117,10 +129,7 @@
       </h2>
       <p data-testid="haul-about">
         {#if estimated.length > 0 && (about || allPlanned.length > 0)}
-          <Term
-            label="Planned, an estimate"
-            help="A real site asks a little more or less. Once you have docked there, the game's own list takes over."
-          />
+          <Term of="estimate" />
         {:else if about}
           {#if chosenShared}
             <strong data-testid="haul-whose-build"
@@ -173,6 +182,7 @@
         {#if buyColumn}
           <BigNumber
             label="Still to buy"
+            means="still-to-buy"
             value={table.to_buy_t}
             format={(figure) => tonnes(figure)}
             note={aboardT > 0
@@ -182,6 +192,7 @@
         {/if}
         <BigNumber
           label="Still to deliver"
+          means="still-to-deliver"
           value={table.left_t}
           format={(figure) => tonnes(figure)}
           note={table.goods.length === 1
@@ -189,6 +200,12 @@
             : `${table.goods.length} goods`}
         />
       </div>
+    {/if}
+    {#if brought}
+      <p class="haul-brought" role="status" data-testid="haul-brought">
+        <strong>{tonnes(brought.tonnes)} brought, {brought.time}:</strong>
+        {broughtGoods(brought)}
+      </p>
     {/if}
     {#if oneBuild}
       <div class="haul-when">
@@ -235,6 +252,18 @@
   .haul-next strong {
     color: var(--ok);
     font-size: 1.05rem;
+  }
+  /* A load that was counted: seen from across the room, and still. */
+  .haul-brought {
+    flex: 1 0 100%;
+    margin: 0;
+    padding: 0.35rem 0.7rem;
+    border-left: 3px solid var(--ok);
+    background: var(--well-face);
+    font-size: 0.95rem;
+  }
+  .haul-brought strong {
+    color: var(--ok);
   }
   /* When it would be done, and by when it has to be: a line of their own. */
   .haul-when {

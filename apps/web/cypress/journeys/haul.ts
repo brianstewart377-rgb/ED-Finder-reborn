@@ -283,6 +283,22 @@ describe('What a member does on the Haul page', () => {
           'its name',
         ).to.contain('Still to buy');
       });
+    // A good that no carrier holds is one line, with one figure at its end: the
+    // two would say the same. The heading of that column says what it is, once.
+    cy.get('[data-testid=haul-table] tr.haul-row-one').should(($rows) => {
+      for (const row of $rows) {
+        expect(row.getBoundingClientRect().height, 'one line').to.be.at.most(
+          64,
+        );
+        const shown = [...row.querySelectorAll('td')].filter((cell) =>
+          cell.checkVisibility(),
+        );
+        expect(shown, 'one figure').to.have.length(1);
+      }
+    });
+    cy.get('[data-testid=haul-table] thead th:last-child').should(($head) => {
+      expect($head[0].checkVisibility(), 'its heading').to.equal(true);
+    });
     // A carrier with none of a good is left off its card.
     cy.get('[data-testid=haul-table] td.haul-cell-none').each(($cell) => {
       expect($cell[0].checkVisibility(), 'an empty figure').to.equal(false);
@@ -340,6 +356,8 @@ describe('What a member does on the Haul page', () => {
     });
     cy.get('[data-testid=haul-refresh]').click();
     cy.contains('[data-testid=haul-table]', 'Test Commander Longname');
+    cy.get('[data-testid=haul-held]').click();
+    cy.get('[data-testid=haul-delivered]').click();
     const headings: Record<number, number> = { 929: 4, 1280: 5, 1568: 5 };
     for (const width of [1568, 1280, 1100, 1024, 929, 901, 900, 768, 390]) {
       cy.viewport(width, 900);
@@ -362,21 +380,42 @@ describe('What a member does on the Haul page', () => {
           for (const cell of table.querySelectorAll(
             'tr:not(.haul-row-delivered) > td:is(.haul-cell-buy, .haul-cell-needed)',
           )) {
+            // On a phone a good that no carrier holds shows one of the two, as
+            // they are the same, and one that is all on a carrier has no
+            // "Still to buy: 0 t".
+            if (
+              width <= 640 &&
+              cell.matches(
+                '.haul-row-one > .haul-cell-needed, .haul-cell-buy.haul-cell-none',
+              )
+            )
+              continue;
             const box = cell.getBoundingClientRect();
             expect(box.width, `a figure ${at}`).to.be.greaterThan(30);
             expect(box.right, `a figure's right edge ${at}`).to.be.at.most(
               edge + 0.5,
             );
           }
-          // "Covered" and "Split" are beside the good's name, clear of the bar;
-          // a good that is delivered has none.
-          const marks = table.querySelectorAll(
-            'tbody .haul-mark:not(.haul-mark-delivered)',
-          );
-          expect(marks.length, `marks ${at}`).to.equal(2);
+          // The lines that fold the others begin at the left, on one line.
+          for (const fold of table.querySelectorAll('.haul-part button')) {
+            const box = fold.getBoundingClientRect();
+            expect(
+              box.left - scroll.getBoundingClientRect().left,
+              `a fold's left edge ${at}`,
+            ).to.be.lessThan(24);
+            expect(box.height, `a fold's height ${at}`).to.be.lessThan(48);
+          }
+          // "Split" is beside the good's name, clear of the bar; a good that is
+          // delivered has no bar.
+          const marks = table.querySelectorAll('tbody .haul-mark');
+          expect(marks.length, `marks ${at}`).to.equal(1);
           const delivered = table.querySelector('.haul-row-delivered')!;
-          expect(delivered.textContent).to.contain('Delivered');
           expect(delivered.querySelector('.haul-share')).to.equal(null);
+          // Where a bar is beside the name, they all begin at one place.
+          const begin = [...table.querySelectorAll('.haul-share')].map((bar) =>
+            Math.round(bar.getBoundingClientRect().left),
+          );
+          expect(new Set(begin).size, `where the bars begin ${at}`).to.equal(1);
           for (const mark of marks) {
             const one = mark.getBoundingClientRect();
             const bar = mark
