@@ -57,7 +57,7 @@ def test_sizes(both):  # noqa: F811
             same = []
             for name, statement, values in (("newest of each, now", builds.newest_readings_sql(True), [MINE]), ("newest of each, by site", NEWEST, [MINE]),
                                             ("newest of all, now", targets.DOCKED_OF_ONE_SQL, [MINE, MY_FID]), ("newest of all, by site", DOCKED, [MINE, MY_FID])):
-                same.append(_prepared(both, statement, values))
+                same.append(_prepared(both, statement, values, ""))
                 times = []
                 for _ in range(5):
                     found = _prepared(both, statement, values, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ")[0][0]
