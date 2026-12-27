@@ -1034,7 +1034,7 @@ def test_failing_again_and_again_waits_longer(site):
     waits = [pilot.target.one_round()]
     for _ in range(3):
         waits.append(pilot.later(waits[-1]))
-    assert waits == [60, 300, 900, 900]
+    assert waits == [60, 120, 300, 300]
 
 
 def test_where_the_next_answer_does_not_come_the_rest_of_the_list_is_shown(site):

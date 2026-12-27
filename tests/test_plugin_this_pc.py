@@ -92,7 +92,7 @@ def window(edmc, monkeypatch):  # noqa: F811
     pc = plugin.ThisPC(lambda: config, wiring._ticked)
     monkeypatch.setattr(wiring, "_this_pc", pc)
     monkeypatch.setattr(wiring, "_unsold", plugin.Unsold())
-    monkeypatch.setattr(wiring, "_life", types.SimpleNamespace(shown_fid=lambda: MY_FID, lines=lambda: [], done_in=lambda: None))
+    monkeypatch.setattr(wiring, "_life", types.SimpleNamespace(shown_fid=lambda: MY_FID, lines=lambda: [], told=False, done_in=lambda: None))
     edmc.start()
 
     def hears(*kinds):

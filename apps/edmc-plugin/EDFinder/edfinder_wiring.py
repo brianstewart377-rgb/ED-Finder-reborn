@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -59,6 +60,11 @@ _route: Any = None
 _newer: Optional[str] = None
 # The commander EDMC follows, by "fid" and "cmdr".
 _last_fid: dict = {}
+# ED-Finder's addresses that gave no answer since it last did, and when it was last told that it is back.
+_silent: "set[str]" = set()
+_back_at = float("-inf")
+# Not oftener than this: two addresses that fail while the others answer are not a site that was away.
+BACK_EVERY_SECONDS = 120.0
 
 
 def scaled(widget: Any, pixels: int) -> int:
@@ -249,12 +255,37 @@ def _hear_newest(answer: Any) -> None:
             _wake_window("<<EDFinderNewer>>")
 
 
+def _heard(url: str, answered: bool) -> None:
+    """ED-Finder answered, or it did not. Each part of the plugin waits longer after each failure,
+    by itself; when it answers one of them after several had none, the others need not wait on:
+    a new build takes two minutes, and stops sent from a page came up to eleven minutes later."""
+    global _silent, _back_at
+    if not answered:
+        _silent.add(url)
+        return
+    silent, _silent = _silent, set()
+    if len(silent) < 2 or time.monotonic() - _back_at < BACK_EVERY_SECONDS:
+        return
+    _back_at = time.monotonic()
+    for part in (_sender, _target, _tracker, _route):
+        if part is not None:
+            part.site_is_back()
+
+
 def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:
-    answer = session.post(url, json=body, headers={"Authorization": "Bearer %s" % key}, **more)
-    status = int(answer.status_code)
+    try:
+        answer = session.post(url, json=body, headers={"Authorization": "Bearer %s" % key}, **more)
+        status = int(answer.status_code)
+    except Exception:
+        _heard(url, False)
+        raise
     if status != 200:
         asked = asked_to_wait(getattr(answer, "headers", {}).get("Retry-After"))
+        if asked is None:
+            # With a time to wait it is there, and wants that time for this.
+            _heard(url, status < 500)
         return status if asked is None else (status, asked)
+    _heard(url, True)
     try:
         receipt = answer.json()
     except Exception:  # noqa: BLE001 - not JSON: the status alone is what we know

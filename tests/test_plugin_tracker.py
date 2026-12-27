@@ -660,7 +660,7 @@ def test_failing_again_and_again_waits_longer(hauler):
     waits = [hauler.later(20)]
     for _ in range(3):
         waits.append(hauler.later(waits[-1]))
-    assert waits == [30, 120, 600, 600]
+    assert waits == [30, 120, 120, 120]
 
 
 def test_without_a_key_that_works_nothing_is_asked_until_it_is_put_right(site, tmp_path):

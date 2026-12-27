@@ -280,6 +280,12 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
     assert "Next stop 1 of 3: Dawes Hub" in said and not words(flying.screen)
     # The best planet waits in a line; what to load would be another thing to do than the stop.
     assert said[-2:] == ["Life here too: A 2", "likely 104 M"] and "Buy here" not in said
+    # Not for one who has switched the planets off.
+    flying.choices[over.HERE_SETTINGS[0]] = over.NO
+    flying.look()
+    said = words(flying.screen, "edfinder-tracker-")
+    assert "Next stop 1 of 3: Dawes Hub" in said and not any("A 2" in word for word in said) and not words(flying.screen)
+    flying.choices[over.HERE_SETTINGS[0]] = over.YES
     # At the planet that the site is on it is the same; mapped, the planet is what they are there for.
     flying.say(near(2))
     flying.look()
@@ -303,6 +309,12 @@ def test_a_planet_nobody_has_counted_is_not_said_to_have_life(flying):
     flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=None))
     flying.look()
     assert words(flying.screen)[:3] == ["Life not counted yet", "A 1", "not counted"]
+    # Nor beside one that has some: it was passed, and never looked at.
+    passed = {**planet("A 1", 1, life=None)[0], "ScanType": "AutoScan"}
+    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(2), passed, *planet("A 2", 2, life=2), found(2))
+    flying.look()
+    said = words(flying.screen)
+    assert said[0] == "Planets here, best first" and "A 1" in said and "A 2" in said and "not counted" in said
 
 
 def test_the_clock_is_there_with_a_build_and_alone(flying):

@@ -71,7 +71,7 @@ AGAIN_EVERY_SECONDS = 60.0
 # After something the member chose, so that a tick is answered at once.
 ASK_BY_HAND_SECONDS = 2.0
 # After a failure, longer each time.
-ASK_AGAIN_SECONDS = (30, 120, 600)
+ASK_AGAIN_SECONDS = (30, 120)
 NO_SUCH_ADDRESS_SECONDS = 60 * 60
 # How long the plugin is given to send what the game has just written, so that
 # ED-Finder is asked after it knows. Its "kept" (``listening``) usually comes first.
@@ -553,6 +553,14 @@ class Tracker:
         if self.window is not None:
             self.window.recolour()
 
+    def site_is_back(self) -> None:
+        """What waits after a failure is asked now. From any thread, with no lock held."""
+        with self.lock:
+            if self.failures and not self.refused:
+                self.failures = 0
+                self.not_before = 0.0
+                self._want(0.0)
+
     def _want(self, seconds: float) -> None:
         """Ask ED-Finder in so many seconds, or sooner if that was wanted already."""
         at = self.clock() + seconds
@@ -658,6 +666,8 @@ class Tracker:
             left = tuple(one for one in ticked if one in {build.market for build in told.builds})
             if left != ticked and set(ticked) == set(question["builds"]):
                 self.choices.set_builds(left)
+        # Before the lock: EDMC's window waits for that, and this can look through all programs of the PC.
+        plays = self.running()
         with self.lock:
             self.answer = told
             self.answered_at = self.say_time()
@@ -665,7 +675,7 @@ class Tracker:
             self.failures = 0
             self.behind = self.due is not None and self.behind
             self.changes += 1
-            if self.running():
+            if plays:
                 self._want(AGAIN_EVERY_SECONDS)
 
     def _failed(self, problem: str, at_least: int = 0, stop: bool = False) -> None:

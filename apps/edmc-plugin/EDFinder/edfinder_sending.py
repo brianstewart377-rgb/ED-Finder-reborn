@@ -51,7 +51,8 @@ BATCH_MAX = 500
 BATCH_BYTES = 400_000
 SEND_EVERY_SECONDS = 5.0
 QUEUE_MAX = 20_000
-RETRY_SECONDS = (5, 15, 60, 300)
+# Never longer than two minutes: a new build of ED-Finder takes about as long.
+RETRY_SECONDS = (5, 15, 60, 120)
 # The statuses after which a batch is kept and sent again: the site or the
 # connection to it is not ready (a Cloudflare tunnel with the Pi down answers
 # 530, a busy server 429 or 503), never a refusal of the batch itself.
@@ -282,6 +283,8 @@ class Sender:
         self.lock = threading.Lock()
         self.wake = threading.Event()
         self.stopping = threading.Event()
+        # Ends the wait after a failure: ED-Finder answers again, or the settings were saved.
+        self.again = threading.Event()
         self.key_refused = False
         self.dropped = 0
         self.sent = 0
@@ -325,15 +328,19 @@ class Sender:
 
     def settings_changed(self) -> None:
         self.key_refused = False
-        self.place_not_before = 0.0
-        self.place_problem = None
         # A commander or key that was refused may be right now.
         self.places_told = {}
-        self.explore_not_before = 0.0
-        self.explore_problem = None
-        self.explore_no_address = False
         self.exploring()
         self.telling_carrier()
+        self.site_is_back()
+
+    def site_is_back(self) -> None:
+        """What waits after a failure goes now. From any thread, with no lock held."""
+        self.failures = self.place_failures = self.explore_failures = 0
+        self.place_not_before = self.explore_not_before = 0.0
+        self.place_problem = self.explore_problem = None
+        self.explore_no_address = False
+        self.again.set()
         self.wake.set()
 
     def telling_carrier(self) -> bool:
@@ -452,6 +459,7 @@ class Sender:
 
     def stop(self) -> None:
         self.stopping.set()
+        self.again.set()
         self.wake.set()
 
     def run(self) -> None:
@@ -466,6 +474,8 @@ class Sender:
         written to EDMC's log, and the next round tries again: the sending
         must never stop without a word."""
         self.pause = SEND_EVERY_SECONDS
+        # Before anything is sent, so that a word that comes while it is on its way is not lost.
+        self.again.clear()
         try:
             self.send_waiting()
             self.past_is_sent()
@@ -750,8 +760,9 @@ class Sender:
     def wait_before_retry(self, asked: Optional[int] = None) -> None:
         """Wait before the next try: longer after each failure in a row, and
         at least as long as the site asked for (``asked``, in seconds), up to
-        RETRY_AFTER_MAX_SECONDS."""
+        RETRY_AFTER_MAX_SECONDS. ``site_is_back`` ends it."""
         delay = RETRY_SECONDS[min(self.failures, len(RETRY_SECONDS)) - 1]
         if asked is not None:
             delay = max(delay, min(asked, RETRY_AFTER_MAX_SECONDS))
-        self.stopping.wait(delay)
+        if not self.stopping.is_set():
+            self.again.wait(delay)

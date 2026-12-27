@@ -62,7 +62,7 @@ BOUGHT_SETTING = "edfinder_route_bought"
 MORE_AGAIN_SECONDS = 3600
 GAME_EVERY_SECONDS = 60.0
 IDLE_EVERY_SECONDS = 300.0
-AGAIN_SECONDS = (60, 300, 900)
+AGAIN_SECONDS = (60, 120)
 WAIT_MOST_SECONDS = 60 * 60
 # How often the window looks for something new to draw.
 LOOK_EVERY_MS = 500
@@ -483,8 +483,13 @@ class Route:
     def settings_changed(self) -> None:
         with self.lock:
             self.refused = False
+        self.site_is_back()
+
+    def site_is_back(self) -> None:
+        """What waits after a failure is asked now. From any thread, with no lock held."""
+        with self.lock:
             self.failures = 0
-            self.not_before = 0.0
+            self.not_before = self.more_not_before = 0.0
         self.wake.set()
 
     # -- the list; with the lock held

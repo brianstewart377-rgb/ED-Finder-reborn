@@ -174,7 +174,10 @@ def _show_planets(_event: Any = None) -> None:
 
 
 def _look_at_the_carriers() -> None:
-    """A minute less, now and then; and what is on board, which changes as rarely."""
+    """A minute less, now and then; and what is on board, which changes as rarely. And the planets,
+    where the word that they changed did not get here: EDMC takes none before its main loop runs."""
+    if wiring._life is not None and wiring._life.told:
+        _show_planets()
     _show_unsold()
     _show_this_pc()
     _show_lines("carriers", "\n".join(wiring._carriers.lines()) if wiring._carriers is not None else "")

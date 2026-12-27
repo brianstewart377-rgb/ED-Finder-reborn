@@ -23,7 +23,8 @@ TARGETS_ADDRESS = "/api/v1/plugin/targets"
 SKIP_ADDRESS = "/api/v1/plugin/targets/skip"
 # The site is asked at most this often, and after a failure less.
 ASK_EVERY_SECONDS = 60
-ASK_AGAIN_SECONDS = (60, 300, 900)
+# A search is more work for the site than the rest, so after some failures it is left alone for longer.
+ASK_AGAIN_SECONDS = (60, 120, 300)
 # How long to let the journals be read first: at the start of EDMC, or after a
 # quick run of jumps, only the newest system matters.
 SETTLE_SECONDS = 3.0
@@ -385,6 +386,16 @@ class NextTarget:
             self.skip_failures, self.skip_not_before = 0, 0.0
         self.wake.set()
         self.changed()
+
+    def site_is_back(self) -> None:
+        """What waits after a failure is asked now. From any thread, with no lock held."""
+        with self.lock:
+            waits = bool(self.failures) and not self.refused
+            if waits:
+                self.failures, self.not_before = 0, 0.0
+            self.skip_failures, self.skip_not_before = 0, 0.0
+        if waits or self.skips:
+            self.wake.set()
 
     # -- what is shown
 

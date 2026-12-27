@@ -566,7 +566,7 @@ def test_the_site_is_left_alone_for_as_long_as_it_asks_up_to_a_limit(monkeypatch
     for asked, expected in ((120, 120), (2, 5), (None, 5), (10 ** 6, plugin.RETRY_AFTER_MAX_SECONDS)):
         site = Site(503 if asked is None else (503, asked), 200)
         out, told = sender(site)
-        monkeypatch.setattr(out.stopping, "wait", waited.append)
+        monkeypatch.setattr(out.again, "wait", waited.append)
         out.add(MY_FID, samples()[0], None)
         out.send_waiting()
         assert len(out.items) == 1 and "busy or not ready" in told[-1]
@@ -907,7 +907,7 @@ def test_the_window_says_when_all_of_the_past_is_sent_and_how_much_was_new(tmp_p
     receipt = {"received": 2, "kept": 602, "repeated": 0, "refused": 0, "reasons": []}
     site = Site((200, receipt), 503)
     out, told = sender(site)
-    monkeypatch.setattr(out.stopping, "wait", lambda seconds: False)
+    monkeypatch.setattr(out.again, "wait", lambda seconds: False)
     plugin.queue_past_journals(tmp_path, out, told.append)
     out.one_round()
     # The second batch was not taken yet.

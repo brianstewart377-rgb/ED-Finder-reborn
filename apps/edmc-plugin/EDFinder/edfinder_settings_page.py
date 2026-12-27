@@ -5,6 +5,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import gc
 import logging
 import os
 import threading
@@ -30,6 +31,15 @@ logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 WIDE = 700
 
 
+def _tidy_up(_event: Any = None) -> None:
+    """EDMC's settings are closing. They leave variables of Tk behind, which Python throws away at
+    some later moment and on whichever thread it then is. That asks EDMC's main thread, and where
+    that thread waits for a lock of ours EDMC would hang for good. So it is done here and now."""
+    frame = _ui.get("frame")
+    if frame is not None and not _config().shutting_down:
+        frame.after(1000, gc.collect)
+
+
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     import tkinter as tk
     import myNotebook as nb  # EDMC's
@@ -39,6 +49,7 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     # this one has been looked at once it comes on the screen.
     _ui["tab_seen"] = False
     frame.bind("<Map>", lambda _event: _ui.update(tab_seen=True))
+    frame.bind("<Destroy>", _tidy_up)
     key, site = _settings()
     _ui["key_var"] = tk.StringVar(value=key)
     _ui["site_var"] = tk.StringVar(value=site)
