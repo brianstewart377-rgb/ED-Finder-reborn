@@ -820,10 +820,15 @@
       <!-- What it is built as in the game. It changes nothing Plan checks,
            so it stays open to change on a Primary Port whose facility is
            locked: a record of the layout that was built. -->
-      <label class="site-card-field">
-        <span class="site-card-label"><Term of="layout" /></span>
+      <!-- No label element: the word in it can be pressed, and would take the
+           label from the list. -->
+      <div class="site-card-field">
+        <span class="site-card-label" id={`${id}-layout`}
+          ><Term of="layout" /></span
+        >
         <select
           value={site.layout ?? ''}
+          aria-labelledby={`${id}-layout`}
           data-plan-site-layout
           onchange={(event) =>
             onupdate(site.site_id, {
@@ -835,7 +840,7 @@
               >{layoutChoiceWords(layouts, at)}</option
             >{/each}
         </select>
-      </label>
+      </div>
     {/if}
     <label class="site-card-field half">
       <span class="site-card-label">Body</span>

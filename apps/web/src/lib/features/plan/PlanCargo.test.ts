@@ -15,6 +15,7 @@ import type {
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { tonnes } from '$lib/features/haul/haul';
+import { GLOSSARY } from '$lib/words/glossary';
 import real from './__fixtures__/plan-cargo-real.json';
 import PlanCargo from './PlanCargoTestHost.svelte';
 import type { PlannerModel, PlannerSite } from './model';
@@ -148,7 +149,7 @@ describe("what a plan's planned builds take to build", () => {
       within(source).getByRole('button', { name: 'Estimate' }),
     );
     expect(within(source).getByRole('tooltip')).toHaveTextContent(
-      'From Colonization Construction v3 (By DaftMav), version 3.4. A real site asks a little more or less.',
+      `${GLOSSARY.estimate.says} From Colonization Construction v3 (By DaftMav), version 3.4.`,
     );
     expect(within(source).getByRole('link', { name: 'Haul' })).toHaveAttribute(
       'href',
