@@ -18,6 +18,7 @@ import {
   unplaceMissingLocations,
   type PlannerModel,
 } from './model';
+import { counted } from '$lib/words/figures';
 import { lateParts } from './late-parts';
 
 /** The way back from a question about the whole plan. */
@@ -166,7 +167,7 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
       rejectInvalidLocations(candidate, page.bodies);
       replacePlan(page.model, candidate);
       const agreed = await ask({
-        title: `Replace this plan with ${candidate.sites.length} imported sites?`,
+        title: `Replace this plan with ${counted(candidate.sites.length, 'imported site')}?`,
         words: 'Its slot counts are replaced too. Older plan items are kept.',
         yes: 'Replace it',
         no: KEEP,
@@ -295,7 +296,7 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
       (site) => site.body_ref === null,
     ).length;
     const agreed = await ask({
-      title: `Replace this plan with ${count} sites from Raven Colonial?`,
+      title: `Replace this plan with ${counted(count, 'site')} from Raven Colonial?`,
       words: `Its slot counts are replaced too. ${unplaced} will be Unplaced and ${warnings.length} ${warnings.length === 1 ? 'item needs' : 'items need'} checking. The first site becomes the Primary Port.`,
       yes: 'Replace it',
       no: KEEP,
@@ -307,7 +308,8 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
       return;
     notes = warnings;
     await tick();
-    if (page.open) page.say(`${count} sites imported from Raven Colonial.`);
+    if (page.open)
+      page.say(`${counted(count, 'site')} imported from Raven Colonial.`);
   }
 
   return {

@@ -440,6 +440,17 @@ describe('what the member would lose', () => {
     await openAndRead();
     expect(said('exo-lose')).toContain('at least 3.0 M');
     expect(said('exo-lose')).toContain('you lose at least');
+    // The figure of a day gone by is the least it was, too. Home says so.
+    cleanup();
+    asked.mockResolvedValue({
+      holdings: [{ ...SECOND, scans: { ...SECOND.scans!, complete: false } }],
+    });
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', {
+        name: 'On 30 November, 12:30 at least 12.0 M',
+      }),
+    ).toBeVisible();
   });
 
   it('says there is nothing to lose', async () => {
@@ -1178,7 +1189,7 @@ describe('samples that were sold and never seen here', () => {
     asked.mockResolvedValue(only({ unseen: [UNSEEN], by_plugin: true }));
     await openAndRead();
     const line =
-      'At least 4 samples you sold on 20 December 2026 are not in your journals here. Likely missing: 20 December, 07:59 to 20 December, 19:50.';
+      'At least 4 samples you sold on 20 December, 20:51 are not in your journals here. Likely missing: 20 December, 07:59 to 20 December, 19:50.';
     expect(said('exo-unseen')).toBe(`${line} Fill it in`);
     await fireEvent.click(screen.getByRole('button', { name: 'Fill it in' }));
     const panel = document.querySelector('#bring-up-to-date')!;
@@ -1195,7 +1206,7 @@ describe('samples that were sold and never seen here', () => {
     );
     await waitFor(() =>
       expect(panel).toHaveTextContent(
-        'At least 1 sample you sold on 20 December 2026 is not in your journals here.',
+        'At least 1 sample you sold on 20 December, 20:51 is not in your journals here.',
       ),
     );
     asked.mockResolvedValue(only({}));
@@ -1218,7 +1229,7 @@ describe('samples that were sold and never seen here', () => {
     });
     await openAndRead();
     expect(said('exo-unseen')).toBe(
-      'At least 4 samples Test Pilot sold on 20 December 2026 are not in their journals here. Fill it in',
+      'At least 4 samples Test Pilot sold on 20 December, 20:51 are not in their journals here. Fill it in',
     );
   });
 

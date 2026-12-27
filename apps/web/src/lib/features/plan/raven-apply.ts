@@ -280,7 +280,7 @@ export function ravenToPlannerModel(
   if (sites.length > MAX_SITES)
     warn(
       'too_many_sites',
-      `Only the first ${MAX_SITES} sites were imported; ${sites.length - MAX_SITES} additional sites were skipped.`,
+      `Only the first ${MAX_SITES} sites were imported; ${sites.length - MAX_SITES === 1 ? '1 more site was' : `${sites.length - MAX_SITES} more sites were`} skipped.`,
     );
 
   const slotRows = new Map<

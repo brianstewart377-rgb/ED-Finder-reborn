@@ -181,7 +181,8 @@
                 ? `If you die now you lose ${more ? 'at least' : 'about'}`
                 : asItWas(old)}
               value={holding.total_cr}
-              format={credits}
+              format={(sum) =>
+                `${more && old !== null ? 'at least ' : ''}${credits(sum)}`}
               quiet={old !== null}
             />
           </div>

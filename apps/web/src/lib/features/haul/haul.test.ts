@@ -6,9 +6,9 @@ import type {
   HaulGood,
 } from '$lib/api/client';
 import {
-  ageText,
   marketText,
   asOf,
+  clockAndDay,
   buildNames,
   carrierColumns,
   carrierLabel,
@@ -128,6 +128,26 @@ describe('the Haul page’s words and numbers', () => {
     expect(asOf('not a time', now, utc)).toBe('');
   });
 
+  it('knows yesterday in the nights after the clocks have changed', () => {
+    const london = { timeZone: 'Europe/London' };
+    // Half past midnight on 29 March 2027: the 28th had 23 hours.
+    const spring = new Date('2027-03-28T23:30:00Z');
+    expect(clockAndDay('2027-03-28T13:00:00Z', spring, london)).toBe(
+      '14:00 yesterday',
+    );
+    expect(clockAndDay('2027-03-27T23:45:00Z', spring, london)).toBe(
+      '27 Mar 2027, 23:45',
+    );
+    // Half past eleven at night on 31 October 2027, a day of 25 hours.
+    const autumn = new Date('2027-10-31T23:30:00Z');
+    expect(clockAndDay('2027-10-30T09:09:00Z', autumn, london)).toBe(
+      '10:09 yesterday',
+    );
+    expect(clockAndDay('2027-11-01T00:30:00Z', autumn, london)).toBe(
+      '1 Nov 2027, 00:30',
+    );
+  });
+
   it('counts tonnes and trips', () => {
     expect(tonnes(10593)).toBe('10,593 t');
     expect(tripsText(1)).toBe('1 trip');
@@ -184,10 +204,6 @@ describe('the Haul page’s words and numbers', () => {
     expect(padOrLarger('L')).toBe('a large pad');
     expect(padText(null)).toBe('pad not known');
     expect(credits(5103)).toBe('5,103 cr');
-    expect(ageText('2025-04-11T09:00:00Z', now)).toBe('today');
-    expect(ageText('2025-04-10T09:00:00Z', now)).toBe('1 day old');
-    expect(ageText('2025-02-01T09:00:00Z', now)).toBe('69 days old');
-    expect(ageText('not a time', now)).toBe('');
   });
 
   it('says to the minute when a player looked since the night’s markets, and else the day', () => {
@@ -201,6 +217,12 @@ describe('the Haul page’s words and numbers', () => {
     expect(seen(12)).toBe('today');
     expect(seen(12, false)).toBe('today');
     expect(seen(3 * 1440)).toBe('3 days old');
+    // Yesterday evening is not today, the next morning.
+    const morning = new Date(2026, 11, 27, 9);
+    const evening = new Date(2026, 11, 26, 21, 30).toISOString();
+    expect(marketText({ market_updated_at: evening }, morning)).toBe(
+      'yesterday',
+    );
   });
 
   it('remembers the search options on this browser, the defaults until picked', () => {
