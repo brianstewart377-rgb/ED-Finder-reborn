@@ -10,26 +10,33 @@
  * steps by their number, so it takes the two for one and does nothing between
  * them: no loading, no scrolling. Its own `pushState` would keep the mark in
  * `page.state`, which Find hands on to the next page.
+ *
+ * A page that changes its address in place while a panel is open (Plan does,
+ * for Build order) writes over our step and its mark. So what we put there is
+ * remembered, and the new address goes back with us to the page's own step.
  */
 import { navigating } from '$app/state';
 
 const MARK = 'ed-finder:over';
+/** SvelteKit's number of a step. */
+const NUMBER = 'sveltekit:history';
 /** The part of the window's width from which a panel is over the whole page. */
 const WHOLE = 0.8;
 
 interface Cover {
   readonly shut: () => void;
-  /** The page's address as it opened. */
-  readonly at: string;
-  /** Whether the step for it is ours. Else the page has taken one itself, as
-   * Find does for the system that is chosen. */
-  ours: boolean;
+  /** The page's step as it opened. Its own goes on that one, unless the page
+   * has taken one for it, as Find does for the system that is chosen. */
+  readonly on: unknown;
 }
 /** What covers the page now, the lowest first. */
 let covers: Cover[] = [];
 let waiting = false;
-/** The next move through the history is ours, and shuts nothing. */
-let stepping = false;
+/** How many steps of ours lie on the page's own, and on which. */
+let put: { on: unknown; steps: number } = { on: undefined, steps: 0 };
+/** The next move through the history is ours, and shuts nothing: what the step
+ * we leave says, and how many of ours are left after it. */
+let stepping: { state: object; at: string; left: number } | null = null;
 /** The page that was last pressed on. */
 let pressedOn: string | null = null;
 
@@ -38,55 +45,73 @@ if (typeof window !== 'undefined') {
   window.addEventListener('click', () => (pressedOn = location.pathname), true);
 }
 
+const soon = () => new Promise((done) => setTimeout(done));
+const here = (): unknown => history.state?.[NUMBER];
 /** How many of the history's steps up to here are for something that covers
  * the page. */
-const steps = (): number => Number(history.state?.[MARK] ?? 0);
-const soon = () => new Promise((done) => setTimeout(done));
+const steps = (): number =>
+  put.on === here() ? put.steps : Number(history.state?.[MARK] ?? 0);
+/** What was opened on the page's step that we are on. */
+const ofHere = () => covers.filter(({ on }) => on === here());
+function marked(state: object, count: number): object {
+  const own: Record<string, unknown> = { ...state };
+  if (count > 0) own[MARK] = count;
+  else delete own[MARK];
+  return own;
+}
 function stepBack(by: number): void {
-  stepping = true;
+  stepping = { state: history.state, at: location.href, left: steps() - by };
   history.go(-by);
+}
+/** The site's router is through with what it was doing. */
+async function arrived(): Promise<void> {
+  while (navigating.to) {
+    await navigating.complete?.catch(() => {});
+    await soon();
+  }
 }
 
 /** Makes the steps as many as there are covers. One that takes the place of
- * another leaves them as they were, so it waits until both are through. */
+ * another leaves them as they were, so it waits until both are through. After
+ * a link in a panel the step stays behind the new page, and is passed over on
+ * the way back. */
 async function settle(): Promise<void> {
   if (waiting) return;
   waiting = true;
   await soon();
+  await arrived();
   waiting = false;
   const before = steps();
-  for (const [index, cover] of covers.filter(({ ours }) => ours).entries())
-    if (index >= before && (navigating.to || cover.at !== location.href))
-      cover.ours = false;
-  // A link in the panel was pressed: the step stays behind the new page, and
-  // is passed over on the way back.
-  if (navigating.to) return;
-  const wanted = covers.filter(({ ours }) => ours).length;
-  if (wanted < before) stepBack(before - wanted);
+  const wanted = ofHere().length;
+  if (wanted < before) return stepBack(before - wanted);
+  // The page may have written over the mark.
+  if (before > 0) history.replaceState(marked(history.state, before), '');
   for (let step = before + 1; step <= wanted; step += 1)
-    history.pushState({ ...history.state, [MARK]: step }, '');
+    history.pushState(marked(history.state, step), '');
+  put = { on: here(), steps: wanted };
 }
 
 async function moved(): Promise<void> {
   if (stepping) {
-    stepping = false;
+    const { state, at, left } = stepping;
+    stepping = null;
+    history.replaceState(marked(state, left), '', at);
+    put = { on: here(), steps: left };
     return;
   }
-  const left = steps();
-  const first = covers.filter(({ ours }) => ours).at(left);
-  // Back from our step, and what lies over it goes too; or from the page's own.
-  const gone = first
-    ? covers.slice(covers.indexOf(first))
-    : covers.filter(({ ours }) => !ours);
+  const left = Number(history.state?.[MARK] ?? 0);
+  put = { on: here(), steps: left };
+  // Back from its step: what lies over it goes too.
+  const first = ofHere().at(left);
+  const gone = first ? covers.slice(covers.indexOf(first)) : [];
   for (const { shut } of gone.reverse()) shut();
-  if (left <= covers.length) return;
+  if (left <= ofHere().length) return;
   // On a step whose panel is gone. Back from another page: go on to the page
   // itself, so that no press of Back does nothing. (Forward onto it: stay.)
   await soon();
   if (!navigating.to || (navigating.delta ?? 0) >= 0) return;
-  await navigating.complete;
-  await soon();
-  const over = steps() - covers.length;
+  await arrived();
+  const over = steps() - ofHere().length;
   if (over > 0) stepBack(over);
 }
 
@@ -100,7 +125,7 @@ export function backCloses(element: HTMLElement, shut: () => void): () => void {
     pressedOn !== location.pathname
   )
     return () => {};
-  const mine: Cover = { shut, at: location.href, ours: true };
+  const mine: Cover = { shut, on: here() };
   covers.push(mine);
   void settle();
   return () => {
