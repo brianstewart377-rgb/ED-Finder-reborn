@@ -965,8 +965,8 @@ h2 {
   .workspace-header nav a {
     padding: 0 0.7rem;
   }
-  /* The person's picture and Sign out's stay; the words are still said. */
-  .workspace-header :is(.commander-names, .sign-out-word) {
+  /* The person's picture stays; the names are still said. */
+  .workspace-header .commander-names {
     position: absolute;
     width: 1px;
     height: 1px;

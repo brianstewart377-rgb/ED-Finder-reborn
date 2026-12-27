@@ -8,6 +8,7 @@
   import MyData from '$lib/components/MyData.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import SignOutKey from '$lib/components/SignOutKey.svelte';
 </script>
 
 <svelte:head><title>Commander account · ED-Finder</title></svelte:head>
@@ -24,6 +25,7 @@
         <!-- Only until this ED-Finder has an owner. -->
         <Key href={resolve('/account/members')}>Set the owner</Key>
       {/if}
+      {#if $auth.authenticated}<SignOutKey />{/if}
     {/snippet}
   </PageHeader>
   {#if $auth.loading}

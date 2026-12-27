@@ -28,6 +28,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { backCloses } from './back-closes';
   import { isTopmostPopout, registerPopout } from './popout-stack';
+  import { takeSecondPress } from './second-press';
 
   let {
     id,
@@ -166,7 +167,10 @@
         type="button"
         class="secondary-button"
         bind:this={closeButton}
-        onclick={onclose}
+        onclick={(event) => {
+          takeSecondPress(event);
+          onclose();
+        }}
         data-testid={`${id}-close`}>Close</button
       >
     </div>
