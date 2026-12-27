@@ -48,6 +48,8 @@ SOL, ACHENAR = 10477373803, 164098653
 MINUTE, HOUR, DAY = timedelta(minutes=1), timedelta(hours=1), timedelta(days=1)
 # The rows are read with the moment they are given, and the database's own clock is never far from it.
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
+# When both signed in, at the same moment: they are told apart by whose sign-in it is.
+SIGNED_IN = NOW - 3 * DAY
 
 
 # -- without a database ---------------------------------------------------------------
@@ -118,13 +120,26 @@ def site_key(tmp_path, monkeypatch):
     return key
 
 
+def a_session(connection, account: uuid.UUID, began: datetime) -> uuid.UUID:
+    """One key of a sign-in that began then: the key is changed each hour, and that moment stays."""
+    session = uuid.uuid4()
+    connection.execute(
+        "INSERT INTO v3_identity.session (session_id, account_id, session_token_sha256, created_at, token_issued_at, last_seen_at, "
+        "last_authenticated_at, recent_auth_expires_at, idle_expires_at, absolute_expires_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (session, account, hashlib.sha256(session.bytes).digest(), began, NOW, NOW, began, NOW + HOUR, NOW + DAY, NOW + 90 * DAY))
+    return session
+
+
 @pytest.fixture
 def database(route_database, monkeypatch, site_key):  # noqa: F811
+    sessions: dict[uuid.UUID, uuid.UUID] = {}
+
     async def who(request):
         account = {"mine": MINE, "theirs": THEIRS}.get(request.headers.get("X-Test-Account", ""))
         return account and AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
                                              recent_auth_at=datetime.now(timezone.utc),
-                                             session_id=uuid.UUID(request.headers.get("X-Test-Session", str(uuid.uuid4()))))
+                                             session_id=uuid.UUID(request.headers.get("X-Test-Session", str(sessions[account]))))
     monkeypatch.setattr(route, "get_request_user", who)
     limiter.reset()
     route_database.execute(MIGRATION.read_text(encoding="utf-8"))
@@ -138,15 +153,16 @@ def database(route_database, monkeypatch, site_key):  # noqa: F811
     linked(route_database, MINE, ONE, "Test Commander One")
     linked(route_database, MINE, TWO, "Test Commander Two")
     linked(route_database, THEIRS, OTHER, "Test Commander Three")
+    sessions.update({account: a_session(route_database, account, SIGNED_IN) for account in (MINE, THEIRS)})
     return route_database
 
 
 def a_phone(connection, account: uuid.UUID, address: str, *, carrier=True, claim=True, little=False,
-            told: datetime = NOW - 2 * DAY) -> uuid.UUID:
+            told: datetime = NOW - 2 * DAY, signed_in: datetime = SIGNED_IN) -> uuid.UUID:
     return connection.execute(
-        f"INSERT INTO {TABLE} (owner_account_id, name, carrier, claim, says_little, push_address, phone_key, phone_secret, told_until) "
-        "VALUES (%s, 'My phone', %s, %s, %s, %s, %s, %s, %s) RETURNING phone_id",
-        (account, carrier, claim, little, address, PHONE_KEY, PHONE_SECRET, told)).fetchone()[0]
+        f"INSERT INTO {TABLE} (owner_account_id, name, carrier, claim, says_little, push_address, phone_key, phone_secret, told_until, "
+        "signed_in_at) VALUES (%s, 'My phone', %s, %s, %s, %s, %s, %s, %s, %s) RETURNING phone_id",
+        (account, carrier, claim, little, address, PHONE_KEY, PHONE_SECRET, told, signed_in)).fetchone()[0]
 
 
 def a_jump(connection, account: uuid.UUID, fid: str | None, leaves_at: datetime | None, number: int = 3700000001) -> None:
@@ -190,8 +206,8 @@ def test_applied_again_it_changes_nothing_and_a_row_goes_with_its_account(databa
     before = database.execute(f"SELECT * FROM {TABLE} ORDER BY phone_id").fetchall()
     database.execute(MIGRATION.read_text(encoding="utf-8"))
     assert len(before) == 2 and database.execute(f"SELECT * FROM {TABLE} ORDER BY phone_id").fetchall() == before
-    database.execute("DELETE FROM v3_identity.account_commander_access WHERE account_id = %s", (MINE,))
-    database.execute("DELETE FROM v3_identity.account WHERE account_id = %s", (MINE,))
+    for table in ("account_commander_access", "session", "account"):
+        database.execute(f"DELETE FROM v3_identity.{table} WHERE account_id = %s", (MINE,))
     assert database.execute(f"SELECT owner_account_id FROM {TABLE}").fetchall() == [(THEIRS,)]
 
 
@@ -199,6 +215,7 @@ def test_applied_again_it_changes_nothing_and_a_row_goes_with_its_account(databa
     ("push_address", "http://fcm.googleapis.com/fcm/send/x"), ("push_address", "https://fcm.googleapis.com:8443/fcm/send/x"),
     ("push_address", "https://somebody@fcm.googleapis.com/fcm/send/x"), ("push_address", "https://fcm.googleapis.com"),
     ("push_address", "https://fcm.googleapis.com/" + "x" * 1000), ("push_address", None), ("push_address", FIREFOX),
+    ("signed_in_at", None),
     ("name", ""), ("name", "x" * 61), ("phone_key", b"\x04" + bytes(63)), ("phone_secret", bytes(17)),
 ])
 def test_a_row_that_no_phone_could_have_is_refused(database, column, wrong):
@@ -574,17 +591,6 @@ def test_only_from_the_sites_own_pages(database):
 # -- who is told nothing any more ------------------------------------------------------------
 
 
-def a_session(connection, account: uuid.UUID, began: datetime) -> uuid.UUID:
-    """One key of a sign-in that began then: the key is changed each hour, and that moment stays."""
-    session = uuid.uuid4()
-    connection.execute(
-        "INSERT INTO v3_identity.session (session_id, account_id, session_token_sha256, created_at, token_issued_at, last_seen_at, "
-        "last_authenticated_at, recent_auth_expires_at, idle_expires_at, absolute_expires_at) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-        (session, account, hashlib.sha256(session.bytes).digest(), began, NOW, NOW, began, NOW + HOUR, NOW + DAY, NOW + 90 * DAY))
-    return session
-
-
 def test_a_phone_goes_with_the_sign_in_it_has(database):
     first, later = NOW - 9 * DAY, NOW - DAY
     was, changed, again = (a_session(database, MINE, began) for began in (first, first, later))
@@ -627,27 +633,25 @@ def test_a_phone_goes_with_the_sign_in_it_has(database):
 
 
 @pytest.mark.parametrize("sign_in, told", [
-    ("as it was", True), ("its key has been changed", True), ("not known", True), ("signed out", False),
+    ("as it was", True), ("its key has been changed", True), ("signed out", False),
     ("not used for too long", False), ("too old", False), ("only another one is left", False)])
 def test_a_phone_whose_sign_in_is_over_is_told_nothing_until_there_is_one_again(database, companies, sign_in, told):
     began = NOW - 40 * DAY
-    phone = a_phone(database, MINE, CHROME)
-    if sign_in != "not known":
-        database.execute(f"UPDATE {TABLE} SET signed_in_at = %s WHERE phone_id = %s", (began, phone))
-    session = a_session(database, MINE, NOW - DAY if sign_in == "only another one is left" else began)
+    a_phone(database, MINE, CHROME, signed_in=began)
+    # Beside it they are signed in on another device, by the sign-in that every member has here.
+    session = None if sign_in == "only another one is left" else a_session(database, MINE, began)
     change = {
         "its key has been changed": "session_state = 'ROTATED', rotated_at = now(), revocation_reason = 'rotated', "
-                                    "rotated_to_session_id = (SELECT session_id FROM v3_identity.session WHERE session_id <> %s)",
+                                    "rotated_to_session_id = %s",
         "signed out": "session_state = 'REVOKED', revoked_at = now(), revocation_reason = 'logout'",
         "not used for too long": "token_issued_at = created_at, last_seen_at = created_at, idle_expires_at = now() - interval '1 hour', "
                                  "recent_auth_expires_at = created_at + interval '1 hour'",
         "too old": "token_issued_at = created_at, last_seen_at = created_at, idle_expires_at = now() - interval '1 hour', "
                    "absolute_expires_at = now() - interval '1 hour', recent_auth_expires_at = created_at + interval '1 hour'",
     }.get(sign_in)
-    if sign_in == "its key has been changed":
-        a_session(database, MINE, began)
     if change:
-        database.execute(f"UPDATE v3_identity.session SET {change} WHERE session_id = %s", (*[session] * change.count("%s"), session))
+        newer = [a_session(database, MINE, began)] if "%s" in change else []
+        database.execute(f"UPDATE v3_identity.session SET {change} WHERE session_id = %s", (*newer, session))
     a_jump(database, MINE, ONE, NOW - 5 * MINUTE)
     assert passes(database, NOW, each=companies.said) == [[(CHROME, CAN_JUMP)] if told else []]
     if not told:
@@ -664,15 +668,13 @@ def test_a_phone_whose_sign_in_is_over_is_told_nothing_until_there_is_one_again(
 
 def test_a_phone_that_nobody_has_been_signed_in_on_for_long_is_cleared_away(database, companies):
     long_ago, not_so_long = NOW - 181 * DAY, NOW - 179 * DAY
-    for address, moment in ((CHROME, long_ago), (FIREFOX, not_so_long), (IPHONE, None)):
-        phone = a_phone(database, MINE, address)
-        database.execute(f"UPDATE {TABLE} SET signed_in_at = %s WHERE phone_id = %s", (moment, phone))
+    a_phone(database, MINE, CHROME, signed_in=long_ago)
+    a_phone(database, MINE, FIREFOX, signed_in=not_so_long)
     # An old one that is still good, should the most days ever be more.
     a_session(database, THEIRS, long_ago)
-    phone = a_phone(database, THEIRS, CHROME + "-theirs")
-    database.execute(f"UPDATE {TABLE} SET signed_in_at = %s WHERE phone_id = %s", (long_ago, phone))
+    a_phone(database, THEIRS, IPHONE, signed_in=long_ago)
     passes(database, NOW)
-    assert {one for (one,) in database.execute(f"SELECT push_address FROM {TABLE}")} == {FIREFOX, IPHONE, CHROME + "-theirs"}
+    assert {one for (one,) in database.execute(f"SELECT push_address FROM {TABLE}")} == {FIREFOX, IPHONE}
 
 
 def test_somebody_else_on_the_phone_ends_the_messages_of_who_was_there_before(database, companies):
