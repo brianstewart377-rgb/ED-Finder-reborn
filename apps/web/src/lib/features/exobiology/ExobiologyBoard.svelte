@@ -662,7 +662,7 @@
 
   /** The same place again, with only what would be new in their codex, or all. */
   function showOnlyNew(only: boolean): void {
-    if (onlyNew === only && answer) return;
+    if (onlyNew === only && answer?.only_new === only) return;
     onlyNew = only;
     void findTargets(begun?.fid ?? here?.fid ?? null);
   }
