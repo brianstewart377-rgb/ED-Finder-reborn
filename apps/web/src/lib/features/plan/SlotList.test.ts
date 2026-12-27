@@ -16,10 +16,11 @@ import SlotList from './SlotList.svelte';
 const bodies = real.bodies as unknown as PlanBodiesV1;
 const system = bodies.system_id64;
 const [star, first] = bodies.bodies;
-/** Nothing is built at the middle of a pair, so it has no line. */
-const places = bodies.bodies.filter(
-  ({ body_type }) => body_type !== 'barycentre',
-).length;
+/** Its bodies and its belts. Nothing is built at the middle of a pair, so that
+ * has no line. */
+const places =
+  bodies.bodies.filter(({ body_type }) => body_type !== 'barycentre').length +
+  bodies.belts.length;
 
 afterEach(cleanup);
 

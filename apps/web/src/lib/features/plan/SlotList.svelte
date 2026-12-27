@@ -30,8 +30,7 @@
   const id = $props.id();
   /** The most the site takes for a body. */
   const MOST = 64;
-  const KINDS = ['orbital', 'surface'] as const;
-  type Kind = (typeof KINDS)[number];
+  type Kind = 'orbital' | 'surface';
 
   const rows = $derived(
     flattenBodyTree(buildBodyTree(bodies)).map((place) => {
