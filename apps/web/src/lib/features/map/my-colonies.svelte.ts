@@ -1,4 +1,4 @@
-// "My colonies" and "Planned too" on the Map page: the systems the signed-in
+// "My colonies" and "My plans" on the Map page: the systems the signed-in
 // account has claimed, with how their builds stand, and the systems it only
 // has a plan for. The plans are the ones the planner shows in this browser;
 // here the site is told their systems' numbers only to say where those are.

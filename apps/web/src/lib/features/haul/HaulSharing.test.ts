@@ -534,9 +534,7 @@ describe('a build shared with you', () => {
     expect(screen.queryByTestId('haul-empty')).toBeNull();
     await fireEvent.click(screen.getByTestId('haul-fit-open'));
     const panel = screen.getByTestId('haul-fit-panel');
-    expect(panel).toHaveTextContent(
-      `${theirs.system_name}: the builds you are counting`,
-    );
+    expect(panel).toHaveTextContent(`${theirs.system_name}: the ticked builds`);
     expect(panel).toHaveTextContent('Judson Depot');
   });
 });

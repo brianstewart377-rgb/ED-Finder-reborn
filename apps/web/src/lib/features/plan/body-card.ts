@@ -360,7 +360,7 @@ export function bodyFacts(
   return [
     { label: 'Type', value: bodyTypeWords(body) },
     {
-      label: 'Distance from arrival',
+      label: 'From the star',
       value: measured(body.distance_from_arrival_ls, 'ls'),
     },
     ...(star

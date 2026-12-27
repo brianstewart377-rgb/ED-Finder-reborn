@@ -101,7 +101,7 @@
     <!-- Narrow, the list is this line until it is asked for: the goods are
          what the page is about, and they stand under it. -->
     <div class="haul-list-line kit-panel" bind:this={listLine}>
-      <p>{countedText} counted</p>
+      <p>{countedText} ticked</p>
       <Key
         aria-expanded={listOpen}
         aria-controls="haul-list"
@@ -139,7 +139,7 @@
               <option value={group.key} selected={group.key === active?.key}
                 >{group.name}{group.builds.length === 0
                   ? `, ${noneIn(group.key).toLowerCase()}`
-                  : ''}{on > 0 ? ` (${on} counted)` : ''}</option
+                  : ''}{on > 0 ? ` (${on} ticked)` : ''}</option
               >
             {/each}
           </select>
@@ -154,7 +154,7 @@
             onclick={() => choose('all')}
             data-testid="haul-all"
           >
-            <strong>Builds you are counting</strong>
+            <strong>Ticked builds</strong>
             <span
               >{countedText} · {tonnes(together?.left_t ?? 0)} still to deliver</span
             >
@@ -162,8 +162,8 @@
           {#if countedElsewhere > 0}
             <p class="haul-elsewhere" data-testid="haul-counted-elsewhere">
               {countedElsewhere === 1
-                ? '1 build you are counting is not in this list.'
-                : `${countedElsewhere} builds you are counting are not in this list.`}
+                ? '1 ticked build is not in this list.'
+                : `${countedElsewhere} ticked builds are not in this list.`}
               <button
                 type="button"
                 class="haul-text-button"
@@ -209,7 +209,7 @@
                     >{#if whose}<span data-testid="haul-whose">{whose}</span> ·{/if}
                     {on} of {group.builds.length === 1
                       ? '1 build'
-                      : `${group.builds.length} builds`} counted</small
+                      : `${group.builds.length} builds`} ticked</small
                   >
                 </span>
                 <input

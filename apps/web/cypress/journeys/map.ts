@@ -448,7 +448,7 @@ describe('What a member does on the Map page', () => {
       cy.get('#system-search').type('Bleia');
       cy.get('#system-suggestions [role=option]').first().click();
       cy.get('[data-planned-stop]').should('have.length', 8);
-      // What they wrote about it on Saved systems comes along.
+      // What they wrote about it in Bookmarks comes along.
       cy.get('[data-planned-stop]')
         .last()
         .should('contain.text', 'Two moons near the ring');

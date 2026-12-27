@@ -1035,7 +1035,7 @@ describe('shared system detail', () => {
     });
     expect(within(guessed).getAllByRole('listitem')).toHaveLength(1);
     expect(guessed).toHaveTextContent(
-      'Body without parent: placed by its distance from the arrival point',
+      'Body without parent: placed by how far it is from the star',
     );
     const onMap = mapBody(container, '12');
     expect(onMap).toHaveClass('sm-guessed');

@@ -728,17 +728,17 @@ describe('the card of a system pressed on the map', () => {
       ['System page', `/system?system=${ALPHA.id64}`],
       ['Plan here', `/build/plan?system=${ALPHA.id64}`],
       [
-        'Find near here',
+        'Search near here',
         `/find?by=economy&near=${ALPHA.id64}&selected=${ALPHA.id64}`,
       ],
     ]);
   });
 
-  it('Find near here searches there without looking the system up', async () => {
+  it('Search near here searches there without looking the system up', async () => {
     const { shown } = await pressAlpha();
     vi.mocked(api.getSystemPlace).mockClear();
     await fireEvent.click(
-      within(shown).getByRole('link', { name: 'Find near here' }),
+      within(shown).getByRole('link', { name: 'Search near here' }),
     );
     await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(1));
     expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toMatchObject({
@@ -860,7 +860,7 @@ describe('the Layers panel', () => {
     // The rest of the group is folded away; this is not.
     expect(screen.getByText(/Could not be read just now/u)).toBeVisible();
     expect(layer('My colonies')).toBeVisible();
-    expect(screen.queryByRole('switch', { name: 'Planned too' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'My plans' })).toBeNull();
     // It is not said of a layer that is switched off.
     await fireEvent.click(layer('My colonies'));
     expect(screen.queryByRole('switch', { name: 'My colonies' })).toBeNull();
@@ -1927,7 +1927,7 @@ describe('My colonies on the map', () => {
     );
   });
 
-  it('Planned too adds the systems with only a plan in this browser', async () => {
+  it('My plans adds the systems with only a plan in this browser', async () => {
     aMember();
     for (const system of [ALPHA, BARNARD]) {
       const record = plannerToRecord({
@@ -1970,7 +1970,7 @@ describe('My colonies on the map', () => {
     await waitFor(() => expect(map.namesIn('My colonies')).toHaveLength(1));
     // Not told which systems are planned until it is asked to show them.
     expect(vi.mocked(api.getHaulColonies).mock.calls[0][0]).toEqual([]);
-    await fireEvent.click(layer('Planned too'));
+    await fireEvent.click(layer('My plans'));
     // The colony is not there twice.
     await waitFor(() =>
       expect(map.namesIn('Planned')).toEqual(["Barnard's Star"]),

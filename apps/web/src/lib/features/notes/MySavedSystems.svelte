@@ -1,6 +1,6 @@
 <script lang="ts">
   // The one list of a member's bookmarks and notes, kept on their account: in
-  // Find's "Saved systems". What this browser had pinned, before there were
+  // Find's "Bookmarks and notes". What this browser had pinned, before there were
   // bookmarks, is offered once.
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
@@ -180,10 +180,10 @@
   {#if compareError}<p role="alert">{compareError}</p>{/if}
 
   {#if notes.state === 'error'}
-    <p role="alert">Your saved systems could not be read just now.</p>
+    <p role="alert">Your bookmarks could not be read just now.</p>
     <Key onclick={() => void notes.retry()}>Try again</Key>
   {:else if notes.state !== 'ready'}
-    <p role="status">Reading your saved systems…</p>
+    <p role="status">Reading your bookmarks…</p>
   {:else if notes.notes.length === 0}
     <p class="empty">Nothing saved yet</p>
     <p>
