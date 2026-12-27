@@ -21,9 +21,12 @@
   // - One is open at a time.
   // - Escape shuts it, unless a pop-out is open on top of it or the member is
   //   typing in a box.
+  // - On a phone, where it covers the page, going back shuts it
+  //   (back-closes.ts).
   // - The focus goes to Close, and afterwards back to the button that opened
   //   it, unless the member has moved it somewhere else by then.
   import { untrack, type Snippet } from 'svelte';
+  import { backCloses } from './back-closes';
   import { isTopmostPopout, registerPopout } from './popout-stack';
 
   let {
@@ -101,8 +104,10 @@
     current = me;
     before?.shut();
     const unregister = registerPopout(panel, (value) => (layer = value));
+    const uncover = backCloses(panel, () => onclose());
     if (!untrack(() => quiet)) closeButton?.focus({ preventScroll: true });
     return () => {
+      uncover();
       unregister();
       if (current === me) current = null;
       const now = document.activeElement;

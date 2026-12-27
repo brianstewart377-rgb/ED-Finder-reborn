@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
+  import { backCloses } from './back-closes';
   import { isTopmostPopout, registerPopout } from './popout-stack';
 
   let {
@@ -144,6 +145,7 @@
     if (!open || !active || !element) return;
     const unregister = registerPopout(element, (value) => (layer = value));
     positionPanel();
+    const uncover = backCloses(element, close);
     const observer =
       typeof ResizeObserver === 'undefined'
         ? undefined
@@ -162,6 +164,7 @@
     viewport?.addEventListener('resize', positionPanel);
     viewport?.addEventListener('scroll', positionPanel);
     return () => {
+      uncover();
       unregister();
       observer?.disconnect();
       window.removeEventListener('keydown', keydown, true);
