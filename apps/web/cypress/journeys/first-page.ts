@@ -348,7 +348,10 @@ describe('What a member meets first', () => {
           cy.contains('4 planets here are worth a landing').should(
             'be.visible',
           );
-          cy.contains('Next stop in EDMC').should('not.exist');
+          // They are there: only where to sell has a key for EDMC.
+          cy.get(`button[aria-label$=": ${here.system.name}"]`).should(
+            'not.exist',
+          );
         });
         // And the next one is by a search from there, that nobody has pressed for.
         cy.wait('@targets').then(({ request }) =>

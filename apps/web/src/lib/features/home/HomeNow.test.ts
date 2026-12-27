@@ -1241,8 +1241,11 @@ describe('the front page of a member', () => {
       let card = await screen.findByTestId('now-flight');
       expect(card).not.toHaveTextContent('Next target');
       expect(
-        within(card).getByRole('link', { name: 'Look for targets from here' }),
+        await within(card).findByRole('link', {
+          name: 'Look for targets from here',
+        }),
       ).toHaveAttribute('href', '/exobiology');
+      expect(card).not.toHaveTextContent('Next target');
       cleanup();
       theRoutes.has({
         kind: 'trip',
