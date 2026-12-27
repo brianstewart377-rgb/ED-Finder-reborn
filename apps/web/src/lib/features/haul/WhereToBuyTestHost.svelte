@@ -11,12 +11,14 @@
     counted = [],
     carriers = [],
     bringTo = [],
+    shown = false,
   }: {
     marketId: number | null;
     needs: HaulTable;
     counted?: readonly number[];
     carriers?: readonly HaulCarrierPlace[];
     bringTo?: readonly RouteStop[];
+    shown?: boolean;
   } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -29,6 +31,7 @@
     {needs}
     {counted}
     {carriers}
+    {shown}
     bringTo={() => bringTo}
   /></QueryClientProvider
 >

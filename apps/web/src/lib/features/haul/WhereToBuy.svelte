@@ -2,10 +2,10 @@
   // Where to buy what one build, or the builds the member has ticked taken
   // together, still need ("Haul — design", part 7): fixed stations near the
   // build with the goods in stock, read each night from Spansh's galaxy file.
-  // As in Raven Colonial's market search, nothing is looked up until the
-  // member presses Find stations, and the last answer for each build (and for
-  // the ticked builds) is kept on the browser. Nothing is asked of another
-  // site.
+  // It looks by itself when its panel is opened, with the options picked last,
+  // unless what it found a few minutes ago still holds, or its stops are under
+  // way. The last answer for each build (and for the ticked builds) is kept on
+  // the browser. Nothing is asked of another site.
   import { figure } from '$lib/words/figures';
   import { onDestroy, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
@@ -31,6 +31,12 @@
   import { mapHref } from '$lib/features/map/map-href';
   import { whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
   import { carrierName, carrierSystem } from './carrier-where';
+  import {
+    createMyRoute,
+    sameStops,
+    stopsOf,
+  } from '$lib/features/route/my-route.svelte';
+  import { stillNeeded } from './bring-to';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
   import OwnPort from './OwnPort.svelte';
@@ -72,6 +78,7 @@
     carriers = [],
     tell = null,
     bringTo = () => [],
+    shown = false,
   }: {
     marketId: number | null;
     needs: HaulTable;
@@ -86,6 +93,8 @@
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
     /** Where what is bought at the stops of an answer goes. */
     bringTo?: (answer: HaulSellersAnswer) => readonly RouteStop[];
+    /** Whether its panel is open: nothing is looked up while it is shut. */
+    shown?: boolean;
   } = $props();
 
   const together = $derived(
@@ -122,8 +131,8 @@
   // The stations whose goods are shut, by market number: every station's
   // goods are written out on its row until the member shuts them.
   let open = $state<Record<number, boolean>>({});
-  // The criteria are open until a search has been made.
-  let criteriaOpen = $state(untrack(() => kept === null));
+  // The options are open when there is no answer and none on its way.
+  let optionsOpen = $state(untrack(() => kept === null && !shown));
   // What is still to buy, named, at the top of the panel.
   const buying = $derived(needs.goods.filter((good) => good.to_buy > 0));
   const buyingT = $derived(buying.reduce((sum, good) => sum + good.to_buy, 0));
@@ -198,7 +207,6 @@
    *  options kept for the next are the member's own. */
   async function findWithin(limit: number): Promise<void> {
     if (!answer) return;
-    const { near_id64: id, near_name: name, places } = answer;
     options = {
       pad: answer.pad as HaulPad,
       reach: answer.radius_ly === 150 ? 150 : 50,
@@ -208,13 +216,7 @@
       noSurface: answer.no_surface,
       maxArrivalLs: limit,
     };
-    // An answer kept from an earlier visit was measured from a system that
-    // the box no longer names.
-    if (String(near?.id64 ?? '') !== (id ?? '')) {
-      const at = id ? places?.[id] : undefined;
-      near = id && name && at ? { id64: parseId64(id), name, ...at } : null;
-      nearPicks += 1;
-    }
+    nearAsFound();
     await find(false);
     await tick();
     // The button that was pressed is gone with the flight it was about.
@@ -242,11 +244,12 @@
         answer: next,
         searchedAt,
       });
-      criteriaOpen = false;
+      optionsOpen = false;
     } catch (cause) {
       if (mine !== generation) return;
       if (cause instanceof ApiError && cause.status === 503) notReady = true;
       else problem = explain(cause);
+      if (answer === null) optionsOpen = true;
     } finally {
       if (mine === generation) loading = false;
     }
@@ -258,6 +261,58 @@
 
   // The furthest the site looks for a good that nothing in reach sells.
   const FURTHEST_LY = 500;
+
+  /** How long what was found holds, for a panel that is opened again. The
+   * markets are read once a night, and what players see at them comes in
+   * between. */
+  const HOLDS_MS = 10 * 60_000;
+
+  /** The search on screen, made again: from the system it was measured from,
+   * which may be one that the box no longer names. */
+  function nearAsFound(): void {
+    if (!answer) return;
+    const { near_id64: id, near_name: name, places } = answer;
+    if (String(near?.id64 ?? '') === (id ?? '')) return;
+    const at = id ? places?.[id] : undefined;
+    near = id && name && at ? { id64: parseId64(id), name, ...at } : null;
+    nearPicks += 1;
+  }
+
+  // The stops of the answer on screen, in EDMC and not all behind the member:
+  // others must not take their place while they are being flown.
+  const route = createMyRoute();
+  const underWay = $derived.by(() => {
+    const found = answer;
+    if (!found?.stops) return false;
+    const to = bringTo(found);
+    const stops = stopsOf(found, to);
+    return route.routes.some(
+      (one) =>
+        one.done < one.stops.length && sameStops(stillNeeded(one, to), stops),
+    );
+  });
+
+  // Once for each time the panel is opened. What is in EDMC is known by then:
+  // the page has it at its top.
+  let looked = false;
+  $effect(() => {
+    if (!shown) {
+      looked = false;
+      return;
+    }
+    if (looked) return;
+    looked = true;
+    untrack(() => {
+      const holds =
+        answer?.position_known &&
+        !stale &&
+        !beforeStations &&
+        Date.now() - Date.parse(searchedAt ?? '') < HOLDS_MS;
+      if (loading || holds || underWay || buying.length === 0) return;
+      nearAsFound();
+      void find(false);
+    });
+  });
 
   /** "14:02 today", where "as of" would not read. */
   const when = (stamp: string): string => asOf(stamp).replace(/^as of /u, '');
@@ -311,10 +366,10 @@
   {/if}
   <details
     class="where-criteria"
-    bind:open={criteriaOpen}
+    bind:open={optionsOpen}
     data-testid="haul-criteria"
   >
-    <summary>{answer === null ? 'Criteria' : 'Change criteria'}</summary>
+    <summary>{answer === null ? 'Options' : 'Change options'}</summary>
     <form
       class="where-controls"
       onsubmit={(event) => {
@@ -438,7 +493,11 @@
     <p role="alert" data-testid="haul-where-problem">{problem}</p>
   {/if}
   {#if answer === null}
-    {#if !notReady && !problem && !loading}
+    {#if loading}
+      <p role="status" data-testid="haul-where-looking">
+        Looking for stations…
+      </p>
+    {:else if !notReady && !problem && !shown}
       <p class="state-copy" data-testid="haul-where-start">
         Pick your options and press Find stations.
       </p>
