@@ -405,9 +405,27 @@
     font-size: 0.92rem;
     overflow-wrap: anywhere;
   }
+  /* With room, each fact has its column, the same on every line. */
+  @media (width > 80rem) {
+    .members li {
+      display: grid;
+      grid-template-columns: minmax(12rem, 1fr) 27rem minmax(
+          8.5rem,
+          max-content
+        );
+    }
+    .members dl {
+      display: grid;
+      grid-template-columns: 9.5rem 7rem minmax(0, 1fr);
+    }
+    .members li > :global(.kit-key) {
+      justify-self: end;
+    }
+  }
   .ask {
     display: flex;
     flex: 1 1 100%;
+    grid-column: 1 / -1;
     flex-wrap: wrap;
     gap: 0.6rem;
     padding-top: 0.7rem;

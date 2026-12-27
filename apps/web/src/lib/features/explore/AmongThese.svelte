@@ -32,7 +32,12 @@
               onclick={(event) => onpick(pick.id, event)}
             >
               <span class="what">{pick.what}</span>
-              <span class="name">{pick.name}</span>
+              <!-- Each part of a long name stays whole, as in SystemName. -->
+              <span class="name"
+                >{#each pick.name.split(' ') as part, at (at)}{at
+                    ? ' '
+                    : ''}<span>{part}</span>{/each}</span
+              >
               <strong>{pick.figure}</strong>
             </button>
           </li>
@@ -68,6 +73,9 @@
     font-size: 0.84rem;
     font-weight: 650;
     overflow-wrap: anywhere;
+  }
+  .name span {
+    white-space: nowrap;
   }
   strong {
     color: var(--heading-on-plate);

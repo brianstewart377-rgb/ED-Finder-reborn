@@ -15,32 +15,25 @@
 </p>
 
 <style>
+  /* The button stays beside the last word of a name on two lines, as in the
+     kit's SystemName. */
   .now-system {
-    display: flex;
-    align-items: center;
-    gap: 0.15rem;
-  }
-  strong {
-    min-width: 0;
-    color: var(--name);
-    font-family: var(--font-hud);
     font-size: 1.3rem;
-    font-weight: 700;
     line-height: 1.15;
     overflow-wrap: anywhere;
+  }
+  strong {
+    color: var(--name);
+    font-family: var(--font-hud);
+    font-weight: 700;
   }
   span {
     white-space: nowrap;
   }
-  /* Room for a thumb. */
-  .now-system :global(.copy-text) {
-    flex: none;
-    width: 2.25rem;
-    height: 2.25rem;
-    margin-block: -0.35rem;
+  span:last-child {
+    padding-right: 1.75rem;
   }
-  .now-system :global(.copy-text svg) {
-    width: 1.1rem;
-    height: 1.1rem;
+  .now-system :global(.copy-text) {
+    margin: -0.3rem 0 -0.3rem -1.5rem;
   }
 </style>

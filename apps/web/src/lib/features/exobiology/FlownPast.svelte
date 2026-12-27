@@ -307,7 +307,12 @@
   }
   .order {
     display: flex;
-    margin-bottom: 0.9rem;
+    margin: 0 0.35rem 0.9rem;
+  }
+  /* Four keys: two and two, under each other. */
+  li > :global(.system-tile .acts) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   /* In sight wherever in the list the key was pressed, and above a phone's
      menu. */

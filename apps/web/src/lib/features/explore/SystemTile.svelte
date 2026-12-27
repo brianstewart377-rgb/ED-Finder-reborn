@@ -134,6 +134,14 @@
     flex: 1 1 auto;
     padding-inline: 0.5rem;
   }
+  /* A key in a box of its own (NextInEdmc) is as wide as the others. */
+  .kit-tile .acts > :global(.next-in-edmc) {
+    padding: 0;
+  }
+  .kit-tile .acts > :global(.next-in-edmc > .kit-key) {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+  }
   .kit-tile.picked {
     border-color: var(--accent);
     box-shadow: var(--shadow-tile), var(--line-glow);
