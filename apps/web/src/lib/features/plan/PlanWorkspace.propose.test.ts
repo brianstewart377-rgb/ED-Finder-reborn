@@ -27,6 +27,7 @@ import {
 import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { colonyProjects } from '$lib/persistence/stores';
+import { lateParts } from './late-parts';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import realCheck from './__fixtures__/plan-evaluate-real.json';
 import real from './__fixtures__/plan-propose-real.json';
@@ -127,6 +128,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   queryClient.clear();
   vi.restoreAllMocks();
@@ -249,9 +251,18 @@ it(
       stats: statGoals.stats,
       stats_weighted: statGoals.stats_weighted,
     });
+    // The page asks for the plan's check a moment after it has the plan. That
+    // time is passed here and not waited for: a search by role goes through all
+    // of a fifty-site plan, and made again and again while the page is still
+    // being drawn it holds up what it waits for.
+    await lateParts.wanted();
+    vi.useFakeTimers();
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    await vi.advanceTimersByTimeAsync(300);
+    vi.useRealTimers();
+    expect(evaluateV3Plan).toHaveBeenCalled();
     // Security is the one stat below nothing in this plan.
-    const improve = await screen.findAllByRole('button', { name: /^Improve/ });
+    const improve = screen.getAllByRole('button', { name: /^Improve/ });
     expect(improve.map((one) => one.getAttribute('aria-label'))).toEqual([
       'Improve security',
     ]);
