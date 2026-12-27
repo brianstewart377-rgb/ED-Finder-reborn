@@ -27,6 +27,7 @@ import type {
   PlanProposeRequestV1,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { cargoFigures } from '$lib/features/haul/__fixtures__/plans';
 import { tonnes } from '$lib/features/haul/haul';
 import axe from 'axe-core';
 import catalogue from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
@@ -52,7 +53,12 @@ import type { PlanStats } from './stats-presentation';
 
 vi.mock('$lib/api/client', async () => {
   const { ApiError } = await import('@ed-finder/api-client/core');
-  return { ApiError, getHaul: vi.fn(), proposeV3Plan: vi.fn() };
+  return {
+    ApiError,
+    getHaul: vi.fn(),
+    getPlanCargoFigures: vi.fn(),
+    proposeV3Plan: vi.fn(),
+  };
 });
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -344,6 +350,8 @@ describe('asking', () => {
 
   it('asks an empty plan for its first port, and puts it in the plan', async () => {
     const onfirst = vi.fn(() => true);
+    vi.mocked(api.getPlanCargoFigures).mockResolvedValue(cargoFigures());
+    vi.mocked(api.getHaul).mockResolvedValue(haulAt(784));
     show({ model: { ...model, sites: [] }, onfirst });
     const first = screen.getByTestId('plan-propose-first');
     expect(first).toHaveTextContent('First, which port starts the system?');
@@ -365,10 +373,39 @@ describe('asking', () => {
     // Another body can: the ports on offer follow it.
     const world = locations.find((one) => one.is_landable)!;
     await fireEvent.change(where, { target: { value: world.body_ref } });
-    expect(kinds()).toContain('Civilian outpost, on the ground, on the ground');
+    expect(kinds()).toContain('Civilian outpost, on the ground');
+    // What each takes as a system's first port, and the trips that is.
+    const toBring = (id: string) =>
+      Object.values(
+        cargoFigures().facilities[id].first_port as Record<string, number>,
+      ).reduce((sum, amount) => sum + amount, 0);
+    await vi.waitFor(() =>
+      expect(kinds()).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(
+            new RegExp(
+              `Civilian outpost, in orbit, ${tonnes(toBring('orbital_outpost_civilian'))}`,
+              'u',
+            ),
+          ),
+          expect.stringMatching(
+            new RegExp(
+              `Coriolis.*, in orbit, ${tonnes(toBring('coriolis_station'))}`,
+              'u',
+            ),
+          ),
+        ]),
+      ),
+    );
     await fireEvent.change(kind, {
       target: { value: 'orbital_outpost_civilian' },
     });
+    await vi.waitFor(() =>
+      expect(first).toHaveTextContent(
+        /21,835 t is 28 trips at your hold of 784 t\./u,
+      ),
+    );
+    expect(first).toHaveTextContent('look for the flag in its system map');
     await fireEvent.click(next);
     expect(onfirst).toHaveBeenCalledWith(
       facilities.find((one) => one.id === 'orbital_outpost_civilian'),
