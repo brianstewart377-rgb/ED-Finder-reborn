@@ -34,6 +34,7 @@
     target,
     kept,
     onTrip,
+    over = 0,
     route,
     day,
     onBoard,
@@ -45,6 +46,8 @@
     kept: NextTargets | null;
     /** The next stop of the trip they fly, which stands above. */
     onTrip: RouteStop | null;
+    /** How many before that one are done with, and still next in EDMC. */
+    over?: number;
     route: MyRouteState;
     /** The day they flew last. */
     day: JournalFlightDay | null;
@@ -199,7 +202,7 @@
       </p>{/if}
   {/snippet}
   {#snippet acts()}
-    {#if stop}<NextInEdmc {route} {stop} commander={who.fid} main />{/if}
+    {#if stop}<NextInEdmc {route} {stop} commander={who.fid} {over} main />{/if}
     {#if target || onTrip}
       <Key href={resolve('/exobiology')}>All targets</Key>
     {:else}

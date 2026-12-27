@@ -45,6 +45,7 @@
     forAll = false,
     toSend = null,
     commander = null,
+    isOver,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
@@ -71,6 +72,8 @@
     toSend?: readonly RouteStop[] | null;
     /** Whose list it is, by their Frontier ID. */
     commander?: string | null;
+    /** Whether nothing is left to do in one of the list's systems. */
+    isOver?: (id64: string) => boolean;
   } = $props();
 
   const LINES = 3;
@@ -208,6 +211,7 @@
             stop={toSend[0]}
             after={toSend[1] ?? null}
             {commander}
+            {isOver}
             ondone={done}>{@render goKey()}</NextOnPhone
           >
         {:else}{@render goKey()}{/if}

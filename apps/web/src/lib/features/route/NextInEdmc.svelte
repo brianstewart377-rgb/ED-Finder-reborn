@@ -19,6 +19,7 @@
     commander,
     main = false,
     small = false,
+    over = 0,
   }: {
     /** The page's own, where it shows the stops, or has several of these and
      *  says itself what went wrong. */
@@ -33,6 +34,8 @@
      *  long table. What went wrong is said beside them, wherever the page says
      *  it. */
     small?: boolean;
+    /** How many of the trip's next stops are done with (`putNext`). */
+    over?: number;
   } = $props();
 
   const own = createMyRoute();
@@ -82,7 +85,7 @@
     event?.stopPropagation();
     asking = null;
     pressed = which;
-    await putNext(route, whom, stop);
+    await putNext(route, whom, stop, over);
     failed = route.problem ? pressed : null;
   }
   async function leave(event: MouseEvent): Promise<void> {

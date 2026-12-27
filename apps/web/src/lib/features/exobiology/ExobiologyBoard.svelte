@@ -224,21 +224,32 @@
   /** Whose list it is, by their Frontier ID. */
   const whoseList = $derived(begun?.fid ?? here?.fid ?? null);
   /** The trip they fly through it. What they have marked is not on the way. */
-  const trip = $derived.by(() => {
-    const listed = answer?.stops ?? [];
-    const idsOf = (stops: typeof listed) =>
-      new Set(stops.map(({ system }) => system.id64));
-    return alongTheTrip(
-      route.before(route.theirs(whoseList)),
-      idsOf(listed),
-      idsOf(listed.filter((stop) => openPlanets(stop, marks).length > 0)),
-    );
-  });
+  const systems = $derived(
+    new Set((answer?.stops ?? []).map(({ system }) => system.id64)),
+  );
+  const leftToDo = $derived(
+    new Set(
+      (answer?.stops ?? [])
+        .filter((stop) => openPlanets(stop, marks).length > 0)
+        .map(({ system }) => system.id64),
+    ),
+  );
+  /** One of the list where nothing is left to do: marked, or sampled. */
+  const isOver = (id64: string) => systems.has(id64) && !leftToDo.has(id64);
+  const trip = $derived(
+    alongTheTrip(route.before(route.theirs(whoseList)), systems, leftToDo),
+  );
   /** Some of it is still to come on that trip. */
   const onTrip = $derived(trip !== null && trip.ahead.length > 0);
+  /** Where EDMC goes before the next target here, unless they are there. */
+  const onTheWay = $derived(
+    trip?.over && trip.over.system_id64 !== own?.system.id64
+      ? trip.over
+      : (trip?.elsewhere ?? null),
+  );
   /** Its place in the trip or the good order, or after all of that. */
   const placeInOrder = (stop: ExobiologyStop): number => {
-    if (trip) return placeInTrip(trip, stop.system.id64);
+    if (trip && (onTrip || !order)) return placeInTrip(trip, stop.system.id64);
     const at = order?.systems.indexOf(stop.system.id64) ?? -1;
     return at < 0 ? IN_ORDER : at;
   };
@@ -994,6 +1005,7 @@
               {skipMeans}
               {forAll}
               toSend={waiting.slice(0, 2).map(asStop)}
+              {isOver}
               commander={whoseList}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
             />{/if}
@@ -1006,9 +1018,12 @@
             ? `You have sampled every likely planet within ${lookedTo(answer)} ly of ${answer.start.name}`
             : totalLine(answer)}
         </h2>
-        {#if trip?.elsewhere}
+        {#if onTheWay}
           <p data-testid="exo-trip-elsewhere">
-            Your trip goes to <strong>{trip.elsewhere.system}</strong> first.
+            Your trip goes to <strong>{onTheWay.system}</strong>
+            first{onTheWay === trip?.over
+              ? ', where nothing is left for you'
+              : ''}.
           </p>
         {/if}
         <p>

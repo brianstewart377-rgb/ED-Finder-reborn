@@ -155,6 +155,46 @@ it('says where the trip goes first when that is no target', async () => {
   expect(card()).toHaveTextContent(D.name);
 });
 
+it('puts the others in a good order once only the way to sell is left', async () => {
+  has(TRIP, 3);
+  await open();
+  expect(await screen.findByTestId('exo-trip-elsewhere')).toHaveTextContent(
+    SELL.system,
+  );
+  // Those behind them come last, until another order is asked for.
+  expect(names()).toEqual([A, B, C, D, E].map(({ name }) => name));
+  await fireEvent.click(screen.getByTestId('exo-order'));
+  expect(
+    screen.getByRole('heading', { name: 'In a good order' }),
+  ).toBeVisible();
+  const ways = screen
+    .getAllByTestId('exo-trip')
+    .map((way) => way.textContent!.replace(/.* from /u, ''));
+  expect(ways).toEqual([real.start.name, ...Array(4).fill('the stop before')]);
+});
+
+it('goes past a stop that they skipped, and says so where EDMC does not', async () => {
+  phone = true;
+  has(TRIP);
+  await open();
+  await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
+  await fireEvent.click(screen.getByRole('button', { name: `Skip ${C.name}` }));
+  await fireEvent.click(
+    within(card()).getByRole('button', { name: 'Done, send the next' }),
+  );
+  // C is passed over: the page and EDMC have E.
+  await waitFor(() => expect(card()).toHaveTextContent(E.name));
+  expect(theRoutes.routes[0]).toMatchObject({ done: 2, stops: TRIP });
+  expect(screen.queryByTestId('exo-trip-elsewhere')).toBeNull();
+  // EDMC goes on by itself into the skipped one.
+  has(TRIP, 1);
+  fakeChanges.say('stops');
+  expect(await screen.findByTestId('exo-trip-elsewhere')).toHaveTextContent(
+    `Your trip goes to ${C.name} first, where nothing is left for you.`,
+  );
+  expect(card()).toHaveTextContent(E.name);
+});
+
 it('leaves the list alone for the trip of another commander, for shopping and for other systems', async () => {
   theRoutes.commanders = [ONE, TWO];
   has(TRIP, 0, TWO.journal_fid);
@@ -218,6 +258,24 @@ it('goes on along the trip with Done on a phone, to the place to sell too, and c
     ),
   );
   expect(card()).toHaveTextContent(A.name);
+});
+
+it('goes on to the one after a stop that is done with, before EDMC has', async () => {
+  phone = true;
+  has(TRIP);
+  await open();
+  await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
+  // On its own card further down, so that nothing goes to EDMC by that.
+  await fireEvent.click(
+    screen.getByRole('button', { name: `Done with ${D.name}` }),
+  );
+  await waitFor(() => expect(card()).toHaveTextContent(C.name));
+  expect(theRoutes.routes[0].done).toBe(0);
+  await fireEvent.click(
+    within(card()).getByRole('button', { name: /^Next stop in EDMC/u }),
+  );
+  await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
+  expect(theRoutes.routes[0]).toMatchObject({ done: 1, stops: TRIP });
 });
 
 it('still knows it as the next one once a part of it is marked', async () => {

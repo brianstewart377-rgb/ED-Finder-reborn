@@ -98,13 +98,23 @@ export const isNextStop = (route: MyRoute | null, stop: RouteStop): boolean =>
   saysIt(route.stops[route.done], stop);
 
 /** Makes it the next stop of this commander, by their Frontier ID. What a key of
- *  the page's own does that marks one done and goes on to the next. */
+ *  the page's own does that marks one done and goes on to the next. `over`: so many
+ *  of the stops that are next in the trip are done with. Where it is the one after
+ *  those, the trip goes on to it, and stays as it is. */
 export function putNext(
   route: MyRouteState,
   commander: string | null,
   stop: RouteStop,
+  over = 0,
 ): Promise<unknown> {
-  const { stops, done } = asNextStop(route.before(commander), stop);
+  const now = route.before(commander);
+  if (
+    over > 0 &&
+    now?.kind === 'trip' &&
+    now.stops[now.done + over]?.system_id64 === stop.system_id64
+  )
+    return route.moveTo(now, now.done + over);
+  const { stops, done } = asNextStop(now, stop);
   return route.send(stops, {
     kind: 'trip',
     done,
