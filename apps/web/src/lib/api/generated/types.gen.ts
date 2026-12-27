@@ -5610,6 +5610,10 @@ export type MemberPhone = {
      */
     added_at: string;
     /**
+     * Signed In
+     */
+    signed_in: boolean;
+    /**
      * Reached At
      */
     reached_at?: string | null;

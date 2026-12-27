@@ -16,6 +16,7 @@ Without migration 067, or without the site's key, ``ready`` is false and nothing
 """
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime, timezone
 from typing import Literal, Optional
 import uuid
@@ -48,6 +49,8 @@ class MemberPhone(BaseModel):
     # It shows "ED-Finder has news", and not what about.
     says_little: bool
     added_at: datetime
+    # Whether they are still signed in on it. Where not, it is told nothing until they are again.
+    signed_in: bool
     # When the company last took a message for it.
     reached_at: Optional[datetime] = None
     # The company: Google, Mozilla or Apple.
@@ -98,9 +101,10 @@ class PhoneTest(BaseModel):
     mark: str
 
 
-def _shown(phone: phones.Phone) -> MemberPhone:
+def _shown(phone: phones.Phone, signed_in_on: Collection[uuid.UUID]) -> MemberPhone:
     return MemberPhone(phone_id=phone.phone_id, name=phone.name, carrier=phone.carrier, claim=phone.claim,
                        says_little=phone.says_little, added_at=phone.added_at, reached_at=phone.reached_at,
+                       signed_in=phone.phone_id in signed_in_on,
                        through=phone.through, known_by=phone.known_by)
 
 
@@ -138,8 +142,9 @@ async def get_member_phones(request: Request, response: Response, pool: asyncpg.
     async with pool.acquire() as conn:
         if not await phones.ready(conn):
             return MemberPhones(ready=False, site_key=None, phones=[])
+        there = await phones.signed_in_on(conn, user.account_id)
         return MemberPhones(ready=True, site_key=push.text64(push.public_half(key)),
-                            phones=[_shown(one) for one in await phones.of_member(conn, user.account_id)])
+                            phones=[_shown(one, there) for one in await phones.of_member(conn, user.account_id)])
 
 
 @router.post("", response_model=MemberPhone, operation_id="addMemberPhone")
@@ -161,8 +166,9 @@ async def add_member_phone(request: Request, response: Response, body: NewPhone,
         await _there(conn)
         try:
             async with conn.transaction():
-                return _shown(await phones.switch_on(conn, user.session_id, user.account_id, body.push_address, phone_key,
-                                                     phone_secret, wanted))
+                phone = await phones.switch_on(conn, user.session_id, user.account_id, body.push_address, phone_key,
+                                               phone_secret, wanted)
+                return _shown(phone, await phones.signed_in_on(conn, user.account_id))
         except phones.TooMany:
             raise HTTPException(409, "You have messages on %d phones. Switch one of them off first." % phones.MOST) from None
 
@@ -202,9 +208,9 @@ async def change_member_phone(request: Request, response: Response, phone_id: uu
     async with pool.acquire() as conn:
         await _there(conn)
         changed = await phones.change(conn, user.account_id, phone_id, wanted)
-    if changed is None:
-        raise HTTPException(404, "No such phone")
-    return _shown(changed)
+        if changed is None:
+            raise HTTPException(404, "No such phone")
+        return _shown(changed, await phones.signed_in_on(conn, user.account_id))
 
 
 @router.delete("/{phone_id}", status_code=204, operation_id="removeMemberPhone")
