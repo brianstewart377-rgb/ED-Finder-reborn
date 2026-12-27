@@ -34,6 +34,7 @@ import '../journeys/go-to';
 import '../journeys/claiming';
 import '../journeys/factions';
 import '../journeys/plan';
+import '../journeys/hints';
 import '../journeys/plans-on-every-device';
 import '../journeys/year';
 import '../journeys/members';
