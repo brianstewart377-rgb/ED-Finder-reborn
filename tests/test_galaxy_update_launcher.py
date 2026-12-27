@@ -1387,8 +1387,9 @@ def test_markets_that_are_cut_off_three_nights_in_a_row_are_a_failure(spansh, do
     night = tool.datetime(2026, 12, 8, 3, 58, tzinfo=tool.timezone.utc)
     assert tool.cmd_markets(chosen, now=night) == int(fails)
     said = capsys.readouterr().out
-    assert ("FAILED: Haul's markets were cut off at 04:15 UTC" in said) == fails
-    assert ("last read the whole file on the night of 2026-12-05" in said) == (answer == "3|2026-12-05")
+    assert ("FAILED: Haul's markets have not reached the end of Spansh's file" in said) == fails
+    assert ("on any of the last 3 nights (the last time was the night of 2026-12-05). They stop at 04:15 UTC."
+            in said) == (answer == "3|2026-12-05")
     # They were kept that night all the same, so the night counts as one that kept them.
     assert json.loads(chosen.markets_record.read_text()) == {"ran": "2026-12-08"}
 

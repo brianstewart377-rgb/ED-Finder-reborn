@@ -849,12 +849,12 @@ def markets_cut_off(settings: Settings) -> int:
     if not rows or len(rows[0]) != 2 or not rows[0][0].isdigit() or int(rows[0][0]) < MARKETS_CUT_NIGHTS:
         return 0
     nights, whole = rows[0]
-    say("FAILED: Haul's markets were cut off at %s UTC on each of the last %s nights%s. Stations near the "
-        "end of Spansh's file keep old prices, and ones that are gone are still listed. To give the markets "
-        "more time, put a later time in %s, for example EDFINDER_MARKETS_STOP_AT=05:00. The galaxy update "
-        "waits for them." % (
-            settings.markets_stop_at, nights, ", and last read the whole file on the night of %s" % whole
-            if whole else "", HERE / "deploy.conf"))
+    say("FAILED: Haul's markets have not reached the end of Spansh's file on any of the last %s nights%s. They "
+        "stop at %s UTC. Stations near the end keep old prices, and ones that are gone are still listed. To give "
+        "the markets more time, put a later time in %s, for example EDFINDER_MARKETS_STOP_AT=05:00. The galaxy "
+        "update waits for them." % (
+            nights, " (the last time was the night of %s)" % whole if whole else "", settings.markets_stop_at,
+            HERE / "deploy.conf"))
     return 1
 
 
