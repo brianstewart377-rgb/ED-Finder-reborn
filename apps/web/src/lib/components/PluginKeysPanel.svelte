@@ -14,7 +14,7 @@
   import { whenChanged } from '$lib/api/pulse';
   import { auth } from '$lib/auth/auth';
   import YourPcs from '$lib/features/pcs/YourPcs.svelte';
-  import { BOXES } from './plugin-sent';
+  import { BOXES, SEND_EXPLORATION } from './plugin-sent';
   import PluginSent from './PluginSent.svelte';
   import SidePanel from './SidePanel.svelte';
 
@@ -33,6 +33,9 @@
   // away from under the member who is following them.
   let stepsOpen = $state(false);
   let settled = false;
+  // How to update it is for who has it: with no key yet it would stand between
+  // them and the box where they make one.
+  let hasIt = $state(false);
   let sentOpen = $state(false);
   let sentButton = $state<HTMLButtonElement>();
 
@@ -60,7 +63,10 @@
       if (mine === generation) {
         keys = next;
         notReady = false;
-        if (!settled) stepsOpen = !next.some((key) => !key.revoked_at);
+        if (!settled) {
+          hasIt = next.some((key) => !key.revoked_at);
+          stepsOpen = !hasIt;
+        }
         settled = true;
       }
     } catch (cause) {
@@ -191,8 +197,9 @@
   >
     <h2 id="plugin-keys-heading">The EDMC plugin</h2>
     <p class="identity-panel-copy">
-      It sends your construction sites to Haul as you play, and shows what to
-      load in a small window beside the game.
+      EDMC, the E:D Market Connector, is a free program that runs beside the
+      game on your PC. With this plugin in it, what you build is here by itself,
+      and what you fly too if you want. A small window shows what to load.
     </p>
     <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
     <p>
@@ -206,42 +213,63 @@
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
     <!-- Setting up is done once: with a key made, the steps fold away. -->
     <details class="plugin-setup" bind:open={stepsOpen}>
-      <summary>How to install and update it</summary>
+      <summary
+        >{hasIt ? 'How to install and update it' : 'How to install it'}</summary
+      >
       <ol class="plugin-steps" data-testid="plugin-steps">
         <li>
-          Open the zip: the <code>EDFinder</code> folder is in it. In EDMC open
-          File, Settings, Plugins, press Open Plugins Folder, and drag it there:
-          the one called just <code>EDFinder</code>, not the one round it.
-          Restart EDMC.
+          <!-- eslint-disable svelte/no-navigation-without-resolve -- EDMC's own page -->
+          No EDMC yet?
+          <a
+            href="https://github.com/EDCD/EDMarketConnector/releases/latest"
+            target="_blank"
+            rel="noreferrer">Get it from its makers</a
+          >: the file that ends in <code>.exe</code>. The first time you play
+          with it, it opens Frontier's sign-in for itself. That is as it should
+          be.
+          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        </li>
+        <li>
+          Download the plugin with the button above and open the zip: the <code
+            >EDFinder</code
+          >
+          folder is in it. In EDMC open File, Settings, Plugins, press Open Plugins
+          Folder, and drag it there: the one called just
+          <code>EDFinder</code>, not the one round it. Restart EDMC.
         </li>
         <li>
           Make a key below, one for each PC. In EDMC's Settings, open the
-          ED-Finder tab, paste it and press Save or OK.
+          ED-Finder tab and paste it. There, tick what you want ED-Finder to
+          have: without “{SEND_EXPLORATION.name}” your flights and samples do
+          not come. Press Save or OK.
         </li>
         <li>
           With the game running, press Test connection there, then Send past
-          journals once.
+          journals once: what you did before is then here too.
         </li>
       </ol>
-      <h3 id="plugin-update-heading">To update, on each PC</h3>
-      <ol
-        class="plugin-steps"
-        aria-labelledby="plugin-update-heading"
-        data-testid="plugin-update-steps"
-      >
-        <li>
-          Download it and open the zip. If you unzip it instead, take the inner
-          <code>EDFinder</code> folder, not the one round it.
-        </li>
-        <li>
-          In EDMC open File, Settings, Plugins, and press Open Plugins Folder.
-          Then close EDMC: File, Exit.
-        </li>
-        <li>
-          Delete the old <code>EDFinder</code> folder there, drag the new one in,
-          and start EDMC. Your key is kept.
-        </li>
-      </ol>
+      {#if hasIt}
+        <h3 id="plugin-update-heading">To update, on each PC</h3>
+        <ol
+          class="plugin-steps"
+          aria-labelledby="plugin-update-heading"
+          data-testid="plugin-update-steps"
+        >
+          <li>
+            Download it and open the zip. If you unzip it instead, take the
+            inner
+            <code>EDFinder</code> folder, not the one round it.
+          </li>
+          <li>
+            In EDMC open File, Settings, Plugins, and press Open Plugins Folder.
+            Then close EDMC: File, Exit.
+          </li>
+          <li>
+            Delete the old <code>EDFinder</code> folder there, drag the new one in,
+            and start EDMC. Your key is kept.
+          </li>
+        </ol>
+      {/if}
     </details>
     {#if notReady}
       <p role="status" data-testid="plugin-keys-not-ready">
@@ -407,6 +435,11 @@
     border-radius: var(--radius);
     background: var(--row-face);
     counter-increment: step;
+  }
+  .plugin-steps a {
+    color: var(--neon-hi);
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
   }
   .plugin-steps li::before {
     content: counter(step);
