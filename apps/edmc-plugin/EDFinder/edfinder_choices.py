@@ -166,7 +166,8 @@ COPY_NEXT_MEANS = (
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
     "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
-    "when something happens. What your build needs waits meanwhile: only one of the two is there.")
+    "when something happens. What your build needs waits meanwhile: only one of the two is there. With stops to buy at, "
+    "those stay instead.")
 NO_OVERLAY = (
     "What to do here can be drawn over the game too, once EDMC has an overlay plugin: EDMCModernOverlay or EDMCOverlay.")
 

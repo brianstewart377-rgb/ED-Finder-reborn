@@ -113,6 +113,13 @@ def test_only_one_of_the_two_is_ever_there(both, overlay, here):  # noqa: F811
     assert "tracker" in whose(overlay)
 
 
+def test_the_older_overlay_keeps_the_stop_too_while_they_shop(both, overlay, here, hauler, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(hauler.tracker, "route", types.SimpleNamespace(
+        shopping=lambda: True, seen=lambda: 1, said=lambda: plugin.route.Said("Next stop 1 of 3: Dawes Hub", "Achenar")))
+    both.look()
+    assert whose(overlay) == {"tracker"} and "Next stop 1 of 3: Dawes Hub" in overlay.rows()
+
+
 def test_with_the_trackers_switched_off_the_next_system_stays(both, overlay, here):  # noqa: F811
     both.tracker.choices.keep(over.ON_SETTING, "")
     both.tracker.clear()

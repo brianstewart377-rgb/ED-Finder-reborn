@@ -325,6 +325,11 @@ class View:
         # The clock of the member's carriers, for the lines over the game.
         self.carriers: "list[str]" = []
 
+    def says_load(self) -> bool:
+        """With a stop to go to, what to load is said only where it can be loaded: anywhere else
+        the stop says what to do next, and that is another thing."""
+        return self.stop is None or bool(self.mark)
+
 
 def planned_line(counted: "list[Build]") -> str:
     """Which of the builds shown are only planned, and that their figures are an estimate."""
@@ -1064,7 +1069,8 @@ class Window:
         self.done = view.progress or 0.0
         self._draw_bar()
         for label, text in ((self.bar, view.progress is not None), (self.summary, view.summary),
-                            (self.planned, view.planned), (self.load, view.load), (self.more, view.more), (self.note, view.note)):
+                            (self.planned, view.planned),
+                            (self.load, view.load if view.says_load() else ""), (self.more, view.more), (self.note, view.note)):
             if label is not self.bar:
                 label["text"] = text
             # No empty line while there is nothing to say.

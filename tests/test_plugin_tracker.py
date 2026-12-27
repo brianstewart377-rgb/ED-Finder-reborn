@@ -983,6 +983,20 @@ def test_the_window_shows_the_view_and_draws_again_only_when_something_changed(s
     assert sum(1 for line in window.lines if line[0].shown) == 1 + sum(1 for symbol in LEFT if symbol in SOLD)
 
 
+def test_beside_a_stop_it_does_not_name_another_load(screen):
+    window, hauler, said = screen.window, screen.hauler, plugin.route.Said("Next stop 1 of 3: Dawes Hub", "Achenar", "Buy Titanium 304 t")
+    window.draw()
+    assert window.load["text"].startswith("Next load: ") and window.load.shown
+    hauler.tracker.route = types.SimpleNamespace(seen=lambda: 1, said=lambda: said)
+    window.draw()
+    assert window.load["text"] == "" and not window.load.shown
+    # Where it can be loaded it is what to do there.
+    hauler.dock()
+    hauler.open_market()
+    window.draw()
+    assert window.load["text"] == "Buy here: Steel 784 t" and window.load.shown
+
+
 def test_closed_it_stays_closed_and_open_it_comes_back_where_it_was(screen):
     window, config = screen.window, screen.hauler.config
     top = window.top

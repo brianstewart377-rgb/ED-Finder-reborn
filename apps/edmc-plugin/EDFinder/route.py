@@ -794,6 +794,12 @@ class Route:
                 return None
             return (route.id, place, self.loads, to.market), to.system
 
+    def shopping(self) -> bool:
+        """Whether a stop to buy at is next, or the place that it is for."""
+        with self.lock:
+            stop = self._stop()
+            return stop is not None and not stop.trip
+
     def on_trip(self) -> bool:
         """Whether a system of a trip is next."""
         with self.lock:
@@ -803,11 +809,11 @@ class Route:
     # -- its part of EDMC's main window; on EDMC's main thread
 
     @quietly
-    def attach(self, parent: Any, row: int) -> None:
+    def attach(self, parent: Any, row: int, wide: int = 420) -> None:
         import tkinter as tk
         frame = self.panel = tk.Frame(parent)
         frame.grid(row=row, column=0, columnspan=2, sticky=tk.EW)
-        self.text = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+        self.text = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=wide)
         self.text.grid(row=0, column=0, sticky=tk.W)
         keys = tk.Frame(frame)
         keys.grid(row=1, column=0, sticky=tk.W, pady=(2, 6))

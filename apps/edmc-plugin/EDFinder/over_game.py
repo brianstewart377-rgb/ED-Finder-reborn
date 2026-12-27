@@ -18,7 +18,9 @@ both of these in the one place on the screen, and a short note at the top of it 
 few seconds. The older EDMCOverlay is given plain lines, as before the panels.
 
 The two are never there at once. While there is something to do in this system its lines
-have the screen; otherwise the tracker's have, where they are switched on.
+have the screen; otherwise the tracker's have, where they are switched on. With stops to buy
+at the tracker's keep it, but for a planet that they have mapped or sampled: one that is only
+passed, or that the site is on, hides no stop.
 
 Each works on a thread of its own, because the overlay can keep a caller waiting
 (the older one starts a program and connects to it). Only lines that changed are
@@ -224,7 +226,7 @@ def lines_of(view: Any, place: Place) -> "dict[str, Any]":
     for number, text in enumerate(part for one in view.carriers for part in textwrap.wrap(one, LETTERS)):
         top += LINE_HIGH
         line("carrier%d" % number, text, normal)
-    if done or (stop is not None and not view.mark):
+    if done or not view.says_load():
         return out
     for number, text in enumerate(textwrap.wrap(view.load, LETTERS, max_lines=LOAD_LINES, placeholder="…")):
         top += LINE_HIGH
@@ -477,7 +479,7 @@ class OverGame:
         if self.here is not None and self.here.on() and (not self.has or self.here.has_the_screen()):
             # Without a build or a stop the rest, the clocks, is the other's to say.
             return {}
-        return panels.build_panel(view, told.clocks, told.unsold).drawn(self.prefix, *place.corner())
+        return panels.build_panel(view, told.clocks, told.unsold, (*((told.here,) if told.here else ()), *told.spots)).drawn(self.prefix, *place.corner())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         lines = lines_of(self.tracker.view(), place)
@@ -581,14 +583,20 @@ class HereOverGame(OverGame):
     def example(self) -> bool:
         return self.clock() < self.example_until
 
+    def _shopping(self) -> bool:
+        """There are stops to buy at, and the tracker's lines say which is next."""
+        route = getattr(self.tracker, "route", None)
+        return route is not None and self.beside.on() and route.shopping()
+
     def has_the_screen(self) -> bool:
         if not self.on():
             return False
-        if self.draws_panels():
-            # That bodies are still to be scanned, or that there is no life, hides no build.
-            told = self.panel_told()
-            return self.example() or told.here is not None or bool(told.spots)
-        return self.told()[1]
+        told, modern = self.panel_told(), self.draws_panels()
+        if (modern and self.example()) or (told.here is not None and told.here.kinds):
+            return True
+        # That bodies are still to be scanned, or that there is no life, hides no build.
+        much = told.here is not None or bool(told.spots) if modern else self.told()[1]
+        return much and not self._shopping()
 
     def places(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
         super().places(menu, tk, held, safely)
@@ -620,11 +628,9 @@ class HereOverGame(OverGame):
         return out
 
     def _seen(self) -> Any:
-        lines, much = self.told()
-        return tuple(lines), much, self.beside.on() and self.beside.has
+        return tuple(self.told()[0]), self.has_the_screen(), self.beside.on() and self.beside.has
 
     def _lines(self, place: Place) -> "dict[str, Any]":
-        lines, much = self.told()
-        if not much and self.beside.on() and self.beside.has:
+        if not self.has_the_screen() and self.beside.on() and self.beside.has:
             return {}
-        return lines_here(lines, place)
+        return lines_here(self.told()[0], place)

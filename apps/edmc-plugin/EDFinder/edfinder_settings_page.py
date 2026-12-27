@@ -20,7 +20,7 @@ from edfinder_sending import ADDRESS, VERSION, safe_address
 from edfinder_window import _open_account_page, _queue_past_journals, _show_this_pc, explore_chosen
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
-    _target_choice, _taken, _tell, _ui)
+    _target_choice, _taken, _tell, _ui, scaled)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -33,7 +33,7 @@ WIDE = 700
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     import tkinter as tk
     import myNotebook as nb  # EDMC's
-    frame = nb.Frame(parent)
+    frame, wide = nb.Frame(parent), scaled(parent, WIDE)
     frame.columnconfigure(1, weight=1)
     # EDMC makes every plugin's tab when its settings open, and OK is for all of them:
     # this one has been looked at once it comes on the screen.
@@ -49,7 +49,7 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
             (SAVE, lambda: _save_all(cmdr, is_beta)), ("Test connection", lambda: _test_connection(cmdr)),
             ("Send past journals", _send_past_journals), (WHAT_IS_SENT, lambda: _show_in_full(frame))), start=1):
         nb.Button(top, text=text, command=do).grid(row=0, column=column, sticky=tk.W, padx=(8, 0))
-    _ui["prefs_status"] = nb.Label(frame, text=ONLY_YOU, justify=tk.LEFT, wraplength=WIDE)
+    _ui["prefs_status"] = nb.Label(frame, text=ONLY_YOU, justify=tk.LEFT, wraplength=wide)
     _ui["prefs_status"].grid(row=1, column=0, columnspan=2, sticky=tk.W, padx=10)
     if wiring._newer is not None:
         newer = nb.Frame(frame)
@@ -62,7 +62,7 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     nb.EntryMenu(frame, textvariable=_ui["site_var"]).grid(row=4, column=1, sticky=tk.EW, padx=10)
 
     def means(row: int, text: str) -> None:
-        nb.Label(frame, text=text, justify=tk.LEFT, wraplength=WIDE).grid(row=row, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
+        nb.Label(frame, text=text, justify=tk.LEFT, wraplength=wide).grid(row=row, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
 
     def box(row: int, name: str, text: str, on: bool, across: int = 2) -> None:
         _ui[name] = tk.IntVar(value=1 if on else 0)
