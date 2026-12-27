@@ -4,7 +4,12 @@ import { parseId64 } from '$lib/domain/id64';
 import { compare } from '$lib/persistence/stores';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import { recorded } from './economy-fixtures';
-import { snapshotFromExplore, toggleComparison } from './shortlist';
+import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
+import {
+  snapshotFromDetail,
+  snapshotFromExplore,
+  toggleComparison,
+} from './shortlist';
 
 const system = {
   id64: parseId64('9007199254740993'),
@@ -106,5 +111,43 @@ describe('Finder shortlist actions', () => {
     const kept = localStorage.getItem(PERSISTENCE_KEYS.compare) ?? '';
     expect(kept).toContain(row.name!);
     expect(kept).not.toContain('"picks"');
+  });
+
+  it('takes from a system’s own page its place, its star and its worlds, where every body is known', () => {
+    const detail = referenceSystemDetail();
+    const [star, planet] = [
+      { ...detail.bodies[0], isMainStar: true, bodyClass: 'K (Orange) Star' },
+      { ...detail.bodies[0], isMainStar: null, bodyClass: 'Water world' },
+    ];
+    const known = {
+      ...detail,
+      x: 1,
+      y: 2,
+      z: 3,
+      bodies: [star, planet, { ...planet, bodyClass: 'Icy body' }],
+      sourceBodyCount: 3,
+    };
+    expect(snapshotFromDetail(known)).toEqual({
+      id64: detail.id64,
+      name: detail.name,
+      coords: { x: 1, y: 2, z: 3 },
+      main_star_type: 'K (Orange) Star',
+      elw_count: 0,
+      ww_count: 1,
+      ammonia_count: 0,
+    });
+    // Nor where nobody knows how many there are.
+    expect(
+      snapshotFromDetail({ ...known, sourceBodyCount: null }),
+    ).not.toHaveProperty('ww_count');
+    // With a body missing there may be more: nothing is counted.
+    expect(
+      snapshotFromDetail({ ...known, x: undefined, sourceBodyCount: 9 }),
+    ).toEqual({
+      id64: detail.id64,
+      name: detail.name,
+      coords: { x: null, y: 2, z: 3 },
+      main_star_type: 'K (Orange) Star',
+    });
   });
 });

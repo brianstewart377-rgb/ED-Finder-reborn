@@ -237,6 +237,8 @@ describe('since they were last here', () => {
       });
     });
 
+    // Nine hours of the page's clock, twenty seconds at a time: two to four and a
+    // half seconds of work, which a slow machine does not do in the usual five.
     it('does not say by itself that they are here, all night, and says it once they do something', async () => {
       render(HomeNow);
       await waitFor(() => expect(asked()).toBe(1));
@@ -250,7 +252,7 @@ describe('since they were last here', () => {
       await fireEvent.wheel(document.body);
       expect(await box()).toHaveTextContent('Sol, which you saved');
       expect(asked()).toBe(2);
-    });
+    }, 20_000);
 
     it.each([
       ['a press', () => fireEvent.click(document.body)],

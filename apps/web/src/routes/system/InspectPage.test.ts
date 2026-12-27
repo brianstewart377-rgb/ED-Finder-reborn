@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import realPlan from '$lib/features/plan/__fixtures__/plan-propose-real.json';
 import * as api from '$lib/api/client';
@@ -27,7 +27,7 @@ import {
 import { addSite, emptyPlan, plannerToRecord } from '$lib/features/plan/model';
 import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
-import { colonyProjects } from '$lib/persistence/stores';
+import { colonyProjects, compare } from '$lib/persistence/stores';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
 
 const { mockedPage, mockedGoto, mockedReplaceState } = vi.hoisted(() => ({
@@ -377,6 +377,60 @@ describe('the line under the name', () => {
     complete: 4,
     left_t: 100,
   };
+
+  it('is named in the browser’s tab, and passed on: to Compare, to a friend, to the plan', async () => {
+    const written = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: written },
+    });
+    compare.set([]);
+    mockedPage.url.searchParams.set('from', 'by=economy&economy=Tourism');
+    renderInspect();
+    const about = await screen.findByRole('group', { name: /^Pass on /u });
+    const name = about.getAttribute('aria-label')!.slice('Pass on '.length);
+    await waitFor(() =>
+      expect(document.title).toBe(`${name} · System · ED-Finder`),
+    );
+    await fireEvent.click(
+      within(about).getByRole('button', { name: 'Compare' }),
+    );
+    expect(get(compare).value.map((one) => one.id64)).toEqual([inspectedId]);
+    expect(
+      within(about).getByRole('link', { name: 'Open Compare' }),
+    ).toHaveAttribute('href', '/find?by=economy&open=compare');
+    await fireEvent.click(
+      within(about).getByRole('button', { name: 'Comparing' }),
+    );
+    expect(get(compare).value).toEqual([]);
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent('You can claim it now'),
+    );
+    await fireEvent.click(
+      within(about).getByRole('button', { name: 'Copy for a friend' }),
+    );
+    expect(about).toHaveTextContent('Copied: paste it into your chat.');
+    const lines = written.mock.lastCall![0].split('\n');
+    expect(lines[0]).toMatch(new RegExp(`^${name}: .+ up to \\d`, 'u'));
+    expect(lines[1]).toMatch(/^You can claim it now: /u);
+    expect(lines[2]).toMatch(
+      new RegExp(`^https?://.+/system\\?system=${inspectedId}$`, 'u'),
+    );
+    expect(within(about).getByRole('link', { name: 'Spansh' })).toHaveAttribute(
+      'href',
+      `https://spansh.co.uk/system/${inspectedId}`,
+    );
+    // For the economy that was looked for on the way here.
+    expect(screen.getByRole('link', { name: 'Plan here' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(
+        new RegExp(
+          `^/build/plan\\?system=${inspectedId}&find=\\d+\\.Tourism\\*`,
+          'u',
+        ),
+      ),
+    );
+  });
 
   it('tells a visitor whether it can be claimed, and from where', async () => {
     renderInspect();

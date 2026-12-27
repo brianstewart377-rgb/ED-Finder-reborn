@@ -15,6 +15,7 @@
   import {
     ApiError,
     getSystem,
+    getSystemEconomies,
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
@@ -22,11 +23,13 @@
   import MyPlace from '$lib/features/claims/MyPlace.svelte';
   import SystemStands from '$lib/features/claims/SystemStands.svelte';
   import { findOptions } from '$lib/features/explore/find-home';
+  import { lookedFor, pickFor } from '$lib/features/explore/looked-for';
   import {
     navigateWithAnchor,
     readExploreAnchor,
   } from '$lib/features/explore/navigation';
   import { mapHref } from '$lib/features/map/map-href';
+  import { planHereQuery } from '$lib/features/plan/find-advice';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { rememberSystem } from '$lib/persistence/recent-systems';
@@ -91,6 +94,23 @@
     from ? `${resolve('/find')}?${new URLSearchParams(from)}` : null,
   );
   const nearHref = $derived(systemId ? searchNearHref(systemId) : null);
+
+  // What Find advises here goes along to an empty plan, as from Find itself: for
+  // the economy that was looked for, or else the one it is strongest in.
+  const facts = createQuery(() => ({
+    queryKey: queryKeys.systemEconomies(systemId ?? ('' as Id64)),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getSystemEconomies(systemId!, signal),
+    enabled: false,
+  }));
+  const planHref = $derived.by((): string => {
+    const picks = mine.planned ? [] : (facts.data?.card.picks ?? []);
+    const pick = pickFor(picks, lookedFor(from));
+    return `/build/plan?${planHereQuery({
+      id64: systemId ?? '',
+      card: { picks: pick ? [pick] : [] },
+    })}`;
+  });
 
   /** The same search (economy, distances, filters), near this system, with
    *  it selected so the map shows it. Opened from no search, Find by economy
@@ -162,7 +182,7 @@
     {/if}
     <!-- The main one last, as on every page. It keeps its place while those
          before it come. -->
-    <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
+    <Key kind="main" href={resolve(planHref as '/build/plan')}
       >{mine.planned ? 'Open your plan' : 'Plan here'}</Key
     >
   </nav>
@@ -173,7 +193,13 @@
   <MyPlace id64={systemId!} {mine} />
 {/snippet}
 
-<svelte:head><title>System · ED-Finder</title></svelte:head>
+<svelte:head
+  ><title
+    >{detail.data && detail.data.id64 === systemId
+      ? `${detail.data.name} · `
+      : ''}System · ED-Finder</title
+  ></svelte:head
+>
 <WorkspaceHeader />
 <main
   class="inspect-page product-page"

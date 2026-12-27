@@ -9,3 +9,7 @@ export const findHome = (): `/find?${string}` => '/find?by=economy';
 /** The same, with "Only what I can claim now" ticked. */
 export const findClaimable = (): `/find?${string}` =>
   '/find?by=economy&claimable=now';
+
+/** Find, with Compare open. */
+export const compareHref = (): `/find?${string}` =>
+  '/find?by=economy&open=compare';
