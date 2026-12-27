@@ -223,11 +223,15 @@ def stops_from(rows: Iterable[Row], before: Row | None = None) -> list[Stop]:
         if finished and stops and where != stops[-1].system_id64:
             # The game writes the last line of a sample when the tool is next in the hand, which can
             # be in the next system. They were not back where the plant is: it is a sample of that stop.
-            there = next((stop for stop in reversed(stops) if stop.system_id64 == where), None)
-            if there is not None:
-                there.at = there.at or row['event_timestamp']
-                there.add_sample(row['body_id'], line)
-                continue
+            place = next((number for number in reversed(range(len(stops))) if stops[number].system_id64 == where), None)
+            if place is None:
+                # No other line has them there. It was before they came to where they are.
+                place = len(stops) - 1
+                stops.insert(place, _stop(row))
+                stops[place].at = None
+            stops[place].at = stops[place].at or stops[place + 1].at
+            stops[place].add_sample(row['body_id'], line)
+            continue
         if not stops or (where is not None and where != stops[-1].system_id64):
             stops.append(_stop(row))
         stop = stops[-1]

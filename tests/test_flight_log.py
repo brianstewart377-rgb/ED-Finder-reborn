@@ -128,6 +128,9 @@ def test_a_sample_whose_last_line_comes_in_the_next_system_is_of_the_stop_it_was
     before = f.jump(f.ETA, f.YU_P, "2026-12-19T23:50:00Z")
     assert [(stop["system_name"], stop["samples"]) for stop in day(before, first[1], late, after)["stops"]] == [
         (f.YU_P, ["Stratum Tectonicas"]), (f.WU_F, [])]
+    # Nothing says that they were there: it was before they came to the next one all the same.
+    assert [(stop["system_name"], stop["samples"]) for stop in day(first[1], late, after)["stops"]] == [
+        (f.YU_P, ["Stratum Tectonicas"]), (f.WU_F, [])]
 
 
 def test_a_place_with_no_jump_to_it_is_found_in_the_galaxy():
