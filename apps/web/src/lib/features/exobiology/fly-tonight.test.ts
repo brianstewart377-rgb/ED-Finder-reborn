@@ -59,9 +59,14 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
     user: { account_id: 'me', commander_name: null, is_owner: false },
   });
   vi.mocked(api.getExobiologyTargets).mockResolvedValue(real);
-  vi.mocked(api.getWhereToSellFrom).mockResolvedValue(
-    selling as api.ExobiologyWhereToSell,
-  );
+  // As if a station that buys samples were near enough to end there.
+  vi.mocked(api.getWhereToSellFrom).mockResolvedValue({
+    ...(selling as api.ExobiologyWhereToSell),
+    samples: {
+      ...(selling.samples as api.ExobiologySellingPlaces),
+      nearest: { ...selling.samples.nearest, distance_ly: 120 } as never,
+    },
+  });
   vi.mocked(api.getTrips).mockResolvedValue({
     ready: true,
     trips: [],
@@ -89,7 +94,10 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
     .getAllByTestId('exo-row')
     .map((row) => within(row).getByRole('heading').textContent!.trim());
   await fireEvent.click(
-    await screen.findByRole('button', { name: 'Fly these tonight' }),
+    // How many, and how far it is through all of them.
+    await screen.findByRole('button', {
+      name: /^Fly these 4 tonight, about \d+ jumps$/u,
+    }),
   );
   await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
   expect(theRoutes.routes[0]).toMatchObject({

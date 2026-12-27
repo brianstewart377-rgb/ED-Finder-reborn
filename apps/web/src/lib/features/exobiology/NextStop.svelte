@@ -23,6 +23,7 @@
   import type { Whose } from './codex-mark';
   import {
     farOut,
+    IF_ALL_THERE,
     millions,
     payFigures,
     perHour,
@@ -101,7 +102,12 @@
     stop === null
       ? []
       : [
-          ...payFigures(stop, planets),
+          // How likely it is to be there stands beside them, on the gauge; and on a
+          // phone they have one row, so that the large key is on the first screen.
+          ...payFigures(stop, planets).map(({ text, label }) => ({
+            text,
+            label: label === IF_ALL_THERE ? 'with the bonus' : label,
+          })),
           ...(perHour(stop, planets)
             ? [{ label: 'an hour', text: millions(stop.cr_per_hour, 0) }]
             : []),

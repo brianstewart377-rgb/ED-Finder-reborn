@@ -15,19 +15,23 @@ import {
   type TripWaiting,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
+import type { Places } from '$lib/galaxy-map/numbered-stops';
 import type { Point } from '$lib/features/exobiology/good-order';
+import { howFar } from '$lib/features/exobiology/exobiology';
 import { counted } from '$lib/features/exobiology/my-samples';
 import { createMyRoute, placeOf } from '$lib/features/route/my-route.svelte';
 import { dayToday } from './flown';
 import { endingAt, inGoodOrder, toRoute, wayInWords } from './trip-ahead';
 import { wholeWay } from './trip-order';
 import { createTripChanges, type Into } from './trips-ahead.svelte';
-import { bestEnd, endsFor, type End } from './where-it-ends';
+import { bestEnd, endsFor, NEAR_END_LY, type End } from './where-it-ends';
 
 export type Evening = Readonly<{
   /** Whose EDMC it goes to, by their Frontier ID; else the one who is picked
    *  for the site, or who flew last. */
   commander?: string | null;
+  /** Where the systems are, as far as the page knows. */
+  places?: Places | null;
   /** Where they set out from, and the most their ship jumps. */
   start?: Point | null;
   rangeLy?: number | null;
@@ -43,6 +47,23 @@ export type Tonight = Readonly<{
   before: MyRoute | null;
   waited: TripWaiting | null;
 }>;
+
+/** How far it is through all of them: "about 18 jumps". Null where the page does
+ *  not know that. */
+export function howFarTonight(
+  stops: readonly TripAheadStop[],
+  { places = null, start = null, rangeLy = null }: Evening,
+): string | null {
+  if (!start || !rangeLy || !stops.every((one) => places?.[one.system_id64]))
+    return null;
+  const { after } = inGoodOrder(stops, {
+    places: places!,
+    start,
+    rangeLy,
+    endsThere: false,
+  });
+  return `about ${wayInWords(after, rangeLy)}`;
+}
 
 const listOf = (now: MyRoutes | null, commander: string | null) =>
   now?.routes.find((one) => (one.commander ?? null) === commander) ??
@@ -81,7 +102,7 @@ export function createFlyTonight() {
     stops: readonly TripAheadStop[],
     { start = null, rangeLy = null }: Evening,
     into: Into,
-  ): Promise<{ trip: TripAhead; words: string } | null> {
+  ): Promise<{ trip: TripAhead; words: string; without: string } | null> {
     const added = await trips.addSystems(stops, { ...into, fresh: true });
     let trip = added.trip;
     if (!trip) {
@@ -99,9 +120,10 @@ export function createFlyTonight() {
       return kept;
     };
     let now = order(trip.stops, false).stops;
-    const sells = await placeToSell(
+    const nearest = await placeToSell(
       now.findLast((one) => trips.places[one.system_id64]) ?? now[0],
     );
+    const sells = nearest && nearest.ly <= NEAR_END_LY ? nearest : null;
     const ending = sells && endingAt(now, sells.stop);
     const ends = ending !== null && ending.length <= TRIP_STOPS_MAX;
     if (ends) now = ending;
@@ -130,6 +152,10 @@ export function createFlyTonight() {
         `about ${way}`,
         ...(ends && sells ? [`ends at ${sells.name}`] : []),
       ].join(', '),
+      without:
+        nearest && !sells
+          ? ` The nearest place to sell is ${howFar(nearest.ly)} from its last stop, so it is not in the trip.`
+          : '',
     };
   }
 
@@ -220,7 +246,7 @@ export function createFlyTonight() {
       try {
         const planned = await plan(stops, evening, { called });
         if (!planned) return;
-        const { trip, words } = planned;
+        const { trip, words, without } = planned;
         const commander = route.theirs(evening.commander);
         const was = instead(evening.commander);
         const now = await route.send(toRoute(trip.stops), {
@@ -235,8 +261,8 @@ export function createFlyTonight() {
           ...was,
           sent,
           words: sent
-            ? `${words}. In EDMC${whose ? ` for ${whose}` : ''} within a minute.`
-            : `${words}. EDMC did not get it. Open the trip and send it from there.`,
+            ? `${words}.${without} In EDMC${whose ? ` for ${whose}` : ''} within a minute.`
+            : `${words}.${without} EDMC did not get it. Open the trip and send it from there.`,
         };
         void lookAtTheLog();
       } finally {

@@ -125,7 +125,7 @@ it('stands in the order of the trip, with the same next one as EDMC', async () =
   expect(names()).toEqual([D, C, E, A, B].map(({ name }) => name));
   // The way is from stop to stop, as they fly it.
   const [first, second, , fourth] = screen.getAllByTestId('exo-trip');
-  expect(first).toHaveTextContent(`from ${real.start.name}`);
+  expect(first).not.toHaveTextContent('from');
   expect(second).toHaveTextContent('from the stop before');
   expect(fourth).toHaveTextContent(`from ${real.start.name}`);
   // It is in an order already.
@@ -199,7 +199,7 @@ it('leaves the list alone for the trip of another commander, for shopping and fo
   theRoutes.commanders = [ONE, TWO];
   has(TRIP, 0, TWO.journal_fid);
   await open();
-  await screen.findByRole('button', { name: 'Fly these tonight' });
+  await screen.findByRole('button', { name: /^Fly these \d+ tonight/u });
   expect(names()[0]).toBe(A.name);
   const systems = new Set([A.id64, B.id64]);
   expect(

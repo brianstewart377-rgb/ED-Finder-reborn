@@ -538,6 +538,12 @@ describe('the list', () => {
     // The trip's worth together, and each planet's own.
     expect(rowsShown()[0]).toHaveTextContent('3 planets on one trip');
     expect(rowsShown()[0]).toHaveTextContent('103 M on average');
+    // The same sum above it, in fewer words: its chance is beside it.
+    expect(
+      [...screen.getByTestId('exo-next').querySelectorAll('dl > div')].map(
+        (one) => one.textContent!.replace(/\s+/gu, ' ').trim(),
+      ),
+    ).toEqual(['on average 103 M', 'with the bonus 285 M', 'an hour 128 M']);
     expect(rowsShown()[0]).toHaveTextContent('128 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
