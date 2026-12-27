@@ -42,6 +42,7 @@ vi.mock('$app/state', () => ({ page: mockedPage }));
 /** What the browser's address bar shows after the page's last replaceState. */
 let addressBar: URL | null = null;
 vi.mock('$app/navigation', () => ({
+  afterNavigate: (then: () => void) => then(),
   goto: mockedGoto,
   replaceState: mockedReplaceState,
 }));
@@ -265,6 +266,24 @@ describe('Inspect tab URL state', () => {
       expect(mockedReplaceState).not.toHaveBeenCalled();
     },
   );
+
+  it('is on the tab it was left on after Back, which only the address bar knows', async () => {
+    // SvelteKit gives Back the address the page was opened on.
+    const before = location.href;
+    history.replaceState(
+      null,
+      '',
+      `/system?system=${inspectedId}&tab=stations`,
+    );
+    try {
+      renderInspect();
+      expect(
+        await screen.findByRole('tab', { name: 'Stations' }),
+      ).toHaveAttribute('aria-selected', 'true');
+    } finally {
+      history.replaceState(null, '', before);
+    }
+  });
 
   it('round-trips tab choices on reload while preserving the system, originating URL and navigation state', async () => {
     arriveFrom('archetype=flexible&min-tier=A&page_size=1&campaign=survey', {

@@ -39,11 +39,14 @@
   let {
     first = 'targets',
     at,
+    onview,
   }: {
     first?: string | null;
     /** The address itself: another object each time somebody comes here, to
      * the address the page has already too. */
     at?: URL;
+    /** They have pressed another view. */
+    onview?: (view: string) => void;
   } = $props();
   const named = (): View | undefined =>
     VIEWS.find((one) => one.id === first)?.id;
@@ -124,15 +127,17 @@
   // "Go to" names a view while the page is open.
   $effect(() => {
     void at;
-    untrack(() => {
-      const next = named();
-      if (next) show(next);
-    });
+    untrack(() => show(named() ?? 'targets'));
   });
 
   function show(next: View): void {
     view = next;
     if (!opened.includes(next)) opened = [...opened, next];
+  }
+
+  function press(next: View): void {
+    show(next);
+    onview?.(next);
   }
 
   async function navigate(event: KeyboardEvent): Promise<void> {
@@ -151,7 +156,7 @@
 
   /** Opens a view and puts the keyboard on its tab. */
   async function go(next: View): Promise<void> {
-    show(next);
+    press(next);
     await tick();
     document.getElementById(`exo-tab-${view}`)?.focus();
   }
@@ -167,7 +172,7 @@
         aria-selected={view === one.id}
         aria-controls={`exo-view-${one.id}`}
         tabindex={view === one.id ? 0 : -1}
-        onclick={() => show(one.id)}
+        onclick={() => press(one.id)}
         onkeydown={(event) => void navigate(event)}>{one.label}</button
       >
     {/each}

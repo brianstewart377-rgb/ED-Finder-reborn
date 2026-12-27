@@ -47,6 +47,7 @@ const session = await vi.hoisted(async () => {
 });
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({
+  afterNavigate: vi.fn(),
   goto: mockedGoto,
   replaceState: vi.fn(),
 }));
