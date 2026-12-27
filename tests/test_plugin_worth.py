@@ -8,12 +8,14 @@ holds: tests/test_plugin_life.py.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
 
+from edfinder_api.exobiology import my_samples
 from tests.test_edmc_plugin import HOME_ADDRESS, PLUGIN, counted, jumped, plugin
 from tests.test_plugin_life import A_G, HOME, found, honk, mapped, near, planet, sampled
 
@@ -218,8 +220,20 @@ def test_somebody_who_walked_there_takes_no_bonus_away_and_is_told_of_beside_it(
     planets = told(star(), like(life=2, walked=True))
     assert planets.bodies[13].spot().pays == "21 M, or 104 M with the bonus" and planets.bodies[13].spot().walked is True
     assert "walked on" in planets.lines()[0]
-    # What is on board is counted as ED-Finder counts it, without.
-    assert planets.bodies[13].times() == 1
+
+
+@pytest.mark.parametrize("walked", [None, False, True])
+@pytest.mark.parametrize("logged", [None, False, True])
+def test_a_finished_sample_counts_as_often_here_as_on_ed_finder(walked, logged):
+    """What is on board is ED-Finder's sum with what came after it: both have to go by one rule. Where the
+    game wrote no scan of the planet (it was scanned the evening before) the sample's own word is enough."""
+    planets = told(*([] if walked is None else [star(), like(life=2, walked=walked)]))
+    line = {**sampled(), "WasLogged": logged}
+    planets.entry(line)
+    sample = my_samples.Sample(**{one.name: None for one in dataclasses.fields(my_samples.Sample)} | {"was_logged": logged})
+    five = my_samples.bonus(sample, lived_in=False, walked_on_before=walked is True) == my_samples.BONUS_YES
+    assert planets.sampled_now(line) == life.PRICES["stratum_07"] * (5 if five else 1)
+    assert five is (logged is False and walked is not True)
 
 
 def test_a_mapped_planet_pays_what_its_kinds_add_up_to():

@@ -8,6 +8,7 @@ repo has no real one of are MADE UP from the game's own field names, and say so.
 from __future__ import annotations
 
 import json
+import os
 import time
 import types
 import zipfile
@@ -284,6 +285,144 @@ def test_the_planets_go_with_the_next_jump_and_stay_through_a_restart_of_the_gam
     assert shown(planet(), jumped(HOME_ADDRESS, "Location")) == shown(planet())
     # The jump itself was not seen: the next scan is of another system all the same.
     assert shown(planet(), planet("B 1", 20, life=None)[0] | {"SystemAddress": 77}) == ["B 1: life not counted · not walked on · 812 ls · 0.24 g"]
+
+
+# -- the last line of a sample, that the game writes late ---------------------------------------
+
+
+AWAY, ELSEWHERE = 77, "Col 285 Sector AB-C d1-2"
+
+
+def away(*lines) -> "list[dict]":
+    """The same lines in another system."""
+    return [{**one, "SystemAddress": AWAY, **{name: one[name].replace(HOME, ELSEWHERE) for name in ("BodyName", "StarSystem") if name in one}}
+            for line in lines for one in (line if isinstance(line, list) else [line])]
+
+
+class Heard:
+    """A ``Life`` with what it said at the top of the screen, and what it put on board."""
+
+    def __init__(self, *lines):
+        self.life = plugin.Life(now=lambda: self.now)
+        self.life.on_note = lambda note: self.notes.append((note.title, note.words))
+        self.life.on_board = lambda fid, at, worth: self.board.append(worth)
+        self.notes, self.board, self.now = [], [], 0.0
+        self.then(*lines)
+
+    def then(self, *lines) -> "list[tuple[str, str]]":
+        """What is said of these."""
+        self.notes.clear()
+        for line in lines:
+            for one in line if isinstance(line, list) else [line]:
+                self.now = plugin.having("seconds_of")[0].seconds_of(one["timestamp"])
+                self.life.line(MY_FID, one)
+        return list(self.notes)
+
+    def shown(self) -> "list[str]":
+        return self.life.lines_now()
+
+
+THREE = [sampled(scan="Log"), sampled(scan="Sample"), sampled(scan="Sample")]
+LAST = {**sampled(), "Species_Localised": "Stratum Tectonicas", "WasLogged": False}
+JUMPS = {"timestamp": "2026-12-24T20:40:00Z", "event": "StartJump", "JumpType": "Hyperspace", "SystemAddress": AWAY}
+FIRST_TIME = 95_054_000
+
+
+def test_a_samples_last_line_that_comes_in_the_next_system_takes_nothing_from_that_one():
+    """Who gets into the SRV as soon as the third sample is taken has the game's last line of it only when the
+    tool is next in the hand: on the next planet, or in the next system. It names the planet of the plant."""
+    heard = Heard(jumped(HOME_ADDRESS, name=HOME), planet(life=2), near("ApproachBody"), mapped("Stratum", "Bacterium"), *THREE)
+    # It is no longer there to be sampled: nothing they leave behind is worth a word.
+    assert heard.then(JUMPS) == []
+    heard.then(jumped(AWAY, name=ELSEWHERE), away(planet("B 2", 20, life=3), mapped("Stratum", "Frutexa", "Bacterium", name="B 2", number=20),
+                                                planet("B 4", 21, life=5), near("ApproachBody", 20)))
+    before = heard.shown()
+    assert before[0].startswith("B 2: 3 life signals") and before[2].startswith("Then B 4")
+    # Not a word of what is left "here": they are somewhere else.
+    assert heard.then(LAST) == [("Stratum Tectonicas: 3 of 3 samples", "19 M, or 95 M with the bonus")]
+    assert heard.board == [FIRST_TIME] and heard.shown() == before
+    # And when they go back there it is done.
+    heard.then(jumped(HOME_ADDRESS, name=HOME), planet(life=2))
+    assert heard.shown()[0].startswith("A 4: 1 kind left to sample")
+
+
+def test_a_samples_last_line_that_comes_on_the_next_planet_leaves_them_there():
+    heard = Heard(jumped(HOME_ADDRESS, name=HOME), planet(life=2), planet("A 5", 14, life=3), mapped("Stratum", "Bacterium"),
+                  near("ApproachBody"), *THREE, near("LeaveBody"), near("ApproachBody", 14))
+    assert heard.shown()[0].startswith("A 5: 3 life signals")
+    assert heard.then(LAST) == [("Stratum Tectonicas: 3 of 3 samples", "19 M, or 95 M with the bonus")]
+    assert heard.shown()[0].startswith("A 5: 3 life signals") and heard.shown()[1].startswith("Then A 4: 1 kind left")
+    # In time it says what is left.
+    here = Heard(planet(life=2), mapped("Stratum", "Bacterium"), near("ApproachBody"), *THREE)
+    assert here.then(LAST) == [("Stratum Tectonicas: 3 of 3 samples", "19 M, or 95 M with the bonus · 1 kind left to sample here")]
+
+
+def test_who_dies_before_the_last_line_of_a_sample_has_it_to_do_again():
+    heard = Heard(jumped(HOME_ADDRESS, name=HOME), planet(life=2), mapped("Stratum", "Bacterium"), *THREE, JUMPS, jumped(AWAY, name=ELSEWHERE))
+    heard.then({"timestamp": "2026-12-24T21:00:00Z", "event": "Died"}, jumped(HOME_ADDRESS, name=HOME), planet(life=2))
+    assert heard.shown()[0].startswith("A 4: 2 life signals")
+
+
+# -- EDMC started again ---------------------------------------------------------------------------
+
+
+EVENING = [jumped(HOME_ADDRESS, name=HOME), honk(2), *planet("A 1", 1, life=2), *planet("A 2", 2, life=1), found(2),
+           mapped("Stratum", "Bacterium", name="A 1", number=1), near("ApproachBody", 1), sampled(number=1)]
+OLD = 9 * 60 * 60
+
+
+class Played:
+    """A folder of journals, and EDMC started when they were written long ago."""
+
+    def __init__(self, folder: Path, *evenings: "tuple[str, list[dict]]"):
+        self.folder, self.now, self.queued = folder, time.time(), 0
+        for number, (fid, lines) in enumerate(evenings):
+            path = folder / ("Journal.2026-12-%02dT200000.01.log" % (number + 1))
+            write(path, loaded(fid), *lines)
+            os.utime(path, (self.now - OLD, self.now - OLD))
+        self.out, _ = sender(types.SimpleNamespace(post=None))
+        self.told, self.board = [], []
+        self.out.life = self.life = plugin.Life(lambda: self.told.append(1))
+        self.life.on_board = lambda *what: self.board.append(what)
+        self.life.on_note = lambda note: self.told.append(note)
+        self.follower = plugin.Follower(lambda: folder, self.out, clock=Clock(self.now))
+        self.follower.look()
+
+    def plays(self, *lines, fid=MY_FID) -> "list[str]":
+        write(self.folder / "Journal.2026-12-26T100000.01.log", loaded(fid), *lines)
+        self.follower.look()
+        return self.life.lines_now()
+
+
+def test_what_was_sampled_the_evening_before_is_done_when_edmc_is_started_again(tmp_path):
+    played = Played(tmp_path, (MY_FID, EVENING))
+    # They may be anywhere now: until the game says where, nothing is shown. And nothing of that evening goes.
+    assert (played.life.lines_now(), played.life.looked(), played.life.done_in()) == ([], (None, [], "", ""), None)
+    assert (list(played.out.items), list(played.out.explored), played.told, played.board) == ([], [], [], [])
+    assert played.plays() == []
+    lines = played.plays(jumped(HOME_ADDRESS, "Location", name=HOME))
+    assert [line.split(" · ")[0] for line in lines] == ["A 2 first: 1 life signal", "A 1: 1 kind left to sample", "Bacterium 8.4 to 9.7 M"]
+    # The window was told, though the system is the one it was.
+    assert len(played.told) == 1
+
+
+def test_who_is_somewhere_else_today_finds_it_done_when_they_come_back(tmp_path):
+    played = Played(tmp_path, (MY_FID, EVENING))
+    assert played.plays(jumped(AWAY, "Location", name=ELSEWHERE)) == []
+    assert played.plays(jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=2)) == ["A 1: 1 kind left to sample · 812 ls · 0.24 g"]
+
+
+def test_of_two_commanders_each_has_their_own_evening_and_the_last_three_are_read(tmp_path):
+    other = [jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=2), sampled(number=1)]
+    short = [jumped(5, name="Sol")]
+    for evenings, known in (([(OTHER_FID, other), (MY_FID, short), (MY_FID, short)], True), ([(OTHER_FID, other), *[(MY_FID, short)] * 3], False)):
+        folder = tmp_path / str(known)
+        folder.mkdir()
+        played = Played(folder, *evenings)
+        assert played.plays(jumped(HOME_ADDRESS, "Location", name=HOME), *planet("A 1", 1, life=2))[0].startswith("A 1: 2 life signals")
+        played.life.follow(OTHER_FID)
+        assert played.life.lines_now() == []
+        assert ("1 kind left" in played.plays(jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=2), fid=OTHER_FID)[0]) is known
 
 
 # -- nothing to remember ----------------------------------------------------------------------
