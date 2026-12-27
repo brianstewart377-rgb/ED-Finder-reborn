@@ -231,7 +231,7 @@ describe('"Docked? Build it" on a build’s card', () => {
     const goods = screen.getByRole('link', { name: /^Its goods in Haul: /u });
     expect(goods).toHaveAttribute(
       'href',
-      `/build/haul?system=${TWO_SITE_SYSTEM}&build=${newer.market_id}`,
+      `/build/haul?system=42&build=${newer.market_id}`,
     );
     expect(
       goods.compareDocumentPosition(screen.getByLabelText('Facility')),
