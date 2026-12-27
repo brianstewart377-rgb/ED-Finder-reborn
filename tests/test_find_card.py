@@ -999,8 +999,11 @@ def test_the_page_has_words_for_every_name_a_card_can_carry():
     }
     assert {name: len(found) for name, found in keyed.items()} == {
         "ways": 3, "colours": 4, "places": 3, "levels": 4, "orders": 5, "unknowns": 3}
+    # The two orders a member picks from have their words where they are picked.
+    picked = (WEB / "EconomyPicker.svelte").read_text(encoding="utf-8")
     without_words = sorted(f"{group}: {name}" for group, found in keyed.items()
-                           for name in found if f"\n  {name}:" not in words)
+                           for name in found if f"\n  {name}:" not in words
+                           and not (group == "orders" and f"\n    {name}: '" in picked))
     assert without_words == []
     # Each of these has a sentence of its own, chosen by its name.
     named = of(models.CardPick, "warnings") | {"signals"}
