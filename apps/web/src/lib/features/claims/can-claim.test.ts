@@ -105,6 +105,39 @@ describe('whether a system can be claimed, in words', () => {
     );
   });
 
+  it('says that it is just over what a claim reaches, where the figure alone would not', () => {
+    // Wregoe ZN-X c28-2 is 15.0008 ly from the nearest seller: 15.0 would be in
+    // reach. Each further 15 ly takes one claim more, and has the same edge.
+    const at = (distance_ly: number, claims: number) => {
+      const line = said({
+        ...FAR,
+        claims,
+        seller: { ...FAR.seller!, distance_ly },
+      });
+      return [line.whole, sellerWords(line.seller!, NOW).where];
+    };
+    expect(at(15.0008, 2)).toEqual([
+      'Not yet: at least 2 claims in a row, nearest seller just over 15 ly away',
+      'just over 15 ly away',
+    ]);
+    expect(at(30.04, 3)[1]).toBe('just over 30 ly away');
+    expect(at(105.3, 8)[1]).toBe('just over 105 ly away');
+    expect(at(15.06, 2)[1]).toBe('15.1 ly away');
+    expect(at(29.96, 2)[1]).toBe('30.0 ly away');
+    const nobody = said({
+      ...FAR,
+      seller: null,
+      claims: 2,
+      inhabited_ly: 15.0008,
+    });
+    expect(nobody.whole).toMatch(/nearest people just over 15 ly away$/u);
+    expect(nobody.behind[1]).toMatch(/system is just over 15 ly away\.$/u);
+    // In reach, to the last bit: nothing to add.
+    expect(
+      said({ ...NEAR, seller: { ...NEAR.seller!, distance_ly: 15 } }).whole,
+    ).toBe('You can claim it now: 15.0 ly from Wregoe ZN-X c28-28');
+  });
+
   it('says what has changed since a system was saved, and only then', () => {
     expect(said(SOL, { freeOn: '2026-12-20' })).toMatchObject({
       tone: 'news',
