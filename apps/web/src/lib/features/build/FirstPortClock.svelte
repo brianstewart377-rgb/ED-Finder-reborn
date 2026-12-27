@@ -128,6 +128,9 @@
     margin-top: 0.1rem;
     color: var(--accent-hi);
   }
+  .first-port-clock :global(.beacon) {
+    margin-bottom: 0.4rem;
+  }
   .late {
     border-color: var(--warn);
   }
