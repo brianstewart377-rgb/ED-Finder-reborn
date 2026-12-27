@@ -8,7 +8,6 @@
     economyRuleIds,
     economyTotal,
     economyWords,
-    OWN_STRENGTH,
     type EconomyWhySelection,
   } from './economy-presentation';
   import Term from '$lib/features/explore/Term.svelte';
@@ -90,7 +89,7 @@
         data-economy-total-note
         >{#if explain}<Term
             label={`${economyPercent(total)} in all`}
-            help={OWN_STRENGTH}
+            of="economy-percent"
           />{:else}{economyPercent(total)} in all{/if}</span
       >{/if}
   </div>

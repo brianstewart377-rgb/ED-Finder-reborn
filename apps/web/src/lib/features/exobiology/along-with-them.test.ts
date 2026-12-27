@@ -759,6 +759,25 @@ it('counts what is new for the codex of the one who is picked, and says whose', 
   expect(asked.mock.lastCall![0].codexOf).toBeUndefined();
 });
 
+it('does not lose the order they fly in for the figure on the switch', async () => {
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'One', at: seen(real.start, 0) },
+      { who: 'Two', at: seen(BETWEEN, 17) },
+    ),
+  );
+  asked.mockResolvedValue({ ...real, new_for_codex: 4 });
+  await open();
+  await fireEvent.click(screen.getByTestId('exo-order'));
+  const inOrder = names();
+  await press(/Commander One/u);
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(names()).toEqual(inOrder);
+  expect(screen.getByTestId('exo-codex-switch')).toHaveTextContent(
+    'New for my codex: 4',
+  );
+});
+
 it('stays with the codex they came from, whoever flies, until they pick one', async () => {
   lastSeen.mockResolvedValue(
     both(

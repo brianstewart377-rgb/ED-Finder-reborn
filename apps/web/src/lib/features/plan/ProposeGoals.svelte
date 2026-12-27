@@ -9,7 +9,6 @@
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import {
     DEMOLISH_HELP,
-    STAT_NOTES,
     STEPS_UP,
     emptyAsk,
     statLabel,
@@ -20,7 +19,7 @@
     type ProposeSwitches,
     type StatName,
   } from './propose';
-  import { STAT_ROWS, signedStat } from './stats-presentation';
+  import { STAT_MEANS, STAT_ROWS, signedStat } from './stats-presentation';
 
   let {
     goals = $bindable(),
@@ -114,10 +113,7 @@
   {@const now = stats?.[goal.stat] ?? 0}
   <fieldset class="goal" data-propose-goal={goal.stat}>
     <legend
-      ><Term
-        label={statLabel(goal.stat)}
-        help={STAT_NOTES[goal.stat]}
-      /></legend
+      ><Term of={STAT_MEANS[goal.stat]} label={statLabel(goal.stat)} /></legend
     >
     <div class="how-much">
       <div

@@ -93,7 +93,9 @@
     OPENING_DISTANCE_LY,
     type MapSystem,
   } from '$lib/galaxy-map/map-content';
+  import { lookAtMe, ME_AIM } from '$lib/galaxy-map/my-place';
   import {
+    carriersPlaces,
     COLONIES_LIMITS,
     colonyNote,
     type Bookmark,
@@ -117,6 +119,7 @@
   import { createMyCarriers } from './my-carriers.svelte';
   import { createMyColonies } from './my-colonies.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
+  import { createMyPlace } from './my-place.svelte';
   import { createTrips } from './trips.svelte';
   import WhereToBuyList from './WhereToBuyList.svelte';
 
@@ -281,6 +284,7 @@
   const myColonies = createMyColonies(() => on);
   const myNotes = createMyNotes();
   const myCarriers = createMyCarriers(() => on.carriers);
+  const myPlace = createMyPlace(() => on.me);
   /** None come for a map that could not start: then there is no waiting. */
   const starsOnTheWay = $derived(
     showing?.starsState === 'loading' && phase !== 'failed',
@@ -319,6 +323,7 @@
   const mapData = $derived<MapData>({
     results: kept,
     showing,
+    me: myPlace.me,
     journeys: myJourneys.journeys,
     colonies: myColonies.colonies,
     carriers: myCarriers.carriers,
@@ -340,6 +345,7 @@
       buying: false,
       targets: false,
       results: false,
+      me: myPlace.missing !== null,
       colonies,
       planned:
         myColonies.state === 'error'
@@ -408,6 +414,18 @@
       ? aimAtAll(TARGETS_ON_MAP, targetsToSee(targets), onPhone() ? 1.6 : 1)
       : null,
   );
+  /** The first look of a visit, where nothing else was asked for: them, and
+   *  their carrier where it is near. */
+  let looksAtMe = $state(false);
+  const meAim = $derived(
+    looksAtMe && myPlace.me
+      ? lookAtMe(
+          myPlace.me,
+          carriersPlaces(myCarriers.carriers ?? []),
+          onPhone() ? 1.6 : 1,
+        )
+      : null,
+  );
   const aim = $derived<MapAim | null>(
     chosen
       ? {
@@ -423,7 +441,7 @@
             ? onTargets
               ? targetsAim
               : buyingAim
-            : resultsAim
+            : (resultsAim ?? meAim)
           : flightLog.flown
             ? aimAtAll(
                 flightAimKey(flightLog.flown.day),
@@ -461,6 +479,25 @@
                 : handed && `buy ${handed.buying.searchedAt}`
               : (resultsAim?.key ?? null)),
   );
+  /** The view it had when this page was last left, if it opens on the same. */
+  const resume =
+    mapLeftAtFor(openedOn) ?? (openedOn === null ? mapLeftAtFor(ME_AIM) : null);
+  /** Whether the first look is settled: there is one of a visit, and none once
+   *  they have taken the map in hand themselves. */
+  let looked = openedOn !== null || resume !== null;
+  $effect(() => {
+    if (!myPlace.settled || (on.carriers && myCarriers.state === 'loading'))
+      return;
+    if (!looked && myPlace.me) looksAtMe = true;
+    looked = true;
+  });
+  // Only the first: once they have looked at something else, nothing brings them
+  // back but the key.
+  $effect(() => {
+    if (meAim && aim !== meAim) looksAtMe = false;
+  });
+  const inHand = () => (looked = true);
+  const own = $derived(myPlace.me?.find(({ first }) => first)?.place ?? null);
 
   // Where the map cannot start (or has not yet), the chosen system still has
   // its card, with its links. A map that has started says what is picked.
@@ -525,7 +562,12 @@
           ]
         : []),
     ];
-    return words.join(' · ') || 'The whole galaxy, with your own systems on it';
+    return (
+      words.join(' · ') ||
+      (meAim
+        ? 'Where you were last seen, with your own systems on it'
+        : 'The whole galaxy, with your own systems on it')
+    );
   });
   /** Where a distance is told from: the search's system, the chosen one, Sol. */
   const buyingFrom = $derived(
@@ -707,7 +749,13 @@
 
 <WorkspaceHeader />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<main class="map-page" onkeydown={keydown}>
+<main
+  class="map-page"
+  onkeydown={keydown}
+  onkeydowncapture={inHand}
+  onpointerdowncapture={inHand}
+  onwheelcapture={inHand}
+>
   <PageHeader
     title="Map"
     {facts}
@@ -812,6 +860,15 @@
                 onclick={() => showAll()}>All results</button
               >
             {/if}
+            {#if own && own.id64 !== id}
+              <button
+                type="button"
+                class="quiet-button"
+                data-map-camera="me"
+                disabled={phase !== 'ready'}
+                onclick={() => choose(own)}>Where I am</button
+              >
+            {/if}
             <button
               type="button"
               class="quiet-button"
@@ -853,7 +910,13 @@
           {/if}
         {/snippet}
         {#snippet status(layer: MapLayerId, words: string)}
-          {#if layer === 'colonies' || layer === 'planned'}
+          {#if layer === 'me'}
+            {#if myPlace.missing}
+              <p class="layer-status" role="status" data-map-status="me">
+                {myPlace.missing}
+              </p>
+            {/if}
+          {:else if layer === 'colonies' || layer === 'planned'}
             {#if on[layer]}
               {#if layer === 'colonies' && myColonies.commanders.length > 1}
                 <div class="whose">
@@ -1114,7 +1177,7 @@
         {aim}
         looks={on}
         hidden={new Set(hidden)}
-        resume={mapLeftAtFor(openedOn)}
+        {resume}
         onLeave={rememberMapLeftAt}
         onPick={(id64) => (picked = id64)}
       >

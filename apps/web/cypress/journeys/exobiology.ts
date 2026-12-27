@@ -249,15 +249,18 @@ describe('What a member does on the Exobiology page', () => {
       cy.get('[data-testid=exo-planned]').should('not.exist');
       cy.get('[data-testid=exo-row] [data-add-to-trip]').first().click();
       cy.get('[data-testid=exo-row] [data-added-to-trip]')
-        .contains(/Added to Trip of \d+ \p{L}+\./u)
+        .contains(/Added to Exobiology, \d+ \p{L}+\./u)
         .parent()
         .should('contain.text', 'Undo');
       cy.contains('button', 'First 10 in a good order').click();
       // The one that is in already is counted out.
       cy.contains('button', 'Add these 10 to trip').click();
-      cy.contains('[data-added-to-trip]', '9 added to Trip of ');
+      cy.contains('[data-added-to-trip]', '9 added to Exobiology, ');
       // And a way to it that stays, at the top of the page.
-      cy.contains('[data-testid=exo-planned]', 'Your trip: Trip of ').should(
+      cy.contains(
+        '[data-testid=exo-planned]',
+        'Your trip: Exobiology, ',
+      ).should(
         'have.attr',
         'href',
         '/map?log=planned-00000000-0000-4000-8000-000000000010',
@@ -624,12 +627,17 @@ describe('What a member does on the Exobiology page', () => {
         aMemberOnExobiology(
           {},
           () => {},
-          () =>
-            cy
-              .intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
-                request.reply(lastSeenIn(now, { ...flies, ...one }, two)),
-              )
-              .as('looked'),
+          () => {
+            // Where stops cannot be sent, the large key copies on a phone too.
+            cy.intercept('GET', '/api/v1/route', {
+              ready: false,
+              routes: [],
+              commanders: [],
+            });
+            cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+              request.reply(lastSeenIn(now, { ...flies, ...one }, two)),
+            ).as('looked');
+          },
         );
         /** They come back to the page, minutes later. */
         const lookAgain = (minutes: number) => {

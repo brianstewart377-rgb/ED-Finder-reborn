@@ -443,7 +443,8 @@
     display: grid;
     gap: 0.25rem;
     max-height: 16rem;
-    overflow: auto;
+    /* The copy key's room to press is wider than the key. */
+    overflow: hidden auto;
     scrollbar-width: thin;
   }
   .systems li {

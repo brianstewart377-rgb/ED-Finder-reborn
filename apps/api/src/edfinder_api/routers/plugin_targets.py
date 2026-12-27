@@ -160,6 +160,10 @@ class PluginTargetStop(BaseModel):
     pay_cr: int
     # The pay if it is on every one of the planets.
     pay_if_there_cr: int
+    # What all the life on its planets pays without the first-time bonus, from and to, as the
+    # page says it of each. With it that is five times as much: nobody lives where a target is.
+    all_life_least_cr: Optional[int] = None
+    all_life_most_cr: Optional[int] = None
     planets: list[PluginTargetPlanet]
 
 
@@ -200,9 +204,11 @@ def _stop(one: targets.Stop, places: Mapping[int, tuple[float, float, float]], m
           around: Mapping[int, rules.Neighbour]) -> PluginTargetStop:
     name = one.system.name
     x, y, z = places[one.system.id64]
+    pays = [target.pays for target in one.targets]
     return PluginTargetStop(
         id64=str(one.system.id64), name=name, x_ly=x, y_ly=y, z_ly=z, pay_cr=round(one.pay_cr),
-        pay_if_there_cr=round(one.pay_if_there_cr), planets=[
+        pay_if_there_cr=round(one.pay_if_there_cr), all_life_least_cr=sum(least for least, _ in pays),
+        all_life_most_cr=sum(most for _, most in pays), planets=[
             _planet(target, one.system, marks, around) for target in one.targets])
 
 

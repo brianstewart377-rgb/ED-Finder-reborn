@@ -11,9 +11,8 @@
   import { economyColour, economyWords } from './economy-presentation';
   import {
     closeWords,
-    DECIDES,
-    decidesHelp,
     LITTLE_AT_FIRST,
+    readWords,
     notSold,
     opensWords,
     perhapsLines,
@@ -119,7 +118,7 @@
     {@render sells()}
   {/if}
   <p class="foot">
-    <Term label={DECIDES} help={decidesHelp(table.read)} />. {LITTLE_AT_FIRST}
+    <Term of="two-strongest" help={readWords(table.read)} />. {LITTLE_AT_FIRST}
   </p>
 </div>
 

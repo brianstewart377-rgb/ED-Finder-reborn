@@ -235,6 +235,39 @@ def test_a_build_live_before_the_migration_works_and_the_migration_rewrites_noth
     assert claimers(both) == {CLAIMED: MY_FID} and dockers(both, ship) == dockers(both, site) == [MY_FID]
 
 
+def rows_read(node: dict) -> int:
+    own = node["Actual Loops"] * (node["Actual Rows"] + node.get("Rows Removed by Filter", 0)) if "Relation Name" in node else 0
+    return int(own) + sum(rows_read(one) for one in node.get("Plans", []))
+
+
+@pytest.mark.parametrize("with_commander", [True, False])
+def test_the_newest_reading_of_each_site_is_found_without_reading_the_others(both, with_commander):
+    """As picked out of all of them, for a member with many, one with one, and one with none."""
+    # Sizes only, and no two readings of a site at one time: that is the table's key.
+    plainly = """SELECT DISTINCT ON (market_id) market_id, read_at, system_id64, site_name, site_type, progress, complete,
+                        failed, needs, {} FROM {} WHERE owner_account_id = $1 ORDER BY market_id, read_at DESC""".format(
+        "journal_fid" if with_commander else "NULL::text AS journal_fid", READINGS)
+    one, none = "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"
+    with both.transaction(force_rollback=True):
+        both.execute("SET LOCAL session_replication_role = replica")
+        both.execute("DELETE FROM " + READINGS)
+        # 40 sites with 1 to 60 readings each, the newest of one the oldest of another; and a stranger's of the same sites.
+        both.execute("INSERT INTO " + READINGS + " (owner_account_id, market_id, read_at, progress, complete, failed, needs, journal_fid) "
+                     "SELECT account, 9007199254740000 + site * 7, now() - (site * 37 %% 41 + n * 3) * interval '1 minute', n / 100.0, "
+                     "false, false, '[]', 'F' || n FROM (VALUES (%s::uuid), (gen_random_uuid())) AS whose(account) "
+                     "CROSS JOIN generate_series(1, 40) AS site CROSS JOIN generate_series(1, 60) AS n WHERE n <= 1 + site * 3 %% 60", (MINE,))
+        both.execute("INSERT INTO " + READINGS + " (owner_account_id, market_id, read_at, progress, complete, failed, needs) "
+                     "VALUES (%s, 5, now(), 0, false, false, '[]')", (one,))
+        both.execute("ANALYZE " + READINGS)
+        mine = both.execute("SELECT count(*) FROM " + READINGS + " WHERE owner_account_id = %s", (MINE,)).fetchone()[0]
+        for account, sites in ((MINE, 40), (one, 1), (none, 0)):
+            found = _prepared(both, builds.newest_readings_sql(with_commander), [account], "")
+            assert found == _prepared(both, plainly, [account], "") and len(found) == sites
+        plan = _prepared(both, builds.newest_readings_sql(with_commander), [MINE], "EXPLAIN (ANALYZE, FORMAT JSON) ")[0][0]
+        read = rows_read((json.loads(plan) if isinstance(plan, str) else plan)[0]["Plan"])
+        assert mine > 1_000 and read <= 2 * 40
+
+
 @pytest.mark.parametrize("mode", ["force_custom_plan", "force_generic_plan"])
 def test_each_statement_finds_the_members_own_rows_by_an_index(both, mode):
     """Sizes only: twenty members, each with 500 claims and 2,000 readings of 200 sites."""

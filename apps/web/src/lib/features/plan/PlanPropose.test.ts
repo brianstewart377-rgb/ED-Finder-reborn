@@ -32,6 +32,7 @@ import axe from 'axe-core';
 import catalogue from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
 import demolishing from './__fixtures__/plan-demolish-real.json';
 import goodsFile from './__fixtures__/plan-goods-real.json';
+import { GLOSSARY } from '$lib/words/glossary';
 import real from './__fixtures__/plan-propose-real.json';
 import { goodsTable, type GoodsTable } from './goods';
 import statGoals from './__fixtures__/plan-stat-goals-real.json';
@@ -390,16 +391,14 @@ describe('asking for a stat', () => {
     const more = screen.getByRole('group', { name: 'Security: how much more' });
     await fireEvent.click(within(more).getByRole('button', { name: '+25' }));
     expect(figure).toHaveValue(20);
-    // No source says which figure is "medium security": the note says so.
+    // No source says which figure is "medium security": the glossary says so.
     await fireEvent.click(
       within(screen.getByRole('group', { name: 'Security' })).getByRole(
         'button',
         { name: 'Security' },
       ),
     );
-    expect(document.body).toHaveTextContent(
-      'The game does not say which figure makes a system low, medium or high security',
-    );
+    expect(document.body).toHaveTextContent(GLOSSARY.security.says);
     // An empty box asks for nothing.
     await fireEvent.input(figure, { target: { value: '' } });
     expect(go()).toBeDisabled();

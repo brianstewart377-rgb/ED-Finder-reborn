@@ -20,6 +20,7 @@ import type {
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { lightYears } from '$lib/features/haul/haul';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
@@ -523,7 +524,7 @@ describe('the list', () => {
     expect(planets[0]).toHaveTextContent('69%');
     // How sure it is that nobody has walked there.
     expect(planets[0]).toHaveTextContent('Untouched: 9 in 10');
-    expect(planets[0]).toHaveTextContent('89 M if it is there');
+    expect(planets[0]).toHaveTextContent('19 M, or 95 M with the bonus');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
     expect(planets[0]).toHaveTextContent('check you can land');
@@ -720,6 +721,15 @@ describe('all the high-value species', () => {
     );
   });
 
+  it('says of a system with one planet what that pays, too', async () => {
+    await searchForAll();
+    const one = all.stops.find(({ targets }) => targets.length === 1)!;
+    const card = screen
+      .getAllByTestId('exo-stop')
+      .find((row) => row.dataset.stop === one.system.id64)!;
+    expect(card).toHaveTextContent(planetPay(one.targets[0]));
+  });
+
   it('names each kind of life on a planet with its own chance', async () => {
     await searchForAll();
     const [stop] = all.stops.filter(
@@ -729,7 +739,10 @@ describe('all the high-value species', () => {
     expect(planet).toHaveTextContent(
       'Fumerola Extremus 99%, Osseus Discus 45%',
     );
-    expect(planet).toHaveTextContent('if all of it is there');
+    // Four signals: all the life there, as EDMC says it.
+    expect(planet).toHaveTextContent(
+      '23 to 33 M, or 117 to 165 M with the bonus',
+    );
   });
 
   it('gives no percentage where nobody has measured one', async () => {
@@ -1445,7 +1458,6 @@ describe('the figures', () => {
     // Held to the chance: the average is that share of the pay for a find.
     const [average, there] = words.match(/\d+/gu)!.map(Number);
     expect(average / there).toBeCloseTo(planet.finds[0].chance!, 1);
-    expect(planetPay(planet)).toBe(`${there} M if it is there`);
     // At 97% the two are the same to anybody.
     const sure = real.stops.find(
       ({ targets }) =>
@@ -1453,13 +1465,42 @@ describe('the figures', () => {
         targets.every(({ finds }) => finds[0].chance === 0.97),
     )!;
     expect(payInWords(sure, sure.targets)).toBe('151 M on average');
-    expect(planetPay(sure.targets[0])).toBe('76 M');
     const several = real.stops.find(({ targets }) => targets.length === 3)!;
     expect(payInWords(several, several.targets)).toMatch(
       /on average, \d+ M if all of it is there$/u,
     );
     expect(payInWords(CAN_GROW, CAN_GROW.targets)).toBe(
       '127 M if all of it is there',
+    );
+  });
+
+  it('says what a planet pays as one pair of figures, the same as in EDMC', () => {
+    const named = (name: string) =>
+      [...real.stops, ...all.stops]
+        .flatMap(({ targets }) => targets)
+        .find((one) => one.body_name === name)!;
+    for (const [name, words] of [
+      // Its two signals can be one sum only.
+      ['Bleia Eork XF-L d9-8 B 6', '21 M, or 104 M with the bonus'],
+      ['Stock 14 Sector RJ-P b6-1 A 4', '27 M, or 133 M with the bonus'],
+      // One signal, which may be Stratum Tectonicas or a Bacterium.
+      [
+        'NGC 3324 Sector WP-F c11-4 2',
+        '1.7 to 19 M, or 8.5 to 95 M with the bonus',
+      ],
+      // Few planets like it had what is looked for: it can still be there.
+      [
+        'NGC 3324 Sector WZ-P d5-21 A 3',
+        '1.7 to 19 M, or 8.5 to 95 M with the bonus',
+      ],
+      // Nobody has counted its life: what is looked for.
+      ['NGC 3324 Sector WU-F c11-1 A 4', '19 M, or 95 M with the bonus'],
+    ])
+      expect(planetPay(named(name)), name).toBe(words);
+    // Two kinds are looked for, and not counted: the surest alone, up to both.
+    const two = named('Stock 14 Sector MS-T c3-0 1 c a');
+    expect(planetPay({ ...two, all_life: null })).toBe(
+      '16 to 29 M, or 81 to 146 M with the bonus',
     );
   });
 
@@ -1767,7 +1808,7 @@ describe('into a planned trip', () => {
       }),
     );
     await waitFor(() =>
-      expect(row).toHaveTextContent(/Added to Trip of \d+ \p{L}+\./u),
+      expect(row).toHaveTextContent(/Added to Exobiology, \d+ \p{L}+\./u),
     );
     const [stop] = theTrips.kept[0].stops;
     expect(stop).toMatchObject({
@@ -1865,7 +1906,7 @@ describe('the list in a good order', () => {
     const [one, , three] = wanted.systems.map((id64) => real.places[id64]);
     const ly = Math.hypot(one.x - three.x, one.y - three.y, one.z - three.z);
     expect(screen.getAllByTestId('exo-trip')[0]).toHaveTextContent(
-      `${ly.toFixed(1)} ly from the stop before`,
+      `${lightYears(ly)} from the stop before`,
     );
   });
 

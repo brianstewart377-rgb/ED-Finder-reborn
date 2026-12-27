@@ -35,7 +35,12 @@
   } from './snapshots';
   import { signedPoints } from './header';
   import { lowStats, type StatName } from './propose';
-  import { STAT_ROWS, signedStat, statScale } from './stats-presentation';
+  import {
+    STAT_MEANS,
+    STAT_ROWS,
+    signedStat,
+    statScale,
+  } from './stats-presentation';
   import {
     inGameProgress,
     inGameProgressText,
@@ -255,14 +260,10 @@
      that port costs. Below nothing the figure is in the danger colour, and the
      words say how short it is. -->
 {#snippet tierPoints(tier: 2 | 3, value: number, next: number)}
-  <div
-    class="tier"
-    class:negative={value < 0}
-    title={`Tier ${tier} points. The next Tier ${tier} port costs ${next}.`}
-    data-summary-tier={tier}
-  >
+  <div class="tier" class:negative={value < 0} data-summary-tier={tier}>
     <BigNumber
       label={`T${tier}`}
+      means={tier === 2 ? 't2' : 't3'}
       {value}
       format={signedPoints}
       towards={next}
@@ -343,7 +344,10 @@
           >{/if}
         <span
           ><strong>{evaluation.summary.NEEDS_INFO}</strong>
-          <span><PlanIcon kind="NEEDS_INFO" /> Needs info</span></span
+          <span
+            ><PlanIcon kind="NEEDS_INFO" />
+            <Term of="needs-info" /></span
+          ></span
         >
       </div>
     {:else if model.sites.length}<p class="plan-empty">
@@ -364,8 +368,8 @@
               id="plan-weighting-mark"
               class="experimental-mark"
               ><Term
-                label="Experimental"
-                help={`${WEIGHTING_NOTE} Turn this off under About these figures.`}
+                of="experimental"
+                help="Turn this off under About these figures."
               /></span
             >{/if}
           <div class="gauges" class:improving={toImprove.length > 0}>
@@ -377,6 +381,7 @@
                   max={scale}
                   text={signedStat(stats[key])}
                   {label}
+                  means={STAT_MEANS[key]}
                 />
                 {#if statsThen}<SnapshotChange
                     change={figureChange(

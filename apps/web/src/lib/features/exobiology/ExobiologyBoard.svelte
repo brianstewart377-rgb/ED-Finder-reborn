@@ -48,6 +48,7 @@
     LATELY_MS,
     createLastSeen,
   } from '$lib/features/last-seen/last-seen.svelte';
+  import { lightYears } from '$lib/features/haul/haul';
   import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
@@ -350,9 +351,9 @@
   function wayTo(stop: ExobiologyStop): string {
     const leg = legs?.get(stop.system.id64);
     if (!leg)
-      return `${jumpsText(stop.jumps)} · ${stop.distance_ly} ly${order ? ` from ${measured!.start.name}` : ''}`;
+      return `${jumpsText(stop.jumps)} · ${lightYears(stop.distance_ly)}${order ? ` from ${measured!.start.name}` : ''}`;
     const first = legs!.keys().next().value === stop.system.id64;
-    return `${jumpsText(leg.jumps)} · ${leg.ly.toFixed(1)} ly from ${first ? measured!.start.name : 'the stop before'}`;
+    return `${jumpsText(leg.jumps)} · ${lightYears(leg.ly)} from ${first ? measured!.start.name : 'the stop before'}`;
   }
 
   function putInOrder(): void {
@@ -571,9 +572,11 @@
       follows &&
       to.fid === begun?.fid &&
       to.system.id64 === answer.start.id64 &&
-      // What is counted in it is for the codex of the one they picked.
+      // What is counted in it is for the codex of the one they picked; a list
+      // that is being flown stays, and its figure says whose it is.
       (typeof answer.new_for_codex !== 'number' ||
-        codexNow()?.fid === listCodex?.fid)
+        codexNow()?.fid === listCodex?.fid ||
+        (inUse && !answer.only_new))
     )
       return;
     if (answer || failed || isLately(to, Date.now())) void findTargets(to.fid);
@@ -967,6 +970,8 @@
               onundo={(planets) => markPlanets(planets, null)}
               {skipMeans}
               {forAll}
+              toSend={waiting.slice(0, 2).map(asStop)}
+              commander={begun?.fid ?? here?.fid ?? null}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
             />{/if}
         {/key}
@@ -1053,6 +1058,7 @@
                   stops={these.map(asStop)}
                   words={`Add these ${these.length} to trip`}
                   {trips}
+                  called="Exobiology"
                 />
               {/if}
               <span role="status" data-testid="exo-order-said"
@@ -1111,6 +1117,7 @@
                       <div class="planet">
                         {@render planetName(stop, alone)}
                         {@render bonus(alone)}
+                        <span class="pay alone">{planetPay(alone)}</span>
                       </div>
                     {:else}
                       <p class="trip">
@@ -1175,6 +1182,7 @@
                         stops={[asStop({ stop, open })]}
                         about={stop.system.name}
                         {trips}
+                        called="Exobiology"
                       />
                     {/if}
                   {/snippet}
@@ -1414,6 +1422,9 @@
   .pay {
     font-variant-numeric: tabular-nums;
     font-weight: 650;
+  }
+  .pay.alone {
+    flex-basis: 100%;
   }
   .exo-open {
     padding: 0;

@@ -4,7 +4,6 @@
   import Term from '$lib/features/explore/Term.svelte';
   import {
     GROWTH_WORDS,
-    PEOPLE_HELP,
     peopleRange,
     partWords,
     type SystemPeople,
@@ -42,7 +41,7 @@
 <div class="people" data-plan-people>
   {#if first}
     <p class="people-line">
-      <Term label="People when full" help={PEOPLE_HELP} />
+      <Term of="people-when-full" />
       <strong data-plan-people-range>About {peopleRange(people.total)}</strong>
       {#if before}<small data-plan-people-before
           >{before.ports.length

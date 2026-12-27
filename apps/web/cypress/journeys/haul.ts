@@ -58,6 +58,8 @@ function aMemberOpensHaul(keys: readonly object[] = []): void {
     fixture: 'journeys/haul/haul.json',
   }).as('haul');
   cy.intercept('GET', '/api/v1/plugin/keys', { body: keys });
+  // The map asks where the member was last seen.
+  cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
   cy.intercept('GET', '/api/v1/haul/carrier-link', {
     fixture: 'journeys/haul/carrier-link.json',
   });
@@ -159,7 +161,7 @@ describe('What a member does on the Haul page', () => {
     cy.fixture('journeys/haul/haul.json').then((answer) => {
       const my_commanders = [
         { journal_fid: 'F1000011', commander_name: 'Test Commander One' },
-        { journal_fid: 'F1000013', commander_name: 'Test Commander Two' },
+        { journal_fid: 'F1000013', commander_name: 'TESTCOMMANDERSEVENTEEN' },
       ];
       const builds = answer.builds.map((build: object, index: number) => ({
         ...build,
@@ -209,12 +211,12 @@ describe('What a member does on the Haul page', () => {
             expect(
               page.documentElement.scrollWidth,
               'width of the page',
-            ).to.be.at.most(390),
+            ).to.be.at.most(page.documentElement.clientWidth),
           );
 
       cy.get('[data-testid=haul-refresh]').click();
       openTheList(390);
-      cy.contains(`${whose} button`, 'Test Commander Two').click();
+      cy.contains(`${whose} button`, 'TESTCOMMANDERSEVENTEEN').click();
       cy.get(`[data-testid=haul-build-${second.market_id}]`);
       cy.get(`[data-testid=haul-build-${first.market_id}]`).should('not.exist');
       cy.get('[data-testid=haul-all]').should('contain.text', '2 of 2 builds');
@@ -232,7 +234,7 @@ describe('What a member does on the Haul page', () => {
         ],
       });
       cy.visit('/build', { onBeforeLoad: withoutGraphics });
-      cy.contains(`${whose} button`, 'Test Commander Two').should(
+      cy.contains(`${whose} button`, 'TESTCOMMANDERSEVENTEEN').should(
         'have.attr',
         'aria-pressed',
         'true',
@@ -242,11 +244,16 @@ describe('What a member does on the Haul page', () => {
         .and('contain.text', second.system_name)
         .and('contain.text', '12,400 people, up 3,100 since 3 December 2020');
       nothingScrollsSideways();
+      // With everybody's, each card says whose it is, beside its two keys.
+      cy.contains(`${whose} button`, 'All').click();
+      cy.contains('[data-card-whose]', 'TESTCOMMANDERSEVENTEEN');
+      nothingScrollsSideways();
+      cy.contains(`${whose} button`, 'TESTCOMMANDERSEVENTEEN').click();
 
       cy.visit('/map', { onBeforeLoad: withoutGraphics });
       cy.contains('button', 'Search and layers').click();
       cy.get('[data-layer-details=colonies]').click();
-      cy.contains(`${whose} button`, 'Test Commander Two').should(
+      cy.contains(`${whose} button`, 'TESTCOMMANDERSEVENTEEN').should(
         'have.attr',
         'aria-pressed',
         'true',

@@ -343,7 +343,7 @@ describe('the preview', () => {
       name: 'Preview: Research station',
     });
     const fact = (term: string) =>
-      within(preview).getByText(term, { selector: 'dt' }).nextElementSibling;
+      within(preview).getByText(term).closest('dt')!.nextElementSibling;
     expect(fact('Facility type')).toHaveTextContent('Installation (High Tech)');
     expect(fact('Allowed location')).toHaveTextContent(
       'Orbital, not in an asteroid belt',
@@ -378,7 +378,7 @@ describe('the preview', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Coriolis' }));
     const preview = screen.getByRole('region', { name: 'Preview: Coriolis' });
     const fact = (term: string) =>
-      within(preview).getByText(term, { selector: 'dt' }).nextElementSibling;
+      within(preview).getByText(term).closest('dt')!.nextElementSibling;
     expect(fact('Facility type')).toHaveTextContent(/^Starport$/);
     expect(fact('Economy')).toHaveTextContent("Takes the body's economies");
     expect(fact('Largest landing pad')).toHaveTextContent('Large');
