@@ -322,7 +322,7 @@ def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = N
         panel.rule()
         panel.pair("Samples on board", unsold, QUIET, RED)
         if buyer is not None:
-            panel.pair("Sell them in %s" % buyer.system, buyer.far.split(", ")[0], QUIET)
+            panel.pair("Sell them in %s" % buyer.system, buyer.far, QUIET)
 
 
 def _stop(panel: Panel, stop: Any) -> None:

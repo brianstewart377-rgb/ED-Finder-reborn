@@ -394,7 +394,7 @@ class ExobiologyPlays(_Model):
 
 
 class ExobiologyLastSeenThere(ExobiologyLastSeen):
-    # Where the system is; none where the galaxy data does not have it.
+    # Where the system is; none where neither the galaxy data nor the member's own jump says it.
     place: Optional[ExobiologyCoords] = None
     # None while it is not known: the site has only just started.
     plays: Optional[ExobiologyPlays] = None
@@ -612,7 +612,7 @@ async def exobiology_targets(
     schema = await _galaxy(pool)
     try:
         async with pool.acquire() as connection:
-            start = await targets.start_system(connection, schema, id64)
+            start = await targets.start_system(connection, schema, id64, user.account_id)
             if start is None:
                 raise HTTPException(404, "ED-Finder does not have that system.")
             found = await targets.read(connection, schema, chosen.species,
@@ -734,7 +734,7 @@ async def exobiology_last_seen(request: Request, response: Response,
             newest = _still(newest, lines, mine)
             whose = targets.Whose(theirs[0]["commander_id"], mine) if theirs else None
             return ExobiologyWhereSeen(
-                **await _there(connection, schema, user.account_id, newest), plays=plays.get(mine),
+                **await _there(connection, user.account_id, newest), plays=plays.get(mine),
                 explored_at=await targets.explored(connection, user.account_id, whose) if whose else None)
         found = []
         for one in theirs:
@@ -743,12 +743,12 @@ async def exobiology_last_seen(request: Request, response: Response,
             found.append((seen, ExobiologyCommanderSeen(
                 commander=one["commander_name"], journal_fid=whose.journal_fid, plays=plays[whose.journal_fid],
                 explored_at=await targets.explored(connection, user.account_id, whose),
-                **await _there(connection, schema, user.account_id, seen, whose))))
+                **await _there(connection, user.account_id, seen, whose))))
         found.sort(key=lambda one: one[0].seen_at.timestamp() if one[0] else 0, reverse=True)
         # Whoever was seen last: the jump beside it is theirs too. Where it is not
         # said which of them it was, that of the one who jumped last.
         last = next((each for seen, each in found if newest and seen and seen.seen_at >= newest.seen_at), None)
-        there = dict(last) if last else await _there(connection, schema, user.account_id, newest)
+        there = dict(last) if last else await _there(connection, user.account_id, newest)
     return ExobiologyWhereSeen(
         **{name: there.get(name) for name in ExobiologyLastSeenThere.model_fields},
         commanders=[each for _, each in found])
@@ -768,12 +768,12 @@ def _still(seen: targets.LastSeen | None, lines: list[heard.Newest], journal_fid
     return replace(seen, seen_at=until) if seen and until else seen
 
 
-async def _there(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID, seen: targets.LastSeen | None,
+async def _there(connection: asyncpg.Connection, account_id: uuid.UUID, seen: targets.LastSeen | None,
                  whose: targets.Whose | None = None) -> dict:
     """What ``ExobiologyLastSeenThere`` says: the system, where it is, and the
     longest jump lately."""
     jump = await _longest_jump(connection, account_id, whose and whose.commander_id)
-    where = await _place(connection, schema, seen.id64) if seen else None
+    where = seen and seen.at
     return {**dict(last_seen_answer(seen, jump)),
             "place": where and ExobiologyCoords(x=where[0], y=where[1], z=where[2])}
 
@@ -839,7 +839,7 @@ async def exobiology_flown_past(request: Request, response: Response,
         async with pool.acquire() as connection:
             seen = await targets.last_seen(connection, schema, user.account_id,
                                            await _whose(connection, user.account_id, commander))
-            here = seen and (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
+            here = seen and seen.at
             found = await flown_past.read(connection, schema, user.account_id, here)
             marks = await codex_marks.read(connection, schema, user.account_id, flown_past.SPECIES, found.found)
     except asyncpg.exceptions.QueryCanceledError as error:

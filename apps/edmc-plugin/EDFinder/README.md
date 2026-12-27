@@ -264,7 +264,8 @@ station has no large pad, or it is not known, the nearest that has one stands be
 its own if that is in another system. Docked at a station or a carrier that buys them it says
 `Sell them here`. A flight of more than 1,000 ls from the star is said, and `in this system`
 when you are there already. While the next stop of your trip is that same place, only what they are worth
-is said: the stop above has the place and the button. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
+is said: the stop above has the place and the button. After a jump the distance is gone until ED-Finder
+has it from the new system: about ten seconds, or up to three minutes in a system nobody had reported before.
 
 ED-Finder works it out as its Exobiology page does, from the journals of all your PCs and last
 night's list of stations. So it needs **Send my exploration to ED-Finder** ticked. Other people's

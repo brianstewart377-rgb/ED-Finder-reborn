@@ -37,8 +37,9 @@ ED-Finder is asked for the list once a minute while the game runs and every five
 minutes otherwise, since the page is where it is sent from and nothing in the
 game says so. With that question it is told who is flying and whether the game runs,
 and it is asked at once when the game is started or shut, or another commander
-enters it: so its pages know whose place to go by. That, and the moving on, is on a thread and a connection of its
-own; the window looks for something new to draw a few times a second, on EDMC's
+enters it: so its pages know whose place to go by. Where it says how far it is to sell their
+samples, it is asked soon after a jump too. That, and the moving on, is on a thread and a
+connection of its own; the window looks for something new to draw a few times a second, on EDMC's
 main thread. Nothing that goes wrong here reaches EDMC.
 
 ED-Finder's own code. MIT licence: see LICENSE.
@@ -62,6 +63,9 @@ BOUGHT_SETTING = "edfinder_route_bought"
 MORE_AGAIN_SECONDS = 3600
 GAME_EVERY_SECONDS = 60.0
 IDLE_EVERY_SECONDS = 300.0
+# After a jump, for how far it is now to where their samples are bought: ED-Finder is told of
+# the jump by another thread, and has it by then.
+JUMPED_SECONDS = 10.0
 AGAIN_SECONDS = (60, 120)
 WAIT_MOST_SECONDS = 60 * 60
 # How often the window looks for something new to draw.
@@ -435,6 +439,11 @@ class Route:
             self.not_before = 0.0
         self.wake.set()
 
+    def _ask_soon(self) -> None:
+        if self.failures == 0 and self.asks_unsold and self.wants_unsold():
+            self.not_before = min(self.not_before, self.clock() + JUMPED_SECONDS)
+            self.wake.set()
+
     def _runs(self) -> Optional[bool]:
         """None: the game says that it runs, and EDMC does not see it. On some PCs it cannot,
         and then it would not see it end either."""
@@ -475,7 +484,9 @@ class Route:
             # In place before it moves on: the next stop can be the one they are in now.
             self.system = system
             self._move(self.route.done + 1)
-        self.system = system
+        jumped, self.system = system != self.system, system
+        if jumped:
+            self._ask_soon()
         if self._trip() and self.finished and stop is None:
             self.finished = False
             self._changed()

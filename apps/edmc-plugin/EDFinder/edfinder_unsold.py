@@ -11,7 +11,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 from __future__ import annotations
 
 import threading
-from typing import Any, NamedTuple, Optional
+from typing import Any, Mapping, NamedTuple, Optional
 
 from edfinder_journal import seconds_of
 from edfinder_life import millions
@@ -27,19 +27,38 @@ FAR_LS = 1_000
 PADS = {"S": "small pads only", "M": "no large pad"}
 
 
+HERE = "in this system"
+
+
 class Buyer(NamedTuple):
     """A station that buys samples, as ED-Finder knows it from last night."""
     station: str
     system: str
+    # From the system with the number ``looked_from``, in which ED-Finder knew them as it answered.
     far: str
+    # A long flight from the star.
+    flight: str = ""
     # What makes it no place for every ship, in words.
-    but: str
+    but: str = ""
+    looked_from: Optional[int] = None
 
     def words(self) -> str:
-        return " · ".join(one for one in ("%s, %s" % (self.station, self.system), self.far, self.but) if one)
+        return " · ".join(one for one in ("%s, %s" % (self.station, self.system), ", ".join(filter(None, (self.far, self.flight))),
+                                          self.but) if one)
+
+    def seen_from(self, where: Mapping[str, Any]) -> "Buyer":
+        """The same from the system they are in now, by "name" and "number" as the game says it. Only
+        the game knows whether that is the station's own; and how far it was from the one before is
+        said no more, until ED-Finder has answered again."""
+        name, number = where.get("name"), where.get("number")
+        if not isinstance(name, str):
+            return self
+        if name.casefold() == self.system.casefold():
+            return self._replace(far=HERE)
+        return self._replace(far="") if self.far == HERE or self.looked_from not in (None, number) else self
 
 
-def buyer(told: Any) -> Optional[Buyer]:
+def buyer(told: Any, looked_from: Any = None) -> Optional[Buyer]:
     """One that cannot be read is none."""
     if not isinstance(told, dict):
         return None
@@ -48,12 +67,14 @@ def buyer(told: Any) -> Optional[Buyer]:
         return None
     if isinstance(away, bool) or not isinstance(away, (int, float)) or away < 0:
         return None
-    far = "in this system" if away == 0 else "{:,.0f} ly".format(away) if away >= 10 else "%.1f ly" % away
+    far = HERE if away == 0 else "{:,.0f} ly".format(away) if away >= 10 else "%.1f ly" % away
+    flight = ""
     if isinstance(arrival, (int, float)) and not isinstance(arrival, bool) and arrival >= FAR_LS:
-        far += ", {:,.0f} ls from the star".format(arrival)
+        flight = "{:,.0f} ls from the star".format(arrival)
     # ED-Finder begins a line with it: "Your carrier ABC-011". Here it stands behind "Sell at".
     station = "your" + station.strip()[4:] if station.strip().startswith("Your carrier") else station.strip()
-    return Buyer(station, system.strip(), far, PADS.get(told.get("largest_pad") or "", ""))
+    number = int(looked_from) if isinstance(looked_from, str) and looked_from.isascii() and looked_from.isdigit() else None
+    return Buyer(station, system.strip(), far, flight, PADS.get(told.get("largest_pad") or "", ""), number)
 
 
 class OnBoard:
@@ -97,7 +118,8 @@ class Unsold:
                 one.worth = None
                 return
             one.worth, one.as_of = worth, as_of
-            one.buyers = tuple(found for found in (buyer(told.get("sell_at")), buyer(told.get("sell_at_large_pad"))) if found)
+            one.buyers = tuple(found for found in (buyer(told.get(name), told.get("sell_from"))
+                                                   for name in ("sell_at", "sell_at_large_pad")) if found)
             one.since = [(when, much) for when, much in one.since if when > as_of]
 
     def words(self, fid: Optional[str]) -> str:

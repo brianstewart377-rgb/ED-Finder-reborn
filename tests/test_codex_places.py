@@ -78,12 +78,8 @@ class Site:
 def at_eta(monkeypatch):
     """The member was last seen at Eta Carinae, and nothing is kept from another test."""
     async def last_seen(*_):
-        return targets.LastSeen(ETA, "Eta Carinae", DAY, "journal")
-
-    async def places(*_):
-        return {ETA: c.GALAXY[str(ETA)].at}
+        return targets.LastSeen(ETA, "Eta Carinae", DAY, "journal", c.GALAXY[str(ETA)].at)
     monkeypatch.setattr(targets, "last_seen", last_seen)
-    monkeypatch.setattr(targets, "places", places)
     monkeypatch.setattr(codex, "REPORTED", codex.Reported())
     return monkeypatch
 

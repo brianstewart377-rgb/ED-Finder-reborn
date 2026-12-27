@@ -625,6 +625,28 @@ def test_what_is_unsold_and_what_another_pc_sends_are_asked_for_only_where_they_
     assert ["unsold" in one for one in pilot.site.asked[-2:]] == [False, False]
 
 
+def test_soon_after_a_jump_it_is_asked_how_far_the_samples_have_to_go_now(pilot):
+    soon, every = plugin.route.JUMPED_SECONDS, plugin.route.GAME_EVERY_SECONDS
+    pilot.line("Music", {"FID": ONE})
+    pilot.later(0)
+    # Nothing on board is asked for: a jump changes nothing.
+    pilot.line("FSDJump", {"FID": ONE}, SystemAddress=164098653)
+    assert pilot.later(1) == every - 1
+    pilot.route.wants_unsold = lambda: True
+    pilot.later()
+    asked = len(pilot.site.asked)
+    pilot.line("FSDJump", {"FID": ONE}, SystemAddress=10477373803)
+    assert pilot.later(1) == soon - 1 and len(pilot.site.asked) == asked
+    # Said again of the same system: it is put off no further.
+    pilot.line("Location", {"FID": ONE}, SystemAddress=10477373803)
+    assert pilot.later(soon - 1) == every and len(pilot.site.asked) == asked + 1
+    # An ED-Finder that does not answer is left alone as long as before.
+    pilot.site.answers = [OSError("no way")]
+    waits = pilot.later()
+    pilot.line("FSDJump", {"FID": ONE}, SystemAddress=164098653)
+    assert pilot.later(1) == waits - 1
+
+
 def test_failing_again_and_again_waits_longer_and_a_refused_key_waits_for_the_settings(pilot):
     pilot.site.answers = [OSError("no way")] * 4 + [401]
     waits = [pilot.later()]

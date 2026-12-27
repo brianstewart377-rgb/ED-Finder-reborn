@@ -105,7 +105,8 @@ def site(monkeypatch):
     async def the_galaxy(_):
         return "v3_gen_test"
 
-    async def start_system(_, schema, id64):
+    async def start_system(_, schema, id64, account_id):
+        assert account_id == MEMBER
         record = real.records().get(id64)
         return record and {"id64": id64, "name": record["name"], **{f"{a}_ly": record["coords"][a] for a in "xyz"}}
 
