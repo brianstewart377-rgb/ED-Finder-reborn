@@ -214,17 +214,12 @@ export const GLOSSARY = {
   // -- Exobiology --------------------------------------------------------------
   'first-time-bonus': entry(
     'First-time bonus',
-    'You are paid five times as much. It goes to the first commander who sells that species from that planet. Where people live there is none.',
+    'You are paid five times as much, such as 104 M in place of 21 M. It goes to the first commander who sells that species from that planet. Where people live there is none.',
     'exobiology',
   ),
-  'bonus-odds': entry(
-    'Bonus: likely, maybe',
-    'Nobody has said whether anyone walked there, so this is a chance. Likely means 9 in 10 or better.',
-    'exobiology',
-  ),
-  'seen-free': entry(
-    'Seen free',
-    'A player looked, and nobody had walked there yet.',
+  untouched: entry(
+    'Untouched',
+    'Nobody has walked there yet, so the first-time bonus is still to be had. “6 in 10”: of ten planets like this one, six are untouched. “2 days ago”: that is when a player saw it so.',
     'exobiology',
   ),
   'walked-on': entry(

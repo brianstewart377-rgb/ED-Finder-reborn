@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parse } from 'svelte/compiler';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { textsOf } from './texts-of';
 
 // No em or en dash in anything a member reads: a sentence, a tab's title, a
 // label. Words, a comma, a colon or brackets do its work. (A minus sign, "−",
@@ -12,32 +11,8 @@ import { describe, expect, it } from 'vitest';
 const DASH = /[\u2012-\u2015]/u;
 const root = resolve(process.cwd(), 'src');
 
-/** Every piece of text in a file's code and page, with no comments. */
-function texts(name: string, source: string): string[] {
-  const found: string[] = [];
-  if (name.endsWith('.svelte')) {
-    const { fragment, instance, module } = parse(source, { modern: true });
-    JSON.stringify([fragment, instance, module], (key, value) => {
-      // A comment is kept beside the code it stands by.
-      if (key === 'leadingComments' || key === 'trailingComments') return;
-      if (value?.type === 'Comment') return;
-      if (value?.type === 'Text') found.push(value.data);
-      if (value?.type === 'Literal') found.push(String(value.value));
-      if (value?.type === 'TemplateElement') found.push(value.value.cooked);
-      return value;
-    });
-  } else if (name.endsWith('.ts')) {
-    const walk = (node: ts.Node): void => {
-      if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node))
-        found.push(node.text);
-      ts.forEachChild(node, walk);
-    };
-    walk(ts.createSourceFile(name, source, ts.ScriptTarget.Latest));
-  } else found.push(source.replace(/<!--.*?-->|\/\*.*?\*\//gsu, ''));
-  return found;
-}
 const dashes = (name: string, source: string): string[] =>
-  texts(name, source)
+  textsOf(name, source)
     .filter((text) => DASH.test(text))
     .map((text) => `${name}: ${text.trim().replace(/\s+/gu, ' ')}`);
 
@@ -52,7 +27,8 @@ describe('the dashes', () => {
         dashes(name, readFileSync(resolve(root, name), 'utf8')),
       ),
     ).toEqual([]);
-  });
+    // Every file of the site is read: seconds, on a busy machine.
+  }, 30_000);
 
   it('are found wherever a member would read one, and not in a comment', () => {
     const page = `<!-- a — comment --><script lang="ts">

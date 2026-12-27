@@ -1,12 +1,13 @@
 <script lang="ts">
+  // "How old is this?": the day each kind of data on the page is from. Which
+  // copy of the galaxy it is and which rulebook, for finding a fault, is in the
+  // pop-out's attributes and not in its words.
   import InspectPopout from './InspectPopout.svelte';
   import type { SystemDetailStation } from '$lib/api/client';
   import type { Id64 } from '$lib/domain/id64';
-  import {
-    AVAILABILITY_LABELS,
-    sourceDate,
-    type FactsSourceState,
-  } from './source-freshness';
+  import { ago } from '$lib/features/haul/carrier-link';
+  import { onDay } from '$lib/words/on-day';
+  import type { FactsSourceState } from './source-freshness';
 
   let {
     systemId,
@@ -31,25 +32,16 @@
   let openedFor = $state<Id64 | null>(null);
   const open = $derived(openedFor === systemId);
   let trigger = $state<HTMLButtonElement>();
-  const catalogueDate = $derived(sourceDate(sourceUpdatedAt));
-  const hasEconomies = $derived(
-    stations.some((station) => station.economies.length > 0),
-  );
-  const latestObservation = $derived.by(() => {
-    let latest: string | null = null;
-    for (const station of stations) {
-      const observed = station.lastObservedAt;
-      if (
-        observed &&
-        sourceDate(observed) &&
-        (latest === null || Date.parse(observed) > Date.parse(latest))
-      )
-        latest = observed;
-    }
-    return latest;
-  });
-  const undatedStations = $derived(
-    stations.filter((station) => !sourceDate(station.lastObservedAt)).length,
+  /** The day it is from, and how long ago that was. */
+  const howOld = (when: string) => `${onDay(when)}, ${ago(when, Date.now())}`;
+  const dated = (when: string | null | undefined): when is string =>
+    !!when && !Number.isNaN(Date.parse(when));
+  const lastSeen = $derived(
+    stations
+      .map((station) => station.lastObservedAt)
+      .filter(dated)
+      .sort((a, b) => Date.parse(b) - Date.parse(a))
+      .at(0),
   );
 
   function close() {
@@ -75,129 +67,71 @@
   aria-haspopup="dialog"
   aria-expanded={open}
   aria-controls={open ? `${id}-dialog` : undefined}
-  onclick={toggle}>Where it is from</button
+  onclick={toggle}>How old is this?</button
 >
+
+{#snippet day(when: string)}<time datetime={when}>{howOld(when)}</time
+  >{/snippet}
 
 <InspectPopout
   id={`${id}-dialog`}
-  title="Where it is from"
+  title="How old is this?"
   {open}
   {active}
   {trigger}
-  describedby={`${id}-help`}
   kind="sources"
   onclose={() => (openedFor = null)}
 >
-  <p id={`${id}-help`} class="hint">Each kind of data has its own date.</p>
-  <dl class="source-products">
-    <div data-source-product="canonical">
-      <dt>Bodies, stations and its place</dt>
+  <dl class="ages">
+    <div
+      data-source-product="canonical"
+      data-generation={canonicalGenerationLabel ?? canonicalGenerationId}
+    >
+      <dt>Bodies and stations</dt>
       <dd>
-        <p>From Spansh's galaxy file, kept up to date each day.</p>
-        <p>
-          <strong>Available</strong>: read for this system.
-        </p>
-        <p>
-          Updated:
-          {#if catalogueDate && sourceUpdatedAt}
-            <time datetime={sourceUpdatedAt}>{catalogueDate}</time>
-          {:else}
-            <span data-unavailable-fields data-availability="unknown"
-              >Unknown</span
-            >: no update time supplied.
-          {/if}
-        </p>
-        {#if canonicalGenerationLabel || canonicalGenerationId}
-          <p class="source-identity">
-            Generation {canonicalGenerationLabel ?? canonicalGenerationId}
-            {#if canonicalGenerationLabel && canonicalGenerationId}
-              ({canonicalGenerationId})
-            {/if}
-          </p>
-        {/if}
+        {#if dated(sourceUpdatedAt)}{@render day(sourceUpdatedAt)}{:else}<span
+            data-unavailable-fields
+            data-availability="unknown">Not known</span
+          >{/if}
+        <small>From Spansh, where players’ programs send what they see.</small>
       </dd>
     </div>
-    <div data-source-product="find-facts">
-      <dt>Find's facts</dt>
+    <div data-source-product="find-facts" data-rulebook={facts?.facts?.version}>
+      <dt>What each economy can do here</dt>
       <dd>
-        <p>
-          What each economy can do here, worked out each night from that file
-          for systems within 500 ly of an inhabited system.
-        </p>
         {#if !facts || facts.status === 'loading'}
-          <p role="status">
-            <strong>Loading</strong>: reading this system's economies.
-          </p>
-        {:else if facts.status === 'available'}
-          <p>
-            <strong>Available</strong>: its economies were worked out for this
-            page.
-          </p>
-        {:else}
-          <p data-unavailable-fields data-availability={facts.status}>
-            <strong>{AVAILABILITY_LABELS[facts.status]}</strong>:
-            {facts.status === 'unknown'
-              ? 'Find keeps no facts for this system.'
-              : 'the request failed.'}
-          </p>
+          <span role="status">Reading…</span>
+        {:else if facts.status !== 'available'}
+          <span data-unavailable-fields data-availability={facts.status}
+            >{facts.status === 'unknown'
+              ? 'Not worked out: nobody lives within 500 ly.'
+              : 'It could not be read just now.'}</span
+          >
           {#if facts.status === 'unavailable'}
             <button type="button" onclick={facts.retry}>Try again</button>
           {/if}
-        {/if}
-        {#if facts?.facts}
-          {@const finished = sourceDate(facts.facts.finished_at)}
-          <p>
-            Worked out:
-            {#if finished}<time datetime={facts.facts.finished_at}
-                >{finished}</time
-              >{:else}Unknown{/if}
-            {#if facts.facts.updating}
-              (being worked out again for a new rulebook; the numbers here are
-              from the data as it is now.)
-            {/if}
-          </p>
-          <p class="source-identity">Rulebook {facts.facts.version}</p>
-        {/if}
+        {:else if facts.facts && dated(facts.facts.finished_at)}
+          {@render day(facts.facts.finished_at)}
+          <small
+            >{facts.facts.updating
+              ? 'It is being worked out again. What you see is from the newest data.'
+              : 'ED-Finder works it out from the bodies.'}</small
+          >
+        {:else}Not known{/if}
       </dd>
     </div>
     {#if stations.length > 0}
       <div data-source-product="station-observations">
-        <dt>What the stations are</dt>
+        <dt>The stations’ own economies</dt>
         <dd>
-          <p>
-            Their economies, by the same file and by what players saw there.
-          </p>
-          {#if hasEconomies}
-            <p>
-              <strong>Available</strong>: station economy values were returned.
-            </p>
-          {:else}
-            <p data-unavailable-fields data-availability="unknown">
-              <strong>Unknown</strong>: the source has no economy value for
-              these stations.
-            </p>
-          {/if}
-          {#if latestObservation}
-            <p>
-              Last observed: <time datetime={latestObservation}
-                >{sourceDate(latestObservation)}</time
-              >
-            </p>
-            <p class="hint">
-              Latest dated station observation; other stations may be older.
-            </p>
-            {#if undatedStations > 0}
-              <p class="hint">
-                {undatedStations} stations have no observation time supplied.
-              </p>
+          {#if lastSeen}
+            {@render day(lastSeen)}
+            {#if stations.length > 1}
+              <small>That is the newest. The others can be older.</small>
             {/if}
-          {:else}
-            <p>No observation yet</p>
-            <p class="hint">
-              No observation time is supplied for these stations; returned
-              economy values may still be known.
-            </p>
-          {/if}
+          {:else}<span data-unavailable-fields data-availability="unknown"
+              >Not known</span
+            >{/if}
         </dd>
       </div>
     {/if}
@@ -223,33 +157,27 @@
     font-size: 0.75rem;
     vertical-align: middle;
   }
-  .hint {
-    color: var(--text-muted);
-  }
-  .source-products {
+  .ages {
     display: grid;
-    gap: 0.75rem;
-    margin: 0.8rem 0 0;
-  }
-  .source-products > div {
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--line);
-  }
-  .source-products dt {
-    margin: 0 0 0.3rem;
-    color: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
-    letter-spacing: normal;
-    text-transform: none;
-  }
-  .source-products dd {
+    gap: 0.9rem;
     margin: 0;
+    text-align: start;
   }
-  p {
-    margin: 0.25rem 0;
+  .ages dt {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.85rem;
   }
-  .source-identity {
-    overflow-wrap: anywhere;
+  .ages dd {
+    margin: 0.1rem 0 0;
+    color: var(--text);
+    font-weight: 600;
+    text-align: start;
+  }
+  small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
   }
 </style>
