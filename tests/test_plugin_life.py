@@ -83,7 +83,7 @@ def shown(*lines) -> "list[str]":
     for line in lines:
         for one in line if isinstance(line, list) else [line]:
             life.line(MY_FID, one)
-    return life.lines()
+    return life.lines_now()
 
 
 # -- one planet -------------------------------------------------------------------------------
@@ -151,7 +151,7 @@ def test_while_they_scan_the_first_changes_only_for_one_that_is_clearly_better()
     def then(*lines):
         for line in lines:
             life.line(MY_FID, line)
-        return life.lines()[0].split(":")[0]
+        return life.lines_now()[0].split(":")[0]
 
     then(jumped(HOME_ADDRESS, name=HOME), honk(6))
     then(*planet("A 1", 1, life=2))
@@ -276,11 +276,11 @@ def test_it_works_whichever_was_started_first_and_nothing_is_sent_for_it(tmp_pat
     if first == "edmc":
         write(path, *lines)
         follower.look()
-    assert out.life.lines()[0].startswith("A 2 first: 5 life signals") and len(told) == 1
+    assert out.life.looked()[1][0].name == "A 2" and len(told) == 1
     assert not [item for item in out.items if item[2]["event"] not in plugin.KINDS]
     # EDMC says whom it follows, with its first line: before that it is the one who played last.
     out.life.follow(MY_FID)
-    assert out.life.lines()[0].startswith("A 2 first")
+    assert out.life.lines_now()[0].startswith("A 2 first")
 
 
 def test_two_commanders_on_one_pc_each_have_their_own():
@@ -288,11 +288,11 @@ def test_two_commanders_on_one_pc_each_have_their_own():
     for fid, name in ((MY_FID, "A 1"), (OTHER_FID, "B 2")):
         for line in planet(name):
             life.line(fid, line)
-    assert life.lines()[0].startswith("B 2")
+    assert life.lines_now()[0].startswith("B 2")
     life.follow(MY_FID)
-    assert life.lines()[0].startswith("A 1")
+    assert life.lines_now()[0].startswith("A 1")
     life.follow(OTHER_FID)
-    assert life.lines()[0].startswith("B 2")
+    assert life.lines_now()[0].startswith("B 2")
 
 
 def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
@@ -305,19 +305,19 @@ def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
         def grid_remove(self):
             self.on = False
 
-    ui = {name: Label() for name in ("site", "goods", "planets")}
+    ui: dict = {name: Label() for name in ("site", "goods")}
+    drawn = []
+    ui["planets"] = types.SimpleNamespace(show=lambda head, rows: drawn.append((head, [tuple(row) for row in rows])))
     life = plugin.Life()
     monkeypatch.setattr(plugin.wiring, "_life", life)
     monkeypatch.setattr(plugin.wiring, "_watcher", plugin.Watcher())
     monkeypatch.setattr(plugin, "_ui", ui)
     plugin._on_the_screen()
-    assert not any(label.on for label in ui.values())
+    assert not ui["site"].on and not ui["goods"].on and drawn == [("", [])]
     for line in planet():
         life.line(MY_FID, line)
     plugin._show_planets()
-    assert ui["planets"].on and ui["planets"]["text"].replace("\u00a0", " ") == "A 4: 3 life signals · not walked on · 812 ls · 0.24 g"
-    # Where it is too long for the window it breaks between the parts alone.
-    assert ui["planets"]["text"].count(" ") == 3
+    assert drawn[-1] == ("A planet with life", [("A 4", "3 signals", "", "812 ls", "0.24 g")]) and life.told is False
 
 
 def test_at_a_target_a_planet_says_what_would_be_new_in_their_codex():
@@ -325,14 +325,14 @@ def test_at_a_target_a_planet_says_what_would_be_new_in_their_codex():
     life = plugin.Life(new_here=lambda: told["new"])
     for line in [*planet(), *planet("A 5", 14, life=1)]:
         life.line(MY_FID, line)
-    [first, second] = life.lines()
+    [first, second] = life.lines_now()
     assert "codex" not in first + second
     here = life.each[MY_FID].system
     told["new"] = here, {13: "codex: new species", 99: "codex: new colour"}
-    assert life.lines() == [first + " · codex: new species", second]
+    assert life.lines_now() == [first + " · codex: new species", second]
     # Of another system: they have jumped, and the answer is of the last one.
     told["new"] = "another", {13: "codex: new species"}
-    assert life.lines() == [first, second]
+    assert life.lines_now() == [first, second]
 
 
 def test_a_line_it_cannot_read_stops_nothing(caplog):
@@ -341,7 +341,7 @@ def test_a_line_it_cannot_read_stops_nothing(caplog):
     life.line(MY_FID, {"event": ["Scan"]})
     for line in planet():
         life.line(MY_FID, line)
-    assert life.lines() == ["A 4: 3 life signals · not walked on · 812 ls · 0.24 g"]
+    assert life.lines_now() == ["A 4: 3 life signals · not walked on · 812 ls · 0.24 g"]
 
 
 # -- what a kind pays -------------------------------------------------------------------------

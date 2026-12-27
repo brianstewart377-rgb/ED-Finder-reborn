@@ -3,8 +3,9 @@
 Sends your construction sites' shopping lists to your ED-Finder account, and
 shows the site you are docked at in EDMC's main window: how far along it is,
 what it still needs, as the game itself writes it, and how many trips that is
-in the ship you are flying. Below it are three buttons: **Send past journals**,
-**Open Haul page** and **Show tracker**.
+in the ship you are flying. At the top are three buttons: **Send past journals**,
+**Open Haul page** and **Show tracker**. Until you have put your key in it says
+**Not connected yet**, and the two steps to do.
 
 For exobiology it says which planet to go to first in the system you are in, whether
 anyone has walked there and what is left to sample, and can show where to go next.
@@ -22,8 +23,8 @@ anyone has walked there and what is left to sample, and can show where to go nex
    the key, and press **Save** there, or EDMC's own **OK**: they do the same for this tab. If another
    plugin's tab is so tall that **OK** is below your screen, use **Save**. (**Test connection** and **Send past
    journals** save the key too.)
-5. With the game running, press **Test connection** in that tab. EDMC's main
-   window should say "Connected to ED-Finder".
+5. Press **Test connection** in that tab. Below it stands the answer: "Connected to
+   ED-Finder", or before the game runs that ED-Finder accepts the key.
 6. Press **Send past journals** once (in EDMC's main window, or in that tab),
    so builds you started before installing the plugin appear too. The newest
    journals go first. When ED-Finder has them all, the window says **Done**, and
@@ -123,7 +124,7 @@ On ED-Finder's Haul page, **Where to buy** finds the stations for what your buil
 still need. Press **Send to EDMC** there, and within a minute EDMC's main window
 says which stop is next, how far it is from its star when that is a long flight,
 and what to buy there. The tracker's window says it too, and so do the lines over
-the game, if you have those on. **Copy name** puts the system's name on the
+the game, if you have those on. **Copy** with the system's name puts that name on the
 clipboard, to paste into the game's galaxy map.
 
 - **It moves on by itself** when you have docked at the stop and left. If you
@@ -166,18 +167,21 @@ one you are playing, and say so. It is known while you play and not written down
 
 ## What to do in the system you are in
 
-Once you have scanned it, EDMC's main window says which planet with life to go to
-first. There is nothing to switch on, and it does not matter whether you start the game
-or EDMC first:
+Once you have scanned it, EDMC's main window has a table of its planets with life, the one to
+go to first on top and in bold. There is nothing to switch on, and it does not matter whether you
+start the game or EDMC first:
 
-- `C 2 first: likely Stratum Tectonicas and 1 more, 21 M · 2 life signals · not walked on · 812 ls · 0.36 g`
-- `D 4: about 10 M in all, 1 in 10 for Concha Aureolas · 5 life signals · not walked on · 37,885 ls · 0.21 g`
-- `A 2: 1 in 7: Stratum Tectonicas 19 M, else Bacterium · 1 life signal · not walked on · 642 ls · 0.43 g`
-- `B 7: little here, about 2 M · 2 life signals · already walked on · 640 ls · 0.18 g`
+| | | | | |
+|---|---|---|---|---|
+| **C 2** | **Stratum Tectonicas and 1 more** | **likely 104 M** | **812 ls** | **0.36 g** |
+| D 4 | 1 in 10 for Concha Aureolas | about 48 M | 37,885 ls | 0.21 g |
+| A 2 | Stratum Tectonicas | 1 in 7: 95 M | 642 ls | 0.43 g |
+| B 7 | Little here · walked on already | little: 2 M | 640 ls | 0.18 g |
 
-**not walked on** means that nobody has walked there, by the game's own word: the
-first-time bonus should still be there. `ls` is how far it is from the star you arrive
-at, and `g` its gravity. From 1 g on it says **heavy**.
+The money has the first-time bonus in it where nobody has walked, by the game's own word: that is
+five times as much, and the line above says **the ×5 counted in**. A planet that says **walked on
+already** is counted without it. `ls` is how far it is from the star you arrive at, and `g` its
+gravity. From 1 g on it says **heavy**. These are the figures of the panel over the game.
 
 **First** goes by a plain rule: nobody has walked there; then what the life on it pays; of
 planets within 1 million of each other a light one before a heavy one; then the nearer.
@@ -186,14 +190,12 @@ Planets without an atmosphere come after that, because what grows there pays lit
 What the life pays is not known until you map the planet. Until then the plugin goes by what was
 on 61,600 planets that players have mapped: it looks at yours as the full spectrum scan tells it (its
 kind, air, volcanism, warmth, weight, its count of signals and the star it goes round) and says
-what was on planets like it. The sums are what everything on the planet pays together, without the
-first-time bonus:
+what was on planets like it. The sums are what everything on the planet pays together:
 
 - **likely**: at least 9 in 10 planets like it had a kind of life that pays 7 million or more. The
   best one is named where it was on 95 in 100, and how many more kinds there are.
 - **1 in 7**: so many of the planets like it had the kind it names. With one signal it is that or
-  something small, and nothing in the scan tells which: only a map does. With more signals the sum for
-  all of them comes first.
+  something small, and nothing in the scan tells which: only a map does.
 - **little here**: hardly any planet like it had a kind of 7 million or more: at most 5 in 1,000.
 - **Nothing** is said where too few planets like it have been mapped, or its star has not been
   scanned. Such a planet stands where others with as many signals do on average.
@@ -203,7 +205,7 @@ It is what is usual and not a promise. Tried on 6,931 other planets: **likely** 
 systems with a clear best planet that one stood first in 89 of 100; by the number of signals alone,
 as it was before, in 77. Once you have mapped a planet, its map takes the place of all this.
 
-While you are still scanning it says **so far**, and changes only for one that pays at least 3 million more.
+While you are still scanning it says **Best so far**, and changes only for one that pays at least 3 million more.
 In a system that was scanned before, the game does not write the scans again: then
 nothing is said to be first.
 
@@ -211,22 +213,19 @@ nothing is said to be first.
 counts no signals then, and leaves the planet out of what the full spectrum scanner still
 asks for: zoom in on it there, and its signals are counted.
 
-Once you have mapped a planet, the kinds of life on it are below it with what each pays,
-the best first:
-
-- `Frutexa 1.8 to 10 M · likely Bacterium Alcyoneum 1.7 M`
+Once you have mapped a planet, or are at one, it stands on top with the kinds of life on it below
+it, the best first: what each pays, and how many of its three samples you have (`2 of 3`).
 
 The game's map names only the kind, "Bacterium", and not which one. The plugin says which it is
 where that is nearly sure, by the planet's own kind, air, volcanism, warmth and weight: on planets like
 it players found that species at least 95 times in 100. **likely** is there until the game has said it
 itself, at your first sample or when you look at it with the composition scanner. Tried on 48,000 finds it
-could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, the figures are for those.
+could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, it says **up to**, for the
+best paid of those.
 
-That is without the first-time bonus, which makes it five times as much. After your first
-scan of a plant the game has said which species it is, and there is one figure. When you
-have all three samples it gets a tick, and the planet says how many are left:
-`D 4: 2 left here`. The planet you are at stands on top until you leave it,
-and below it only the one to go to next.
+After your first scan of a plant the game has said which species it is, and there is one
+figure. When you have all three samples it says **done**, and the planet how many kinds are left. It
+stands on top until you leave it, and below it only the one to go to next.
 
 When there is nothing more to do it says `No life signals reported in this system` or
 `Nothing left to sample in this system`. At most four planets are shown. They are cleared by your next
@@ -246,9 +245,9 @@ nearest station that has a Vista Genomics:
 - `Unsold samples on board: 190 M`
 - `Sell at Abraham Lincoln, Sol · 14 ly`
 
-**Copy name** puts that system's name on the clipboard, for the game's galaxy map. When that
+**Copy Sol** puts that system's name on the clipboard, for the game's galaxy map. When that
 station has no large pad, or it is not known, the nearest that has one stands below it, with a button of
-its own. A flight of more than 1,000 ls from the star is said, and `in this system` when you are there
+its own if that is in another system. A flight of more than 1,000 ls from the star is said, and `in this system` when you are there
 already. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
 
 ED-Finder works it out as its Exobiology page does, from the journals of all your PCs and last
@@ -266,7 +265,7 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   next stop, goes on the clipboard by itself: open the galaxy map and paste. It says so in
   EDMC's window. It takes the place of what you had copied, and does it once for each
   system. Where the game does not write every scan, in a system scanned long ago, it is
-  not sure and copies nothing: use **Copy name**. While you shop for a build: when all is
+  not sure and copies nothing: use the **Copy** button. While you shop for a build: when all is
   bought at a stop the next one's system is copied, when you leave with a part of it that of
   the site, and at the site that of the shop you are going back to.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
@@ -390,17 +389,16 @@ nothing more is asked or sent.
 
 Then in EDMC's main window:
 
-- **Copy name** puts the system's name on the clipboard, to paste into the
+- **Copy** with the system's name puts that name on the clipboard, to paste into the
   game's galaxy map.
 - **Skip** goes on to the next one, and skips its planets on ED-Finder's
   Exobiology page too, for all your commanders. **Put back** there undoes it, and
   the window can name it again after you restart EDMC. A system you have been to
   does not come back until then either.
 - **While a trip has stops left** (a list you sent from ED-Finder's Map page, or one
-  place to sell at), EDMC shows only the trip's **Next stop**, so that there are
+  place to sell at), **or stops to buy at**, EDMC shows only the **Next stop**, so that there are
   never two different systems to go to. **Next target** is back after the last stop,
-  or when you press **Take it off** on the page. The line **Here** stays. Stops to buy
-  at do not hide it.
+  or when you press **Take it off** on the page. The line **Here** stays.
 - **At a stop of a trip** it says **Here** too, with the life to look for: `Here: Stratum
   Tectonicas on D 4 and D 6`. An older trip names the planets alone.
 - When you arrive, the line **Here** says which planets to look at, until you have
@@ -485,16 +483,18 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 
 ## What this PC sends, in a line
 
-EDMC's main window always says what goes to ED-Finder from this PC, what does not, and when
-ED-Finder last took something:
+While all goes well EDMC's main window says one thing of it: `All sent 22:41`. That is when
+ED-Finder last took something, with every box ticked and nothing waiting. If a box is empty on
+this PC it says `Sent 22:41`, and below the buttons what goes and what does not:
 
-- `This PC sends, last at 22:41: builds, exploration, your location`
+- `This PC sends: builds, exploration, your location`
 - `Not sent from here: carrier location`
 
 **builds** is what always goes, with your carrier's cargo and fuel (**What it sends**, below); the others are the
 boxes in the **ED-Finder** tab. **your location** is each system you jump to.
 
-When something could not be sent it says how many lines wait: they go when ED-Finder can be reached.
+When something could not be sent it says how many lines wait: they go when ED-Finder can be reached,
+two minutes after that at the latest. **Save** in the **ED-Finder** tab tries at once.
 
 **With EDMC on two PCs** each has boxes of its own, and it is easily missed that one of them is
 silent. So when ED-Finder was sent something in the last 30 days, with another key of yours in use, that this PC

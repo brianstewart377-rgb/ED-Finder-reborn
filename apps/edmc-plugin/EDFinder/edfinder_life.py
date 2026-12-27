@@ -465,7 +465,7 @@ class Planet:
             "" if self.gravity_g is None else "%.2f g" % self.gravity_g, self.heavy(), new if self.left() != 0 else "",
             tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.paid(kind.times(times)), kind.done)
                   for kind in self.sorted_kinds()) if kinds else (), self.worth() if kinds else "", self.unknown(),
-            *(("", "") if said is None else (said.words, said.in_short(times))))
+            *(("", self.worth()) if said is None else (said.words, said.in_short(times))))
 
     def kinds_line(self) -> str:
         return " · ".join(kind.words() for kind in self.sorted_kinds())
@@ -944,12 +944,8 @@ class Life:
     def _shown(self) -> Optional[Planets]:
         return self.each.get(self.fid or self.newest or "")
 
-    def lines(self, most: int = PLANETS_SHOWN) -> "list[str]":
-        """For the window, which looks again when it is told to."""
-        self.told = False
-        return self.lines_now(most)
-
     def lines_now(self, most: int = PLANETS_SHOWN) -> "list[str]":
+        """For the older overlay, which draws no panels."""
         # Asked before the lock is taken: it has one of its own.
         system, new = self.new_here()
         with self.lock:
@@ -957,6 +953,11 @@ class Life:
             if planets is None:
                 return []
             return planets.lines(most, new if system == planets.system else None)
+
+    def looked(self, most: int = PLANETS_SHOWN) -> "tuple[Optional[Spot], list[Spot], int, str]":
+        """For the window, which looks again when it is told to."""
+        self.told = False
+        return self.spots_now(most)
 
     def spots_now(self, most: int) -> "tuple[Optional[Spot], list[Spot], int, str]":
         """For the panel over the game."""

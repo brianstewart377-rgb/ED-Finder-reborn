@@ -1,0 +1,155 @@
+"""How the plugin's part of EDMC's main window is laid out (edfinder_window.py and
+edfinder_planets.py).
+
+What must hold: no key moves while a system is scanned; a key says which system it copies; one
+line is enough while all goes well; without a key there is what to do and no key that does
+nothing; while there are stops to go to no other system is named; and the table of planets has
+the same planets and figures as the panel over the game.
+
+How Tk draws it was looked at by hand in EDMC 6.1.2 on Linux, at 100, 150 and 200 % and in both
+its themes.
+"""
+from __future__ import annotations
+
+import types
+
+import pytest
+
+from tests.test_edmc_plugin import HOME_ADDRESS, MY_FID, FakeConfig, plugin
+from tests.test_plugin_life import HOME, found, honk, jumped, mapped, near, planet, sampled
+from tests.test_plugin_newer import Button, edmc  # noqa: F401 - a fixture
+
+wiring, planets = plugin.wiring, plugin.having("Table")[0]
+Spot, Sampled = plugin.having("Spot")[0].Spot, plugin.having("Sampled")[0].Sampled
+
+
+@pytest.fixture
+def flying(edmc, monkeypatch):  # noqa: F811
+    """A commander in EDMC's window; ``flying(*lines)`` is what the game writes."""
+    life = plugin.Life()
+    monkeypatch.setattr(wiring, "_life", life)
+
+    def say(*lines):
+        for line in lines:
+            life.line(MY_FID, line)
+        plugin._show_planets()
+        return edmc.ui["planets"].shown
+    say.ui, say.life = edmc.ui, life
+    return say
+
+
+SYSTEM = [jumped(HOME_ADDRESS, name=HOME), honk(3), *planet("A 1", 1), *planet("A 2", 2, life=5), *planet("A 3", 3, life=1, walked=True)]
+
+
+def test_the_table_says_where_to_go_first_and_what_it_pays(flying):
+    head, rows = flying(*SYSTEM)
+    assert head == "Best so far, the ×5 counted in"
+    head, rows = flying(found(3))
+    assert head == "Planets with life, best first, the ×5 counted in" and [row.name for row in rows] == ["A 2", "A 1", "A 3"]
+    # The same figure as the panel over the game has.
+    _, spots, _, _ = flying.life.spots_now(4)
+    assert [row.pays for row in rows] == [spot.in_short for spot in spots] and rows[0].pays.startswith("likely ")
+    assert rows[0].what == "Stratum Tectonicas and 4 more" and (rows[0].far, rows[0].weight) == ("812 ls", "0.24 g")
+    assert rows[2].what.endswith(" · walked on already") and "walked" not in rows[0].what + rows[1].what
+
+
+def test_at_a_planet_its_kinds_with_the_samples_and_then_the_next(flying):
+    flying(*SYSTEM, found(3), mapped("Stratum", "Bacterium", name="A 2", number=2), near("ApproachBody", 2))
+    head, rows = flying({**sampled(scan="Log", number=2), "Species_Localised": "Stratum Tectonicas"})
+    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("2 kinds left · not walked on, the ×5 counted in")
+    assert (rows[1].name, rows[1].what, rows[1].pays, rows[1].far) == ("", "Stratum Tectonicas", "95 M", "1 of 3")
+    assert rows[2].what.startswith("Bacterium") and rows[2].far == ""
+    assert rows[3].name == "then A 1" and rows[4].what == "and 1 more"
+    _, rows = flying(sampled(number=2), sampled("Bacterium", "Bacterial_01", number=2))
+    assert rows[0].what == "nothing left here" and {rows[1].far, rows[2].far} == {"done"}
+
+
+@pytest.mark.parametrize("spot, what", [
+    (Spot("A", False, 3), "3 signals"), (Spot("A", None, None), "Life not counted"), (Spot("A", True, 1), "1 signal · walked on already"),
+    (Spot("A", False, 1, likely="1 in 7: Stratum Tectonicas", in_short="1 in 7: 95 M"), "Stratum Tectonicas"),
+    (Spot("A", False, 5, likely="1 in 10 for Concha Aureolas", in_short="about 48 M"), "1 in 10 for Concha Aureolas"),
+    (Spot("A", False, 1, likely="likely good"), "Likely good"), (Spot("A", False, 1, likely="little here"), "Little here"),
+    (Spot("A", False, 2, likely="likely Stratum Tectonicas and 1 more", new="codex: new species"),
+     "Stratum Tectonicas and 1 more · codex: new species")], ids=str)
+def test_what_lives_there_in_the_words_of_the_panel(spot, what):
+    _, [row] = planets.table(None, [spot], 0, "")
+    assert row.what == what and row.pays == spot.in_short
+
+
+def test_what_is_said_without_a_planet_and_that_the_table_is_large_enough():
+    assert planets.table(None, [], 0, "3 of 12 bodies still to scan") == ("3 of 12 bodies still to scan", [])
+    kinds = tuple(Sampled("Bacterium", 0, "5 M", False) for _ in range(9))
+    _, rows = planets.table(Spot("A 1", False, 9, kinds=kinds, unknown=3), [Spot("A 2", False, 1)], 6, "")
+    assert len(rows) <= planets.ROWS_MOST
+    _, rows = planets.table(None, [Spot("A %d" % number, False, 1) for number in range(4)], 6, "")
+    assert len(rows) <= planets.ROWS_MOST
+
+
+def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
+    """Everything that has keys and is there while they fly stands above what grows with the scan."""
+    placed = {}
+    widget = type(flying.ui["frame"])
+    monkeypatch.setattr(widget, "grid", lambda self, **where: placed.setdefault(id(self), where) and None)
+    monkeypatch.setattr(wiring, "_route", types.SimpleNamespace(attach=lambda frame, row, wide: placed.update(route={"row": row}), playing=True))
+    plugin.plugin_app(None)
+    row = {name: placed[id(flying.ui[name])]["row"] for name in ("keys", "target", "unsold", "carriers", "site", "goods")}
+    table = placed[id(flying.ui["planets"].frame)]["row"]
+    assert row["keys"] < placed["route"]["row"] < row["target"] < row["unsold"] < min(row["carriers"], row["site"], row["goods"], table)
+
+
+def test_without_a_key_it_says_what_to_do_and_has_that_key_only(edmc):  # noqa: F811
+    assert edmc.ui["keys"].shown and not edmc.ui["set_up"].shown
+    config = FakeConfig(**{plugin.SITE_SETTING: "https://ed-finder.test/"})
+    plugin.__setattr__("_config", lambda: config)
+    edmc.start()
+    ui = edmc.ui
+    assert ui["status"]["text"] == plugin.NOT_CONNECTED and ui["set_up"].shown and not ui["keys"].shown
+    assert "File, Settings, ED-Finder" in ui["set_up_text"]["text"]
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert "Open Account page" in Button.made and "Not connected yet" in guide
+    # Saved: at the next look, with nothing started again.
+    config.set(plugin.KEY_SETTING, "edfp_key")
+    plugin._look_at_the_carriers()
+    assert ui["status"]["text"] == "Waiting for the game" and ui["keys"].shown and not ui["set_up"].shown
+
+
+@pytest.mark.parametrize("ticked, waiting, said", [(3, 0, "All sent "), (2, 0, "Sent "), (3, 1, "Sent ")])
+def test_one_line_is_enough_while_all_goes_well(ticked, waiting, said):
+    boxes = [types.SimpleNamespace(on=lambda: True)] * ticked + [types.SimpleNamespace(on=lambda: False)] * (3 - ticked)
+    out = plugin.Sender(lambda *_: 200, lambda: ("k", "https://ed-finder.test"), lambda text: None, choice=boxes[0], explore=boxes[1],
+                        carrier=boxes[2])
+    out.explored.extend([None] * waiting)
+    assert out.went().startswith(said) and len(out.went()) == len(said) + 5
+    # While past journals go it is how many are left.
+    out.explored.extend([None] * 1203)
+    out.reading_past = True
+    assert out.went() == "Sending past journals: %s lines to go" % "{:,}".format(1203 + waiting)
+
+
+def test_while_nothing_is_played_no_target_is_promised(flying, monkeypatch):
+    route = types.SimpleNamespace(playing=False)
+    monkeypatch.setattr(wiring, "_route", route)
+    seen = plugin.TargetView(["Next target: after your next jump"])
+    monkeypatch.setattr(wiring, "_target", types.SimpleNamespace(view=lambda: plugin.TargetView(list(seen.lines)), in_short=lambda: None))
+    plugin._show_target()
+    assert not flying.ui["target"].shown
+    route.playing = True
+    monkeypatch.setattr(route, "copy_next", lambda: None, raising=False)
+    monkeypatch.setattr(route, "on_trip", lambda: False, raising=False)
+    plugin._show_target()
+    assert flying.ui["target"].shown
+
+
+def test_the_key_can_be_tested_before_the_game_runs_and_the_answer_is_beside_it(edmc, monkeypatch):  # noqa: F811
+    asked, told = [], []
+    monkeypatch.setattr(plugin, "_post", lambda url, body, key: asked.append((url, body, key)) or (200, {"route": None}))
+    monkeypatch.setattr(plugin.having("_test_connection")[0].threading, "Thread", lambda target, **_: types.SimpleNamespace(start=target))
+    monkeypatch.setattr(plugin, "_tell", lambda text: told.append(text) or plugin._status.put(text))
+    label = type(edmc.ui["frame"])()
+    edmc.ui["prefs_status"] = label
+    monkeypatch.setitem(plugin._last_fid, "fid", None)
+    plugin._test_connection("Test Pilot")
+    assert asked == [("https://ed-finder.test/api/v1/plugin/route", {}, "edfp_key")] and told[0].startswith("ED-Finder accepts the key")
+    assert label["text"] == "Testing…"
+    plugin._show_status()
+    assert label["text"] == told[0] + "." and edmc.ui["status"]["text"] == told[0]

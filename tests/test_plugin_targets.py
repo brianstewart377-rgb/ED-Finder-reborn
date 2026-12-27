@@ -1246,13 +1246,13 @@ def test_the_window_copies_the_name_and_skips_the_one_it_shows(site, monkeypatch
     assert parts["target_buttons"].shown
     plugin._copy_target()
     assert parts["frame"].clipboard == real.records()[FIRST]["name"]
-    assert parts["target_copy"].text["text"] == plugin.COPIED
+    assert parts["target_copy"].text["text"] == "Copied %s" % real.records()[FIRST]["name"]
     # Shown again the same, it still says so; the next one can be copied afresh.
     plugin._show_target()
-    assert parts["target_copy"].text["text"] == plugin.COPIED
+    assert parts["target_copy"].text["text"] == "Copied %s" % real.records()[FIRST]["name"]
     plugin._skip_target()
     plugin._show_target()
-    assert parts["target_copy"].text["text"] == plugin.COPY and plugin._ui["target_system"] == SECOND
+    assert parts["target_copy"].text["text"] == "Copy %s" % real.records()[SECOND]["name"] and plugin._ui["target_system"] == SECOND
     plugin.TargetChoice(lambda: pilot.config).choose(False, "", "")
     plugin._show_target()
     assert not parts["target"].shown

@@ -63,8 +63,8 @@ to start with): the system you are in, how far your ship jumps, how far away to
 look, which life to look for (all high-value species, or Stratum Tectonicas) and the
 systems you have been to or skipped, when a new target is needed and at most once a
 minute. The site answers with the best few and keeps nothing
-of it. While a trip you sent has stops left none is shown or asked for: the trip
-says where to go next. When you press Skip: that system and the numbers of its
+of it. While a trip you sent has stops left, or stops to buy at, none is shown or asked for:
+the next stop says where to go. When you press Skip: that system and the numbers of its
 planets, which the site keeps as it does Skip on its Exobiology page, for you
 alone.
 
@@ -105,6 +105,7 @@ it uses:
   species_where.json (which species grows where, by what players found) and
   likely_worth.json (what the life on a planet pays before it is mapped, by the same);
 - edfinder_panels.py: what the panels over the game look like;
+- edfinder_planets.py: the planets of the system as a table, in the main window;
 - edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
 - edfinder_unsold.py: what the samples on board would pay, and where to sell them;
 - edfinder_choices.py: the settings kept, the boxes and their words;
@@ -164,7 +165,7 @@ def _own_file(name: str) -> Any:
 
 
 # The files nothing works without, each after those it uses: it finds them loaded.
-NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_life", "edfinder_carriers", "edfinder_unsold",
+NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_unsold",
           "edfinder_choices", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
@@ -223,6 +224,8 @@ def plugin_start3(plugin_dir: str) -> str:
             wiring._tracker.over = over_game.OverGame(wiring._tracker)
             wiring._over = over_game.HereOverGame(wiring._tracker.over, wiring._over_here, wiring._over_panel, wiring._new_notes)
         wiring._tracker.route = wiring._route
+        if wiring._route is not None:
+            wiring._route.shown_elsewhere = wiring._tracker.is_open
         wiring._tracker.carriers = wiring._carriers.lines
     wiring._sender = Sender(wiring._tracker.listening(_post) if wiring._tracker is not None else _post,
                             _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),
@@ -234,7 +237,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._watcher = Watcher()
     wiring._follower = Follower(_journal_folder, wiring._sender)
     wiring._target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),
-                                on_trip=wiring._route.on_trip if wiring._route is not None else lambda: False)
+                                on_trip=wiring._route.leads if wiring._route is not None else lambda: False)
     wiring._sender.target = wiring._target
     wiring._life = wiring._sender.life = Life(_life_changed, wiring._target.new_here)
     wiring._life.on_board = wiring._unsold.happened

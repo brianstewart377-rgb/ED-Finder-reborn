@@ -35,11 +35,12 @@ def this_pc(ticked=(), **saved):
 
 
 @pytest.mark.parametrize("ticked, last, waiting, line", [
-    (KINDS, None, 0, "This PC sends: builds, exploration, your location, carrier location"),
-    (["place"], "22:41", 0, "This PC sends, last at 22:41: builds, your location\nNot sent from here: exploration, carrier location"),
-    ([], "22:41", 1, "This PC sends, last at 22:41: builds · 1 line waiting\nNot sent from here: exploration, your location, carrier location"),
-    (KINDS, None, 3120, "This PC sends: builds, exploration, your location, carrier location · 3,120 lines waiting")])
-def test_the_line_says_what_goes_and_what_does_not(ticked, last, waiting, line):
+    # All of it goes: the status line above says so, and this one is not there.
+    (KINDS, "22:41", 0, ""),
+    (["place"], "22:41", 0, "This PC sends: builds, your location\nNot sent from here: exploration, carrier location"),
+    ([], "22:41", 1, "1 line waiting, last sent at 22:41\nThis PC sends: builds\nNot sent from here: exploration, your location, carrier location"),
+    (KINDS, None, 3120, "3,120 lines waiting")])
+def test_the_line_says_what_does_not_go_and_what_waits(ticked, last, waiting, line):
     assert this_pc(ticked).line(last, waiting) == line
 
 
@@ -92,7 +93,7 @@ def window(edmc, monkeypatch):  # noqa: F811
     pc = plugin.ThisPC(lambda: config, wiring._ticked)
     monkeypatch.setattr(wiring, "_this_pc", pc)
     monkeypatch.setattr(wiring, "_unsold", plugin.Unsold())
-    monkeypatch.setattr(wiring, "_life", types.SimpleNamespace(shown_fid=lambda: MY_FID, lines=lambda: [], told=False, done_in=lambda: None))
+    monkeypatch.setattr(wiring, "_life", types.SimpleNamespace(shown_fid=lambda: MY_FID, looked=lambda: (None, [], 0, ""), told=False, done_in=lambda: None))
     edmc.start()
 
     def hears(*kinds):
@@ -159,7 +160,7 @@ def test_without_a_key_only_the_line_about_the_key_is_there(window):
     window.edmc.start()
     window.hears("exploration")
     assert window.said("sends") is None and window.said("offer") is None
-    assert window.ui["status"]["text"] == "Add your key in Settings"
+    assert window.ui["status"]["text"] == plugin.NOT_CONNECTED
 
 
 def test_the_sender_says_when_something_was_taken_and_what_waits():
@@ -230,13 +231,18 @@ def test_the_window_says_where_and_copies_the_system(window, monkeypatch):
     assert window.said("unsold") == ("Unsold samples on board: 190 M\nSell at Test Outpost, Achenar · 3.3 ly, 25,940 ls out · "
                                      "no large pad\nLarge pad: Abraham Lincoln, Sol · 14 ly")
     window.ui["unsold_copy"]["command"]()
-    assert copied == ["Achenar"] and window.ui["unsold_copy"]["text"] == "Copied"
+    assert copied == ["Achenar"] and window.ui["unsold_copy"]["text"] == "Copied Achenar"
     window.ui["unsold_copy_large"]["command"]()
     assert copied == ["Sol"]
     # Another one is the nearest now.
     wiring._unsold.told(MY_FID, {**WORTH, "sell_at": NEAR})
     show()
-    assert window.ui["unsold_copy"]["text"] == "Copy name" and not window.ui["unsold_copy_large"].shown
+    assert window.ui["unsold_copy"]["text"] == "Copy Sol" and not window.ui["unsold_copy_large"].shown
+    # The nearest has no large pad, and one in the same system has: one name, one key.
+    wiring._unsold.told(MY_FID, {**WORTH, "sell_at": SMALL, "sell_at_large_pad": {**NEAR, "system": "Achenar"}})
+    show()
+    assert "Large pad: Abraham Lincoln, Achenar" in window.said("unsold")
+    assert window.ui["unsold_copy"]["text"] == "Copy Achenar" and not window.ui["unsold_copy_large"].shown
     wiring._unsold.told(MY_FID, None)
     show()
     assert window.said("unsold") is None

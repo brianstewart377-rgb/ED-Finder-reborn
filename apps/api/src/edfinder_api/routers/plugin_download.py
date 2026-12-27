@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 
 FOLDER = "EDFinder"
 FILES = (
-    "load.py", "edfinder_journal.py", "edfinder_panels.py", "edfinder_watcher.py", "edfinder_life.py", "edfinder_carriers.py",
+    "load.py", "edfinder_journal.py", "edfinder_panels.py", "edfinder_watcher.py", "edfinder_life.py", "edfinder_planets.py", "edfinder_carriers.py",
     "edfinder_unsold.py", "edfinder_choices.py",
     "edfinder_sending.py", "edfinder_follow.py", "edfinder_past.py", "edfinder_missed.py", "edfinder_target.py",
     "edfinder_this_pc.py", "edfinder_wiring.py", "edfinder_window.py", "edfinder_settings_page.py", "tracker.py", "over_game.py", "route.py",

@@ -1,6 +1,6 @@
-"""What this PC sends to ED-Finder and what it does not, in a line that is always in EDMC's
-window; and that another PC of the member's sends what this one does not, with a button that
-ticks it here too.
+"""What this PC sends to ED-Finder and what it does not, in a line of EDMC's window that is there
+while something is not sent, or waits; and that another PC of the member's sends what this one
+does not, with a button that ticks it here too.
 
 The boxes are ticked on each PC by itself, and with EDMC on two of them it went unseen for days
 that one sent no exploration. ED-Finder says what another PC sends with its answer about the
@@ -71,11 +71,13 @@ class ThisPC:
 
     def line(self, last: Optional[str] = None, waiting: int = 0) -> str:
         """``last``: when ED-Finder last took something, by the clock on the wall; ``waiting``: the lines
-        that could not be sent yet."""
+        that could not be sent yet. Nothing while all of it is sent: the line above says that."""
         ticked = self.ticked()
         on = ["builds"] + [SENT_KINDS[kind][0] for kind in SENT_KINDS if ticked.get(kind)]
         off = [SENT_KINDS[kind][0] for kind in SENT_KINDS if not ticked.get(kind)]
-        parts = ["This PC sends%s: %s" % (", last at %s" % last if last else "", ", ".join(on))]
+        out = []
         if waiting:
-            parts.append("%s line%s waiting" % ("{:,}".format(waiting), "" if waiting == 1 else "s"))
-        return " · ".join(parts) + ("\nNot sent from here: %s" % ", ".join(off) if off else "")
+            out.append("%s line%s waiting%s" % ("{:,}".format(waiting), "" if waiting == 1 else "s", ", last sent at %s" % last if last else ""))
+        if off:
+            out += ["This PC sends: %s" % ", ".join(on), "Not sent from here: %s" % ", ".join(off)]
+        return "\n".join(out)
