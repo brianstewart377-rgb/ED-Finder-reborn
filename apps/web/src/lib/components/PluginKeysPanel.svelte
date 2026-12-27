@@ -13,6 +13,7 @@
   } from '$lib/api/client';
   import { whenChanged } from '$lib/api/pulse';
   import { auth } from '$lib/auth/auth';
+  import { ask } from '$lib/components/kit/ask';
   import YourPcs from '$lib/features/pcs/YourPcs.svelte';
   import { BOXES, SEND_EXPLORATION } from './plugin-sent';
   import PluginSent from './PluginSent.svelte';
@@ -133,12 +134,13 @@
   }
 
   async function cancel(key: PluginKey): Promise<void> {
-    if (
-      !window.confirm(
-        `Cancel the key "${key.label}"? The plugin using it stops sending at once.`,
-      )
-    )
-      return;
+    const agreed = await ask({
+      title: `Cancel the key “${key.label}”?`,
+      words: 'The plugin that uses it stops sending at once.',
+      yes: 'Cancel the key',
+      danger: true,
+    });
+    if (!agreed) return;
     busy = key.plugin_key_id;
     problem = null;
     try {

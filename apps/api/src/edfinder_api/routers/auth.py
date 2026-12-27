@@ -1200,11 +1200,11 @@ async def list_identities(
     """List the active login identities owned by the current account.
 
     Provider subjects and other Frontier identifiers stay server-side. The
-    browser gets an opaque row id to unlink one by, and the name of the
-    commander it signed in as last, so that a member with two knows which is
-    which. A sign-in writes the same moment on the account and on the commander
-    it proved, which is how one is found by the other; the first commander of an
-    account has the account's own number too.
+    browser gets an opaque row id to unlink one by, and the names of the
+    commander it signed in as last and of its first one, so that a member with
+    two knows which is which. A sign-in writes the same moment on the account
+    and on the commander it proved, which is how one is found by the other; the
+    first commander of an account has the account's own number.
     """
     user = await get_request_user(request)
     if user is None:

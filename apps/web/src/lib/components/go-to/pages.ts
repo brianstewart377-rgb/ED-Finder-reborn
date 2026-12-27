@@ -1,5 +1,6 @@
 // The pages of the site as "Go to" lists them (GoToBox.svelte), and which of
 // them a few typed letters mean.
+import { yearToLookBackOn } from '$lib/features/year/look-back';
 import { findHome } from '$lib/features/explore/find-link';
 import { mapHref, whereToBuyHref } from '$lib/features/map/map-href';
 import { PLANNED } from '$lib/galaxy-map/trip-ahead';
@@ -82,7 +83,7 @@ export const PAGES: readonly SitePage[] = [
   {
     name: 'Your year',
     href: '/year',
-    also: '2026 look back month picture',
+    also: `${yearToLookBackOn(new Date())} look back month picture`,
     for: 'member',
   },
   { name: 'Account', href: '/account', also: 'plugin journals pcs keys edmc' },

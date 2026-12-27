@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { ask } from '$lib/components/kit/ask';
 import { keepLastSearch, lastSearch } from '$lib/features/explore/last-search';
 import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 import AccountIdentityPanel from './AccountIdentityPanel.svelte';
@@ -24,6 +25,7 @@ vi.mock('$lib/auth/auth', async () => {
     },
   };
 });
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
 vi.mock('$lib/features/plan/account/plan-account.svelte', () => ({
   planAccount: { beforeSignOut: vi.fn(), putAway: vi.fn() },
 }));
@@ -83,7 +85,7 @@ describe('linking another Frontier account', () => {
         commander_names: [],
       },
     ]);
-    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.mocked(ask).mockResolvedValue(false);
     render(AccountIdentityPanel);
     await screen.findByText('Test Commander One');
     expect(
@@ -98,18 +100,22 @@ describe('linking another Frontier account', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Unlink Test Commander Two' }),
     );
-    expect(asked).toHaveBeenCalledWith(
-      'Unlink the Frontier account of Test Commander Two? You can link it again with Frontier.',
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Unlink the Frontier account of Test Commander Two?',
+        yes: 'Unlink it',
+      }),
     );
     expect(api.unlinkAuthIdentity).not.toHaveBeenCalled();
   });
 
   it('signs out everywhere once the member has said yes, saving plans first', async () => {
-    const asked = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    vi.mocked(ask).mockResolvedValueOnce(false);
     render(AccountIdentityPanel);
     await screen.findByText('Test Commander One');
     const button = screen.getByRole('button', { name: 'Sign out everywhere' });
     await fireEvent.click(button);
+    await Promise.resolve();
     expect(api.signOutEverywhere).not.toHaveBeenCalled();
     keepLastSearch('one', {
       search: 'near=1&by=economy',
@@ -118,7 +124,7 @@ describe('linking another Frontier account', () => {
     });
     // The site does not answer: nobody is signed out, and all stays.
     vi.mocked(api.signOutEverywhere).mockRejectedValueOnce(new Error('no'));
-    asked.mockReturnValueOnce(true);
+    vi.mocked(ask).mockResolvedValueOnce(true);
     await fireEvent.click(button);
     await screen.findByRole('alert');
     expect(auth.signOut).not.toHaveBeenCalled();
@@ -126,7 +132,7 @@ describe('linking another Frontier account', () => {
     vi.mocked(planAccount.beforeSignOut).mockClear();
     vi.mocked(api.signOutEverywhere).mockClear();
 
-    asked.mockReturnValueOnce(true);
+    vi.mocked(ask).mockResolvedValueOnce(true);
     await fireEvent.click(button);
     await vi.waitFor(() => expect(planAccount.putAway).toHaveBeenCalled());
     expect(lastSearch('one')).toBeNull();
