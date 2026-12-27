@@ -45,21 +45,26 @@
   const from = $derived(
     commander === null ? lastSeen.chosen : lastSeen.of(commander),
   );
-  const where = createQuery(() => ({
-    queryKey: queryKeys.whereToSell(
-      account,
-      commander,
-      from?.system.id64 ?? null,
-    ),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getExobiologyWhereToSell(commander ?? from?.fid ?? null, signal),
-    enabled: account !== '' && lastSeen.settled,
-    // While it is asked again from the next system, this member's stays there.
-    placeholderData: (before, of) =>
-      of?.queryKey.includes(account) ? before : undefined,
-    staleTime: 5 * 60_000,
-    retry: false,
-  }));
+  const where = createQuery(() => {
+    // Read here, not in `queryFn`: what that reads, the subscription goes with,
+    // and it would drop the question it has just asked and ask it again.
+    const asked = commander ?? from?.fid ?? null;
+    return {
+      queryKey: queryKeys.whereToSell(
+        account,
+        commander,
+        from?.system.id64 ?? null,
+      ),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        getExobiologyWhereToSell(asked, signal),
+      enabled: account !== '' && lastSeen.settled,
+      // While it is asked again from the next system, this member's stays there.
+      placeholderData: (before, of) =>
+        of?.queryKey.includes(account) ? before : undefined,
+      staleTime: 5 * 60_000,
+      retry: false,
+    };
+  });
   const route = createMyRoute();
   // Samples before scans: they are what a member goes to a station for.
   const part = $derived(where.data ? toSell(holding, where.data)[0] : null);

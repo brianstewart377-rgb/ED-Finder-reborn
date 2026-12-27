@@ -38,12 +38,14 @@ export function createFlownDay(
   });
   const day = $derived(one?.days[0] ?? null);
   const answer = createQuery(() => {
+    // Read here, not in `queryFn` (SellNow.svelte says why).
     const [id, zone] = [one?.commander_id ?? null, days.data?.time_zone ?? ''];
+    const asked = day ?? '';
     return {
-      queryKey: queryKeys.flightDay(account, id, day ?? '', zone),
+      queryKey: queryKeys.flightDay(account, id, asked, zone),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        getFlightDay(day!, id, zone, signal),
-      enabled: day !== null,
+        getFlightDay(asked, id, zone, signal),
+      enabled: asked !== '',
       ...whileOpen({ flown: 60 }),
       retry: false,
     };
