@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from edfinder_api.exobiology import targets
 from edfinder_api.haul import builds, claims, readings
 from tests.helpers.finder_seed import _prepared, plan_nodes
 from tests.test_haul_claims import CLAIMED, claim_at, two_builds
@@ -266,6 +267,35 @@ def test_the_newest_reading_of_each_site_is_found_without_reading_the_others(bot
         plan = _prepared(both, builds.newest_readings_sql(with_commander), [MINE], "EXPLAIN (ANALYZE, FORMAT JSON) ")[0][0]
         read = rows_read((json.loads(plan) if isinstance(plan, str) else plan)[0]["Plan"])
         assert mine > 1_000 and read <= 2 * 40
+
+
+@pytest.mark.parametrize("mode", ["force_custom_plan", "force_generic_plan"])
+def test_where_one_docked_last_is_asked_only_of_the_readings_since_they_were_seen(both, mode):
+    """The plugin asks each minute (exobiology/targets.py ``last_seen``). Sizes only: five members with 1,200
+    readings of 40 sites each, a minute apart, as long as a real one; every third is the other commander's."""
+    needs = json.dumps([{"symbol": good["Name"], "required": good["RequiredAmount"], "provided": good["ProvidedAmount"],
+                         "payment": good["Payment"]} for good in depot_lists()[1]["ResourcesRequired"]])
+    plainly = """SELECT system_id64::text, read_at FROM {} WHERE owner_account_id = $1 AND journal_fid = $2
+                  ORDER BY read_at DESC LIMIT 1""".format(READINGS)
+    with both.transaction(force_rollback=True):
+        both.execute("SET LOCAL session_replication_role = replica")
+        both.execute("SET LOCAL plan_cache_mode = " + mode)
+        both.execute("DELETE FROM " + READINGS)
+        both.execute("INSERT INTO " + READINGS + " (owner_account_id, market_id, read_at, system_id64, progress, complete, failed, needs, journal_fid) "
+                     "SELECT account, 9007199254740000 + n %% 40, now() - n * interval '1 minute', n, 0, false, false, %s::jsonb, "
+                     "CASE WHEN n %% 3 = 1 THEN %s ELSE %s END FROM (SELECT %s::uuid AS account UNION ALL "
+                     "SELECT gen_random_uuid() FROM generate_series(1, 4)) AS whose CROSS JOIN generate_series(1, 1200) AS n",
+                     (needs, SECOND_FID, MY_FID, MINE))
+        both.execute("ANALYZE " + READINGS)
+        ago = {n: both.execute("SELECT now() - %s * interval '1 minute'", (n,)).fetchone()[0] for n in (1, 2, 5)}
+        for fid, newest in ((MY_FID, 2), (SECOND_FID, 1)):
+            for since in (None, ago[5]):
+                found = _prepared(both, targets.DOCKED_OF_ONE_SQL, [MINE, since, fid], "")
+                assert found == _prepared(both, plainly, [MINE, fid], "") == [(str(newest), ago[newest])]
+            # The place known already is as new: at that very second it is the better one.
+            assert _prepared(both, targets.DOCKED_OF_ONE_SQL, [MINE, ago[newest], fid], "") == []
+        plan = _prepared(both, targets.DOCKED_OF_ONE_SQL, [MINE, ago[5], MY_FID], "EXPLAIN (ANALYZE, FORMAT JSON) ")[0][0]
+        assert rows_read((json.loads(plan) if isinstance(plan, str) else plan)[0]["Plan"]) <= 4
 
 
 @pytest.mark.parametrize("mode", ["force_custom_plan", "force_generic_plan"])
