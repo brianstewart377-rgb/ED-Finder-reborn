@@ -521,7 +521,7 @@ describe('where to buy', () => {
 
     it('waits until it is known what is in EDMC, on a page that is loaded afresh', async () => {
       rememberSearch(SITE, { answer, searchedAt: '2026-01-01T00:00:00Z' });
-      let known = (_: MyRoutes): void => {};
+      let known: (routes: MyRoutes) => void = () => {};
       vi.mocked(api.getMyRoute).mockReturnValue(
         new Promise((done) => (known = done)),
       );
