@@ -85,10 +85,13 @@ class TheOwner(Exception):
 
 
 async def end_sessions(conn: Any, account_id: uuid.UUID, reason: str) -> None:
-    await conn.execute(
-        """UPDATE v3_identity.session
-              SET session_state = 'REVOKED', revoked_at = clock_timestamp(), revocation_reason = $2
-            WHERE account_id = $1 AND session_state = 'ACTIVE'""", account_id, reason)
+    """Twice: where a key is being changed at this very moment, on a lost phone say, the
+    first look waits for that, and only the second sees the key that took its place."""
+    for _ in range(2):
+        await conn.execute(
+            """UPDATE v3_identity.session
+                  SET session_state = 'REVOKED', revoked_at = clock_timestamp(), revocation_reason = $2
+                WHERE account_id = $1 AND session_state = 'ACTIVE'""", account_id, reason)
     await conn.execute('DELETE FROM v3_identity.oauth_login_state WHERE account_id = $1', account_id)
 
 

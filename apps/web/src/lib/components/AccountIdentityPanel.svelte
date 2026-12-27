@@ -198,7 +198,10 @@
       </p>
     {/if}
     <div class="everywhere">
-      <p>A lost laptop, or a browser left open somewhere?</p>
+      <p>
+        A browser stays signed in for 30 days after your last visit, and for 90
+        days at most. Lost a phone or a laptop, or left one open somewhere?
+      </p>
       <button
         type="button"
         class="secondary-button"

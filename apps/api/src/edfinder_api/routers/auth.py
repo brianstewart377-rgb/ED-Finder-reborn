@@ -26,9 +26,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api.auth import (
     AuthenticatedUser,
+    clear_away_ended,
     delete_session_cookie,
+    end_session,
     get_request_authentication,
     get_request_user,
+    lasts_until,
     new_session_token,
     require_same_origin,
     set_session_cookie,
@@ -37,7 +40,7 @@ from edfinder_api.auth import (
 )
 from edfinder_api.config import limiter, settings, trusted_client_address
 from edfinder_api.deps import get_pool, secrets_equal
-from edfinder_api import changes, invites, just_replaced, members
+from edfinder_api import changes, invites, members
 from edfinder_api.changes import Changes
 from edfinder_api.haul import carrier_runner, frontier_link as carrier_keys
 from edfinder_api.haul.sharing import PLACEHOLDER as NO_NAME_YET
@@ -501,16 +504,13 @@ async def _upsert_account_and_session(
     link_to_account_id: Optional[uuid.UUID] = None,
     invite_id: Optional[uuid.UUID] = None,
     bring_account: bool = False,
+    in_place_of: str = '',
 ) -> tuple[AuthenticatedUser, str, datetime]:
+    """``in_place_of``: the key this browser had until now. Nobody has it any more, so
+    it ends: else it would be good for weeks, for whoever got hold of it."""
     raw_session = new_session_token()
     now = datetime.now(timezone.utc)
-    absolute_expires_at = now + timedelta(
-        seconds=settings.auth_session_absolute_ttl_seconds,
-    )
-    idle_expires_at = min(
-        absolute_expires_at,
-        now + timedelta(seconds=settings.auth_session_idle_ttl_seconds),
-    )
+    idle_expires_at, absolute_expires_at = lasts_until(now, now)
     recent_auth_expires_at = min(
         absolute_expires_at,
         now + timedelta(seconds=settings.auth_recent_auth_ttl_seconds),
@@ -732,6 +732,9 @@ async def _upsert_account_and_session(
                 absolute_expires_at,
                 recent_auth_expires_at,
             )
+            if in_place_of:
+                await end_session(conn, in_place_of, 'signed_in_again')
+            await clear_away_ended(conn, account_id, now)
             await write_security_audit_event(
                 conn,
                 event_type=(
@@ -1063,6 +1066,7 @@ async def frontier_callback(
         link_to_account_id=link_to_account_id,
         invite_id=stored['invite_id'] if stored['intent'] == 'LOGIN' else None,
         bring_account=stored['intent'] == 'LINK' and stored['bring_account'],
+        in_place_of=request.cookies.get(settings.auth_session_cookie_name, ''),
     )
     # Keep the refresh key, locked, if the member agreed; or swap in the newest
     # one for a commander they agreed before. Never holds the sign-in up.
@@ -1129,30 +1133,15 @@ async def auth_logout(
     require_same_origin(request)
     raw_session = request.cookies.get(settings.auth_session_cookie_name, '')
     if raw_session:
-        digest = token_digest(raw_session)
-        # The key that has just taken its place, where the browser never got it.
-        follower = just_replaced.follower(digest)
         async with pool.acquire() as conn:
             async with conn.transaction():
-                account_id = await conn.fetchval(
-                    """
-                    UPDATE v3_identity.session
-                    SET
-                        session_state = 'REVOKED',
-                        revoked_at = NOW(),
-                        revocation_reason = 'logout'
-                    WHERE session_token_sha256 = ANY($1::bytea[])
-                      AND session_state = 'ACTIVE'
-                    RETURNING account_id
-                    """,
-                    [digest] if follower is None else [digest, follower],
-                )
+                account_id = await end_session(conn, raw_session, 'logout')
                 if account_id is not None:
                     await write_security_audit_event(
                         conn,
                         event_type='session.logout',
                         succeeded=True,
-                        account_id=uuid.UUID(str(account_id)),
+                        account_id=account_id,
                     )
     delete_session_cookie(response)
     return _session_response(None)
