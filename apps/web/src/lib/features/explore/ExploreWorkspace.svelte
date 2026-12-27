@@ -422,10 +422,10 @@
     );
   }
 
-  function commitSelection(id64: Id64): void {
+  function commitSelection(id64: Id64): Promise<void> {
     const params = new URLSearchParams(page.url.searchParams);
     params.set('selected', id64);
-    void navigateWithAnchor(
+    return navigateWithAnchor(
       exploreDestination(
         serializeRankingSearchParams(viewState.rankingState, params),
       ),
@@ -733,10 +733,6 @@
     );
   }
 
-  function selectResult(system: ExploreSystem): void {
-    commitSelection(system.id64);
-  }
-
   /** "M (Red dwarf) Star · 42.94 ly from Sol": what a result is and where. */
   function resultWhere(system: ExploreSystem): string {
     const reference = system.distance_reference;
@@ -760,8 +756,13 @@
     );
   }
   /** A result was chosen: select it and open the panel about it. */
-  function openResult(system: ExploreSystem, trigger: HTMLButtonElement): void {
-    selectResult(system);
+  async function openResult(
+    system: ExploreSystem,
+    trigger: HTMLButtonElement,
+  ): Promise<void> {
+    // The address first: on a phone the panel then has a step of its own in the
+    // history, above the page's (back-closes.ts).
+    await commitSelection(system.id64);
     detailsTrigger = trigger;
     detailsFor = system.id64;
     keepInView(system.id64);
