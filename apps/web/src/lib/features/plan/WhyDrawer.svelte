@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { PlanEvaluationV1, PlanFacilityV1, PlanStepV1 } from '$lib/api';
-  import Term from '$lib/features/explore/Term.svelte';
   import {
     isTopmostPopout,
     registerPopout,
@@ -10,6 +9,7 @@
   import {
     earnsWhenFinished,
     portNumberWords,
+    PORT_NUMBER_TITLE,
     reasonLabels,
     stepReasonLabel,
     whenFinishedWords,
@@ -229,11 +229,8 @@
           </p>
         {/if}
         {#if step.counted_port_number !== null}
-          <p class:stale>
-            <Term
-              of="port-price"
-              label={portNumberWords(step.counted_port_number)}
-            />
+          <p class:stale title={PORT_NUMBER_TITLE}>
+            {portNumberWords(step.counted_port_number)}
           </p>
         {/if}
 
