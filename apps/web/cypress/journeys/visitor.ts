@@ -7,6 +7,7 @@ import statGoals from '../../src/lib/features/plan/__fixtures__/plan-stat-goals-
 import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
 import {
   aSignedOutVisitor,
+  claimsAnswer,
   findByEconomyAnswers,
   LP_634_1,
   nothingScrollsSideways,
@@ -583,12 +584,7 @@ describe('What a visitor does', () => {
     it(`has the systems where they are when it is said which can be claimed, ${width} wide, ${look}`, () => {
       cy.viewport(width, height);
       findByEconomyAnswers();
-      let answer = () => {};
-      cy.intercept(
-        'POST',
-        '/api/v1/can-claim',
-        () => new Promise<void>((go) => (answer = go)),
-      ).as('claims');
+      claimsAnswer(2_500);
       cy.visit('/find?page_size=10&by=economy&economy=Refinery', {
         onBeforeLoad: (page) => {
           withoutGraphics(page);
@@ -601,7 +597,6 @@ describe('What a visitor does', () => {
       cy.document().its('fonts.status').should('equal', 'loaded');
       cy.get('[data-system-result]').then(($rows) => {
         const before = tops($rows);
-        cy.then(() => answer());
         cy.contains('[data-none-now]', 'can be claimed today').should(
           'be.visible',
         );
