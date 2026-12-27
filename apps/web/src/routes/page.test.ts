@@ -332,7 +332,7 @@ describe('ED-Finder V3 home and shell', () => {
     mockedGetAuthSession.mockRejectedValue(new Error('Request failed (503)'));
     renderPage();
     expect(
-      await screen.findByRole('button', { name: 'Retry' }),
+      await screen.findByRole('button', { name: 'Try again' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('navigation', { name: 'Product journey' }),
