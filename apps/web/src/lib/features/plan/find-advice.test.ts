@@ -51,6 +51,46 @@ describe('what Find advised, in Plan’s address', () => {
     );
   });
 
+  it('puts nothing in orbit that stands on the ground and gets no slot', () => {
+    const none = {
+      ground: { slots: 0, bodies: 1 },
+      orbital: { slots: 0, bodies: 0 },
+      at: () => ({ ground: 0, orbital: null }),
+    };
+    const counted = read(planHereQuery(refinery, none))!;
+    expect(adviceWords(counted, 'body 2')).toBe(
+      'Refinery at body 2, a port. No ground slot goes to Refinery',
+    );
+    // A pair where one gets them all, as at LP 634-1 1 a. No recorded pair has
+    // it: this one is given such a share.
+    const pair = recorded('industrial-refinery-near-sol').results[0];
+    const [pick] = pair.card!.picks;
+    const advice = read(
+      planHereQuery({
+        ...pair,
+        card: {
+          picks: [
+            {
+              ...pick,
+              numbers: pick.numbers.map((numbers) => ({
+                ...numbers,
+                ground_slots_used: numbers.economy === 'Industrial' ? 0 : 2,
+              })),
+            },
+          ],
+        },
+      }),
+    )!;
+    expect(adviceWords(advice, 'body 1 a')).toBe(
+      'Industrial + Refinery at body 1 a, a port and 2 Refinery hubs. No ground slot goes to Industrial',
+    );
+    // The solver is still asked for both.
+    expect(askOf(advice)).toMatchObject({
+      first: 'Industrial',
+      second: 'Refinery',
+    });
+  });
+
   it('says nothing for a system with no advice, or an address that was changed', () => {
     expect(read(planHereQuery({ id64: '42', card: null }))).toBeNull();
     for (const find of [

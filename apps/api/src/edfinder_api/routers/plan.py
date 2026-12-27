@@ -515,6 +515,9 @@ class PlanEvaluationV1(PlanModel):
     stats_weighted: PlanSystemStatsV1 | None = None
     # What each port sells. Always sent, and not required, for the same reason.
     goods: PlanGoodsV1 | None = None
+    # What the next port costs as things stand now; ``next_port_cost`` is after
+    # the whole plan. Always sent, and not required, for the same reason.
+    next_port_cost_now: PlanTotalsV1 | None = None
 
 
 class PlanIssueV1(PlanModel):
@@ -920,6 +923,7 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
         now=PlanTotalsV1(**asdict(evaluation.now)),
         after_plan=PlanTotalsV1(**asdict(evaluation.after_plan)),
         next_port_cost=PlanTotalsV1(**asdict(evaluation.next_port_cost)),
+        next_port_cost_now=PlanTotalsV1(**asdict(evaluation.next_port_cost_now)),
         steps=[
             PlanStepV1(**{
                 **asdict(step),

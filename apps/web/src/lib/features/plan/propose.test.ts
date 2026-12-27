@@ -356,6 +356,14 @@ describe('how a stop reads', () => {
     expect(weakLinkNote(filled)).toBe(
       '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 do nothing for them.',
     );
+    const one = {
+      ...answer.stops.at(-1)!,
+      new_sites: answer.stops.at(-1)!.new_sites.slice(0, 1),
+      links: { ports: 0, strong: 0, weak_only: 1, none: 0 },
+    };
+    expect(weakLinkNote(one)).toBe(
+      '1 of 1 build helps the ports you asked about only by weak links (5% each).',
+    );
   });
 });
 

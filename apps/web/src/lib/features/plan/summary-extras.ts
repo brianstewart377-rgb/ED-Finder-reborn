@@ -114,7 +114,7 @@ function plannedBuilds(count: number): string {
   return count === 1 ? '1 planned build' : `${figure(count)} planned builds`;
 }
 
-/** "about 715,807 t (estimate) for 24 planned builds". */
+/** "about 715,825 t (estimate) for 24 planned builds". */
 export function stillToHaulText(haul: {
   tonnes: number;
   builds: number;

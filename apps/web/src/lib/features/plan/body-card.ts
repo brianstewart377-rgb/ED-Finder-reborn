@@ -269,6 +269,13 @@ function isStar(body: PlanSystemBodyV1): boolean {
   return body.body_type?.trim().toLowerCase() === 'star';
 }
 
+/** A gas giant is all air: the game names no atmosphere for one. */
+function isGiant(body: PlanSystemBodyV1): boolean {
+  return (
+    body.economy_kind === 'gas_giant' || body.economy_kind === 'water_giant'
+  );
+}
+
 function measured(value: number | null, unit: string): string {
   return value === null || !Number.isFinite(value)
     ? NOT_KNOWN
@@ -331,7 +338,8 @@ function ringWords(body: PlanSystemBodyV1, bodies: PlanBodiesV1): string {
 /**
  * What the body is: its type, distance, gravity, temperature, size, whether
  * it can be landed on, its atmosphere, and the system's reserves. A star has
- * no surface, so it has no gravity, landing or atmosphere line.
+ * no surface, so it has no gravity, landing or atmosphere line, and a gas giant
+ * no atmosphere line.
  */
 export function bodyFacts(
   location: PlannerLocation,
@@ -382,7 +390,14 @@ export function bodyFacts(
       ? []
       : [
           { label: 'Landable', value: yesNo(body.is_landable) },
-          { label: 'Atmosphere', value: atmosphereWords(body.atmosphere) },
+          ...(isGiant(body) && !body.atmosphere
+            ? []
+            : [
+                {
+                  label: 'Atmosphere',
+                  value: atmosphereWords(body.atmosphere),
+                },
+              ]),
         ]),
     reserves,
   ];

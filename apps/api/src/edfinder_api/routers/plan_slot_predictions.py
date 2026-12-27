@@ -25,22 +25,36 @@ NO_ATMOSPHERE = 'No atmosphere'
 #: to the line is unnamed, and every one from the line to 100.5 Pa is named.
 #: EDSM, built separately, calls the unnamed ones "No atmosphere" in words.
 ATMOSPHERE_NAMED_FROM_PASCALS = 100.0
+#: The air of the two kinds of planet that have only one. The game's scan leaves
+#: the words for it empty and names it by a code beside them (EarthLike,
+#: AmmoniaOxygen), which Spansh's file does not keep. These are Spansh's own
+#: words for the same air where it has them.
+AIR_OF_ITS_KIND = {
+    'earth-like world': 'Suitable for water-based life',
+    'ammonia world': 'Ammonia and Oxygen',
+}
 
 
 def atmosphere_in_words(body: Mapping[str, Any]) -> str | None:
-    """A body's atmosphere as the game words it, filling the one gap the
+    """A body's atmosphere as the game words it, filling the two gaps the
     source leaves.
 
     Spansh's file leaves the kind empty for a body with no atmosphere, which
     reads the same as "not known". For a body that can be landed on, the
     pressure settles it: a known pressure under 100 pascals is no atmosphere.
+    Only for a body that can be landed on: a gas giant also comes with no kind
+    and a surface pressure of 0.
 
-    Only for a body that can be landed on. A gas giant also comes with no
-    kind and a surface pressure of 0, and Earth with no kind at all.
+    It leaves the kind empty for Earth and nearly every world like it too, and
+    for most ammonia worlds. There the kind of planet says it
+    (``AIR_OF_ITS_KIND``).
     """
     stated = body['atmosphere']
     if stated:
         return stated
+    of_its_kind = AIR_OF_ITS_KIND.get((body['body_class'] or '').casefold())
+    if of_its_kind is not None:
+        return of_its_kind
     if body['is_landable'] is not True:
         return None
     pressure = true_pascals(body['surface_pressure_atm'])

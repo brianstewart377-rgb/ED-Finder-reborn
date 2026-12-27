@@ -27,6 +27,7 @@
   import TripsAhead from '$lib/features/trips-ahead/TripsAhead.svelte';
   import { credits } from '$lib/features/exobiology/my-samples';
   import {
+    andOnACarrier,
     clock,
     dayInWords,
     daysOfMonth,
@@ -371,8 +372,11 @@
           <p><strong>{figure(day.jumps)}</strong> <span>Jumps</span></p>
           <p>
             <strong>{figure(Math.round(day.light_years))}</strong>
-            <span>Light years</span>
+            <span>Light years flown</span>
           </p>
+          {#if andOnACarrier(day.carried_ly)}<p class="carried">
+              {andOnACarrier(day.carried_ly)}
+            </p>{/if}
           <p>
             <strong>{figure(day.bodies_scanned)}</strong>
             <span>Bodies scanned</span>
@@ -635,6 +639,9 @@
   .sums p {
     color: var(--text-muted);
     line-height: 1.1;
+  }
+  .sums .carried {
+    grid-column: 1 / -1;
   }
   .sums strong {
     margin-right: 0.15rem;

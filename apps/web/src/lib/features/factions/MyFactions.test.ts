@@ -330,6 +330,14 @@ describe('for a member who follows a faction', () => {
     expect(text(screen.getByTestId('my-factions-under'))).toBe(
       '3,304 more of its systems do not fit here.',
     );
+    cleanup();
+    await openLater({
+      ...theirs,
+      followed: [{ name: FACTION, systems: 10, runs: 1 }],
+    });
+    expect(text(screen.getByTestId('my-factions-under'))).toBe(
+      '1 more of its systems does not fit here.',
+    );
   });
 
   it('passes the accessibility checks, with the panel open', async () => {

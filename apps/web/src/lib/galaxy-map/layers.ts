@@ -16,7 +16,7 @@
  * The order matters twice: it is the order inside a group of the panel, and a
  * system that two layers hold is drawn in the colour of the first of them.
  */
-import { figure } from '$lib/words/figures';
+import { counted, figure } from '$lib/words/figures';
 import {
   journeysDrawing,
   JOURNEYS_GROUP,
@@ -231,7 +231,7 @@ export const MAP_LAYERS = [
     says: ({ planned }) =>
       planned
         ? planned.length
-          ? `${planned.length} ${planned.length === 1 ? 'system' : 'systems'}`
+          ? counted(planned.length, 'system')
           : 'No other plans.'
         : '',
     list: ({ planned }) => planned ?? [],
@@ -318,7 +318,7 @@ export const MAP_LAYERS = [
     count: ({ results }) => number(results?.systems.length),
     says: ({ results }) =>
       results
-        ? `${results.systems.length} ${results.systems.length === 1 ? 'system' : 'systems'} · ${results.title}`
+        ? `${counted(results.systems.length, 'system')} · ${results.title}`
         : 'Search in Find first, then press Show on map.',
     list: ({ results }) => results?.systems ?? [],
     tells: ({ results }, id64) => {
@@ -376,7 +376,7 @@ export const MAP_LAYERS = [
     draw: ({ journeys }) => (journeys ? journeysDrawing(journeys) : null),
     count: ({ journeys }) => number(journeys?.length),
     says: ({ journeys }) =>
-      journeys ? `${figure(journeys.length)} systems` : '',
+      journeys ? counted(journeys.length, 'system') : '',
     // The flight log is its list, a day at a time.
     list: () => [],
     tells: ({ journeys }, id64) => {

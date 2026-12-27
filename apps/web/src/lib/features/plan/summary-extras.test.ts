@@ -79,12 +79,13 @@ describe('the sites each view counts', () => {
 
 describe('system unlocks', () => {
   it('lists what the finished builds unlock now, each once, in plain words', () => {
-    // Three Research stations, a Satellite and three Comm stations, as the
-    // sheet says: the stations' Outfitting and the Comm stations' hub once.
+    // Three Research stations, a Satellite, three Comm stations and a Relay
+    // station: the stations' Outfitting and the Comm stations' hub once.
     expect(systemUnlocks(sites(), facilities, 'now')).toEqual([
       'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
       'Tourist Settlements',
       'Exploration Hub',
+      'Security Installations',
     ]);
   });
 
@@ -95,6 +96,8 @@ describe('system unlocks', () => {
       'Tourist Installations',
       'Tourist Settlements',
       'Exploration Hub',
+      // Step 22, a Relay station.
+      'Security Installations',
       // Step 24, a Space bar: two unlocks in one text of the sheet.
       'Crew Lounge at non-Civilian Tier 1 ports',
       'Commodities at Pirate, Scientific or Military Outposts',
@@ -104,6 +107,19 @@ describe('system unlocks', () => {
       'Scientific Installations',
       // Step 49, a Mining outpost.
       'Industrial Hub',
+    ]);
+  });
+
+  it('says that Mining settlements open the Extraction hub, and Agriculture ones the Civilian hub', () => {
+    const [port] = sites();
+    const built = ['extraction_t1_s', 'agriculture_t2_l'].map((kind) => ({
+      ...port,
+      site_id: kind,
+      facility_id: `surface_settlement_${kind}`,
+    }));
+    expect(systemUnlocks([port, ...built], facilities, 'now')).toEqual([
+      'Extraction Hub',
+      'Civilian Hub',
     ]);
   });
 
@@ -177,6 +193,7 @@ describe('system unlocks', () => {
       texts.map((text) => [text, unlockParts(text).map(plainUnlock)]),
     ).toEqual([
       ['Black Market', ['Black Market']],
+      ['Civilian Hub', ['Civilian Hub']],
       [
         'Commodities at Pirate, Scientific or Military Outposts',
         ['Commodities at Pirate, Scientific or Military Outposts'],
@@ -189,6 +206,7 @@ describe('system unlocks', () => {
         ],
       ],
       ['Exploration Hub', ['Exploration Hub']],
+      ['Extraction Hub', ['Extraction Hub']],
       ['Industrial Hub', ['Industrial Hub']],
       [
         'Military Hub, Shipyard at T1 surface ports, Outfitting at non-Military Outposts and non-Industrial T1 surface ports',
@@ -207,6 +225,7 @@ describe('system unlocks', () => {
       ],
       ['Outpost Hub', ['Outpost Hub']],
       ['Scientific Installations', ['Scientific Installations']],
+      ['Security Installations', ['Security Installations']],
       ['Shipyard at T1 surface ports', ['Shipyard at Tier 1 surface ports']],
       ['Tourist Installations', ['Tourist Installations']],
       ['Tourist Settlements', ['Tourist Settlements']],
@@ -238,9 +257,9 @@ describe('system unlocks', () => {
 describe('still to haul', () => {
   it("is every planned build's tonnes from Plan's check, and how many builds", () => {
     const left = stillToHaul(evaluated.answer.cargo as PlanCargoV1);
-    expect(left).toEqual({ tonnes: 715_807, builds: 24 });
+    expect(left).toEqual({ tonnes: 715_825, builds: 24 });
     expect(stillToHaulText(left!)).toBe(
-      'about 715,807 t (estimate) for 24 planned builds',
+      'about 715,825 t (estimate) for 24 planned builds',
     );
   });
 

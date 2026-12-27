@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { counted } from '$lib/words/figures';
   import {
     isTopmostPopout,
     registerPopout,
@@ -411,7 +412,7 @@
       </div>
     {/each}
     <footer>
-      <span aria-live="polite">{draftCount} filters selected</span>
+      <span aria-live="polite">{counted(draftCount, 'filter')} selected</span>
       <div class="footer-actions">
         <button type="button" class="kit-pill" onclick={() => (draft = {})}
           >Reset</button

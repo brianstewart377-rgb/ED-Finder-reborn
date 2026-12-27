@@ -152,7 +152,7 @@ def _over_here() -> "tuple[list[str], bool]":
     short = _target.in_short() if _target is not None else None
     if short is not None:
         _, name, jumps, _ = short
-        lines.append("Next: %s · %d jump%s" % (name, jumps, "" if jumps == 1 else "s"))
+        lines.append("Next: %s · %s" % (name, jumps))
     copied = _ui.get("copied_by_itself")
     if copied and any(copied in line for line in lines):
         lines.append("Copied: %s" % copied)
@@ -168,7 +168,7 @@ def _over_panel() -> Told:
     here, spots, more, nothing = _life.spots_now(SPOTS_SHOWN, SPOTS_BESIDE)
     stop = _route.said() if _route is not None and _route.on_trip() else None
     short = _target.in_short() if _target is not None else None
-    after = (short[1], "%d jump%s" % (short[2], "" if short[2] == 1 else "s")) if short is not None else None
+    after = short[1:3] if short is not None else None
     unsold, buyers = _on_board()
     buyers = _not_the_stop(buyers)
     copied = _ui.get("copied_by_itself")

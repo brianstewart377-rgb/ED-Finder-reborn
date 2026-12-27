@@ -51,7 +51,7 @@ def chosen(lines: list[dict], days: year.Days, zone: str = "UTC") -> list[dict]:
         if row["event_type"] in year.KINDS and days.first <= day <= days.last:
             found.append({
                 **row, "day": day, "body": bool({"StarType", "PlanetClass"} & set(kept)),
-                "new": kept.get("WasDiscovered") is False and kept.get("WasMapped") is not True,
+                "new": f.found_by_nobody(kept),
                 "payload": None if row["event_type"] in ("Scan", "SAAScanComplete") else kept})
     return found
 
@@ -86,7 +86,8 @@ def read(lines: list[dict], period: str, zone: str = "UTC") -> year.Part:
               and taken.jumps and one["event_timestamp"] < taken.jumps[0]["event_timestamp"]]
     walked = planets(lines, taken.stood)
     worth = my_samples.Read({}, {}, {}, (), walked=before_them.walked_from(walked))
-    samples = [(one, my_samples.worth_of([one], worth)) for one in my_samples.carried(taken.organic).samples]
+    samples = [(one, my_samples.worth_of([one], worth), my_samples.is_least([one], worth))
+               for one in my_samples.carried(taken.organic).samples]
     return year.part_from(taken, before[-1] if before else None, known_before, samples, walked, days)
 
 
@@ -98,7 +99,8 @@ def read(lines: list[dict], period: str, zone: str = "UTC") -> year.Part:
 def test_a_year_says_what_a_trip_over_the_same_days_says(lines, zone):
     found, trip = read(lines, "2026", zone), f.read_trip(lines, "2026-01-01", "2026-12-31", zone)
     assert (found.jumps, len(found.systems)) == (trip["jumps"], trip["systems"])
-    assert round(found.light_years, 1) == trip["light_years"]
+    assert (round(found.light_years, 1), round(found.carried_ly, 1)) == (trip["light_years"], trip["carried_ly"])
+    assert found.carrier_jumps == trip["carrier_jumps"] == sum(one["event"] == "CarrierJump" for one in lines)
     assert (found.bodies, len(found.first_discoveries)) == (trip["bodies_scanned"], trip["first_discoveries"])
     assert (len(found.samples), sum(one[3] for one in found.samples)) == (trip["samples"], trip["sampled_cr"])
     assert found.sold_samples_cr + found.sold_scans_cr == trip["earned_cr"] > 0
@@ -116,11 +118,65 @@ def test_the_months_of_a_year_are_the_year_and_a_day_is_in_one_of_them():
 
 def test_the_best_day_is_the_one_with_the_most_worth_of_samples_and_else_the_farthest_flown():
     day, came_to = year.best_day(read(MINE, "2026").days)
-    assert (day, came_to.samples, came_to.jumps) == (date(2026, 12, 20), 3, 6)
+    # Six jumps that day, and one of them was the carrier's.
+    assert (day, came_to.samples, came_to.jumps) == (date(2026, 12, 20), 3, 5)
     assert came_to.worth_cr == 5 * 19_010_800 + 7_774_700 + 2_352_400
     short, long = year.Day(light_years=40.0, jumps=9), year.Day(light_years=900.0, jumps=2)
     assert year.best_day({date(2026, 5, 1): short, date(2026, 5, 2): long})[0] == date(2026, 5, 2)
     assert year.best_day({}) is None
+
+
+def test_what_a_carrier_carried_them_is_apart_and_makes_no_day_the_best():
+    flying = [f.jump(f.ETA, f.UU_F, "2026-02-10T18:00:00Z"), f.jump(f.UU_F, f.JO_N, "2026-02-10T18:10:00Z")]
+    # The day after they rode a carrier, much farther than they had flown, and flew one jump.
+    away = {**f.carrier_jump(f.ETA, "2026-02-11T12:00:00Z"), "StarSystem": "Away", "SystemAddress": 7,
+            "StarPos": [x + 200 for x in f.place(f.ETA)]}
+    aboard = [away, f.carrier_jump(f.ETA, "2026-02-11T14:00:00Z")]
+    last = f.jump(f.ETA, f.UU_F, "2026-02-11T19:00:00Z")
+    both = read([*flying, *aboard, last], "2026-02")
+    flown = sum(one["JumpDist"] for one in (*flying, last))
+    assert (both.jumps, both.carrier_jumps) == (5, 2)
+    assert both.light_years == pytest.approx(flown) and both.carried_ly > 600 > both.light_years
+    day, came_to = year.best_day(both.days)
+    assert (day, came_to.jumps) == (date(2026, 2, 10), 2)
+    assert both.days[date(2026, 2, 11)].jumps == 1
+    # A month in which they only rode: no light year flown, and no best day.
+    only = read(aboard, "2026-02")
+    assert (only.jumps, only.carrier_jumps, only.light_years) == (2, 2, 0) and only.carried_ly > 300
+    assert year.best_day(only.days) is None
+    told = year.answer("2026-02", "UTC", [], None, {"one": both, "two": only}, {}, None)
+    assert (told["jumps"], told["carrier_jumps"]) == (7, 4)
+    assert (told["light_years"], told["carried_ly"]) == (round(flown), round(both.carried_ly + only.carried_ly))
+    # A day with a sample and no flying is as good as any.
+    sampled = read([*aboard, j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-02-11T20:00:00Z")], "2026-02")
+    assert year.best_day(sampled.days)[1].samples == 1
+
+
+def test_the_best_day_says_when_its_samples_may_pay_more():
+    def is_least(**said) -> bool:
+        lines = [j.sampled("Stratum Tectonicas", j.YU_P_D4, "2025-03-01T12:30:00Z", **said)]
+        return year.best_day(read(lines, "2025").days)[1].is_least
+    # In 2025 the game did not say whether the first-time bonus was there.
+    assert is_least() and not is_least(logged=False) and not is_least(logged=True)
+
+
+def test_the_samples_are_from_the_planets_they_were_taken_on_and_from_no_other():
+    walks = [{"timestamp": f"2026-03-01T1{hour}:00:00Z", "event": "Disembark", **f.at(f.YU_P), "BodyID": body,
+              "OnPlanet": True, "OnStation": False} for hour, body in enumerate((33, 34, 37))]
+    lines = [*walks, j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-03-01T18:00:00Z"),
+             j.sampled("Bacterium Aurasus", j.YU_P_D4, "2026-03-01T18:30:00Z"),
+             # Begun and not finished.
+             j.sampled("Frutexa Acus", j.WU_F_A2, "2026-03-01T19:00:00Z", "Log")]
+    mine = read(lines, "2026")
+    assert (len(mine.samples), len(mine.sampled_on), len(mine.walked)) == (2, 1, 5)
+    # Two commanders on one planet were on one planet.
+    told = year.answer("2026", "UTC", [], None, {"one": mine, "two": read(lines, "2026-03")}, {}, None)
+    assert (told["samples"], told["sampled_on"], told["walked"]) == (4, 1, 5)
+
+
+def test_in_an_old_system_nothing_was_first_found():
+    found = read(f.an_old_system("2026-01-20"), "2026-01")
+    assert (found.bodies, found.first_discoveries) == (3, set())
 
 
 def test_the_farthest_place_is_from_sol_and_one_they_flew_to():
@@ -326,6 +382,13 @@ def test_the_site_reads_what_the_same_lines_give_without_a_database(flown, zone)
             assert told[name] == want[name], name
         # Nothing was built, and Haul is there to say so.
         assert told["built"] == {"builds": 0, "ports": 0, "tonnes": 0, "people": 0, "systems": []}
+
+
+@pytest.mark.db
+def test_the_site_finds_nothing_new_in_an_old_system(flown):
+    send(flown, {j.FIRST: [*f.an_old_system("2026-01-20"), f.scan(f.YU_P, 33, "2026-01-20T10:30:00Z", **f.NEW)]})
+    told = asked(flown, ("2026-01", {}))[0].json()
+    assert (told["bodies"], told["first_discoveries"]) == (4, 1)
 
 
 @pytest.mark.db

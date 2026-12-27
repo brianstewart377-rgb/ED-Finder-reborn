@@ -263,6 +263,14 @@ describe('Where I’ve been', () => {
       'Every body scanned by you',
     );
     expect(says(STARS.at(-1)!.id64)).toBeNull();
+    // The visits' own row, of a member's first system.
+    const visit = { id64: SOL.id64, visits: 1 } as NonNullable<
+      MapData['journeys']
+    >[number];
+    const row = (journeys: MapData['journeys']) =>
+      layer('journeys').says({ ...AROUND_SOL, journeys });
+    expect(row([visit])).toBe('1 system');
+    expect(row([visit, visit])).toBe('2 systems');
     for (const one of MAP_LAYERS)
       expect(`${one.about} ${one.says(AROUND_SOL)}`).not.toMatch(
         /never|not visited/iu,

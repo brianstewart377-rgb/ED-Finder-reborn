@@ -118,6 +118,12 @@
   const WEIGHTING_NOTE =
     "The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.";
   const totals = $derived(evaluation?.[view]);
+  // What the next port costs, in the same view: today, or after the whole plan.
+  // An older release of the site sends the second only.
+  const nextPort = $derived.by(() => {
+    const after = evaluation?.next_port_cost ?? { t2: 0, t3: 0 };
+    return view === 'now' ? (evaluation?.next_port_cost_now ?? after) : after;
+  });
   // Whether the experimental weighting is applied: this browser's choice.
   planStatsWeighting.hydrate();
   const weightedStats = $derived(evaluation?.stats_weighted ?? null);
@@ -330,8 +336,8 @@
   <div class:stale={stale && !!evaluation}>
     {#if totals && evaluation}
       <div class="summary-points" data-summary-points>
-        {@render tierPoints(2, totals.t2, evaluation.next_port_cost.t2)}
-        {@render tierPoints(3, totals.t3, evaluation.next_port_cost.t3)}
+        {@render tierPoints(2, totals.t2, nextPort.t2)}
+        {@render tierPoints(3, totals.t3, nextPort.t3)}
       </div>
       <div class="summary-results">
         <span class="fine"
