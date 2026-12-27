@@ -365,9 +365,20 @@ describe('What a member does on the Exobiology page', () => {
         });
       },
     );
-    cy.contains('button', /^Fly these 14 tonight, about \d+ jumps$/u).click();
+    // Without those where they would most likely find nothing, unless they say so.
+    cy.contains('button', /^Fly these 11 tonight, about \d+ jumps$/u);
+    cy.contains(
+      '[data-left-out]',
+      'Leaves out 3 with a chance under 1 in 6 of finding any.',
+    )
+      .contains('button', 'Take them too')
+      .click();
+    cy.contains('button', /^Fly these 14 tonight, about \d+ jumps$/u);
+    cy.contains('[data-left-out] button', 'Leave them out').click();
+    cy.contains('button', /^Fly these 11 tonight, about \d+ jumps$/u).click();
     cy.wait('@send');
-    cy.get('[data-flown-tonight]').should('contain.text', '14 stops, ');
+    cy.get('[data-flown-tonight]').should('contain.text', '11 stops, ');
+    cy.get('[data-left-out]').should('not.exist');
     cy.contains('h2', 'Your trip first').should('be.visible');
     const isNext = (at: number) =>
       cy.then(() => {
