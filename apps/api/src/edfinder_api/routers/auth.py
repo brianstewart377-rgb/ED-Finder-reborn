@@ -46,7 +46,6 @@ from edfinder_api.journal.commanders import (
     fid_from_customer_id,
     verified_commanders,
 )
-from edfinder_api.phones import phones
 from edfinder_api.sign_in_page import (
     COMMANDER_ELSEWHERE,
     FRONTIER_AWAY,

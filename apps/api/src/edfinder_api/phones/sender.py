@@ -119,7 +119,7 @@ class Sender:
                 for one in wanted:
                     if not await self._written(phone, one.at):
                         return
-                    phone, before = replace(phone, told_until=one.at), phone.told_until
+                    phone = replace(phone, told_until=one.at)
                     outcome = await send(self.pool, phone, due.KINDS[one.kind], f"{one.kind}-{one.at.timestamp():.0f}",
                                          key, now, transport=self._transport)
                     if outcome == push.LATER:

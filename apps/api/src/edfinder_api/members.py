@@ -21,7 +21,6 @@ from datetime import date, datetime
 from typing import Any, NamedTuple, Optional
 
 from edfinder_api.auth import write_security_audit_event
-from edfinder_api.phones import phones
 
 # More than there will ever be; so that the list always has an end.
 MAX_LISTED = 500
