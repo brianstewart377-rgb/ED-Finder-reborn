@@ -264,6 +264,18 @@ export function nextTrip(
   return answer(trips, last);
 }
 
+/** The trips to fly now from a carrier: those that fill the ship, and any once
+ * nothing is left to buy. Half a load is no trip while there is something to
+ * buy for the other half. None where a hold is not known: nobody can say how
+ * much one trip is. */
+export function loadsOf(next: NextTrip | null): Trip[] {
+  if (!next || (next.last && !next.aboard)) return [];
+  return next.trips.filter(
+    ({ from, hold_t, tonnes }) =>
+      from.length > 0 && hold_t !== null && (next.aboard || tonnes >= hold_t),
+  );
+}
+
 export interface TripWords {
   /** "One trip finishes it." */
   what: string;

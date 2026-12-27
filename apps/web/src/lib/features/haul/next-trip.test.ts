@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HaulAnswer, HaulGood } from '$lib/api/client';
-import { nextTrip, tripWords } from './next-trip';
+import { loadsOf, nextTrip, tripWords } from './next-trip';
 
 const ONE = 'Test Commander One';
 const TWO = 'Test Commander Two';
@@ -235,5 +235,44 @@ describe('two commanders, each with a carrier', () => {
     expect(trip([...goods, good('Beer', 1)], two(784, 1_232))?.last).toBe(
       false,
     );
+  });
+});
+
+describe('what to load now', () => {
+  const loads = (goods: HaulGood[], known: Known) =>
+    loadsOf(trip(goods, known)).map(
+      (one) =>
+        `${one.whose}: ${one.from
+          .flatMap((from) => from.goods)
+          .map((each) => `${each.name} ${each.tonnes}`)
+          .join(', ')}`,
+    );
+  const SHIPS = two(784, 1_232);
+
+  it('is a full ship for each, from their own carrier, also when it is not the last trip', () => {
+    expect(
+      loads([good('Steel', 3_000, 3_000), good('Aluminium', 2_000, 0, 2_000)], {
+        ...SHIPS,
+      }),
+    ).toEqual([`${ONE}: Steel 784`, `${TWO}: Aluminium 1232`]);
+  });
+
+  it('is no half load while there is something to buy, and is one once there is not', () => {
+    const some = [good('Steel', 300, 300), good('Aluminium', 2_000, 0, 2_000)];
+    expect(loads([...some, good('Tea', 5_000)], SHIPS)).toEqual([
+      `${TWO}: Aluminium 1232`,
+    ]);
+    expect(loads(some, SHIPS)).toEqual([
+      `${ONE}: Steel 300`,
+      `${TWO}: Aluminium 1232`,
+    ]);
+  });
+
+  it('is nothing of a last trip that waits for something to be bought, nor without a hold', () => {
+    const last = [good('Steel', 700, 700), good('Tea', 20)];
+    expect(trip(last, SHIPS)?.last).toBe(true);
+    expect(loads(last, SHIPS)).toEqual([]);
+    expect(loads([good('Steel', 700, 700)], alone(null))).toEqual([]);
+    expect(loadsOf(null)).toEqual([]);
   });
 });

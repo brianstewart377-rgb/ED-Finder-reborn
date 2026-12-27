@@ -21,7 +21,8 @@
   } from './haul';
   import type { HaulAsking } from './haul-asking.svelte';
   import type { HaulLooking } from './haul-looking.svelte';
-  import { nextTrip, tripWords } from './next-trip';
+  import { loadsOf, nextTrip, tripWords } from './next-trip';
+  import NextLoads from './NextLoads.svelte';
   import { isPlanned } from './planned';
   import ShareBuild from './ShareBuild.svelte';
   import { readText } from './sharing';
@@ -97,6 +98,7 @@
       : null,
   );
   const say = $derived(tripWords(next));
+  const loads = $derived(loadsOf(next));
   /** "Steel 500 t, Water 200 t, Tea 84 t and 2 more". */
   function broughtGoods({ goods }: BroughtNow): string {
     const named = goods
@@ -200,6 +202,9 @@
             : `${table.goods.length} goods`}
         />
       </div>
+    {/if}
+    {#if about && loads.length > 0}
+      <NextLoads trips={loads} site={about} />
     {/if}
     {#if brought}
       <p class="haul-brought" role="status" data-testid="haul-brought">
