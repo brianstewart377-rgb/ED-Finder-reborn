@@ -28,6 +28,7 @@ import type {
   EconomySystem,
 } from '$lib/api/client';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
+import { shortBodyName } from '$lib/features/plan/locations';
 import {
   BIG_PORTS_IN_ORBIT,
   BODY_TIMES,
@@ -1104,16 +1105,16 @@ export function ruleWords(rule: EconomyRule): string {
   return `${rule.statement}${pages ? ` (guide ${pages})` : ''}`;
 }
 
-/** "body 16 i" for "HD 52057 16 i" of HD 52057. A body with a name of its own,
- * Earth say, and the star that has the system's name, keep it. */
-export function shortBodyName(
+/** "body 16 i" for "HD 52057 16 i" of HD 52057, and "star A" for its stars, which
+ * the game names by letters alone. A body with a name of its own, Earth say, and
+ * the star that has the system's name, keep it. */
+export function bodyOfThis(
   body: string,
   system: string | null | undefined,
 ): string {
-  const start = `${system ?? ''} `;
-  return system && body.startsWith(start)
-    ? `body ${body.slice(start.length)}`
-    : body;
+  const rest = system ? shortBodyName(body, system) : body;
+  if (rest === body) return body;
+  return `${/^[A-Z]+$/u.test(rest) ? 'star' : 'body'} ${rest}`;
 }
 
 /** A card with the short name of each of its bodies. */
@@ -1126,7 +1127,7 @@ export function withShortNames<Card extends EconomySystem['card']>(
         ...card,
         picks: card.picks.map((pick) => ({
           ...pick,
-          body: { ...pick.body, name: shortBodyName(pick.body.name, system) },
+          body: { ...pick.body, name: bodyOfThis(pick.body.name, system) },
         })),
       }
     : card;
