@@ -1234,7 +1234,8 @@ def test_where_a_codex_entry_was_reported_the_nearest_first(no_lines, monkeypatc
     with heard(no_lines, codex_sighting=[
             report(LOGGED, 1, body_id=4, body_name=f"{names[LOGGED]} B 1"), report(MAPPED, 2),
             # Somebody took a sample there later, which names the planet and not the region.
-            report(MAPPED, 3, body_id=3, body_name=f"{names[MAPPED]} A 1", origin="sampled", region=None),
+            report(MAPPED, 3, body_id=3, body_name=f"{names[MAPPED]} A 1", origin="sampled", region=None,
+                   latitude=-12.5, longitude=88.25),
             # Another colour, and a system that the galaxy does not have.
             report(real.ETA_CARINAE, 4, "Stratum_07_K"), report(1, 5)]):
         found = places(35)
@@ -1242,6 +1243,7 @@ def test_where_a_codex_entry_was_reported_the_nearest_first(no_lines, monkeypatc
         assert [(one.name, one.body_name, one.seen_at, one.region) for one in found.places] == [
             (names[MAPPED], f"{names[MAPPED]} A 1", day + timedelta(days=3), 35),
             (names[LOGGED], f"{names[LOGGED]} B 1", day + timedelta(days=1), 35)]
+        assert [one.spot for one in found.places] == [(-12.5, 88.25), None]
         assert found.places[0].distance_ly < found.places[1].distance_ly < 50
         # Another member has the same systems, and nothing of where this one is.
         theirs = places(35, THEIRS)

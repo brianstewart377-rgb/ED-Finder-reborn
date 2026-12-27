@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 import math
-from typing import Final
+from typing import Any, Final
 import uuid
 
 import asyncpg
@@ -31,7 +31,7 @@ SHOWN: Final = 5
 LOOKED_AT: Final = 15
 
 REPORTS_SQL = """
-SELECT system_id64, species_code, body_name, source_record_ts AS seen_at
+SELECT system_id64, species_code, body_name, latitude, longitude, source_record_ts AS seen_at
   FROM v3_observe.codex_sighting
  WHERE system_id64 = ANY($1::bigint[]) AND starts_with(lower(species_code), $2)
  ORDER BY source_record_ts DESC, body_name
@@ -52,6 +52,8 @@ class Place:
     seen_at: datetime
     # The planet, where a report named it.
     body_name: str | None
+    # Where on it, latitude and longitude in degrees, where that report had it.
+    spot: tuple[float, float] | None
     # None where nobody knows where the member is.
     distance_ly: float | None
 
@@ -69,6 +71,13 @@ class Places:
 def _placed(id64: int, at: Position | None) -> Position | None:
     """A system whose place is not known is kept in the galaxy as Sol's."""
     return at if at and (any(at) or id64 == SOL_ID64) else None
+
+
+def _told_best(reports: Sequence[Any]) -> Any:
+    """Of the reports from one system, the newest first, the one to fly there by: one with the
+    planet and where on it before one with the planet alone, and that before one with neither."""
+    return max(reports, key=lambda one: (one["body_name"] is not None and one["latitude"] is not None,
+                                         one["body_name"] is not None))
 
 
 def nearest(kept: Sequence[tuple[int, int]], here: Position | None) -> list[tuple[int, int]]:
@@ -102,8 +111,9 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
         if not row["name"] or not theirs:
             continue
         at = _placed(row["id64"], (row["x_ly"], row["y_ly"], row["z_ly"])) or codex.box(row["id64"])[0]
-        found.append(Place(row["id64"], row["name"], chosen[row["id64"]], theirs[0]["seen_at"],
-                           next((one["body_name"] for one in theirs if one["body_name"]), None),
+        best = _told_best(theirs)
+        found.append(Place(row["id64"], row["name"], chosen[row["id64"]], best["seen_at"], best["body_name"],
+                           (best["latitude"], best["longitude"]) if best["body_name"] and best["latitude"] is not None else None,
                            math.dist(at, here) if here else None))
     found.sort(key=lambda one: (one.distance_ly or 0, -one.seen_at.timestamp()))
     return Places(near, found[:SHOWN])
