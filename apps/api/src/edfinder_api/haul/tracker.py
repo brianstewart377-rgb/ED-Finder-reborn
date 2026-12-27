@@ -45,13 +45,19 @@ class Ticks:
     def __call__(self, build: builds.Build) -> bool:
         if build.told is not None and not build.told.mine:
             return build.told.helping
-        market = str(build.market_id)
-        if build.standing_at is not None and market not in self.put_back:
+        if build.standing_at is not None and str(build.market_id) not in self.put_back:
             return False
-        tick = self.ticks.get(market)
-        if tick is not None:
-            return tick == "on"
-        return build.still_on or self.now - build.read_at <= COUNTS_FOR
+        return self.on(build.market_id, build.read_at, build.still_on)
+
+    def on(self, market_id: int, read_at: datetime, still_on: bool) -> bool:
+        """Whether one of the member's own that is still being built counts."""
+        tick = self.ticks.get(str(market_id))
+        return tick == "on" if tick is not None else not self.forgotten(read_at, still_on)
+
+    def forgotten(self, read_at: datetime, still_on: bool) -> bool:
+        """Whether a build has been left so long that it may well be finished
+        (``isForgotten`` on the page)."""
+        return not still_on and self.now - read_at > COUNTS_FOR
 
 
 Asked = Union[str, tuple[int, ...], Ticks]

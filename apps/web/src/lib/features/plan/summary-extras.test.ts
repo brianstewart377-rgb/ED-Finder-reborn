@@ -12,8 +12,10 @@ import type { HaulSite } from '$lib/api/client';
 import recorded from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
 import {
   TWO_SITE_SYSTEM,
+  depotLists,
   realSites,
 } from '$lib/features/haul/__fixtures__/real-sites';
+import { tonnes } from '$lib/features/haul/haul';
 import realPlan from './__fixtures__/plan-propose-real.json';
 import realCheck from './__fixtures__/plan-stats-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
@@ -293,20 +295,80 @@ describe('being built in the game', () => {
     [String(older.market_id)]: 'site-14',
   };
 
-  it("averages how much the linked sites have had delivered, as Haul writes each site's", () => {
-    const progress = inGameProgress([newer, older], sites(), linked);
-    expect(progress).toEqual({ builds: 2, percent: 57 });
-    expect(inGameProgressText(progress!)).toBe(
-      '2 builds, 57% delivered on average',
+  // The day after the newer of the two readings, so that both count.
+  const dayAfter = new Date(Date.parse(newer.read_at) + 86_400_000);
+  const said = (joined = linked, choices = {}, now = dayAfter) =>
+    inGameProgress([newer, older], sites(), joined, choices, now);
+
+  it('says how much of all the tonnes the linked sites take has been delivered, as Haul does', () => {
+    const lists = depotLists();
+    const all = (key: 'RequiredAmount' | 'ProvidedAmount') =>
+      lists
+        .flatMap((list) => list.ResourcesRequired)
+        .reduce((sum, good) => sum + good[key], 0);
+    const percent = Math.floor(
+      (100 * all('ProvidedAmount')) / all('RequiredAmount'),
+    );
+    const left = newer.left_t + older.left_t;
+    expect(said()).toEqual({
+      builds: 2,
+      percent,
+      left,
+      mayBeFinished: 0,
+      unticked: 0,
+    });
+    expect(inGameProgressText(said()!)).toBe(
+      `2 builds, ${percent}% delivered, ${tonnes(left)} to go`,
     );
   });
 
-  it('says one build plainly', () => {
-    const progress = inGameProgress([newer, older], sites(), {
-      [String(newer.market_id)]: 'site-13',
-    });
-    expect(progress).toEqual({ builds: 1, percent: 90 });
-    expect(inGameProgressText(progress!)).toBe('1 build, 90% delivered');
+  it('has a large site weigh as much more as it takes more', () => {
+    // The two lists are of one kind of port. With the one at 24% ten times as
+    // large, the middle of 90 and 24 would still be 57.
+    const large = { ...older, left_t: 10 * older.left_t };
+    const both = inGameProgress([newer, large], sites(), linked, {}, dayAfter);
+    expect(both!.percent).toBe(
+      Math.floor((100 * (newer.progress + 10 * older.progress)) / 11),
+    );
+    expect(both!.percent).toBe(30);
+  });
+
+  it('says one build plainly, and how many Haul leaves out', () => {
+    const one = said({ [String(newer.market_id)]: 'site-13' });
+    expect(one).toMatchObject({ builds: 1, percent: 90, left: newer.left_t });
+    const words = `1 build, 90% delivered, ${tonnes(newer.left_t)} to go`;
+    expect(inGameProgressText(one!)).toBe(words);
+    // The member has unticked the other one in Haul.
+    const off = { [String(older.market_id)]: false };
+    expect(inGameProgressText(said(linked, off)!)).toBe(
+      `${words}, and 1 unticked in Haul`,
+    );
+    // Nobody has read it for two weeks.
+    const later = new Date(Date.parse(newer.read_at) + 15 * 86_400_000);
+    const on = { [String(newer.market_id)]: true };
+    expect(inGameProgressText(said(linked, on, later)!)).toBe(
+      `${words}, and 1 that may be finished`,
+    );
+    expect(inGameProgressText(said(linked, {}, later)!)).toBe(
+      '2 builds that may be finished: you have not docked there for two weeks',
+    );
+  });
+
+  it('counts a site with nothing left as wholly delivered, and says so when none count', () => {
+    const full = { ...older, progress: 1, left_t: 0 };
+    expect(inGameProgress([full], sites(), linked, {}, dayAfter)).toMatchObject(
+      { builds: 1, percent: 100, left: 0 },
+    );
+    expect(
+      inGameProgress([newer, full], sites(), linked, {}, dayAfter),
+    ).toMatchObject({ builds: 2, percent: 90, left: newer.left_t });
+    const none = {
+      [String(newer.market_id)]: false,
+      [String(older.market_id)]: false,
+    };
+    expect(inGameProgressText(said(linked, none)!)).toBe(
+      '2 builds, unticked in Haul',
+    );
   });
 
   it('is unknown with no linked site, for a visitor, and for a site no longer being built', () => {
