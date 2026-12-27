@@ -81,17 +81,22 @@
     if (done && key instanceof HTMLElement) key.focus({ preventScroll: true });
   }
 
-  /** Out of the trip they went into, and into a new one. */
+  /** Into a new trip, and only then out of the one they went into: whatever
+   *  fails, they are in one of them. */
   async function anew(): Promise<void> {
     if (busy || !said) return;
     busy = true;
     const was = said;
     const for_ = which;
+    let now = await trips.addSystems(stops, { fresh: true, called });
+    if (!now.trip) now = { ...was, why: now.why };
     // What was in it before the press stays there.
-    const out = !was.systems.length || (await trips.takeBack(was));
-    const now = out
-      ? await trips.addSystems(stops, { fresh: true, called })
-      : { ...was, why: trips.problem };
+    else if (was.systems.length) {
+      if (await trips.takeBack(was))
+        // Changed last again: the next ones go into it too.
+        await trips.keep(now.trip.trip_id, {});
+      else now = { ...now, why: trips.problem };
+    }
     if (for_ === which) said = now;
     busy = false;
   }

@@ -173,6 +173,30 @@ it('puts them into a new trip instead, by one press, and out of that with Undo',
   expect(theTrips.kept.map((one) => one.stops)).toEqual([[SOL], [SOL]]);
 });
 
+it('leaves them where they are when a new trip cannot be made', async () => {
+  theTrips.has({ stops: [SOL] });
+  render(AddToTripTestHost, { systems: SYSTEMS });
+  await press('Achenar');
+  await says('Achenar', 'Added to Round Carina.');
+  const make = vi.spyOn(theTrips, 'has').mockImplementationOnce(() => {
+    throw new Error('no answer');
+  });
+  await press('Achenar', 'Into a new trip');
+  await says(
+    'Achenar',
+    'Added to Round Carina. That could not be kept just now. Try again.',
+  );
+  expect(theTrips.systems).toEqual(['Sol', 'Achenar']);
+  make.mockRestore();
+  await press('Achenar', 'Into a new trip');
+  await says('Achenar', `Added to ${byTheDay([])}.`);
+  // The next goes with it.
+  await press('LP 634-1');
+  await says('LP 634-1', `Added to ${byTheDay([])}.`);
+  expect(theTrips.systems).toEqual(['Achenar', 'LP 634-1']);
+  expect(theTrips.kept).toHaveLength(2);
+});
+
 it('names a new trip by what the page is for', () => {
   const day = new Date(2026, 11, 27);
   expect(byTheDay([], undefined, day)).toBe('Trip of 27 December');
