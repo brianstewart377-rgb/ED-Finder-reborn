@@ -201,7 +201,11 @@
             format={rounded}
           />
           <BigNumber label="Samples" value={flown.samples} format={rounded} />
-          <BigNumber label="Earned" value={flown.earned_cr} format={credits} />
+          <BigNumber
+            label="Sold for"
+            value={flown.earned_cr}
+            format={credits}
+          />
         </div>
         {#if flown.jumps === 0}
           <p>No jumps in your journals for these days.</p>

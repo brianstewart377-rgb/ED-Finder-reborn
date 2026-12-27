@@ -224,6 +224,82 @@ describe('the two views', () => {
 });
 
 describe('what the member would lose', () => {
+  it('has no large figure and no place to sell for next to nothing', async () => {
+    const little = {
+      samples: [],
+      unfinished: [],
+      samples_total: 0,
+      samples_with_bonus: 0,
+      samples_bonus_unsure: 0,
+      samples_cr: 0,
+      scans: { ...FIRST.scans!, worth_cr: 51_654 },
+      total_cr: 51_654,
+    };
+    asked.mockResolvedValue(only(little));
+    const sell = vi.mocked(api.getExobiologyWhereToSell);
+    sell.mockClear();
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: 'Nothing worth selling on board' }),
+    ).toBeVisible();
+    expect(said('exo-little')).toBe('51,654 credits.');
+    for (const id of ['exo-sell', 'nothing-on-board'])
+      expect(screen.queryByTestId(id)).toBeNull();
+    expect(said('exo-lose')).not.toContain('Scans, a rough guess');
+    expect(sell).not.toHaveBeenCalled();
+    // A million is worth the way.
+    cleanup();
+    asked.mockResolvedValue(only({ ...little, total_cr: 1_000_000 }));
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', { name: /If you die now you lose/u }),
+    ).toBeVisible();
+    await waitFor(() => expect(sell).toHaveBeenCalled());
+  });
+
+  it('says of each commander what they carry, the one who plays first', async () => {
+    const seen = (journal_fid: string, commander: string, now: boolean) => ({
+      journal_fid,
+      commander,
+      system: { id64: '1', name: 'Somewhere' },
+      seen_at: new Date().toISOString(),
+      source: 'plugin' as const,
+      plays: { now, since: new Date().toISOString(), pc: null },
+    });
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...seen(SECOND.journal_fid!, SECOND.commander!, true),
+      commander: undefined,
+      commanders: [
+        seen(FIRST.journal_fid!, FIRST.commander!, false),
+        seen(SECOND.journal_fid!, SECOND.commander!, true),
+      ],
+    } as never);
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    });
+    asked.mockResolvedValue({
+      holdings: [TOGETHER, FIRST, { ...SECOND, total_cr: 900_000 }],
+    });
+    await openAndRead();
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('exo-each'))
+          .getAllByRole('listitem')
+          .map((one) => one.textContent!.replace(/\s+/gu, ' ').trim()),
+      ).toEqual([
+        'Second Pilot Playing nothing worth selling',
+        'Test Pilot 108 M',
+      ]),
+    );
+    await fireEvent.click(
+      within(screen.getByTestId('exo-each')).getByText('Test Pilot'),
+    );
+    expect(get(commanderShown).value).toBe(FIRST.journal_fid);
+    expect(screen.queryByTestId('exo-each')).toBeNull();
+  });
+
   it('says one sum, what it is made of, and how fresh it is', async () => {
     asked.mockResolvedValue(only({}));
     await openAndRead();

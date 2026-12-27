@@ -377,7 +377,7 @@
             <strong>{figure(day.bodies_scanned)}</strong>
             <span>Bodies scanned</span>
           </p>
-          <p><strong>{credits(day.earned_cr)}</strong> <span>Earned</span></p>
+          <p><strong>{credits(day.earned_cr)}</strong> <span>Sold</span></p>
         </div>
         <div class="route-head">
           <h3>Route</h3>

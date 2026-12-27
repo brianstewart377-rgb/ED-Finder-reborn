@@ -17,6 +17,10 @@ export const FIRST_SAMPLES = 12;
 /** How many months the chart shows; the table has them all. */
 export const CHART_MONTHS = 12;
 
+/** Less than this on board is not worth a large figure, nor a flight to sell it:
+ * a planet's worth is many millions. Home goes by it too. */
+export const WORTH_SELLING = 1_000_000;
+
 /** 120186433 is "120 M", 2981833 "3.0 M", 65018 "65,018". */
 export function credits(amount: number): string {
   if (amount < 100_000) return figure(amount, 0);

@@ -205,7 +205,7 @@ describe('opening the flight log', () => {
       ['Jumps', '6'],
       ['Light years', '252'],
       ['Bodies scanned', '13'],
-      ['Earned', '72.9 M'],
+      ['Sold', '72.9 M'],
     ])
       expect(
         [...sums.children].find((one) => one.textContent!.includes(name)),
@@ -488,7 +488,7 @@ describe('named trips', () => {
       ['Bodies scanned', '14'],
       ['First discoveries', '9'],
       ['Samples', '3'],
-      ['Earned', '72.9 M'],
+      ['Sold for', '72.9 M'],
     ])
       expect(
         [...sums().children].find((one) => one.textContent!.includes(name)),
