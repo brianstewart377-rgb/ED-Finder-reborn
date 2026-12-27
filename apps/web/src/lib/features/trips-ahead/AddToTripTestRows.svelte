@@ -15,3 +15,6 @@
     <AddToTrip stops={[one]} about={one.system} {trips} />
   </div>
 {/each}
+<div data-testid="on top">
+  <AddToTrip stops={systems.slice(0, 1)} {trips} floating />
+</div>

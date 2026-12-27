@@ -1758,6 +1758,31 @@ describe('a page that knows where they are', () => {
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
+  it('has that first search as one line from the moment it opens: nothing jumps on a phone', async () => {
+    signedIn();
+    lastSeen.mockResolvedValue(seenLately);
+    let reply: (answer: ExobiologyTargets) => void = () => {};
+    asked.mockReturnValue(new Promise((done) => (reply = done)));
+    await open();
+    const line = await screen.findByTestId('searched-for');
+    const said = 'Near Eta Carinae, 50 ly, ';
+    expect(line).toHaveTextContent(`${said}All high-value species`);
+    expect(screen.getByTestId('exo-loading')).toBeVisible();
+    expect(line.parentElement).toHaveClass('folded');
+    reply(real);
+    await screen.findByTestId('exo-table');
+    expect(line).toHaveTextContent(said);
+    expect(line.parentElement).toHaveClass('folded');
+    expect(document.body).toHaveFocus();
+    // An answer that does not come leaves the search to be tried again.
+    cleanup();
+    forgetSearch();
+    asked.mockRejectedValue(new ApiError(503, '', null));
+    await open();
+    await screen.findByTestId('exo-problem');
+    expect(screen.queryByTestId('searched-for')).toBeNull();
+  });
+
   it('asks once even where the answer did not come', async () => {
     signedIn();
     lastSeen.mockResolvedValue(seenLately);

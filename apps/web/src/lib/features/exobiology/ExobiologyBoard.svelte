@@ -205,6 +205,9 @@
   } | null>(null);
   // On a phone: the search is one line once it has found something.
   let searchFolded = $state(false);
+  /** The page looks by itself from the moment it opens: nobody has seen the whole
+   * search yet, and it is that line from the start. */
+  let atOnce = $state(false);
   let everyRow = $state(false);
   let order = $state.raw<GoodOrder | null>(null);
   let showMarked = $state(false);
@@ -634,6 +637,7 @@
       if (over() && aside?.begun.fid === seen?.fid) takeBack(aside!);
       if (seen && !writesIn('exo-range')) fillRange(seen.longest_jump);
       if (seen && !typedStart && !writesIn('exo-start')) startFrom(seen);
+      const opens = !ready;
       ready = true;
       if (
         fresh &&
@@ -649,7 +653,10 @@
         // On a phone the first one gives its search as one line from the start,
         // so that nothing moves, and the focus least of all, when the answer
         // comes.
-        if (!answer) searchFolded = true;
+        if (!answer) {
+          searchFolded = true;
+          atOnce = opens;
+        }
         void findTargets(seen.fid, true);
       }
     });
@@ -715,6 +722,20 @@
    * or that nothing would be new. */
   const saysSomething = (found: ExobiologyTargets): boolean =>
     found.stops.length > 0 || found.only_new === true;
+
+  /** What was searched for, in one line. */
+  const searchLine = $derived.by((): string | null => {
+    if (answer)
+      return searchedFor({
+        near: { name: answer.start.name, radius: answer.radius_ly },
+        what: answer.looking_for.name,
+      });
+    if (!loading || !atOnce || !start) return null;
+    return searchedFor({
+      near: { name: start.name, radius: distance },
+      what: SPECIES.find(({ id }) => id === species)!.name,
+    });
+  });
 
   /** `whose`: the commander it is for. `byItself`: nobody has pressed anything,
    * so what is on the page stays there until there is something to take its
@@ -886,11 +907,7 @@
   <p role="status">Looking for where you were last seen…</p>
 {:else}
   <SearchStage
-    asked={answer &&
-      searchedFor({
-        near: { name: answer.start.name, radius: answer.radius_ly },
-        what: answer.looking_for.name,
-      })}
+    asked={searchLine}
     bind:folded={searchFolded}
     beside={opened !== null}
   >

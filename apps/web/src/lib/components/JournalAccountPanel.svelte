@@ -329,6 +329,7 @@
   .account-do,
   .account-beside {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     min-width: 0;
   }

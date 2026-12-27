@@ -475,6 +475,9 @@
   .how summary {
     cursor: pointer;
   }
+  .how[open] summary {
+    margin-bottom: 0.6rem;
+  }
   .economies-error {
     display: flex;
     flex-wrap: wrap;
