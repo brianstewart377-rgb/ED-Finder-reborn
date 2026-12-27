@@ -71,8 +71,8 @@ SERVICE_ORDER = tuple(SERVICES.values())
 
 # The game's journal and the nightly file each spell some economies their own
 # way; the answer has Plan's names.
-_FEED_ECONOMIES = {"Agri": "Agriculture"}
-_FILE_ECONOMIES = {"high_tech": "HighTech", "private_enterprise": "PrivateEnterprise"}
+_FEED_ECONOMIES = {"Agri": "Agriculture", "Service": "Contraband"}
+_FILE_ECONOMIES = {"high_tech": "HighTech", "private_enterprise": "PrivateEnterprise", "service": "Contraband"}
 NO_ECONOMY = "None"
 
 

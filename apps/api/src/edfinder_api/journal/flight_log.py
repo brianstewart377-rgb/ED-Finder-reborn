@@ -185,6 +185,11 @@ class Stop:
     hole_before: Hole | None = None
     hole_after: Hole | None = None
 
+    def add_sample(self, body: str | None, line: Mapping[str, Any]) -> None:
+        """The third scan of three: the sample is whole. One lost with a death and taken
+        again on the same planet is still one."""
+        self.samples[body, _text(line.get('Species'))] = _text(line.get('Species_Localised')) or 'A species with no name'
+
     @property
     def flown_ly(self) -> float:
         """How far they flew to come here, in a ship."""
@@ -228,6 +233,21 @@ def stops_from(rows: Iterable[Row], before: Row | None = None) -> list[Stop]:
             continue
         # A sale names no system: it was made where the member was.
         where = row['system_id64']
+        finished = kind == 'ScanOrganic' and line.get('ScanType') == 'Analyse'
+        if finished and stops and where != stops[-1].system_id64:
+            # The game writes the last line of a sample when the tool is next in the hand, which can
+            # be in the next system. They were not back where the plant is: it is a sample of that stop.
+            place = next((number for number in reversed(range(len(stops))) if stops[number].system_id64 == where), None)
+            if place is None:
+                # No other line has them there. It was before they came to where they are.
+                place = len(stops) - 1
+                stops.insert(place, _stop(row))
+                stops[place].at = None
+            # They are in the system they are in at that moment, if no line of the day has said so yet.
+            stops[-1].at = stops[-1].at or row['event_timestamp']
+            stops[place].at = stops[place].at or stops[place + 1].at or row['event_timestamp']
+            stops[place].add_sample(row['body_id'], line)
+            continue
         if not stops or (where is not None and where != stops[-1].system_id64):
             stops.append(_stop(row))
         stop = stops[-1]
@@ -241,11 +261,8 @@ def stops_from(rows: Iterable[Row], before: Row | None = None) -> list[Stop]:
                 stop.star_class = _text(line.get('StarType')) or stop.star_class
         elif kind == 'SAAScanComplete' and body is not None:
             stop.mapped.add(body)
-        elif kind == 'ScanOrganic' and line.get('ScanType') == 'Analyse':
-            # The third scan of three: the sample is whole. One lost with a death
-            # and taken again on the same planet is still one.
-            stop.samples[body, _text(line.get('Species'))] = _text(
-                line.get('Species_Localised')) or 'A species with no name'
+        elif finished:
+            stop.add_sample(body, line)
         elif kind == 'SellOrganicData':
             stop.sold_samples_cr += sale_income(kind, line)
         elif kind in SALES:

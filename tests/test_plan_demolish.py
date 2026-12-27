@@ -164,9 +164,14 @@ def test_only_these_builds_may_ever_go():
 
 def test_the_last_build_that_opens_a_market_stays():
     """The plan of the other system as it will stand once it is all built."""
-    asking, _ = real(HR_W)
+    asking, ref = real(HR_W)
     for site in asking["plan"]["sites"]:
         site["status"] = "complete"
+    # The first port has its market from the start. With another one before it,
+    # the scientific outpost there is a later one.
+    asking["plan"]["sites"].insert(0, {
+        "site_id": "before", "facility_id": "orbital_outpost_civilian", "body_ref": ref["16 b"],
+        "slot_kind": "orbital", "status": "complete", "name": None})
     problem = problem_from_json(asking)
     kept, model = prepare(problem, Options(may_demolish=True, targets=(Target("Refinery", site_id="site-01"),)))
     openers = {one for ids in market_openers().values() for one in ids}
@@ -177,7 +182,7 @@ def test_the_last_build_that_opens_a_market_stays():
     def shut(gone: set[str]) -> frozenset[str]:
         sites = [replace(site, status="demolished") if site.site_id in gone else site for site in kept.sites]
         ports = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports
-        return closed_markets([site for site in sites if site.status != "demolished"], ports)
+        return closed_markets([site for site in sites if site.status != "demolished"], ports, sites[0].site_id)
 
     # Some ports there have no market whatever goes; these ones have one now.
     already = shut(set())

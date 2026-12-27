@@ -87,6 +87,12 @@ export const GLOSSARY = {
     'How strong an economy is in a port. Mostly it starts at 100%, and builds add to it. It is not a share, so the economies of one port can add up to more than 100%.',
     'plan',
   ),
+  contraband: entry(
+    'Contraband',
+    'The economy of a criminal outpost. The game’s own station screen calls it Service.',
+    'plan',
+    'find',
+  ),
   'two-strongest': entry(
     'Its two strongest economies decide this',
     'A port sells what its two strongest economies make, however weak they are. What a third one makes is not sure.',

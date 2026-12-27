@@ -538,7 +538,7 @@ def test_a_port_founded_for_a_market_has_one(economy):
         confirm(problem, solution)
         ports = evaluate_economies(solution.sites, problem.economy_bodies, problem.system, "after_plan").ports
         counted = [site for site in solution.sites if site.status != "demolished"]
-        assert solution.targets[0].site_id not in closed_markets(counted, ports)
+        assert solution.targets[0].site_id not in closed_markets(counted, ports, problem.sites[0].site_id)
         assert not solution.targets[0].short_by
 
 
