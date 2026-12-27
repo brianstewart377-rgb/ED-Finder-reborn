@@ -46,7 +46,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import OwnPort from './OwnPort.svelte';
   import { stationAge, stationPlace } from './station-words';
-  import { flyersOf, sharesSent } from './share-out';
+  import { flyersOf, isFlown } from './share-out';
   import StopsForWhom from './StopsForWhom.svelte';
   import {
     ARRIVAL_CHOICES,
@@ -302,7 +302,7 @@
   const underWay = $derived.by(() => {
     const found = answer;
     if (!found?.stops) return false;
-    if (flyers && sharesSent(found.stops, route.routes, flyers)) return true;
+    if (flyers && isFlown(found.stops, route.routes, flyers)) return true;
     const shops = stopsOf(found);
     return route.routes.some(
       (one) =>
@@ -551,8 +551,9 @@
         {together
           ? 'The builds you are counting, or what they need, have changed since.'
           : "This build's needs have changed since."}
-        {#if underWay}The stops in EDMC are as you sent them. Look again before
-          the next round, and only what is left is in the new ones.{/if}
+        {#if underWay}The stops in EDMC are as you sent them. Look again for new
+          ones once what is on board has been brought: until then it counts as
+          still to buy.{/if}
       </p>
     {:else if beforeStations}
       <p role="status" data-testid="haul-where-before-stations">

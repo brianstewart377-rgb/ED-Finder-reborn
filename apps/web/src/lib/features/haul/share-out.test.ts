@@ -4,6 +4,7 @@ import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import { stopsOf } from '$lib/features/route/my-route.svelte';
 import {
   flyersOf,
+  isFlown,
   shareOut,
   sharesSent,
   type Flyer,
@@ -203,6 +204,27 @@ describe('whose the stops are, once they are sent', () => {
     expect(
       sharesSent(real.slice(1), [list(mine), list(theirs)], both),
     ).toBeNull();
+  });
+
+  it('is still flown while either has a part of it ahead, whatever became of the other', () => {
+    const flown = (...lists: MyRoute[]) => isFlown(real, lists, both);
+    expect(flown(list(theirs))).toBe(true);
+    expect(flown(list(mine), list(theirs, { kind: 'trip' }))).toBe(true);
+    expect(flown(list({ ...mine, stops: [...real] }))).toBe(true);
+    expect(flown()).toBe(false);
+    expect(flown(list(theirs, { done: theirs.stops.length + 1 }))).toBe(false);
+    expect(flown(list(theirs, { kind: 'trip' }))).toBe(false);
+    expect(flown(list(theirs, { commander: 'F3' }))).toBe(false);
+    // Another station, more of a good, or nothing to buy at all.
+    expect(isFlown(real.slice(1), [list({ ...mine, stops: real })], both)).toBe(
+      false,
+    );
+    const [first, ...rest] = real;
+    const more = first.goods.map((one) => ({ ...one, tonnes: one.tonnes + 1 }));
+    expect(
+      flown(list({ ...mine, stops: [{ ...first, goods: more }, ...rest] })),
+    ).toBe(false);
+    expect(flown(list(mine, { stops: [site] }))).toBe(false);
   });
 
   it('is for two whose hold is known and hauls, by their names whoever flew last', () => {

@@ -10,7 +10,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import { rememberSharing, sharesItOut } from './haul';
-  import { shareOut, sharesSent, type Flyer } from './share-out';
+  import { isTheirs, shareOut, sharesSent, type Flyer } from './share-out';
   import StopsForBoth from './StopsForBoth.svelte';
   import StopsToSend from './StopsToSend.svelte';
   import TellOthers from './TellOthers.svelte';
@@ -36,11 +36,21 @@
   const inEdmc = $derived(
     flyers && sharesSent(answer.stops, route.routes, flyers),
   );
-  // Picked for the whole site, one commander shops alone.
-  const shares = $derived(
-    inEdmc ?? (flyers && !route.chosen ? shareOut(answer.stops, flyers) : null),
+  const parts = $derived(flyers && shareOut(answer.stops, flyers));
+  /** One still flies their part, and the other's is not in EDMC any more: the
+   * whole list would buy it twice. */
+  const oneFlies = $derived(
+    parts?.some((share) =>
+      route.routes.some(
+        (list) => list.done < list.stops.length && isTheirs(list, share),
+      ),
+    ),
   );
-  const both = $derived(shares && (inEdmc || shared) ? shares : null);
+  // Picked for the whole site, one commander shops alone.
+  const shares = $derived(inEdmc ?? (oneFlies || !route.chosen ? parts : null));
+  const both = $derived(
+    shares && (inEdmc || oneFlies || shared) ? shares : null,
+  );
   function pick(next: boolean): void {
     shared = next;
     rememberSharing(next);
