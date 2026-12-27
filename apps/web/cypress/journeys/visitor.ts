@@ -6,6 +6,7 @@ import realSell from '../../src/lib/features/plan/__fixtures__/plan-sell-real.js
 import statGoals from '../../src/lib/features/plan/__fixtures__/plan-stat-goals-real.json';
 import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
 import {
+  AN_HOUR_AFTER,
   aSignedOutVisitor,
   claimsAnswer,
   HD_52057,
@@ -1270,6 +1271,8 @@ describe('What a visitor does', () => {
       cy.intercept('GET', '/api/v1/haul', {
         fixture: 'journeys/haul/haul.json',
       });
+      // Its builds count for a fortnight from when they were read.
+      cy.clock(AN_HOUR_AFTER, ['Date']);
       cy.intercept('POST', '/api/v1/plan/propose', (request) => {
         expect(request.body.floors, 'what is asked').to.deep.equal([
           { stat: 'security', at_least: 5 },
