@@ -37,7 +37,10 @@ export function noteTrouble(error: unknown): { words: string; again: boolean } {
   };
 }
 
-export function createMyNotes() {
+export function createMyNotes(
+  /** Whether they are needed: nothing is asked for before. */
+  wanted: () => boolean = () => true,
+) {
   const client = useQueryClient();
   const session = fromStore(auth);
   const accountId = $derived(
@@ -46,7 +49,7 @@ export function createMyNotes() {
   const answer = createQuery(() => ({
     queryKey: queryKeys.systemNotes(accountId ?? ''),
     queryFn: ({ signal }: { signal: AbortSignal }) => getSystemNotes(signal),
-    enabled: accountId !== null,
+    enabled: accountId !== null && wanted(),
     // The same note may be changed in another tab, or on the phone.
     ...whileOpen({ notes: 0 }),
     retry: 0,
