@@ -7,6 +7,7 @@ import { PERSISTENCE_KEYS } from './storage';
 /** Every switch as a new visitor finds it. */
 const AS_NEW = {
   density: true,
+  me: true,
   colonies: true,
   carriers: true,
   planned: false,

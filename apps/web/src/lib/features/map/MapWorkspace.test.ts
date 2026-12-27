@@ -1483,11 +1483,11 @@ describe('Where I am, on the map', () => {
   it('is left alone where something else was asked for, or the map is in their hand', async () => {
     aMember();
     says(seen(SIRIUS));
-    open(`/map?system=${ALPHA.id64}`);
     vi.mocked(api.getSystemPlace).mockResolvedValue(detail(ALPHA));
+    open(`/map?system=${ALPHA.id64}`);
     const map = await theMap();
     await waitFor(() => expect(map.namesIn(mine)).toEqual(['Sirius']));
-    expect(map.flights).toHaveLength(1);
+    await waitFor(() => expect(map.flights).toHaveLength(1));
     expect(map.flights[0].target.cursor).toEqual([ALPHA.x, ALPHA.y, ALPHA.z]);
     cleanup();
     forgetMapLeftAt();
