@@ -389,6 +389,7 @@ def test_a_statement_is_ended_after_its_time(galaxy, monkeypatch):
 def last_seen(galaxy: Galaxy, account: uuid.UUID = MINE,
               whose: targets.Whose | None = None) -> targets.LastSeen | None:
     async def work(connection):
+        await as_the_sites_own(connection)
         return await targets.last_seen(connection, galaxy.schema, account, whose)
     return on_the_database(galaxy, work)
 
@@ -488,6 +489,7 @@ def test_where_no_line_says_which_system_it_is_nobody_is_said_to_be_home(galaxy,
 
 def test_a_search_begins_in_a_system_that_only_their_own_jump_names(galaxy, pioneer):
     async def start(connection, account):
+        await as_the_sites_own(connection)
         return await targets.start_system(connection, galaxy.schema, UNREPORTED, account)
     pioneer.then(0, line=True)
     assert on_the_database(galaxy, lambda connection: start(connection, MINE)) == {
@@ -944,7 +946,10 @@ def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_syste
     whose = targets.Whose(j.FIRST, "F1")
 
     def told(account=MINE):
-        return on_the_database(lived_in, lambda connection: sell_now.of(connection, account, whose))
+        async def work(connection):
+            await as_the_sites_own(connection)
+            return await sell_now.of(connection, account, whose)
+        return on_the_database(lived_in, work)
 
     # Nobody has seen them anywhere yet.
     assert told() is None and looked == []
