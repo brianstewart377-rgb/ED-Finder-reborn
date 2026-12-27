@@ -495,6 +495,16 @@ That goes from the moment you ticked the box; for what is from before that there
 **Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
 journal file ED-Finder has taken, so a line is not sent again and again.
 
+## Your carrier's bank
+
+A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
+
+- `Your carrier's bank lasts until about 12 March: 40 M on 20 February, 15 M a week`
+
+It is there only while that is less than eight weeks away. The money is what the game last said, when you
+had Carrier Management open, and the line gives that day. The weekly cost is the sum for the services your
+carrier has. What its jumps cost and what it earns is not in it.
+
 ## The system's page, one click from EDMC
 
 Right-click the system's name at the top of EDMC's window and choose **Open in ED-Finder**: its map,
