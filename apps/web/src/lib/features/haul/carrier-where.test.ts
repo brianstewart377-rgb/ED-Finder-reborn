@@ -39,14 +39,43 @@ describe('where a carrier is, in words', () => {
     expect(jumpLine(HERE, NOON.valueOf())).toBeNull();
   });
 
-  it('never says a jump that was asked for was made', () => {
-    expect(jumpLine(jump(40), NOON.valueOf())).toBe(
-      'Jumping to Shinrarta Dezhra at 12:40',
+  it.each([
+    [0.2, 'in 1 min, at 12:00'],
+    [6, 'in 6 min, at 12:06'],
+    [6.1, 'in 7 min, at 12:06'],
+    [60, 'in 1 h, at 13:00'],
+    [65, 'in 1 h 5 min, at 13:05'],
+  ])('counts down to a jump %d minutes away', (leaves, words) => {
+    expect(jumpLine(jump(leaves), NOON.valueOf())).toBe(
+      `Leaves for Shinrarta Dezhra ${words}`,
     );
-    for (const leaves of [0, -20])
-      expect(jumpLine(jump(leaves), NOON.valueOf())).toMatch(
-        /^Was to jump to Shinrarta Dezhra at 1[12]:[04]0\. Not seen since\.$/u,
-      );
+  });
+
+  it('says when it can jump again, for as long as that is news', () => {
+    const left = (ago: number) =>
+      jumpLine({ ...HERE, left_at: minutes(-ago) }, NOON.valueOf());
+    expect(left(0)).toBe('Can jump again at about 12:05');
+    expect(left(4.9)).toBe('Can jump again at about 12:00');
+    expect(left(5)).toBe('Can jump again now');
+    expect(left(9.9)).toBe('Can jump again now');
+    expect(left(10)).toBeNull();
+    // A new jump is what counts, once there is one.
+    expect(
+      jumpLine({ ...jump(15), left_at: minutes(-6) }, NOON.valueOf()),
+    ).toBe('Leaves for Shinrarta Dezhra in 15 min, at 12:15');
+  });
+
+  it('never says a jump that was asked for was made', () => {
+    const said = (leaves: number) => jumpLine(jump(leaves), NOON.valueOf());
+    expect(said(0)).toBe(
+      'Was to jump to Shinrarta Dezhra at 12:00. Can jump again at about 12:05.',
+    );
+    expect(said(-7)).toBe(
+      'Was to jump to Shinrarta Dezhra at 11:53. Can jump again now.',
+    );
+    expect(said(-20)).toBe(
+      'Was to jump to Shinrarta Dezhra at 11:40. Not seen since.',
+    );
     // Not today: the day is said too.
     expect(jumpLine(jump(-3 * 24 * 60), NOON.valueOf())).toContain(
       '12:00 on 17 Dec',

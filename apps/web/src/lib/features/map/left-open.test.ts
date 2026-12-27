@@ -172,12 +172,12 @@ describe('the map left open beside the game', () => {
     open('/map');
     await waitFor(() => expect(theCarrier()).toContain('Sol'));
     expect(theCarrier()).toContain('seen 2 minutes ago');
-    expect(theCarrier()).toContain('Jumping to Achenar at');
+    expect(theCarrier()).toMatch(/Leaves for Achenar in \d/u);
     known(carrier(ACHENAR, 0));
     fakeChanges.tell('carriers');
     await later(1);
     expect(theCarrier()).toContain('Achenar');
-    expect(theCarrier()).not.toContain('Jumping');
+    expect(theCarrier()).not.toContain('Leaves for');
     expect(theMap().namesIn('My carriers')).toEqual(['Achenar']);
   });
 

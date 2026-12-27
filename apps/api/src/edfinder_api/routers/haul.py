@@ -583,6 +583,9 @@ class HaulCarrierPlace(BaseModel):
     distance_ly: Optional[float] = None
     # Gone once a line places the carrier after it was to leave.
     jump: Optional[HaulCarrierJump] = None
+    # When it left on the jump that brought it there, for ten minutes after: it can
+    # jump again five minutes from then.
+    left_at: Optional[datetime] = None
     # The tritium in its tank by its newest status line, and in its hold; and
     # how much of its 25,000 t is taken, which decides what a jump costs. Each
     # empty until known.
@@ -675,6 +678,8 @@ def _carrier_place(one: carrier_place.CarrierRow, names: Mapping[str, Optional[s
         jump=HaulCarrierJump(system_id64=str(one.jump_system_id64), leaves_at=one.jump_leaves_at,
                              system_name=name(one.jump_system_id64, one.jump_system_name))
         if one.jump_system_id64 is not None and one.jump_leaves_at is not None else None,
+        left_at=one.left_at if one.left_at is not None
+        and one.left_at > datetime.now(timezone.utc) - carrier_place.JUST_LEFT else None,
         fuel_t=fuel.tank_t, fuel_at=fuel.tank_at, tritium_t=fuel.hold_t, used_t=fuel.used_t)
 
 

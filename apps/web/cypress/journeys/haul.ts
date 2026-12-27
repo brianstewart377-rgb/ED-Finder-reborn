@@ -1294,7 +1294,7 @@ describe('What a member does on the Haul page', () => {
     cy.get('[data-testid=haul-carrier-where]')
       .should('contain.text', 'HR 3635')
       .and('contain.text', 'seen 2 hours ago')
-      .and('contain.text', 'Jumping to Shinrarta Dezhra at')
+      .and('contain.text', 'Leaves for Shinrarta Dezhra in 15 min')
       .and('contain.text', '2 carrier jumps, about 90 t of tritium')
       .and('contain.text', 'In the tank: 100 t. That is enough.');
     // It keeps to the right: the names of the goods stay in view.

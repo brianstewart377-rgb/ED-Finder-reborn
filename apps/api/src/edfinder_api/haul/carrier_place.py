@@ -205,7 +205,9 @@ async def take_arrivals(conn: Any, account_id: uuid.UUID, lines: Iterable[Mappin
 # -- reading it ---------------------------------------------------------------------------
 
 
-# So long after it was to leave a jump is still told to a plugin that has just started.
+# So long after it was to leave a jump is still told to a plugin that has just started, and
+# after one that was made, to the site's pages when the carrier left: they count from it to
+# when it can jump again.
 JUST_LEFT = timedelta(minutes=10)
 
 
@@ -222,6 +224,8 @@ class CarrierRow:
     jump_system_name: Optional[str] = None
     jump_leaves_at: Optional[datetime] = None
     jump_told_at: Optional[datetime] = None
+    # When it left on the last jump that a line has since shown made.
+    left_at: Optional[datetime] = None
 
 
 def with_jump_still_to_come(row: CarrierRow) -> CarrierRow:
@@ -236,7 +240,9 @@ def with_jump_still_to_come(row: CarrierRow) -> CarrierRow:
     if row.seen_at is not None and (
             row.seen_at >= row.jump_leaves_at
             or row.system_id64 == row.jump_system_id64 and (asked_at is None or row.seen_at >= asked_at)):
-        return CarrierRow(row.carrier_id, row.callsign, row.journal_fid, row.system_id64, row.system_name, row.seen_at)
+        made = row.seen_at >= row.jump_leaves_at and row.system_id64 == row.jump_system_id64
+        return CarrierRow(row.carrier_id, row.callsign, row.journal_fid, row.system_id64, row.system_name, row.seen_at,
+                          left_at=row.jump_leaves_at if made else None)
     return row
 
 
