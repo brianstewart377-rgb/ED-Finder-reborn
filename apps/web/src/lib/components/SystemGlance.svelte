@@ -158,8 +158,9 @@
       </p>
       {#if lived}
         <p class="best">
-          <strong class="people">{lived.people ?? 'A colony'}</strong>
-          {#if since}<span class="since" data-people-since>{since}</span>{/if}
+          <strong class="people">{lived.people ?? 'A colony'}</strong
+          >{#if since}<span class="since" data-people-since>, {since}</span
+            >{/if}
         </p>
         {#if lived.security || ruler}
           <p>
@@ -193,7 +194,7 @@
       <ul class="figures">
         <li>
           <strong>{lived.finished}</strong>
-          {lived.finished === 1 ? 'port' : 'ports'}
+          {lived.finished === 1 ? 'station' : 'stations'}
         </li>
         {#if lived.building > 0}
           <li><strong>{lived.building}</strong> being built</li>
@@ -210,7 +211,7 @@
         </li>
       </ul>
       {#if lived.ports.length > 0}
-        <ul class="ports" aria-label="Its ports">
+        <ul class="ports" aria-label="Its stations">
           {#each lived.ports as port (port.id)}
             <li>
               <button type="button" onclick={() => ontab('stations')}>
