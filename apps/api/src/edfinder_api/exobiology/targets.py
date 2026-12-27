@@ -236,7 +236,7 @@ class Target:
     landing_minutes: float
     # When the member had sampled all that counts there: nothing is left to do.
     sampled_at: datetime | None = None
-    # What all the life on it pays, not only that which is looked for; None where nobody can say.
+    # What all the life that is left on it pays, not only that which is looked for; None where nobody can say.
     all_life: all_life.AllLife | None = None
 
     @property
@@ -666,8 +666,10 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
         finds, sampled_at = _still_to_sample(likely, mine)
         if finds and any(cells.looked_for(one) for one, _ in likely):
             walked, still_there = nobody_yet(planet, found, now)
+            # With all that is looked for sampled the figures are of what they did, else of what is left.
             targets.append(replace(_target(planet, finds, walked, still_there, sampled_at),
-                                   all_life=all_life.of(planet, bodies, logged)))
+                                   all_life=all_life.of(planet, bodies, logged) if sampled_at
+                                   else all_life.left(planet, bodies, planet.seen, mine)))
     return targets
 
 
