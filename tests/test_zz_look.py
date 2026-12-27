@@ -57,7 +57,6 @@ def test_ports(markets, monkeypatch):  # noqa: F811
     for name in (*NAMES, None):
         system = SITE_SYSTEM if name is None else held[name]
         put_the_stations_in(markets, record_of(system))
-        markets.execute("DELETE FROM v3_observe.station_sighting")
         markets.execute(
             f"""INSERT INTO v3_observe.station_sighting (source, market_id, system_id64, system_name, station_name, station_type, economies,
                        services, landing_pads, state_sha256, source_record_ts, gateway_ts, observed_at, first_seen_at)
