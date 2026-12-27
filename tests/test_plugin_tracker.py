@@ -434,7 +434,7 @@ def test_what_is_still_needed_what_is_aboard_and_what_to_load(hauler):
     assert hauler.asked == [{"builds": "last"}]
     view = hauler.shows()
     assert (view.title, view.summary, view.load) == (
-        "Womack Landing", "16,201 t left · 21 trips", "Next load: CMM Composite 784 t")
+        "Womack Landing", "16,201 t still to deliver · 21 trips", "Next load: CMM Composite 784 t")
     assert view.progress == FIRST["ConstructionProgress"] and view.note == "" and view.time == "12:00"
     assert [(row.name, row.left) for row in view.rows[:2]] == [("CMM Composite", 4368), ("Steel", 4302)]
     hauler.line("MarketBuy", {"Cargo": {"steel": 184, "drones": 16}}, Type="steel", Count=184)
@@ -816,7 +816,7 @@ def test_a_long_list_says_what_is_left_out(hauler):
     view = hauler.shows()
     assert len(view.rows) == tracker.ROWS_MAX and view.more == "and 5 more goods, 15 t"
     assert view.title == "Site 1" and not view.has_carrier
-    assert view.load == "Next load: good0 20 t, good1 19 t, good2 18 t and 17 more"
+    assert view.load == "Next load: good0 20 t, good1 19 t, good2 18 t and 17 more goods"
 
 
 def test_what_is_kept_wrongly_counts_as_not_chosen():

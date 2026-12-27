@@ -53,7 +53,7 @@ import re
 import threading
 import time
 from datetime import datetime
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Container, Optional
 
 ADDRESS = "/api/v1/plugin/route"
 # What was bought at the stop being worked on, kept so that EDMC can be closed meanwhile.
@@ -130,6 +130,66 @@ def ago(seconds: float) -> str:
     if hours < 48:
         return "1 hour ago" if hours == 1 else "%d hours ago" % hours
     return "%d days ago" % (hours // 24)
+
+
+# A planet by its short name in a line of ED-Finder's ("A 2", "3", "ABC 1 a"), and no sum: "172 M".
+_BODY = r"(?:[A-Z]{1,4} )?\d{1,3}(?: [a-z])*(?!\w| to \d| M\b|[.,]\d)"
+_BODIES = r"%s(?:(?:, | and )%s)*" % (_BODY, _BODY)
+_LIFE_ON = re.compile(r"(?P<life>[^;]+?) on (?P<bodies>%s)(?P<end>; |, |$)" % _BODIES)
+_BETWEEN = re.compile(r", | and ")
+
+
+def _kind(life: str) -> str:
+    """"stratum" of "Stratum Tectonicas", "recepta" of "a Recepta"."""
+    return life.strip().removeprefix("a ").split(" ")[0].casefold()
+
+
+class SampledThere:
+    """What is known on this PC of a planet in the system they are in (edfinder_life.py): the kinds of
+    life that are sampled there, all that are there once it is mapped, else None, and whether nothing is left."""
+
+    def __init__(self, done: "frozenset[str]", there: "Optional[frozenset[str]]", all_done: bool):
+        self.done, self.there, self.all_done = done, there, all_done
+
+    def __eq__(self, other: Any) -> bool:
+        return isinstance(other, SampledThere) and (self.done, self.there, self.all_done) == (other.done, other.there, other.all_done)
+
+    def over(self, life: str) -> bool:
+        """Whether of this life, in the words of a stop, nothing is left to sample on it."""
+        if self.all_done:
+            return True
+        for one in _BETWEEN.split(life):
+            kind = _kind(one)
+            if kind not in self.done and (self.there is None or kind in self.there or kind.isdigit()):
+                return False
+        return True
+
+
+def still_to_do(words: str, sampled: "dict[str, SampledThere]", kinds: "Container[str]") -> Optional[str]:
+    """The words of a trip's stop, "Stratum Tectonicas on A 2 and A 1, 172 M on average · a note",
+    without the planets that are done with, and without the sum, which was for all of them; ""
+    where nothing is left. None where they are to be said as they are: no planet of theirs is
+    done, or it is not a line of this kind, but the member's own: what is on the planets must be
+    ``kinds`` of life by name."""
+    line, _, note = words.partition(" · ")
+    left, at, dropped = [], 0, False
+    while True:
+        found = _LIFE_ON.match(line, at)
+        if found is None:
+            break
+        if not all(_kind(one) in kinds or re.fullmatch(r"\d+ more( kinds)?", one) for one in _BETWEEN.split(found["life"])):
+            return None
+        bodies = _BETWEEN.split(found["bodies"])
+        open_ = [body for body in bodies if body not in sampled or not sampled[body].over(found["life"])]
+        dropped = dropped or len(open_) < len(bodies)
+        if open_:
+            left.append("%s on %s" % (found["life"], " and ".join([", ".join(open_[:-1]), open_[-1]] if len(open_) > 1 else open_)))
+        at = found.end()
+        if found["end"] != "; ":
+            break
+    if not at or not dropped:
+        return None
+    return " · ".join(one for one in ("; ".join(left), note) if one)
 
 
 def sold_out_in(told: Any) -> "dict[tuple[int, str], float]":
@@ -238,6 +298,10 @@ class Route:
         self.more_not_before = 0.0
         # Whether the box for exploration is ticked on this PC.
         self.explores = explores
+        # What is sampled in the system they are in, by the planet's short name. Asked with no lock held.
+        self.sampled: "Callable[[], dict[str, SampledThere]]" = dict
+        # The kinds of life there are, by the first word of their names.
+        self.kinds: "Container[str]" = ()
         self.settings = settings
         self.safe = safe
         self.config = config
@@ -552,7 +616,7 @@ class Route:
         if not found:
             return ""
         names = [name for name, _ in found]
-        said = [*names[:2], "%d more" % (len(names) - 2)] if len(names) > 3 else names
+        said = [*names[:2], "%d more goods" % (len(names) - 2)] if len(names) > 3 else names
         goods = " and ".join(one for one in (", ".join(said[:-1]), said[-1]) if one)
         return "%s sold out %s" % (goods, ago(self.now() - found[0][1]))
 
@@ -783,39 +847,63 @@ class Route:
 
     # -- what is shown
 
-    def seen(self) -> "tuple[int, str]":
+    def seen(self) -> "tuple[int, str, Optional[str]]":
         """Different whenever there may be something new to show: also when "20 minutes ago"
-        has become 21."""
+        has become 21, and when a planet of the stop has been sampled."""
+        sampled = self.sampled()
         with self.lock:
-            return self.changes, self._gone()
+            return self.changes, self._gone(), self._still(sampled)
+
+    def _still(self, sampled: "dict[str, SampledThere]") -> Optional[str]:
+        """What is left to do at a trip's stop that they are at; None: say its words as they are."""
+        stop = self._stop()
+        return still_to_do(stop.words, sampled, self.kinds) if stop is not None and stop.trip and self.here else None
+
+    def done_here(self) -> "Optional[tuple[Any, str]]":
+        """At a trip's stop where all is sampled: the system after it, for the clipboard."""
+        sampled = self.sampled()
+        with self.lock:
+            route = self.route
+            if route is None or self._still(sampled) != "" or route.done + 1 >= len(route.stops):
+                return None
+            to = route.stops[route.done + 1]
+            return ((route.id, "done", route.done), to.system) if to.id64 != self.system else None
 
     def said(self) -> Optional[Said]:
         """The stop that is next, in words; None when there is nothing to show."""
+        sampled = self.sampled()
         with self.lock:
             route, stop = self.route, self._stop()
             if route is None:
                 return None
             total = len(route.stops)
             if stop is None:
-                return Said("All %d stops done" % total if total > 1 else "Stop done", back=True) if self.finished else None
+                return Said("All %d stops done" % total if total > 1 else "Your stop is done", back=True) if self.finished else None
             title = "%s %d of %d: %s" % ("At stop" if self.here else "Next stop", route.done + 1, total, stop.name())
-            whose = "For %s" % self.whose if self.whose else ""
+            whose = "Stops for %s" % self.whose if self.whose else ""
             if self.back_on_trip:
                 title = "Back to your trip. %s" % title
             if self.carrying and not self.here:
                 to = next(one for one in route.stops if one.brings)
-                return Said("Bring it to %s" % to.station, to.where(), "Then back to %s in %s for the rest" % (
+                return Said("Bring the goods to %s" % to.station, to.where(), "Then back to %s in %s for the rest" % (
                     stop.station, stop.system), to.system, back=route.done > 0, whose=whose)
             if stop.brings:
-                return Said("Stop %d of %d: bring it to %s" % (route.done + 1, total, stop.station), stop.where(),
-                            "It moves on when you leave" if self.here else "", stop.system, back=route.done > 0, whose=whose)
+                return Said("Stop %d of %d: bring the goods to %s" % (route.done + 1, total, stop.station), stop.where(),
+                            "The next stop comes when you leave" if self.here else "", stop.system, back=route.done > 0, whose=whose)
             if stop.trip:
-                words = "Here: %s" % stop.words if self.here and stop.words else stop.words
+                still = self._still(sampled)
+                if still == "":
+                    after = route.stops[route.done + 1].system if route.done + 1 < total else ""
+                    return Said("Done here. Next: %s" % after if after else "Done here. That was the last stop", "", "", after,
+                                back=route.done > 0, whose=whose)
+                words = stop.words if still is None else still
+                words = "Here: %s" % words if self.here and words else words
                 return Said(title, "", words, stop.system, back=route.done > 0, whose=whose)
             left = self._to_buy()
             names = ["%s %s t" % (name, "{:,}".format(tonnes)) for name, tonnes in left[:GOODS_SAID]]
-            more = " and %d more" % (len(left) - GOODS_SAID) if len(left) > GOODS_SAID else ""
-            buy = "Buy %s%s" % (", ".join(names), more) if left else "All bought: it moves on when you leave"
+            rest = len(left) - GOODS_SAID
+            more = " and %d more good%s" % (rest, "" if rest == 1 else "s") if rest > 0 else ""
+            buy = "Buy %s%s" % (", ".join(names), more) if left else "All bought. The next stop comes when you leave"
             return Said(title, stop.where(), buy, stop.system, back=route.done > 0, whose=whose, gone=self._gone())
 
     def trips_next(self) -> "Optional[str]":

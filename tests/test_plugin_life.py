@@ -91,7 +91,7 @@ def shown(*lines) -> "list[str]":
 
 def test_a_planet_says_its_life_who_walked_there_how_far_and_how_heavy_it_is():
     assert shown(planet()) == ["A 4: 3 life signals · not walked on · 812 ls · 0.24 g"]
-    assert shown(planet(life=1, walked=True, ls=37885.4)) == ["A 4: 1 life signal · already walked on · 37,885 ls · 0.24 g"]
+    assert shown(planet(life=1, walked=True, ls=37885.4)) == ["A 4: 1 life signal · walked on · 37,885 ls · 0.24 g"]
     # Whichever of the two lines comes first.
     assert shown(planet()[::-1]) == shown(planet())
     assert shown(planet(gravity=0.99))[0].endswith("· 0.99 g") and shown(planet(gravity=1.5))[0].endswith("· heavy, 1.50 g")
@@ -155,10 +155,10 @@ def test_while_they_scan_the_first_changes_only_for_one_that_is_clearly_better()
 
     then(jumped(HOME_ADDRESS, name=HOME), honk(6))
     then(*planet("A 1", 1, life=2))
-    assert then(*planet("A 2", 2, life=3)) == "A 1 so far"
-    assert then(*planet("A 3", 3, life=4)) == "A 3 so far"
-    assert then(*planet("A 4", 4, life=5, ls=1)) == "A 3 so far"
-    assert then(*planet("A 5", 5, life=9, walked=True)) == "A 3 so far"
+    assert then(*planet("A 2", 2, life=3)) == "A 1, best so far"
+    assert then(*planet("A 3", 3, life=4)) == "A 3, best so far"
+    assert then(*planet("A 4", 4, life=5, ls=1)) == "A 3, best so far"
+    assert then(*planet("A 5", 5, life=9, walked=True)) == "A 3, best so far"
     then(*planet("A 6", 6, life=0))
     # The last one is found: now it is by the rule alone.
     assert then(found(6)) == "A 4 first"
@@ -196,10 +196,10 @@ def test_at_most_four_planets_and_those_without_life_give_way():
     many = [planet("A %d" % number, number, life=number) for number in range(1, 8)]
     lines = shown(jumped(HOME_ADDRESS, name=HOME), honk(9), *many, planet("B 1", 20, life=None),
                   planet("B 2", 21, life=0), found(9))
-    assert [line.split(":")[0] for line in lines] == ["A 7 first", "A 6", "A 5", "A 4", "and 3 more"]
+    assert [line.split(":")[0] for line in lines] == ["A 7 first", "A 6", "A 5", "A 4", "3 more planets with life"]
     # The kinds of a mapped one take the place of a planet, and it is among them.
     lines = shown(*many, mapped("Stratum", name="A 1", number=1))
-    assert [line.split(":")[0] for line in lines] == ["A 7 so far", "A 6", "A 1", "likely Stratum Tectonicas 95 M, with the bonus", "and 4 more"]
+    assert [line.split(":")[0] for line in lines] == ["A 7, best so far", "A 6", "A 1", "likely Stratum Tectonicas 95 M, with the bonus", "4 more planets with life"]
 
 
 # -- once it is mapped ------------------------------------------------------------------------
@@ -215,26 +215,54 @@ def test_a_sample_gives_one_figure_then_a_tick_and_says_what_is_left():
     before = [planet(), mapped("Bacterium", "Stratum", "Frutexa")]
     assert shown(*before, sampled(scan="Log"))[1].startswith("Stratum 95 M · Frutexa")
     done = [*before, sampled(scan="Log"), sampled()]
-    assert shown(*done) == ["A 4: 2 left here · 812 ls · 0.24 g", "Frutexa 8.2 to 52 M · Bacterium 8.4 to 9.7 M · ✓ Stratum, with the bonus"]
+    assert shown(*done) == ["A 4: 2 kinds left to sample · 812 ls · 0.24 g", "Frutexa 8.2 to 52 M · Bacterium 8.4 to 9.7 M · ✓ Stratum, with the bonus"]
     all_done = [*done, sampled("Frutexa", "Shrubs_05"), sampled("Bacterium", "Bacterial_01")]
-    assert shown(*all_done) == ["✓ A 4: all done"]
+    assert shown(*all_done) == ["✓ A 4: all sampled"]
     assert shown(*all_done, near("LeaveBody")) == []
     whole = [jumped(HOME_ADDRESS, name=HOME), honk(1), *all_done, found(1)]
-    assert shown(*whole) == ["✓ A 4: all done", "Nothing left to sample in this system"]
+    assert shown(*whole) == ["✓ A 4: all sampled", "Nothing left to sample in this system"]
     assert shown(*whole, near("LeaveBody")) == ["Nothing left to sample in this system"]
+
+
+def test_what_is_sampled_here_is_told_to_the_stops_of_a_trip():
+    """By the short name of each planet, as ED-Finder has it in the words of a stop."""
+    life = plugin.Life()
+    def here():
+        return life.sampled_here(lambda done, there, over: (set(done), there and set(there), over))
+    assert here() == {}
+    for line in [*planet(), mapped("Bacterium", "Frutexa"), sampled("Frutexa", "Shrubs_05"), *planet("B 1", 20, life=3),
+                 sampled("Stratum", number=20), *planet("B 2", 21, life=0)]:
+        life.line(MY_FID, line)
+    # Without a map it is not known what more is there.
+    assert here() == {"A 4": ({"frutexa"}, {"bacterium", "frutexa"}, False), "B 1": ({"stratum"}, None, False), "B 2": (set(), None, True)}
+    life.line(MY_FID, sampled("Bacterium", "Bacterial_01"))
+    assert here()["A 4"] == ({"bacterium", "frutexa"}, {"bacterium", "frutexa"}, True)
+    assert {"stratum", "frutexa", "bacterium"} <= plugin.having("KIND_NAMES")[0].KIND_NAMES
+
+
+def test_how_many_more_planets_says_of_what():
+    more = plugin.having("more_planets")[0].more_planets
+    def of(*lines):
+        planets = plugin.having("Planets")[0].Planets()
+        for line in lines:
+            planets.entry(line)
+        return more(list(planets.bodies.values()))
+    assert of() == "" and of(*planet()) == "1 more planet with life"
+    assert of(*planet(), *planet("B 1", 20)) == "2 more planets with life"
+    assert of(*planet(), *planet("B 1", 20, life=None)) == "2 more planets to look at"
 
 
 def test_the_planet_they_are_at_stands_on_top_until_they_leave():
     two = [planet("A 1", 1, life=2), planet("A 2", 2, life=6)]
-    assert [line.split(":")[0] for line in shown(*two, near("ApproachBody", 1))] == ["A 1", "A 2 next"]
+    assert [line.split(":")[0] for line in shown(*two, near("ApproachBody", 1))] == ["A 1", "Then A 2"]
     assert shown(*two, near("ApproachBody", 1), near("LeaveBody", 1)) == shown(*two)
-    assert shown(*two, planet("A 3", 3, life=1), near("ApproachBody", 1))[1:] == [shown(two[1])[0].replace(":", " next:", 1), "and 1 more"]
+    assert shown(*two, planet("A 3", 3, life=1), near("ApproachBody", 1))[1:] == ["Then " + shown(two[1])[0], "1 more planet with life"]
     # With its kinds, also those of a planet mapped earlier than the last.
     maps = [mapped("Stratum", "Frutexa", name="A 1", number=1), mapped("Bacterium", name="A 2", number=2)]
     assert shown(*two, *maps, near("ApproachBody", 1))[1].startswith("likely Stratum Tectonicas")
     # Done with it, what is left there counts and not what was there.
     after = shown(*two, maps[0], sampled(number=1), sampled("Frutexa", "Shrubs_05", number=1))
-    assert after[0] == "✓ A 1: all done" and after[1].startswith("A 2 next: 6 life signals")
+    assert after[0] == "✓ A 1: all sampled" and after[1].startswith("Then A 2: 6 life signals")
 
 
 def test_a_death_brings_back_what_was_not_sold_and_a_jump_forgets_nothing_done():
@@ -246,7 +274,7 @@ def test_a_death_brings_back_what_was_not_sold_and_a_jump_forgets_nothing_done()
     # Away and back again.
     back = [jumped(), jumped(HOME_ADDRESS, name=HOME)]
     assert shown(*done, *back) == []
-    assert shown(*done, *back, planet(life=2)) == ["A 4: 1 left here · 812 ls · 0.24 g"]
+    assert shown(*done, *back, planet(life=2)) == ["A 4: 1 kind left to sample · 812 ls · 0.24 g"]
     assert "✓" not in "".join(shown(*done, back[0], died, back[1], planet(life=2)))
 
 
@@ -317,7 +345,7 @@ def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
     for line in planet():
         life.line(MY_FID, line)
     plugin._show_planets()
-    assert drawn[-1] == ("A planet with life", [("A 4", "3 signals · not walked on", "", "812 ls", "0.24 g")]) and life.told is False
+    assert drawn[-1] == ("A planet with life", [("A 4", "3 life signals · not walked on", "", "812 ls", "0.24 g")]) and life.told is False
 
 
 def test_at_a_target_a_planet_says_what_would_be_new_in_their_codex():

@@ -455,7 +455,7 @@ def test_events_the_site_refused_are_said_in_the_window_and_written_to_the_log(c
         out.send_waiting()
     assert not out.items, "refused events are not sent again"
     assert out.sent == 0, "none of them counts as sent"
-    assert told[-1].startswith("Sent ") and told[-1].endswith("· 3 refused, see EDMC's log")
+    assert told[-1].startswith("Sent ") and told[-1].endswith("· 3 lines refused, see EDMC's log")
     assert "the site refused 3 of 3 events" in caplog.text
     assert "more than a day ahead of the site's clock" in caplog.text
     assert "a fourth" not in caplog.text, "the first three reasons are enough for the log"
@@ -497,8 +497,8 @@ def test_a_refusal_in_an_early_batch_is_still_said_after_the_later_batches():
     out.send_waiting()
     assert len(site.posted) == 3 and not out.items
     assert out.sent == 3 and out.refused == 1
-    assert told[0].startswith("Sent ") and told[0].endswith("· 1 refused, see EDMC's log")
-    assert told[-1].startswith("Sent ") and told[-1].endswith("· 1 refused, see EDMC's log")
+    assert told[0].startswith("Sent ") and told[0].endswith("· 1 line refused, see EDMC's log")
+    assert told[-1].startswith("Sent ") and told[-1].endswith("· 1 line refused, see EDMC's log")
 
 
 def test_a_count_larger_than_the_batch_is_held_to_the_batch():
@@ -506,7 +506,7 @@ def test_a_count_larger_than_the_batch_is_held_to_the_batch():
     out, told = sender(site)
     out.add(MY_FID, samples()[0], None)
     out.send_waiting()
-    assert out.sent == 0 and told[-1].endswith("· 1 refused, see EDMC's log")
+    assert out.sent == 0 and told[-1].endswith("· 1 line refused, see EDMC's log")
 
 
 def test_the_receipt_is_read_from_a_200_that_has_a_json_object_and_from_no_other():
@@ -914,7 +914,7 @@ def test_the_window_says_when_all_of_the_past_is_sent_and_how_much_was_new(tmp_p
     assert not [text for text in told if text.startswith("Done")]
     site.answers = [(200, {**receipt, "kept": 602, "refused": 1})]
     out.one_round()
-    assert told[-1] == "Done: 1,204 new lines sent · 1 refused, see EDMC's log"
+    assert told[-1] == "Done: 1,204 new lines sent · 1 line refused, see EDMC's log"
     # It is said once, and not of what is played after it.
     out.add(MY_FID, samples()[0], None)
     out.one_round()
@@ -1865,6 +1865,8 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert whole.wiring._watcher.site_lines[0].startswith("This site: ")
         # While stops to buy at lead the way, or a trip, the next target waits.
         assert whole._target.on_trip == whole.wiring._route.leads
+        # And the stops hear what is sampled here, from the planets.
+        assert whole.wiring._route.sampled() == {} and "stratum" in whole.wiring._route.kinds
         # Its page here, for the system's name in EDMC's window; of another system it knows none.
         assert whole.system_url("Sol") is None
         whole.journal_entry("Test Commander One", False, "Sol", None, jumped(name="Sol"), {"FID": MY_FID})

@@ -50,8 +50,10 @@ def buyer(told: Any) -> Optional[Buyer]:
         return None
     far = "in this system" if away == 0 else "{:,.0f} ly".format(away) if away >= 10 else "%.1f ly" % away
     if isinstance(arrival, (int, float)) and not isinstance(arrival, bool) and arrival >= FAR_LS:
-        far += ", {:,.0f} ls out".format(arrival)
-    return Buyer(station.strip(), system.strip(), far, PADS.get(told.get("largest_pad") or "", ""))
+        far += ", {:,.0f} ls from the star".format(arrival)
+    # ED-Finder begins a line with it: "Your carrier ABC-011". Here it stands behind "Sell at".
+    station = "your" + station.strip()[4:] if station.strip().startswith("Your carrier") else station.strip()
+    return Buyer(station, system.strip(), far, PADS.get(told.get("largest_pad") or "", ""))
 
 
 class OnBoard:

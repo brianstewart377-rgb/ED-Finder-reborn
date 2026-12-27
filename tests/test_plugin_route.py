@@ -154,7 +154,7 @@ def test_what_has_sold_out_at_the_next_stop_is_said_in_the_words_of_the_page(pil
 def test_with_many_sold_out_it_names_two_and_counts_the_rest():
     names = [{"symbol": "good%d" % one, "name": "Good %d" % one, "tonnes": 5} for one in range(5)]
     stop = {**STOPS[0], "goods": names}
-    for count, said in ((3, "Good 0, Good 1 and Good 2"), (4, "Good 0, Good 1 and 2 more"), (5, "Good 0, Good 1 and 3 more")):
+    for count, said in ((3, "Good 0, Good 1 and Good 2"), (4, "Good 0, Good 1 and 2 more goods"), (5, "Good 0, Good 1 and 3 more goods")):
         pilot = Pilot()
         pilot.site.send([stop])
         pilot.site.sold_out = gone(stop, *range(count))
@@ -195,7 +195,7 @@ def test_it_moves_on_when_they_have_docked_there_bought_it_and_left(pilot):
     assert pilot.lines()[0].startswith("At stop 1 of 3") and pilot.place() == 0
     for good in range(len(STOPS[0]["goods"])):
         pilot.buy(good)
-    assert pilot.lines()[2] == "All bought: it moves on when you leave"
+    assert pilot.lines()[2] == "All bought. The next stop comes when you leave"
     pilot.line("Undocked")
     assert pilot.lines()[0] == "Next stop 2 of 3: " + STOPS[1]["station"]
     # At once, not at the next minute; and nothing of what was bought is in it.
@@ -732,7 +732,7 @@ def test_while_nobody_flies_it_says_whose_stops_they_are():
     pilot.site.name = "Test Commander Two"
     pilot.later(0)
     assert pilot.site.asked == [{"playing": False}]
-    assert pilot.lines()[:2] == ["Next stop 1 of 2: " + STOPS[1]["station"], "For Test Commander Two"]
+    assert pilot.lines()[:2] == ["Next stop 1 of 2: " + STOPS[1]["station"], "Stops for Test Commander Two"]
     pilot.site.name = None
     pilot.line("LoadGame", FID=TWO)
     # Theirs, and no longer to be said.
@@ -878,10 +878,10 @@ def test_after_the_last_shop_it_is_brought_to_the_site(builder):
         # All is bought: the next name, before they leave.
         assert to_copy(builder) == ("Sol", "Achenar")[number]
         builder.line("Undocked")
-    assert builder.lines() == ["Stop 3 of 3: bring it to Test Site", "Achenar"]
+    assert builder.lines() == ["Stop 3 of 3: bring the goods to Test Site", "Achenar"]
     assert builder.route.said().system == "Achenar" and to_copy(builder) is None
     builder.dock(SITE["market_id"])
-    assert builder.lines()[-1] == "It moves on when you leave"
+    assert builder.lines()[-1] == "The next stop comes when you leave"
     builder.line("Undocked")
     assert builder.lines() == ["All 3 stops done"]
 
@@ -895,13 +895,13 @@ def test_between_two_loads_it_names_the_site_and_then_the_shop_again(builder):
         builder.line("Undocked")
     fetches()
     assert builder.place() == 0
-    assert builder.lines() == ["Bring it to Test Site", "Achenar", "Then back to %s in LP 634-1 for the rest" % STOPS[0]["station"]]
+    assert builder.lines() == ["Bring the goods to Test Site", "Achenar", "Then back to %s in LP 634-1 for the rest" % STOPS[0]["station"]]
     first = builder.route.copy_next()
     assert first[1] == "Achenar" == builder.route.said().system
     # Somewhere else on the way changes nothing.
     builder.dock(ELSEWHERE)
     builder.line("Undocked")
-    assert builder.lines()[0] == "Bring it to Test Site"
+    assert builder.lines()[0] == "Bring the goods to Test Site"
     builder.dock(SITE["market_id"])
     assert to_copy(builder) == "LP 634-1" and "%s %d t" % (good["name"], more) in builder.lines()[-1]
     builder.line("Undocked")
@@ -1160,7 +1160,7 @@ def test_a_carrier_that_has_jumped_is_named_where_it_is_now_and_what_was_bought_
     first, seen = builder.route.copy_next(), builder.route.seen()
     assert first[1] == "Achenar"
     jumps_to(builder, "Sol", "10477373803")
-    assert builder.lines()[:2] == ["Bring it to Test Site", "Sol"] and builder.route.seen() != seen
+    assert builder.lines()[:2] == ["Bring the goods to Test Site", "Sol"] and builder.route.seen() != seen
     # The name that was copied is of no use now: the new one is.
     assert builder.route.copy_next()[1] == "Sol" and builder.route.just_came() is None
     # What was bought is still counted, and the place in the list is the same.
@@ -1172,7 +1172,7 @@ def test_a_carrier_that_has_jumped_is_named_where_it_is_now_and_what_was_bought_
         builder.route.next()
     assert builder.route.just_came() is None
     jumps_to(builder, "LP 634-1", "5")
-    assert builder.lines() == ["Stop 3 of 3: bring it to Test Site", "LP 634-1"]
+    assert builder.lines() == ["Stop 3 of 3: bring the goods to Test Site", "LP 634-1"]
     assert builder.route.just_came()[1] == "LP 634-1" and builder.route.just_came() is None
     # Left for exploring, another name is not put on the clipboard for it.
     builder.line("SAAScanComplete")
@@ -1281,6 +1281,54 @@ def test_at_the_galaxy_map_on_a_trip_it_is_the_system_after_the_one_they_are_in(
     assert tripper.route.at_the_map() == second
 
 
+def there(done=(), kinds=None, all_done=False):
+    return route.SampledThere(frozenset(done), None if kinds is None else frozenset(kinds), all_done)
+
+
+@pytest.mark.parametrize("words, sampled, left", [
+    ("Stratum Tectonicas on A 2 and A 1, 172 M on average, 264 M with the bonus if all of it is there", {}, None),
+    # The sum was for both, and goes with the first.
+    ("Stratum Tectonicas on A 2 and A 1, 172 M on average", {"A 2": there(["stratum"])}, "Stratum Tectonicas on A 1"),
+    ("Stratum Tectonicas on A 2 and A 1, 172 M on average", {"A 2": there(["stratum"]), "A 1": there(["stratum"])}, ""),
+    ("Stratum Tectonicas on 3, 12 a and 17, 8.4 M on average", {"12 a": there(["stratum"])}, "Stratum Tectonicas on 3 and 17"),
+    # Another kind is not what is looked for; and one that its map does not have is not to be found there.
+    ("Stratum Tectonicas on A 2", {"A 2": there(["bacterium"])}, None),
+    ("Stratum Tectonicas on A 2", {"A 2": there(["bacterium"], ["bacterium", "frutexa"])}, ""),
+    ("a Recepta, Tussock Stigmasis and 2 more on D 4; Stratum Tectonicas on A 1, 47 to 66 M", {"D 4": there(["recepta", "tussock"]), "A 1": there(["stratum"])},
+     "a Recepta, Tussock Stigmasis and 2 more on D 4"),
+    ("a Recepta, Tussock Stigmasis and 2 more on D 4", {"D 4": there(all_done=True)}, ""),
+    # What the member has written, or another page, stays word for word.
+    ("Stratum Tectonicas on A 2 · Take a picture", {"A 2": there(["stratum"])}, "Take a picture"),
+    ("Take a picture on A 2", {"A 2": there(["stratum"], ["stratum"], True)}, None),
+    ("Drop a flag on A 2; Stratum Tectonicas on A 2", {"A 2": there(["stratum"], ["stratum"], True)}, None),
+    ("Sell samples at Port One", {"A 2": there(all_done=True)}, None), ("", {"A 2": there(all_done=True)}, None)], ids=str)
+def test_a_planet_that_is_sampled_goes_from_the_stops_words(words, sampled, left):
+    assert route.still_to_do(words, sampled, {"stratum", "recepta", "tussock", "bacterium"}) == left
+
+
+def test_at_a_stop_where_all_is_sampled_the_next_one_is_said_and_copied(tripper):
+    first, second = (stop["system"] for stop in TRIP)
+    tripper.site.now["stops"] = [{**TRIP[0], "words": "Stratum Tectonicas on A 2 and A 1, 172 M on average"}, {**TRIP[1], "words": "Stratum Tectonicas on B 4"}]
+    tripper.later()
+    sampled = {}
+    tripper.route.sampled, tripper.route.kinds = lambda: dict(sampled), {"stratum"}
+    # On the way there it is what to look for, also with the same names sampled in the system they are leaving.
+    sampled["A 2"] = there(["stratum"])
+    assert tripper.lines()[1] == "Stratum Tectonicas on A 2 and A 1, 172 M on average" and tripper.route.done_here() is None
+    tripper.line("FSDJump", SystemAddress=int(TRIP[0]["system_id64"]))
+    seen = tripper.route.seen()
+    assert tripper.lines() == ["At stop 1 of 2: " + first, "Here: Stratum Tectonicas on A 1"] and tripper.route.done_here() is None
+    sampled["A 1"] = there(["stratum"])
+    assert tripper.route.seen() != seen
+    assert tripper.lines() == ["Done here. Next: " + second] and tripper.route.said().system == second
+    assert tripper.route.done_here() == tripper.route.done_here() and tripper.route.done_here()[1] == second
+    # The last one.
+    tripper.route.next()
+    tripper.line("FSDJump", SystemAddress=int(TRIP[1]["system_id64"]))
+    sampled["B 4"] = there(["stratum"])
+    assert tripper.lines() == ["Done here. That was the last stop"] and tripper.route.done_here() is None and tripper.route.said().system == ""
+
+
 def test_a_trip_says_where_to_go_also_while_they_explore(tripper):
     tripper.line("ScanOrganic", ScanType="Log")
     assert tripper.route.leads() and not tripper.route.shopping()
@@ -1302,7 +1350,7 @@ def test_the_next_target_goes_with_a_trip_and_comes_back_after_it(screen, trippe
         tripper.route.next()
         tripper.route.panel.waiting.pop()()
     # It is looked for again at once.
-    assert seen == [[], [], ["Next target: after your next jump"]] and plugin._target.wake.is_set()
+    assert seen == [[], [], ["Next target: known after your next jump"]] and plugin._target.wake.is_set()
 
 
 # -- where it is shown ------------------------------------------------------------------------

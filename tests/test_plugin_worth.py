@@ -109,10 +109,10 @@ def test_likely_and_little_are_right_and_the_odds_come_true(judged):
             continue
         if said.words.startswith("likely"):
             likely.append(real.best >= 7)
-        elif said.words == "little here":
+        elif said.words == "likely pays little":
             little.append(real.best < 7)
         elif said.words:
-            part, of = said.words.split(":")[0].split(" for ")[0].split(" in ")
+            part, of = said.words.split(" chance of ")[0].split(" in ")
             odds.append((int(part) / int(of), real.best >= 7))
     assert min(len(likely), len(little), len(odds)) > 350
     assert sum(likely) / len(likely) > 0.975 and sum(little) / len(little) > 0.995
@@ -134,35 +134,35 @@ def test_nearly_every_planet_has_an_answer(judged):
 
 def test_a_likely_one_is_named_with_all_that_the_planet_pays():
     assert first_line(star(), like(life=2)) == (
-        "A 4: likely Stratum Tectonicas and 1 more · 104 M with the bonus · 2 life signals · not walked on · 812 ls · 0.36 g")
+        "A 4: likely Stratum Tectonicas and 1 more kind · 104 M with the bonus · 2 life signals · not walked on · 812 ls · 0.36 g")
     assert first_line(like(air="CarbonDioxideRich", kelvin=205.0, gravity=0.5, life=1)).startswith("A 4: likely Stratum Tectonicas · 95 M with the bonus · 1 life signal")
     # Many kinds, and the best of them is not sure.
     assert "likely" in first_line(star("F"), like(ROCKY, "Water", 410.0, 0.05, life=8))
 
 
 def test_the_star_decides_between_odds_and_little():
-    assert first_line(star("K"), like(life=1, gravity=0.43)).startswith("A 4: 1 in 7: Stratum Tectonicas 95 M with the bonus · 1 life signal ·")
+    assert first_line(star("K"), like(life=1, gravity=0.43)).startswith("A 4: 1 in 7 chance of Stratum Tectonicas: 95 M with the bonus · 1 life signal ·")
     # For EDMC's window all of it is said, once.
     spot = told(star("K"), like(life=1, gravity=0.43)).bodies[13].spot()
-    assert spot.pays == "1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium" and spot.named
-    assert spot.short == "1 in 7: 95 M with the bonus"
-    assert first_line(star("G"), like(life=1, gravity=0.43)).startswith("A 4: little here · 8.5 M with the bonus · 1 life signal ·")
+    assert spot.pays == "1 in 7 chance of Stratum Tectonicas: 19 M, or 95 M with the bonus. Otherwise it is Bacterium" and spot.named
+    assert spot.short == "1 in 7 chance of 95 M with the bonus"
+    assert first_line(star("G"), like(life=1, gravity=0.43)).startswith("A 4: likely pays little · 8.5 M with the bonus · 1 life signal ·")
     # Its scan may come after the planet's; until then nothing is said that hangs on it.
     planets = told(like(life=1, gravity=0.43))
     assert planets.lines()[0].startswith("A 4: 1 life signal ·")
     planets.entry(star("G"))
-    assert planets.lines()[0].startswith("A 4: little here")
+    assert planets.lines()[0].startswith("A 4: likely pays little")
     # Another star's scan says nothing of it, and a giant is of its letter.
     assert first_line(like(life=1, gravity=0.43), star("G", 41)).startswith("A 4: 1 life signal ·")
-    assert first_line(star("K_OrangeGiant"), like(life=1, gravity=0.43)).startswith("A 4: 1 in 7:")
+    assert first_line(star("K_OrangeGiant"), like(life=1, gravity=0.43)).startswith("A 4: 1 in 7 chance of ")
     assert life.star_letter("DAB") == "D" and life.star_letter(None) is None
 
 
 def test_with_more_than_one_kind_the_sum_is_for_all_of_it_and_the_odds_stand_apart():
     lines = star(), like(ROCKY, "Ammonia", 170.0, 0.21, life=5)
-    assert first_line(*lines).startswith("A 4: 1 in 10 for Concha Aureolas · ")
+    assert first_line(*lines).startswith("A 4: 1 in 10 chance of Concha Aureolas · ")
     spot = told(*lines).bodies[13].spot()
-    assert spot.likely == "1 in 10 for Concha Aureolas" and not spot.named and spot.pays.endswith(" M with the bonus") and ", or " in spot.pays
+    assert spot.likely == "1 in 10 chance of Concha Aureolas" and not spot.named and spot.pays.endswith(" M with the bonus") and ", or " in spot.pays
 
 
 @pytest.mark.parametrize("least, most, words, short", [
@@ -199,11 +199,25 @@ def test_where_people_live_or_build_there_is_no_word_of_a_bonus():
     assert pays({**arrived, "SystemAddress": 7, "Population": 12_000}, {**arrived, "Population": 0}) == "21 M, or 104 M with the bonus"
 
 
+def test_what_is_looked_for_is_said_with_the_bonus_as_every_other_figure_is(monkeypatch):
+    """"1 in 4 for a kind of 7 M or more" was read over the game, and by nobody understood."""
+    def says(good, best, *people):
+        monkeypatch.setattr(life, "worth_of", lambda *_: life.Worth(90, 9.0, 6.0, 14.0, good, "stratum bacterial", best, ""))
+        return told(*people, star(), like(life=5)).bodies[13].spot().likely
+    here = {"timestamp": "2026-12-24T20:00:00Z", "event": "FSDJump", "StarSystem": HOME, "SystemAddress": HOME_ADDRESS, "Population": 5}
+    assert says(250, "") == "1 in 4 chance of life worth 35 M or more with the bonus"
+    assert says(250, "", here) == "1 in 4 chance of life worth 7 M or more"
+    assert says(250, "stratum_07") == "1 in 4 chance of Stratum Tectonicas"
+    assert says(3, "") == "likely pays little"
+    monkeypatch.setattr(life, "GOOD", 10**12)
+    assert says(990, "").startswith("likely life worth ") and says(990, "").endswith(" M or more with the bonus")
+
+
 def test_somebody_who_walked_there_takes_no_bonus_away_and_is_told_of_beside_it():
     """The bonus goes to the first who sells there."""
     planets = told(star(), like(life=2, walked=True))
     assert planets.bodies[13].spot().pays == "21 M, or 104 M with the bonus" and planets.bodies[13].spot().walked is True
-    assert "already walked on" in planets.lines()[0]
+    assert "walked on" in planets.lines()[0]
     # What is on board is counted as ED-Finder counts it, without.
     assert planets.bodies[13].times() == 1
 
@@ -288,8 +302,8 @@ def test_while_they_scan_only_one_that_pays_clearly_more_takes_the_first_place()
         for line in like(**more):
             planets.entry(line)
         return planets.lines()[0].split(":")[0]
-    assert then(name="A 2", number=2, life=2, ls=1) == "A 1 so far"
-    assert then(name="A 3", number=3, planet_class=ROCKY, air="Water", kelvin=410.0, gravity=0.05, life=8) == "A 3 so far"
+    assert then(name="A 2", number=2, life=2, ls=1) == "A 1, best so far"
+    assert then(name="A 3", number=3, planet_class=ROCKY, air="Water", kelvin=410.0, gravity=0.05, life=8) == "A 3, best so far"
 
 
 # -- the table ------------------------------------------------------------------------------------

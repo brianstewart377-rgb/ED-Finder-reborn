@@ -134,7 +134,7 @@ clipboard, to paste into the game's galaxy map.
   bought some of it and not all, it stays, with what is left to buy, since you may
   be coming back for the rest.
 - **The last stop is where the goods go:** the building site that needs them, or your own
-  carrier when the list is a load for it. EDMC says "bring it to", with the system to copy.
+  carrier when the list is a load for it. EDMC says "bring the goods to", with the system to copy.
   When you leave a shop with only a part of what is to buy there, it names the site first,
   and then the shop you are coming back to.
 - **Sold out:** when something you still have to buy there was gone the last time a
@@ -180,16 +180,16 @@ start the game or EDMC first:
 
 | | | | |
 |---|---|---|---|
-| **C 2** | **21 M, or 104 M with the bonus**<br>**Likely Stratum Tectonicas and 1 more · not walked on** | **812 ls** | **0.36 g** |
-| A 2 | 1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium<br>Not walked on | 642 ls | 0.43 g |
-| D 4 | 8.9 to 10 M, or 45 to 52 M with the bonus<br>1 in 10 for Concha Aureolas · walked on already | 37,885 ls | 0.21 g |
+| **C 2** | **21 M, or 104 M with the bonus**<br>**Likely Stratum Tectonicas and 1 more kind · not walked on** | **812 ls** | **0.36 g** |
+| A 2 | 1 in 7 chance of Stratum Tectonicas: 19 M, or 95 M with the bonus. Otherwise it is Bacterium<br>Not walked on | 642 ls | 0.43 g |
+| D 4 | 8.9 to 10 M, or 45 to 52 M with the bonus<br>1 in 10 chance of Concha Aureolas · walked on | 37,885 ls | 0.21 g |
 
 **What it pays** is all the life on the planet together, each kind once, by Vista Genomics' list. It is one
 pair of figures, and ED-Finder's Exobiology page says it in the same words: without the first-time bonus,
 and with it, which is five times as much. Where it can be several sums it says from what to what.
 
 The bonus goes to the first who **sells** a species there, not to the first who walks there. So the second
-figure is there for a planet that says **walked on already** too: somebody may have walked there and sold
+figure is there for a planet that says **walked on** too: somebody may have walked there and sold
 nothing. Nobody knows before you sell. Where people live or build in the system there is no bonus, and
 no word of one: the game says how many live there, and a station you dock at says it too.
 
@@ -204,20 +204,21 @@ on 61,600 planets that players have mapped: it looks at yours as the full spectr
 kind, air, volcanism, warmth, weight, its count of signals and the star it goes round) and says
 what was on planets like it. The sums are what everything on the planet pays together:
 
-- **likely**: at least 9 in 10 planets like it had a kind of life that pays 7 million or more. The
-  best one is named where it was on 95 in 100, and how many more kinds there are.
-- **1 in 7**: so many of the planets like it had the kind it names. With one signal it is that or
+- **likely**: at least 9 in 10 planets like it had a kind of life that pays 7 million or more, which is
+  35 million with the bonus. The best one is named where it was on 95 in 100, and how many more kinds there are.
+- **1 in 7 chance**: so many of the planets like it had the kind it names, or any one that pays so much:
+  `1 in 4 chance of life worth 35 M or more with the bonus`. With one signal it is that or
   something small, and nothing in the scan tells which: only a map does.
-- **little here**: hardly any planet like it had a kind of 7 million or more: at most 5 in 1,000.
+- **likely pays little**: hardly any planet like it had a kind of 7 million or more: at most 5 in 1,000.
 - **Nothing** is said where too few planets like it have been mapped, or its star has not been
   scanned. Such a planet stands where others with as many signals do on average.
 
 It is what is usual and not a promise. Tried on 6,931 other planets: **likely** was right on 98 in
-100, **little here** on all but one of 1,980, and the odds came true as often as they said. In 865
+100, **likely pays little** on all but one of 1,980, and the odds came true as often as they said. In 865
 systems with a clear best planet that one stood first in 89 of 100; by the number of signals alone,
 as it was before, in 77. Once you have mapped a planet, its map takes the place of all this.
 
-While you are still scanning it says **Best so far**, and changes only for one that pays at least 3 million more.
+While you are still scanning it says **Best planets so far**, and changes only for one that pays at least 3 million more.
 In a system that was scanned before, the game does not write the scans again: then
 nothing is said to be first.
 
@@ -226,14 +227,14 @@ counts no signals then, and leaves the planet out of what the full spectrum scan
 asks for: zoom in on it there, and its signals are counted.
 
 Once you have mapped a planet, or are at one, it stands on top with the kinds of life on it below
-it, the best first: what each pays, and how many of its three samples you have (`2 of 3`).
+it, the best first: what each pays, and how many of its three samples you have (`2 of 3 samples`).
 
 The game's map names only the kind, "Bacterium", and not which one. The plugin says which it is
 where that is nearly sure, by the planet's own kind, air, volcanism, warmth and weight: on planets like
 it players found that species at least 95 times in 100. **likely** is there until the game has said it
 itself, at your first sample or when you look at it with the composition scanner. Tried on 48,000 finds it
 could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, it says from what
-to what those pay. The figures of the kinds stand below the words **with the bonus**. A species that somebody
+to what those pay. The figures of the kinds stand below the words **each with the bonus**. A species that somebody
 had logged there before you has none, and says **no bonus**.
 
 After your first scan of a plant the game has said which species it is, and there is one
@@ -250,19 +251,20 @@ target**, below). The rest needs no key and no
 ED-Finder account, and nothing is sent for it. What you sampled on another PC, or before
 the last two hours when EDMC was started again, is not known to it.
 
-### Unsold samples, and where to sell them
+### Samples on board, and where to sell them
 
 Once the samples on board are worth more than 100 million, EDMC's main window says so, with the
 nearest station that has a Vista Genomics:
 
-- `Unsold samples on board: 190 M`
+- `Samples on board: 190 M`
 - `Sell at Abraham Lincoln, Sol · 14 ly`
 
 **Copy Sol** puts that system's name on the clipboard, for the game's galaxy map. When that
 station has no large pad, or it is not known, the nearest that has one stands below it, with a button of
 its own if that is in another system. Docked at a station or a carrier that buys them it says
-`They are bought here`. A flight of more than 1,000 ls from the star is said, and `in this system`
-when you are there already. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
+`Sell them here`. A flight of more than 1,000 ls from the star is said, and `in this system`
+when you are there already. While the next stop of your trip is that same place, only what they are worth
+is said: the stop above has the place and the button. The distance is from the system ED-Finder last heard you were in: a minute or two behind you.
 
 ED-Finder works it out as its Exobiology page does, from the journals of all your PCs and last
 night's list of stations. So it needs **Send my exploration to ED-Finder** ticked. Other people's
@@ -303,16 +305,16 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     life with a box for each of its three samples, and what it pays: the same figures, in the same
     words, as in EDMC's window.
   - **The other planets with life**, the best first, each with what its life pays (`104 M with the
-    bonus`, `1 in 7: 95 M with the bonus`) or, where that is not known, its signals, and whether
+    bonus`, `1 in 7 chance of 95 M with the bonus`) or, where that is not known, its signals, and whether
     anyone has walked there; and **the next system**. There is no room for both figures here.
   - **Your carrier's clock**, to the second.
-  - **Unsold samples on board**, once they are worth more than 100 million: what you would lose if
+  - **Samples on board**, once they are worth more than 100 million: what you would lose if
     you died, and the nearest system to sell them in. As above it needs **Send my exploration to
     ED-Finder** ticked. After a sale or a death it is gone at once.
   - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
     near a planet with life that nobody has walked on, a minute before your carrier leaves, and
     when it can jump again; as you jump away from a planet that nobody has walked on and that is likely
-    worth 50 million or more with the bonus (**You are leaving A 2 behind**, once in a system, and not
+    worth 50 million or more with the bonus (**You are leaving A 2 unsampled**, once in a system, and not
     while you have stops to buy at); and as you dock with samples worth 100 million or more where they
     are bought, your own carrier among them. Untick them under **Where on the screen**.
 
@@ -328,7 +330,7 @@ nothing is sent for it.
   my fleet carrier is** is ticked on that one: ED-Finder says it with its answer about your
   stops.
 - The game does not write how long the wait after a jump is. It is about five minutes from
-  the moment the carrier leaves, as measured over 273 jumps in December 2026.
+  the moment the carrier leaves, as measured in December 2026.
 
 What it looks like in a VR headset has not been tried.
 
@@ -385,8 +387,9 @@ yours once you have opened Carrier Management in the game with EDMC running.
 
 EDMC's main window can show the best system near you to look for high-value life,
 or for Stratum Tectonicas alone: which planets, how many jumps, the chance, and what
-all the life on them pays if it is there: `chance 69%: 57 M, or 285 M with the bonus, if it is
-there`. They are the figures of **What to do in the system you are in**, above. A planet over 10,000 ls out has its distance beside it. This is off until you
+all the life on them pays if it is there: `69% chance of 57 M, or 285 M with the bonus`.
+They are the figures of **What to do in the system you are in**, above. A planet over 10,000 ls out has
+its distance beside it. This is off until you
 switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
@@ -401,7 +404,7 @@ switch it on:
 5. Press **Save**.
 
 The window names the best two kinds of life on a planet and counts the others: `a Recepta,
-Tussock Stigmasis and 3 more on D 4`. **a Recepta** is one of several species of Recepta:
+Tussock Stigmasis and 3 more kinds on D 4`. **a Recepta** is one of several species of Recepta:
 a planet has one of them at most. The chance is that of the kind it names.
 
 **codex: new species** means that something the planet is listed for is not in your codex
@@ -427,7 +430,10 @@ Then in EDMC's main window:
   sample, and both are there. Dock at a stop of the list, or press **Next** or **Back**, and the list
   leads again.
 - **At a stop of a trip** it says **Here** too, with the life to look for: `Here: Stratum
-  Tectonicas on D 4 and D 6`. An older trip names the planets alone.
+  Tectonicas on D 4 and D 6`. A planet on which that is sampled goes from the line. When none is left
+  it says `Done here. Next:` and the next system, with its button to copy, before you jump; and with
+  **Copy the next system's name when I am done here** ticked it is copied then. A note of your own stays.
+  An older trip names the planets alone, and stays as it is.
 - When you arrive, the line **Here** says which planets to look at, until you have
   sampled them, and below it is the next system.
 
@@ -512,7 +518,7 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 
 A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
 
-- `Your carrier's bank lasts until about 12 March: 40 M on 20 February, 15 M a week`
+- `Your carrier's bank lasts until about 12 March. It held 40 M on 20 February and costs 15 M a week`
 
 It is there only while that is less than eight weeks away. The money is what the game last said on this PC,
 when you had Carrier Management open or paid in, and the line gives that day. It is kept in EDMC's settings

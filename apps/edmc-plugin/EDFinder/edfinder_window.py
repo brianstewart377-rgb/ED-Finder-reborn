@@ -124,15 +124,19 @@ def _show_unsold() -> None:
     _show_or_hide("unsold", bool(worth))
     if not worth:
         return
-    said = "Unsold samples on board: %s" % worth
+    said = "Samples on board: %s" % worth
     if wiring._watcher is not None and wiring._watcher.buys_samples:
-        said, buyers = said + "\nThey are bought here", ()
+        said, buyers = said + "\nSell them here", ()
+    if buyers and wiring._is_the_stop(buyers[0]):
+        # The trip's stop above says where, and has the key.
+        buyers = ()
     if buyers:
         said += "\nSell at %s" % whole_parts(buyers[0].words())
-        said += "\nLarge pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 else ""
+        said += "\nNearest with a large pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 and not wiring._is_the_stop(buyers[1]) else ""
     _ui["unsold_text"]["text"] = said
-    # The two can be in one system: one key then.
-    names = tuple(dict.fromkeys(one.system for one in buyers))
+    # The two can be in one system: one key then. And none for the system of the trip's stop, which has its own.
+    stop = wiring._route.said() if wiring._route is not None and wiring._route.on_trip() else None
+    names = tuple(dict.fromkeys(one.system for one in buyers if stop is None or one.system != stop.system))
     for number, name in enumerate(("unsold_copy", "unsold_copy_large")):
         _show_or_hide(name, number < len(names))
         if number < len(names) and names != _ui.get("unsold_systems"):
