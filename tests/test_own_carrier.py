@@ -19,7 +19,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import own_carrier, targets, to_sell  # noqa: E402
 from edfinder_api.haul.carrier_place import CarrierRow  # noqa: E402
-from edfinder_api.routers import exobiology as route  # noqa: E402
+from edfinder_api.routers import exobiology_samples as route  # noqa: E402
 from edfinder_api.routers import my_route  # noqa: E402
 
 NOON = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)

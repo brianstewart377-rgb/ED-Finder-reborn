@@ -32,7 +32,8 @@ from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import flight_log, holes, store  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander, verified_commanders  # noqa: E402
 from edfinder_api.journal.event_contract import EXPLORATION_READER  # noqa: E402
-from edfinder_api.routers import exobiology as route  # noqa: E402
+from edfinder_api.routers import exobiology as targets_route  # noqa: E402
+from edfinder_api.routers import exobiology_samples as route  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
 from tests.test_exobiology_database import leading_columns, plan  # noqa: E402
@@ -489,7 +490,7 @@ SAY = "/api/v1/exobiology/nothing-on-board"
 @pytest.fixture
 def saying(site, monkeypatch):
     """Says it, or takes it back, at the page's own address, as the member or as the other one."""
-    monkeypatch.setattr(route, "get_request_user", upload.journal_route.get_request_user)
+    monkeypatch.setattr(targets_route, "get_request_user", upload.journal_route.get_request_user)
     site.execute("DELETE FROM v3_private.member_mark")
     limiter.reset()
 
