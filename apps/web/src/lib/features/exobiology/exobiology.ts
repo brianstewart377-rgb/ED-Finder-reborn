@@ -47,6 +47,15 @@ export function jumpRange(typed: string): number | null {
   return value >= JUMP_RANGE_MIN && value <= JUMP_RANGE_MAX ? value : null;
 }
 
+/** How far somebody jumps: as they typed it on Targets, or else their longest jump
+ * lately. Null where neither is known. */
+export const rangeOf = (
+  typed: string,
+  seen: Pick<Seen, 'longest_jump'> | null,
+): number | null =>
+  jumpRange(typed) ??
+  (typed.trim() === '' ? (seen?.longest_jump?.ly ?? null) : null);
+
 export const jumpsText = (jumps: number): string =>
   jumps === 1 ? '1 jump' : `${jumps} jumps`;
 

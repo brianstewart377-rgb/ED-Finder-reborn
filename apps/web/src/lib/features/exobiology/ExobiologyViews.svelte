@@ -239,6 +239,7 @@
     sampledUpTo={upTo && atTime(upTo.at, carried.now)}
     sampledBy={upTo?.whose ?? null}
     samples={everybody?.samples}
+    onunreported={member ? () => void go('unreported') : undefined}
   />
 </div>
 {#if member}

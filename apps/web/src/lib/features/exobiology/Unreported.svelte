@@ -1,5 +1,6 @@
 <script lang="ts">
-  // "Not reported": systems near the member that nobody has sent in, a box of
+  // "Not reported": systems near the member that nobody has sent in. First those that
+  // are known by name only (KnownByName), then those whose number is missing, a box of
   // the game's at a time, each with its name to copy. From the place and as far
   // out as the search on Targets, and looked for again when the view is opened
   // with another search there. Once they are elsewhere it says so, and looks from
@@ -23,7 +24,8 @@
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import { exobiology } from '$lib/persistence/stores';
-  import { showLeftOut, whyNoAnswer } from './exobiology';
+  import { rangeOf, showLeftOut, whyNoAnswer } from './exobiology';
+  import KnownByName from './KnownByName.svelte';
   import { lastSearch } from './last-search';
   import { markedSystems, markSystem, systemMarks } from './system-marks';
   import {
@@ -66,9 +68,10 @@
   const boxes = $derived(answer ? stillToDo(answer, marks, showMarked) : []);
   const rows = $derived(everyBox ? boxes : boxes.slice(0, FIRST_BOXES));
   const marked = $derived(
-    (answer?.boxes ?? [])
-      .flatMap(({ systems }) => systems)
-      .filter(({ id64 }) => marks[id64]).length,
+    [
+      ...(answer?.by_name?.systems ?? []),
+      ...(answer?.boxes ?? []).flatMap(({ systems }) => systems),
+    ].filter(({ id64 }) => marks[id64]).length,
   );
   /** Where they are, when the list is from somewhere else. */
   const moved = $derived(
@@ -151,8 +154,7 @@
 {:else if !answer}
   <p role="status">Looking for systems nobody has reported…</p>
 {:else}
-  <div class="summary" data-testid="exo-unreported-total">
-    <h2>Systems near {answer.start.name} that nobody has reported</h2>
+  <div class="summary">
     {#if moved}
       {@const [who, place, when] = whereNow(moved, where.now)}
       <p class="moved" data-testid="exo-unreported-moved">
@@ -163,6 +165,33 @@
       </p>
     {/if}
     {#if trouble}<p role="alert">{whyNoAnswer(trouble)}</p>{/if}
+    <p data-testid="exo-unreported-for">
+      Go there to be first somewhere, or when one lies on your way. The list on
+      Targets earns more.
+    </p>
+  </div>
+  <MarksUnreachable marks={systemMarks} what="Done and Skip" />
+
+  {#if answer.by_name}
+    {#key answer}
+      <KnownByName
+        {answer}
+        known={answer.by_name}
+        here={follows ? where.chosen : null}
+        rangeLy={rangeOf(exobiology.read().value.jumpRange, where.chosen)}
+        commander={where.chosen?.fid ?? null}
+        {marks}
+        {showMarked}
+      />
+    {/key}
+  {:else if answer.by_name === null}
+    <p class="late" data-testid="exo-by-name-late">
+      The systems that are known by name only could not be looked up in time.
+    </p>
+  {/if}
+
+  <div class="summary numbers" data-testid="exo-unreported-total">
+    <h2>Not even known by name, near {answer.start.name}</h2>
     {#if answer.boxes.length === 0}
       <p data-testid="exo-unreported-none">{nothingNear(answer)}</p>
     {:else}
@@ -173,10 +202,6 @@
         Stratum can grow. After the honk, those with a
         <Term of="star-class" label="K star" /> are worth the full scan.
       </p>
-      <p data-testid="exo-unreported-for">
-        Go there to be first somewhere, or when one lies on your way. The list
-        on Targets earns more.
-      </p>
       <p>
         Copy a name and paste it into the game's galaxy map. If the map does not
         know it, press Skip.
@@ -184,7 +209,6 @@
     {/if}
   </div>
 
-  <MarksUnreachable marks={systemMarks} what="Done and Skip" />
   {#if answer.boxes.length > 0 && boxes.length === 0}
     <p data-testid="exo-unreported-done">
       You have marked every one of these. Fly on, and look from there.
@@ -282,6 +306,14 @@
     margin: 0;
     font-size: 0.88rem;
     line-height: 1.6;
+  }
+  .numbers {
+    margin-top: 1.6rem;
+  }
+  .late {
+    margin: 0;
+    padding-inline: 0.35rem;
+    font-size: 0.88rem;
   }
   .summary .moved {
     display: flex;

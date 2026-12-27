@@ -681,13 +681,123 @@ describe('What a member does on the Exobiology page', () => {
         nothingScrollsSideways();
         cy.checkA11y();
       }
-      cy.contains('button', 'Show all').click();
+      cy.contains('button', 'parts of space').click();
       cy.get('[data-testid=exo-unreported-box]').should(
         'have.length',
         found.boxes.length,
       );
     });
   });
+
+  // Systems with a name and a place on record, and no star and no planet. Their place
+  // is exact, so an evening can go along them.
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const)
+    it(`flies the systems known by name only as the evening's trip, ${width} wide`, () => {
+      cy.viewport(width, height);
+      cy.fixture('journeys/exobiology-unreported.json').then((found) => {
+        const kept: Record<string, Record<string, string>> = {};
+        const { systems, total } = found.by_name;
+        const [first, second, third] = systems;
+        // The plugin has seen them come to the start, and later on to the first.
+        let at = found.start;
+        let sent: ReturnType<typeof aMembersStops> = [];
+        aMemberOnExobiology(
+          {},
+          () => aMembersMarks(kept),
+          () => {
+            cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+              request.reply(
+                lastSeenIn(Date.now(), {
+                  who: 'One',
+                  system: at,
+                  place: found.places[at.id64],
+                  ago: 1,
+                  ly: 30,
+                  pc: 'gaming PC',
+                }),
+              ),
+            );
+            cy.intercept('GET', '/api/v1/exobiology/unreported*', {
+              fixture: 'journeys/exobiology-unreported.json',
+            }).as('unreported');
+            aMembersTrips(found.places);
+            sent = aMembersStops([
+              { journal_fid: 'F1000001', commander_name: 'Test Commander One' },
+            ]);
+            cy.intercept('GET', /\/api\/v1\/journal\/trips/u, {
+              ready: true,
+              trips: [],
+            });
+            cy.intercept('GET', '/api/v1/exobiology/where-to-sell?near=*', {
+              fixture: 'journeys/exobiology-where-to-sell.json',
+            });
+          },
+        );
+        cy.contains('[role=tab]', 'Not reported').click();
+        cy.wait('@unreported');
+        cy.contains(
+          'h2',
+          `${total} systems within 50 ly of ${found.start.name} are known by name only`,
+        ).should('be.visible');
+        cy.contains(
+          '[data-testid=exo-by-name-listed]',
+          `The best ${systems.length} are listed`,
+        );
+        // Those with a c in the name first, the nearest first.
+        const row = '[data-testid=exo-by-name-row]';
+        cy.get(row)
+          .should('have.length', 15)
+          .first()
+          .should('contain.text', first.name)
+          .and('contain.text', `${first.distance_ly} ly`);
+        nothingScrollsSideways();
+        cy.injectAxe();
+        cy.checkA11y();
+
+        // One that they skip is gone, and the next one's key has the focus.
+        cy.get(`button[aria-label="Skip ${second.name}"]`).then(byKeyboard);
+        cy.wait('@marked').then(() =>
+          expect(kept.system).to.deep.equal({ [second.id64]: 'skip' }),
+        );
+        cy.contains(row, second.name).should('not.exist');
+        cy.focused().should('have.attr', 'aria-label', `Skip ${third.name}`);
+
+        cy.contains('button', 'First 10 in a good order').click();
+        cy.contains('[role=status]', /^10 stops, \d+ jumps/u);
+        cy.contains(
+          'button',
+          /^Fly these 10 tonight, about \d+ jumps$/u,
+        ).click();
+        cy.wait('@send').then(() => {
+          expect(sent[0].stops).to.have.length(10);
+          expect(sent[0].stops[0].words).to.match(/^Known by name only/u);
+        });
+        cy.get('[data-flown-tonight]').should('contain.text', '10 stops, ');
+        nothingScrollsSideways();
+        cy.checkA11y();
+
+        // They come to one of them: it is off the list with nothing pressed.
+        cy.then(() => {
+          at = first;
+          somethingChanged('place');
+        });
+        cy.window().then((page) =>
+          page.document.dispatchEvent(
+            new page.Event('visibilitychange', { bubbles: true }),
+          ),
+        );
+        // With the next beat of the page, a quarter of a minute at most.
+        cy.contains('[data-testid=exo-unreported-moved]', first.name, {
+          timeout: 20_000,
+        }).should('contain.text', 'Look from there');
+        const done = (name: string) => `button[aria-label="Done with ${name}"]`;
+        cy.get(done(first.name)).should('not.exist');
+        cy.get(done(third.name)).should('be.visible');
+      });
+    });
 
   it('is shown targets without asking, where their plugin saw them today', () => {
     cy.viewport(390, 844);

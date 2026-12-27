@@ -64,6 +64,10 @@ with a c in their name and to these two columns:
 - `beside-sol`: every one in a cube beside Sol;
 - `near-colonia`: every one in the fullest box of a cube near Colonia.
 
+`spansh-known-by-name.json`: every system within 50 ly of the first place of
+`spansh-names.json` (Spansh's systems search, 27 December 2026), 86 of them, CUT to the
+id64, the name, the place, and how many stars and planets it has on record: 0 for 63.
+
 `stratum-mapped.json`: 800 high metal content worlds under a thin atmosphere,
 160 K or warmer, that somebody has mapped, from Spansh's bodies search on 24
 December 2026. CUT to what the rules look at, with no name or place: atmosphere,

@@ -88,6 +88,9 @@ export const jumpsInAll = (
     0,
   );
 
+/** What is needed of a search for it. */
+type Around = Pick<ExobiologyTargets, 'places' | 'start' | 'jump_range_ly'>;
+
 export type GoodOrder = Readonly<{
   /** The systems, by their numbers, in the order to fly them in. */
   systems: readonly string[];
@@ -99,7 +102,7 @@ export type GoodOrder = Readonly<{
 /** The first of these systems in a good order; null where there are too few,
  * or where one of them is, is not known. */
 export function inGoodOrder(
-  { places, start, jump_range_ly }: ExobiologyTargets,
+  { places, start, jump_range_ly }: Around,
   bestFirst: readonly string[],
 ): GoodOrder | null {
   const first = bestFirst.slice(0, IN_ORDER);
@@ -121,7 +124,7 @@ export function inGoodOrder(
 
 /** The way to each system from the one before it, in this order. */
 export function legsOf(
-  { places, start, jump_range_ly }: ExobiologyTargets,
+  { places, start, jump_range_ly }: Around,
   systems: readonly string[],
 ): ReadonlyMap<string, Leg> {
   const legs = new Map<string, Leg>();

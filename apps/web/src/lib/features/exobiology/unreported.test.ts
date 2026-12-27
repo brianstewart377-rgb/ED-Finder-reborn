@@ -215,7 +215,7 @@ it('lists them from where they are, a part of space at a time, when it is opened
   expect(asked).toHaveBeenCalledOnce();
   expect(asked.mock.calls[0].slice(0, 2)).toEqual([real.start.id64, 50]);
   expect(text('exo-unreported-total')).toContain(
-    `Systems near ${real.start.name} that nobody has reported`,
+    `Not even known by name, near ${real.start.name}`,
   );
   expect(real.boxes.length).toBeGreaterThan(6);
   expect(boxes()).toHaveLength(6);

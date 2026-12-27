@@ -256,6 +256,9 @@
       <Key kind="main" href={resolve('/exobiology')}
         >Look further on Exobiology</Key
       >
+      <Key href={resolve('/exobiology?view=unreported' as '/exobiology')}
+        >Where nobody has reported</Key
+      >
     {:else}
       <Key kind="main" href={resolve('/exobiology')}>
         {#snippet icon()}<Search size={18} aria-hidden="true" />{/snippet}

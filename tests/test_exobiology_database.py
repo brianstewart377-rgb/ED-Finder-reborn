@@ -32,7 +32,8 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, codex, codex_marks, codex_places, flown_past, in_system, jump_range, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets, to_sell, unreported)
+    along, codex, codex_marks, codex_places, flown_past, in_system, jump_range, known_by_name, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets,
+    to_sell, unreported)
 from edfinder_api.routers import map as map_stars  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
@@ -67,6 +68,7 @@ def galaxy(tmp_path_factory):
             found = Galaxy(connection, schema, records, conninfo)
             run(found, directory, [*real.records().values(), *real.records(SPECIES_FILE).values(),
                                     *real.records("spansh-cucumisis").values(),
+                                    *real.known_by_name().values(),
                                     *real.stations().values()], made_at=real.RECORDED)
             for account in (MINE, THEIRS):
                 connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
@@ -279,6 +281,63 @@ def test_the_life_of_a_system_is_read_where_people_live_too_and_a_sample_is_its_
         with galaxy.connection.transaction():
             galaxy.connection.execute("SET LOCAL session_replication_role = replica")
             galaxy.connection.execute("DELETE FROM v3_private.journal_event")
+
+
+def test_systems_known_by_name_only(galaxy):
+    """Every one with nothing on record, and none of those with a star or a planet: neither where the
+    galaxy has them, nor where only their number is known. One that the listener has seen since, or the
+    member has been to, is gone; for another member that one is still there."""
+    recorded = real.known_by_name()
+    bare = {id64 for id64, record in recorded.items() if "bodyCount" not in record}
+    start = next(record["coords"] for record in recorded.values() if record["name"] == "Hypou Aim LX-L d7-104")
+
+    def known(account: uuid.UUID = MINE, at: dict = start, of: int = 0) -> known_by_name.KnownByName:
+        async def work(connection):
+            return await known_by_name.read(connection, galaxy.schema, of, (at["x"], at["y"], at["z"]), 50, account)
+        found = on_the_database(galaxy, work)
+        assert found is not None
+        return found
+
+    def ids(found: known_by_name.KnownByName) -> list[int]:
+        return [one.id64 for one in found.systems]
+
+    whole = known()
+    assert 0 < len(bare) < len(recorded) and (whole.total, whole.more, whole.locked) == (len(bare), False, 0)
+    assert len(ids(whole)) == known_by_name.LISTED and set(ids(whole)) < bare
+    for one in whole.systems:
+        at = recorded[one.id64]["coords"]
+        assert one.name == recorded[one.id64]["name"] and one.at == pytest.approx((at["x"], at["y"], at["z"]))
+    # Beside Eta Carinae each system here has planets.
+    eta = real.records()[real.ETA_CARINAE]["coords"]
+    assert known(at=eta).total == 0
+    first, second, third = ids(whole)[:3]
+    # From one of them all the others, and not itself.
+    from_it = known(at=recorded[first]["coords"], of=first)
+    assert first not in ids(from_it) and second in ids(from_it) and known(of=first).total == len(bare) - 1
+    day = real.RECORDED
+    try:
+        jumped(galaxy, "FSDJump", str(first), day)
+        # Where they only meant to go is no visit.
+        jumped(galaxy, "FSDTarget", str(second), day)
+        assert (known().total, ids(known())[:2], ids(known(THEIRS))[0]) == (len(bare) - 1, [second, third], first)
+        with heard(galaxy, body_flag_sighting=[
+                {"system_id64": second, "body_id": 1, "source_record_ts": day, "observed_at": day, "walked": False}]):
+            assert (known().total, ids(known())[0], ids(known(THEIRS))[:2]) == (len(bare) - 2, third, [first, third])
+    finally:
+        galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+
+
+def test_too_long_a_look_for_names_leaves_the_rest_of_the_page(galaxy, monkeypatch):
+    """The connection is as good as before, with the numbers read before it."""
+    monkeypatch.setattr(targets, "STATEMENT_TIMEOUT_MS", 200)
+    monkeypatch.setattr(known_by_name, "SYSTEMS_SQL",
+                        "SELECT pg_sleep(20) FROM {schema}.systems WHERE id64 = ANY($1::bigint[]) OR $2::float8 + $3::float8 + $4::float8 > 0 "
+                        "OR $5::float8 > 0 OR $6::uuid IS NULL LIMIT $7")
+
+    async def work(connection):
+        known = await known_by_name.read(connection, galaxy.schema, 0, (0.0, 0.0, 0.0), 50, MINE)
+        return known, await connection.fetchval("SELECT 1")
+    assert on_the_database(galaxy, work) == (None, 1)
 
 
 def test_systems_that_nobody_has_reported(galaxy):
@@ -1261,6 +1320,9 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         (targets.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", [
             targets.grid_keys_within(centre, reach), *centre, reach ** 2, MINE, targets.SYSTEMS_MAX + 1]),
         (along.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", along.values(piece, MINE)),
+        (known_by_name.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", [
+            targets.grid_keys_within(centre, known_by_name.RADIUS_MAX_LY), *centre, known_by_name.RADIUS_MAX_LY ** 2.0, MINE,
+            known_by_name.COUNTED_MAX + 1]),
         # The map's stars: the widest box, and the site's own.
         *((map_stars.close_up_stars_sql("{schema}"), (f"{SIZED}.systems",), "macro_grid_key", list(
             map_stars.close_up_values((9.0, 9.0 + side) * 3, map_stars.MAX_STARS + 1))) for side in (100.0, 32.0)),
