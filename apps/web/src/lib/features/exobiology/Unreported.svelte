@@ -166,8 +166,8 @@
     {/if}
     {#if trouble}<p role="alert">{whyNoAnswer(trouble)}</p>{/if}
     <p data-testid="exo-unreported-for">
-      Go there to be first somewhere, or when one lies on your way. The list on
-      Targets earns more.
+      You may be the first in one of them. Go there for that, or when one lies
+      on your way. The list on Targets earns more.
     </p>
   </div>
   <MarksUnreachable marks={systemMarks} what="Done and Skip" />
