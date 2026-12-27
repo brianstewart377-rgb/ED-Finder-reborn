@@ -389,6 +389,12 @@ def test_those_known_by_name_only_have_a_distance_and_a_place(site):
     assert not {one["id64"] for box in said["boxes"] for one in box["systems"]} & {one["id64"] for one in listed}
 
 
+def test_the_system_they_are_in_is_not_offered(site):
+    """As if the place that is looked from had nothing on record itself: they are the first there."""
+    known = by_name(site, bare=around((START["id64"], START["name"], *START["at"], 0)))
+    assert known["total"] == 63 and str(START["id64"]) not in {one["id64"] for one in known["systems"]}
+
+
 def test_the_letter_is_the_one_the_game_gave():
     for name, letter in (("Hypou Aim YF-W c15-15", "c"), ("Eol Prou IL-N c7-131", "c"), ("Plio Aip IF-A c23", "c"), ("Col 285 Sector ZZ-Y d3", "d"),
                          ("HIP 22182", None), ("Sol", None), ("Bleia2 AA-A h55", "h")):

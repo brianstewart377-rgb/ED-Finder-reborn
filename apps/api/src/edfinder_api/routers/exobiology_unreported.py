@@ -131,7 +131,7 @@ async def exobiology_unreported(
                 raise HTTPException(404, "ED-Finder does not have that system.", headers=PRIVATE)
             at = (start["x_ly"], start["y_ly"], start["z_ly"])
             found = await unreported.read(connection, schema, at, radius_ly, user.account_id)
-            known = await known_by_name.read(connection, schema, at, radius_ly, user.account_id)
+            known = await known_by_name.read(connection, schema, start["id64"], at, radius_ly, user.account_id)
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a search for systems not reported was ended after %s ms", targets.STATEMENT_TIMEOUT_MS)
         raise HTTPException(503, TOO_SLOW, headers={**PRIVATE, "Retry-After": "30"}) from error

@@ -93,9 +93,10 @@ SYSTEMS_SQL: Final = targets.SYSTEMS_SQL.replace(
     " WHERE s.macro_grid_key", " WHERE s.loaded_body_count = 0 AND coalesce(s.source_body_count, 0) = 0\n   AND s.macro_grid_key")
 
 
-async def read(connection: asyncpg.Connection, schema: str, place: Sequence[float], radius_ly: float,
+async def read(connection: asyncpg.Connection, schema: str, start_id64: int, place: Sequence[float], radius_ly: float,
                account_id: uuid.UUID) -> KnownByName | None:
-    """None where it took too long."""
+    """``start_id64``: the system that is looked from, at ``place``. It may well be one of them, or one that
+    the galaxy does not have yet, and is not offered. None where it took too long."""
     radius = min(float(radius_ly), float(RADIUS_MAX_LY))
     try:
         async with connection.transaction(readonly=True):
@@ -103,7 +104,7 @@ async def read(connection: asyncpg.Connection, schema: str, place: Sequence[floa
             rows = await connection.fetch(
                 SYSTEMS_SQL.format(schema=schema), targets.grid_keys_within(place, radius), *place, radius ** 2,
                 account_id, COUNTED_MAX + 1)
-            found = targets.systems_from(rows[:COUNTED_MAX]).values()
+            found = [one for one in targets.systems_from(rows[:COUNTED_MAX]).values() if one.id64 != start_id64]
             systems = best_first(one for one in found if not is_locked(one))
             asked = [one.id64 for one in systems[:LOOKED_AT]]
             heard: set[int] = set()

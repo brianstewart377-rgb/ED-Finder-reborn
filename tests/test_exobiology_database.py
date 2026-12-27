@@ -290,9 +290,9 @@ def test_systems_known_by_name_only(galaxy):
     bare = {id64 for id64, record in recorded.items() if "bodyCount" not in record}
     start = next(record["coords"] for record in recorded.values() if record["name"] == "Hypou Aim LX-L d7-104")
 
-    def known(account: uuid.UUID = MINE, at: dict = start, radius_ly: float = 50) -> known_by_name.KnownByName:
+    def known(account: uuid.UUID = MINE, at: dict = start, of: int = 0) -> known_by_name.KnownByName:
         async def work(connection):
-            return await known_by_name.read(connection, galaxy.schema, (at["x"], at["y"], at["z"]), radius_ly, account)
+            return await known_by_name.read(connection, galaxy.schema, of, (at["x"], at["y"], at["z"]), 50, account)
         found = on_the_database(galaxy, work)
         assert found is not None
         return found
@@ -310,6 +310,9 @@ def test_systems_known_by_name_only(galaxy):
     eta = real.records()[real.ETA_CARINAE]["coords"]
     assert known(at=eta).total == 0
     first, second, third = ids(whole)[:3]
+    # From one of them all the others, and not itself.
+    from_it = known(at=recorded[first]["coords"], of=first)
+    assert first not in ids(from_it) and second in ids(from_it) and known(of=first).total == len(bare) - 1
     day = real.RECORDED
     try:
         jumped(galaxy, "FSDJump", str(first), day)
@@ -331,7 +334,7 @@ def test_too_long_a_look_for_names_leaves_the_rest_of_the_page(galaxy, monkeypat
                         "OR $5::float8 > 0 OR $6::uuid IS NULL LIMIT $7")
 
     async def work(connection):
-        known = await known_by_name.read(connection, galaxy.schema, (0.0, 0.0, 0.0), 50, MINE)
+        known = await known_by_name.read(connection, galaxy.schema, 0, (0.0, 0.0, 0.0), 50, MINE)
         return known, await connection.fetchval("SELECT 1")
     assert on_the_database(galaxy, work) == (None, 1)
 

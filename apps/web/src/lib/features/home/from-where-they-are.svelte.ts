@@ -10,7 +10,7 @@ import { parseId64 } from '$lib/domain/id64';
 import { pickedOne } from '$lib/features/exobiology/codex-mark';
 import {
   DISTANCES,
-  jumpRange,
+  rangeOf,
   SPECIES,
 } from '$lib/features/exobiology/exobiology';
 import {
@@ -78,9 +78,7 @@ export function createFromWhereTheyAre(
 
   async function look(seen: Seen): Promise<void> {
     const { range: typed, distance, species, onlyNew } = lookFor();
-    const range =
-      jumpRange(typed) ??
-      (typed.trim() === '' ? (seen.longest_jump?.ly ?? null) : null);
+    const range = rangeOf(typed, seen);
     const mine = account();
     if (!mine || !looksByItself(mine, seen, range, false)) return;
     const codex = pickedOne(where);

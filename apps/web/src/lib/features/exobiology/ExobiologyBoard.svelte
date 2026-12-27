@@ -136,6 +136,7 @@
     sampledUpTo = null,
     sampledBy = null,
     samples = [],
+    onunreported,
     under,
   }: {
     /** The view is open: nothing is asked for a member who looks elsewhere. */
@@ -146,6 +147,9 @@
     sampledBy?: string | null;
     /** What they have on board, read since the list came too. */
     samples?: readonly ExobiologySample[];
+    /** Opens the systems that nobody has reported: where there is no target, one may
+     * still be the first somewhere. */
+    onunreported?: () => void;
     /** What stands under the next target on a phone: beside the game its large key
      * comes first. */
     under?: Snippet;
@@ -883,7 +887,12 @@
   >{/snippet}
 {#snippet further()}<Key onclick={lookFurther}>Look {WIDEST} ly out</Key
   >{/snippet}
-{#snippet allOrFurther()}{@render allTargets()}{@render further()}{/snippet}
+{#snippet deadEnd()}
+  {#if answer?.only_new}{@render allTargets()}{/if}
+  {#if answer && canLookFurther(answer)}{@render further()}{/if}
+  {#if onunreported}<Key onclick={onunreported}>Where nobody has reported</Key
+    >{/if}
+{/snippet}
 {#if $auth.loading}
   <p role="status">Loading your account…</p>
 {:else if !$auth.authenticated && $auth.error}
@@ -1017,7 +1026,7 @@
     {:else if answer.only_new && answer.total === 0}
       <Nothing
         title="Nothing sure to be new here"
-        keys={canLookFurther(answer) ? allOrFurther : allTargets}
+        keys={deadEnd}
         data-testid="exo-nothing-new"
       >
         Of what is looked for, nothing within {lookedTo(answer)} ly of {answer
@@ -1028,7 +1037,7 @@
     {:else if answer.total === 0 && sampledHere === 0}
       <Nothing
         title="No likely planets here"
-        keys={canLookFurther(answer) ? further : undefined}
+        keys={canLookFurther(answer) || onunreported ? deadEnd : undefined}
         data-testid="exo-empty">{noneLine(answer)}</Nothing
       >
     {:else}

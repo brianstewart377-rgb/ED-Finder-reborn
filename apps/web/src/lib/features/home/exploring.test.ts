@@ -451,6 +451,9 @@ it('says so where nothing is near, and leads on', async () => {
   expect(
     screen.getByRole('link', { name: 'Look further on Exobiology' }),
   ).toHaveAttribute('href', '/exobiology');
+  expect(
+    screen.getByRole('link', { name: 'Where nobody has reported' }),
+  ).toHaveAttribute('href', '/exobiology?view=unreported');
 });
 
 it('does not stop them for a planet with hardly a chance', async () => {
