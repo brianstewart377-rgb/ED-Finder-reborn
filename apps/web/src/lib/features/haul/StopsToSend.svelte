@@ -1,6 +1,7 @@
 <script lang="ts">
   // The stops of an answer: what to buy at each, and the button that sends
   // them to EDMC. In Where to buy, and for each load of a carrier.
+  import type { Snippet } from 'svelte';
   import type {
     HaulBuild,
     HaulSellersAnswer,
@@ -29,6 +30,8 @@
     stale = false,
     tell = null,
     bringTo = [],
+    quiet = false,
+    beside,
   }: {
     answer: HaulSellersAnswer;
     /** By name, whose carrier they are for: they go to nobody else. */
@@ -40,6 +43,10 @@
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
     /** Where it all goes: the stops after these (bring-to.ts). */
     bringTo?: readonly RouteStop[];
+    /** No key of its own while they have not been sent: another one sends them. */
+    quiet?: boolean;
+    /** Under the key, while they have not been sent. */
+    beside?: Snippet;
   } = $props();
 
   // The stops as they would be sent to EDMC, and whether they are the ones
@@ -66,7 +73,7 @@
   });
 </script>
 
-{#if sent || !stale}
+{#if sent || (!stale && !quiet)}
   <div class="to-edmc">
     <ToEdmc
       {route}
@@ -75,6 +82,7 @@
       only={stale ? (sent?.commander ?? whom) : whom}
       note="One stop at a time, in EDMC and at the top of this page."
     />
+    {#if !sent}{@render beside?.()}{/if}
   </div>
 {/if}
 {#if tell && sent && !stale}

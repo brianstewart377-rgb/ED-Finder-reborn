@@ -724,6 +724,7 @@ export const ARRIVAL_CHOICES: readonly (number | null)[] = [
 
 const OPTIONS_KEY = 'edfinder.haul.options';
 const FOUND_KEY = 'edfinder.haul.found';
+const SHARE_OUT_KEY = 'edfinder.haul.share-out';
 // The last search of this many builds is kept on the browser.
 const FOUND_KEEP = 10;
 
@@ -772,6 +773,23 @@ export function rememberOptions(options: SearchOptions): void {
     storage()?.setItem(OPTIONS_KEY, JSON.stringify(options));
   } catch {
     // Not remembered, which only means picking again.
+  }
+}
+
+/** Whether the member shares the shopping out between their two commanders. */
+export function sharesItOut(): boolean {
+  try {
+    return storage()?.getItem(SHARE_OUT_KEY) === 'yes';
+  } catch {
+    return false;
+  }
+}
+
+export function rememberSharing(shared: boolean): void {
+  try {
+    storage()?.setItem(SHARE_OUT_KEY, shared ? 'yes' : 'no');
+  } catch {
+    // Not remembered, which only means pressing it again.
   }
 }
 

@@ -231,6 +231,7 @@
           {counted}
           memory={whereMemory}
           bringTo={toTheSites}
+          holds={answer?.commanders}
           tell={tellOf && {
             build: tellOf,
             ontold: () => asking.refresh(true),

@@ -4,10 +4,13 @@ import { ApiError } from '@ed-finder/api-client/core';
 import type {
   HaulBringing,
   HaulBuild,
+  HaulGood,
   HaulSharedBuild,
   HaulSharing,
   HaulStop,
+  MyRoute,
 } from '$lib/api/client';
+import { isBringTo } from '$lib/features/route/my-route.svelte';
 import { thisMinute } from '$lib/words/this-minute';
 import { asOf, buildNames } from './haul';
 
@@ -85,7 +88,82 @@ export const isTold = (
 export interface OnTheWay extends HaulBringing {
   marketId: number;
   site: string | null;
+  /** It is in the member's own list in EDMC, and nobody was told: there is
+   * nothing to take back. */
+  inEdmc?: boolean;
 }
+
+/** What the member's commanders have in EDMC to buy for these builds, or for a
+ * carrier of theirs, as lines under the goods: no more of a good than is still
+ * to buy. Nothing where the others have been told of it already, as that has a
+ * line. */
+export function fetchedIn(
+  lists: readonly MyRoute[],
+  {
+    goods,
+    markets,
+    nameOf,
+    told,
+  }: {
+    goods: readonly Pick<HaulGood, 'symbol' | 'to_buy'>[];
+    /** The builds that are looked at, and the member's carriers. */
+    markets: readonly number[];
+    nameOf: (fid: string | null | undefined) => string | null;
+    told: ReadonlyMap<string, readonly OnTheWay[]>;
+  },
+): Map<string, OnTheWay[]> {
+  const mine = lists.filter(
+    ({ kind, stops, done }) =>
+      kind === 'buying' &&
+      done < stops.length &&
+      stops.some(
+        (stop) =>
+          isBringTo(stop) && markets.includes(stop.market_id ?? Number.NaN),
+      ),
+  );
+  const found = new Map<string, OnTheWay[]>();
+  for (const { symbol, to_buy } of goods) {
+    if (told.get(symbol)?.some((line) => !line.who)) continue;
+    let left = to_buy;
+    const lines = mine.flatMap(({ commander, stops }): OnTheWay[] => {
+      const bought = stops
+        .flatMap((stop) => stop.goods ?? [])
+        .filter((good) => good.symbol === symbol)
+        .reduce((total, good) => total + good.tonnes, 0);
+      const tonnes = Math.min(bought, left);
+      left -= tonnes;
+      return tonnes > 0
+        ? [
+            {
+              symbol,
+              tonnes,
+              who: nameOf(commander),
+              until: '',
+              marketId: 0,
+              site: null,
+              inEdmc: true,
+            },
+          ]
+        : [];
+    });
+    if (lines.length) found.set(symbol, lines);
+  }
+  return found;
+}
+
+/** The lines of both, under each good. */
+export const bothOf = (
+  told: Map<string, OnTheWay[]>,
+  fetched: Map<string, OnTheWay[]>,
+): Map<string, OnTheWay[]> =>
+  fetched.size === 0
+    ? told
+    : new Map(
+        [...new Set([...told.keys(), ...fetched.keys()])].map((symbol) => [
+          symbol,
+          [...(told.get(symbol) ?? []), ...(fetched.get(symbol) ?? [])],
+        ]),
+      );
 
 /** What is being brought to these builds, by the good's symbol. */
 export function onTheWay(

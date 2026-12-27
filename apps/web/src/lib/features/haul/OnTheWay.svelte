@@ -39,7 +39,7 @@
     <span
       >{line.who ? `${line.who} is` : 'You are'} bringing {tonnes(
         line.tonnes,
-      )}{line.site ? ` to ${line.site}` : ''}{#if !line.who}
+      )}{line.site ? ` to ${line.site}` : ''}{#if !line.who && !line.inEdmc}
         <button
           type="button"
           disabled={busy}

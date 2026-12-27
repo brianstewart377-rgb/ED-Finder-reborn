@@ -18,6 +18,7 @@
     type AutocompleteSystem,
     type HaulBuild,
     type HaulCarrierPlace,
+    type HaulCommanderHold,
     type HaulOffer,
     type HaulPad,
     type HaulSellersAnswer,
@@ -45,7 +46,8 @@
   import Term from '$lib/features/explore/Term.svelte';
   import OwnPort from './OwnPort.svelte';
   import { stationAge, stationPlace } from './station-words';
-  import StopsToSend from './StopsToSend.svelte';
+  import { flyersOf, sharesSent } from './share-out';
+  import StopsForWhom from './StopsForWhom.svelte';
   import {
     ARRIVAL_CHOICES,
     arrivalText,
@@ -82,6 +84,7 @@
     carriers = [],
     tell = null,
     bringTo = () => [],
+    holds = null,
     shown = false,
   }: {
     marketId: number | null;
@@ -97,6 +100,8 @@
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
     /** Where what is bought at the stops of an answer goes. */
     bringTo?: (answer: HaulSellersAnswer) => readonly RouteStop[];
+    /** What each commander's ship holds, where they can share it out. */
+    holds?: readonly HaulCommanderHold[] | null;
     /** Whether its panel is open: nothing is looked up while it is shut. */
     shown?: boolean;
   } = $props();
@@ -303,9 +308,11 @@
         .map((good) => ({ ...good, name: good.name ?? good.symbol })),
     ),
   });
+  const flyers = $derived(flyersOf(route.commanders, holds));
   const underWay = $derived.by(() => {
     const found = answer;
     if (!found?.stops) return false;
+    if (flyers && sharesSent(found.stops, route.routes, flyers)) return true;
     const shops = stopsOf(found);
     return route.routes.some(
       (one) =>
@@ -605,7 +612,7 @@
             >
           </div>
         {/if}
-        <StopsToSend {answer} {stale} {tell} bringTo={bringTo(answer)} />
+        <StopsForWhom {route} {answer} {flyers} {stale} {tell} {bringTo} />
         {#if answer.not_covered.length > 0 && !answer.elsewhere?.length}
           <!-- An answer kept on this browser from before each good said
                where the rest of it can be had. -->

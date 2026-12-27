@@ -7,7 +7,14 @@
 // 2. nobody flies for a few tonnes, where that can be helped;
 // 3. a station is one commander's, and at most one is both's;
 // 4. there, a good is one commander's too, where that comes out.
-import type { HaulStop } from '$lib/api/client';
+import type {
+  HaulCommander,
+  HaulCommanderHold,
+  HaulStop,
+  MyRoute,
+} from '$lib/api/client';
+import { isBringTo } from '$lib/features/route/my-route.svelte';
+import { isHauler } from './haul';
 
 /** A commander whose hold is known. */
 export interface Flyer {
@@ -198,4 +205,67 @@ export function shareOut(
     };
   };
   return [share(one, part(true)), share(other, part(false))];
+}
+
+/** The two who can share it: those with a hold that is known, by the names the
+ * site has them under; whoever plays now or played last first. */
+export function flyersOf(
+  commanders: readonly HaulCommander[],
+  holds: readonly HaulCommanderHold[] | null | undefined,
+): [Flyer, Flyer] | null {
+  const [one, other] = commanders.flatMap(
+    ({ journal_fid: fid, commander_name: name }): Flyer[] => {
+      const own = holds?.find((each) => each.commander_name === name);
+      return own && isHauler(own.hold_size_t)
+        ? [{ fid, name, hold_t: own.hold_size_t }]
+        : [];
+    },
+  );
+  return one && other ? [one, other] : null;
+}
+
+/** How these stops were shared out when they were sent, by what each has in
+ * EDMC: together they buy all of it, and nothing twice. That stays as it was
+ * though a hold is another since. Null where they were not. */
+export function sharesSent(
+  stops: readonly HaulStop[],
+  lists: readonly MyRoute[],
+  flyers: readonly [Flyer, Flyer],
+): [Share, Share] | null {
+  const key = (market: number | null | undefined, symbol: string) =>
+    `${market} ${symbol}`;
+  const open = new Map(
+    stops.flatMap(({ station, goods }) =>
+      goods.map((good) => [key(station.market_id, good.symbol), good.tonnes]),
+    ),
+  );
+  const shares = flyers.map((who): Share | null => {
+    const list = lists.find(
+      (one) =>
+        one.commander === who.fid &&
+        one.kind === 'buying' &&
+        one.done < one.stops.length,
+    );
+    const shops = list?.stops.filter((stop) => !isBringTo(stop)) ?? [];
+    const own: HaulStop[] = [];
+    for (const { market_id, goods } of shops) {
+      const stop = stops.find((one) => one.station.market_id === market_id);
+      if (!stop) return null;
+      const bought = (goods ?? []).flatMap(({ symbol, tonnes }) => {
+        const at = key(market_id, symbol);
+        open.set(at, (open.get(at) ?? 0) - tonnes);
+        const good = stop.goods.find((one) => one.symbol === symbol);
+        return good ? [{ ...good, tonnes }] : [];
+      });
+      own.push({ ...stop, goods: bought, tonnes: sum(bought) });
+    }
+    const tonnes = sum(own);
+    return own.length
+      ? { who, stops: own, tonnes, trips: Math.ceil(tonnes / who.hold_t) }
+      : null;
+  });
+  const [one, other] = shares;
+  return one && other && [...open.values()].every((left) => left === 0)
+    ? [one, other]
+    : null;
 }
