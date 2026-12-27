@@ -1198,6 +1198,81 @@ describe('the front page of a member', () => {
       ).toBeVisible();
     });
 
+    it('is about the next stop of a trip, wherever that stands among the targets', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      buildOf(second.journal_fid!, 48);
+      theyAre(seen(first, 1, true));
+      // As "Fly these tonight" sends it: the best of the list comes last.
+      const [best, , next] = TARGETS.stops;
+      theRoutes.has({
+        kind: 'trip',
+        stops: [next, best].map(({ system }) => ({
+          system_id64: system.id64,
+          system: system.name,
+          words: 'Stratum Tectonicas, in the words of the trip',
+        })),
+        commander: first.journal_fid,
+      });
+      render(HomeNow);
+      const card = await screen.findByTestId('now-flight');
+      await waitFor(() =>
+        expect(
+          within(card).getByRole('heading', { level: 2 }),
+        ).toHaveTextContent(next.system.name),
+      );
+      expect(
+        within(screen.getByTestId('now-planets')).getAllByRole('listitem'),
+      ).toHaveLength(Math.min(3, next.targets.length));
+      expect(card).toHaveTextContent(/Next target: \d jumps?, [\d.]+ ly/u);
+      // EDMC has it, though the words there are others than here.
+      expect(card).toHaveTextContent('Next in EDMC');
+      expect(
+        within(card).queryByRole('button', {
+          name: new RegExp(`^Next stop in EDMC.*: ${next.system.name}$`, 'u'),
+        }),
+      ).toBeNull();
+      cleanup();
+
+      // They have arrived.
+      theyAre(seen(first, 2, true));
+      render(HomeNow);
+      await waitFor(() =>
+        expect(screen.getByTestId('now-flight')).toHaveTextContent(
+          `Next target: here Where ${first.commander} is now`,
+        ),
+      );
+      cleanup();
+
+      // Nothing is left there: it is about the stop after it, and once nothing is
+      // left of the trip no other system is called the next one.
+      const doneIn = (
+        ...stops: readonly ExobiologyTargets['stops'][number][]
+      ) =>
+        Object.fromEntries(
+          stops.flatMap(({ targets: planets }) =>
+            planets.map(({ body_id }) => [body_id, 'done'] as const),
+          ),
+        );
+      theAccount.has.one = { planet: doneIn(next) };
+      render(HomeNow);
+      await waitFor(() =>
+        expect(
+          within(screen.getByTestId('now-flight')).getByRole('heading', {
+            level: 2,
+          }),
+        ).toHaveTextContent(best.system.name),
+      );
+      cleanup();
+      theAccount.has.one = { planet: doneIn(next, best) };
+      render(HomeNow);
+      await screen.findByTestId('now-next-stop');
+      await waitFor(() =>
+        expect(screen.getByTestId('now-flight')).not.toHaveTextContent(
+          'Next target',
+        ),
+      );
+    });
+
     it('says what they sold and flew on the day, and with nobody in the game that it was the last flight', async () => {
       keepNextTargets(TARGETS, NOW, first.journal_fid!);
       buildOf(second.journal_fid!, 48);

@@ -375,7 +375,12 @@ export interface KeptRoute {
   route_id: string;
   commander: string | null;
   done: number;
-  stops: { goods?: { tonnes: number }[] }[];
+  stops: {
+    system_id64: string;
+    system: string;
+    words?: string;
+    goods?: { tonnes: number }[];
+  }[];
 }
 
 /** The stops a member has sent to EDMC, kept for as long as the journey runs, as

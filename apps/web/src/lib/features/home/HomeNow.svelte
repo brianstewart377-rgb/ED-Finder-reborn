@@ -26,7 +26,12 @@
   import { clocksOf } from '$lib/features/build/first-port';
   import { createNextColony } from '$lib/features/claims/next-colony.svelte';
   import { ABOARD } from '$lib/features/exobiology/aboard';
-  import { nextTargets } from '$lib/features/exobiology/next-targets';
+  import { overIn } from '$lib/features/exobiology/along-the-trip';
+  import {
+    isOver,
+    nextTarget,
+    nextTargets,
+  } from '$lib/features/exobiology/next-targets';
   import {
     planetMarks,
     markedPlanets,
@@ -248,20 +253,30 @@
   const toBring = $derived(
     ((bringing === 'card' ? onCard : unsold) || unsold || onCard)?.asOf,
   );
-  /** The trip of the one who plays: what comes next on it stands above. */
-  const nextOnTrip = $derived.by(() => {
-    const trip = flying && route.before(route.theirs(flying.fid));
-    return (trip?.kind === 'trip' && trip.stops[trip.done]) || null;
+  /** The trip of the one who plays, and how many of its next stops have nothing left
+   * to do: EDMC goes past them only as they jump. */
+  const trip = $derived.by(() => {
+    const list = flying && route.before(route.theirs(flying.fid));
+    return list?.kind === 'trip' && list.done < list.stops.length ? list : null;
   });
+  const over = $derived(
+    trip
+      ? overIn(trip, (stop) => isOver(kept, $markedPlanets, stop.system_id64))
+      : 0,
+  );
+  const nextOnTrip = $derived(trip?.stops[trip.done + over] ?? null);
   const isTheirs = $derived(
     flying !== null &&
       (!kept?.whose || !flying.fid || kept.whose === flying.fid),
   );
-  const onCardTarget = $derived(
-    isTheirs && (!nextOnTrip || nextOnTrip.system_id64 === target?.id64)
-      ? target
-      : null,
-  );
+  /** On a trip it is what the next stop of that has, wherever that stands among the
+   * targets. */
+  const onCardTarget = $derived.by(() => {
+    if (!isTheirs) return null;
+    return nextOnTrip
+      ? nextTarget(kept, $markedPlanets, now, nextOnTrip.system_id64)
+      : target;
+  });
 
   const waiting = $derived(
     builds.isPending || carriers.isPending || journals.isPending,
@@ -350,7 +365,8 @@
         who={flying}
         target={onCardTarget}
         {kept}
-        onTrip={nextOnTrip !== null}
+        onTrip={nextOnTrip}
+        {over}
         {route}
         day={flown.day}
         onBoard={onCard ? onBoard : undefined}

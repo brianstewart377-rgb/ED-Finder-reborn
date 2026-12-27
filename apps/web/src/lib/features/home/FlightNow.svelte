@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import { Search } from '@lucide/svelte';
   import { resolve } from '$app/paths';
-  import type { JournalFlightDay } from '$lib/api/client';
+  import type { JournalFlightDay, RouteStop } from '$lib/api/client';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -34,6 +34,7 @@
     target,
     kept,
     onTrip,
+    over = 0,
     route,
     day,
     onBoard,
@@ -43,8 +44,10 @@
     target: NextTargetStop | null;
     /** The search it is from. */
     kept: NextTargets | null;
-    /** They fly a trip, and its next stop stands above. */
-    onTrip: boolean;
+    /** The next stop of the trip they fly, which stands above. */
+    onTrip: RouteStop | null;
+    /** How many before that one are done with, and still next in EDMC. */
+    over?: number;
     route: MyRouteState;
     /** The day they flew last. */
     day: JournalFlightDay | null;
@@ -81,6 +84,8 @@
       ? leg(who.place, target.place, kept.range_ly)
       : null,
   );
+  /** They have arrived. */
+  const isHere = $derived(target?.id64 === who.system.id64);
   const found = $derived(
     kept && now.valueOf() - Date.parse(kept.found_at) > HOUR
       ? ` Found ${ago(kept.found_at, now.valueOf())}.`
@@ -117,17 +122,21 @@
         : []),
     ].join(', '),
   );
+  /** As it is in the trip already; else to go into EDMC with these words. */
   const stop = $derived(
-    target && {
-      system_id64: target.id64,
-      system: target.name,
-      words: wordsForAStop(
-        `Planet ${listed(
-          planets.map((one) => one.name),
-          'and',
-        )}: ${millions(worth, 0)} ${paid}`,
-      ),
-    },
+    target &&
+      (onTrip?.system_id64 === target.id64
+        ? onTrip
+        : {
+            system_id64: target.id64,
+            system: target.name,
+            words: wordsForAStop(
+              `Planet ${listed(
+                planets.map((one) => one.name),
+                'and',
+              )}: ${millions(worth, 0)} ${paid}`,
+            ),
+          }),
   );
 </script>
 
@@ -165,7 +174,7 @@
   {eyebrow}
   name={target?.name ?? who.system.name}
   system
-  read={target
+  read={target && !isHere
     ? `From ${who.system.name}, ${where}.${found}`
     : where.charAt(0).toUpperCase() + where.slice(1)}
   list={target
@@ -187,13 +196,13 @@
 >
   {#snippet under()}
     {#if target}<p class="way" data-testid="now-target-way">
-        Next target: {jumpsText((way ?? target).jumps)}, {lightYears(
-          way?.ly ?? target.distance_ly,
-        )}
+        Next target: {isHere
+          ? 'here'
+          : `${jumpsText((way ?? target).jumps)}, ${lightYears(way?.ly ?? target.distance_ly)}`}
       </p>{/if}
   {/snippet}
   {#snippet acts()}
-    {#if stop}<NextInEdmc {route} {stop} commander={who.fid} main />{/if}
+    {#if stop}<NextInEdmc {route} {stop} commander={who.fid} {over} main />{/if}
     {#if target || onTrip}
       <Key href={resolve('/exobiology')}>All targets</Key>
     {:else}

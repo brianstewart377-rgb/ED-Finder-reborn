@@ -73,16 +73,29 @@ export function keepNextTargets(
   });
 }
 
+/** Whether nothing is left in a system of the list. */
+export const isOver = (
+  kept: NextTargets | null,
+  marks: Marks,
+  system: string,
+): boolean =>
+  kept?.stops
+    .find(({ id64 }) => id64 === system)
+    ?.planets.every(({ id }) => marks[id] !== undefined) ?? false;
+
 /** The next stop with a planet that is not marked, holding only those; null
- * when none is left or the search is an old one. */
+ * when none is left or the search is an old one. `system`: that one, wherever it
+ * stands in the list. */
 export function nextTarget(
   kept: NextTargets | null,
   marks: Marks,
   now: Date,
+  system: string | null = null,
 ): NextTargetStop | null {
   if (!kept || now.valueOf() - Date.parse(kept.found_at) > OLD_AFTER_MS)
     return null;
   for (const stop of kept.stops) {
+    if (system && stop.id64 !== system) continue;
     const planets = stop.planets.filter(({ id }) => marks[id] === undefined);
     if (planets.length > 0) return { ...stop, planets };
   }
