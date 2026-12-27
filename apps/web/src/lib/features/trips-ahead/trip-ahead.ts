@@ -138,6 +138,21 @@ export function orderInWords(order: Order, rangeLy: number | null): string {
     : `${wayInWords(now, rangeLy)} instead of ${figure(was.jumps)}.`;
 }
 
+/** The trip ending where something is sold. Where that was a stop of it already,
+ *  what else there is to do there stays with it. */
+export function endingAt(
+  stops: readonly TripAheadStop[],
+  { system_id64, system, words }: RouteStop,
+): TripAheadStop[] {
+  const was = stops.find((one) => one.system_id64 === system_id64)?.words ?? '';
+  const else_ = was.split(' · ').filter((part) => !part.startsWith('Sell '));
+  const line = wordsForAStop([...else_, words].filter(Boolean).join('\n'));
+  return [
+    ...stops.filter((one) => one.system_id64 !== system_id64),
+    { system_id64, system, ...(line ? { words: line } : {}) },
+  ];
+}
+
 /** One stop in another place; the others close up. */
 export function movedTo<T>(list: readonly T[], from: number, to: number): T[] {
   const rest = list.filter((_, at) => at !== from);

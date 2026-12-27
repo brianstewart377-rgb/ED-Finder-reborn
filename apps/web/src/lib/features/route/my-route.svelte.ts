@@ -147,13 +147,14 @@ export function createMyRoute() {
   const canWait = (route: MyRoute | null): boolean =>
     route !== null && !!there?.canWait?.includes(route.route_id);
 
-  /** One thing at a time, and what is there after it. */
+  /** One thing at a time, and what is there after it; null where that is not
+   *  known. */
   async function change(
     work: (account: string) => Promise<MyRoutes>,
     /** The list that may end by it. */
     of?: MyRoute,
-  ): Promise<void> {
-    if (busy || accountId === null) return;
+  ): Promise<MyRoutes | null> {
+    if (busy || accountId === null) return null;
     const account = accountId;
     const queryKey = queryKeys.myRoute(account);
     const waited = of ? waitingFor(there?.waiting, of.commander) : null;
@@ -167,11 +168,13 @@ export function createMyRoute() {
       // An answer already on its way was asked for before this change.
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, { there: now });
+      return now;
     } catch (cause) {
       problem =
         cause instanceof ApiError && cause.status === 401
           ? 'You are no longer signed in.'
           : 'The site did not answer. Try again.';
+      return null;
     } finally {
       busy = false;
     }

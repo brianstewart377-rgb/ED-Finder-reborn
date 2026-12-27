@@ -25,6 +25,7 @@
   // its system to copy and when it was last seen, is one press away, in a box
   // over the page that Escape, a press elsewhere or a second press shuts.
   import CopyText from '$lib/components/CopyText.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
   import { floatBy } from '$lib/features/explore/term-place';
   import { sellerWords, type ClaimLine } from './can-claim';
   import ClaimPlaces from './ClaimPlaces.svelte';
@@ -140,6 +141,11 @@
               {/if}
               <ClaimPlaces system={line.inReach} {seller} {now} />
             {/if}
+          {/if}
+          {#if line.inARow}
+            <span class="sentence"
+              >It takes <Term of="claims-in-a-row" label={line.inARow} />.</span
+            >
           {/if}
           {#each line.behind as sentence (sentence)}
             <span class="sentence">{sentence}</span>

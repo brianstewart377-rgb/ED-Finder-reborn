@@ -10,6 +10,7 @@ import {
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import {
   doneOf,
+  endingAt,
   inGoodOrder,
   movedTo,
   orderInWords,
@@ -197,6 +198,26 @@ it('moves a stop to another place, and the others close up', () => {
   expect(movedTo(stops, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
   expect(movedTo(stops, 1, 3)).toEqual(['a', 'c', 'd', 'b']);
   expect(movedTo(stops, 2, 2)).toEqual(stops);
+});
+
+it('ends where something is sold, once, with what else there is to do there', () => {
+  const [first, second, third] = stops;
+  const sell = (port: string) => ({
+    ...second,
+    words: `Sell samples at ${port}`,
+  });
+  const trip = [first, { ...second, words: 'Stratum on B 4' }, third];
+  const ends = endingAt(trip, sell('Port One'));
+  expect(ends).toEqual([
+    first,
+    third,
+    { ...second, words: 'Stratum on B 4 · Sell samples at Port One' },
+  ]);
+  // Pressed again, or for the other port of that system.
+  expect(endingAt(ends, sell('Port One'))).toEqual(ends);
+  expect(endingAt(ends, sell('Port Two')).at(-1)!.words).toBe(
+    'Stratum on B 4 · Sell samples at Port Two',
+  );
 });
 
 it('knows how many of a trip are behind them, from its first stop on', () => {

@@ -77,6 +77,26 @@ export const theRoutes = {
   },
 };
 
+/** What the site lets wait while this takes its place (trip_aside.py): a trip
+ *  behind shopping, and shopping behind what was put in from another page. */
+function letWait(route: RouteToSend, commander: string | null): void {
+  const now = theRoutes.routes.find((one) => one.commander === commander);
+  const errand =
+    route.kind === 'trip' && route.stops.every((one) => one.put_in);
+  if (route.kind === 'trip' && !errand)
+    theRoutes.waiting = theRoutes.waiting.filter(
+      (one) => one.commander !== commander,
+    );
+  if (!now || now.done >= now.stops.length) return;
+  if (now.kind !== (errand ? 'buying' : 'trip')) return;
+  const others = theRoutes.waiting.filter((one) => one.commander !== commander);
+  if (errand && others.length < theRoutes.waiting.length) return;
+  theRoutes.waiting = [
+    ...others,
+    { commander, kind: now.kind, done: now.done, stops: now.stops.length },
+  ];
+}
+
 /** For the stand-in of '$lib/api/client'. */
 export const routesApi = {
   getMyRoute: async (): Promise<MyRoutes | undefined> =>
@@ -89,6 +109,7 @@ export const routesApi = {
     const commander =
       route.commander ??
       (commanders.length === 1 ? commanders[0].journal_fid : null);
+    letWait(route, commander);
     theRoutes.has({ ...route, commander });
     if (starts) theRoutes.started.push({ ...starts, commander });
     return theRoutes.now();

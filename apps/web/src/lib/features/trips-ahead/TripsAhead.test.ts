@@ -731,6 +731,39 @@ describe('one trip', () => {
     expect(screen.queryByRole('group', { name: 'Where to end' })).toBeNull();
   });
 
+  it('can end at their own carrier, with the jump it was asked for', async () => {
+    const leaves_at = new Date(Date.now() + 30 * 60_000).toISOString();
+    vi.mocked(api.getWhereToSellFrom).mockResolvedValue({
+      ...(selling as api.ExobiologyWhereToSell),
+      samples: {
+        nearest: SELL as api.ExobiologySellingStation,
+        carrier: {
+          carrier_id: '3700000011',
+          callsign: 'ABC-011',
+          system: { id64: '1694121347427', name: 'HR 3635' },
+          distance_ly: 12.4,
+          sold_at: '2026-12-20T20:00:00Z',
+          jump: { system: { id64: '10477373803', name: 'Sol' }, leaves_at },
+        },
+      },
+    });
+    await theTrip();
+    await press('End where I can sell samples');
+    const choice = await screen.findByRole('group', { name: 'Where to end' });
+    const [mine, nearest] = [...choice.querySelectorAll('p')].map((one) =>
+      one.textContent!.replace(/\s+/gu, ' ').trim(),
+    );
+    // The nearest of them first.
+    expect(mine).toMatch(
+      /^Your carrier ABC-011 HR 3635, 12\.4 ly from .+ You last sold there on 20 December 2026\. Leaves for Sol/u,
+    );
+    expect(nearest).toMatch(/^The nearest station The Pipework/u);
+    await press('End here: your carrier ABC-011');
+    await waitFor(() => expect(names()).toHaveLength(7));
+    expect(said()).toContain('It ends at your carrier ABC-011 in HR 3635');
+    expect(rows()[6]).toHaveTextContent('Sell samples at your carrier ABC-011');
+  });
+
   it('has a note at each stop, written on the page or brought from Saved systems', async () => {
     vi.mocked(api.getSystemNotes).mockResolvedValue([
       {

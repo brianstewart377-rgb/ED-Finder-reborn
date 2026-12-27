@@ -341,6 +341,20 @@ export function createTripChanges() {
       place(accountId, id, () => plan);
       void save(accountId, id);
     },
+    /** The same, and whether the site has it. */
+    async keep(id: string, plan: Partial<TripAheadPlan>): Promise<boolean> {
+      if (accountId === null) return false;
+      place(accountId, id, () => plan);
+      await save(accountId, id, () => plan);
+      return problem === null;
+    },
+    /** Where their systems are, as far as an answer of the site has said. */
+    get places(): TripsAhead['places'] {
+      return (
+        client.getQueryData<TripsAhead>(queryKeys.tripsAhead(accountId ?? ''))
+          ?.places ?? {}
+      );
+    },
     /** Try to keep it once more. */
     again(id: string): void {
       if (accountId !== null) void save(accountId, id);
@@ -402,8 +416,17 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     changes.accountId === null || signedOutSince ? undefined : answer.data,
   );
 
-  const { keeping, noted, add, change, again, remove, addSystems, takeBack } =
-    changes;
+  const {
+    keeping,
+    noted,
+    add,
+    change,
+    keep,
+    again,
+    remove,
+    addSystems,
+    takeBack,
+  } = changes;
   return {
     get state():
       'checking' | 'signed-out' | 'loading' | 'error' | 'not-ready' | 'ready' {
@@ -440,6 +463,7 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     noted,
     add,
     change,
+    keep,
     again,
     remove,
     addSystems,

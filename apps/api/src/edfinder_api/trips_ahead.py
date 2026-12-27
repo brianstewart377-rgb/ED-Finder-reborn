@@ -148,7 +148,8 @@ def with_flown(trips: Iterable[TripAhead], ended: Mapping[uuid.UUID, Optional[da
     """Which of them have been flown. ``ended``: those in the flight log, with the last day of the
     last time, or None for one that is still going (journal/trips.plans_flown). ``in_edmc``: those with
     every stop behind them in EDMC's list, which counts where the flight log has none of it. One
-    that was changed after its last day is being planned again."""
+    that was changed after its last day is being planned again; on that day itself it stays flown,
+    as the flight log keeps days and not hours."""
     def flown(trip: TripAhead) -> bool:
         if not trip.stops:
             return False
