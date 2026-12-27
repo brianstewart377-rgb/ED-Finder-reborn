@@ -218,7 +218,7 @@ describe('SystemOverlay', () => {
       },
     };
     render(SystemOverlayTestHost, { props: { id64: '42' as Id64 } });
-    const link = screen.getByRole('link', { name: 'Open System' });
+    const link = screen.getByRole('link', { name: 'System page' });
     const destination = new URL(link.getAttribute('href')!, mockedPage.url);
     expect(destination.pathname).toBe('/system');
     expect(destination.searchParams.get('system')).toBe('42');

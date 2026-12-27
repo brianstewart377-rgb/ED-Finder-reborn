@@ -914,7 +914,7 @@
                       {/if}
                       {#if selectedBody.distanceFromArrivalLs != null}
                         <div>
-                          <dt>Arrival distance</dt>
+                          <dt>From the star</dt>
                           <dd>
                             {integer(selectedBody.distanceFromArrivalLs)} ls
                           </dd>

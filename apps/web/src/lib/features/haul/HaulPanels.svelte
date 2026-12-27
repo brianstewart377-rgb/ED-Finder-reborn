@@ -94,7 +94,7 @@
           ? buildTitle(chosenBuild)
           : allPlanned.length > 0
             ? `Planned in ${active?.name}`
-            : 'Builds you are counting',
+            : 'Ticked builds',
   );
   // The search kept for what is being looked at. A planned build has no
   // market number, so its step's id names it.
@@ -257,8 +257,8 @@
     id="haul-fit-panel"
     heading="Fill a carrier"
     subtitle={fitGroup
-      ? `${fitGroup.name}: the builds you are counting`
-      : 'The builds you are counting'}
+      ? `${fitGroup.name}: the ticked builds`
+      : 'The ticked builds'}
     width="wide"
     open={panel === 'fit'}
     onclose={() => shut('fit')}

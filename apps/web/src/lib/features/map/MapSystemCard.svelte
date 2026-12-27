@@ -42,7 +42,7 @@
     facts: readonly string[];
     /** Haul's stops there, each with what to buy at it. */
     stops?: readonly StationToBuyAt[];
-    /** Find's last search, for "Find near here"; null for none. */
+    /** Find's last search, for "Search near here"; null for none. */
     search: string | null;
     /** Whether Haul has builds of the member's there. */
     haul?: boolean;
@@ -156,7 +156,7 @@
     {/if}
     <!-- eslint-disable svelte/no-navigation-without-resolve -- findNearHref resolves Find's address -->
     <a class="secondary-button" href={nearHref} onclick={findNear}
-      >Find near here</a
+      >Search near here</a
     >
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {#if onaround}

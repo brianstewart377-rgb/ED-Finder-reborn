@@ -127,7 +127,7 @@ export function nextText(next: PlannedBuild, counting: HaulTable): string {
   // Next to nothing of it is aboard.
   if (buy === left) return `${start}.`;
   const twice = aboardCountsTwice([{ needs: counting }, next])
-    ? ' The builds you are counting need some of what is aboard too.'
+    ? ' The ticked builds need some of what is aboard too.'
     : '';
   return allAboard(next)
     ? `${start}. Everything for it is aboard.${twice}`

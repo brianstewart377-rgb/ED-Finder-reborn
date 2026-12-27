@@ -63,10 +63,10 @@ export function orbitsInWords(tree: MapTree, node: MapNode): string | null {
 export function placedInWords(node: MapNode): string | null {
   if (node.guessedParent === 'name') return 'placed by its name';
   if (node.guessedParent === 'distance')
-    return 'placed by its distance from the arrival point';
+    return 'placed by how far it is from the star';
   if (node.placedBy === 'name') return 'in a pair placed by its names';
   if (node.placedBy === 'distance')
-    return 'in a pair placed by its distance from the arrival point';
+    return 'in a pair placed by how far it is from the star';
   return null;
 }
 

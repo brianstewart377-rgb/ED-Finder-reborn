@@ -91,7 +91,7 @@
             .map(({ system, note }): Pick => ({ ...system, note }))
             .filter((pick) => pick.id64 !== asked),
         })),
-      { key: 'saved', title: 'Saved systems', picks: saved },
+      { key: 'saved', title: 'Bookmarks and notes', picks: saved },
       { key: 'recent', title: 'Looked at recently', picks: recent },
     ].filter((list) => list.picks.length > 0),
   );

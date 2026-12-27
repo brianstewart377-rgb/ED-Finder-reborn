@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What Find's "Saved systems" panel holds: the bookmarks and notes on the
+  // What Find's "Bookmarks and notes" panel holds: the bookmarks and notes on the
   // member's account, each with whether it can be claimed now. Pins, which one
   // browser kept for itself, are only read here, to be offered to the account.
   import { resolve } from '$app/paths';
@@ -38,10 +38,10 @@
 {:else if notes.state === 'not-ready'}
   <p>Bookmarks and notes on your account are not ready on this site yet.</p>
 {:else if $auth.loading}
-  <p role="status">Reading your saved systems…</p>
+  <p role="status">Reading your bookmarks…</p>
 {:else if $auth.error}
   <p role="alert">
-    Your sign-in could not be read just now, and your saved systems with it.
+    Your sign-in could not be read just now, and your bookmarks with it.
   </p>
 {:else}
   <p>

@@ -125,7 +125,7 @@
           ? buildTitle(about)
           : allPlanned.length > 0
             ? `Planned in ${active?.name}`
-            : 'Builds you are counting'}{#if about?.system_name}<CopyText
+            : 'Ticked builds'}{#if about?.system_name}<CopyText
             text={about.system_name}
           />{/if}
       </h2>
@@ -144,7 +144,7 @@
           />
         {:else}
           <Term
-            label="The ones you ticked, added up"
+            label="Added up"
             help="What is on your carrier is counted once."
           />
           {#if estimated.length > 0}{estimated.length === 1

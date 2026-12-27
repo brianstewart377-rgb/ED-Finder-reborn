@@ -139,7 +139,7 @@
   const effectiveRadius = $derived(economySearchRadius(viewState.radius));
   // The system-name box, which lives in a file of its own.
   let searchBox = $state<ReturnType<typeof SystemSearchBox>>();
-  // Saved systems opens in the side panel, over the end of the results'
+  // The bookmarks open in the side panel, over the end of the results'
   // lines. Compare sets up to six systems side by side, which needs more
   // width than the panel has, so it is a pop-out.
   // `?open=saved` opens it at once.
@@ -448,7 +448,7 @@
       state: { anchor: null, finderRequested: false },
     });
     viewState.rankingNotice = viewState.hasResultsIntent
-      ? 'Showing the best systems anywhere in reach.'
+      ? 'No system is chosen to search from: these are the best anywhere.'
       : '';
     searchBox?.focus();
   }
@@ -833,10 +833,7 @@
         onclick={(event) => {
           savedTrigger = pressed(event);
           savedOpen = !savedOpen;
-        }}
-        >Saved systems{myNotes.onAccount
-          ? ` (${myNotes.notes.length})`
-          : ''}</Key
+        }}>Bookmarks{myNotes.onAccount ? ` (${myNotes.notes.length})` : ''}</Key
       >
       <Key
         data-inspect-popout-trigger
@@ -900,7 +897,7 @@
             <div class="distance">
               <Term
                 label="Within"
-                help={`How far to look from the system you chose: up to ${ECONOMY_SEARCH_RADIUS_CAP_LY} ly. With none chosen, Find looks everywhere in reach.`}
+                help={`How far to look from the system you chose: up to ${ECONOMY_SEARCH_RADIUS_CAP_LY} ly. With none chosen, Find looks everywhere.`}
               />
               <select
                 id="search-radius"
@@ -1213,7 +1210,7 @@
   </InspectPopout>
   <SidePanel
     id="explore-saved-systems"
-    heading="Saved systems"
+    heading="Bookmarks and notes"
     width="wide"
     open={savedOpen}
     trigger={savedTrigger}

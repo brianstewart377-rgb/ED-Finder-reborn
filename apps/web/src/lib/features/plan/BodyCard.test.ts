@@ -173,7 +173,7 @@ describe('what the body is', () => {
     show(place('7'));
     expect(facts()).toEqual({
       Type: 'Water world (planet)',
-      'Distance from arrival': '111 ls',
+      'From the star': '111 ls',
       Gravity: '1.15 g',
       'Surface temperature': '275 K',
       Radius: '9,886 km',
@@ -201,7 +201,7 @@ describe('what the body is', () => {
     });
     expect(facts()).toMatchObject({
       Type: 'Icy body (planet)',
-      'Distance from arrival': '822 ls',
+      'From the star': '822 ls',
       Gravity: '0.06 g',
       Landable: 'Yes',
       Atmosphere: 'None',
@@ -241,7 +241,7 @@ describe('what the body is', () => {
     ).toBeVisible();
     expect(facts()).toEqual({
       Type: 'Star',
-      'Distance from arrival': '0 ls',
+      'From the star': '0 ls',
       'Surface temperature': '3,150 K',
       Radius: '340,759 km',
       'System reserves': 'Pristine',

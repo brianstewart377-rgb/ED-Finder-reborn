@@ -263,7 +263,7 @@ describe('the Haul page', () => {
     await screen.findByTestId('haul-table');
     const key = screen.getByTestId('haul-list-open');
     const open = () => key.getAttribute('aria-expanded') === 'true';
-    expect(key.parentElement).toHaveTextContent('2 of 2 builds counted');
+    expect(key.parentElement).toHaveTextContent('2 of 2 builds ticked');
     expect(open()).toBe(false);
     await fireEvent.click(key);
     expect(open()).toBe(true);
@@ -431,7 +431,7 @@ describe('the Haul page', () => {
     render(HaulBoard, { buy: 'together' });
     await waitFor(() =>
       expect(screen.getByTestId('haul-where-panel')).toHaveAccessibleName(
-        'Where to buy for Builds you are counting',
+        'Where to buy for Ticked builds',
       ),
     );
     expect(screen.getByTestId('haul-where-panel')).toBeVisible();
@@ -461,9 +461,7 @@ describe('the Haul page', () => {
     );
     expect(button.querySelector('svg')).not.toBeNull();
     expect(button).toHaveTextContent('Where to buy');
-    expect(button).toHaveAccessibleName(
-      'Where to buy for the builds you are counting',
-    );
+    expect(button).toHaveAccessibleName('Where to buy for the ticked builds');
     expect(button).toBeEnabled();
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
@@ -472,9 +470,7 @@ describe('the Haul page', () => {
     await fireEvent.click(button);
     const panel = await screen.findByTestId('haul-where-panel');
     expect(panel).toBeVisible();
-    expect(panel).toHaveAccessibleName(
-      'Where to buy for Builds you are counting',
-    );
+    expect(panel).toHaveAccessibleName('Where to buy for Ticked builds');
     expect(button).toHaveAttribute('aria-expanded', 'true');
     // The goods of the ticked builds, added up, are what it is for.
     expect(
@@ -567,7 +563,7 @@ describe('the Haul page', () => {
     await fireEvent.click(screen.getByTestId('haul-all'));
     expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
     expect(screen.getByTestId('haul-where-open')).toHaveAccessibleName(
-      'Where to buy for the builds you are counting',
+      'Where to buy for the ticked builds',
     );
   });
 
@@ -1258,7 +1254,7 @@ describe('the Haul page', () => {
     );
   });
 
-  it('names the one build that is ticked at the top, and says "Builds you are counting" of more than one', async () => {
+  it('names the one build that is ticked at the top, and says "Ticked builds" of more than one', async () => {
     const answer = oneSystemRecentAndOld();
     answer.builds[0].site_name = 'Judson Depot';
     vi.mocked(api.getHaul).mockResolvedValue(answer);
@@ -1279,13 +1275,9 @@ describe('the Haul page', () => {
     await fireEvent.click(
       screen.getByTestId(`haul-count-${answer.builds[1].market_id}`),
     );
-    await waitFor(() =>
-      expect(heading).toHaveTextContent('Builds you are counting'),
-    );
+    await waitFor(() => expect(heading).toHaveTextContent('Ticked builds'));
     expect(within(heading).queryByTestId('copy-text')).toBeNull();
-    expect(screen.getByTestId('haul-about')).toHaveTextContent(
-      'The ones you ticked, added up',
-    );
+    expect(screen.getByTestId('haul-about')).toHaveTextContent('Added up');
   });
 
   it('says that one trip finishes the build, in place of the trips, and Where to buy is no longer the main key', async () => {
@@ -1348,7 +1340,7 @@ describe('the Haul page', () => {
       'haul-count-system-148100877195',
     )) as HTMLInputElement;
     expect(heading.closest('li')).toHaveTextContent('Col 285 Sector BW-U c3-5');
-    expect(heading.closest('li')).toHaveTextContent('1 of 2 builds counted');
+    expect(heading.closest('li')).toHaveTextContent('1 of 2 builds ticked');
     // One counted, one not: neither all nor none.
     expect(heading.checked).toBe(false);
     expect(heading.indeterminate).toBe(true);
@@ -1418,7 +1410,7 @@ describe('the Haul page', () => {
       within(select)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['System not known yet (1 counted)', 'Col 285 Sector BW-U c3-5']);
+    ).toEqual(['System not known yet (1 ticked)', 'Col 285 Sector BW-U c3-5']);
     // It opens on the system docked at most recently.
     expect(select.value).toBe(`site-${two.builds[0].market_id}`);
     expect(screen.getAllByTestId(/^haul-system-(?!select)/)).toHaveLength(1);
@@ -1547,7 +1539,7 @@ describe('the Haul page', () => {
       expect(api.getHaul).toHaveBeenCalledTimes(1);
       const elsewhere = screen.getByTestId('haul-counted-elsewhere');
       expect(elsewhere).toHaveTextContent(
-        '1 build you are counting is not in this list.',
+        '1 ticked build is not in this list.',
       );
       // Where to buy is asked for both builds, listed or not.
       await fireEvent.click(screen.getByTestId('haul-where-open'));
@@ -1594,7 +1586,7 @@ describe('the Haul page', () => {
         '1 system is only under All',
       );
       expect(screen.getByTestId('haul-counted-elsewhere')).toHaveTextContent(
-        '2 builds you are counting are not in this list.',
+        '2 ticked builds are not in this list.',
       );
     });
 
@@ -1670,7 +1662,7 @@ describe('the Haul page', () => {
     );
     expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
     expect(screen.getByTestId('haul-where-open')).toHaveAccessibleName(
-      'Where to buy for the builds you are counting',
+      'Where to buy for the ticked builds',
     );
   });
 
@@ -1687,7 +1679,7 @@ describe('the Haul page', () => {
         .getAllByRole('option')
         .map((option) => option.textContent);
     expect(names()).toEqual([
-      'System not known yet (1 counted)',
+      'System not known yet (1 ticked)',
       'Col 285 Sector BW-U c3-5',
     ]);
     // Tick the old one, in the other system: its system says so too.
@@ -1697,8 +1689,8 @@ describe('the Haul page', () => {
     );
     await waitFor(() =>
       expect(names()).toEqual([
-        'System not known yet (1 counted)',
-        'Col 285 Sector BW-U c3-5 (1 counted)',
+        'System not known yet (1 ticked)',
+        'Col 285 Sector BW-U c3-5 (1 ticked)',
       ]),
     );
     // Untick the first: its system loses the note.
@@ -1709,7 +1701,7 @@ describe('the Haul page', () => {
     await waitFor(() =>
       expect(names()).toEqual([
         'System not known yet',
-        'Col 285 Sector BW-U c3-5 (1 counted)',
+        'Col 285 Sector BW-U c3-5 (1 ticked)',
       ]),
     );
   });
@@ -3036,7 +3028,7 @@ describe('the Haul page', () => {
         // The bar's own button goes back to what is being looked at.
         await fireEvent.click(screen.getByTestId('haul-where-open'));
         expect(screen.getByTestId('haul-where-panel')).toHaveAccessibleName(
-          'Where to buy for Builds you are counting',
+          'Where to buy for Ticked builds',
         );
         expect(screen.queryByTestId('haul-where-load-note')).toBeNull();
       });

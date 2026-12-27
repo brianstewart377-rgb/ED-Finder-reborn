@@ -482,7 +482,7 @@ describe('What a visitor does', () => {
       .should('have.attr', 'href')
       .and('match', /^\/find\?/u)
       .and('contain', `near=${SOL}`);
-    cy.contains('a', 'Search near this system')
+    cy.contains('a', 'Search near here')
       .should('have.attr', 'href')
       .and('contain', `near=${LP_634_1}`)
       .and('contain', `selected=${LP_634_1}`);
@@ -742,7 +742,7 @@ describe('What a visitor does', () => {
             .should('have.attr', 'href')
             .and('contain', id64);
           cy.contains('a', 'Plan here');
-          cy.contains('a', 'Find near here');
+          cy.contains('a', 'Search near here');
         });
         cy.get('[data-map-layer=results]')
           .should('contain.text', '10 systems')

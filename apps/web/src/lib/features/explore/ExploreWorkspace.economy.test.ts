@@ -826,7 +826,7 @@ describe('Find by economy on the Explore page', () => {
       within(panel).queryByRole('button', { name: /^(Pin|Watch|Bookmark)/u }),
     ).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Saved systems' }),
+      screen.getByRole('button', { name: 'Bookmarks' }),
     ).toBeInTheDocument();
   });
 
@@ -844,11 +844,9 @@ describe('Find by economy on the Explore page', () => {
     await fireEvent.keyDown(close, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(second.querySelector('.result-select')).toHaveFocus();
-    // Saved systems takes its place: one panel at a time.
+    // The bookmarks take its place: one panel at a time.
     await openPanel(first);
-    await fireEvent.click(
-      screen.getByRole('button', { name: /^Saved systems/u }),
-    );
+    await fireEvent.click(screen.getByRole('button', { name: /^Bookmarks/u }));
     expect(
       screen.getAllByRole('dialog').map((each) => each.getAttribute('id')),
     ).toEqual(['explore-saved-systems']);
@@ -1205,7 +1203,9 @@ describe('Find by economy on the Explore page', () => {
       ]),
     );
     expect(
-      await screen.findByText('Showing the best systems anywhere in reach.'),
+      await screen.findByText(
+        'No system is chosen to search from: these are the best anywhere.',
+      ),
     ).toBeInTheDocument();
   });
 

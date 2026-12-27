@@ -239,7 +239,7 @@ describe('Inspect with no system chosen', () => {
       expect(listed('Looked at recently')).toEqual([link(HD), link(SOL)]),
     );
     expect(listed('Your colonies and plans')).toEqual([link(LP)]);
-    expect(screen.queryByText('Saved systems')).toBeNull();
+    expect(screen.queryByText('Bookmarks and notes')).toBeNull();
     await noViolations(container);
   }, 20_000);
 
@@ -269,7 +269,7 @@ describe('Inspect with no system chosen', () => {
     });
     open();
     await waitFor(() =>
-      expect(listed('Saved systems')).toEqual([link(SOL), link(HD)]),
+      expect(listed('Bookmarks and notes')).toEqual([link(SOL), link(HD)]),
     );
     session.set({
       loading: false,
@@ -278,7 +278,9 @@ describe('Inspect with no system chosen', () => {
       ownerClaimAvailable: false,
       error: null,
     });
-    await waitFor(() => expect(screen.queryByText('Saved systems')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText('Bookmarks and notes')).toBeNull(),
+    );
   });
 
   it('opens on where they are, then their carriers and colonies, each one press away', async () => {
