@@ -204,6 +204,14 @@ describe('what the member has in a system, in words', () => {
     // Its own line says what is being built.
     [{ building: 2, complete: 0 }, true, [], ''],
     [{ building: 0, complete: 0 }, true, [], 'Nothing built yet.'],
+    // Nor is it so where some may be finished by now.
+    [{ building: 0, complete: 0, may_be_finished: 3 }, true, [], ''],
+    [
+      { building: 1, complete: 0, may_be_finished: 3 },
+      false,
+      [],
+      'Building sites you docked at: 1 being built, 3 may be finished.',
+    ],
     [
       { building: 1, complete: 0 },
       false,
@@ -231,6 +239,15 @@ describe('what the member has in a system, in words', () => {
     );
     expect(buildWords(sites, 18_318)).toBe(
       'Judson Depot 62% and 2 more. 18,318 t still to deliver.',
+    );
+    expect(buildWords(sites, 18_318, { may_be_finished: 12 })).toBe(
+      'Judson Depot 62% and 2 more. 18,318 t still to deliver. 12 more may be finished.',
+    );
+    expect(
+      buildWords(sites, 18_318, { may_be_finished: 1, unticked: 2 }),
+    ).toMatch(/deliver\. 1 more may be finished and 2 are unticked\.$/u);
+    expect(buildWords(sites, 18_318, { unticked: 1 })).toMatch(
+      /deliver\. 1 more is unticked\.$/u,
     );
     // The sites are not here yet, or could not be read.
     expect(buildWords([], 40)).toBe('40 t still to deliver.');

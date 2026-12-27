@@ -37,10 +37,14 @@ export type Colony = Readonly<{
   /** Null when our galaxy data does not have the system. */
   place: MapSystem | null;
   claimedAt: string | null;
+  /** Being built, of the builds that count in Haul. */
   building: number;
   finished: number;
-  /** Tonnes still to deliver to the builds under way. */
+  /** Tonnes still to deliver to those being built. */
   left: number;
+  /** Builds that do not count in Haul: not read for two weeks, or unticked. */
+  mayBeFinished?: number;
+  unticked?: number;
   /** Which of the member's commanders', when they have more than one. */
   whose?: string | null;
 }>;
@@ -147,7 +151,7 @@ const NOT_IN_JOURNALS_COLOUR: Rgb = [233, 196, 106];
 
 /** What the colonies' figures cannot say, for the page to say. */
 export const COLONIES_LIMITS =
-  'A claim you gave up stays in the list. A build counts as finished once you have docked there afterwards.';
+  'A build is counted here as it is in Haul. One you have not docked at for two weeks may be finished: tick it in Haul if it is not.';
 
 const several = (value: number, one: string, more: string) =>
   `${figure(value)} ${value === 1 ? one : more}`;
@@ -189,13 +193,25 @@ export function coloniesDrawing(colonies: readonly Colony[]): MapDrawing {
   };
 }
 
+const unticked = (builds = 0) =>
+  builds ? `${figure(builds)} unticked in Haul` : null;
+
+/** Whether Haul lists a build there, counted or not. */
+export const isInHaul = (colony: Colony): boolean =>
+  colony.building + (colony.mayBeFinished ?? 0) + (colony.unticked ?? 0) > 0;
+
 export function coloniesInWords(colonies: readonly Colony[]): string {
-  const sum = (key: 'building' | 'left') =>
-    colonies.reduce((total, one) => total + one[key], 0);
+  const sum = (key: 'building' | 'left' | 'mayBeFinished' | 'unticked') =>
+    colonies.reduce((total, one) => total + (one[key] ?? 0), 0);
+  const mayBe = sum('mayBeFinished');
   return inARow([
     several(colonies.length, 'system', 'systems'),
     `${figure(sum('building'))} being built`,
     `${figure(sum('left'))} t still to deliver`,
+    mayBe
+      ? `${figure(mayBe)} not counted: not read for two weeks, ${mayBe === 1 ? 'it' : 'they'} may be finished`
+      : null,
+    unticked(sum('unticked')),
   ]);
 }
 
@@ -207,7 +223,13 @@ export function colonyNote(colony: Colony): string {
     colony.building ? `${figure(colony.building)} being built` : null,
     colony.finished ? `${figure(colony.finished)} finished` : null,
     colony.building ? `${figure(colony.left)} t still to deliver` : null,
-    colony.building || colony.finished ? null : 'no builds known yet',
+    colony.mayBeFinished
+      ? `${figure(colony.mayBeFinished)} may be finished`
+      : null,
+    unticked(colony.unticked),
+    colony.building || colony.finished || isInHaul(colony)
+      ? null
+      : 'no builds known yet',
   ]);
 }
 

@@ -8,12 +8,13 @@
   import { claimMarks, claimsMarked } from '$lib/features/build/claim-marks';
   import { clockOf } from '$lib/features/build/first-port';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
+  import { buildMarks } from '$lib/features/haul/build-marks';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import { thisMinute } from '$lib/words/this-minute';
   import type { MyPlace } from './my-place.svelte';
 
   let { id64, mine }: { id64: Id64; mine: MyPlace } = $props();
-  lookWhileOpen(claimsMarked);
+  lookWhileOpen(claimsMarked, buildMarks);
   const now = $derived(thisMinute());
   const due = $derived(clockOf(mine.claim, $claimMarks.value, now));
   const haul = $derived(resolve(`/build/haul?system=${id64}`));
@@ -32,8 +33,7 @@
       ? []
       : [
           {
-            what: 'Being built',
-            words: mine.builds,
+            ...mine.builds,
             href: haul,
             icon: Package,
           },

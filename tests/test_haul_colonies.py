@@ -4,7 +4,9 @@ edfinder_api/haul/colonies.py).
 What must hold: every system the member has claimed is one colony, whether it
 has no site yet, one or several; a build under way, a finished one and the
 tonnes left are counted by the site's newest reading; another commander's
-site is left out once a claim is known, and listed with a warning before; a
+site is left out once a claim is known, and listed with a warning before; of
+those being built the ones that count in Haul are added up, and the others are
+said apart; a
 system the galaxy does not have has no place, and never Sol's; and no member
 sees another's.
 
@@ -13,17 +15,22 @@ tests/test_haul_claims.py uses. The counting is checked without a database.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 from edfinder_api.haul.builds import Site
-from edfinder_api.haul.colonies import colonies_from
+from edfinder_api.haul import tracker
+from edfinder_api.haul.colonies import colonies_from as added_up
 from tests.test_haul_claims import CLAIM, CLAIMED, claim_at, claimed, two_builds  # noqa: F401
 from tests.test_haul_page import database, left_of, send, session  # noqa: F401
-from tests.test_plugin_events import MY_FID, THEIR_FID, depot_lists, events_database, the_site  # noqa: F401
+from tests.test_plugin_events import (  # noqa: F401
+    MINE, MY_FID, THEIR_FID, THEIRS, depot_lists, events_database, the_site)
 
 COLONIES = "/api/v1/haul/colonies"
+CASES = Path(__file__).parents[1] / "apps/web/src/lib/features/haul/__fixtures__/which-builds-count.json"
 DAY = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
 
@@ -34,14 +41,47 @@ def claim(system: int, name: str = "A claimed system", at: datetime = DAY, by: s
     return {"system_id64": system, "system_name": name, "claimed_at": at, "journal_fid": by}
 
 
-def site(system: int | None, state: str, left_t: int = 0, by: str | None = None) -> Site:
-    return Site(1, DAY, system, None, None, None, 0.5, state, left_t, by)
+def site(system: int | None, state: str, left_t: int = 0, by: str | None = None, *, market: int = 1,
+         read_at: datetime = DAY, still_on: bool = False) -> Site:
+    return Site(market, read_at, system, None, None, None, 0.5, state, left_t, by, still_on=still_on)
+
+
+def colonies_from(claimed_ones, sites, ticks: dict[str, str] | None = None):
+    """With these ticks, the day after ``DAY``."""
+    return added_up(claimed_ones, sites, tracker.Ticks(ticks or {}, (), DAY + timedelta(days=1)))
 
 
 def test_several_sites_in_one_system_are_one_colony():
     (one,) = colonies_from([claim(7)], [
         site(7, "building", 300), site(7, "building", 20), site(7, "complete"), site(7, "failed", 9_000)])
     assert (one.building, one.complete, one.left_t) == (2, 1, 320)
+
+
+def test_only_the_builds_that_count_in_haul_are_added_up_and_the_others_are_said_apart():
+    old = DAY - timedelta(days=14)
+    sites = [site(7, "building", 1, market=1), site(7, "building", 20, market=2, read_at=old),
+             # A port they were hauling to when they went away, however old its list is.
+             site(7, "building", 300, market=3, read_at=old, still_on=True),
+             site(7, "building", 4_000, market=4), site(7, "complete", market=5, read_at=old)]
+    (one,) = colonies_from([claim(7)], sites)
+    assert (one.building, one.left_t, one.may_be_finished, one.unticked, one.complete) == (3, 4_301, 1, 0, 1)
+    # The member's own tick wins, both ways.
+    (one,) = colonies_from([claim(7)], sites, {"2": "on", "3": "off", "4": "off"})
+    assert (one.building, one.left_t, one.may_be_finished, one.unticked) == (2, 21, 0, 2)
+    (one,) = colonies_from([claim(7)], sites, {"2": "off"})
+    assert (one.building, one.may_be_finished, one.unticked) == (3, 1, 0)
+
+
+def test_the_same_builds_count_as_in_edmcs_window_and_on_the_page():
+    """One file of cases holds all three to one rule (tests/test_plugin_tracker.py, haul.test.ts)."""
+    cases = json.loads(CASES.read_text(encoding="utf-8"))
+    for case in cases:
+        (one,) = added_up([claim(7)], [site(7, "building", 5, read_at=DAY - timedelta(days=case["days"]),
+                                            still_on=case["still_on"])],
+                          tracker.Ticks({"1": case["tick"]} if case["tick"] else {}, (), DAY))
+        assert (one.building, one.left_t) == ((1, 5) if case["counts"] else (0, 0)), case["build"]
+        assert one.building + one.may_be_finished + one.unticked == 1
+    assert len(cases) > 5
 
 
 def test_a_claim_with_no_site_yet_is_a_colony():
@@ -92,17 +132,44 @@ def test_a_member_sees_their_own_colonies_and_nobody_elses(claimed):  # noqa: F8
         await send(client, key, [claim_at("2026-11-14T01:51:22Z"), *events])
         return (await colonies(client)).json(), (await colonies(client, "theirs")).json()
 
+    claimed.execute("DELETE FROM v3_private.member_mark")
     mine, theirs = session(claimed, scenario)
-    left = sum(left_of(depot_lists()[1]).values())
     assert mine == {"claims_known": True, "planned": [], "colonies": [{
         # The twelve systems of the test's galaxy do not hold this one.
         "system_id64": str(CLAIMED), "system_name": CLAIM["StarSystem"], "place": None,
-        "claimed_at": "2026-11-14T01:51:22Z", "building": 1, "complete": 0, "left_t": left,
-        "journal_fids": [MY_FID]}], "my_commanders": [
+        "claimed_at": "2026-11-14T01:51:22Z", "building": 0, "complete": 0, "left_t": 0,
+        # The site's list is of 20 November and its claim has run out since: it does not count in Haul.
+        "may_be_finished": 1, "unticked": 0, "journal_fids": [MY_FID]}], "my_commanders": [
             {"journal_fid": MY_FID, "commander_name": "Verified commander " + MY_FID}]}
-    assert left > 0
     assert theirs == {"claims_known": False, "planned": [], "colonies": [], "my_commanders": [
         {"journal_fid": THEIR_FID, "commander_name": "Verified commander " + THEIR_FID}]}
+
+
+def test_a_build_the_member_has_ticked_in_haul_is_added_up_however_old_its_list_is(claimed):  # noqa: F811
+    events, ship, _ = two_builds()
+    claimed.execute("DELETE FROM v3_private.member_mark")
+
+    async def scenario(client, key):
+        await send(client, key, [claim_at("2026-11-14T01:51:22Z"), *events])
+        before = (await colonies(client)).json()["colonies"][0]
+        # Another member's tick changes nothing.
+        for account in (THEIRS, MINE):
+            claimed.execute("INSERT INTO v3_private.member_mark (owner_account_id, kind, thing, mark, changed_at) "
+                            "VALUES (%s, 'build', %s, 'on', now())", (account, str(ship)))
+            after = (await colonies(client)).json()["colonies"][0]
+            if account == THEIRS:
+                assert after == before
+        haul = (await client.get("/api/v1/haul", params={"counted": str(ship)},
+                                 headers={"X-Test-Account": "mine"})).json()
+        return before, after, haul
+
+    before, after, haul = session(claimed, scenario)
+    left = sum(left_of(depot_lists()[1]).values())
+    assert (before["building"], before["left_t"], before["may_be_finished"]) == (0, 0, 1)
+    assert (after["building"], after["left_t"], after["may_be_finished"]) == (1, left, 0) and left > 0
+    # The tonnes are Haul's own for the same build.
+    assert haul["together"]["left_t"] == left
+    claimed.execute("DELETE FROM v3_private.member_mark")
 
 
 def test_with_no_claim_known_every_system_docked_in_is_listed_and_the_page_is_told(claimed):  # noqa: F811
