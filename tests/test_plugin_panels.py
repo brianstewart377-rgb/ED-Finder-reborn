@@ -118,7 +118,7 @@ def test_nothing_runs_out_of_its_panel():
     clocks = (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", -1.0))
     view = plugin.tracker.View()
     a_build(view, title=long, planned=long * 2, loads=[(long, 100000)] * 6, rows=[row(long, 123456, 1234, 25000)] * 9)
-    told = panels.Told(spot, (spot,) * 6, "12 more planets with life", long, stop, (long, "123 jumps"), True, clocks, "12345 M", None,
+    told = panels.Told(spot, (spot,) * 6, "12 more planets with life", long, stop, (long, "about 123 jumps"), True, clocks, "12345 M", None,
                        'Some may be sold: what you did on "%s" was not sent' % ("W" * 30))
     unmapped = spot._replace(kinds=())
     for panel in (panels.system_panel(told), panels.system_panel(told._replace(here=unmapped, spots=(unmapped,) * 6)), panels.build_panel(view, clocks, "312 M"), panels.note_panel(panels.Note(long, long)),
@@ -496,7 +496,7 @@ def test_unsold_is_said_from_a_hundred_million_with_what_this_game_wrote_since(f
     flying.unsold.told(MY_FID, told(99_000_000))
     flying.look()
     assert "Samples on board" not in words(flying.screen)
-    flying.say(mapped(2, "Stratum"), sampled(2, "Stratum", "Analyse"))
+    flying.say(mapped(2, "Stratum"), {**sampled(2, "Stratum", "Analyse"), "WasLogged": False})
     flying.look()
     said = words(flying.screen)
     more = plugin.PRICES["stratum_07"] * 5

@@ -289,8 +289,12 @@ class JournalFlightDay(V1Model):
     commander_id: str | None
     time_zone: str
     day: str
+    # All of them, as the game counts; and how far they flew in a ship.
     jumps: int = Field(ge=0)
     light_years: float = Field(ge=0)
+    # Of the jumps those a carrier made with them aboard, and how far that was.
+    carrier_jumps: int = Field(ge=0)
+    carried_ly: float = Field(ge=0)
     bodies_scanned: int = Field(ge=0)
     earned_cr: int = Field(ge=0)
     # In the order they were flown.

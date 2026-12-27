@@ -102,7 +102,8 @@ class FloorResult:
 class TargetResult:
     """A target's port after the plan, in Plan's own figures, strongest
     economy first. ``short_by``: each asked-for lead that is not reached, and
-    by how much. ``weak``: how much of an economy's strength there comes by
+    by how much. ``second_to``: where second place will do and is what the
+    port has here, the economy ahead of the one asked for. ``weak``: how much of an economy's strength there comes by
     weak links, from every site in the plan (an economy with none is left
     out)."""
 
@@ -111,6 +112,7 @@ class TargetResult:
     body_ref: str
     economies: Mapping[str, float]
     short_by: Mapping[str, float]
+    second_to: str | None
     weak: Mapping[str, float]
 
 
@@ -205,7 +207,9 @@ def laid_out(problem: Problem, options: Options, kept: Kept, model: Model, value
     build them, confirmed by Plan's engine (``Disagreement`` if it is not)."""
     chosen = model.chosen(values)
     column_of = dict(chosen)
-    ordered = build_order([build for build, _ in chosen], model.big_port_order(values), kept.available)
+    # What is taken down is no longer there for what comes after it to need.
+    there = {site.facility_id for site in kept.standing(model.going(values))}
+    ordered = build_order([build for build, _ in chosen], model.big_port_order(values), there)
     taken = {site.site_id for site in problem.sites}
     new: list[Site] = []
     number = 0
@@ -231,7 +235,7 @@ def _run(model: Model, gain: Mapping[int, float], seconds: float, options: Optio
 def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, values: Sequence[int],
                ordered: Sequence[Build], new: Sequence[Site], column_of: Mapping[Build, int],
                proven: bool, seconds: float) -> Solution:
-    going = {site.site_id: column for column, site in model.removals.items() if values[column]}
+    going = model.going(values)
     sites = tuple(replace(site, status="demolished") if site.site_id in going else site
                   for site in kept.sites) + tuple(new)
     evaluation = evaluate_plan(Plan(problem.system_id64, problem.bodies, sites))
@@ -277,10 +281,11 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
                 f"Port {site_id} at {watched.body_ref}: Plan works out {engine} ({port.role}); "
                 f"the solver added up {ours}.")
         if watched.asked is not None:
+            short = short_by(watched.asked.target, engine, options)
             results.append(TargetResult(
                 watched.asked.target, site_id, watched.body_ref,
                 {economy.name: economy.strength for economy in port.economies},
-                _short_by(watched.asked.target, engine, options),
+                short, None if short else _second_to(watched.asked.target, engine),
                 {economy.name: by_weak_links for economy in port.economies
                  if (by_weak_links := round(sum(
                      item.value for item in economy.items if item.kind == "weak_links"), 2))}))
@@ -341,7 +346,7 @@ def sold(problem: Problem, sites: Sequence[Site]) -> tuple[dict[str, frozenset[s
     market, which sell nothing."""
     ports = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports
     kinds = {site.site_id: site.slot_kind for site in sites}
-    closed = closed_markets([site for site in sites if site.status != "demolished"], ports)
+    closed = closed_markets([site for site in sites if site.status != "demolished"], ports, problem.sites[0].site_id)
     return ({port.site_id: frozenset() if port.site_id in closed
              else frozenset(goods_of(port, kinds[port.site_id]).having("sells")) for port in ports}, closed)
 
@@ -381,13 +386,21 @@ def _port_of(watched: Watched, founded: Mapping[tuple[str, str], str]) -> str:
     return founded[(ref, watched.port)]
 
 
-def _short_by(target: Target, strengths: Mapping[str, int], options: Options) -> dict[str, float]:
+def _second_to(target: Target, strengths: Mapping[str, int]) -> str | None:
+    """The economy that is ahead of the one asked for, where one is."""
+    ahead = [name for name, strength in strengths.items() if strength > strengths.get(target.first, 0)]
+    return max(ahead, key=lambda name: strengths[name], default=None)
+
+
+def short_by(target: Target, strengths: Mapping[str, int], options: Options) -> dict[str, float]:
     """Each lead the target asked for that Plan's figures do not reach, and
     by how much. A lead over economies the port does not have is one entry,
     "over the rest": it only says the economy in front is itself too weak."""
     lead = round(100 * (options.lead if target.lead is None else target.lead))
     others = [name for name in economy_names() if name not in (target.first, target.second)]
-    wanted = ([(target.first, name, lead) for name in others if name != target.behind] if target.second is None else
+    # The one that may be ahead: where it may be any, the strongest.
+    excused = max(others, key=lambda name: strengths.get(name, 0)) if target.second_will_do else None
+    wanted = ([(target.first, name, lead) for name in others if name != excused] if target.second is None else
               [(target.first, target.second, lead),
                *((target.second, name, second_lead(lead)) for name in others)])
     short: dict[str, float] = {}
@@ -424,7 +437,7 @@ def solution_to_json(solution: Solution) -> dict:
         } for step in solution.new_sites],
         "targets": [{
             "site_id": result.site_id, "body_ref": result.body_ref, "first": result.target.first,
-            "second": result.target.second, "second_to": result.target.behind, "economies": dict(result.economies),
+            "second": result.target.second, "second_to": result.second_to, "economies": dict(result.economies),
             "short_by": dict(result.short_by), "weak": dict(result.weak),
         } for result in solution.targets],
         "taken_down": [{

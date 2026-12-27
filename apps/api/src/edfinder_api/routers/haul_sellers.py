@@ -103,6 +103,17 @@ class HaulShorterFlights(BaseModel):
     furthest_ly: float
 
 
+class HaulFewerStops(BaseModel):
+    """Fewer stations than the stops that leave no more of any good, where the way there is not as good."""
+    model_config = ConfigDict(extra="forbid")
+
+    # Nearest first.
+    stations: list[HaulOffer]
+    # Why they are not the stops: "further" away; a longer "flight" in from the star; or more of the markets
+    # are "old", not reported for over 30 days.
+    but: Literal["further", "flight", "old"]
+
+
 class HaulElsewhere(BaseModel):
     """Where the rest of a good can be had, when the stops do not cover it."""
     model_config = ConfigDict(extra="forbid")
@@ -175,6 +186,8 @@ class HaulSellersAnswer(BaseModel):
     stops: list[HaulStop]
     # Set when a stop is a very long flight from its star (over 50,000 ls) and other stops, one more at most, would avoid it.
     shorter_flights: Optional[HaulShorterFlights] = None
+    # Set when fewer stations would do, but further away or with a longer flight in: the member decides.
+    fewer_stops: Optional[HaulFewerStops] = None
     # Tonnes still to buy that the stops do not cover.
     not_covered: list[HaulStopGood]
     # One for each good in not_covered, in the same order: where the rest of it can be had.
@@ -278,6 +291,9 @@ def sellers_said(found: sellers.Sellers) -> HaulSellersAnswer:
         shorter_flights=None if found.shorter_flights is None else HaulShorterFlights(
             max_arrival_ls=found.shorter_flights.max_arrival_ls, stops=found.shorter_flights.stops,
             furthest_ly=round(found.shorter_flights.furthest_ly, 2)),
+        fewer_stops=None if found.fewer_stops is None else HaulFewerStops(
+            stations=[_offer(stop.offer, stop.old, names) for stop in found.fewer_stops.stops],
+            but=found.fewer_stops.but),
         not_covered=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
                      for good in found.not_covered],
         elsewhere=[HaulElsewhere(symbol=one.symbol, name=one.name, tonnes=one.tonnes, within_ly=one.within_ly,

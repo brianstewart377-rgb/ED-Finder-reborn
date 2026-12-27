@@ -56,7 +56,7 @@ describe('the line about a carrier’s fuel', () => {
     });
     expect(line!.help).toBe(
       'Players’ sum, for jumps of up to 500 ly: 5 t a jump, and more the further it goes and the fuller it is. ' +
-        'The tank is as it was 2 hours ago: open Carrier Management after you fill it. ' +
+        'The tank is as it was 2 hours ago: open Carrier Management after you fill it or it has jumped. ' +
         'The seller is the nearest to the carrier with a large pad. It had 9,400 t on 20 December. Carriers that sell it are not known here.',
     );
   });

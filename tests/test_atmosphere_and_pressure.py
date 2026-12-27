@@ -39,6 +39,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://atmosphere-test.invalid")
 
 from tests.helpers.real_systems import load_source_fixture  # noqa: E402
 from edfinder_api.routers.plan_slot_predictions import (  # noqa: E402
+    AIR_OF_ITS_KIND,
     ATMOSPHERE_NAMED_FROM_PASCALS,
     NO_ATMOSPHERE,
     atmosphere_in_words,
@@ -78,6 +79,7 @@ def as_the_route_reads(body: dict) -> dict:
     return {
         "atmosphere": body.get("atmosphereType"),
         "is_landable": body.get("isLandable"),
+        "body_class": body.get("subType"),
         "surface_pressure_atm": None if pressure is None else pressure / PASCALS_PER_ATMOSPHERE,
     }
 
@@ -139,19 +141,33 @@ def test_a_body_that_can_be_landed_on_with_no_kind_has_no_atmosphere():
 
 
 def test_a_body_that_cannot_be_landed_on_is_never_called_airless():
-    """A gas giant comes with no kind and a surface pressure of 0; Earth with
-    no kind at all. Neither has "no atmosphere"."""
+    """A gas giant comes with no kind and a surface pressure of 0. It does not
+    have "no atmosphere"."""
     sol = {body["name"]: body for body in real_records()[SOL]["bodies"]}
-    for name in ("Earth", "Jupiter", "Saturn"):
+    for name in ("Jupiter", "Saturn"):
         assert sol[name].get("atmosphereType") is None and sol[name]["isLandable"] is False
         assert atmosphere_in_words(as_the_route_reads(sol[name])) is None
     assert sol["Jupiter"]["surfacePressure"] == 0
     assert atmosphere_in_words(as_the_route_reads(sol["Venus"])) == "Hot thick Carbon dioxide"
-    # Every such body in the twelve systems keeps exactly what Spansh says.
+
+
+def test_a_planet_whose_kind_has_one_air_only_has_that_air():
+    """Spansh's file leaves the kind empty for every Earth-like world and for
+    most ammonia worlds. The game names their air by a code: EarthLike and
+    AmmoniaOxygen, for every one of them."""
+    filled = Counter()
     for record in real_records().values():
         for body in record["bodies"]:
-            if not body.get("isLandable"):
-                assert atmosphere_in_words(as_the_route_reads(body)) == body.get("atmosphereType")
+            if body.get("isLandable"):
+                continue
+            said, found = body.get("atmosphereType"), atmosphere_in_words(as_the_route_reads(body))
+            # Every other body keeps exactly what Spansh says, and so does one
+            # of these where Spansh has a word.
+            assert found == (said or AIR_OF_ITS_KIND.get((body.get("subType") or "").casefold())), body["name"]
+            if found != said:
+                filled[body["subType"], found] += 1
+    assert filled == {("Earth-like world", "Suitable for water-based life"): 11,
+                      ("Ammonia world", "Ammonia and Oxygen"): 1}
 
 
 def test_nothing_is_claimed_when_the_pressure_does_not_say():
@@ -211,8 +227,8 @@ def test_every_real_body_that_can_be_landed_on_gets_its_ground_slots(galaxy):  #
                 words[body.atmosphere == NO_ATMOSPHERE] += 1
                 slots[body.predicted_surface_slots] += 1
             else:
-                # Nothing changes for a body that cannot be landed on.
-                assert body.atmosphere == given[body.name].get("atmosphereType"), body.name
+                assert body.atmosphere == (given[body.name].get("atmosphereType") or AIR_OF_ITS_KIND.get(
+                    (body.body_class or "").casefold())), body.name
                 assert body.predicted_surface_slots is None and body.prediction_status is None
     assert words == {True: 172, False: 19}
     # What the slot rule makes of them. It is the rule's answer, not the game's.
@@ -225,7 +241,8 @@ def test_every_real_body_that_can_be_landed_on_gets_its_ground_slots(galaxy):  #
     # Its neighbour at 134.5 pascals has a name, and gains two slots for it.
     thin = by_name["Thaile HW-V e2-7 B 11 b"]
     assert (thin.atmosphere, thin.predicted_surface_slots) == ("Thin Ammonia", 3)
-    assert by_name["Earth"].atmosphere is None and by_name["Jupiter"].atmosphere is None
+    assert by_name["Earth"].atmosphere == "Suitable for water-based life"
+    assert by_name["Jupiter"].atmosphere is None
 
 
 def test_look_up_gives_each_pressure_in_true_atmospheres(galaxy):  # noqa: F811

@@ -144,9 +144,9 @@ class PlanGoodsReadV1(PlanModel):
 
 
 class PlanMarketOpenersV1(PlanModel):
-    """``closed``: the ports with no market at first. ``linked``: what opens
-    it from the same body, by a strong link. ``system``: what opens it from
-    anywhere in the system."""
+    """``closed``: the ports that may have no market at first, unless they are
+    the system's first port. ``linked``: what opens it from the same body, by a
+    strong link. ``system``: what opens it from anywhere in the system."""
 
     closed: list[str]
     linked: list[str]
@@ -395,7 +395,7 @@ class PlanGoodChanceV1(PlanModel):
 class PlanPortGoodsV1(PlanModel):
     """What one port sells of the goods construction sites ask for. A good in
     none of the three lists is not sold there. ``market``: false while the
-    port has none (the lists are then what it would sell). ``deciding``: the
+    port may have none (the lists are then what it would sell). ``deciding``: the
     economies whose goods are sure, strongest first. ``level``: those level
     for the last sure place. ``lead``: how many points the second is ahead
     of the third."""
@@ -515,6 +515,9 @@ class PlanEvaluationV1(PlanModel):
     stats_weighted: PlanSystemStatsV1 | None = None
     # What each port sells. Always sent, and not required, for the same reason.
     goods: PlanGoodsV1 | None = None
+    # What the next port costs as things stand now; ``next_port_cost`` is after
+    # the whole plan. Always sent, and not required, for the same reason.
+    next_port_cost_now: PlanTotalsV1 | None = None
 
 
 class PlanIssueV1(PlanModel):
@@ -803,10 +806,11 @@ def _port_economy(port: PortEconomy) -> PortEconomyV1:
     )
 
 
-def _port_goods(sites: tuple[Site, ...], ports: tuple[PortEconomy, ...]) -> list[PlanPortGoodsV1]:
-    """What each of the engine's ports sells. ``sites``: those it counted."""
+def _port_goods(sites: tuple[Site, ...], ports: tuple[PortEconomy, ...], first: str) -> list[PlanPortGoodsV1]:
+    """What each of the engine's ports sells. ``sites``: those it counted.
+    ``first``: the system's first port, whether it is counted or not."""
     places = {site.site_id: site.slot_kind for site in sites}
-    closed = closed_markets(sites, ports)
+    closed = closed_markets(sites, ports, first)
     answer = []
     for port in ports:
         found = goods_of(port, places[port.site_id])
@@ -920,6 +924,7 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
         now=PlanTotalsV1(**asdict(evaluation.now)),
         after_plan=PlanTotalsV1(**asdict(evaluation.after_plan)),
         next_port_cost=PlanTotalsV1(**asdict(evaluation.next_port_cost)),
+        next_port_cost_now=PlanTotalsV1(**asdict(evaluation.next_port_cost_now)),
         steps=[
             PlanStepV1(**{
                 **asdict(step),
@@ -956,8 +961,9 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
             after_plan=PlanStatsV1(**asdict(weighted_system_stats(plan.sites, "after_plan"))),
         ),
         goods=PlanGoodsV1(
-            now=_port_goods(tuple(site for site in plan.sites if site.status == "complete"), economy_now.ports),
-            after_plan=_port_goods(
-                tuple(site for site in plan.sites if site.status != "demolished"), economy_after.ports),
+            now=_port_goods(tuple(site for site in plan.sites if site.status == "complete"), economy_now.ports,
+                            plan.sites[0].site_id),
+            after_plan=_port_goods(tuple(site for site in plan.sites if site.status != "demolished"),
+                                   economy_after.ports, plan.sites[0].site_id),
         ),
     )

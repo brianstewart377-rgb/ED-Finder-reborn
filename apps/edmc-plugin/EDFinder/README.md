@@ -190,8 +190,9 @@ and with it, which is five times as much. Where it can be several sums it says f
 
 The bonus goes to the first who **sells** a species there, not to the first who walks there. So the second
 figure is there for a planet that says **walked on** too: somebody may have walked there and sold
-nothing. Nobody knows before you sell. Where people live or build in the system there is no bonus, and
-no word of one: the game says how many live there, and a station you dock at says it too.
+nothing. Nobody knows before you sell. Where people live or build in the system the plugin counts no bonus, as
+ED-Finder does, and has no word of one: the game says how many live there, and a station you dock at says it too.
+Whether it is still paid beside a building site where nobody lives yet is not known.
 
 `ls` is how far it is from the star you arrive at, and `g` its gravity. From 1 g on it says **heavy**.
 
@@ -248,8 +249,9 @@ jump. If you die before you sell, what you had sampled there is to be done again
 All of it comes from the lines the game writes on this PC, but for one word: at one of
 ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology
 target**, below). The rest needs no key and no
-ED-Finder account, and nothing is sent for it. What you sampled on another PC, or before
-the last two hours when EDMC was started again, is not known to it.
+ED-Finder account, and nothing is sent for it. What you sampled on another PC is not known to it. When
+EDMC is started again it looks through the journals of the last three times you played, so what you sampled
+the evening before still counts as done. What you sampled before those is not known to it.
 
 ### Samples on board, and where to sell them
 
@@ -404,9 +406,13 @@ switch it on:
    with, or **Stratum Tectonicas**. They are the two choices of ED-Finder's Exobiology
    page, and the page keeps its own.
 4. If you like, type your jump range and how far away to look. Left empty, the
-   range is your ship's, as the game gives it (50 ly until the game has said),
-   and it looks within 50 ly. The most is 100 ly.
+   range is your ship's, with a full tank and what is in its hold (50 ly until the game has
+   said what you fly), and it looks within 50 ly. The most is 100 ly.
 5. Press **Save**.
+
+The range is less than the one the game calls the most: that is for an empty hold and next to no fuel.
+On a way of several jumps the next star is hardly ever just where you would want it, so the window can say
+`3 or 4 jumps`.
 
 The window names the best two kinds of life on a planet and counts the others: `a Recepta,
 Tussock Stigmasis and 3 more kinds on D 4`. **a Recepta** is one of several species of Recepta:
@@ -523,13 +529,13 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 
 A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
 
-- `Your carrier's bank lasts until about 12 March. It held 40 M on 20 February, and the carrier costs 15 M a week`
+- `Your carrier's bank lasts until about 12 March. It held 40 M on 20 February, and the carrier costs 15 M a week, and 0.1 M for each jump`
 
 It is there only while that is less than eight weeks away. The money is what the game last said on this PC,
 when you had Carrier Management open or paid in, and the line gives that day. It is kept in EDMC's settings
 here, so that the line is there weeks later too. The weekly cost is the sum for the services your carrier
-has. What its jumps cost and what it earns is not in it. Once the day has passed it says `ran out about`,
-for another eight weeks.
+has. Each jump adds 0.1 M to the next payment. That, and what the carrier earns, the plugin leaves out when it works
+out the day. Once the day has passed it says `ran out about`, for another eight weeks.
 
 ## The system's page, one click from EDMC
 

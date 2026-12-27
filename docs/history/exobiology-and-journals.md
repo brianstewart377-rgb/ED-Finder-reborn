@@ -87,7 +87,11 @@ and exobiology, so that the site is a one-stop shop. In this order:
   yes to that too. Not sent, as the
   owner has not agreed to them: landings. The log itself
   (#361) is beside the map, a day at a time, with the route drawn. It needed
-  no table.
+  no table. Since the end of December its light years are those a member flew, as
+  the game counts them, and what a carrier carried them stands beside them; the
+  trips, "Your 2026" and Home say the same. And nobody is said to have been the
+  first to discover a star or a planet of a system the game shipped with: there
+  the game can write "not discovered" of what everybody has always known.
 - **6. Notes, where my carriers are, and named trips (22 December, built).**
   Notes are migration `045`; the other two are migration `046` (#366).
   Where a carrier is shows in Haul's carrier panel and on the map. It comes from

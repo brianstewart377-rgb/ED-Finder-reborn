@@ -1052,15 +1052,22 @@ def worth_of(samples: Iterable[Sample], read: Read) -> int:
     return sum(_unsold(one, read).worth_cr for one in samples)
 
 
-async def finished_in(connection: asyncpg.Connection, account_id: uuid.UUID, rows: Rows) -> tuple[int, int]:
+def is_least(samples: Iterable[Sample], read: Read) -> bool:
+    """Whether what ``worth_of`` says of them is the least they pay: the bonus of one is
+    not known, or its price."""
+    return any(one.bonus == BONUS_UNKNOWN or one.value_cr is None for one in (_unsold(one, read) for one in samples))
+
+
+async def finished_in(connection: asyncpg.Connection, account_id: uuid.UUID, rows: Rows) -> tuple[int, int, bool]:
     """How many samples were finished in some of one commander's ``ScanOrganic``
-    lines, and what they pay, by the rules of what they carry; sold or lost since
-    makes no difference. A species taken twice on one planet is one: only one of
-    the two can have been sold. One with no price here adds nothing to the sum."""
+    lines, what they pay, by the rules of what they carry, and whether that is the
+    least; sold or lost since makes no difference. A species taken twice on one
+    planet is one: only one of the two can have been sold. One with no price here
+    adds nothing to the sum."""
     samples = carried(rows).samples
-    return len(samples), worth_of(samples, Read(
-        {}, {}, {}, (), lived_in=await _lived_in(connection, samples),
-        walked=await walked_on(connection, account_id, _planets(samples), QUERY_TIMEOUT_SECONDS)))
+    read = Read({}, {}, {}, (), lived_in=await _lived_in(connection, samples),
+                walked=await walked_on(connection, account_id, _planets(samples), QUERY_TIMEOUT_SECONDS))
+    return len(samples), worth_of(samples, read), is_least(samples, read)
 
 
 def _planets(samples: Iterable[Sample]) -> list[tuple[str, str]]:

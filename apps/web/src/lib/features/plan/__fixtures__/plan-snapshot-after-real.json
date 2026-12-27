@@ -1,5 +1,5 @@
 {
-  "source": "The answer of Plan's own check (POST /api/v1/plan/evaluate, the route in apps/api/src/routers/plan.py), run locally on 22 December 2026 at commit 83d00c8 with the catalogue bundled with the API, in-process with httpx's ASGI transport, on a changed copy of the real plan in plan-propose-real.json. What was changed is listed under 'changes'; 'sites' is the changed plan as the page keeps it, with the same slot counts and bodies, and 'request_sites' is what was sent for it in place of request.plan.sites. The answer for the plan before the change is in plan-evaluate-real.json, with its system stats, plain and weighted, in plan-stats-weighted-real.json: the route gave both again, the same, on that day. The rule explanations are left out.",
+  "source": "The answer of Plan's own check (POST /api/v1/plan/evaluate, the route in apps/api/src/routers/plan.py), run locally on 22 December 2026 at commit 83d00c8 with the catalogue bundled with the API, in-process with httpx's ASGI transport, on a changed copy of the real plan in plan-propose-real.json. What was changed is listed under 'changes'; 'sites' is the changed plan as the page keeps it, with the same slot counts and bodies, and 'request_sites' is what was sent for it in place of request.plan.sites. The answer for the plan before the change is in plan-evaluate-real.json, with its system stats, plain and weighted, in plan-stats-weighted-real.json: the route gave both again, the same, on that day. The rule explanations are left out. Its cargo is the same route's answer on 27 December 2026, after six builds' figures were put right (two of these are Space bars).",
   "changes": [
     "step 18, the finished Satellite, marked demolished",
     "step 33 changed from a Commercial outpost to a Scientific outpost",
@@ -6336,7 +6336,7 @@
     "cargo": {
       "source": "Colonization Construction v3 (By DaftMav), version 3.4",
       "first_port": null,
-      "tonnes": 697331,
+      "tonnes": 697349,
       "goods": [
         {
           "symbol": "steel",
@@ -6401,7 +6401,7 @@
         {
           "symbol": "tea",
           "name": "Tea",
-          "tonnes": 2906
+          "tonnes": 2924
         },
         {
           "symbol": "fruitandvegetables",
@@ -6588,12 +6588,12 @@
         {
           "site_id": "site-24",
           "facility_id": "orbital_installation_space_bar",
-          "tonnes": 10076
+          "tonnes": 10085
         },
         {
           "site_id": "site-26",
           "facility_id": "orbital_installation_space_bar",
-          "tonnes": 10076
+          "tonnes": 10085
         },
         {
           "site_id": "site-28",

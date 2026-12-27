@@ -18,6 +18,7 @@
     addedWords,
     buildsWords,
     cannotWords,
+    noWayWords,
     changes,
     movesWords,
     pointsWords,
@@ -126,7 +127,7 @@
             : ''}.
         </p>{/if}
       {#if !answer.ways.length && answer.cannot_elsewhere}<p>
-          <strong>No way with the slots there are.</strong>
+          <strong>{noWayWords(answer)}</strong>
         </p>{/if}
     {/if}
   </div>
