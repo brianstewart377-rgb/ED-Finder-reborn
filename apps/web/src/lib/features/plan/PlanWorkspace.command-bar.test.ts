@@ -312,7 +312,7 @@ describe('at a desk', () => {
   );
 
   it(
-    'shows the whole page Built so far or Whole plan built from the bar: the title row, the Summary and the body list',
+    'shows the whole page Built so far or Whole plan built from the bar: the Summary and the body list',
     async () => {
       windowWidth(1568);
       await open();
@@ -356,9 +356,6 @@ describe('at a desk', () => {
       // The real plan is 12 Tier 3 points short now.
       expect(label()).toBe('Built so far');
       expect(points()).toBe('\u221212');
-      expect(document.querySelector('[data-plan-balance="3"]')).toHaveClass(
-        'short',
-      );
       expect(
         charts().every((chart) => chart.startsWith('Economies built so far:')),
       ).toBe(true);

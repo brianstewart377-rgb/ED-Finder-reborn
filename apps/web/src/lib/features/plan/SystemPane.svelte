@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Columns3, Rows3 } from '@lucide/svelte';
   import {
     isTopmostPopout,
     registerPopout,
@@ -37,13 +36,14 @@
     buildEconomy,
     economyColour,
     isPlanChartChoice,
-    PLAN_CHART_CHOICES,
     portChart,
     type ChartSegment,
   } from './economy-presentation';
   import {
+    planBodyFilter,
     planCharts,
     planHideEmptyBodies,
+    planShowNames,
     planSystemView,
     planTiling,
   } from '$lib/persistence/stores';
@@ -57,9 +57,12 @@
   import {
     BODY_FEATURES,
     filterBodyTree,
+    keepTicks,
+    readTicks,
     type BodyFeature,
     type FeatureMatch,
   } from './body-filter';
+  import ViewMenu from './ViewMenu.svelte';
 
   let {
     bodies,
@@ -132,7 +135,8 @@
     /** Opens the key to the marks, or shuts it. */
     onkey?: () => void;
   } = $props();
-  let showNames = $state(true);
+  planShowNames.hydrate();
+  const showNames = $derived($planShowNames.value !== 'no');
   planCharts.hydrate();
   const charts = $derived(
     isPlanChartChoice($planCharts.value) ? $planCharts.value : 'main',
@@ -152,10 +156,11 @@
   let pickerMaxHeight = $state<number | null>(null);
   const tree = $derived(flattenBodyTree(buildBodyTree(bodies)));
   // Bodies (a card for each planet), Line (planets on a line) or Table, and
-  // whether empty bodies are hidden: this browser's own choices, kept like
-  // Charts. The feature ticks are not kept.
+  // which bodies are left out: this browser's own choices, kept like Charts.
+  // A filter that is on is said on the View key.
   planSystemView.hydrate();
   planHideEmptyBodies.hydrate();
+  planBodyFilter.hydrate();
   planTiling.hydrate();
   const VIEWS = [
     ['bodies', 'Bodies', 'A card for each planet, with its moons and builds'],
@@ -169,23 +174,14 @@
   const systemView = $derived(
     VIEWS.find(([value]) => value === $planSystemView.value)?.[0] ?? 'bodies',
   );
-  /** How the bodies are laid out. Where there is no room for a band's builds
-   * beside its name, on a phone, the two are the same and there is no choice. */
-  const TILINGS = [
-    ['rows', 'Rows', 'A band across the page for each planet', Rows3],
-    [
-      'columns',
-      'Columns',
-      'A card for each planet, read down each column',
-      Columns3,
-    ],
-  ] as const;
   const tiling = $derived($planTiling.value === 'rows' ? 'rows' : 'columns');
   const hideEmpty = $derived($planHideEmptyBodies.value === 'yes');
-  let ticked = $state<BodyFeature[]>([]);
-  let match = $state<FeatureMatch>('including');
+  const kept = $derived(readTicks($planBodyFilter.value));
+  const ticked = $derived(kept.features);
+  const match = $derived(kept.match);
   let filterOpen = $state(false);
   const filterId = `${id}-body-filter`;
+  const viewKeyId = `${id}-view`;
   let controlsBox = $state<HTMLDivElement>();
   $effect(() => {
     // The height of the controls that stay under the command bar: what is
@@ -223,14 +219,30 @@
     return shownTree.some((location) => location.body_ref === ref);
   }
   function tickFeature(feature: BodyFeature, on: boolean): void {
-    ticked = on
-      ? BODY_FEATURES.map((item) => item.key).filter(
-          (key) => key === feature || ticked.includes(key),
-        )
-      : ticked.filter((key) => key !== feature);
+    planBodyFilter.set(
+      keepTicks(
+        match,
+        BODY_FEATURES.map((item) => item.key).filter((key) =>
+          key === feature ? on : ticked.includes(key),
+        ),
+      ),
+    );
+  }
+  function untick(): void {
+    planBodyFilter.set(keepTicks(match, []));
+  }
+  /** The boxes of the filter: the key that asks for them is in a menu that has
+   * shut, so the hand goes to the first box, and afterwards to View. */
+  async function toggleFilter(): Promise<void> {
+    filterOpen = !filterOpen;
+    await tick();
+    const next = filterOpen
+      ? document.getElementById(filterId)?.querySelector('input')
+      : document.getElementById(viewKeyId);
+    next?.focus({ preventScroll: true });
   }
   function showEveryBody(): void {
-    ticked = [];
+    untick();
     planHideEmptyBodies.set('no');
   }
   /**
@@ -242,7 +254,7 @@
     if (systemView === 'table') planSystemView.set('bodies');
     if (!tree.some((location) => location.body_ref === ref) || isShown(ref))
       return;
-    ticked = [];
+    untick();
     if (!isShown(ref)) planHideEmptyBodies.set('no');
   }
   /** A body chosen in the drawing: the same as pressing its name in the
@@ -686,9 +698,9 @@
   {hidden}
   inert={hidden}
 >
-  <!-- The Bodies / Line / Table switch, Charts and Filter bodies (and the filter's
-       choices, while open) stay under the command bar while the bodies
-       scroll, as Raven Colonial's do: no scrolling back up to change them. -->
+  <!-- The Bodies / Line / Table switch and View (and the filter's choices, while
+       open) stay under the command bar while the bodies scroll, as Raven
+       Colonial's do: no scrolling back up to change them. -->
   <div class="system-controls" data-system-controls bind:this={controlsBox}>
     <!-- The switch comes straight after the heading, so it is in the same place
          in every view; what only the bodies have follows it. -->
@@ -709,59 +721,25 @@
       </div>
       {#if systemView !== 'table'}
         <div class="system-view-controls">
-          {#if systemView === 'bodies'}<div
-              class="system-view-switch tiling-switch kit-switch-row"
-              role="group"
-              aria-label="Lay the bodies out in"
-              data-tiling-switch
-            >
-              {#each TILINGS as [value, label, title, Icon] (value)}<button
-                  type="button"
-                  aria-pressed={tiling === value}
-                  aria-label={label}
-                  {title}
-                  onclick={() => planTiling.set(value)}
-                  ><Icon size={15} aria-hidden="true" /><span
-                    class="tiling-word">{label}</span
-                  ></button
-                >{/each}
-            </div>{/if}
-          <label class="names-choice"
-            ><input
-              type="checkbox"
-              checked={showNames}
-              onchange={(event) => (showNames = event.currentTarget.checked)}
-            /> Show names</label
-          >
-          <label class="chart-choice"
-            ><span class="first-to-go">Charts:</span>
-            <select
-              value={charts}
-              title="What the thin bar under a port shows"
-              onchange={(event) => planCharts.set(event.currentTarget.value)}
-            >
-              {#each PLAN_CHART_CHOICES as choice (choice.value)}
-                <option value={choice.value}>{choice.label}</option>
-              {/each}
-            </select></label
-          >
-          <button
-            type="button"
-            class="filter-toggle"
-            aria-expanded={filterOpen}
-            aria-controls={filterOpen ? filterId : undefined}
-            title="Show only some bodies, by their features or their builds"
-            onclick={() => (filterOpen = !filterOpen)}
-            >Filter bodies{#if filterCount}<span class="plan-sr-only">,</span>
-              <span class="filter-count">{filterCount} on</span>{/if}</button
-          >
+          <ViewMenu
+            id={viewKeyId}
+            rows={systemView === 'bodies'}
+            {filterId}
+            {filterOpen}
+            {filterCount}
+            onfilter={() => void toggleFilter()}
+          />
           {#if onkey}<button
               type="button"
               id="plan-tool-key"
               class="key-button"
               aria-expanded={keyOpen}
               aria-controls="plan-panel-key"
-              onclick={onkey}>What the marks mean</button
+              aria-label="What the marks mean"
+              onclick={onkey}
+              ><span class="key-long">What the marks mean</span><span
+                class="key-short">Marks</span
+              ></button
             >{/if}
         </div>
       {/if}
@@ -773,16 +751,21 @@
         role="group"
         aria-label="Filter bodies"
       >
-        <label class="filter-hide-empty"
-          ><input
-            type="checkbox"
-            checked={hideEmpty}
-            onchange={(event) =>
-              planHideEmptyBodies.set(
-                event.currentTarget.checked ? 'yes' : 'no',
-              )}
-          /> Hide empty bodies</label
-        >
+        <div class="filter-top">
+          <label
+            ><input
+              type="checkbox"
+              checked={hideEmpty}
+              onchange={(event) =>
+                planHideEmptyBodies.set(
+                  event.currentTarget.checked ? 'yes' : 'no',
+                )}
+            /> Hide empty bodies</label
+          >
+          <button type="button" onclick={() => void toggleFilter()}
+            >Close</button
+          >
+        </div>
         <fieldset class="filter-features">
           <legend>Body features</legend>
           {#each BODY_FEATURES as feature (feature.key)}<label
@@ -803,7 +786,8 @@
                 name={`${filterId}-match`}
                 {value}
                 checked={match === value}
-                onchange={() => (match = value as FeatureMatch)}
+                onchange={() =>
+                  planBodyFilter.set(keepTicks(value as FeatureMatch, ticked))}
               />
               {label}</label
             >{/each}
@@ -811,7 +795,7 @@
             type="button"
             title="Untick every feature"
             disabled={!ticked.length}
-            onclick={() => (ticked = [])}>Clear</button
+            onclick={untick}>Clear</button
           >
         </fieldset>
         <p class="plan-muted filter-hint">
@@ -1060,20 +1044,17 @@
     text-decoration: underline dotted;
     text-underline-offset: 0.2em;
   }
-  /* The heading, then the switch, then the rest, from the left: nothing
-     before the switch changes between the views, so it stays put. On one
-     line where there is room (from about 700 px); where there is not (a
-     phone, a small tablet), what does not fit goes onto the next line, so
-     each control is on the screen. (They used to scroll sideways in a row of
-     their own, where a member would not find Charts or Filter bodies.) The
-     controls after the switch take their places in the heading's line
-     themselves, so on a phone Show names stays beside the switch and only
-     Charts and Filter bodies take a second line. */
+  /* The heading, then the switch, then View, from the left: nothing before
+     the switch changes between the views, so it stays put. On a phone too it
+     is one line; with much said on View, what does not fit goes onto the next
+     one, so that each control is on the screen. */
   .system-heading h2 {
     margin: 0;
     font-size: 1.3rem;
   }
   .system-heading {
+    /* On a phone the menu under View is as wide as this line. */
+    position: relative;
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 0.4rem 0.6rem;
@@ -1087,57 +1068,10 @@
   .system-view-controls {
     display: contents;
   }
-  .names-choice,
-  .chart-choice {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    white-space: nowrap;
-  }
-  :global(.plan-workspace) .chart-choice select {
-    padding: 0.2rem 0.4rem;
-    font-size: 0.8rem;
-  }
-  :global(.plan-workspace) .names-choice input {
-    margin: 0;
-    padding: 0;
-    accent-color: var(--neon);
-  }
   :global(.plan-workspace) .system-view-switch button {
     min-height: 2rem;
     padding: 0 0.85rem;
     font-size: 0.9rem;
-  }
-  :global(.plan-workspace) .filter-toggle {
-    /* Holds the words kept for screen readers ("Filter bodies, 1 on"):
-       placed out of the flow, they are placed from the nearest box that is
-       itself placed. Without this that was a box far outside the row, which
-       let the hidden comma widen the page on a phone once a filter was on. */
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.25rem 0.6rem;
-    font-size: 0.8rem;
-  }
-  :global(.plan-workspace) .filter-toggle[aria-expanded='true'] {
-    border-color: var(--neon);
-  }
-  :global(.plan-workspace) .tiling-switch button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0 0.65rem;
-    font-size: 0.8rem;
-  }
-  .filter-count {
-    padding: 0 0.35rem;
-    border-radius: var(--radius-pill);
-    background: var(--neon-soft);
-    color: var(--neon-hi);
-    font-size: 0.75rem;
   }
   .body-filter {
     display: grid;
@@ -1179,7 +1113,11 @@
     padding-top: 0.4rem;
     border-top: 1px solid var(--line);
   }
-  :global(.plan-workspace) .filter-match button {
+  .filter-top {
+    display: flex;
+    align-items: center;
+  }
+  :global(.plan-workspace) :is(.filter-top, .filter-match) button {
     margin-left: auto;
     padding: 0.2rem 0.6rem;
   }
@@ -1452,8 +1390,8 @@
     background-origin: border-box;
     box-shadow: var(--shadow-key-lit);
   }
-  /* Where the controls are short of room the word that heads them, and the
-     one before the charts, go: they are still said by a screen reader. */
+  /* Where the controls are short of room the word that heads them goes: it is
+     still said by a screen reader. */
   @container plan-controls (max-width: 62rem) {
     .first-to-go {
       position: absolute;
@@ -1464,26 +1402,26 @@
       white-space: nowrap;
     }
   }
-  @container plan-controls (max-width: 62rem) {
-    .tiling-word {
-      display: none;
-    }
+  .key-short {
+    display: none;
   }
-  @container plan-controls (max-width: 45rem) {
-    .tiling-switch {
-      display: none;
-    }
-  }
-  /* On a phone the controls keep to two lines. */
+  /* On a phone the controls keep to one line. With something said on View it
+     takes a second one, and the key to the marks stays on the first. */
   @media (max-width: 37.5rem) {
+    .system-heading:has(:global(.view-key.marked)) .system-view-switch {
+      order: -2;
+    }
+    .system-heading:has(:global(.view-key.marked)) .key-button {
+      order: -1;
+    }
     .system-controls {
       padding: 0.35rem 0.4rem;
     }
-    .key-button {
-      order: -1;
+    .key-long {
+      display: none;
     }
-    .system-view-switch {
-      order: -2;
+    .key-short {
+      display: inline;
     }
     :global(.plan-workspace) .system-view-switch button {
       padding: 0 0.6rem;

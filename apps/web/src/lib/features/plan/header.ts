@@ -1,6 +1,6 @@
-// What the title row of Plan shows beside the system's name: the points
-// balance for the view the Summary shows, and the system's slots added up,
-// counted the way each body's slot editors count them.
+// What the title row of Plan shows under the system's name: its slots added up,
+// counted the way each body's slot editors count them. And points with their
+// sign, for the Summary in short.
 import type { PlanBodiesV1 } from '$lib/api';
 import type { PlannerLocation } from './locations';
 import { countLocationSlots, locationSlots, type PlannerModel } from './model';
@@ -68,13 +68,14 @@ export function slotTotalText(kind: 'orbital' | 'surface', sum: SlotTotal) {
   return `${kind === 'orbital' ? 'Orbital' : 'Surface'} ${sum.used} / ${sum.total}${sum.unknown ? '?' : ''}`;
 }
 
-/** The hover text: "Orbital slots: 75, free: 33", and what is not known. */
-export function slotTotalTitle(kind: 'orbital' | 'surface', sum: SlotTotal) {
+/** What only this system can say of them, after what slots are: "Of 75 here, 33
+ * are free.", and what is not known. */
+export function slotTotalHelp(kind: 'orbital' | 'surface', sum: SlotTotal) {
   if (noneCounted(kind, sum))
-    return 'Orbital slots: not counted yet. Type them in on each body.';
-  const said = `${kind === 'orbital' ? 'Orbital' : 'Surface'} slots: ${sum.total}, free: ${sum.free}`;
+    return 'None is counted here yet: type them in on each body.';
+  const said = `Of ${sum.total} here, ${sum.free} ${sum.free === 1 ? 'is' : 'are'} free.`;
   if (!sum.unknown) return said;
-  return `${said}. ${sum.unknown} ${
+  return `${said} ${sum.unknown} ${
     sum.unknown === 1 ? 'body with builds has' : 'bodies with builds have'
   } no ${kind} slot count yet, so there may be more.`;
 }

@@ -6,7 +6,7 @@ import real from './__fixtures__/plan-propose-real.json';
 import {
   signedPoints,
   slotTotalText,
-  slotTotalTitle,
+  slotTotalHelp,
   slotTotals,
 } from './header';
 import { resolvePlanLocations } from './locations';
@@ -60,8 +60,8 @@ describe('the slot totals', () => {
     });
     expect(slotTotalText('orbital', sums.orbital)).toBe('Orbital 34 / 64');
     expect(slotTotalText('surface', sums.surface)).toBe('Surface 15 / 42');
-    expect(slotTotalTitle('orbital', sums.orbital)).toBe(
-      'Orbital slots: 64, free: 30',
+    expect(slotTotalHelp('orbital', sums.orbital)).toBe(
+      'Of 64 here, 30 are free.',
     );
   });
 
@@ -110,8 +110,8 @@ describe('the slot totals', () => {
     expect(slotTotalText('orbital', sums.orbital)).toBe(
       `Orbital 34 / ${64 - known}?`,
     );
-    expect(slotTotalTitle('orbital', sums.orbital)).toBe(
-      `Orbital slots: ${64 - known}, free: ${30 - (known - 2)}. 1 body with builds has no orbital slot count yet, so there may be more.`,
+    expect(slotTotalHelp('orbital', sums.orbital)).toBe(
+      `Of ${64 - known} here, ${30 - (known - 2)} are free. 1 body with builds has no orbital slot count yet, so there may be more.`,
     );
     // The surface total is untouched.
     expect(slotTotalText('surface', sums.surface)).toBe('Surface 15 / 42');
@@ -121,11 +121,16 @@ describe('the slot totals', () => {
     const none = { ...model, sites: [], slots: {} };
     const sums = slotTotals(none, bodies, locations);
     expect(slotTotalText('orbital', sums.orbital)).toBe('Orbital 0 / ?');
-    expect(slotTotalTitle('orbital', sums.orbital)).toBe(
-      'Orbital slots: not counted yet. Type them in on each body.',
+    expect(slotTotalHelp('orbital', sums.orbital)).toBe(
+      'None is counted here yet: type them in on each body.',
     );
     // Ground slots are predicted, so they have a total of their own.
     expect(slotTotalText('surface', sums.surface)).toMatch(/ \/ \d+$/u);
+  });
+
+  it('says one free slot as one', () => {
+    const one = { used: 2, total: 3, free: 1, unknown: 0 };
+    expect(slotTotalHelp('surface', one)).toBe('Of 3 here, 1 is free.');
   });
 
   it('gives no "?" for a body with no count and no builds there', () => {

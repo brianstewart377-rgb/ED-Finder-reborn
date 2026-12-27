@@ -125,12 +125,11 @@
     stepOnBody,
   } from './facility-names';
   import { nextStep, ONCE_BUILT, waitsForPoints } from './next-step';
-  import { findHome } from '$lib/features/explore/find-link';
   import type { PlanTab } from './tabs';
   import {
     signedPoints,
     slotTotalText,
-    slotTotalTitle,
+    slotTotalHelp,
     slotTotals,
   } from './header';
   import {
@@ -356,6 +355,20 @@
       (typeof record?.system_name === 'string' &&
         record.system_name !== `System ${systemId}`),
   );
+  /** The box with the news from the game is there while one of its lines is;
+   * the first of them says where it is from. */
+  const FROM_THE_GAME = 'From the game:';
+  let newSiteAsked = $state(false);
+  let standsSaid = $state(false);
+  const asksOfNewSite = $derived(
+    realSites !== null && plannerDataAvailable && newSiteAsked,
+  );
+  const standsHere = $derived(ownColony && plannerDataAvailable);
+  const newsHere = $derived(
+    movedWords.length > 0 ||
+      asksOfNewSite ||
+      (standsHere && !!parts && standsSaid),
+  );
   /** The title row's slot totals, counted as each body's slot editors count. */
   const slotSums = $derived(
     bodies.data && locations.length
@@ -363,7 +376,6 @@
       : null,
   );
   const SLOT_KINDS = ['orbital', 'surface'] as const;
-  const TIERS = [2, 3] as const;
   const older = $derived(
     record?.build_plan_placements.filter(
       (item) => item.schema !== 'cpe_site_v1',
@@ -1023,7 +1035,7 @@
   const moreTitle = $derived(
     [
       wide ? '' : 'Built so far or Whole plan built, the side panels',
-      'export, copy, import or abandon the plan, or open the system on another site',
+      'export, copy, import or abandon the plan, its ID64, or open the system on another page or site',
     ]
       .filter(Boolean)
       .join('; ')
@@ -1990,50 +2002,18 @@
     <PageHeader title={systemName} system={nameKnown}>
       {#snippet facts()}
         <div class="plan-facts">
-          {#if balance || slotSums}<p
-              class="plan-title-figures"
-              data-plan-title-figures
-            >
-              {#if balance}<span class="plan-balance" class:stale>
-                  <span class="plan-sr-only"
-                    >{view === 'now'
-                      ? 'Points built so far:'
-                      : 'Points with the whole plan built:'}</span
-                  >
-                  {#each TIERS as tier (tier)}
-                    {@const value = tier === 2 ? balance.t2 : balance.t3}
-                    <span
-                      class="plan-chip plan-balance-tier"
-                      class:short={value < 0}
-                      data-plan-balance={tier}
-                      title={`Tier ${tier} points ${
-                        view === 'now'
-                          ? 'built so far'
-                          : 'with the whole plan built'
-                      }: ${signedPoints(value)}${
-                        value < 0 ? `, short by ${-value}` : ''
-                      }`}
-                      >T{tier}
-                      {signedPoints(value)}{#if value < 0}<span
-                          class="plan-sr-only">&nbsp;short</span
-                        >{/if}</span
-                    >
-                  {/each}
-                </span>{/if}
-              {#if slotSums}{#each SLOT_KINDS as kind (kind)}<span
-                    class="plan-slot-total"
-                    data-plan-slot-total={kind}
-                    title={slotTotalTitle(kind, slotSums[kind])}
-                    >{slotTotalText(kind, slotSums[kind])}</span
-                  >{/each}{/if}
+          {#if slotSums}<p class="plan-title-figures" data-plan-title-figures>
+              {#each SLOT_KINDS as kind (kind)}<span
+                  class="plan-slot-total"
+                  data-plan-slot-total={kind}
+                  ><Term
+                    of={kind === 'orbital' ? 'orbital-slots' : 'ground-slots'}
+                    label={slotTotalText(kind, slotSums[kind])}
+                    help={slotTotalHelp(kind, slotSums[kind])}
+                  /></span
+                >{/each}
             </p>{/if}
           <p class="plan-title-line">
-            <span
-              >ID64 <code>{systemId}</code><CopyText
-                text={systemId}
-                what="ID64"
-              /></span
-            >
             <PlanKept />
             <PlanClaim id64={systemId} name={systemName} />
             <NoteMark note={myNotes.of(systemId)} />
@@ -2044,12 +2024,6 @@
         </div>
       {/snippet}
       {#snippet switches()}
-        <nav class="plan-crumbs" aria-label="Planner breadcrumbs">
-          <a href={resolve(findHome())}>Find</a><span aria-hidden="true">›</span
-          ><a href={resolve(`/system?system=${systemId}`)}>System</a><span
-            aria-hidden="true">›</span
-          ><span aria-current="page">Build</span>
-        </nav>
         <BuildSwitch on="plan" system={systemId} />
       {/snippet}
     </PageHeader>
@@ -2058,29 +2032,6 @@
     system={systemId}
     oncopies={() => void openPanel('copies')}
   />
-  {#if movedWords.length > 0}
-    <PlanMoved
-      moved={movedWords}
-      next={nextWords}
-      onundo={undoMoves}
-      onclose={() => (moved = [])}
-    />
-  {/if}
-  {#if realSites && plannerDataAvailable}
-    <PlanNewSite
-      sites={realSites}
-      steps={model.sites}
-      joined={siteLinks.joined}
-      {facilities}
-      {locations}
-      {systemName}
-      onlink={(id, marketId, patch) => {
-        linkSite(marketId, id);
-        if (Object.keys(patch).length > 0)
-          change((current) => updateSite(current, id, patch));
-      }}
-    />
-  {/if}
   <!-- One row of commands under the title, as on Raven Colonial, that stays
        at the top of the window while the plan scrolls: Build order, Built so
        far or Whole plan built, the other side panels, then what to do with
@@ -2214,6 +2165,18 @@
             >
           </div>
           <div class="plan-more-group">
+            <p class="plan-more-id">
+              <span>ID64 <code>{systemId}</code></span><CopyText
+                text={systemId}
+                what="ID64"
+              />
+            </p>
+            <a
+              class="plan-more-link"
+              href={resolve(`/system?system=${systemId}`)}
+              onkeydown={moreKeydown}
+              onclick={closeMore}>Open its System page</a
+            >
             {#if nameKnown}<a
                 class="plan-more-link"
                 href={`https://inara.cz/starsystem/?search=${encodeURIComponent(systemName)}`}
@@ -2288,6 +2251,55 @@
         onchange={files.uploadRaven}
       />
     </div>
+  </div>
+  <!-- What the game says of this plan, a line to each, in one box: under the
+       bar, so that the bar does not move when there is news. -->
+  <div
+    class={['plan-news', newsHere && 'kit-panel']}
+    role={newsHere ? 'region' : undefined}
+    aria-label={newsHere ? 'From the game' : undefined}
+    data-testid="plan-news"
+  >
+    {#if movedWords.length > 0}
+      <PlanMoved
+        lead={FROM_THE_GAME}
+        moved={movedWords}
+        next={nextWords}
+        onundo={undoMoves}
+        onclose={() => (moved = [])}
+      />
+    {/if}
+    {#if realSites && plannerDataAvailable}
+      <PlanNewSite
+        sites={realSites}
+        steps={model.sites}
+        joined={siteLinks.joined}
+        {facilities}
+        {locations}
+        {systemName}
+        lead={movedWords.length > 0 ? null : FROM_THE_GAME}
+        bind:asking={newSiteAsked}
+        onlink={(id, marketId, patch) => {
+          linkSite(marketId, id);
+          if (Object.keys(patch).length > 0)
+            change((current) => updateSite(current, id, patch));
+        }}
+      />
+    {/if}
+    {#if standsHere && parts}
+      <parts.WhatStands
+        {systemId}
+        {systemName}
+        {model}
+        joined={siteLinks.joined}
+        {facilities}
+        {locations}
+        lead={movedWords.length > 0 || asksOfNewSite ? null : FROM_THE_GAME}
+        bind:here={standsSaid}
+        onraven={files.fetchRaven}
+        onput={putFromGame}
+      />
+    {/if}
   </div>
   <p class="plan-sr-only" aria-live="polite" aria-atomic="true">
     {announcement}
@@ -2366,18 +2378,6 @@
     {#if adviceHere && model.sites.length > 0}{@render fromFind(
         adviceHere,
       )}{/if}
-    {#if ownColony && parts}
-      <parts.WhatStands
-        {systemId}
-        {systemName}
-        {model}
-        joined={siteLinks.joined}
-        {facilities}
-        {locations}
-        onraven={files.fetchRaven}
-        onput={putFromGame}
-      />
-    {/if}
     {#if model.sites.length === 0}
       <section
         class="plan-pane plan-start"

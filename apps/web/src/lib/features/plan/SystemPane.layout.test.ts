@@ -22,6 +22,7 @@ import type { PlannerModel, PlannerSite } from './model';
 import { resultLabel } from './presentation';
 import { STATUS_LABELS } from './site-card';
 import MarksKey from './MarksKey.svelte';
+import { viewKey } from './__fixtures__/view-menu';
 import SystemPane from './SystemPane.svelte';
 
 vi.mock('./preview', () => ({
@@ -211,9 +212,7 @@ describe('the Bodies / Table switch', () => {
       const before = [...row.children].slice(0, 2);
       expect(before).toEqual([heading, switchGroup]);
       // What only the bodies have comes after it.
-      expect(switchGroup.nextElementSibling).toContainElement(
-        screen.getByRole('checkbox', { name: 'Show names' }),
-      );
+      expect(switchGroup.nextElementSibling).toContainElement(viewKey());
 
       await fireEvent.click(viewButton('Table'));
       expect([...row.children]).toEqual([heading, switchGroup]);
@@ -221,26 +220,6 @@ describe('the Bodies / Table switch', () => {
 
       await fireEvent.click(viewButton('Bodies'));
       expect([...row.children].slice(0, 2)).toEqual([heading, switchGroup]);
-    },
-    HEAVY,
-  );
-
-  it(
-    'has "Show names" the same small size as Charts beside it, as a tick box',
-    () => {
-      render(SystemPane, props());
-      const names = screen.getByRole('checkbox', { name: 'Show names' });
-      const charts = screen.getByRole('combobox', { name: /^Charts:/ });
-      // Both are labels of the same kind in the same group.
-      expect(names.closest('label')!.parentElement).toBe(
-        charts.closest('label')!.parentElement,
-      );
-      expect(names.closest('label')).toHaveClass('names-choice');
-      expect(
-        screen.queryByRole('button', {
-          name: /^(Names and types|Types only)$/,
-        }),
-      ).toBeNull();
     },
     HEAVY,
   );

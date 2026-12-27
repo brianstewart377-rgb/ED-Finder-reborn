@@ -216,9 +216,9 @@ describe('choosing a system', () => {
       'href',
       '/build/haul?system=42',
     );
-    // The page's label is kept for screen readers only: the menu and the
-    // breadcrumb already say which page this is, and the system's name is the
-    // heading, so the label does not take a line of its own.
+    // The page's label is kept for screen readers only: the menu and the switch
+    // already say which page this is, and the system's name is the heading, so
+    // the label does not take a line of its own.
     expect(screen.getByText('Plan', { selector: '.plan-sr-only' })).toHaveClass(
       'plan-sr-only',
     );

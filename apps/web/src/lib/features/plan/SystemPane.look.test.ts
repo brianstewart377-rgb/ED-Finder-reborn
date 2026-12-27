@@ -1,8 +1,8 @@
 // What the second review of the Plan page asked of System layout, with a
 // real system, its real 50-site plan and Plan's own check of that plan (each
 // fixture's `source` says how it was made):
-// - the row of Show names, Charts and Filter bodies wraps rather than
-//   scrolling sideways out of sight on a phone, and holds its hidden words;
+// - the row with the switch and View wraps rather than scrolling sideways out
+//   of sight on a phone, and holds its hidden words;
 // - a build's line says its status and kind in the page's own words;
 // - a build's name shows how far along it is;
 // - each body's circle is in the colour of its type, said in words, in the
@@ -38,6 +38,7 @@ import type { PlannerModel, PlannerSite } from './model';
 import { STATUS_LABELS } from './site-card';
 import { ECONOMY_COLOURS } from './economy-presentation';
 import MarksKey from './MarksKey.svelte';
+import { openFilter, openView, viewKey } from './__fixtures__/view-menu';
 import SystemPane from './SystemPane.svelte';
 
 vi.mock('./preview', () => ({
@@ -154,39 +155,40 @@ describe('the row of controls after the Bodies / Table switch', () => {
   });
 
   it(
-    'holds the words kept for screen readers, so a filter that is on cannot widen the page',
+    'holds the words kept for screen readers, so what is said on View cannot widen the page',
     async () => {
-      // "Filter bodies, 1 on": the comma is only for screen readers, placed
-      // out of the flow. The button it is in is the box it is placed from,
-      // not a box far outside the row.
-      expect(rule(':global(.plan-workspace) .filter-toggle').position).toBe(
-        'relative',
-      );
+      // "View, 1 filter": the comma is only for screen readers, placed out of
+      // the flow. The button it is in is the box it is placed from, not a box
+      // far outside the row.
+      const menuStyles = stylesOf('ViewMenu.svelte');
+      expect(
+        rule(
+          ':global(.plan-workspace) .view-key, :global(.plan-workspace) .filter-toggle',
+          menuStyles,
+        ).position,
+      ).toBe('relative');
+      localStorage.setItem('ed-finder:plan-hide-empty-bodies:v1', 'yes');
       render(SystemPane, props());
-      const filter = screen.getByRole('button', { name: 'Filter bodies' });
-      await fireEvent.click(filter);
-      await fireEvent.click(
-        screen.getByRole('checkbox', { name: 'Hide empty bodies' }),
-      );
-      expect(filter).toHaveAccessibleName('Filter bodies, 1 on');
-      const hidden = filter.querySelector('.plan-sr-only')!;
-      expect(hidden.textContent).toBe(',');
-      expect(hidden.parentElement).toBe(filter);
-      // Every control is in that one row: Show names, Charts and Filter.
-      const controls = filter.closest('.system-view-controls')!;
-      expect(controls).toContainElement(
-        screen.getByRole('checkbox', { name: 'Show names' }),
-      );
-      expect(controls).toContainElement(
-        screen.getByRole('combobox', { name: /^Charts/ }),
-      );
+      expect(viewKey()).toHaveAccessibleName('View, 1 filter');
+      const menu = await openView();
+      const filter = within(menu).getByRole('button', {
+        name: 'Filter bodies, 1 on',
+      });
+      for (const key of [viewKey(), filter]) {
+        const hidden = key.querySelector('.plan-sr-only')!;
+        expect(hidden.textContent).toBe(',');
+        expect(hidden.parentElement).toBe(key);
+      }
+      // On a phone the menu is placed from the row it is in.
+      expect(rule('.system-heading').position).toBe('relative');
+      expect(menu.closest('.system-heading')).not.toBeNull();
     },
     HEAVY,
   );
 });
 
 describe('the controls stay in view while the bodies scroll', () => {
-  it('keeps the heading, the switch, Charts and Filter bodies, and the filter’s choices, under the command bar', async () => {
+  it('keeps the heading, the switch, View and the filter’s choices under the command bar', async () => {
     const stuck = rule('.system-controls');
     expect(stuck.position).toBe('sticky');
     expect(stuck.top).toBe('var(--plan-bar-height, 3.25rem)');
@@ -209,12 +211,8 @@ describe('the controls stay in view while the bodies scroll', () => {
     expect(controls).toContainElement(
       screen.getByRole('heading', { level: 2, name: 'System' }),
     );
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Filter bodies' }),
-    );
-    expect(controls).toContainElement(
-      screen.getByRole('group', { name: 'Filter bodies' }),
-    );
+    expect(controls).toContainElement(viewKey());
+    expect(controls).toContainElement(await openFilter());
     // The way to the key is with them; the bodies scroll with the page.
     expect(controls).toContainElement(
       screen.getByRole('button', { name: 'What the marks mean' }),
@@ -684,9 +682,7 @@ describe('each body in the colour of its type', () => {
     'has no automated accessibility violations with the circles named, the key open and a filter on',
     async () => {
       const { container } = render(SystemPane, props());
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Filter bodies' }),
-      );
+      await openFilter();
       await fireEvent.click(
         screen.getByRole('checkbox', { name: 'Hide empty bodies' }),
       );

@@ -16,6 +16,7 @@ import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerSite } from './model';
+import { openFilter, openView } from './__fixtures__/view-menu';
 import SystemPane from './SystemPane.svelte';
 
 vi.mock('./preview', () => ({
@@ -203,6 +204,7 @@ describe('Line', () => {
       given.model.sites[3].name = 'Kilo Echo';
       render(SystemPane, given);
       expect(line()).toHaveTextContent('Kilo Echo');
+      await openView();
       await fireEvent.click(
         screen.getByRole('checkbox', { name: 'Show names' }),
       );
@@ -215,9 +217,7 @@ describe('Line', () => {
         { target: { value: 'none' } },
       );
       expect(line().querySelectorAll('.economy-chart')).toHaveLength(0);
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Filter bodies' }),
-      );
+      await openFilter();
       await fireEvent.click(screen.getByRole('checkbox', { name: 'Rings' }));
       expect(
         [...line().querySelectorAll('.body-name')].map(
@@ -237,9 +237,7 @@ describe('Line', () => {
     async () => {
       const { component } = render(SystemPane, props());
       const star = tree[0].body_ref;
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Filter bodies' }),
-      );
+      await openFilter();
       await fireEvent.click(screen.getByRole('checkbox', { name: 'Rings' }));
       expect(body(star)).toBeNull();
       component.showBody(star);
