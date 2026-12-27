@@ -3,10 +3,12 @@
   import { auth } from '$lib/auth/auth';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import AsAnApp from '$lib/as-an-app/AsAnApp.svelte';
+  import { isTouch } from '$lib/as-an-app/install.svelte';
   import PhoneMessages from '$lib/phone-messages/PhoneMessages.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import AccountIdentityPanel from '$lib/components/AccountIdentityPanel.svelte';
   import JournalAccountPanel from '$lib/components/JournalAccountPanel.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Nothing from '$lib/components/kit/Nothing.svelte';
   import MyData from '$lib/components/MyData.svelte';
@@ -14,6 +16,10 @@
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
   import SignOutKey from '$lib/components/SignOutKey.svelte';
   import WhereSignedIn from '$lib/components/WhereSignedIn.svelte';
+
+  // Messages on a phone are switched on there, so on one they come first. Chosen
+  // once: turned on its side it keeps its place, and what a test has said.
+  const phoneFirst = isTouch() && createOnPhone().current;
 </script>
 
 <svelte:head><title>Commander account · ED-Finder</title></svelte:head>
@@ -37,10 +43,11 @@
     <p role="status">Loading your account…</p>
   {:else if $auth.authenticated}
     {#key $auth.user?.account_id}
+      {#if phoneFirst}<div class="first"><PhoneMessages /></div>{/if}
       <JournalAccountPanel>
         {#snippet first()}<PluginKeysPanel />{/snippet}
-        {#snippet beside()}<PhoneMessages /><AsAnApp /><AccountIdentityPanel
-          /><WhereSignedIn /><MyData />{/snippet}
+        {#snippet beside()}{#if !phoneFirst}<PhoneMessages />{/if}<AsAnApp
+          /><AccountIdentityPanel /><WhereSignedIn /><MyData />{/snippet}
       </JournalAccountPanel>
     {/key}
   {:else if $auth.error}
@@ -52,3 +59,9 @@
     </Nothing>
   {/if}
 </main>
+
+<style>
+  .first {
+    margin-bottom: 1rem;
+  }
+</style>

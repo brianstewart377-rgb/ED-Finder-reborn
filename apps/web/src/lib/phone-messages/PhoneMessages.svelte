@@ -37,6 +37,7 @@
   const able = canHave();
   let answer = $state.raw<MemberPhones | null>(null);
   let known = $state<string | null>(null);
+  let failed = $state(false);
   let blocked = $state(isBlocked());
   let busy = $state(false);
   let problem = $state('');
@@ -50,10 +51,28 @@
   // It can be here before the site has said that it went.
   const come: string[] = [];
 
-  const mine = $derived(
-    answer?.phones.find((one) => one.known_by === known) ?? null,
+  const standIn = (known_by: string): MemberPhone => ({
+    phone_id: '',
+    name: '',
+    carrier: true,
+    claim: true,
+    says_little: false,
+    added_at: '',
+    signed_in: true,
+    reached_at: null,
+    through: '',
+    known_by,
+  });
+  /** Until the site has answered: what will most likely be here, drawn and not to be
+   * seen, so that nothing under this panel moves when the answer comes. Whether this
+   * phone has an address its browser knows at once. */
+  const drawn = $derived<Pick<MemberPhones, 'ready' | 'phones'>>(
+    answer ?? { ready: true, phones: known ? [standIn(known)] : [] },
   );
-  const others = $derived(answer?.phones.filter((one) => one !== mine) ?? []);
+  const mine = $derived(
+    drawn.phones.find((one) => one.known_by === known) ?? null,
+  );
+  const others = $derived(drawn.phones.filter((one) => one !== mine));
   const day = new Intl.DateTimeFormat(LANGUAGE, {
     day: 'numeric',
     month: 'long',
@@ -61,13 +80,14 @@
 
   async function look(): Promise<void> {
     blocked = isBlocked();
+    const address = here().catch(() => null);
+    if (!answer) void address.then((is) => (known = is));
     try {
-      [known, answer] = await Promise.all([
-        here().catch(() => null),
-        getMemberPhones(),
-      ]);
+      [known, answer] = await Promise.all([address, getMemberPhones()]);
+      failed = false;
     } catch {
-      // The other panels of this page say so when the site is away.
+      // What is there stays there.
+      failed = true;
     }
   }
   onMount(() => {
@@ -216,136 +236,149 @@
   {/if}
 {/snippet}
 
-{#if answer}
-  <section
-    class="identity-panel"
-    aria-labelledby="phone-messages-heading"
-    data-testid="phone-messages"
-  >
-    <h2 id="phone-messages-heading">
-      Messages on {phone ? 'this' : 'your'} phone
-    </h2>
-    {#if !answer.ready}
-      <p>This is not there yet.</p>
-    {:else}
-      {#if mine}
-        <div class="row">
-          <Switch
-            label="Messages on this phone"
-            options={[
-              { value: 'off', text: 'Off' },
-              { value: 'on', text: 'On' },
-            ]}
-            value="on"
-            onchange={() => void off(mine)}
-          />
-          <Key disabled={busy} onclick={() => void tryIt(mine)}
-            >Send me a test</Key
-          >
-        </div>
-        {@render tested(mine)}
-        <fieldset>
-          <legend>Tell me</legend>
-          <label
-            ><input
-              type="checkbox"
-              checked={mine.carrier}
-              onchange={(event) => void choose(event, 'carrier')}
-            /> Your carrier can jump again</label
-          >
-          <label
-            ><input
-              type="checkbox"
-              checked={mine.claim}
-              onchange={(event) => void choose(event, 'claim')}
-            /> Your claim runs out in 2 days</label
-          >
-        </fieldset>
-        <fieldset>
-          <legend>On the lock screen</legend>
-          <label
-            ><input
-              type="checkbox"
-              checked={mine.says_little}
-              onchange={(event) => void choose(event, 'says_little')}
-            /> Only “ED-Finder has news”</label
-          >
-        </fieldset>
-        <p class="small">
-          They stop when you are signed out here: after 30 days without a visit,
-          or 90 days after you signed in.
-        </p>
+{#snippet what()}
+  <p>
+    “Your carrier can jump again” and “Your claim runs out in 2 days”. Each
+    comes once, also when your browser is shut.
+  </p>
+{/snippet}
+
+<section
+  class="identity-panel"
+  aria-labelledby="phone-messages-heading"
+  data-testid="phone-messages"
+>
+  <h2 id="phone-messages-heading">
+    Messages on {phone ? 'this' : 'your'} phone
+  </h2>
+  {#if failed && !answer}
+    <p role="alert">This could not be read just now.</p>
+    <Key onclick={() => void look()}>Try again</Key>
+  {:else}
+    <div class:waiting={!answer} aria-hidden={answer ? undefined : 'true'}>
+      {#if !drawn.ready}
+        {@render what()}
+        <p>This is not there yet.</p>
       {:else}
-        <p>
-          “Your carrier can jump again” and “Your claim runs out in 2 days”.
-          Each comes once, also when your browser is shut.
-        </p>
-        {#if !phone}
-          {#if others.length === 0}
-            <p>Open this page on your phone and switch them on there.</p>
-          {/if}
-        {:else if isApple() && !isApp()}
-          <p data-testid="phone-apple-first">
-            First put ED-Finder on your Home Screen: in Safari press Share, then
-            “Add to Home Screen”. Open it from there and come back to this page.
-            It needs iOS 16.4 or newer.
-          </p>
-        {:else if !able}
-          <p>
-            {isApple()
-              ? 'This needs iOS 16.4 or newer.'
-              : 'This browser cannot have them. Chrome and Firefox can.'}
-          </p>
-        {:else if blocked}
-          <p data-testid="phone-blocked">
-            This phone blocks messages from ED-Finder. To let them through:
-          </p>
-          <WhereToLook why="blocked" />
-          <p>Then come back here.</p>
-        {:else}
-          <Key kind="main" disabled={busy} onclick={() => void on()}
-            >{busy ? 'Asking…' : 'On'}</Key
-          >
+        {#if mine}
+          <div class="row">
+            <Switch
+              label="Messages on this phone"
+              options={[
+                { value: 'off', text: 'Off' },
+                { value: 'on', text: 'On' },
+              ]}
+              value="on"
+              onchange={() => void off(mine)}
+            />
+            <Key disabled={busy} onclick={() => void tryIt(mine)}
+              >Send me a test</Key
+            >
+          </div>
+          {@render tested(mine)}
+          <fieldset>
+            <legend>Tell me</legend>
+            <label
+              ><input
+                type="checkbox"
+                checked={mine.carrier}
+                onchange={(event) => void choose(event, 'carrier')}
+              /> Your carrier can jump again</label
+            >
+            <label
+              ><input
+                type="checkbox"
+                checked={mine.claim}
+                onchange={(event) => void choose(event, 'claim')}
+              /> Your claim runs out in 2 days</label
+            >
+          </fieldset>
+          <fieldset>
+            <legend>On the lock screen</legend>
+            <label
+              ><input
+                type="checkbox"
+                checked={mine.says_little}
+                onchange={(event) => void choose(event, 'says_little')}
+              /> Only “ED-Finder has news”</label
+            >
+          </fieldset>
           <p class="small">
-            Your phone asks too: press “Allow”. Google, Mozilla or Apple brings
-            the messages, and cannot read them.
+            They stop when you are signed out here: after 30 days without a
+            visit, or 90 days after you signed in.
           </p>
+        {:else}
+          {@render what()}
+          {#if !phone}
+            {#if others.length === 0}
+              <p>Open this page on your phone and switch them on there.</p>
+            {/if}
+          {:else if isApple() && !isApp()}
+            <p data-testid="phone-apple-first">
+              First put ED-Finder on your Home Screen: in Safari press Share,
+              then “Add to Home Screen”. Open it from there and come back to
+              this page. It needs iOS 16.4 or newer.
+            </p>
+          {:else if !able}
+            <p>
+              {isApple()
+                ? 'This needs iOS 16.4 or newer.'
+                : 'This browser cannot have them. Chrome and Firefox can.'}
+            </p>
+          {:else if blocked}
+            <p data-testid="phone-blocked">
+              This phone blocks messages from ED-Finder. To let them through:
+            </p>
+            <WhereToLook why="blocked" />
+            <p>Then come back here.</p>
+          {:else}
+            <Key kind="main" disabled={busy} onclick={() => void on()}
+              >{busy ? 'Asking…' : 'On'}</Key
+            >
+            <p class="small">
+              Your phone asks too: press “Allow”. Google, Mozilla or Apple
+              brings the messages, and cannot read them.
+            </p>
+          {/if}
         {/if}
-      {/if}
-      {#if others.length > 0}
-        <ul
-          class="others"
-          aria-label={mine ? 'Your other phones' : 'Your phones'}
-        >
-          {#each others as one (one.phone_id)}
-            <li>
-              <span
-                ><strong>{one.name}</strong>, since {day.format(
-                  new Date(one.added_at),
-                )}{#if !one.signed_in}. Nobody is signed in there, so nothing
-                  comes. Sign in on it once and it goes on.{/if}</span
-              >
-              {#if one.signed_in}<Key
+        {#if others.length > 0}
+          <ul
+            class="others"
+            aria-label={mine ? 'Your other phones' : 'Your phones'}
+          >
+            {#each others as one (one.phone_id)}
+              <li>
+                <span
+                  ><strong>{one.name}</strong>, since {day.format(
+                    new Date(one.added_at),
+                  )}{#if !one.signed_in}. Nobody is signed in there, so nothing
+                    comes. Sign in on it once and it goes on.{/if}</span
+                >
+                {#if one.signed_in}<Key
+                    disabled={busy}
+                    aria-label={`Send a test to ${one.name}`}
+                    onclick={() => void tryIt(one)}>Test</Key
+                  >{/if}
+                <Key
                   disabled={busy}
-                  aria-label={`Send a test to ${one.name}`}
-                  onclick={() => void tryIt(one)}>Test</Key
-                >{/if}
-              <Key
-                disabled={busy}
-                aria-label={`No more messages on ${one.name}`}
-                onclick={() => void off(one)}>Off</Key
-              >
-              {@render tested(one)}
-            </li>
-          {/each}
-        </ul>
+                  aria-label={`No more messages on ${one.name}`}
+                  onclick={() => void off(one)}>Off</Key
+                >
+                {@render tested(one)}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if problem}<p role="alert">{problem}</p>{/if}
       {/if}
-      {#if problem}<p role="alert">{problem}</p>{/if}
-    {/if}
-  </section>
-{/if}
+    </div>
+  {/if}
+</section>
 
 <style>
+  .waiting {
+    visibility: hidden;
+  }
   p {
     margin: 0.35rem 0 0.7rem;
     font-size: 0.88rem;
