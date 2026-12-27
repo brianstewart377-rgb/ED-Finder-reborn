@@ -257,7 +257,7 @@ describe('"Docked? Build it" on a build’s card', () => {
   it('has no estimate of the tonnes where the real site says them', () => {
     // A real check's own tonnes, on this step: it is linked, and still only
     // planned here, as with "follow the game" switched off.
-    const real = evaluated as unknown as PlanEvaluationV1;
+    const real = evaluated.answer as unknown as PlanEvaluationV1;
     const evaluation = {
       ...real,
       cargo: {
