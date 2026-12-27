@@ -80,6 +80,19 @@ describe('what was just brought', () => {
     );
   });
 
+  it('tells each load by itself on an evening of short trips from a carrier close by', () => {
+    let told: readonly Brought[] = [];
+    let before = lists(build(1, '21:20', good('Steel', 0, 9_000)));
+    for (const [load, time] of ['21:25', '21:30', '21:35', '21:40'].entries()) {
+      const next = lists(
+        build(1, time, good('Steel', 784 * (load + 1), 9_000)),
+      );
+      told = withBrought(told, before, next);
+      expect(says(told)).toBe(`784 at ${time}: Steel 784`);
+      before = next;
+    }
+  });
+
   it('is told for half an hour, and of the builds being looked at alone', () => {
     const two = lists(
       build(1, '20:00', good('Steel', 100)),

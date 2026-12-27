@@ -20,8 +20,9 @@ export interface Brought {
 }
 
 /** The game writes a new list for each good that is handed over: those of one
- * visit are one delivery. */
-const ONE_VISIT_MS = 10 * 60_000;
+ * visit are one delivery. From a carrier close by the next load is there in
+ * five minutes, and is told by itself. */
+const ONE_VISIT_MS = 3 * 60_000;
 /** For so long it is told. */
 const TOLD_MS = 30 * 60_000;
 
