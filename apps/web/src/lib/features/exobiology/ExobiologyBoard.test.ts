@@ -1165,14 +1165,14 @@ describe('the words', () => {
       'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there: about 1 time in 4.',
     );
     expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
-      text: 'Not walked on 2 days ago',
+      text: 'Untouched 2 days ago',
       tone: 'good',
     });
     expect(bonusReason(free(seen_at, 0.999))).toContain(
       'Nobody had walked here on 20 December 2026. That counts for a little less each day',
     );
     expect(bonusBadge(free('2026-03-01T10:00:00Z', 0.86), NOW)).toEqual({
-      text: 'Not walked on in March 2026',
+      text: 'Untouched in March 2026',
       tone: 'fair',
     });
     // Someone mapped it since: no longer said, but reckoned.

@@ -710,7 +710,7 @@
 
   /** What the chip of each planet says of the first-time bonus. */
   const UNTOUCHED =
-    'Of ten planets like this one, how many nobody has walked on yet: by its weight, its signals of life, how old its record is and how near people live. Nobody has said so of this one. Where nobody has walked, the first-time bonus is there. Where somebody has, it still is about 1 time in 4.';
+    'Of ten planets like this one, how many nobody has walked on yet. On those the first-time bonus is still to be had. Where somebody has walked it is there about 1 time in 4.';
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 </script>
 
@@ -949,10 +949,7 @@
             ? `${answer.looking_for.name} pays`
             : `These ${answer.looking_for.species.length} species pay`}
           {pays?.alone}, or {pays?.bonus} with the
-          <Term
-            label="first-time bonus"
-            help="Paid to the first commander to sell a species from that planet. It is gone in systems people live in, so those are left out."
-          />.
+          <Term of="first-time-bonus" label="first-time bonus" />.
         </p>
         {#if same}
           <p data-testid="exo-same-bonus">
@@ -986,25 +983,18 @@
           <div class="legend">
             <h2>{order ? 'In a good order' : 'Best first'}</h2>
             <Term
-              label="Chance"
+              of="chance"
               help={oneSpecies
-                ? 'How often planets like this one have the species.'
-                : 'How often planets like this one have the species. The big figure is for the one named first. "Can grow" means players have found the species on planets of this kind, and nobody has measured how often.'}
+                ? undefined
+                : 'The big figure is for the one named first.'}
             />
-            <Term
-              label="On average"
-              help={`What such a trip pays on average: how likely the species and the bonus are is in it already. "If it is there" is the pay when you find it. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side: pauses and the way to sell are not in it. ${
-                oneSpecies
-                  ? 'A long shot can rank high: you scan first, and land only if there is life.'
-                  : 'All that is likely to live on a planet is in it, each species by its own chance, and the time for each too. Systems where something only can grow come last.'
-              }`}
-            />
+            <Term of="on-average" />
             {#if !same}<Term
                 label="Untouched"
                 help={`${UNTOUCHED}${
                   answer.walks_recorded
-                    ? ' "Walked on" and "Not walked on" come from what players reported.'
-                    : ' ED-Finder has no record yet of who has walked where.'
+                    ? ' "Walked on" and "Untouched 2 days ago" are what players saw.'
+                    : ''
                 }`}
               />{/if}
           </div>
