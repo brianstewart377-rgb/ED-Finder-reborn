@@ -13,13 +13,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
 import type { PlanBodyChoicesV1, PlanCatalogueV1 } from '$lib/api/client';
 import { ApiError } from '@ed-finder/api-client/core';
+import { GLOSSARY } from '$lib/words/glossary';
 import recorded from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
 import bodyFile from './__fixtures__/plan-body-real.json';
 import goodsFile from './__fixtures__/plan-goods-real.json';
 import real from './__fixtures__/plan-propose-real.json';
 import BodyCardTestHost from './BodyCardTestHost.svelte';
 import type { CouldHave } from './body-could-have';
-import { goodsTable } from './goods';
+import { goodsTable, readWords } from './goods';
 import { resolvePlanLocations } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 
@@ -94,6 +95,18 @@ it('asks only when pressed, and shows the three that sell the most', async () =>
   expect(third).toHaveTextContent('Best for Refinery');
   // The four others fold, and none of this is a wall of text.
   expect(screen.getByText('4 more')).toBeInTheDocument();
+});
+
+it('says how sure it is, and that the rest of the plan stays', async () => {
+  const { could } = show('11 c');
+  await press();
+  await shown();
+  await fireEvent.click(
+    screen.getByRole('button', { name: 'How sure is this?' }),
+  );
+  expect(screen.getByRole('tooltip')).toHaveTextContent(
+    `${GLOSSARY['two-strongest'].says} The rest of your plan stays as it is. ${readWords(could.table!.read)}`,
+  );
 });
 
 it('names the goods in words, and which ports would lose some', async () => {

@@ -12,12 +12,13 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import type { PlanCatalogueV1, PlanSellV1 } from '$lib/api/client';
+import { GLOSSARY } from '$lib/words/glossary';
 import recorded from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import goodsFile from './__fixtures__/plan-goods-real.json';
 import real from './__fixtures__/plan-propose-real.json';
 import sellFile from './__fixtures__/plan-sell-real.json';
-import { goodsTable } from './goods';
+import { goodsTable, readWords } from './goods';
 import { resolvePlanLocations } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 import type { WantToSell } from './sell-ways';
@@ -112,6 +113,18 @@ describe('I want it to sell', () => {
     expect(small).toHaveTextContent('2 × Small industrial settlement');
     expect(small).toHaveTextContent('About 5,690 t, earns 2 T2');
     expect(screen.queryByText(/not enough free slots/)).toBeInTheDocument();
+  });
+
+  it('says how sure it is, and from how many real ports it is known', async () => {
+    const { props } = show('site-15');
+    await choose('powergenerators');
+    await ways(/^Ways to sell Power Generators/);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'How sure is this?' }),
+    );
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      `${GLOSSARY['two-strongest'].says} ${readWords(props.goods.read)}`,
+    );
   });
 
   it('says in short what comes and goes, and folds the other ports', async () => {
