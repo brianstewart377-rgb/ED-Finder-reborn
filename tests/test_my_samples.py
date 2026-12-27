@@ -26,7 +26,8 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import my_samples, rules, targets  # noqa: E402
-from edfinder_api.routers import exobiology as route  # noqa: E402
+from edfinder_api.routers import exobiology as targets_route  # noqa: E402
+from edfinder_api.routers import exobiology_samples as route  # noqa: E402
 from tests.helpers import exobiology_systems as real, my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.eddn_bodies import line as body_line  # noqa: E402
 from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
@@ -607,7 +608,7 @@ def ask(monkeypatch):
         async def __aexit__(self, *_):
             return False
 
-    monkeypatch.setattr(route, "get_request_user", who_is_asking)
+    monkeypatch.setattr(targets_route, "get_request_user", who_is_asking)
 
     def get(reads, signed_in=True):
         monkeypatch.setattr(my_samples, "read", reads)
@@ -680,8 +681,8 @@ def test_a_sampled_planet_adds_nothing_to_its_trip_and_a_finished_system_comes_l
     stop = next(one for one in after if one.system == first.system)
     assert stop.targets[-1].planet.name == names[0] and stop.pay_cr == first.targets[1].pay_cr
     assert after[-1].system == alone.system and after[-1].sampled and not after[-2].sampled
-    answer = route.answer(rules.CHOICES["stratum-tectonicas"], route.ExobiologyPlace(id64="1", name="x"), 60, 30,
-                          with_sampled(found, **{name: "stratum_07" for name in names}), real.RECORDED)
+    answer = targets_route.answer(rules.CHOICES["stratum-tectonicas"], targets_route.ExobiologyPlace(id64="1", name="x"), 60, 30,
+                                  with_sampled(found, **{name: "stratum_07" for name in names}), real.RECORDED)
     assert (answer.total, answer.total_stops) == (sum(len(one.targets) for one in before) - 2, len(before) - 1)
     assert sum(target.sampled_at == WHEN for one in answer.stops for target in one.targets) >= 1
 

@@ -12919,6 +12919,38 @@ export type GetExobiologyLastSeenResponses = {
 
 export type GetExobiologyLastSeenResponse = GetExobiologyLastSeenResponses[keyof GetExobiologyLastSeenResponses];
 
+export type GetExobiologyFlownPastData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Commander
+         *
+         * How far they are is from where this one of the member's commanders was last seen, by the Frontier ID
+         */
+        commander?: string | null;
+    };
+    url: '/api/v1/exobiology/flown-past';
+};
+
+export type GetExobiologyFlownPastErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyFlownPastError = GetExobiologyFlownPastErrors[keyof GetExobiologyFlownPastErrors];
+
+export type GetExobiologyFlownPastResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyFlownPast;
+};
+
+export type GetExobiologyFlownPastResponse = GetExobiologyFlownPastResponses[keyof GetExobiologyFlownPastResponses];
+
 export type GetExobiologyWhereToSellData = {
     body?: never;
     path?: never;
@@ -12997,38 +13029,6 @@ export type SayNothingOnBoardResponses = {
 };
 
 export type SayNothingOnBoardResponse = SayNothingOnBoardResponses[keyof SayNothingOnBoardResponses];
-
-export type GetExobiologyFlownPastData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Commander
-         *
-         * How far they are is from where this one of the member's commanders was last seen, by the Frontier ID
-         */
-        commander?: string | null;
-    };
-    url: '/api/v1/exobiology/flown-past';
-};
-
-export type GetExobiologyFlownPastErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetExobiologyFlownPastError = GetExobiologyFlownPastErrors[keyof GetExobiologyFlownPastErrors];
-
-export type GetExobiologyFlownPastResponses = {
-    /**
-     * Successful Response
-     */
-    200: ExobiologyFlownPast;
-};
-
-export type GetExobiologyFlownPastResponse = GetExobiologyFlownPastResponses[keyof GetExobiologyFlownPastResponses];
 
 export type GetExobiologyCodexData = {
     body?: never;

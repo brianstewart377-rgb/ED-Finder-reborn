@@ -37,6 +37,7 @@ from edfinder_api.haul import claims, heard, keys  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
+from edfinder_api.routers import exobiology_samples as samples_route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from v3_spansh.contracts import macro_grid_key  # noqa: E402
 
@@ -1265,6 +1266,7 @@ def site(monkeypatch, found):
         app.state.limiter = limiter
         app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
         app.include_router(route.router)
+        app.include_router(samples_route.router)
         app.dependency_overrides[get_pool] = lambda: pool or NoDatabase()
 
         async def run():

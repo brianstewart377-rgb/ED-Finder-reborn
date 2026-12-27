@@ -167,12 +167,12 @@ class Site:
         from edfinder_api.auth import AuthenticatedUser
         from edfinder_api.config import settings
         from edfinder_api.routers import (
-            changes, exobiology, haul, last_visit, member_marks, my_route, plugin_events, plugin_journal, plugin_keys,
-            plugin_position, plugin_tracker, v3_journal)
+            changes, exobiology, exobiology_samples, haul, last_visit, member_marks, my_route, plugin_events, plugin_journal,
+            plugin_keys, plugin_position, plugin_tracker, v3_journal)
 
         self.connection, self.monkeypatch, self.clock = connection, monkeypatch, clock
-        self.routers = (changes, exobiology, haul, last_visit, member_marks, my_route, plugin_events, plugin_journal, plugin_keys,
-                        plugin_position, plugin_tracker, v3_journal)
+        self.routers = (changes, exobiology, exobiology_samples, haul, last_visit, member_marks, my_route, plugin_events,
+                        plugin_journal, plugin_keys, plugin_position, plugin_tracker, v3_journal)
         self.origin = settings.cors_origins.split(",")[0].strip().rstrip("/")
         self.accounts: dict[str, uuid.UUID] = {}
         self.down = False

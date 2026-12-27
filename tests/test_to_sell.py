@@ -20,7 +20,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import jump_range, targets, to_sell  # noqa: E402
-from edfinder_api.routers import exobiology as route  # noqa: E402
+from edfinder_api.routers import exobiology_samples as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
