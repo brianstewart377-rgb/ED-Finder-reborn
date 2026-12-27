@@ -72,6 +72,8 @@
   const card = $derived(economies.data?.card ?? null);
   const best = $derived(card?.picks[0] ?? null);
   const upTo = $derived(best?.numbers[0]?.ground_part ?? null);
+  /** Between words, for who hears them. */
+  const SPACE = ' ';
   /** A gauge runs to 10, which is about as far as one body goes. */
   const FULL = 10;
 
@@ -217,9 +219,9 @@
               <button type="button" onclick={() => ontab('stations')}>
                 <strong>{port.name}</strong>
                 {#each port.economies as one (one.name)}
-                  <span style:--economy-colour={economyColour(one.name)}
-                    ><i aria-hidden="true"></i>{one.words}{#if one.share}{' '}<b
-                        >{one.share}</b
+                  {SPACE}<span style:--economy-colour={economyColour(one.name)}
+                    ><i aria-hidden="true"
+                    ></i>{one.words}{#if one.share}{SPACE}<b>{one.share}</b
                       >{/if}</span
                   >
                 {/each}
