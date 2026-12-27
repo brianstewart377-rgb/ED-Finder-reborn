@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseEconomySearchParams } from './economy-state';
 import { findHome, findOptions } from './find-home';
+import { findClaimable } from './find-link';
+import { parseExploreSearchParams } from './search-state';
 
 describe('where the app opens Find', () => {
   it('opens Find by economy with nothing chosen', () => {
@@ -10,6 +12,15 @@ describe('where the app opens Find', () => {
       parseEconomySearchParams(new URL(findHome(), 'http://l').searchParams),
     ).toEqual({
       state: { on: true, economies: [], order: 'strongest' },
+      issues: [],
+    });
+  });
+
+  it('opens it with only what can be claimed now', () => {
+    const { searchParams } = new URL(findClaimable(), 'http://l');
+    expect(parseEconomySearchParams(searchParams).state.on).toBe(true);
+    expect(parseExploreSearchParams(searchParams)).toMatchObject({
+      claimable: true,
       issues: [],
     });
   });
