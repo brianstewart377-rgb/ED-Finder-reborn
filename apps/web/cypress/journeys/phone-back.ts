@@ -1,4 +1,5 @@
 import {
+  aMemberOpensThePlan,
   aSignedOutVisitor,
   findByEconomyAnswers,
   unanswered,
@@ -78,6 +79,30 @@ describe('What Back does on a phone', () => {
     cy.location('pathname').should('eq', '/find');
     cy.contains('h1', 'Best for Refinery').should('be.visible');
     cy.get(why).should('not.exist');
+  });
+
+  it('shuts Build order in Plan, which changes the page’s address as it opens', () => {
+    const order = '[data-testid=plan-panel-order]';
+    const shut = () => {
+      cy.get(order).should('not.be.visible');
+      cy.location('pathname').should('eq', '/build/plan');
+      cy.location('search').should('not.contain', 'tab=');
+      step().should('not.have.property', 'ed-finder:over');
+    };
+    aMemberOpensThePlan(() => []);
+    cy.viewport(390, 844);
+    cy.get('#plan-tool-order').click();
+    cy.get(order).should('be.visible');
+    cy.location('search').should('contain', 'tab=');
+    step().should('have.property', 'ed-finder:over', 1);
+    cy.go('back');
+    shut();
+
+    cy.get('#plan-tool-order').click();
+    cy.get(order).should('be.visible');
+    step().should('have.property', 'ed-finder:over', 1);
+    cy.get('[data-testid=plan-panel-order-close]').click();
+    shut();
   });
 
   it('leaves Back to the page at a desk, where a panel stands beside it', () => {
