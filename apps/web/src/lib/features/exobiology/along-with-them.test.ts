@@ -459,7 +459,7 @@ it('says of one who plays that their place is an old one, the same in the switch
   await waitFor(() =>
     expect(said()[1][0]).toBe('Test Commander One, here playing now'),
   );
-  expect(line()).toHaveTextContent('and is there now.');
+  expect(line()).toHaveTextContent(`in ${real.start.name}.`);
   expect(screen.queryByText('Why so old?')).toBeNull();
 });
 
@@ -489,7 +489,7 @@ it.each([true, false])(
       expect(range()).toHaveValue('30');
       expect(box()).toHaveValue(real.start.name);
       expect(line()).toHaveTextContent(
-        'Test Commander One is playing on the gaming PC, and is there now.',
+        `Test Commander One is playing on the gaming PC, in ${real.start.name}.`,
       );
     }
     expect(targets()).toEqual([real.start.id64]);
@@ -599,7 +599,7 @@ it.each([true, false])(
     expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
     await waitFor(() =>
       expect(line()).toHaveTextContent(
-        'Test Commander Two is playing on the gaming PC, and is there now.',
+        'Test Commander Two is playing on the gaming PC, in Between Stars.',
       ),
     );
     expect(box()).toHaveValue('Between Stars');

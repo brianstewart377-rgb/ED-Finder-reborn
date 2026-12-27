@@ -628,7 +628,7 @@ describe('What a member does on the Exobiology page', () => {
         };
         cy.get('[data-testid=exo-last-place]').should(
           'have.text',
-          'Test Commander One is playing on the gaming PC, and is there now.',
+          `Test Commander One is playing on the gaming PC, in ${start.system.name}.`,
         );
         cy.get('[data-testid=exo-go]').click();
         cy.contains('[data-testid=exo-go]', 'Done, copy the next');
