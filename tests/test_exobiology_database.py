@@ -461,7 +461,7 @@ def docked(galaxy: Galaxy, system_id64: int, at: datetime, journal_fid: str | No
 
 
 def jumped(galaxy: Galaxy, kind: str, system: str | None, at: datetime, payload: dict | None = None,
-           commander: uuid.UUID | None = None) -> None:
+           commander: uuid.UUID | None = None, **key: str) -> None:
     """One line of an uploaded journal, without the upload it came in."""
     with galaxy.connection.transaction():
         galaxy.connection.execute("SET LOCAL session_replication_role = replica")
@@ -471,7 +471,7 @@ def jumped(galaxy: Galaxy, kind: str, system: str | None, at: datetime, payload:
                     event_type, event_key, event_payload, event_timestamp, source_record_hash, owner_commander_id)
                VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s)""",
             (uuid.uuid4(), MINE, uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), kind,
-             json.dumps({"SystemAddress": system, "timestamp": at.isoformat()}), json.dumps(payload or {}), at,
+             json.dumps({"SystemAddress": system, "timestamp": at.isoformat(), **key}), json.dumps(payload or {}), at,
              bytes(32), commander))
 
 
@@ -484,6 +484,11 @@ def test_the_newest_place_a_member_was_seen(galaxy):
     seen = last_seen(galaxy)
     assert (seen.id64, seen.name, seen.source) == (LOGGED, real.records()[LOGGED]["name"], "journal")
     assert seen.seen_at == day + timedelta(days=1)
+    # The last line of a sample can come after the jump, and names the system they have left.
+    jumped(galaxy, "ScanOrganic", str(MAPPED), day + timedelta(days=1, minutes=5), ScanType="Analyse")
+    assert last_seen(galaxy) == seen
+    jumped(galaxy, "ScanOrganic", str(LOGGED), day + timedelta(days=1, minutes=6), ScanType="Log")
+    assert last_seen(galaxy).seen_at == day + timedelta(days=1, minutes=6)
     # A number that is none: it is not known where they are now, and not said to be where they were days ago.
     jumped(galaxy, "FSDJump", "18446744073709551615", day + timedelta(days=3))
     assert last_seen(galaxy) is None
