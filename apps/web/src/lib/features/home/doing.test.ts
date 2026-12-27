@@ -79,12 +79,12 @@ describe('what the large card is about', () => {
   const list = (
     kind: 'trip' | 'buying',
     sent = 2000,
-    { done = 0, to = '1' as string | null | undefined } = {},
+    { done = 0, to = '1' } = {},
   ) => ({
     kind,
     done,
     sent_at: ago(sent),
-    stops: [{ system_id64: to ?? null, system: 'Sol' }],
+    stops: [{ system_id64: to, system: 'Sol' }],
   });
 
   it('goes by the list in EDMC where nothing was done lately, and then by whose build it is', () => {
@@ -105,7 +105,7 @@ describe('what the large card is about', () => {
     expect(lead(old, who, { list: list('buying', 60) })).toBe('build');
     expect(lead(old, who, { list: list('buying', 600) })).toBe('flight');
     // "Load there, then bring it": a trip to the site.
-    const to = old.system_id64;
+    const to = old.system_id64!;
     expect(lead(old, who, { list: list('trip', 60, { to }) })).toBe('build');
     expect(lead(old, who, { list: list('trip', 60) })).toBe('flight');
   });
