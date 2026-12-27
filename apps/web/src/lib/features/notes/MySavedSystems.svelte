@@ -9,7 +9,8 @@
   import Field from '$lib/components/kit/Field.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import SystemName from '$lib/components/kit/SystemName.svelte';
-  import { apart, createMyPlaces } from '$lib/components/system-from-me.svelte';
+  import { createMyPlaces } from '$lib/components/system-from-me.svelte';
+  import { apart } from '$lib/spatial/apart';
   import type { Id64 } from '$lib/domain/id64';
   import type { ClaimLine } from '$lib/features/claims/can-claim';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
@@ -28,6 +29,7 @@
   import BookmarkKey from './BookmarkKey.svelte';
   import type { createMyNotes } from './my-notes.svelte';
   import { whenInWords } from './note-words';
+  import { inARow } from '$lib/words/in-a-row';
 
   let {
     notes,
@@ -105,13 +107,12 @@
       : [],
   );
   /** The first few by name: these are shown nowhere else. */
-  const named = $derived.by(() => {
-    const names = notHere.map(({ name }) => name);
-    const last =
-      names.length > 5 ? `${names.length - 4} more` : (names.at(-1) ?? '');
-    const first = names.slice(0, names.length > 5 ? 4 : -1);
-    return first.length ? `${first.join(', ')} and ${last}` : last;
-  });
+  const named = $derived(
+    inARow(
+      notHere.map(({ name }) => name),
+      5,
+    ),
+  );
   const answered = (systems: readonly Id64[]) =>
     broughtOver.set([...new Set([...$broughtOver.value, ...systems])]);
 

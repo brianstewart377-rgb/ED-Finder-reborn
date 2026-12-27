@@ -7,7 +7,7 @@
   import { jumpsText, millions } from '$lib/features/exobiology/exobiology';
   import { leg } from '$lib/features/exobiology/good-order';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
-  import { ago } from '$lib/features/haul/carrier-link';
+  import { ago } from '$lib/words/ago';
   import { lightYears } from '$lib/features/haul/haul';
   import { seenThere } from '$lib/features/last-seen/last-seen';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';

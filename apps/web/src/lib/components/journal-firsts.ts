@@ -6,6 +6,7 @@ import type {
   JournalBodyFact,
   JournalBodyFirsts,
 } from '$lib/api/client';
+import { inARow } from '$lib/words/in-a-row';
 
 export const NOT_IN_JOURNALS = 'Not in the journals you have uploaded';
 
@@ -63,11 +64,6 @@ const day = new Intl.DateTimeFormat(LANGUAGE, {
   year: 'numeric',
   timeZone: 'UTC',
 });
-
-const inARow = (words: string[]): string =>
-  words.length < 2
-    ? words.join('')
-    : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
 /** What the member did there in full, for the chosen body. */
 export function doneInWords(done: JournalBodyDone): string[] {

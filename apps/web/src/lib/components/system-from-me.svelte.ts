@@ -11,8 +11,9 @@ import { carrierSystem, seenWhen } from '$lib/features/haul/carrier-where';
 import { lightYears } from '$lib/features/haul/haul';
 import { lastHeard } from '$lib/features/last-seen/last-seen';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+import { apart, type Place } from '$lib/spatial/apart';
 
-export type Place = Readonly<{ x: number; y: number; z: number }>;
+export { apart };
 export interface Away {
   /** "you", "Test Commander One", "carrier AAA-000", "Sol". */
   from: string;
@@ -21,9 +22,6 @@ export interface Away {
    * ago". */
   where: string;
 }
-
-export const apart = (one: Place, other: Place): number =>
-  Math.hypot(one.x - other.x, one.y - other.y, one.z - other.z);
 
 /** "38.4 ly", or that they are there. */
 export const awayText = (ly: number): string =>

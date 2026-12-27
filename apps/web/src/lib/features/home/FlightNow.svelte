@@ -18,7 +18,7 @@
   } from '$lib/features/exobiology/exobiology';
   import { leg } from '$lib/features/exobiology/good-order';
   import { credits } from '$lib/features/exobiology/my-samples';
-  import { ago } from '$lib/features/haul/carrier-link';
+  import { ago } from '$lib/words/ago';
   import { lightYears } from '$lib/features/haul/haul';
   import { seenWords } from '$lib/features/ports/ports';
   import { placeIsOld, type Seen } from '$lib/features/last-seen/last-seen';

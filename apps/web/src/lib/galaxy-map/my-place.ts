@@ -6,6 +6,7 @@ import { aimAtAll } from './flight-log';
 import type { MapAim } from './GalaxyMap.svelte';
 import type { MapDrawing, MapSystem, Rgb } from './map-content';
 import { picture } from './numbered-stops';
+import { apart } from '$lib/spatial/apart';
 
 /** One of the member's commanders, where the site last heard of them. */
 export type MyPlace = Readonly<{
@@ -85,8 +86,7 @@ export function lookAtMe(
 ): MapAim | null {
   const own = me.find(({ first }) => first)?.place;
   if (!own) return null;
-  const away = (one: MapSystem) =>
-    Math.hypot(one.x - own.x, one.y - own.y, one.z - own.z);
+  const away = (one: MapSystem) => apart(one, own);
   const [carrier] = carriers
     .filter((one) => away(one) <= CARRIER_WITHIN_LY)
     .toSorted((one, other) => away(one) - away(other));

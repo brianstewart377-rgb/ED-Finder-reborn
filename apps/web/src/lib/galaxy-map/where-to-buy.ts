@@ -10,7 +10,7 @@
 import { figure } from '$lib/words/figures';
 import { thisMinute } from '$lib/words/this-minute';
 import type { HaulOffer, HaulSellersAnswer } from '$lib/api/client';
-import { ago } from '$lib/features/haul/carrier-link';
+import { ago } from '$lib/words/ago';
 import {
   ageText,
   asOf,

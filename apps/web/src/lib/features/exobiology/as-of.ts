@@ -13,6 +13,7 @@ import type {
 } from '$lib/api/client';
 import { sendingSince } from '$lib/features/pcs/who-sends';
 import { LANGUAGE } from '$lib/words/figures';
+import { inARow } from '$lib/words/in-a-row';
 
 const MINUTE = 60_000;
 /** Journals that end longer ago than this say nothing of now. */
@@ -242,7 +243,7 @@ export function whoseEnd(asOf: AsOf | null, now: Date): string | null {
     ({ whose, at }, place) =>
       `${whose}’s ${place === 0 ? 'journals end ' : ''}on ${atTime(at, now)}`,
   );
-  return `${new Intl.ListFormat(LANGUAGE).format(each)}.`;
+  return `${inARow(each)}.`;
 }
 
 /** "22 December, 15:03", on the member's own clock; with the year when it is
