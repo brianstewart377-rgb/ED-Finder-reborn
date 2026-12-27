@@ -976,6 +976,10 @@ describe('What a visitor does', () => {
     // same choices as the small + in its row. The list itself has only the +.
     cy.contains('button', 'Add a build here').should('not.exist');
     cy.get('[data-plan-body]').first().find('.body-name').click();
+    // It is seen in the list which one that is.
+    cy.get('[data-plan-body] .body-name[aria-pressed=true]')
+      .should('have.length', 1)
+      .and('have.css', 'text-decoration-line', 'underline');
     // Its card opens beside the layout, with what a port there would start
     // with.
     cy.contains('[data-plan-body-card]', 'If a Coriolis were built here');

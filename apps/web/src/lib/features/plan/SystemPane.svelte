@@ -1403,6 +1403,12 @@
   :global(.plan-workspace) .body-name:is(:hover, :focus-visible) {
     color: var(--heading-on-plate);
   }
+  /* The one whose card is open. (A round corner would cut the line's ends off.) */
+  :global(.plan-workspace) .body-name[aria-pressed='true'] {
+    border-radius: 0;
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
   .body-features {
     display: flex;
     flex: 0 0 auto;
