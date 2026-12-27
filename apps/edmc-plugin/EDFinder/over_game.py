@@ -492,7 +492,9 @@ class OverGame:
         if self.here is not None and self.here.on() and (not self.has or self.here.has_the_screen()):
             # Without a build or a stop the rest, the clocks, is the other's to say.
             return {}
-        return panels.build_panel(view, told.clocks, told.unsold, (*((told.here,) if told.here else ()), *told.spots)).drawn(self.prefix, *place.corner())
+        # With "Draw what to do here" switched off no planet is said here either.
+        spots = (*((told.here,) if told.here else ()), *told.spots) if self.here is not None and self.here.on() else ()
+        return panels.build_panel(view, told.clocks, told.unsold, spots).drawn(self.prefix, *place.corner())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         lines = lines_of(self.tracker.view(), place)

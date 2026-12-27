@@ -311,9 +311,12 @@ def system_panel(told: Told) -> Panel:
         panel.rule()
         if told.here is None:
             # Else "104 M ×5" could be taken for five times that.
-            counted_in = any(spot.walked is False and spot.in_short for spot in told.spots[:SPOTS_SHOWN])
+            shown = told.spots[:SPOTS_SHOWN]
+            counted_in = any(spot.walked is False and spot.in_short for spot in shown)
+            counted = [bool(spot.left) for spot in shown]
             panel.pair(told.nothing[:1].upper() + told.nothing[1:] or (
-                "Planets with life" if told.spots[0].left else "Life not counted yet"), "×5 counted in" if counted_in else "", QUIET, GREEN)
+                "Planets with life" if all(counted) else "Planets here, best first" if any(counted) else "Life not counted yet"),
+                "×5 counted in" if counted_in else "", QUIET, GREEN)
         _spots(panel, told.spots, told.more, told.here is not None)
     elif told.nothing:
         panel.rule()
