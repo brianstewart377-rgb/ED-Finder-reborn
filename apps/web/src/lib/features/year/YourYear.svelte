@@ -22,7 +22,7 @@
   import SiteAway from '$lib/components/SiteAway.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { pickedCommander } from '$lib/features/build/commanders';
-  import { counted, credits } from '$lib/features/exobiology/my-samples';
+  import { credits } from '$lib/features/exobiology/my-samples';
   import { timeZone } from '$lib/features/map/flight-log.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { commanderShown } from '$lib/persistence/stores';
@@ -31,9 +31,10 @@
   import { yearToLookBackOn } from './look-back';
   import {
     askedFor,
+    bestLine,
     factsLine,
     figuresOf,
-    howFar,
+    leadOf,
     periodChoices,
     periodName,
     weekday,
@@ -99,6 +100,7 @@
 
   let keeping = $state(false);
   const something = $derived(Boolean(told?.first_day));
+  const lead = $derived(told ? leadOf(told) : null);
   const figures = $derived(told ? figuresOf(told) : []);
   const best = $derived(told?.best_day ?? null);
   const far = $derived(told?.farthest ?? null);
@@ -189,12 +191,12 @@
     <Panel class="map" data-testid="year-map"><YearMap {told} {marks} /></Panel>
     <div class="figures" data-testid="year-figures">
       <div class="lead">
-        <BigNumber
-          label="Light years"
-          value={told.light_years}
-          format={(value) => figure(value)}
-          note={howFar(told.light_years) ?? undefined}
-        />
+        {#if lead}<BigNumber
+            label={lead.label}
+            value={lead.value}
+            format={(value) => figure(value)}
+            note={lead.note}
+          />{/if}
       </div>
       {#each figures as one (one.label)}
         <BigNumber
@@ -211,11 +213,7 @@
     {#if best}
       <Panel title="Your best day" data-testid="year-best">
         <p class="lead-line">{weekday(best.day)}</p>
-        <p>
-          {best.samples
-            ? `${counted(best.samples, 'sample')} worth ${credits(best.worth_cr)}`
-            : `${figure(best.light_years)} light years in ${counted(best.jumps, 'jump')}`}
-        </p>
+        <p>{bestLine(best)}</p>
         <Key href={mapHref(null, best.day)}>See that day</Key>
       </Panel>
     {/if}

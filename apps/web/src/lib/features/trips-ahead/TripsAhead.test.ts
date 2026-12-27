@@ -1115,7 +1115,7 @@ describe('one trip, planned and flown', () => {
     );
     await waitFor(() =>
       expect(inTheLog()).toEqual([
-        '4 stops planned, at least 3 visited, 105 M sampled flown 20 Dec 2026 to 22 Dec 2026. Open it',
+        '4 stops planned, at least 3 visited, at least 105 M sampled flown 20 Dec 2026 to 22 Dec 2026. Open it',
       ]),
     );
     expect(theRoutes.routes[0]).toMatchObject({ route_id, done: 6 });
@@ -1146,7 +1146,11 @@ describe('one trip, planned and flown', () => {
     const whole = CAME.route.map((stop) => ({ ...stop, joined: true }));
     const said = (more: Partial<api.JournalTripFlown>) =>
       cameOfInWords({ ...CAME, route: whole, ...more });
-    expect(said({})).toBe('4 stops planned, 3 visited, 105 M sampled');
+    // Of one sample the game did not say whether the first-time bonus is there.
+    expect(said({})).toBe('4 stops planned, 3 visited, at least 105 M sampled');
+    expect(said({ sampled_is_least: false })).toBe(
+      '4 stops planned, 3 visited, 105 M sampled',
+    );
     // Not one jump of these days is there.
     expect(said({ stops_visited: null, sampled_cr: 0, route: [] })).toBe(
       '4 stops planned',
@@ -1155,7 +1159,12 @@ describe('one trip, planned and flown', () => {
       '1 stop planned, 1 visited',
     );
     expect(
-      said({ stops_planned: null, stops_visited: null, sampled_cr: 2_981_833 }),
+      said({
+        stops_planned: null,
+        stops_visited: null,
+        sampled_cr: 2_981_833,
+        sampled_is_least: false,
+      }),
     ).toBe('3.0 M sampled');
     expect(
       said({ stops_planned: null, stops_visited: null, sampled_cr: 0 }),

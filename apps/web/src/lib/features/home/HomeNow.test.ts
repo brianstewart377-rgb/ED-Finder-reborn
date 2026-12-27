@@ -1415,6 +1415,8 @@ describe('the front page of a member', () => {
         day: '2026-12-15',
         jumps: 12,
         light_years: 500,
+        carrier_jumps: 0,
+        carried_ly: 0,
         bodies_scanned: 20,
         earned_cr: 1_200_000_000,
         stops: [],
@@ -1455,6 +1457,64 @@ describe('the front page of a member', () => {
       expect(
         within(card).getByRole('link', { name: 'See that flight on the map' }),
       ).toHaveAttribute('href', '/map?log=2026-12-15');
+    });
+
+    it('says of a day on a carrier how far it carried them, and never that they flew it', async () => {
+      buildOf(second.journal_fid!, 48);
+      theyAre({ ...seen(first, 1, true), explored_at: NOW.toISOString() });
+      vi.mocked(api.getFlightDays).mockResolvedValue({
+        commanders: [
+          {
+            commander_id: 'id-1',
+            journal_fid: first.journal_fid!,
+            name: first.commander!,
+            days: ['2026-12-15'],
+          },
+        ],
+        time_zone: 'UTC',
+      });
+      const both = {
+        commander_id: 'id-1',
+        time_zone: 'UTC',
+        day: '2026-12-15',
+        jumps: 12,
+        light_years: 500,
+        carrier_jumps: 2,
+        carried_ly: 620,
+        bodies_scanned: 0,
+        earned_cr: 0,
+        stops: [],
+      };
+      const aboard = { ...both, jumps: 2, light_years: 0 };
+      for (const [day, words] of [
+        [
+          both,
+          /Flown today ?500 ly ?500 ly ?10 jumps, and 620 ly on a carrier/u,
+        ],
+        [aboard, /On a carrier today ?620 ly ?620 ly ?2 jumps/u],
+        [
+          { ...both, earned_cr: 9_000_000 },
+          /Sold today.*10 jumps, 500 ly, and 620 ly on a carrier/u,
+        ],
+        [
+          { ...aboard, earned_cr: 9_000_000 },
+          /Sold today.*2 jumps on a carrier, 620 ly/u,
+        ],
+        // The journals do not say where the carrier came from.
+        [
+          { ...aboard, earned_cr: 9_000_000, carried_ly: 0 },
+          /Sold today.*2 jumps on a carrier(?!,)/u,
+        ],
+      ] as const) {
+        vi.mocked(api.getFlightDay).mockResolvedValue(day);
+        render(HomeNow);
+        const card = await screen.findByTestId('now-flight');
+        await waitFor(() =>
+          expect(card.textContent!.replace(/\s+/gu, ' ')).toMatch(words),
+        );
+        if (!day.light_years) expect(card).not.toHaveTextContent('Flown');
+        cleanup();
+      }
     });
 
     it('keeps the first steps for who has nothing else yet', async () => {
