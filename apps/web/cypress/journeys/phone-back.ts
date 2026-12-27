@@ -34,7 +34,7 @@ describe('What Back does on a phone', () => {
     cy.contains('nav a', 'Find').click();
     cy.contains('h1', 'Find a system to build in');
 
-    cy.contains('button', 'Saved systems').click();
+    cy.contains('button', 'Bookmarks').click();
     cy.get(saved).should('be.visible');
     step().should('have.property', 'ed-finder:over', 1);
     cy.go('back');
@@ -42,7 +42,7 @@ describe('What Back does on a phone', () => {
     cy.location('pathname').should('eq', '/find');
 
     // Shut by its key, it leaves no step behind: Back leaves the page.
-    cy.contains('button', 'Saved systems').click();
+    cy.contains('button', 'Bookmarks').click();
     step().should('have.property', 'ed-finder:over', 1);
     cy.get(saved).contains('button', 'Close').click();
     cy.get(saved).should('not.be.visible');
@@ -116,7 +116,7 @@ describe('What Back does on a phone', () => {
     cy.viewport(1568, 1000);
     aSignedOutVisitor();
     cy.visit('/find', { onBeforeLoad: withoutGraphics });
-    cy.contains('button', 'Saved systems').click();
+    cy.contains('button', 'Bookmarks').click();
     cy.get(saved).should('be.visible');
     cy.contains('h1', 'Find a system to build in').should('be.visible');
     step().should('not.have.property', 'ed-finder:over');

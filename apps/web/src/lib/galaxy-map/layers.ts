@@ -221,7 +221,7 @@ export const MAP_LAYERS = [
   },
   {
     id: 'planned',
-    name: 'Planned too',
+    name: 'My plans',
     group: 'mine',
     about: 'Systems with only a plan. Only you see them.',
     startsOn: false,

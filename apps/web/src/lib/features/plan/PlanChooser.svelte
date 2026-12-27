@@ -151,7 +151,7 @@
   const whoseOf = (id64: string): string | null =>
     whoseText(whose.get(id64) ?? { fids: [], claimed: false }, commanders);
 
-  // Where to claim next: the member's saved systems, each with whether it can
+  // Where to claim next: the member's bookmarks, each with whether it can
   // be claimed now. Nothing of them is asked for before the panel is opened.
   let savedOpen = $state(false);
   let savedKey = $state<HTMLElement>();
@@ -231,7 +231,7 @@
               savedKey = currentTarget;
               savedOpen = !savedOpen;
             }}
-            data-testid="build-saved">Saved systems</Key
+            data-testid="build-saved">Bookmarks</Key
           >
           <Key href={resolve('/system/factions')}>Factions</Key>
         </div>
@@ -395,7 +395,7 @@
   </section>
   <SidePanel
     id="build-saved-systems"
-    heading="Saved systems"
+    heading="Bookmarks and notes"
     width="wide"
     open={savedOpen}
     trigger={savedKey}

@@ -452,7 +452,7 @@ describe('the line under the name', () => {
       ),
     );
     expect(links()).toEqual([
-      'Search near this system',
+      'Search near here',
       'Show on map',
       'Open your plan',
     ]);
@@ -693,7 +693,7 @@ describe('Inspect Explore navigation', () => {
       [...actions.querySelectorAll('a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Search near this system', 'Show on map', 'Plan here']);
+    ).toEqual(['Search near here', 'Show on map', 'Plan here']);
     expect(screen.getByRole('link', { name: 'Show on map' })).toHaveAttribute(
       'href',
       `/map?system=${inspectedId}`,
@@ -702,14 +702,14 @@ describe('Inspect Explore navigation', () => {
     expect(card.querySelector('header')).toContainElement(actions);
   });
 
-  it('Search near this system keeps the search, centred on and selecting this system', async () => {
+  it('Search near here keeps the search, centred on and selecting this system', async () => {
     arriveFrom(
       `archetype=flexible&min-tier=A&page_size=1&offset=2&near=${originalId}&selected=${originalId}&selected=42&system=43&system=44&campaign=survey`,
       { anchor },
     );
     render(InspectPageTestHost);
     await fireEvent.click(
-      screen.getByRole('link', { name: 'Search near this system' }),
+      screen.getByRole('link', { name: 'Search near here' }),
     );
     expect(mockedPage.url.pathname).toBe('/find');
     expect(mockedPage.url.searchParams.getAll('near')).toEqual([inspectedId]);
@@ -740,7 +740,7 @@ describe('Inspect Explore navigation', () => {
     render(InspectPageTestHost);
     await screen.findByRole('heading', { name: detail.name, level: 1 });
     await fireEvent.click(
-      screen.getByRole('link', { name: 'Search near this system' }),
+      screen.getByRole('link', { name: 'Search near here' }),
     );
     expect(mockedPage.state.anchor).toEqual({
       id64: inspectedId,
@@ -760,21 +760,21 @@ describe('Inspect Explore navigation', () => {
       '/find?by=economy',
     );
     expect(
-      screen.getByRole('link', { name: 'Search near this system' }),
+      screen.getByRole('link', { name: 'Search near here' }),
     ).toHaveAttribute(
       'href',
       `/find?by=economy&near=${inspectedId}&selected=${inspectedId}`,
     );
   });
 
-  it('Search near this system, opened from Find by economy, keeps its economy', () => {
+  it('Search near here, opened from Find by economy, keeps its economy', () => {
     arriveFrom(
       `by=economy&economy=HighTech+Tourism&near=${originalId}&selected=${originalId}&offset=50`,
       { anchor },
     );
     render(InspectPageTestHost);
     expect(
-      screen.getByRole('link', { name: 'Search near this system' }),
+      screen.getByRole('link', { name: 'Search near here' }),
     ).toHaveAttribute(
       'href',
       `/find?by=economy&economy=HighTech+Tourism&near=${inspectedId}&selected=${inspectedId}`,

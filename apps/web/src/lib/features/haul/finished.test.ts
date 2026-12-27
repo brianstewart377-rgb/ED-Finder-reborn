@@ -162,7 +162,7 @@ describe('the next step of the plan', () => {
     // The builds being counted want the same goods: said, and nothing taken
     // off for them.
     expect(nextText(next(all), next(all).needs)).toBe(
-      `${start}. Everything for it is aboard. The builds you are counting need some of what is aboard too.`,
+      `${start}. Everything for it is aboard. The ticked builds need some of what is aboard too.`,
     );
   });
 });

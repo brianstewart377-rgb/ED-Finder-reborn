@@ -150,9 +150,7 @@
     aria-label="System actions"
   >
     {#if backHref}{@render back(backHref)}{/if}
-    <Key href={nearHref!} onclick={followSearchNear}
-      >Search near this system</Key
-    >
+    <Key href={nearHref!} onclick={followSearchNear}>Search near here</Key>
     <Key href={mapHref(systemId)}>Show on map</Key>
     <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
       >{mine.planned ? 'Open your plan' : 'Plan here'}</Key

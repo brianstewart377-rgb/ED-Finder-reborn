@@ -1,4 +1,4 @@
-// Find's "Saved systems" for a signed-in member: one list on the account, and
+// Find's "Bookmarks and notes" for a signed-in member: one list on the account, and
 // what the browser had saved by itself still there.
 import {
   cleanup,

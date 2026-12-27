@@ -274,8 +274,8 @@
       </p>
       {#if open.length === 0}
         <p class="state-copy" data-testid="haul-fit-no-sites">
-          No build in {systemName} that you are counting still needs anything. Tick
-          the builds you are working on, on the left.
+          No ticked build in {systemName} still needs anything. Tick the builds you
+          are working on, on the left.
         </p>
       {:else if fit}
         <p class="fit-result" role="status" data-testid="haul-fit-result">
@@ -420,8 +420,8 @@
             A site fits when the carrier can hold everything it still needs.
             What your carriers already hold is counted once, so sites that need
             the same goods share it. Haul picks the sites that finish together:
-            the most of them, then the least to load. Only the sites in {systemName}
-            that you are counting are looked at.
+            the most of them, then the least to load. Only the ticked builds in {systemName}
+            are looked at.
           </p>
         </details>
       {/if}

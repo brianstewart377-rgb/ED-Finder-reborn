@@ -135,7 +135,7 @@
       <a
         class="primary-button"
         href={inspectHref(id64, page.url)}
-        onclick={openInspect}>Open System</a
+        onclick={openInspect}>System page</a
       >
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     </div>

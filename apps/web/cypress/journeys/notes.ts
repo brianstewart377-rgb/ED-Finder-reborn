@@ -103,7 +103,7 @@ describe('What a member notes about systems', () => {
       );
       cy.get('[data-note-status]').should('contain.text', 'Saved');
 
-      // Find marks it on its results and has it in Saved systems.
+      // Find marks it on its results and has it in Bookmarks.
       suggestionsForSol();
       // What the name box asks when it is pressed empty, beside the notes.
       cy.intercept('GET', '/api/v1/haul/carriers*', {
@@ -131,7 +131,7 @@ describe('What a member notes about systems', () => {
         .contains('button', 'Your note')
         .click();
       cy.get('[role=tooltip]').should('contain.text', 'From the phone');
-      cy.contains('button', 'Saved systems (1)').click();
+      cy.contains('button', 'Bookmarks (1)').click();
       cy.get('[data-my-saved] input[type=search]').type('RINGS phone');
       cy.get('[data-saved-system]').should('have.length', 1);
       cy.contains('[data-saved-system] button', 'Add to trip').click();

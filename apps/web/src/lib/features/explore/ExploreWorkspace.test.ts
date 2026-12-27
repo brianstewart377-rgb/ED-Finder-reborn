@@ -820,7 +820,9 @@ describe('ExploreWorkspace results, paging and selection', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
-    await screen.findByText('Showing the best systems anywhere in reach.');
+    await screen.findByText(
+      'No system is chosen to search from: these are the best anywhere.',
+    );
     expect(mockedPage.state.anchor).toBeNull();
     expect(mockedPage.url.search).toBe(
       `?${asFindWritesIt('page_size=1&selected=9007199254741001&system=9007199254741002&view=cards')}`,
@@ -1000,7 +1002,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
   });
 });
 
-describe('Find’s Saved systems panel and Compare pop-out', () => {
+describe('Find’s Bookmarks panel and Compare pop-out', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient.clear();
@@ -1017,52 +1019,50 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens saved systems beside the results, and closes it with Escape', async () => {
+  it('opens the bookmarks beside the results, and closes it with Escape', async () => {
     renderEnabled('');
     const open = screen.getByRole('button', {
-      name: 'Saved systems',
+      name: 'Bookmarks',
     });
     expect(open).toHaveAttribute('aria-expanded', 'false');
     // Not on the page until asked for.
-    expect(screen.queryByText(/^Reading your saved systems/)).toBeNull();
+    expect(screen.queryByText(/^Reading your bookmarks/)).toBeNull();
     open.focus();
     await fireEvent.click(open);
-    const dialog = await screen.findByRole('dialog', { name: 'Saved systems' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Bookmarks and notes',
+    });
     expect(dialog).toHaveClass('side-panel');
     expect(open).toHaveAttribute('aria-expanded', 'true');
     expect(open).toHaveAttribute('aria-controls', dialog.id);
     // One title, the panel's.
     expect(
-      within(dialog).getAllByRole('heading', { name: 'Saved systems' }),
+      within(dialog).getAllByRole('heading', { name: 'Bookmarks and notes' }),
     ).toHaveLength(1);
-    expect(
-      within(dialog).getByText(/^Reading your saved systems/),
-    ).toBeVisible();
+    expect(within(dialog).getByText(/^Reading your bookmarks/)).toBeVisible();
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Saved systems' }),
+        screen.queryByRole('dialog', { name: 'Bookmarks and notes' }),
       ).toBeNull(),
     );
     expect(open).toHaveAttribute('aria-expanded', 'false');
     expect(open).toHaveFocus();
   });
 
-  it('opens saved systems at once when the address asks for them', async () => {
+  it('opens the bookmarks at once when the address asks for them', async () => {
     renderEnabled('open=saved');
     expect(
-      await screen.findByRole('dialog', { name: 'Saved systems' }),
+      await screen.findByRole('dialog', { name: 'Bookmarks and notes' }),
     ).toBeVisible();
     // The front page's way in is nothing Find has to put right.
     expect(screen.queryByText(/this link was not understood/u)).toBeNull();
   });
 
-  it('opens Compare as a pop-out, leaving saved systems open', async () => {
+  it('opens Compare as a pop-out, leaving the bookmarks open', async () => {
     renderEnabled('');
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Saved systems' }),
-    );
-    await screen.findByRole('dialog', { name: 'Saved systems' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }));
+    await screen.findByRole('dialog', { name: 'Bookmarks and notes' });
     await fireEvent.click(screen.getByRole('button', { name: 'Compare (0)' }));
     const compare = await screen.findByRole('dialog', {
       name: 'Compare systems',
@@ -1072,7 +1072,7 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
     ).toHaveLength(1);
     expect(within(compare).getByText('0 / 6 systems')).toBeVisible();
     expect(
-      screen.getByRole('dialog', { name: 'Saved systems' }),
+      screen.getByRole('dialog', { name: 'Bookmarks and notes' }),
     ).toBeInTheDocument();
   });
 });
@@ -1225,7 +1225,7 @@ describe('Explore shareable body search', () => {
     expect(screen.queryByText(/How far to look/u)).toBeNull();
     await fireEvent.mouseEnter(screen.getByRole('button', { name: 'Within' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'How far to look from the system you chose: up to 250 ly. With none chosen, Find looks everywhere in reach.',
+      'How far to look from the system you chose: up to 250 ly. With none chosen, Find looks everywhere.',
     );
   });
 

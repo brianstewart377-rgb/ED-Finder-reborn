@@ -844,7 +844,7 @@ describe('choosing the system to plan', () => {
     });
   });
 
-  it('has the saved systems a press away, each with whether it can be claimed, and asks nothing of them before', async () => {
+  it('has the bookmarks a press away, each with whether it can be claimed, and asks nothing of them before', async () => {
     const saved = lpSystem as { id64: string; name: string };
     vi.mocked(api.getCanClaim).mockImplementation(claimAnswer);
     vi.mocked(api.getSystemNotes).mockResolvedValue([
@@ -860,10 +860,10 @@ describe('choosing the system to plan', () => {
     render(PlanChooser);
     await cardOf(TWO_SITE_SYSTEM);
     expect(api.getSystemNotes).not.toHaveBeenCalled();
-    const key = screen.getByRole('button', { name: 'Saved systems' });
+    const key = screen.getByRole('button', { name: 'Bookmarks' });
     key.focus();
     await fireEvent.click(key);
-    const panel = screen.getByRole('dialog', { name: 'Saved systems' });
+    const panel = screen.getByRole('dialog', { name: 'Bookmarks and notes' });
     expect(
       await within(panel).findByRole('heading', { name: saved.name }),
     ).toBeVisible();

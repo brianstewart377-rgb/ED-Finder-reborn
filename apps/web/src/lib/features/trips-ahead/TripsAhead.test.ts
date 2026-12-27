@@ -764,7 +764,7 @@ describe('one trip', () => {
     expect(rows()[6]).toHaveTextContent('Sell samples at your carrier ABC-011');
   });
 
-  it('has a note at each stop, written on the page or brought from Saved systems', async () => {
+  it('has a note at each stop, written on the page or brought from the bookmarks', async () => {
     vi.mocked(api.getSystemNotes).mockResolvedValue([
       {
         system_id64: STOPS[3].system_id64,
