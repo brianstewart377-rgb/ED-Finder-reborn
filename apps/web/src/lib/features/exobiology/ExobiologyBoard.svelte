@@ -461,7 +461,7 @@
     if (before) {
       ({ answer, now, start, filled, follows, begun, species, order, aside } =
         before);
-      searchFolded = answer !== null && answer.stops.length > 0;
+      searchFolded = answer !== null && saysSomething(answer);
       onlyNew = before.onlyNew ?? false;
       ready = true;
       forFrontPage = thisList();
@@ -566,6 +566,11 @@
     lookFrom(to);
   }
 
+  /** The search is one line on a phone while what it found is what matters: a list,
+   * or that nothing would be new. */
+  const saysSomething = (found: ExobiologyTargets): boolean =>
+    found.stops.length > 0 || found.only_new === true;
+
   /** `whose`: the commander it is for. `byItself`: nobody has pressed anything,
    * so what is on the page stays there until there is something to take its
    * place. */
@@ -635,7 +640,7 @@
       else if (aside?.begun.fid === whose) aside = null;
       answer = found;
       follows = fromTheirPlace;
-      if (!quietly) searchFolded = found.stops.length > 0;
+      if (!quietly) searchFolded = saysSomething(found);
       now = new Date();
       forFrontPage = '';
       everyRow = false;
