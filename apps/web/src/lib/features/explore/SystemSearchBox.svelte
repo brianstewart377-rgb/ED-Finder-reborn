@@ -173,12 +173,12 @@
       aria-label="System suggestions"
     >
       {#if suggestions.isPending}
-        <p role="status">Searching catalogue…</p>
+        <p role="status">Looking for it…</p>
       {:else if suggestions.isError}
         <div role="alert">
-          <p>Typeahead is unavailable.</p>
+          <p>No names could be looked up just now.</p>
           <button type="button" onclick={() => suggestions.refetch()}
-            >Retry</button
+            >Try again</button
           >
         </div>
       {:else if suggestionRows.length === 0}
@@ -201,3 +201,10 @@
     </div>
   {/if}
 </div>
+
+<style>
+  /* The frame round the magnifier, the name and the × shows the focus. */
+  .combobox-wrap .search-control input:focus-visible {
+    outline: none;
+  }
+</style>

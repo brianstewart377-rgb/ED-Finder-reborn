@@ -1300,7 +1300,7 @@ describe('Explore shareable body search', () => {
     expect(reach).toBeEnabled();
     expect(reach).toHaveValue('250');
     await fireEvent.mouseEnter(
-      screen.getByRole('button', { name: 'From inhabited space' }),
+      screen.getByRole('button', { name: 'Near people' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       'Every search keeps to systems this close to an inhabited system.',
@@ -1936,7 +1936,7 @@ describe('Find as the results page', () => {
       input.focus();
       await fireEvent.input(input, { target: { value: 'Qzz' } });
       await screen.findByText(
-        state === 'loading' ? 'Searching catalogue…' : 'No matching systems.',
+        state === 'loading' ? 'Looking for it…' : 'No matching systems.',
       );
       expect(input).toHaveAttribute('aria-expanded', 'true');
       await fireEvent.keyDown(input, { key: 'Escape' });

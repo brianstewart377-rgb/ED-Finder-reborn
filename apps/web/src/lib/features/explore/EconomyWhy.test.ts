@@ -165,8 +165,8 @@ describe('"Why here?"', () => {
           );
           expect(room).toContain(orbitalWords(system.card!.room));
         }
-        expect(said(why)).toContain(
-          "Your first port's place is fixed by the game: look for the flag in the system map.",
+        expect(said(why)).toMatch(
+          /Your first port goes where the game's flag stands: see the system map\. If that is not .+, build this one second\./u,
         );
         if (system.level_with_previous)
           expect(said(why)).toContain(LEVEL_WORDS[system.level_with_previous]);
@@ -397,7 +397,7 @@ describe('"Why here?" checked by hand', () => {
     [
       'refinery-band',
       'HD 52057',
-      ['HD 52057 16 i: Rocky body · 5,921 ls from the arrival star'],
+      ['Body 16 i: Rocky body · 5,921 ls from the arrival star'],
       [['Refinery', '1.2', '1.4', '9.8']],
     ],
     // Biological signals give the port Agriculture 1.0 and add 0.4 to it and
@@ -537,7 +537,7 @@ describe('"Why here?" checked by hand', () => {
 
   it('Refinery at a rocky body with good reserves', () => {
     const why = whyOf('refinery-band', 'HD 52057');
-    expect(said(why.querySelector('h3'))).toBe('Refinery at HD 52057 16 i');
+    expect(said(why.querySelector('h3'))).toBe('Refinery at body 16 i');
     expect(lines(why, '[data-way]')).toEqual([
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
       'A small port nested in orbit beside the main one: 0.8. That is 0.4 for the link, +0.4 for major or pristine reserves in the system. A small port passes its economy on to the main one.',
@@ -547,7 +547,7 @@ describe('"Why here?" checked by hand', () => {
       'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
     );
     expect(text).toContain(
-      "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of the 7 ground slots at HD 52057 16 i.",
+      "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of the 7 ground slots at body 16 i.",
     );
     // Seven is where the slot rule stops; the guide says a few have more.
     expect(said(why)).toContain(
@@ -557,10 +557,10 @@ describe('"Why here?" checked by hand', () => {
       'Nothing else at that port. A port here starts with no other economy.',
     );
     expect(said(why.querySelector('[data-why-signals]'))).toBe(
-      'No signals are on record for HD 52057 16 i: either it has none, or nobody has scanned it. The galaxy data cannot tell which. Biological and geological signals add economies to a port there and change what some facilities add, so scan it before you build.',
+      'No signals are on record for body 16 i: either it has none, or nobody has scanned it. The galaxy data cannot tell which. Biological and geological signals add economies to a port there and change what some facilities add, so scan it before you build.',
     );
     expect(said(why.querySelector('[data-why-room]'))).toBe(
-      "Room in the whole system: 81 or more ground builds, all bodies together HD 52057 16 i has room for 7 or more ground builds (predicted). All 51 bodies known. The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range.",
+      "Room in the whole system: 81 or more ground builds, all bodies together Body 16 i has room for 7 or more ground builds (predicted). All 51 bodies known. The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range.",
     );
     // What "port starts with" is true of, with the guide's page.
     expect(said(why.querySelector('[data-why-colony-port]'))).toBe(
@@ -583,7 +583,7 @@ describe('"Why here?" checked by hand', () => {
   it('Refinery at a glance: all that is said on opening', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(onOpening(why)).toBe(
-      `Refinery at HD 52057 16 i Build your port at HD 52057 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. HD 52057 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 1.4 1.0 from the body +0.4 rich reserves + 7 ground builds on this body × 1.2 0.8 before bonuses +0.4 rich reserves = up to 9.8 ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Your first port's place is fixed by the game: look for the flag in the system map. Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
+      `Refinery at body 16 i Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. Your first port goes where the game's flag stands: see the system map. If that is not body 16 i, build this one second. Body 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 1.4 1.0 from the body +0.4 rich reserves + 7 ground builds on this body × 1.2 0.8 before bonuses +0.4 rich reserves = up to 9.8 ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
     );
   });
 

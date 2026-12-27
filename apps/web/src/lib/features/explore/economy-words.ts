@@ -25,6 +25,7 @@ import type {
   EconomyFindContext,
   EconomyLevel,
   EconomyRule,
+  EconomySystem,
 } from '$lib/api/client';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
 import {
@@ -1102,3 +1103,34 @@ export function ruleWords(rule: EconomyRule): string {
   const pages = pagesWords(rule.pages?.length ? rule.pages : null);
   return `${rule.statement}${pages ? ` (guide ${pages})` : ''}`;
 }
+
+/** "body 16 i" for "HD 52057 16 i" of HD 52057. A body with a name of its own,
+ * Earth say, and the star that has the system's name, keep it. */
+export function shortBodyName(
+  body: string,
+  system: string | null | undefined,
+): string {
+  const start = `${system ?? ''} `;
+  return system && body.startsWith(start)
+    ? `body ${body.slice(start.length)}`
+    : body;
+}
+
+/** A card with the short name of each of its bodies. */
+export function withShortNames<Card extends EconomySystem['card']>(
+  card: Card,
+  system: string | null | undefined,
+): Card {
+  return card && system
+    ? {
+        ...card,
+        picks: card.picks.map((pick) => ({
+          ...pick,
+          body: { ...pick.body, name: shortBodyName(pick.body.name, system) },
+        })),
+      }
+    : card;
+}
+
+export const capital = (words: string): string =>
+  words.charAt(0).toUpperCase() + words.slice(1);

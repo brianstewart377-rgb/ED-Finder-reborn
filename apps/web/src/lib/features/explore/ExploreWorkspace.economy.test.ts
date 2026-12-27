@@ -226,6 +226,41 @@ describe('Find by economy on the Explore page', () => {
     expect(address()).toBe('?by=economy');
   });
 
+  it('offers the last search on the empty page, for who made it, and the claims switch as it was', async () => {
+    open('by=economy&economy=Refinery&claimable=now&selected=1');
+    await screen.findAllByRole('listitem');
+    await waitFor(() =>
+      expect(localStorage.getItem('ed-finder:find-last:v1')).not.toBeNull(),
+    );
+    cleanup();
+    open('by=economy');
+    const again = await screen.findByRole('link', {
+      name: /^Your last search:/u,
+    });
+    expect(again).toHaveTextContent(
+      'Your last search: Up to 250 ly from inhabited space, Refinery, only what I can claim now',
+    );
+    expect(again.getAttribute('href')).toBe(
+      '/find?by=economy&economy=Refinery&claimable=now',
+    );
+    await waitFor(() =>
+      expect(mockedGoto).toHaveBeenLastCalledWith(
+        expect.stringContaining('claimable=now'),
+        expect.objectContaining({ replaceState: true }),
+      ),
+    );
+    // Not another member's on this browser.
+    cleanup();
+    const kept = JSON.parse(localStorage.getItem('ed-finder:find-last:v1')!);
+    localStorage.setItem(
+      'ed-finder:find-last:v1',
+      JSON.stringify({ ...kept, account: 'somebody else' }),
+    );
+    open('by=economy');
+    await screen.findByText('What will you build?');
+    expect(screen.queryByText(/^Your last search/u)).toBeNull();
+  });
+
   it('opens on an older address, one saved before the colony types went', async () => {
     open('');
     expect(
@@ -729,7 +764,7 @@ describe('Find by economy on the Explore page', () => {
     expect(panel).toHaveAccessibleName('Why here? HD 52057');
     expect(said(panel.querySelector('header p'))).toBe('B (Blue-White) Star');
     expect(
-      within(panel).getByRole('heading', { name: 'Refinery at HD 52057 16 i' }),
+      within(panel).getByRole('heading', { name: 'Refinery at body 16 i' }),
     ).toBeInTheDocument();
     expect(said(panel)).toContain(
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
@@ -1037,11 +1072,13 @@ describe('Find by economy on the Explore page', () => {
       }),
     ).toBeInTheDocument();
     expect(within(alert).getByText(words)).toBeInTheDocument();
-    // "Retry" asks again, and the answer then shows.
+    // "Try again" asks again, and the answer then shows.
     vi.mocked(api.findByEconomy).mockImplementation(async (request) =>
       answerTo(request),
     );
-    await fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    await fireEvent.click(
+      within(alert).getByRole('button', { name: 'Try again' }),
+    );
     await waitFor(() => expect(rows()).toHaveLength(10));
   });
 

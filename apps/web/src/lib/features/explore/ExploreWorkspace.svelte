@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { onDestroy, tick, untrack } from 'svelte';
-  import { MapPin } from '@lucide/svelte';
+  import { MapPin, Search } from '@lucide/svelte';
   import {
     ApiError,
     getSystemPlace,
@@ -86,6 +86,8 @@
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import AmongThese from './AmongThese.svelte';
   import FoundList from './FoundList.svelte';
+  import { findHome } from './find-link';
+  import { keepLastSearch, lastSearch } from './last-search';
   import { searchedFor } from './searched-for';
   import SearchStage from './SearchStage.svelte';
   import WhyHead from './WhyHead.svelte';
@@ -584,6 +586,41 @@
         })
       : null,
   );
+  // The last search that found something is offered on the empty page, and "Only
+  // what I can claim now" is as it was in it.
+  const account = $derived($auth.user?.account_id ?? '');
+  const last = $derived(
+    viewState.hasResultsIntent ? null : lastSearch(account),
+  );
+  $effect(() => {
+    if (
+      searched &&
+      currentResponse &&
+      systems.length > 0 &&
+      (viewState.nearId !== null || !viewState.nearOnly)
+    )
+      keepLastSearch(account, {
+        search: page.url.search,
+        words: searched,
+        claimable: viewState.claimable,
+      });
+  });
+  let tickKept = false;
+  $effect(() => {
+    if (tickKept || !last) return;
+    tickKept = true;
+    if (!last.claimable || page.url.search !== findHome().slice('/find'.length))
+      return;
+    void navigateWithAnchor(
+      exploreDestination(
+        serializeExploreSearchParams(
+          { ...viewState.searchInputs, claimable: true },
+          page.url.searchParams,
+        ),
+      ),
+      { replaceState: true },
+    );
+  });
   let searchedBefore = untrack(() => viewState.hasResultsIntent);
   let searchFolded = $state(
     untrack(() => searchedBefore && !viewState.comingBack?.searchOpen),
@@ -888,7 +925,7 @@
             </div>
             <div class="distance">
               <Term
-                label="From inhabited space"
+                label="Near people"
                 help="Every search keeps to systems this close to an inhabited system."
               />
               <select
@@ -950,6 +987,19 @@
     >
       {#if !viewState.hasResultsIntent}
         <Panel title="What will you build?">
+          {#if last}
+            <Key
+              class="last-search"
+              href={`${resolve('/find')}?${last.search}`}
+              data-last-search
+              >{#snippet icon()}<Search
+                  size={17}
+                  aria-hidden="true"
+                />{/snippet}<span
+                ><strong>Your last search:</strong> {last.words}</span
+              ></Key
+            >
+          {/if}
           <div class="first-choice">
             {#each ECONOMY_NAMES as name (name)}
               <Key
@@ -1040,7 +1090,7 @@
             </p>
             <Key
               kind={claimableNotReady ? 'quiet' : 'main'}
-              onclick={() => results.refetch()}>Retry</Key
+              onclick={() => results.refetch()}>Try again</Key
             >
             {#if economyNotReady && viewState.claimable}
               <Key
@@ -1354,6 +1404,15 @@
   }
   .first-choice > :global(.room) {
     font-size: 1rem;
+    text-align: left;
+    white-space: normal;
+  }
+  .results :global(.last-search) {
+    justify-content: start;
+    width: 100%;
+    margin-bottom: 0.7rem;
+    padding-block: 0.5rem;
+    line-height: 1.35;
     text-align: left;
     white-space: normal;
   }

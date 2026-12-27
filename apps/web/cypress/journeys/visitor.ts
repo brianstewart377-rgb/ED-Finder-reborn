@@ -490,7 +490,7 @@ describe('What a visitor does', () => {
       .should('be.visible')
       .within(() => {
         cy.contains('Server busy, try again shortly');
-        cy.contains('button', 'Retry');
+        cy.contains('button', 'Try again');
       });
     cy.get('li[data-system-result]').should('have.length', 0);
   });
@@ -537,6 +537,7 @@ describe('What a visitor does', () => {
         'Refinery up to 9.8 at HD 52057 16 i',
       );
       cy.get('.kit-gauge').should('contain.text', '9.8');
+      cy.contains('dl div', 'From arrival').should('contain.text', '5,921 ls');
       cy.contains('dl div', 'Landable').should('contain.text', '33');
       cy.contains('dl div', 'Bodies').should('contain.text', '51');
       // Not one to claim today, and the line says so.
@@ -557,6 +558,10 @@ describe('What a visitor does', () => {
       .find('.kit-gauge')
       .should('contain.text', '87+')
       .and('contain.text', 'ground slots');
+    cy.get('[data-system-result]')
+      .eq(1)
+      .should('contain.text', 'A long flight in')
+      .and('contain.text', '122,844 ls');
     // The whole card opens it, not only its key, large or small.
     cy.get('[data-system-result]').eq(1).click(200, 20);
     cy.contains('[role=dialog]:visible button', 'Close').click();
@@ -581,11 +586,11 @@ describe('What a visitor does', () => {
         .and('have.attr', 'href')
         .and('contain', `system=${HD_52057}`);
       cy.contains('button', 'Compare').should('be.visible');
-      cy.contains('h3', 'Refinery at HD 52057 16 i');
+      cy.contains('h3', 'Refinery at body 16 i');
       // The answer first: what to build, where, and the main reason.
       cy.contains(
         '[data-why-verdict]',
-        'Build your port at HD 52057 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves.',
+        'Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves.',
       ).should('be.visible');
       cy.contains('[data-chip=bonus]', '+0.4 rich reserves').should(
         'be.visible',
@@ -609,10 +614,12 @@ describe('What a visitor does', () => {
         .should('be.visible');
       // What the galaxy data cannot tell is said as that, not as a guess.
       cy.contains('either it has none, or nobody has scanned it');
-      cy.contains('look for the flag in the system map');
+      cy.contains(
+        "Your first port goes where the game's flag stands: see the system map. If that is not body 16 i, build this one second.",
+      );
       cy.contains('For the whole system, orbital slots probably 58 to 77');
       cy.contains('summary', 'More about this body and port').click();
-      cy.contains('HD 52057 16 i: Rocky body · 5,921 ls from the arrival star')
+      cy.contains('Body 16 i: Rocky body · 5,921 ls from the arrival star')
         .scrollIntoView()
         .should('be.visible');
       cy.contains('Nothing else at that port.').should('be.visible');
