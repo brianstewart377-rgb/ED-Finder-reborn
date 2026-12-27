@@ -8,8 +8,8 @@
  * it), which the owner tried on 14 November 2026.
  *
  * Two things our data does not always say, and how the map handles them.
- * Both are marked, so the page can say "placed by distance" and never pass a
- * guess off as a fact.
+ * Both are marked, so the page never passes what the site made of it off as
+ * the game's word.
  *
  * 1. What a body orbits. Second stars, some moons and every pair (two
  *    bodies that circle each other) come with no parent. A body named as the
@@ -20,8 +20,13 @@
  *    head rows of their own. Anything else goes in the row of the star it
  *    sits nearest to, by distance from the arrival point.
  * 2. Which body a station is at. Stations on the ground come with their
- *    body. Most stations in orbit do not. Those go to the body whose distance
- *    from the arrival point is nearest to theirs, if one is close enough.
+ *    body. Stations in orbit do not. The API works those out (`couldBeAt`):
+ *    how far the station was from the arrival point on a day, and which bodies
+ *    were that far on that day. One: it is drawn there. More, all of one
+ *    planet (its moons, or itself): it is drawn at the planet, and the page
+ *    says which they are. Anything else is listed as not placed. Never the
+ *    body that is merely nearest in our data, as until 27 December 2026: the
+ *    two distances are of different days, and that was wrong half the time.
  *
  * A third thing is never a fact from the game at all: how many ground slots
  * a body has. The game publishes no slot counts. The site's builder predicts
@@ -35,6 +40,7 @@ import type {
   SystemDetail,
 } from '$lib/api/client';
 import { isFleetCarrier } from '$lib/components/system-detail-format';
+import { inARow } from '$lib/words/in-a-row';
 
 /** How each station type in orbit is marked on the map. */
 export type StationMark = 'starport' | 'outpost' | 'megaship' | 'building';
@@ -121,10 +127,21 @@ export type MapStation = Readonly<{
   kind: string;
   body: string | null;
   arrivalLs: number | null;
+  /** Where our data gives no body: those it can be at, worked out by the API, the best first. */
+  couldBeAt: readonly string[];
+  /** The day it was that far from the arrival point. */
+  seenAt: string | null;
 }>;
 
-export type PlacedStation = MapStation &
-  Readonly<{ mark: StationMark | null; guess: boolean }>;
+/** A station whose body is not known, with those it can be at, in words: "9 d or 9 f". */
+export type OpenStation = MapStation & Readonly<{ either: string | null }>;
+
+export type PlacedStation = OpenStation &
+  Readonly<{
+    mark: StationMark | null;
+    /** Our data does not name the body: it was worked out. */
+    guess: boolean;
+  }>;
 
 export type MapSystem = Readonly<{
   id64: string;
@@ -171,13 +188,11 @@ export type MapTree = Readonly<{
    */
   heads: readonly MapNode[];
   nodes: ReadonlyMap<string, MapNode>;
-  notPlaced: readonly MapStation[];
+  notPlaced: readonly OpenStation[];
 }>;
 
-/** How near a station's distance must be to a body's for the station to be put there, in light seconds. */
-export function nearEnough(bodyLs: number, stationLs: number): boolean {
-  return Math.abs(bodyLs - stationLs) <= Math.max(3, stationLs * 0.005);
-}
+/** This many bodies a station can be at are named; more are counted. */
+const NAMED = 3;
 
 /** A ring's or belt's kind in plain words, or null when our data gives none we know. */
 export function ringKind(ring: Pick<MapRing, 'ringClass'>): string | null {
@@ -318,6 +333,8 @@ export function systemFromDetail(
             ? (clusters.get(station.bodyKey) ?? null)
             : station.bodyKey,
         arrivalLs: finite(station.distanceFromArrivalLs),
+        couldBeAt: station.couldBeAt,
+        seenAt: station.distanceSeenAt,
       })),
   };
 }
@@ -372,12 +389,13 @@ type Built = {
 
 /**
  * What is built at each body, and what could not be put at any body.
- * A station with its body in our data is a fact. One without is put at the
- * body nearest to it by distance from the arrival point, and marked `guess`.
+ * A station with its body in our data is a fact. One without is put where it
+ * was worked out to be, or at the planet where that is at it or one of its
+ * moons, and marked `guess`; `either` then says which.
  */
 export function placeStations(system: MapSystem): {
   byBody: Map<string, Built>;
-  notPlaced: MapStation[];
+  notPlaced: OpenStation[];
 } {
   const byBody = new Map<string, Built>(
     system.bodies.map((body) => [
@@ -385,36 +403,47 @@ export function placeStations(system: MapSystem): {
       { orbit: [], ground: [], unknown: [] },
     ]),
   );
-  const notPlaced: MapStation[] = [];
-  const real = system.bodies.filter(
-    (body) => body.type !== 'barycentre' && body.arrivalLs != null,
-  );
+  const notPlaced: OpenStation[] = [];
+  const known = new Map(system.bodies.map((body) => [body.id, body]));
+  /** The planet a moon goes round, or a moon's moon; anything else is its own. */
+  const planetOf = (one: MapBody): MapBody => {
+    let found = one;
+    let up: MapBody | undefined = one;
+    for (let steps = 0; up && steps <= known.size; steps += 1) {
+      if (up.type === 'planet') found = up;
+      up = up.parent === null ? undefined : known.get(up.parent);
+    }
+    return found;
+  };
   for (const station of system.stations) {
     const ground = station.type !== null && SURFACE_TYPES.has(station.type);
     let body = station.body && byBody.has(station.body) ? station.body : null;
-    let guess = false;
-    if (!body && station.arrivalLs != null) {
-      let best: { id: string; gap: number; ls: number } | null = null;
-      for (const candidate of real) {
-        const ls = candidate.arrivalLs as number;
-        const gap = Math.abs(ls - station.arrivalLs);
-        if (best === null || gap < best.gap)
-          best = { id: candidate.id, gap, ls };
+    const guess = body === null;
+    let either: string | null = null;
+    if (guess) {
+      const left = station.couldBeAt.flatMap((id) => known.get(id) ?? []);
+      const [planet, ...others] = new Set(left.map(planetOf));
+      if (left.length > 1) {
+        const names = left.map((one) => shortName(one, system.name));
+        either =
+          names.length <= NAMED
+            ? inARow(names, NAMED, 'or')
+            : planet && others.length === 0
+              ? `${shortName(planet, system.name)} or one of its moons`
+              : `one of ${names.length} bodies`;
       }
-      if (best && nearEnough(best.ls, station.arrivalLs)) {
-        body = best.id;
-        guess = true;
-      }
+      if (left.length === 1) body = left[0]?.id ?? null;
+      else if (planet && others.length === 0) body = planet.id;
     }
     if (!body) {
-      notPlaced.push(station);
+      notPlaced.push({ ...station, either });
       continue;
     }
     // A station whose kind our data does not give is neither claimed for
     // orbit nor for the ground.
     const mark = (station.type && ORBITAL_TYPES[station.type]) || null;
     const where = mark ? 'orbit' : ground ? 'ground' : 'unknown';
-    byBody.get(body)?.[where].push({ ...station, mark, guess });
+    byBody.get(body)?.[where].push({ ...station, mark, guess, either });
   }
   for (const built of byBody.values())
     for (const list of Object.values(built))

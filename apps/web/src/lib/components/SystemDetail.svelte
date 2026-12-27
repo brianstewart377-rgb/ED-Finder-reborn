@@ -55,6 +55,7 @@
     groundSlotsInWords,
     orbitsInWords,
     placedInWords,
+    notPlacedInWords,
     stationInWords,
   } from '$lib/system-map/words';
   import { apart } from '$lib/spatial/apart';
@@ -1099,12 +1100,12 @@
               {#if mapTree && mapTree.notPlaced.length > 0}
                 <h3>Stations not placed at any body</h3>
                 <p>
-                  Our data does not say which body these are at, and none is
-                  near enough to their distance from the arrival point.
+                  Our data does not say which body these are at. Their distance
+                  from the star fits more than one, named here, or none.
                 </p>
                 <ul aria-label="Stations not placed at any body">
                   {#each mapTree.notPlaced as station (station.id)}
-                    <li>{station.name}, {station.kind}</li>
+                    <li>{notPlacedInWords(station)}</li>
                   {/each}
                 </ul>
               {/if}

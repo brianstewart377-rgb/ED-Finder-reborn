@@ -96,6 +96,14 @@ export type SystemDetailStation = Readonly<{
    * when the catalogue resolved that placement (`BODY_RESOLVED`).
    */
   bodyKey: string | null;
+  /**
+   * Where the catalogue has no body: the bodies the site worked out it can be
+   * at, the best first, from its distance on `distanceSeenAt` and where every
+   * body was that day. One: that is where it is. None: not known.
+   */
+  couldBeAt: readonly string[];
+  /** When it was that far from the arrival point. */
+  distanceSeenAt: string | null;
   /** Primary first, then secondary, then the rest by share. */
   economies: readonly SystemDetailStationEconomy[];
   /** Observation time, when supplied; the canonical station read has none. */
@@ -250,6 +258,8 @@ function stationDetail(station: StationV1): SystemDetailStation {
     distanceFromArrivalLs: station.distance_from_arrival_ls,
     bodyKey:
       station.association_state === BODY_RESOLVED ? station.body_id : null,
+    couldBeAt: station.could_be_at ?? [],
+    distanceSeenAt: station.source_updated_at ?? null,
     economies: station.economies.map(stationEconomy).sort(economyOrder),
     lastObservedAt: null,
   };

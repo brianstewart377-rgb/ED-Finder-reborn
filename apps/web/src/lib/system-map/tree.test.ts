@@ -286,25 +286,84 @@ describe('what is built where', () => {
     expect(ganymede.ground.every((station) => !station.guess)).toBe(true);
   });
 
-  it('puts a station in orbit that our data gives no body at the body nearest its distance, and marks it a guess', () => {
+  it('puts a station our data gives no body where it was worked out to be, and marks it', () => {
     const tree = treeOf('sol');
-    const earth = nodeNamed(tree, 'Earth');
-    expect(earth.orbit.length).toBeGreaterThan(0);
-    for (const station of earth.orbit) {
-      expect(station.body).toBeNull();
-      expect(station.guess).toBe(true);
-      expect(
-        Math.abs((station.arrivalLs ?? 0) - (earth.arrivalLs ?? 0)),
-      ).toBeLessThanOrEqual(Math.max(3, (station.arrivalLs ?? 0) * 0.005));
+    const at = (name: string) =>
+      nodeNamed(tree, name).orbit.map((station) => station.name);
+    // Earth is 6.8 ls farther out in our data than Li Qing Jao was that day.
+    expect(at('Earth')).toEqual([
+      'Li Qing Jao',
+      'M.Gorbachev',
+      'Rescue Ship - Li Qing Jao',
+    ]);
+    expect(at('Moon')).toEqual(['Galileo']);
+    expect(at('Mars')).toEqual(['Mars High']);
+    for (const station of nodeNamed(tree, 'Earth').orbit)
+      expect(station).toMatchObject({ body: null, guess: true, either: null });
+  });
+
+  it('puts one that can be at a planet or its moon at the planet, and says which they are', () => {
+    const tree = treeOf('sol');
+    for (const [planet, moon, name] of [
+      ['Saturn', 'Titan', 'Titan City'],
+      ['Jupiter', 'Io', 'Columbus'],
+    ] as const) {
+      expect(nodeNamed(tree, moon).orbit).toEqual([]);
+      expect(nodeNamed(tree, planet).orbit).toMatchObject([
+        { name, guess: true, either: `${moon} or ${planet}` },
+      ]);
     }
   });
 
-  it('lists a station near no body as not placed, rather than guessing far off', () => {
+  it('lists one that can be at two planets, or at none, as not placed', () => {
+    const open = (name: 'sol' | 'maia') =>
+      treeOf(name).notPlaced.map((one) => [one.name, one.either]);
+    expect(open('sol')).toEqual([
+      ['Daedalus', null],
+      ['Abraham Lincoln', null],
+    ]);
+    expect(open('maia')).toEqual([
+      ['Rescue Ship - Obsidian Orbital', 'A 2 a or A 2 b'],
+      ['Abraxas KJ35', 'B 3 e, B 5 a or B 3'],
+    ]);
+  });
+
+  it('never puts one at the body nearest its distance in our data: that is of another day', () => {
+    // An answer from before the site worked it out.
+    const old = detailOf('lhs3447');
+    expect(old.stations.some((station) => station.bodyKey === null)).toBe(true);
+    const tree = buildTree(systemFromDetail(old));
+    const guessed = [...tree.nodes.values()].flatMap((node) =>
+      [...node.orbit, ...node.ground, ...node.unknownKind].filter(
+        (station) => station.guess,
+      ),
+    );
+    expect(guessed).toEqual([]);
+    expect(tree.notPlaced.length).toBeGreaterThan(0);
+  });
+
+  it('counts more than three, and names the planet where they are all of one', () => {
+    const detail = detailOf('sol');
+    const key = (name: string) =>
+      detail.bodies.find((body) => body.name === name)!.bodyKey;
+    const withTitanCityAt = (...names: string[]) =>
+      buildTree(
+        systemFromDetail({
+          ...detail,
+          stations: detail.stations.map((station) =>
+            station.name === 'Titan City'
+              ? { ...station, couldBeAt: names.map(key) }
+              : station,
+          ),
+        }),
+      );
+    const moons = ['Dione', 'Rhea', 'Titan', 'Tethys'];
     expect(
-      treeOf('sol')
-        .notPlaced.map((station) => station.name)
-        .sort(),
-    ).toEqual(['M.Gorbachev', 'Rescue Ship - Li Qing Jao']);
+      nodeNamed(withTitanCityAt(...moons), 'Saturn').orbit[0]?.either,
+    ).toBe('Saturn or one of its moons');
+    expect(
+      withTitanCityAt(...moons, 'Uranus').notPlaced.map((one) => one.either),
+    ).toContain('one of 5 bodies');
   });
 
   it('leaves fleet carriers out: they come and go', () => {
