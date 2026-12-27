@@ -236,12 +236,7 @@ class _Evaluation:
     def condition_flags(self, site: Site) -> dict[str, bool]:
         body = self.body(site)
         parent = self.bodies.get(body.parent_ref)
-        grandparent = self.bodies.get(parent.parent_ref) if parent else None
         locked_to_star = bool(body.tidally_locked and parent and parent.kind in _STARS)
-        locked_moon = bool(
-            body.tidally_locked and parent and parent.kind is not None and parent.kind not in _STARS
-            and parent.tidally_locked and grandparent and grandparent.kind in _STARS
-        )
         geologicals, organics = self.signal_flags(body)
         return {
             'orbiting_earth_like_world': body.kind == 'earth_like_world',
@@ -252,8 +247,6 @@ class _Evaluation:
             'on_or_orbiting_icy_body': body.kind == 'icy_body',
             'on_or_orbiting_rocky_ice_body': body.kind == 'rocky_ice_body',
             'on_or_orbiting_planet_tidally_locked_to_star': locked_to_star,
-            'orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star': locked_moon and site.slot_kind == 'orbital',
-            'on_moon_tidally_locked_to_planet_tidally_locked_to_star': locked_moon and site.slot_kind == 'surface',
             'on_or_orbiting_terraformable_body': body.terraformable is True or body.kind in self.as_terraformable,
             'system_major_or_pristine_resources': self.reserve in ('major', 'pristine'),
             'system_low_or_depleted_resources': self.reserve in ('low', 'depleted'),

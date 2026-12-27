@@ -1,14 +1,14 @@
 {
   "schema": "cre-rulebook/v1",
-  "knowledge_version": "0.5.0+edfinder.3",
-  "release_tag": "cre-knowledge-v0.5.0+edfinder.3",
+  "knowledge_version": "0.5.0+edfinder.4",
+  "release_tag": "cre-knowledge-v0.5.0+edfinder.4",
   "title": "Colonisation Research Engine rulebook",
   "purpose": "A pinned, machine-readable list of Elite Dangerous colonisation rules with stable IDs, exact values and sources. Tools such as ed-finder read a tagged release of this file; a rule enters or changes here only after owner review.",
   "game_basis": {
     "community_guide": "Elite Dangerous Colonization Mega Guide 2.3.0 (31 October 2025, game version 4.2.1.2)",
     "first_party": "Frontier: Trailblazers Update 3 (30 April 2025), update 4.1.2.101, Vanguards Patch 1 (22 August 2025), the Dodec Update notes (FD-0004) and Frontier's staff post that revised the system-statistics weighting (FD-0005)",
     "not_incorporated": "The 4.2.2.0 patch-note change (a nerf announced at -70%, later revised to -25%) is not reflected in the guide; its figures for the system statistics are recorded as RB-0030, which Plan offers as an experimental option.",
-    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026). Checked again against 2,664 figures from 494 ports in 88 systems, and the ports of 423 systems, read up to 23 December 2026 (EV-0009)."
+    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026). Checked again against 2,664 figures from 494 ports in 88 systems, and the ports of 423 systems, read up to 23 December 2026 (EV-0009). The tidal lock of planets round a pair of stars and of moons, and the loss on rocky ice bodies, checked against 752 farms read within days of being built (EV-0010, 27 December 2026)."
   },
   "status_vocabulary": {
     "Confirmed": "A Frontier first-party source states it, or evidence in this repository verified it in game.",
@@ -83,6 +83,12 @@
       "title": "The rules against real colonies: 2,664 market figures from 494 ports in 88 systems, and the ports of 423 systems (Spansh and Raven Colonial, December 2026)",
       "tier": "Tier 1 - in-game measurement",
       "citation_file": "docs/development/rulebook-real-colonies.md"
+    },
+    {
+      "id": "EV-0010",
+      "title": "Tidal lock and farms: the game's own figure of 752 farms, each read within days of being built (Spansh, May 2025 to December 2026)",
+      "tier": "Tier 1 - in-game measurement",
+      "citation_file": "docs/development/rulebook-landable-and-locks.md"
     },
     {
       "id": "PL-0001",
@@ -908,7 +914,7 @@
       "topic": "links",
       "title": "Strong link modifiers by economy",
       "status": "Likely",
-      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it. An Earth-like world counts as terraformable. A system with no reserve level on record counts as pristine.",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it. An Earth-like world counts as terraformable. A tidally locked planet that goes around several stars at once counts as locked to its star. A moon loses nothing for being locked to its planet. A system with no reserve level on record counts as pristine.",
       "value": {
         "kind": "strong_link_modifiers",
         "economies": {
@@ -962,8 +968,9 @@
                 "listed_by": [
                   "MG-0001"
                 ],
-                "status": "Extracted",
-                "note": "Added in ED-Finder on 22 November 2026 by the owner's decision (release cre-knowledge-v0.5.0+edfinder.1). The guide's farm case study counts rocky ice bodies (page 88); its list of modifiers names icy bodies only (page 55)."
+                "status": "Confirmed",
+                "note": "Added in ED-Finder on 22 November 2026 by the owner's decision (release cre-knowledge-v0.5.0+edfinder.1). The guide's farm case study counts rocky ice bodies (page 88); its list of modifiers names icy bodies only (page 55).",
+                "in_game": "measured: 13 of 14 farms on rocky ice bodies, read within days of being built, show it (EV-0010)"
               },
               {
                 "condition": "on_or_orbiting_planet_tidally_locked_to_star",
@@ -972,22 +979,7 @@
                   "MG-0001"
                 ],
                 "status": "Confirmed",
-                "in_game": "includes a tidally locked planet in a binary pair that orbits the star (EV-0006)"
-              },
-              {
-                "condition": "orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star",
-                "listed_by": [
-                  "FD-0001",
-                  "MG-0001"
-                ],
-                "status": "Confirmed"
-              },
-              {
-                "condition": "on_moon_tidally_locked_to_planet_tidally_locked_to_star",
-                "listed_by": [
-                  "MG-0001"
-                ],
-                "status": "Extracted"
+                "in_game": "includes a tidally locked planet in a binary pair that orbits the star (EV-0006), and one that goes around several stars at once (EV-0010)"
               }
             ]
           },
@@ -1237,6 +1229,10 @@
         {
           "source_id": "EV-0009",
           "note": "Earth-like worlds: 21 of 21 ports read since 23 July 2026 have the terraformable boost beside the Earth-like one, on their own Agriculture and on farms. No reserve level on record: 117 of 117 ports whose body economy could be read had the boost of major or pristine reserves."
+        },
+        {
+          "source_id": "EV-0010",
+          "note": "Farms read within days of being built, and ports. A locked planet around several stars: 14 farms and 2 ports take the decrease, none does not; 13 farms on planets there that turn show none. A moon locked to a planet that is locked to its star: 12 farms and 3 ports, none takes it."
         }
       ],
       "related": [
@@ -1254,16 +1250,15 @@
         "Military has no documented strong-link modifiers.",
         "'Life' on water worlds, ammonia worlds, gas giants and Earth-like worlds does not count as organics for these conditions (MG-0001 page 56, footnote 22).",
         "The Agriculture and HighTech water-world boosts are guide-only here, but the guide says they are listed in the in-game Codex and that experiments confirmed them (MG-0001 page 2, footnote 2; C-0012).",
-        "Frontier lists the moon tidal-lock Agriculture decrease only for ports orbiting such a moon; the guide also lists ports on it (MG-0001 page 55).",
         "A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star for the Agriculture decrease (EV-0006: two farms at Praea Euq WV-W b2-2).",
         "The Water World boost to Agriculture applies to a port's own Agriculture (EV-0006: Heyerdahl Beacon and Low Town, 1.40), which supports the guide's list (C-0012); it stays Extracted for strong links until a link is measured directly.",
         "Frontier lists the terraformable Agriculture boost and the guide, in October 2025, reported it 'PRESENTLY BUGGED - NOT WORKING' (MG-0001 page 55). Markets read from August 2026 show it working, so it applies (C-0013, settled by EV-0008 and PL-0001).",
         "One older observation (Spansh, 2025-05-16) shows Agriculture 1.00 on a terraformable water world (EV-0006). It was made before the fix and does not count against the boost now.",
         "A specialised port's own economy takes these modifiers too (RB-0009, RB-0028; EV-0008).",
-        "The moon tidal-lock decrease stays as the guide and Frontier state it. One EDCPS test on 4 August 2026 found no decrease on three gas-giant moons; our own readings are for planets only (PL-0001, EV-0008).",
         "An Earth-like world takes both Agriculture boosts, 0.8 in all (EV-0009). Two ports read in May 2026 did not have the second one yet; the game changed between then and July 2026.",
         "A reserve level is only on record where a ring or belt has been seen. Every colony without one behaves as if its reserves were major or pristine, and all 187 with one are pristine (EV-0009). Systems nobody has colonised cannot be read. Major cannot be told from pristine.",
-        "Seen once, and not acted on (EV-0009): a tidally locked planet that goes around a pair of stars takes the Agriculture decrease; and a moon locked to a locked planet does not take it, as in EDCPS's three."
+        "Frontier's list and the guide (MG-0001 page 55) also name an Agriculture decrease for a moon tidally locked to a planet that is locked to its star. The game does not take it (EV-0010; EDCPS found none on three moons, PL-0001), so release edfinder.4 took it out.",
+        "A farm built on a body that takes something from Agriculture shows the loss in its first weeks and often none months later, so only young farms can tell (EV-0010). Links and what a new port starts with are worked out with the loss."
       ]
     },
     {
@@ -1784,7 +1779,7 @@
       "topic": "economy",
       "title": "Modifiers also apply to a port's own economies",
       "status": "Confirmed",
-      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases. A port's own Agriculture does not go below 1.0, whatever takes from it; links have the lower floor of RB-0019.",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star, and so does one that goes around several stars at once. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases. A port's own Agriculture does not go below 1.0, whatever takes from it; links have the lower floor of RB-0019.",
       "value": {
         "kind": "own_economy_modifiers",
         "starting_strength": 1.0,
@@ -1817,6 +1812,10 @@
         {
           "source_id": "EV-0009",
           "note": "Icy or rocky ice bodies with life, locked to their star: 23 of 34 ports read since 1 July 2026 had Agriculture at 1.0 to 1.3 and none between 0.6 and 0.95; the others have farms, or no Agriculture."
+        },
+        {
+          "source_id": "EV-0010",
+          "note": "Two ports on or around a locked planet that goes around a pair of stars fit only with the decrease on their own Agriculture."
         }
       ],
       "related": [
@@ -1826,7 +1825,7 @@
       "contradictions": [],
       "caveats": [
         "Measured on colony-type ports first (EV-0006), then on specialised ports (EV-0008). The terraformable Agriculture boost applies (RB-0018).",
-        "A port's own Agriculture at an icy or rocky ice body that has life and is locked to its star reads 1.0, not 0.6 (EV-0009); its links there still take both decreases. Whether other economies stop at 1.0 too is not known: no colony with low reserves was found. For them the 0.1 of RB-0019 is assumed.",
+        "A port's own Agriculture at an icy or rocky ice body that has life and is locked to its star reads 1.0, not 0.6 (EV-0009); its links there still take both decreases. Whether other economies stop there too is not settled: five colonies with low or depleted reserves are known, and their older ports read 1.0 where their newer ones read 0.6 (EV-0010). For them the 0.1 of RB-0019 is assumed.",
         "The current-version cases are the journal observations of October 2026; the Spansh cases date from 2025-05 to 2026-10 (EV-0006)."
       ]
     },

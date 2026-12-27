@@ -485,10 +485,13 @@ def band_count_query(search: EconomySearch, build_id: int, depth: int,
     return _count_sql(search, LISTS, "t", where, cap), params.values
 
 
+# The landable bodies are the facts row's: counted as they are today, and what
+# the filter goes by. The search row has them as their records say.
 DETAILS_SQL = (
     "SELECT s.system_id64, s.name, s.main_star_class, s.x_ly, s.y_ly, s.z_ly, "
-    + ", ".join(f"s.{column}" for column in _COUNTS)
-    + " FROM v3_app.system_search s "
+    + ", ".join("coalesce(f.landable_count, s.landable_count) AS landable_count" if column == "landable_count"
+                else f"s.{column}" for column in _COUNTS)
+    + f" FROM v3_app.system_search s LEFT JOIN {FACTS} f ON f.system_id64 = s.system_id64 "
     f"WHERE s.derived_generation_id = {CURRENT_GENERATION_PIN} "
     "AND s.system_id64 = ANY($1::bigint[])"
 )

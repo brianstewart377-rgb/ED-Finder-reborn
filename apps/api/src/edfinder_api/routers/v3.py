@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict
 
 from edfinder_api.deps import get_readonly_pool
+from shared_contracts.landable import as_of_today
 from shared_contracts.ring_radius import true_kilometres
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -89,6 +90,11 @@ class BodyV1(V1Model):
     distance_from_arrival_ls: float | None
     lifecycle_state: str
     signals: list[BodySignalV1]
+    # When it was last scanned; and whether ``is_landable`` is today's rule and
+    # not its record, which is from before planets with thin air could be landed
+    # on (shared_contracts/landable.py). An older API sends neither.
+    source_updated_at: str | None = None
+    landable_by_todays_rules: bool = False
 
 
 class RingSignalV1(V1Model):
@@ -217,9 +223,12 @@ async def bodies(system_id: SystemId, pool: asyncpg.Pool = Depends(get_readonly_
                    body.radius_km,body.planet_mass_earth,body.stellar_mass_solar,
                    body.surface_pressure_atm,body.semi_major_axis_km,body.distance_from_arrival_ls,
                    body.lifecycle_state,
-                   nullif(body.body_class,coalesce(body_type.public_code,'Unknown')) AS own_class
+                   nullif(body.body_class,coalesce(body_type.public_code,'Unknown')) AS body_class,
+                   atmosphere.display_name AS atmosphere,body.source_updated_at
               FROM {schema}.bodies body
               LEFT JOIN v3_vocab.body_type body_type USING(body_type_id)
+              LEFT JOIN v3_vocab.atmosphere_classification atmosphere
+                     USING(atmosphere_classification_id)
              WHERE body.system_id64=$1 ORDER BY body.body_pk""",
         numeric_id,
     ))
@@ -243,7 +252,7 @@ async def bodies(system_id: SystemId, pool: asyncpg.Pool = Depends(get_readonly_
         frontier_body_id=str(row["frontier_body_id"]) if row["frontier_body_id"] is not None else None,
         direct_parent_body_id=str(row["direct_parent_body_pk"]) if row["direct_parent_body_pk"] is not None else None,
         name=row["name"], body_type=row["body_type"],
-        body_class=row["own_class"],
+        body_class=row["body_class"],
         is_main_star=row["is_main_star"], spectral_class=row["spectral_class"],
         luminosity_class=row["luminosity_class"], is_landable=row["is_landable"],
         radius_km=row["radius_km"],
@@ -252,7 +261,9 @@ async def bodies(system_id: SystemId, pool: asyncpg.Pool = Depends(get_readonly_
         distance_from_arrival_ls=row["distance_from_arrival_ls"],
         lifecycle_state=row["lifecycle_state"],
         signals=signals_by_body.get(int(row["body_pk"]), []),
-    ) for row in rows]
+        source_updated_at=row["source_updated_at"].isoformat() if row["source_updated_at"] else None,
+        landable_by_todays_rules=row["landable_by_todays_rules"],
+    ) for row in map(as_of_today, rows)]
 
 
 @router.get("/systems/{system_id}/rings", response_model=list[RingV1], operation_id="listV3SystemRings")

@@ -180,8 +180,6 @@ _NEEDS: Final[Mapping[str, str]] = {
     "system_low_or_depleted_resources": "reserve",
     "on_or_orbiting_body_with_volcanism": "volcanism",
     "on_or_orbiting_planet_tidally_locked_to_star": "tidal_lock",
-    "orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star": "tidal_lock",
-    "on_moon_tidally_locked_to_planet_tidally_locked_to_star": "tidal_lock",
     "on_or_orbiting_body_with_organics": "signals",
     "on_or_orbiting_body_with_geologicals": "signals",
 }
@@ -252,19 +250,11 @@ def _ways(reasons: BodyReasons, economy: str) -> list[dict[str, Any]]:
 
 
 def _tidal_lock_not_known(body: Any, bodies: Mapping[str, Any]) -> bool:
-    """Whether the farm penalty for a tidally locked body could apply and
-    cannot be settled, as the engine reads it (cpe/economy.py): a planet
-    locked to its star; or a moon locked to its planet, where the planet is
-    locked to its star too. A star has no such penalty."""
+    """Whether the farm penalty for a planet locked to its star could apply and
+    cannot be settled, as the engine reads it (cpe/economy.py). A star has no
+    such penalty, and a moon has none since rulebook release edfinder.4."""
     parent = bodies.get(body.parent_ref)
-    if parent is None or parent.kind is None or body.tidally_locked is False:
-        return False
-    if parent.kind in STAR_KINDS:
-        return body.tidally_locked is None
-    grandparent = bodies.get(parent.parent_ref)
-    if grandparent is None or grandparent.kind not in STAR_KINDS or parent.tidally_locked is False:
-        return False
-    return body.tidally_locked is None or parent.tidally_locked is None
+    return parent is not None and parent.kind in STAR_KINDS and body.tidally_locked is None
 
 
 def _unknowns(economies: Sequence[str], inputs: PlannerInputs, body_ref: str) -> list[str]:
@@ -378,6 +368,10 @@ def _body(inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
         "body_class": row["body_class"],
         "is_main_star": row["is_main_star"],
         "is_landable": can_land,
+        # Today's rule and not its record, which is from before planets with
+        # thin air could be landed on (shared_contracts/landable.py).
+        "landable_by_todays_rules": row["landable_by_todays_rules"],
+        "source_updated_at": row["source_updated_at"].isoformat() if row["source_updated_at"] else None,
         "radius_km": row["radius_km"],
         "gravity_g": row["surface_gravity_g"],
         "distance_from_arrival_ls": row["distance_from_arrival_ls"],

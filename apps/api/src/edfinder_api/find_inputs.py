@@ -32,6 +32,7 @@ from edfinder_api.routers.plan_economy_facts import (
     galaxy_body_facts,
 )
 from edfinder_api.routers.plan_slot_predictions import predict_surface_slots
+from shared_contracts.landable import as_of_today
 
 # As the Plan page reads a system's bodies (routers/plan.py), for many systems
 # at once, with the facts it makes from them: the class (migration 027), tidal
@@ -44,7 +45,7 @@ SELECT body.system_id64, body.body_pk, body.name, body.direct_parent_body_pk,
        terraforming.display_name AS terraforming_state,
        volcanism.display_name AS volcanism, body.is_tidally_locked, body.body_class,
        body.spectral_class, body.signals_complete, body.lifecycle_state,
-       body.distance_from_arrival_ls
+       body.distance_from_arrival_ls, body.source_updated_at
   FROM {schema}.bodies body
   LEFT JOIN v3_vocab.body_type body_type USING (body_type_id)
   LEFT JOIN v3_vocab.atmosphere_classification atmosphere USING (atmosphere_classification_id)
@@ -90,10 +91,11 @@ def gather(system_ids: Sequence[int], bodies: Sequence[Mapping[str, Any]],
            rings: Sequence[Mapping[str, Any]],
            signals: Sequence[Mapping[str, Any]]) -> dict[int, SystemRows]:
     """The three statements' rows, sorted out by system; each system's bodies
-    in the order of their keys."""
+    in the order of their keys, and landable as they are today
+    (``shared_contracts/landable.py``)."""
     found = {system_id: SystemRows() for system_id in system_ids}
     for row in bodies:
-        found[row["system_id64"]].bodies.append(dict(row))
+        found[row["system_id64"]].bodies.append(as_of_today(row))
     for row in rings:
         found[row["system_id64"]].rings.append(dict(row))
     for row in signals:
@@ -180,6 +182,11 @@ def landable(inputs: PlannerInputs) -> dict[str, bool]:
 def facts_for(inputs: PlannerInputs) -> list[BodyFacts]:
     """Each body's facts, by the planner's own code (cpe/body_facts.py)."""
     return body_facts(inputs.bodies, inputs.system, inputs.slots, landable(inputs))
+
+
+def landable_bodies(rows: SystemRows) -> int:
+    """How many of the system's bodies can be landed on."""
+    return sum(1 for body in rows.bodies if body["lifecycle_state"] == "ACTIVE" and body["is_landable"] is True)
 
 
 def system_ground_slots(inputs: PlannerInputs) -> int:

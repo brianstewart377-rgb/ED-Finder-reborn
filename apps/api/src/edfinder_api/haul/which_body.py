@@ -44,6 +44,7 @@ from typing import Any, Optional
 import uuid
 
 from edfinder_api.haul.standing import plain
+from shared_contracts.landable import as_of_today
 
 ORBIT, GROUND = "orbital", "surface"
 # The ends of the words the file, the feed and the game have for a station's type.
@@ -122,9 +123,11 @@ SELECT DISTINCT landed.name, landed.body
 BODIES_SQL = """
 SELECT body.body_pk, body.direct_parent_body_pk AS parent, body.name, body.is_main_star, body.is_landable,
        lower(body_type.display_name) AS kind, body.radius_km, body.semi_major_axis_km AS axis_km, body.eccentricity,
-       body.distance_from_arrival_ls AS ls
+       body.distance_from_arrival_ls AS ls, body.body_class, atmosphere.display_name AS atmosphere,
+       body.source_updated_at
   FROM {schema}.bodies body
   LEFT JOIN v3_vocab.body_type body_type USING (body_type_id)
+  LEFT JOIN v3_vocab.atmosphere_classification atmosphere USING (atmosphere_classification_id)
  WHERE body.system_id64 = $1 AND body.lifecycle_state = 'ACTIVE'
  ORDER BY body.body_pk
  LIMIT {limit}
@@ -215,7 +218,7 @@ def places(bodies: Sequence[Mapping[str, Any]]) -> list[Place]:
     by_key = {body["body_pk"]: body for body in bodies}
     main = next((body for body in bodies if body["is_main_star"]), None)
     found = []
-    for body in bodies:
+    for body in map(as_of_today, bodies):
         kind = body["kind"] or ""
         if not ("star" in kind or "planet" in kind) or not body["name"]:
             continue

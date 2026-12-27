@@ -128,6 +128,20 @@ def galaxy_body_facts(
     return facts
 
 
+def _middle_point(body: Mapping[str, Any], by_id: Mapping[int, Mapping[str, Any]]) -> int | None:
+    """The empty point in the middle of everything a body goes round: a
+    barycentre at the end of its way up, which goes round nothing itself. None
+    where the way ends at a body, or at one that is not on record."""
+    here = by_id.get(body['direct_parent_body_pk'])
+    visited = {body['body_pk']}
+    while here is not None and here['body_pk'] not in visited:
+        if here['direct_parent_body_pk'] is None:
+            return here['body_pk'] if _normalise(here['body_type']) == 'barycentre' else None
+        visited.add(here['body_pk'])
+        here = by_id.get(here['direct_parent_body_pk'])
+    return None
+
+
 def economy_topology(
     bodies: Sequence[Mapping[str, Any]],
 ) -> dict[int, tuple[str | None, bool]]:
@@ -135,12 +149,20 @@ def economy_topology(
 
     Barycentres and belt clusters are topology nodes, not economy parents.
     A broken reference or cycle cannot establish an economy parent.
+
+    A planet that goes round several stars at once goes round the empty point
+    they circle, and round no star of its own. The game counts it as locked to
+    its star all the same (RB-0018), so its parent is the first of those stars.
     """
     by_id = {body['body_pk']: body for body in bodies}
     active_planets: dict[int, set[int]] = {}
     for body in bodies:
         if body['lifecycle_state'] == 'ACTIVE' and _normalise(body['body_type']) == 'planet':
             active_planets.setdefault(body['direct_parent_body_pk'], set()).add(body['body_pk'])
+    first_star: dict[int | None, int] = {}
+    for body in sorted(bodies, key=lambda each: each['body_pk']):
+        if body['lifecycle_state'] == 'ACTIVE' and _normalise(body['body_type']) == 'star':
+            first_star.setdefault(_middle_point(body, by_id), body['body_pk'])
 
     result = {}
     for body in bodies:
@@ -162,6 +184,10 @@ def economy_topology(
                 parent_ref = str(parent_id)
                 break
             parent = by_id.get(parent['direct_parent_body_pk'])
+        if parent_ref is None and _normalise(body['body_type']) == 'planet':
+            point = _middle_point(body, by_id)
+            if point is not None and point in first_star:
+                parent_ref = str(first_star[point])
         result[body_id] = (parent_ref, in_binary_pair)
     return result
 

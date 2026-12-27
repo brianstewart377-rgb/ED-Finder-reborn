@@ -113,7 +113,9 @@ was made here by the owner's decision, with their evidence
 starport's weighting was brought up to date (Plan offers it as an experimental
 option); no figure and no release tag changed. A third set of changes, measured on
 real colonies (`docs/development/rulebook-real-colonies.md`), made its release tag
-`cre-knowledge-v0.5.0+edfinder.3`. It quotes short passages from the
+`cre-knowledge-v0.5.0+edfinder.3`. A fourth, measured on farms
+(`docs/development/rulebook-landable-and-locks.md`), made it
+`cre-knowledge-v0.5.0+edfinder.4`. It quotes short passages from the
 **Elite Dangerous Colonization Mega Guide** (CMDR Mechan and contributing CMDRs,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); see the section
 above) and from Frontier Developments' update notes, and it describes Elite

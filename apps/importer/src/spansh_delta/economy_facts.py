@@ -23,6 +23,8 @@ migration 028), ``v3_state.economy_facts`` (migration 031) holds one row:
   * the 19 counts Find filters on (``edfinder_api.find_numbers.COUNT_COLUMNS``;
     migration 033), copied from the system's search row when this row is
     written, so that a search can apply a filter to the row it already holds.
+    All but one: how many bodies can be landed on is counted here, as it is
+    today and not as old records have it (``shared_contracts/landable.py``).
     Rows written before that migration have none: the layout that came with
     it (``facts-2``) starts a new fill, which writes every row again.
 
@@ -74,7 +76,7 @@ from edfinder_api.cpe.body_facts import (
     strongest,
     strongest_key,
 )
-from edfinder_api.find_inputs import known_bodies, system_ground_slots
+from edfinder_api.find_inputs import known_bodies, landable_bodies, system_ground_slots
 from edfinder_api.find_numbers import (  # noqa: F401  (PackError and pack are used through this module)
     COUNT_COLUMNS,
     COUNT_MAX,
@@ -110,6 +112,7 @@ class SystemFacts:
     system_id64: int
     bodies_known: int
     ground_slots: int
+    landable: int
     # None when no body is known.
     strongest: tuple[int, ...] | None
     purest: tuple[int, ...] | None
@@ -124,7 +127,7 @@ def system_facts(system_id64: int, rows: SystemRows) -> SystemFacts:
     """One system's row, from its rows in the galaxy tables."""
     known = known_bodies(rows)
     if not known:
-        return SystemFacts(system_id64, 0, 0, None, None, None)
+        return SystemFacts(system_id64, 0, 0, 0, None, None, None)
     inputs = planner_inputs(rows)
     facts = facts_for(inputs)
     ground = system_ground_slots(inputs)
@@ -137,7 +140,8 @@ def system_facts(system_id64: int, rows: SystemRows) -> SystemFacts:
     for first, second in PAIRS:
         found = best_for_pair(facts, first, second)
         by_pair.append(_best(found, found and pair_key(found, first, second), PAIR_STEPS))
-    return SystemFacts(system_id64, known, ground, tuple(by_strength), tuple(by_purity), tuple(by_pair))
+    return SystemFacts(system_id64, known, ground, landable_bodies(rows), tuple(by_strength), tuple(by_purity),
+                       tuple(by_pair))
 
 
 # -- the tables ---------------------------------------------------------------
@@ -211,6 +215,16 @@ def counts_of(connection: psycopg.Connection[Any], system_ids: Sequence[int]) ->
     fit the facts row's two bytes is stored as the largest that does."""
     return {row[0]: tuple(None if count is None else min(int(count), COUNT_MAX) for count in row[1:])
             for row in connection.execute(COUNTS_SQL, (list(system_ids),)).fetchall()}
+
+
+def _with_landable(counts: tuple[int | None, ...], landable: int) -> tuple[int | None, ...]:
+    """A system's counts with how many of its bodies can be landed on today, in
+    the place of the search row's number, which goes by the records alone. A
+    system with no search row has no counts still."""
+    if counts == NO_COUNTS:
+        return counts
+    return tuple(min(landable, COUNT_MAX) if column == "landable_count" else count
+                 for column, count in zip(COUNT_COLUMNS, counts, strict=True))
 
 
 def _list(numbers: tuple[int, ...] | None) -> list[int] | None:
@@ -306,7 +320,7 @@ def write(connection: psycopg.Connection[Any], schema: str, system_ids: Sequence
             cursor.executemany(UPSERT, [
                 (item.system_id64, item.bodies_known, item.ground_slots, _list(item.strongest),
                  _list(item.purest), _list(item.pairs), read_at, *position,
-                 *counts.get(item.system_id64, NO_COUNTS))
+                 *_with_landable(counts.get(item.system_id64, NO_COUNTS), item.landable))
                 for item, position in found])
         if fill is not None:
             connection.execute(
