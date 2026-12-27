@@ -86,9 +86,14 @@ export function leadOf({
   }
   if (!build) return 'flight';
   const forABuild = isOpen(list) && isForABuild(list, build);
-  // An evening of shopping has no other date.
-  if (forABuild && isOfNow(list.sent_at, now)) return 'build';
   const { explored } = who;
+  // Shopping has no other date than when its list was sent.
+  if (
+    forABuild &&
+    isOfNow(list.sent_at, now) &&
+    explored - time(list.sent_at) < SURELY_MS
+  )
+    return 'build';
   if (isOfNow(explored, now) || isOfNow(hauled, now)) {
     if (was && Math.abs(explored - hauled) < SURELY_MS) return was;
     return explored > hauled ? 'flight' : 'build';

@@ -47,6 +47,7 @@ import {
   commanderShown,
   exobiology,
 } from '$lib/persistence/stores';
+import BuildTile from './BuildTile.svelte';
 import HomeNow from './HomeNowTestHost.svelte';
 import { leftOff, mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
@@ -196,6 +197,101 @@ describe('the front page of a member', () => {
     expect(api.getHaul).toHaveBeenCalledTimes(1);
   });
 
+  describe('with one trip left to a build', () => {
+    const ship = {
+      commander_name: 'Test Commander One',
+      hold_size_t: 1_232,
+      hold_size_at: '2026-12-14T00:00:00Z',
+    };
+    /** All that is left of the build in hand is `goods`, on their carrier. */
+    const leaves = (toBuy: number): HaulAnswer => {
+      const [tea, water] = SITE.needs.goods;
+      const goods = [
+        { ...tea, left: 7, carrier: 7 - toBuy, to_buy: toBuy },
+        { ...water, left: 772, carrier: 772, to_buy: 0 },
+      ].map((good) => ({
+        ...good,
+        by_carrier: { [CARRIER.carrier_id]: good.carrier },
+      }));
+      return {
+        ...HAUL,
+        builds: [
+          { ...SITE, needs: { goods, left_t: 779, to_buy_t: toBuy } },
+          SHIP,
+        ],
+        carriers: [{ ...CARRIER, counted_t: 0 }],
+        commanders: [ship],
+        hold_size_t: ship.hold_size_t,
+      };
+    };
+
+    it('says that one trip finishes it, and counts no trips beside that', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(leaves(0));
+      render(HomeNow);
+      const build = await screen.findByTestId('now-build');
+      expect(within(build).getByTestId('now-trip')).toHaveTextContent(
+        /^One trip finishes it\. All of it is on your carrier\.$/u,
+      );
+      expect(within(build).getByText('To load')).toBeVisible();
+      expect(build).toHaveTextContent('Still to deliver');
+      expect(build).not.toHaveTextContent('Trips left');
+      expect(build).not.toHaveTextContent('Where to buy');
+    });
+
+    it('puts the carrier and then the site next in EDMC with one press', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(leaves(0));
+      render(HomeNow);
+      await fireEvent.click(
+        await screen.findByRole('button', {
+          name: `Load there, then bring it: ${SITE.site_name}`,
+        }),
+      );
+      await waitFor(() =>
+        expect(theRoutes.routes[0]?.stops.map((one) => one.system)).toEqual([
+          CARRIER.system_name,
+          SITE.system_name,
+        ]),
+      );
+    });
+
+    it('says what is still to buy for it', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(leaves(7));
+      render(HomeNow);
+      expect(await screen.findByTestId('now-trip')).toHaveTextContent(
+        `One trip finishes it. 7 t of ${SITE.needs.goods[0].name} is still to buy. The rest is on your carrier.`,
+      );
+      expect(
+        screen.getByRole('link', { name: 'Where to buy' }),
+      ).toBeInTheDocument();
+    });
+
+    it('says it on the tile too', () => {
+      render(BuildTile, {
+        props: {
+          build: leaves(0).builds[0],
+          answer: leaves(0),
+          others: 0,
+          now: NOW,
+        },
+      });
+      expect(screen.getByTestId('now-build-tile')).toHaveTextContent(
+        '779 t still to deliver One trip finishes it.',
+      );
+    });
+
+    it('counts the trips as before where it takes more', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...HAUL,
+        commanders: [ship],
+        hold_size_t: ship.hold_size_t,
+      });
+      render(HomeNow);
+      const build = await screen.findByTestId('now-build');
+      expect(build).toHaveTextContent('Trips left');
+      expect(within(build).queryByTestId('now-trip')).toBeNull();
+    });
+  });
+
   it('no longer says what is not sold once it has been sold in the game, on a page left open', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({
@@ -296,6 +392,77 @@ describe('the front page of a member', () => {
     render(HomeNow);
     await screen.findByTestId('now-unsold');
     expect(screen.queryByTestId('now-sell')).toBeNull();
+  });
+
+  it('says it when their own carrier is the nearest place to sell, with its jump, and a station behind it', async () => {
+    const places = WHERE as api.ExobiologyWhereToSell;
+    /** Made up, in the shape of the site's answer. */
+    const carrier = {
+      carrier_id: CARRIER.carrier_id,
+      callsign: CARRIER.callsign,
+      journal_fid: null,
+      system: { id64: CARRIER.system_id64, name: CARRIER.system_name },
+      distance_ly: 14.4,
+      seen_at: CARRIER.seen_at,
+      sold_at: '2026-12-10T20:00:00Z',
+      jump: {
+        system: {
+          id64: CARRIER.jump.system_id64,
+          name: CARRIER.jump.system_name,
+        },
+        leaves_at: CARRIER.jump.leaves_at,
+      },
+    };
+    const at = (distance_ly: number) => {
+      const one = { ...carrier, distance_ly };
+      vi.mocked(api.getExobiologyWhereToSell).mockResolvedValue({
+        ...places,
+        samples: { ...places.samples, carrier: one },
+        scans: { ...places.scans, carrier: one },
+      });
+    };
+    const lines = (sell: HTMLElement) =>
+      [
+        sell.querySelector('summary')!,
+        ...sell.querySelectorAll('[data-sell]'),
+      ].map((one) => one.textContent!.replace(/\s+/gu, ' ').trim());
+    at(14.4);
+    render(HomeNow);
+    const sell = await screen.findByTestId('now-sell');
+    const [summary, mine, station, own] = lines(sell);
+    expect(summary).toBe(
+      'Nearest place to sell: your carrier ABC-011, 14.4 ly',
+    );
+    expect(mine).toMatch(
+      /^In HR 3635\. You last sold there on 10 December( 2026)?\. Leaves for Shinrarta Dezhra in 15 min/u,
+    );
+    expect(station).toMatch(
+      /^Or at a station: The Pipework, NGC 5315 Sector PD-S b4-1, 3,118\.5 ly\. Services seen/u,
+    );
+    expect(own).toMatch(/^Your own port: Zhuravleva Landing/u);
+    await fireEvent.click(sell.querySelector('summary')!);
+    await fireEvent.click(
+      await within(sell).findByRole('button', {
+        name: 'Next stop in EDMC: HR 3635',
+      }),
+    );
+    await waitFor(() =>
+      expect(theRoutes.routes[0].stops).toEqual([
+        expect.objectContaining({
+          system: 'HR 3635',
+          words: 'Sell samples and scans at your carrier ABC-011',
+        }),
+      ]),
+    );
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    cleanup();
+
+    // Further than a station, it comes after the stations.
+    at(4_000);
+    render(HomeNow);
+    const [nearest, , , last] = lines(await screen.findByTestId('now-sell'));
+    expect(nearest).toBe('Nearest place to sell: The Pipework, 3,118.5 ly');
+    expect(last).toMatch(/^Your carrier ABC-011, HR 3635, 4,000 ly\./u);
   });
 
   it('sends the place to sell to the commander who carries the samples', async () => {

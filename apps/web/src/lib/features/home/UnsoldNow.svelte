@@ -87,7 +87,7 @@
   {#if saying.said}<SaidEmpty {answer} {holding} {saying} {now} />{/if}
   {#if old !== null}<SoldSince {asOf} {now} {nothing} short {onbring} />{/if}
   {#if !nothing}
-    <SellNow {holding} {commander}>
+    <SellNow {holding} {commander} {now}>
       {#snippet more()}<NothingKey {answer} {holding} {saying} />{/snippet}
     </SellNow>
   {/if}
@@ -125,6 +125,10 @@
   /* As the large figures beside it are. */
   .on-card {
     display: grid;
+    /* On a phone two of these boxes stand side by side: this one has keys and
+       names of stations in it, and takes the whole width. */
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
     min-width: 0;
     padding: 0.55rem 0.75rem 0.65rem;
