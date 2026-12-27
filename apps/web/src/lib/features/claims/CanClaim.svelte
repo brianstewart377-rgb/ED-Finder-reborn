@@ -108,11 +108,14 @@
       onclick={press}>{@render says(whole ? line.whole : line.words)}</button
     >
     {#if open}
+      <!-- It can have the focus itself: a press on its words would give it to the
+           page around it, which means elsewhere. -->
       <span
         class="float"
         id={`${id}-more`}
         role="group"
         aria-label={`Claiming ${name}`}
+        tabindex="-1"
         data-can-claim-more
         {@attach floatBy(() => word)}
       >

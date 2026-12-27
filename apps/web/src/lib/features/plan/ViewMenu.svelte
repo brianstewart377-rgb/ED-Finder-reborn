@@ -108,11 +108,14 @@
       <span class="mark">{mark}</span>{/each}</button
   >
   {#if open}
+    <!-- A press on its words gives the focus to the nearest thing around them that
+         can have it. That is the menu itself: the page would mean elsewhere. -->
     <div
       id={`${id}-menu`}
       class="menu"
       role="group"
       aria-label="View"
+      tabindex="-1"
       bind:this={menu}
       data-plan-view-menu
     >
