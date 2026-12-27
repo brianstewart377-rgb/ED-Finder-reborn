@@ -46,7 +46,7 @@ const lead = (
     build,
     who,
     each: who ? [who] : [],
-    haul: { builds: build ? [build] : [], carriers: [] },
+    haul: { builds: build ? [build] : [] },
     list: null,
     was: null,
     now: NOW,
@@ -76,42 +76,73 @@ describe('what the large card is about', () => {
     expect(lead(buildOf('F1', 10), who)).toBe('flight');
   });
 
+  const list = (
+    kind: 'trip' | 'buying',
+    sent = 2000,
+    { done = 0, to = '1' as string | null | undefined } = {},
+  ) => ({
+    kind,
+    done,
+    sent_at: ago(sent),
+    stops: [{ system_id64: to ?? null, system: 'Sol' }],
+  });
+
   it('goes by the list in EDMC where nothing was done lately, and then by whose build it is', () => {
     const who = one('F1', true, 1, 400);
-    const list = (kind: 'trip' | 'buying', done = 0) => ({
-      kind,
-      done,
-      stops: [{ system_id64: '1', system: 'Sol' }],
-    });
     const old = buildOf('F2', 2000);
     expect(lead(old, who, { list: list('buying') })).toBe('build');
     expect(lead(old, who, { list: list('trip') })).toBe('flight');
-    expect(lead(old, who, { list: list('buying', 1) })).toBe('flight');
+    expect(lead(old, who, { list: list('buying', 5, { done: 1 }) })).toBe(
+      'flight',
+    );
     expect(lead(buildOf('F1', 2000), who)).toBe('build');
     expect(lead(buildOf(null, 2000), who)).toBe('build');
   });
 
-  it('takes goods moved on their own carrier for hauling, and another commander’s docking only while that one is not in the game', () => {
+  it('is the build while a list for one has just been sent, whatever was mapped on the way', () => {
+    const who = one('F1', true, 1, 5);
+    const old = buildOf('F2', 2000);
+    expect(lead(old, who, { list: list('buying', 60) })).toBe('build');
+    expect(lead(old, who, { list: list('buying', 600) })).toBe('flight');
+    // "Load there, then bring it": a trip to the site.
+    const to = old.system_id64;
+    expect(lead(old, who, { list: list('trip', 60, { to }) })).toBe('build');
+    expect(lead(old, who, { list: list('trip', 60) })).toBe('flight');
+  });
+
+  it('is the flight at the start of a game and before a carrier’s jump, though the site has just read the carrier', () => {
+    const who = one('F1', true, 1, null);
+    const old = buildOf('F2', 6 * 1440);
+    const haul = {
+      builds: [old],
+      carriers: [
+        {
+          carrier_id: '1',
+          counted_t: 0,
+          goods: {},
+          commander_name: 'Commander F1',
+          read_at: ago(1),
+        },
+      ],
+    };
+    expect(lead(old, who, { haul })).toBe('flight');
+    const mapped = one('F1', true, 1, 20);
+    expect(lead(old, mapped, { haul, was: 'flight' })).toBe('flight');
+    expect(lead(old, mapped, { haul })).toBe('flight');
+  });
+
+  it('takes another commander’s docking for theirs only while that one is not in the game', () => {
     const who = one('F1', true, 1, 60);
     const theirs = buildOf('F2', 10);
     const away = one('F2', false, 3000);
     const plays = one('F2', true, 2);
     expect(lead(theirs, who, { each: [who, away] })).toBe('build');
     expect(lead(theirs, who, { each: [who, plays] })).toBe('flight');
-    const carriers = [
-      { carrier_id: '1', counted_t: 0, commander_name: 'Commander F1' },
-      { carrier_id: '2', counted_t: 0, commander_name: 'Commander F2' },
-    ].map((each, at) => ({ ...each, goods: {}, read_at: ago(at ? 1 : 30) }));
-    expect(hauledAt({ builds: [], carriers }, who, [who])).toBe(
-      Date.parse(ago(30)),
-    );
     // A friend's docking is not theirs.
     expect(
-      hauledAt(
-        { builds: [buildOf('F1', 5, { read_by: 'A friend' })], carriers: [] },
+      hauledAt({ builds: [buildOf('F1', 5, { read_by: 'A friend' })] }, who, [
         who,
-        [who],
-      ),
+      ]),
     ).toBe(0);
   });
 
