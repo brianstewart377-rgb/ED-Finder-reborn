@@ -1526,6 +1526,8 @@ export interface NextTargetStop {
     worth_cr: number;
     /** The pay when it is found there. */
     there_cr?: number;
+    /** How likely it is there, from 0 to 1, where that was measured. */
+    chance?: number;
   }[];
 }
 
@@ -1575,6 +1577,9 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
                       worth_cr: planet.worth_cr,
                       ...(typeof planet.there_cr === 'number'
                         ? { there_cr: planet.there_cr }
+                        : {}),
+                      ...(typeof planet.chance === 'number'
+                        ? { chance: planet.chance }
                         : {}),
                     },
                   ]

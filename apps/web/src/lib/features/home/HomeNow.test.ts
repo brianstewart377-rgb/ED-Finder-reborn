@@ -69,6 +69,8 @@ vi.mock('$lib/api/client', async (original) => ({
   getExobiologyLastSeen: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
+  getFlightDays: vi.fn(),
+  getFlightDay: vi.fn(),
   sayNothingOnBoard: vi.fn(),
   ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   autocompleteSystems: vi.fn(),
@@ -148,6 +150,10 @@ describe('the front page of a member', () => {
     });
     vi.mocked(api.getExobiologyMySamples).mockResolvedValue(SAMPLES);
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({ system: null });
+    vi.mocked(api.getFlightDays).mockResolvedValue({
+      commanders: [],
+      time_zone: 'UTC',
+    });
     vi.mocked(api.getExobiologyWhereToSell).mockResolvedValue(
       WHERE as api.ExobiologyWhereToSell,
     );
@@ -698,6 +704,282 @@ describe('the front page of a member', () => {
     playing = [two];
     answers(seen(two, 1, 0), seen(one, 0, 1));
     expect(await soldFrom()).toEqual([two.journal_fid]);
+  });
+
+  describe('while one of two commanders plays', () => {
+    const [together, first, second] = SAMPLES.holdings;
+    /** The build is the other one's, read so many hours ago. */
+    const buildOf = (fid: string | null, hours: number) =>
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...HAUL,
+        claims_known: true,
+        my_commanders: [first, second].map((one) => ({
+          journal_fid: one.journal_fid!,
+          commander_name: one.commander!,
+        })),
+        builds: [
+          {
+            ...SITE,
+            journal_fid: fid,
+            read_at: new Date(NOW.valueOf() - hours * 3_600_000).toISOString(),
+          },
+        ],
+      });
+    const seen = (
+      whose: typeof first,
+      place: number | { x: number; y: number; z: number },
+      plays: boolean,
+      minutesAgo = 1,
+    ) => {
+      const { system } = TARGETS.stops[typeof place === 'number' ? place : 0];
+      return {
+        system,
+        place: typeof place === 'number' ? TARGETS.places[system.id64] : place,
+        seen_at: new Date(NOW.valueOf() - minutesAgo * 60_000).toISOString(),
+        source: 'plugin' as const,
+        commander: whose.commander!,
+        journal_fid: whose.journal_fid!,
+        plays: { now: plays, since: '2026-12-14T20:00:00Z', pc: null },
+        explored_at: null as string | null,
+      };
+    };
+    const theyAre = (...commanders: ReturnType<typeof seen>[]) =>
+      vi
+        .mocked(api.getExobiologyLastSeen)
+        .mockResolvedValue({ ...commanders[0], commanders });
+
+    beforeEach(() => {
+      theRoutes.commanders = [first, second].map((one) => ({
+        commander_name: one.commander!,
+        journal_fid: one.journal_fid!,
+      }));
+    });
+
+    it('is about where that one goes next, with the build as a tile', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      buildOf(second.journal_fid!, 6 * 24);
+      theyAre(seen(first, 1, true), seen(second, 0, false, 3000));
+      render(HomeNow);
+      const card = await screen.findByTestId('now-flight');
+      const [{ system, targets: planets }] = TARGETS.stops;
+      expect(card).toHaveTextContent(`Playing now · ${first.commander}`);
+      expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent(
+        system.name,
+      );
+      expect(card).toHaveTextContent(
+        `From ${TARGETS.stops[1].system.name}, where ${first.commander} is now.`,
+      );
+      expect(
+        within(screen.getByTestId('now-planets')).getAllByRole('listitem'),
+      ).toHaveLength(Math.min(3, planets.length));
+      const chances = planets.flatMap(({ finds }) => finds[0].chance ?? []);
+      expect(card).toHaveTextContent(
+        `${Math.round(Math.max(...chances) * 100)}%`,
+      );
+      // What is on board is this one's, and is said once.
+      await waitFor(() => expect(card).toHaveTextContent('108 M'));
+      expect(screen.queryByTestId('now-target')).toBeNull();
+      expect(screen.queryByTestId('now-build')).toBeNull();
+      const tile = screen.getByTestId('now-build-tile');
+      expect(tile).toHaveTextContent(`Building: ${second.commander}`);
+      expect(tile).toHaveTextContent(SITE.site_name!);
+      expect(tile).toHaveTextContent('24%');
+      expect(within(tile).getAllByRole('link')[0]).toHaveAttribute(
+        'href',
+        `/build/haul?system=${SITE.system_id64}`,
+      );
+      // The other one's cargo is a tile of its own, by name.
+      expect(
+        screen.getAllByTestId('now-unsold').find((one) => !card.contains(one)),
+      ).toHaveTextContent(`: ${second.commander}`);
+      expect((await axe.run(document.body)).violations).toEqual([]);
+
+      // One press, and it is next in EDMC for the one who plays.
+      await fireEvent.click(
+        await within(card).findByRole('button', {
+          name: new RegExp(`^Next stop in EDMC.*: ${system.name}$`, 'u'),
+        }),
+      );
+      await waitFor(() =>
+        expect(theRoutes.routes[0]).toMatchObject({
+          commander: first.journal_fid,
+          stops: [{ system: system.name }],
+        }),
+      );
+      await waitFor(() => expect(card).toHaveTextContent('Next in EDMC'));
+      expect(card).toHaveTextContent('Next target:');
+    });
+
+    it('stays with the build where somebody was at it just now, or it is their own', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      theyAre(seen(first, 1, true), seen(second, 0, false, 3000));
+      for (const [fid, hours] of [
+        [second.journal_fid!, 1],
+        [first.journal_fid!, 48],
+        [null, 48],
+      ] as const) {
+        cleanup();
+        buildOf(fid, hours);
+        render(HomeNow);
+        const build = await screen.findByTestId('now-build');
+        expect(build).toHaveTextContent(
+          hours === 1 ? /^Building now/u : /^Your build/u,
+        );
+        expect(screen.queryByTestId('now-flight')).toBeNull();
+        expect(await screen.findByTestId('now-target')).toBeVisible();
+      }
+    });
+
+    it('calls nothing the next target from too far away, or with a trip under way, and leads to a new search', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      buildOf(second.journal_fid!, 48);
+      theyAre(seen(first, { x: 0, y: 0, z: 0 }, true));
+      render(HomeNow);
+      let card = await screen.findByTestId('now-flight');
+      expect(card).not.toHaveTextContent('Next target');
+      expect(
+        within(card).getByRole('link', { name: 'Look for targets from here' }),
+      ).toHaveAttribute('href', '/exobiology');
+      cleanup();
+      theRoutes.has({
+        kind: 'trip',
+        stops: [{ system_id64: '10477373803', system: 'Sol' }],
+        commander: first.journal_fid,
+      });
+      theyAre(seen(first, 1, true));
+      render(HomeNow);
+      await screen.findByTestId('now-next-stop');
+      card = await screen.findByTestId('now-flight');
+      await waitFor(() =>
+        expect(card).toHaveTextContent(TARGETS.stops[1].system.name),
+      );
+      await waitFor(() => expect(card).not.toHaveTextContent('Next target'));
+      expect(
+        within(card).getByRole('link', { name: 'All targets' }),
+      ).toBeVisible();
+    });
+
+    it('says what they sold and flew on the day, and with nobody in the game that it was the last flight', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      buildOf(second.journal_fid!, 48);
+      theyAre({ ...seen(first, 1, true), explored_at: NOW.toISOString() });
+      vi.mocked(api.getFlightDays).mockResolvedValue({
+        commanders: [second, first].map((one, at) => ({
+          commander_id: `id-${at}`,
+          journal_fid: one.journal_fid!,
+          name: one.commander!,
+          days: at ? ['2026-12-15', '2026-12-10'] : ['2026-12-09'],
+        })),
+        time_zone: 'UTC',
+      });
+      const day = {
+        commander_id: 'id-1',
+        time_zone: 'UTC',
+        day: '2026-12-15',
+        jumps: 16,
+        light_years: 714,
+        bodies_scanned: 20,
+        earned_cr: 1_153_000_000,
+        stops: [],
+      };
+      vi.mocked(api.getFlightDay).mockResolvedValue(day);
+      render(HomeNow);
+      let card = await screen.findByTestId('now-flight');
+      expect(card).toHaveTextContent(`Exploring now · ${first.commander}`);
+      await waitFor(() =>
+        expect(card).toHaveTextContent(
+          /Sold today.*1,153 M.*16 jumps, 714 ly/u,
+        ),
+      );
+      expect(api.getFlightDay).toHaveBeenCalledExactlyOnceWith(
+        '2026-12-15',
+        'id-1',
+        'UTC',
+        expect.any(AbortSignal),
+      );
+      expect(card).not.toHaveTextContent('on the map');
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      cleanup();
+      vi.mocked(api.getFlightDay).mockResolvedValue({ ...day, earned_cr: 0 });
+      theyAre(seen(first, 1, false, 14 * 60));
+      render(HomeNow);
+      card = await screen.findByTestId('now-flight');
+      expect(card).toHaveTextContent(
+        `Nobody is playing · ${first.commander} flew last`,
+      );
+      expect(card).toHaveTextContent(
+        `where ${first.commander} was 14 hours ago.`,
+      );
+      await waitFor(() =>
+        expect(card).toHaveTextContent(
+          /Flown today.*714 ly.*16 jumps, nothing sold/u,
+        ),
+      );
+      expect(
+        within(card).getByRole('link', { name: 'See that flight on the map' }),
+      ).toHaveAttribute('href', '/map?log=2026-12-15');
+    });
+
+    it('keeps the first steps for who has nothing else yet', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(NO_BUILDS);
+      vi.mocked(api.getHaulCarriers).mockResolvedValue({
+        ready: true,
+        carriers: [],
+      });
+      vi.mocked(api.getExobiologyMySamples).mockResolvedValue(NO_JOURNALS);
+      theyAre(seen(first, 1, false, 60));
+      render(HomeNow);
+      expect(await screen.findByTestId('now-first-steps')).toBeVisible();
+      expect(screen.queryByTestId('now-flight')).toBeNull();
+    });
+
+    it('goes on from a search that was kept without its chances', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      const kept = nextTargets.read().value!;
+      nextTargets.set({
+        ...kept,
+        stops: kept.stops.map((stop) => ({
+          ...stop,
+          planets: stop.planets.map((planet) => ({
+            ...planet,
+            chance: undefined,
+          })),
+        })),
+      });
+      buildOf(second.journal_fid!, 48);
+      theyAre(seen(first, 1, true));
+      render(HomeNow);
+      const card = await screen.findByTestId('now-flight');
+      expect(card).toHaveTextContent('Next target');
+      expect(card.querySelector('.kit-gauge')).toBeNull();
+    });
+
+    it('waits a moment, and no longer, for who plays', async () => {
+      buildOf(second.journal_fid!, 48);
+      vi.mocked(api.getExobiologyLastSeen).mockReturnValue(never());
+      render(HomeNow);
+      expect(await screen.findByText('Reading your builds…')).toBeVisible();
+      expect(
+        await screen.findByTestId('now-build', {}, { timeout: 4000 }),
+      ).toBeVisible();
+    });
+
+    it('gives no place to what is not worth selling', async () => {
+      vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+        ...SAMPLES,
+        holdings: [
+          { ...together, total_cr: 51_654 },
+          { ...first, total_cr: 0 },
+          { ...second, total_cr: 51_654 },
+        ],
+      });
+      render(HomeNow);
+      await screen.findByTestId('now-build');
+      await waitFor(() =>
+        expect(screen.queryByText('Reading your journals…')).toBeNull(),
+      );
+      expect(screen.queryByTestId('now-unsold')).toBeNull();
+    });
   });
 
   it('says how far that is from where they are now, and whose place it is', async () => {
@@ -1293,6 +1575,25 @@ describe('what a build needs', () => {
     });
     expect(what).toBe('Still to deliver');
     expect(most.map((one) => one.tonnes)).toEqual([4368, 4302, 4150]);
+  });
+
+  it('counts as more only what is still to buy, too', () => {
+    const [tea, ...rest] = SITE.needs.goods;
+    const { goods: most, more } = mostNeeded({
+      ...SITE,
+      needs: {
+        ...SITE.needs,
+        goods: [
+          { ...tea, to_buy: 7 },
+          ...rest.map((good) => ({ ...good, to_buy: 0 })),
+        ],
+      },
+    });
+    expect(most.map((one) => one.tonnes)).toEqual([7]);
+    expect(more).toBe(0);
+    expect(mostNeeded(SITE).more).toBe(
+      SITE.needs.goods.filter((good) => good.to_buy > 0).length - 3,
+    );
   });
 
   it('counts trips in the ship of the commander whose build it is', () => {

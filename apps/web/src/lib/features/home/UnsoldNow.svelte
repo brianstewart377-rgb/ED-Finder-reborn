@@ -1,5 +1,6 @@
 <script lang="ts">
-  // What the member carries unsold: gone if they die.
+  // What the member carries unsold: gone if they die. A tile of its own, or a
+  // part of the large card where that is about the one who carries it.
   import { resolve } from '$app/paths';
   import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
   import { onDay } from '$lib/words/on-day';
@@ -23,6 +24,8 @@
     now,
     saying,
     onbring,
+    name = null,
+    onCard = false,
   }: {
     answer: ExobiologyMySamples;
     holding: ExobiologyHolding;
@@ -33,6 +36,9 @@
     saying: Saying;
     /** Opens what brings it up to date. */
     onbring: () => void;
+    /** Whose it is, where that does not go without saying. */
+    name?: string | null;
+    onCard?: boolean;
   } = $props();
   const pcs = createYourPcs(() => Boolean(answer.plugin_heard_at));
   const asOf = $derived(knowing(guessed, pcs.keys, now));
@@ -43,17 +49,19 @@
   const older = $derived(
     (holding.older ?? []).reduce((sum, one) => sum + one.samples_total, 0),
   );
+  const title = $derived(
+    `${
+      nothing
+        ? 'Nothing on board'
+        : old === null
+          ? 'Not sold yet'
+          : `On board${old}`
+    }${name ? `: ${name}` : ''}`,
+  );
+  const mine = resolve('/exobiology?view=mine' as '/exobiology');
 </script>
 
-<NowTile
-  title={nothing
-    ? 'Nothing on board'
-    : old === null
-      ? 'Not sold yet'
-      : `On board${old}`}
-  href={resolve('/exobiology?view=mine' as '/exobiology')}
-  data-testid="now-unsold"
->
+{#snippet words()}
   {#if !nothing}
     <p class="sum">
       <strong class:old={old !== null}
@@ -83,7 +91,18 @@
       {#snippet more()}<NothingKey {answer} {holding} {saying} />{/snippet}
     </SellNow>
   {/if}
-</NowTile>
+{/snippet}
+
+{#if onCard}
+  <section class="on-card" aria-label={title} data-testid="now-unsold">
+    <h3><a href={mine}>{title}</a></h3>
+    {@render words()}
+  </section>
+{:else}
+  <NowTile {title} href={mine} data-testid="now-unsold"
+    >{@render words()}</NowTile
+  >
+{/if}
 
 <style>
   .sum {
@@ -102,5 +121,31 @@
   .old {
     color: var(--text-on-plate);
     text-shadow: none;
+  }
+  /* As the large figures beside it are. */
+  .on-card {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.55rem 0.75rem 0.65rem;
+    border: 1px solid var(--number-line);
+    border-radius: var(--radius);
+    background: var(--number-face);
+    box-shadow: var(--shadow-well);
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  .on-card :global(p) {
+    margin: 0;
+  }
+  .on-card .old {
+    color: var(--text);
+  }
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  h3 a {
+    color: var(--heading);
   }
 </style>

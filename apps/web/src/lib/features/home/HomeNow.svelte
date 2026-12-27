@@ -1,6 +1,8 @@
 <script lang="ts">
   // The front page of a member: what is going on now, each thing leading to
-  // its page, and the search. Made for a phone beside the game first.
+  // its page, and the search. Made for a phone beside the game first. The large
+  // card is about what they do now, or did last: the build in hand, or a flight
+  // (doing.ts).
   //
   // Each part is a question of its own that the site answers already, so a
   // slow one, or one that fails, holds up nothing else. A part with nothing to
@@ -23,10 +25,7 @@
   import { claimMarks } from '$lib/features/build/claim-marks';
   import { clocksOf } from '$lib/features/build/first-port';
   import { ABOARD } from '$lib/features/exobiology/aboard';
-  import {
-    nextTarget,
-    nextTargets,
-  } from '$lib/features/exobiology/next-targets';
+  import { nextTargets } from '$lib/features/exobiology/next-targets';
   import {
     planetMarks,
     markedPlanets,
@@ -37,24 +36,38 @@
   import TripWaits from '$lib/features/route/TripWaits.svelte';
   import { timeZone } from '$lib/features/map/flight-log.svelte';
   import { createTrips } from '$lib/features/map/trips.svelte';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { lastStop, tripToEnd } from '$lib/features/trips-ahead/flown';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import { newsPutAway } from '$lib/marks/news-marks';
   import BuildNow from './BuildNow.svelte';
+  import BuildTile from './BuildTile.svelte';
   import CarriersNow from './CarriersNow.svelte';
+  import { leadOf, type Lead } from './doing';
   import ClaimsNow from './ClaimsNow.svelte';
   import FirstSteps from './FirstSteps.svelte';
+  import { createFlownDay } from './flown-day.svelte';
   import HomeFind from './HomeFind.svelte';
   import { carriedBy } from '$lib/features/exobiology/selling';
   import LeftOff from './LeftOff.svelte';
   import NextStop from './NextStop.svelte';
-  import { buildInHand, hasJournals, leftOff, unsoldOf } from './now';
+  import {
+    buildInHand,
+    hasJournals,
+    holdingOf,
+    leftOff,
+    nextFrom,
+    unsoldOf,
+    type Whose,
+  } from './now';
+  import FlightNow from './FlightNow.svelte';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
   import { asOf } from '$lib/features/exobiology/as-of';
   import { createSaying } from '$lib/features/exobiology/saying.svelte';
   import UpToDatePanel from '$lib/features/exobiology/UpToDatePanel.svelte';
 
+  const WAIT_FOR_WHO_MS = 1_500;
   const account = $derived($auth.user?.account_id ?? '');
   const builds = createQuery(() => ({
     queryKey: queryKeys.haulNow(account),
@@ -118,6 +131,34 @@
 
   const haul = $derived(builds.data);
   const build = $derived(buildInHand(haul?.builds ?? [], choices, now));
+  const lastSeen = createLastSeen();
+  /** Who plays is waited for a moment, so that the large card is not first
+   * about one thing and then about another. */
+  let waited = $state(false);
+  onMount(() => {
+    const timer = setTimeout(() => (waited = true), WAIT_FOR_WHO_MS);
+    return () => clearTimeout(timer);
+  });
+  const deciding = $derived(builds.isPending || (!waited && !lastSeen.settled));
+  const who = $derived(lastSeen.chosen);
+  let was = $state<Lead | null>(null);
+  const lead = $derived(
+    deciding
+      ? null
+      : leadOf({
+          build,
+          who,
+          each: lastSeen.each,
+          haul,
+          list: who && route.before(route.theirs(who.fid)),
+          was,
+          now,
+        }),
+  );
+  $effect(() => {
+    if (lead) was = lead;
+  });
+  const leading = $derived(lead === 'build' ? build : null);
   const left = $derived(leftOff(haul?.builds ?? [], choices, now));
   const others = $derived(
     build ? countedIds(haul?.builds ?? [], choices, now).length - 1 : 0,
@@ -125,7 +166,7 @@
   const clocks = $derived(
     clocksOf(haul?.first_ports ?? [], $claimMarks.value, now).filter(
       // The build in hand has its own clock beside it.
-      ({ claim }) => claim.system_id64 !== build?.system_id64,
+      ({ claim }) => claim.system_id64 !== leading?.system_id64,
     ),
   );
   const placed = $derived(
@@ -134,20 +175,78 @@
     ),
   );
   const saying = createSaying(() => account);
-  /** Said here: the tile stays with what was said, to take it back. */
   const justSaid = $derived(
-    saying.said && journals.data?.holdings.some((one) => one.said_empty_at)
-      ? journals.data.holdings[0]
+    Boolean(saying.said) &&
+      (journals.data?.holdings ?? []).some((one) => one.said_empty_at),
+  );
+  /** What is on board; or that nothing is, said here just now: that stays, to
+   * take it back. */
+  function carried(whose: Whose) {
+    const answer = journals.data;
+    const holding =
+      unsoldOf(answer, whose) ?? (justSaid ? holdingOf(answer, whose) : null);
+    return answer && holding
+      ? {
+          answer,
+          holding,
+          commander: carriedBy(answer, holding),
+          asOf: asOf(answer, holding, now),
+        }
+      : null;
+  }
+  const kept = $derived($nextTargets.value);
+  const searcher = $derived(
+    kept?.whose ? lastSeen.of(kept.whose) : lastSeen.chosen,
+  );
+  const target = $derived(
+    nextFrom(kept, $markedPlanets, now, searcher?.place ?? null),
+  );
+  const anything = $derived(
+    build !== null ||
+      clocks.length > 0 ||
+      placed.length > 0 ||
+      unsoldOf(journals.data) !== null ||
+      justSaid ||
+      target !== null ||
+      left !== null ||
+      withStops.length > 0,
+  );
+  /** Whose flight the large card is about. With nobody in the game and nothing
+   * else to say, the first steps are of more use. */
+  const flying = $derived(
+    lead === 'flight' && who && (who.plays?.now || anything) ? who : null,
+  );
+  const flown = createFlownDay(() =>
+    flying ? { account, whose: flying.fid } : null,
+  );
+  /** On the large card, of the one who flies; the other one's is a tile. */
+  const onCard = $derived(flying && carried({ only: flying.fid }));
+  const unsold = $derived(carried(flying ? { not: flying.fid } : 'all'));
+  /** By their name, where the member has another one. */
+  const nameOf = (fid: string | null) =>
+    (journals.data?.holdings.length ?? 0) > 1
+      ? (journals.data?.holdings.find((one) => one.journal_fid === fid)
+          ?.commander ?? null)
+      : null;
+  /** What brings the member's journals up to date is open. */
+  let bringing = $state<'card' | 'tile' | null>(null);
+  const toBring = $derived(
+    ((bringing === 'card' ? onCard : unsold) || unsold || onCard)?.asOf,
+  );
+  /** The trip of the one who plays: what comes next on it stands above. */
+  const nextOnTrip = $derived.by(() => {
+    const trip = flying && route.before(route.theirs(flying.fid));
+    return (trip?.kind === 'trip' && trip.stops[trip.done]) || null;
+  });
+  const isTheirs = $derived(
+    flying !== null &&
+      (!kept?.whose || !flying.fid || kept.whose === flying.fid),
+  );
+  const onCardTarget = $derived(
+    isTheirs && (!nextOnTrip || nextOnTrip.system_id64 === target?.id64)
+      ? target
       : null,
   );
-  const unsold = $derived(unsoldOf(journals.data) ?? justSaid);
-  const asOfUnsold = $derived(
-    journals.data && unsold && asOf(journals.data, unsold, now),
-  );
-  /** What brings the member's journals up to date is open. */
-  let bringing = $state(false);
-  const kept = $derived($nextTargets.value);
-  const target = $derived(nextTarget(kept, $markedPlanets, now));
 
   const waiting = $derived(
     builds.isPending || carriers.isPending || journals.isPending,
@@ -175,22 +274,21 @@
   const unanswered = $derived(
     [builds, carriers].find((one) => one.isError && one.data),
   );
-  const anything = $derived(
-    build !== null ||
+  /** Nothing to say at all, and that is known. */
+  const empty = $derived(!anything && !waiting && failed.length === 0);
+  const started = $derived(
+    Boolean(haul?.plugin_seen_at) && hasJournals(journals.data),
+  );
+  const friends = $derived(
+    (haul?.shared ?? []).filter((one) => !isStale(one.read_at, now)),
+  );
+  const tileTarget = $derived(isTheirs ? null : target);
+  const beside = $derived(
+    (flying !== null && build !== null) ||
       clocks.length > 0 ||
       placed.length > 0 ||
       unsold !== null ||
-      target !== null ||
-      left !== null ||
-      withStops.length > 0,
-  );
-  /** Nothing to say at all, and that is known. */
-  const empty = $derived(!anything && !waiting && failed.length === 0);
-  const beside = $derived(
-    clocks.length > 0 ||
-      placed.length > 0 ||
-      unsold !== null ||
-      target !== null ||
+      tileTarget !== null ||
       carriers.isPending ||
       journals.isPending,
   );
@@ -221,13 +319,24 @@
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
 <div
   class="now"
-  class:with-build={build !== null || builds.isPending}
+  class:with-build={leading !== null || flying !== null || deciding}
   class:beside
 >
   <div class="first">
-    {#if build && haul}
-      <BuildNow {build} answer={haul} {others} {now} />
-    {:else if builds.isPending}
+    {#if leading && haul}
+      <BuildNow build={leading} answer={haul} {others} {now} />
+    {:else if flying}
+      <FlightNow
+        who={flying}
+        target={onCardTarget}
+        {kept}
+        onTrip={nextOnTrip !== null}
+        {route}
+        day={flown.day}
+        onBoard={onCard ? onBoard : undefined}
+        {now}
+      />
+    {:else if deciding}
       <p class="kit-panel wait" role="status">Reading your builds…</p>
     {/if}
     <!-- It is asked for last: under the build, it pushes nothing down as it
@@ -240,6 +349,9 @@
   </div>
   {#if beside}
     <div class="side">
+      {#if flying && build && haul}
+        <BuildTile {build} answer={haul} {others} {now} />
+      {/if}
       {#if clocks.length > 0}<ClaimsNow {clocks} />{/if}
       {#if placed.length > 0}
         <CarriersNow
@@ -254,21 +366,19 @@
       {:else if carriers.isPending}
         <p class="kit-tile wait" role="status">Looking for your carriers…</p>
       {/if}
-      {#if unsold && asOfUnsold && journals.data}<UnsoldNow
-          answer={journals.data}
-          holding={unsold}
-          commander={carriedBy(journals.data, unsold)}
-          asOf={asOfUnsold}
+      {#if unsold}<UnsoldNow
+          {...unsold}
+          name={nameOf(unsold.commander)}
           {now}
           {saying}
-          onbring={() => (bringing = true)}
+          onbring={() => (bringing = 'tile')}
         />
       {:else if journals.isPending}
         <p class="kit-tile wait" role="status">Reading your journals…</p>
       {/if}
-      {#if target && kept}
+      {#if tileTarget && kept}
         <TargetNow
-          stop={target}
+          stop={tileTarget}
           start={kept.start}
           foundAt={kept.found_at}
           rangeLy={kept.range_ly ?? null}
@@ -278,14 +388,12 @@
       {/if}
     </div>
   {/if}
-  {#if empty}
+  {#if empty && (!flying || !started || friends.length > 0)}
     <div class="first">
       <FirstSteps
         plugin={Boolean(haul?.plugin_seen_at)}
         journals={hasJournals(journals.data)}
-        shared={(haul?.shared ?? []).filter(
-          (one) => !isStale(one.read_at, now),
-        )}
+        shared={friends}
       />
     </div>
   {/if}
@@ -300,18 +408,29 @@
         >
       </p>
     {/if}
-    <HomeFind main={build === null} />
+    <HomeFind main={!leading && !flying} />
   </div>
 </div>
-{#if asOfUnsold}
+{#if toBring}
   <UpToDatePanel
-    open={bringing}
-    asOf={asOfUnsold}
+    open={bringing !== null}
+    asOf={toBring}
     {now}
     onagain={async () => void (await journals.refetch())}
-    onclose={() => (bringing = false)}
+    onclose={() => (bringing = null)}
   />
 {/if}
+
+{#snippet onBoard()}
+  {#if onCard}<UnsoldNow
+      {...onCard}
+      name={null}
+      onCard
+      {now}
+      {saying}
+      onbring={() => (bringing = 'card')}
+    />{/if}
+{/snippet}
 
 <style>
   .now {
