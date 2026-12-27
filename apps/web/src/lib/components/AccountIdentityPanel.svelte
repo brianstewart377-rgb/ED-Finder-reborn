@@ -10,7 +10,7 @@
     type AuthIdentity,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
-  import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
+  import { leaveThisBrowser } from '$lib/auth/sign-out';
 
   let identities = $state<readonly AuthIdentity[]>([]);
   let loading = $state(false);
@@ -104,12 +104,7 @@
     error = null;
     needsSignIn = false;
     try {
-      // As the Sign out button does: what is not saved goes first, and the
-      // plans leave this browser.
-      await planAccount.beforeSignOut();
-      await signOutEverywhere();
-      await auth.signOut();
-      planAccount.putAway();
+      await leaveThisBrowser(signOutEverywhere);
     } catch (cause) {
       explain(cause);
     } finally {

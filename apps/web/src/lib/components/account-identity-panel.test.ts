@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { keepLastSearch, lastSearch } from '$lib/features/explore/last-search';
 import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 import AccountIdentityPanel from './AccountIdentityPanel.svelte';
 
@@ -72,9 +73,25 @@ describe('linking another Frontier account', () => {
     const button = screen.getByRole('button', { name: 'Sign out everywhere' });
     await fireEvent.click(button);
     expect(api.signOutEverywhere).not.toHaveBeenCalled();
+    keepLastSearch('one', {
+      search: 'near=1&by=economy',
+      words: 'Near Sol',
+      claimable: false,
+    });
+    // The site does not answer: nobody is signed out, and all stays.
+    vi.mocked(api.signOutEverywhere).mockRejectedValueOnce(new Error('no'));
+    asked.mockReturnValueOnce(true);
+    await fireEvent.click(button);
+    await screen.findByRole('alert');
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(lastSearch('one')).not.toBeNull();
+    vi.mocked(planAccount.beforeSignOut).mockClear();
+    vi.mocked(api.signOutEverywhere).mockClear();
+
     asked.mockReturnValueOnce(true);
     await fireEvent.click(button);
     await vi.waitFor(() => expect(planAccount.putAway).toHaveBeenCalled());
+    expect(lastSearch('one')).toBeNull();
     const order = [
       planAccount.beforeSignOut,
       api.signOutEverywhere,
