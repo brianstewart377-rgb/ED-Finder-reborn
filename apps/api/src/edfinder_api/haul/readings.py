@@ -27,8 +27,8 @@ hauler's size is kept before a smaller ship's whatever their times (so "send
 past journals" corrects a size that a small ship set first), and between two
 of the same kind the newer ``Loadout`` is kept, but for one: a ship with less
 than half the hold of the one kept takes its place only once that has not been
-seen for ``HOLD_STAYS`` (a flight in a combat ship with 128 t is no reason to
-count trips at 128 t while the big freighter waits). An older ``Loadout`` takes
+seen for ``HOLD_STAYS`` (a flight in a combat ship with some cargo is no reason to
+count trips at its few tonnes while the big freighter waits). An older ``Loadout`` takes
 the place of a newer one only where that is so (``takes_its_place``), so "send
 past journals" can send old ones safely and in any order. The size is kept for the
 whole account, and, once migration 040 has made the table for it, for each

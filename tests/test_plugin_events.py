@@ -459,7 +459,7 @@ def test_a_small_ships_hold_size_is_kept_until_a_hauler_is_seen_and_a_bigger_one
 
 
 # A big freighter, the same after a refit, and a combat ship with a little cargo.
-FREIGHTER, REFITTED, COMBAT = 1_000, 900, 128
+FREIGHTER, REFITTED, COMBAT = 1_000, 900, 120
 BEGAN = datetime(2026, 6, 1, 10, tzinfo=timezone.utc)
 
 
@@ -509,7 +509,7 @@ def test_whatever_order_a_members_journals_come_in_the_ship_counted_is_the_same(
 
 def test_the_database_keeps_the_ship_that_the_rule_says(two_commanders):
     database = two_commanders
-    ships = [(size, on_day(day)) for size in (6, 99, 100, 128, 499, 500, 1_000) for day in (0, 1, 14, 14.5)]
+    ships = [(size, on_day(day)) for size in (6, 99, 100, 120, 499, 500, 1_000) for day in (0, 1, 14, 14.5)]
 
     async def scenario(client, pool, key):
         wrong = []
