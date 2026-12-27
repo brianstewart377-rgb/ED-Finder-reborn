@@ -478,14 +478,15 @@
   const listed = $derived.by(() => {
     const bodies = detail.data?.bodies ?? [];
     if (!mapTree) return bodies.map((body) => ({ body, depth: 0 }));
-    const byKey = new Map(bodies.map((body) => [body.bodyKey, body]));
     const hung = inOrder(mapTree).flatMap(({ node, depth }) => {
-      const body = byKey.get(node.id);
-      return body && byKey.delete(node.id) ? [{ body, depth }] : [];
+      const body = bodies.find((one) => one.bodyKey === node.id);
+      return body ? [{ body, depth }] : [];
     });
     return [
       ...hung,
-      ...[...byKey.values()].map((body) => ({ body, depth: 0 })),
+      ...bodies
+        .filter((body) => !hung.some((one) => one.body === body))
+        .map((body) => ({ body, depth: 0 })),
     ];
   });
   const selectedBody = $derived(

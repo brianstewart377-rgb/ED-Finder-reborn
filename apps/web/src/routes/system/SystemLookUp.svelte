@@ -150,9 +150,8 @@
                 <a
                   class="look-up-pick cut-key"
                   href={resolve(`/system?system=${pick.id64}`)}
-                  ><span>{pick.name}</span>{#if pick.note}{' '}<small
-                      >{pick.note}</small
-                    >{/if}</a
+                  ><span>{pick.name}</span>
+                  {#if pick.note}<small>{pick.note}</small>{/if}</a
                 >
               </li>
             {/each}

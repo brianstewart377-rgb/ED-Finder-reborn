@@ -473,7 +473,11 @@ describe('shared system detail', () => {
     // again here.
     const far = screen.getByRole('button', { name: 'From Sol' });
     expect(far.closest('div')).toHaveTextContent('3.7 ly');
-    expect(far.closest('div')).toHaveTextContent('1.00, 2.00, 3.00 ly');
+    await fireEvent.click(far);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'Its place on the galaxy map: 1.00, 2.00, 3.00 ly.',
+    );
+    await fireEvent.click(far);
     expect(screen.queryByText('Main star', { selector: 'dt' })).toBeNull();
     expect(screen.queryByText('Bodies', { selector: 'dt' })).toBeNull();
     expect(detailValue('Stations')).toBe('1');

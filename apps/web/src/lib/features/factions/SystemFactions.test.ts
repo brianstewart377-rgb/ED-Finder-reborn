@@ -151,7 +151,9 @@ describe('who runs a system', () => {
     factions.mockReset().mockRejectedValueOnce(new Error('offline'));
     factions.mockResolvedValue(lyncis as SystemFactions);
     render(Host, { system, now });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    );
     expect(await screen.findByText('Run by')).toBeVisible();
   });
 });

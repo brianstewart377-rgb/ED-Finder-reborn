@@ -118,7 +118,7 @@ describe('Your notes on a system’s page', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('says so when they cannot be read, and reads them on Retry', async () => {
+  it('says so when they cannot be read, and reads them on Try again', async () => {
     vi.mocked(api.getSystemNotes).mockRejectedValueOnce(
       new api.ApiError(500, '', null),
     );
@@ -126,7 +126,7 @@ describe('Your notes on a system’s page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'could not be read',
     );
-    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(box()).toBeEnabled());
   });
 

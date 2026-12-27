@@ -192,7 +192,7 @@ describe('when there is nothing to show', () => {
   it('offers to try again when the site cannot be reached', async () => {
     asked.mockRejectedValueOnce(new Error('offline'));
     render(Host, { now });
-    const again = await screen.findByRole('button', { name: 'Retry' });
+    const again = await screen.findByRole('button', { name: 'Try again' });
     await fireEvent.click(again);
     await waitFor(() => expect(rows()).toHaveLength(6));
   });
