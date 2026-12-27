@@ -107,6 +107,7 @@ beforeEach(() => {
   sign(true);
   vi.mocked(api.getHaul).mockResolvedValue(answer);
   ofMine();
+  vi.mocked(api.getHaulSellersOfGoods).mockReturnValue(new Promise(() => {}));
   vi.mocked(api.getHaulCarriers).mockResolvedValue({
     ready: true,
     carriers: [],

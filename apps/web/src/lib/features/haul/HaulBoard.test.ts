@@ -1551,10 +1551,8 @@ describe('the Haul page', () => {
       );
       // Where to buy is asked for both builds, listed or not.
       await fireEvent.click(screen.getByTestId('haul-where-open'));
-      await fireEvent.click(
-        within(screen.getByTestId('haul-where-panel')).getByRole('button', {
-          name: /Find|Search|sells/,
-        }),
+      await waitFor(() =>
+        expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(1),
       );
       expect(
         vi.mocked(api.getHaulSellersTogether).mock.calls.at(-1)?.[0],
