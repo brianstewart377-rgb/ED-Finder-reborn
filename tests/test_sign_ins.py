@@ -2,7 +2,8 @@
 
 What must hold: a member sees their own sign-ins and nobody else's, and ends their
 own and nobody else's; one that is ended is out at its next question, also where
-its key was changed since the page was opened, or is being changed at that moment.
+its key was changed since the page was opened, or is being changed at that moment;
+and a phone that is signed out gets no more messages.
 
 Through the running API's own app and its real cookies, as tests/test_invites.py.
 """
@@ -18,6 +19,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://sign-ins-test.invalid")
 
 from edfinder_api import auth, state  # noqa: E402
+from edfinder_api.phones import phones  # noqa: E402
 from edfinder_api.routers import sign_ins  # noqa: E402
 from tests.test_carrier_link import frontier  # noqa: E402,F401
 from tests.test_invites import (  # noqa: E402,F401
@@ -93,6 +95,32 @@ def test_nobody_sees_or_ends_anothers(database, frontier):  # noqa: F811
 
     assert through(database, frontier, scenario) == dict(
         seen=[1, 1, 1], ended=[404, 404, 401], made_up=404, visitor=401, another_site=[403, 403], in_=True)
+
+
+def test_the_messages_of_a_phone_end_with_its_sign_in_and_no_others(database, frontier, minute):  # noqa: F811
+    wanted = phones.Wanted(name="A phone", carrier=True, claim=True, says_little=False)
+
+    async def scenario(open_browser):
+        lost = await a_member(await the_owner(open_browser), open_browser)
+        kept = await signed_in_again(open_browser)
+        async with state.get_pool_singleton().acquire() as conn:
+            for browser, address in ((lost, "lost"), (kept, "kept")):
+                await phones.switch_on(
+                    conn, uuid.UUID((await listed(browser))[0]["sign_in_id"]), account_of(database, ONE),
+                    f"https://updates.push.services.mozilla.com/wpush/v2/{address}", b"\x04" + bytes(64), bytes(16), wanted)
+        here = await signed_in_again(open_browser)
+        # The phones were used since: their keys are others now.
+        let_time_pass(database, ONE, "61 minutes", "token_issued_at", "created_at", "last_authenticated_at", "recent_auth_expires_at")
+        database.execute("UPDATE v3_private.member_phone SET signed_in_at = signed_in_at - interval '61 minutes'")
+        first = lost.cookies[KEY]
+        assert await lost.who() is not None and lost.cookies[KEY] != first
+        async with state.get_pool_singleton().acquire() as conn:
+            before = {one.push_address[-4:]: one.signed_in_at for one in await phones.of_member(conn, account_of(database, ONE))}
+            (gone,) = [one for one in await listed(here) if datetime.fromisoformat(one["signed_in_at"]) == before["lost"]]
+            said = await end(here, gone)
+            return sorted(before), said, [one.push_address[-4:] for one in await phones.of_member(conn, account_of(database, ONE))]
+
+    assert through(database, frontier, scenario, pool_size=4) == (["kept", "lost"], 204, ["kept"])
 
 
 def test_this_browser_is_known_though_its_key_was_changed_since_it_was_looked_at_who_asks(database, frontier, minute):  # noqa: F811

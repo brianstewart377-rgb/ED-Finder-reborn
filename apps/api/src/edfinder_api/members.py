@@ -102,7 +102,8 @@ async def end_one(conn: Any, account_id: uuid.UUID, session_id: uuid.UUID) -> Op
     """End one sign-in of the member's. When it began, or None where it has ended already.
 
     ``session_id`` may be one it had some hours ago: each change of the key makes a new
-    row, and all of them have the moment of the sign-in. Twice, as above."""
+    row, and all of them have the moment of the sign-in. Twice, as above. Messages on a
+    phone with this sign-in end with it. Run inside a transaction."""
     began = None
     for _ in range(2):
         began = await conn.fetchval(
@@ -111,6 +112,8 @@ async def end_one(conn: Any, account_id: uuid.UUID, session_id: uuid.UUID) -> Op
                 WHERE account_id = $1 AND session_state = 'ACTIVE' AND created_at = (
                       SELECT created_at FROM v3_identity.session WHERE session_id = $2 AND account_id = $1)
             RETURNING created_at""", account_id, session_id) or began
+    if began is not None:
+        await phones.forget_sign_in(conn, account_id, began)
     return began
 
 
