@@ -7,6 +7,12 @@ of the three, the member's earliest scan that says anything is the one that
 counts: once the member has sold their own data, a later scan of the same body
 says "already" because of them.
 
+Of the systems people have lived in since the game began it writes "not
+discovered". A planet there is "not discovered, yet mapped", so somebody had found
+it. A star cannot be mapped, and what a navigation beacon says of one is no
+discovery either (``nobody_had_found``). The flight log, a trip and the year count
+by the same rule.
+
 Three answers, and a fourth that is no answer:
 
 - ``already``: it had been done when the member scanned it.
@@ -58,6 +64,21 @@ _SYSTEM_SQL = '''
      ORDER BY event_timestamp, journal_event_id
      LIMIT $4
 '''
+
+
+BEACON = 'NavBeaconDetail'
+
+# ``nobody_had_found`` of a ``Scan`` line ``e``, for the statements.
+NOBODY_HAD_FOUND_SQL = f'''(e.event_payload->>'WasDiscovered' = 'false'
+               AND e.event_payload->>'WasMapped' IS DISTINCT FROM 'true'
+               AND e.event_payload->>'ScanType' IS DISTINCT FROM '{BEACON}')'''
+
+
+def nobody_had_found(discovered: object, mapped: object, scan_type: object) -> bool:
+    """Whether a scan that says this is of a body nobody had found. Of an old system
+    the game says "not discovered", and then a planet is mapped all the same; of a
+    star there only the beacon's own list says so."""
+    return discovered is False and mapped is not True and scan_type != BEACON
 
 
 async def system_firsts(pool: asyncpg.Pool, account_id: uuid.UUID, system_id64: str) -> dict[str, Any]:
@@ -125,7 +146,8 @@ def bodies_from(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         answers.append({
             'frontier_body_id': body_id,
             'body_name': next((line['body_name'] for line in lines if line['body_name']), None),
-            'discovered': _how_it_stood(scans, 'discovered', did_it=scans, may_have=scans),
+            'discovered': _how_it_stood([{**scan, 'discovered': _was_found(scan)} for scan in scans], 'discovered',
+                                        did_it=scans, may_have=scans),
             'mapped': _how_it_stood(scans, 'mapped', did_it=mapped, may_have=mapped),
             'walked': _how_it_stood(scans, 'walked', did_it=walked, may_have=landed),
             'done': {
@@ -141,6 +163,14 @@ def bodies_from(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
             },
         })
     return answers
+
+
+def _was_found(scan: Mapping[str, Any]) -> Any:
+    """What a scan says of who had found the body: with "not discovered" for a planet
+    that was mapped, somebody had; by a beacon it is not known."""
+    if scan['discovered'] is not False or nobody_had_found(False, scan['mapped'], scan['scan_type']):
+        return scan['discovered']
+    return True if scan['mapped'] is True else None
 
 
 def _how_it_stood(scans: list, field: str, *, did_it: list, may_have: list) -> dict[str, Any] | None:

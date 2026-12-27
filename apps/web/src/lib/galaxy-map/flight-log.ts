@@ -221,6 +221,22 @@ export function stopMarks(stop: JournalFlightStop): StopMark[] {
 const counted = (number: number, one: string, many: string): string =>
   `${figure(number)} ${number === 1 ? one : many}`;
 
+/** What stands beside the light years they flew: the game counts no light year of
+ *  a carrier's jump, so neither do we. Nothing where it is none, or not known. */
+export const andOnACarrier = (lightYears: number): string | undefined =>
+  Math.round(lightYears) > 0
+    ? `And ${counted(Math.round(lightYears), 'light year', 'light years')} on a carrier`
+    : undefined;
+
+/** Said after the number of jumps, where a carrier made some of them or all. */
+export const madeByACarrier = ({
+  jumps,
+  carrier_jumps: carriers,
+}: Readonly<{ jumps: number; carrier_jumps: number }>): string | undefined =>
+  carriers
+    ? `${carriers < jumps ? `${figure(carriers)} of them ` : ''}on a carrier`
+    : undefined;
+
 /** One death, for the day's list: when, and what went with it unsold where the
  *  journals say. What a scan pays is an estimate, so the sum is "about". */
 export function deathNote(death: JournalFlightDeath, timeZone: string): string {
