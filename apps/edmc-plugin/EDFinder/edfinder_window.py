@@ -19,7 +19,7 @@ from edfinder_wiring import (
 
 # Without a key: what to do, and nothing that does nothing yet.
 NOT_CONNECTED = "Not connected yet"
-SET_UP = "1. Open the Account page and make a key.\n2. Here in EDMC: File, Settings, ED-Finder. Paste the key there and press Save."
+SET_UP = "1. Open the Account page and make a key.\n2. Here in EDMC: File, Settings, ED-Finder. Paste the key there, tick what you want to send, and press Save."
 # EDMC's window is as wide as the widest line in it: a longer one goes on below, so that
 # the window does not grow and shrink with what is said. The second stands beside a name.
 # In pixels where letters have their usual size (``edfinder_wiring.scaled``).
@@ -183,12 +183,37 @@ def _copy_when_done() -> None:
         return
     if wiring._game_runs is not None and not wiring._game_runs():
         return
-    _ui["copied_for"], _ui["copied_by_itself"] = found, found[1]
+    _ui["copied_for"] = found
+    _copied(frame, found[1])
+
+
+def _copied(frame: Any, name: str) -> None:
+    _ui["copied_by_itself"] = name
     frame.clipboard_clear()
-    frame.clipboard_append(found[1])
-    if _ui.get("target_name") == found[1]:
-        _ui["target_copy"]["text"] = copy_words(found[1], True)
-    _tell("Copied the next system: %s" % found[1])
+    frame.clipboard_append(name)
+    if _ui.get("target_name") == name:
+        _ui["target_copy"]["text"] = copy_words(name, True)
+    _tell("Copied the next system: %s" % name)
+
+
+# The game's words for its maps, by the music that it starts with each.
+GALAXY_MAP, MAPS = "GalaxyMap", ("GalaxyMap", "SystemMap")
+
+
+def _at_the_map(entry: Any) -> None:
+    """The galaxy map opens: the next stop of what they sent goes on the clipboard, whatever they
+    have copied since. Once for each opening, so that a name they copy inside the map stays, also
+    when they look at a system from there and come back."""
+    if not isinstance(entry, dict) or entry.get("event") != "Music":
+        return
+    track, was_open = entry.get("MusicTrack"), _ui.get("map_open")
+    _ui["map_open"] = track in MAPS and (was_open or track == GALAXY_MAP)
+    frame = _ui.get("frame")
+    if was_open or track != GALAXY_MAP or frame is None or wiring._route is None or not _copy_choice().on():
+        return
+    name = wiring._route.at_the_map()
+    if name is not None:
+        _copied(frame, name)
 
 
 def whole_parts(line: str) -> str:
@@ -212,6 +237,7 @@ def _look_at_the_carriers() -> None:
     _show_unsold()
     _show_this_pc()
     _show_lines("carriers", "\n".join(wiring._carriers.lines()) if wiring._carriers is not None else "")
+    _show_lines("bank", "\n".join(wiring._banks.lines()) if wiring._banks is not None else "")
     _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
 
@@ -391,28 +417,29 @@ def plugin_app(parent: Any) -> Any:
     _ui["unsold_copy"] = key(beside, "", lambda: _copy_buyer(0, "unsold_copy"))
     _ui["unsold_copy_large"] = key(beside, "", lambda: _copy_buyer(1, "unsold_copy_large"), 1)
     words("carriers", 6)
-    words("site", 7)
-    words("goods", 8)
+    words("bank", 7)
+    words("site", 8)
+    words("goods", 9)
     _ui["planets"] = Table(tk, frame, wide)
-    _ui["planets"].frame.grid(row=9, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"].frame.grid(row=10, column=0, columnspan=2, sticky=tk.EW)
     # What asks for an answer comes seldom, and is at the foot: nothing moves for it.
-    deaths = part("deaths", 10)
+    deaths = part("deaths", 11)
     words("deaths_text", 0, DEATHS_LINE, deaths)
     key(part("deaths_keys", 1, deaths), "OK, send deaths too", _agree_to_deaths)
     # In the same place: that one is for a ticked box, and this one for an empty one.
-    words("not_sent", 10, NOT_SENT_LINE)
+    words("not_sent", 11, NOT_SENT_LINE)
     _ui["not_sent"].grid_remove()
-    offer = part("offer", 11)
+    offer = part("offer", 12)
     words("offer_text", 0, inside=offer)
     beside = part("offer_keys", 1, offer)
     key(beside, TICK_HERE, _tick_here_too)
     key(beside, LEAVE_IT, _leave_it, 1)
-    newer = part("newer", 12)
+    newer = part("newer", 13)
     words("newer_text", 0, inside=newer)
     beside = part("newer_keys", 1, newer)
     key(beside, "Open Account page", _get_newer)
     key(beside, "Not now", _put_newer_away, 1)
-    unread = part("unread", 13)
+    unread = part("unread", 14)
     words("unread_text", 0, inside=unread)
     key(part("unread_keys", 1, unread), "OK, read", _put_unread_away)
     _ui["frame"] = frame

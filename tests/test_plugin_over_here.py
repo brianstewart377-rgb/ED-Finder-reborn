@@ -94,7 +94,7 @@ def whose(overlay) -> set:  # noqa: F811
 def test_the_planet_to_go_to_and_the_next_system(both, overlay):  # noqa: F811
     rows = overlay.rows()
     assert rows[0].startswith("A 2 first: likely Stratum Tectonicas") and rows[-1] == "Next: Achenar · 2 jumps"
-    assert "not walked on · 812 ls · 0.24 g" in rows and any(row.startswith("A 1: likely") for row in rows)
+    assert any("not walked on · 812 ls" in row for row in rows) and any("104 M with the bonus" in row for row in rows) and any(row.startswith("A 1: likely") for row in rows)
 
 
 def test_only_one_of_the_two_is_ever_there(both, overlay, here):  # noqa: F811
@@ -159,7 +159,7 @@ def test_a_full_planet_stays_within_its_rows(both, overlay, here):  # noqa: F811
     here.say(mapped("Bacterium", "Stratum", "Frutexa", name="A 2", number=2), near("ApproachBody", 2))
     both.look()
     rows = overlay.rows()
-    assert rows[0].startswith("A 2: 3 life signals") and rows[2] == "likely Stratum Tectonicas 19 M" and rows[-1].startswith("Next:")
+    assert rows[0].startswith("A 2: 3 life signals") and rows[2].startswith("likely Stratum Tectonicas 95 M") and rows[-1].startswith("Next:")
     assert len(rows) <= over.HERE_ROWS and all(len(row) <= over.LETTERS for row in rows)
 
 
@@ -271,6 +271,34 @@ def test_a_stop_sent_from_a_page_is_copied_at_once_wherever_they_are(clipboard, 
     clipboard.config.set(plugin.COPY_SETTING, plugin.YES)
     plugin._copy_when_done()
     assert clipboard.copied == ["Sol"]
+
+
+def test_with_a_stop_left_its_name_is_copied_each_time_the_galaxy_map_opens(clipboard, monkeypatch):
+    trip, following = Trip(), ["Sol"]
+    trip.at_the_map, trip.entry = lambda: following[0], lambda *line: None
+    monkeypatch.setattr(plugin.wiring, "_route", trip)
+
+    def music(*tracks, is_beta=False):
+        """MADE UP from the game's field names: it writes a line with each change of its music."""
+        before = len(clipboard.copied)
+        for track in tracks:
+            plugin.journal_entry("Test Commander One", is_beta, "Achenar", None, {"event": "Music", "MusicTrack": track}, {})
+        return clipboard.copied[before:]
+    assert music("Exploration", "SystemMap") == []
+    # Once for each opening: what is copied inside the map stays, also after a look at a system from there.
+    assert music("GalaxyMap", "SystemMap", "GalaxyMap") == ["Sol"]
+    assert clipboard.said == ["Copied the next system: Sol"]
+    assert music("Supercruise", "GalaxyMap") == ["Sol"] and music("NoTrack") == []
+    # Without a stop to go to, in the beta or with the box empty what they have copied is left alone.
+    following[0] = None
+    assert music("GalaxyMap", "NoTrack") == []
+    following[0] = "Sol"
+    assert music("GalaxyMap", "NoTrack", is_beta=True) == []
+    clipboard.config.set(plugin.COPY_SETTING, "")
+    assert music("GalaxyMap", "NoTrack") == []
+    clipboard.config.set(plugin.COPY_SETTING, plugin.YES)
+    monkeypatch.setattr(plugin.wiring, "_route", None)
+    assert music("GalaxyMap", None) == []
 
 
 def test_a_system_without_life_is_done_once_its_last_body_is_scanned(clipboard):

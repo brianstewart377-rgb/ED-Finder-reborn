@@ -79,6 +79,8 @@ class Reader:
             queued = True
         if self.live and self.sender.carriers is not None:
             self.sender.carriers.line(entry)
+        if self.live and self.sender.banks is not None:
+            self.sender.banks.line(entry)
         if self.live and self.fid and FID.fullmatch(self.fid):
             place = place_of(entry)
             if place is not None:

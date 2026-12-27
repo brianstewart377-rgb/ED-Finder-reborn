@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from edfinder_bank import Banks
 from edfinder_carriers import Carriers
 from edfinder_choices import (
     KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
@@ -43,6 +44,7 @@ _follower: Optional[Follower] = None
 _target: Optional[NextTarget] = None
 _life: Optional[Life] = None
 _carriers: Optional[Carriers] = None
+_banks: Optional[Banks] = None
 _unsold: Optional[Unsold] = None
 _this_pc: Optional[ThisPC] = None
 _status: "queue.Queue[str]" = queue.Queue()

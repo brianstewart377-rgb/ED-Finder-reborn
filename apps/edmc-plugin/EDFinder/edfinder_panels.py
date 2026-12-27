@@ -168,7 +168,9 @@ class Sampled(NamedTuple):
 
 
 class Spot(NamedTuple):
-    """A planet. ``walked``: whether anyone has walked there; None: the game has not said."""
+    """A planet. ``walked``: whether anyone has walked there; None: the game has not said.
+    ``pays``: what all the life on it pays, without the first-time bonus and with it; ``short``: the
+    same for where there is no room for both; ``bonus``: there is one to be had."""
     name: str
     walked: Optional[bool]
     left: Optional[int]
@@ -177,11 +179,13 @@ class Spot(NamedTuple):
     heavy: bool = False
     new: str = ""
     kinds: "tuple[Sampled, ...]" = ()
-    worth: str = ""
+    pays: str = ""
     unknown: int = 0
-    # Before it is mapped: what is likely there, and in short what it pays ("likely 95 M").
+    # Before it is mapped: what is likely there; and whether ``pays`` says that too.
     likely: str = ""
-    in_short: str = ""
+    short: str = ""
+    named: bool = False
+    bonus: bool = True
 
 
 class Clock(NamedTuple):
@@ -210,7 +214,8 @@ class Told(NamedTuple):
 
 
 KINDS_SHOWN = 7
-SPOTS_SHOWN, SPOTS_BESIDE = 4, 2
+SPOTS_SHOWN, SPOTS_BESIDE = 3, 2
+WITH_THE_BONUS = "with the bonus"
 
 
 def signals(left: Optional[int]) -> str:
@@ -231,11 +236,10 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.words(spot.gravity, RED if spot.heavy else QUIET, x, down=5)
         x += wide(spot.gravity) + 14
     panel.words(spot.distance, QUIET, x, down=5)
-    panel.at_right(spot.worth or spot.in_short, WHITE, down=5)
     panel.y += TITLE_ROW
     chips = []
     if spot.walked is False:
-        chips.append(("Not walked on: ×5", GREEN, GREEN_GROUND))
+        chips.append(("Not walked on", GREEN, GREEN_GROUND))
     elif spot.walked:
         chips.append(("Already walked on", QUIET, NOTHING))
     if spot.new:
@@ -247,6 +251,11 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.words(words, colour, x + 7)
         x += across + 8
     panel.y += 29 if chips else 0
+    panel.lines(spot.pays, WHITE, 3)
+    if spot.bonus and any(kind.pays for kind in spot.kinds):
+        # Over the figures of the kinds, each of which has it.
+        panel.at_right(WITH_THE_BONUS, QUIET)
+        panel.y += ROW
     for kind in spot.kinds[:KINDS_SHOWN]:
         colour = QUIET if kind.done else WHITE if kind.taken else ORANGE
         _pips(panel, kind.taken, kind.done)
@@ -255,7 +264,7 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.y += ROW
     if spot.kinds and spot.unknown:
         panel.pair("and %d more" % spot.unknown, "map it to see which", QUIET)
-    if not spot.kinds and spot.likely:
+    if not spot.kinds and spot.likely and not spot.named:
         panel.lines(spot.likely[:1].upper() + spot.likely[1:], WHITE)
     if not spot.kinds:
         panel.pair("%s of life" % signals(spot.left) if spot.left else "Life not counted", "map it to see which")
@@ -265,14 +274,15 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: int, beside: bool) -> 
     shown = spots[:SPOTS_BESIDE if beside else SPOTS_SHOWN]
     for number, spot in enumerate(shown):
         first = number == 0
-        name = "Then %s" % spot.name if beside and first else spot.name
-        panel.words(fitted(name, 84), ORANGE if beside or not first else WHITE)
-        panel.words(fitted(spot.in_short, 95) or signals(spot.left), WHITE if spot.in_short and first else QUIET, PAD + 88)
-        if spot.walked is False:
-            panel.words("×5", GREEN, PAD + 184)
+        name, pays = "Then %s" % spot.name if beside and first else spot.name, spot.short or signals(spot.left)
+        panel.words(fitted(name, panel.inner - wide(pays) - 8), ORANGE if beside or not first else WHITE)
+        panel.at_right(pays, WHITE if spot.short and first else QUIET)
+        panel.y += ROW - 3
+        if spot.walked is not None:
+            panel.words("Walked on already" if spot.walked else "Not walked on", QUIET if spot.walked else GREEN)
         panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 250)
         panel.at_right(spot.distance, QUIET)
-        panel.y += ROW
+        panel.y += ROW + 3
         if first and spot.likely and not spot.likely.startswith("little"):
             panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET)
     rest = more + len(spots) - len(shown)
@@ -310,13 +320,9 @@ def system_panel(told: Told) -> Panel:
     if told.spots:
         panel.rule()
         if told.here is None:
-            # Else "104 M ×5" could be taken for five times that.
-            shown = told.spots[:SPOTS_SHOWN]
-            counted_in = any(spot.walked is False and spot.in_short for spot in shown)
-            counted = [bool(spot.left) for spot in shown]
-            panel.pair(told.nothing[:1].upper() + told.nothing[1:] or (
-                "Planets with life" if all(counted) else "Planets here, best first" if any(counted) else "Life not counted yet"),
-                "×5 counted in" if counted_in else "", QUIET, GREEN)
+            counted = [bool(spot.left) for spot in told.spots[:SPOTS_SHOWN]]
+            panel.lines(told.nothing[:1].upper() + told.nothing[1:] or (
+                "Planets with life" if all(counted) else "Planets here, best first" if any(counted) else "Life not counted yet"), QUIET)
         _spots(panel, told.spots, told.more, told.here is not None)
     elif told.nothing:
         panel.rule()
@@ -359,7 +365,7 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", s
         _needed(panel, view)
     if spots and spots[0].left:
         panel.rule()
-        panel.pair("Life here too: %s" % spots[0].name, spots[0].in_short or signals(spots[0].left), QUIET)
+        panel.lines("Life here too: %s, %s" % (spots[0].name, spots[0].short or signals(spots[0].left)), QUIET, 2)
     _foot(panel, clocks, unsold)
     return panel
 
@@ -427,8 +433,8 @@ def note_panel(note: Note) -> Panel:
 
 # What the member is shown to see where it is and to move it. Nobody's: made up.
 EXAMPLE = Told(
-    here=Spot("C 2", False, 2, "812 ls", "0.24 g", new="codex: new species", worth="up to 147 M", kinds=(
-        Sampled("Stratum Tectonicas", 2, "95 M", False), Sampled("Frutexa", 0, "up to 52 M", False),
+    here=Spot("C 2", False, 2, "812 ls", "0.24 g", new="codex: new species", pays="21 to 29 M, or 103 to 147 M with the bonus", kinds=(
+        Sampled("Stratum Tectonicas", 2, "95 M", False), Sampled("Frutexa", 0, "8.2 to 52 M", False),
         Sampled("Bacterium Vesicula", 3, "5 M", True))),
     spots=(Spot("D 4", False, 3, "37,885 ls", "0.31 g"),), after=("Achenar", "3 jumps"), copied=True,
     clocks=(Clock("Your carrier leaves for Sol", "6:12", 0.6),), unsold="312 M")

@@ -19,16 +19,19 @@ anyone has walked there and what is left to sample, and can show where to go nex
    drag the `EDFinder` folder there. If you unzipped it first, Windows has put a
    folder round it: only the inner one goes there, the one that is called just `EDFinder`.
    With the outer one there, EDMC's main window says so, and what to do.
-4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab, paste
-   the key, and press **Save** there, or EDMC's own **OK**: they do the same for this tab. If another
-   plugin's tab is so tall that **OK** is below your screen, use **Save**. (**Test connection** and **Send past
-   journals** save the key too.)
-5. Press **Test connection** in that tab. Below it stands the answer: "Connected to
+4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab and paste
+   the key.
+5. **Tick what you want to send, before you send past journals.** Your builds go without a box. For the
+   Exobiology page, your flight log and your codex it is **Send my exploration to ED-Finder**: with that box
+   empty nothing of your exploration goes, old or new. Each box says what it sends.
+6. Press **Save** there, or EDMC's own **OK**: they do the same for this tab. If another
+   plugin's tab is so tall that **OK** is below your screen, use **Save**.
+7. Press **Test connection** in that tab. Below it stands the answer: "Connected to
    ED-Finder", or before the game runs that ED-Finder accepts the key.
-6. Press **Send past journals** once (in EDMC's main window, or in that tab),
-   so builds you started before installing the plugin appear too. The newest
-   journals go first. When ED-Finder has them all, the window says **Done**, and
-   how many of the lines were new.
+8. Press **Send past journals** once (in EDMC's main window, or in that tab),
+   so that what you did before installing the plugin is there too: the builds, and your exploration if you
+   ticked its box. The newest journals go first. When ED-Finder has them all, the window says **Done**, and
+   how many of the lines were new. If you tick that box later, press it once more.
 
 ## Updating
 
@@ -147,7 +150,8 @@ clipboard, to paste into the game's galaxy map.
   at wait in the same way while you go to claim a system or to sell samples, and what you had
   bought is still counted when they are back. A list waits for two weeks at most.
 - **A stop at your own carrier** goes with the carrier: when it has jumped, EDMC names the
-  system where it is now, within a minute while the game runs.
+  system where it is now, within a minute while the game runs. With **Copy the next system's name**
+  ticked (below) the new name is copied then.
 - **With two commanders** each has a list of their own. ED-Finder's page asks whom
   you send the stops to, and EDMC shows those of the commander who is flying. While
   you have not started the game since EDMC, it shows the stops you sent last, and says
@@ -174,17 +178,22 @@ Once you have scanned it, EDMC's main window has a table of its planets with lif
 go to first on top and in bold. There is nothing to switch on, and it does not matter whether you
 start the game or EDMC first:
 
-| | | | | |
-|---|---|---|---|---|
-| **C 2** | **Stratum Tectonicas and 1 more** | **likely 104 M** | **812 ls** | **0.36 g** |
-| D 4 | 1 in 10 for Concha Aureolas | about 48 M | 37,885 ls | 0.21 g |
-| A 2 | Stratum Tectonicas | 1 in 7: 95 M | 642 ls | 0.43 g |
-| B 7 | Little here · walked on already | little: 2 M | 640 ls | 0.18 g |
+| | | | |
+|---|---|---|---|
+| **C 2** | **21 M, or 104 M with the bonus**<br>**Likely Stratum Tectonicas and 1 more · not walked on** | **812 ls** | **0.36 g** |
+| A 2 | 1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium<br>Not walked on | 642 ls | 0.43 g |
+| D 4 | 8.9 to 10 M, or 45 to 52 M with the bonus<br>1 in 10 for Concha Aureolas · walked on already | 37,885 ls | 0.21 g |
 
-The money has the first-time bonus in it where nobody has walked, by the game's own word: that is
-five times as much, and the line above says **the ×5 counted in**. A planet that says **walked on
-already** is counted without it. `ls` is how far it is from the star you arrive at, and `g` its
-gravity. From 1 g on it says **heavy**. These are the figures of the panel over the game.
+**What it pays** is all the life on the planet together, each kind once, by Vista Genomics' list. It is one
+pair of figures, and ED-Finder's Exobiology page says it in the same words: without the first-time bonus,
+and with it, which is five times as much. Where it can be several sums it says from what to what.
+
+The bonus goes to the first who **sells** a species there, not to the first who walks there. So the second
+figure is there for a planet that says **walked on already** too: somebody may have walked there and sold
+nothing. Nobody knows before you sell. Where people live or build in the system there is no bonus, and
+no word of one: the game says how many live there, and a station you dock at says it too.
+
+`ls` is how far it is from the star you arrive at, and `g` its gravity. From 1 g on it says **heavy**.
 
 **First** goes by a plain rule: nobody has walked there; then what the life on it pays; of
 planets within 1 million of each other a light one before a heavy one; then the nearer.
@@ -223,15 +232,16 @@ The game's map names only the kind, "Bacterium", and not which one. The plugin s
 where that is nearly sure, by the planet's own kind, air, volcanism, warmth and weight: on planets like
 it players found that species at least 95 times in 100. **likely** is there until the game has said it
 itself, at your first sample or when you look at it with the composition scanner. Tried on 48,000 finds it
-could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, it says **up to**, for the
-best paid of those.
+could name two of three, and 99.7 of 100 of those were right. Where it can be one of several, it says from what
+to what those pay. The figures of the kinds stand below the words **with the bonus**. A species that somebody
+had logged there before you has none, and says **no bonus**.
 
 After your first scan of a plant the game has said which species it is, and there is one
 figure. When you have all three samples it says **done**, and the planet how many kinds are left. It
 stands on top until you leave it, and below it only the one to go to next.
 
 When there is nothing more to do it says `No life signals reported in this system` or
-`Nothing left to sample in this system`. At most four planets are shown. They are cleared by your next
+`Nothing left to sample in this system`. At most three planets are shown. They are cleared by your next
 jump. If you die before you sell, what you had sampled there is to be done again.
 
 All of it comes from the lines the game writes on this PC, but for one word: at one of
@@ -274,7 +284,12 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   not sure and copies nothing: use the **Copy** button. While you shop for a build: when all is
   bought at a stop the next one's system is copied, when you leave with a part of it that of
   the site, and at the site that of the shop you are going back to. What you send from ED-Finder,
-  from a phone too, is copied as soon as EDMC hears of it, within a minute: its first stop.
+  from a phone too, is copied as soon as EDMC hears of it, within a minute: its first stop. So is the
+  next stop of a trip that is back after you have shopped.
+  **When you open the galaxy map** while a list you sent has stops left, its next system is copied once
+  more, whatever you have copied since: open the map, paste, go. It is done once for each opening, so a
+  name that you copy inside the map stays. To go somewhere else than the list says, copy that name
+  with the map open.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
@@ -285,13 +300,11 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   not there while you are docked. The older EDMCOverlay has
   the first of these in plain lines, low on the right.
   - **The planet you are at**, or have just mapped: whether anyone has walked there, each kind of
-    life with a box for each of its three samples, and what it pays. Where nobody has walked the
-    first-time bonus is counted in, and it says **×5**: the game's word that nobody has is no
-    promise that the bonus is paid, but it nearly always was. **Up to** is for the best paid
-    species of a kind, until your first sample says which one it is.
-  - **The other planets with life**, the best first, each with what its life pays (`likely 104 M`,
-    `1 in 7: 95 M`, `about 48 M`, `little: 8 M`) or, where that is not known, its signals; and **the
-    next system**. Here the bonus is counted in where nobody has walked: the panel says **×5 counted in**.
+    life with a box for each of its three samples, and what it pays: the same figures, in the same
+    words, as in EDMC's window.
+  - **The other planets with life**, the best first, each with what its life pays (`104 M with the
+    bonus`, `1 in 7: 95 M with the bonus`) or, where that is not known, its signals, and whether
+    anyone has walked there; and **the next system**. There is no room for both figures here.
   - **Your carrier's clock**, to the second.
   - **Unsold samples on board**, once they are worth more than 100 million: what you would lose if
     you died, and the nearest system to sell them in. As above it needs **Send my exploration to
@@ -372,8 +385,8 @@ yours once you have opened Carrier Management in the game with EDMC running.
 
 EDMC's main window can show the best system near you to look for high-value life,
 or for Stratum Tectonicas alone: which planets, how many jumps, the chance, and what
-it pays: on average, with the chance counted in it already, and if all of it is
-there. A planet over 10,000 ls out has its distance beside it. This is off until you
+all the life on them pays if it is there: `chance 69%: 57 M, or 285 M with the bonus, if it is
+there`. They are the figures of **What to do in the system you are in**, above. A planet over 10,000 ls out has its distance beside it. This is off until you
 switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
@@ -494,6 +507,18 @@ what you fly while EDMC is closed is sent when you next start EDMC, up to 60 day
 That goes from the moment you ticked the box; for what is from before that there is
 **Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
 journal file ED-Finder has taken, so a line is not sent again and again.
+
+## Your carrier's bank
+
+A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
+
+- `Your carrier's bank lasts until about 12 March: 40 M on 20 February, 15 M a week`
+
+It is there only while that is less than eight weeks away. The money is what the game last said on this PC,
+when you had Carrier Management open or paid in, and the line gives that day. It is kept in EDMC's settings
+here, so that the line is there weeks later too. The weekly cost is the sum for the services your carrier
+has. What its jumps cost and what it earns is not in it. Once the day has passed it says `ran out about`,
+for another eight weeks.
 
 ## The system's page, one click from EDMC
 

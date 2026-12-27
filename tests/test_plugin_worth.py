@@ -107,9 +107,9 @@ def test_likely_and_little_are_right_and_the_odds_come_true(judged):
         said = seen.foretold()
         if said is None:
             continue
-        if said.short == "likely":
+        if said.words.startswith("likely"):
             likely.append(real.best >= 7)
-        elif said.short == "little:":
+        elif said.words == "little here":
             little.append(real.best < 7)
         elif said.words:
             part, of = said.words.split(":")[0].split(" for ")[0].split(" in ")
@@ -134,15 +134,19 @@ def test_nearly_every_planet_has_an_answer(judged):
 
 def test_a_likely_one_is_named_with_all_that_the_planet_pays():
     assert first_line(star(), like(life=2)) == (
-        "A 4: likely Stratum Tectonicas and 1 more, 21 M · 2 life signals · not walked on · 812 ls · 0.36 g")
-    assert first_line(like(air="CarbonDioxideRich", kelvin=205.0, gravity=0.5, life=1)).startswith("A 4: likely Stratum Tectonicas, 19 M · 1 life signal")
+        "A 4: likely Stratum Tectonicas and 1 more · 104 M with the bonus · 2 life signals · not walked on · 812 ls · 0.36 g")
+    assert first_line(like(air="CarbonDioxideRich", kelvin=205.0, gravity=0.5, life=1)).startswith("A 4: likely Stratum Tectonicas · 95 M with the bonus · 1 life signal")
     # Many kinds, and the best of them is not sure.
     assert "likely" in first_line(star("F"), like(ROCKY, "Water", 410.0, 0.05, life=8))
 
 
 def test_the_star_decides_between_odds_and_little():
-    assert first_line(star("K"), like(life=1, gravity=0.43)).startswith("A 4: 1 in 7: Stratum Tectonicas 19 M, else Bacterium · 1 life signal ·")
-    assert first_line(star("G"), like(life=1, gravity=0.43)).startswith("A 4: little here, about 2 M · 1 life signal ·")
+    assert first_line(star("K"), like(life=1, gravity=0.43)).startswith("A 4: 1 in 7: Stratum Tectonicas 95 M with the bonus · 1 life signal ·")
+    # For EDMC's window all of it is said, once.
+    spot = told(star("K"), like(life=1, gravity=0.43)).bodies[13].spot()
+    assert spot.pays == "1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium" and spot.named
+    assert spot.short == "1 in 7: 95 M with the bonus"
+    assert first_line(star("G"), like(life=1, gravity=0.43)).startswith("A 4: little here · 8.5 M with the bonus · 1 life signal ·")
     # Its scan may come after the planet's; until then nothing is said that hangs on it.
     planets = told(like(life=1, gravity=0.43))
     assert planets.lines()[0].startswith("A 4: 1 life signal ·")
@@ -154,8 +158,62 @@ def test_the_star_decides_between_odds_and_little():
     assert life.star_letter("DAB") == "D" and life.star_letter(None) is None
 
 
-def test_the_sum_comes_before_the_odds_where_there_is_more_than_one_kind():
-    assert first_line(star(), like(ROCKY, "Ammonia", 170.0, 0.21, life=5)).startswith("A 4: about 10 M in all, 1 in 10 for Concha Aureolas · 5 life signals")
+def test_with_more_than_one_kind_the_sum_is_for_all_of_it_and_the_odds_stand_apart():
+    lines = star(), like(ROCKY, "Ammonia", 170.0, 0.21, life=5)
+    assert first_line(*lines).startswith("A 4: 1 in 10 for Concha Aureolas · ")
+    spot = told(*lines).bodies[13].spot()
+    assert spot.likely == "1 in 10 for Concha Aureolas" and not spot.named and spot.pays.endswith(" M with the bonus") and ", or " in spot.pays
+
+
+@pytest.mark.parametrize("least, most, words, short", [
+    (20_700_600, 20_700_600, "21 M, or 104 M with the bonus", "104 M with the bonus"),
+    # A half goes up: 132.5 is 133.
+    (25_700_000, 26_500_000, "27 M, or 133 M with the bonus", "133 M with the bonus"),
+    (23_300_000, 33_000_000, "23 to 33 M, or 117 to 165 M with the bonus", "117 to 165 M with the bonus"),
+    (1_700_000, 19_000_000, "1.7 to 19 M, or 8.5 to 95 M with the bonus", "8.5 to 95 M with the bonus"),
+    (2_700_000, 10_200_000, "2.7 to 10 M, or 14 to 51 M with the bonus", "14 to 51 M with the bonus"),
+    (4_000_000, 4_000_000, "4 M, or 20 M with the bonus", "20 M with the bonus"),
+    (9_949_999, 9_949_999, "9.9 M, or 50 M with the bonus", "50 M with the bonus"),
+    (9_950_000, 9_950_000, "10 M, or 50 M with the bonus", "50 M with the bonus")])
+def test_one_pair_of_figures_in_the_words_of_the_exobiology_page(least, most, words, short):
+    """Where people live there is no bonus, and no word of one."""
+    said = life.Foretold("", least, most)
+    assert (said.pays(5).words(), said.pays(5).short()) == (words, short)
+    assert said.pays(1).words() == said.pays(1).short() == words.split(", or ")[0]
+
+
+def test_where_people_live_or_build_there_is_no_word_of_a_bonus():
+    def pays(*before, after=()):
+        return told(*before, star(), like(life=2), *after).bodies[13].spot().pays
+    arrived = {"timestamp": "2026-12-24T20:00:00Z", "event": "FSDJump", "StarSystem": HOME, "SystemAddress": HOME_ADDRESS}
+    docked = {"timestamp": "2026-12-24T20:30:00Z", "event": "Docked", "SystemAddress": HOME_ADDRESS, "StationType": "SpaceConstructionDepot"}
+    assert pays({**arrived, "Population": 0}) == pays() == "21 M, or 104 M with the bonus"
+    assert pays({**arrived, "Population": 12_000}) == pays(after=[docked]) == "21 M"
+    # A carrier comes and goes; and the next system is another one.
+    assert pays(after=[{**docked, "StationType": "FleetCarrier"}]) == pays(after=[{**docked, "SystemAddress": 7}]) == "21 M, or 104 M with the bonus"
+    assert pays({**arrived, "SystemAddress": 7, "Population": 12_000}, {**arrived, "Population": 0}) == "21 M, or 104 M with the bonus"
+
+
+def test_somebody_who_walked_there_takes_no_bonus_away_and_is_told_of_beside_it():
+    """The bonus goes to the first who sells there."""
+    planets = told(star(), like(life=2, walked=True))
+    assert planets.bodies[13].spot().pays == "21 M, or 104 M with the bonus" and planets.bodies[13].spot().walked is True
+    assert "already walked on" in planets.lines()[0]
+    # What is on board is counted as ED-Finder counts it, without.
+    assert planets.bodies[13].times() == 1
+
+
+def test_a_mapped_planet_pays_what_its_kinds_add_up_to():
+    lines = [star(), like(life=2), mapped("Bacterium", "Stratum")]
+    whole = told(*lines).bodies[13]
+    assert whole.spot().pays == "21 M, or 104 M with the bonus"
+    # A species that was logged there before has no bonus, and the sum knows it.
+    logged = told(*lines, {**sampled(scan="Log"), "WasLogged": True}).bodies[13]
+    bacterium = life.PRICES["bacterial_12"]
+    assert logged.worth() == (19_010_800 + bacterium, 19_010_800 + bacterium, 19_010_800 + 5 * bacterium, 19_010_800 + 5 * bacterium)
+    assert [kind.pays for kind in logged.spot(kinds=True).kinds][0] == "19 M, no bonus"
+    # What is done is not to be had again.
+    assert told(*lines, sampled()).bodies[13].spot().pays == "%s M, or %s M with the bonus" % (life.millions(bacterium), life.millions(5 * bacterium))
 
 
 def test_nothing_is_said_where_the_table_or_the_game_says_nothing():
@@ -171,7 +229,7 @@ def test_nothing_is_said_where_the_table_or_the_game_says_nothing():
 
 def test_the_map_takes_over():
     lines = told(star(), like(life=2), mapped("Bacterium", "Stratum")).lines()
-    assert lines[0].startswith("A 4: 2 life signals") and lines[1].startswith("likely Stratum Tectonicas 19 M")
+    assert lines[0].startswith("A 4: 2 life signals") and lines[1].startswith("likely Stratum Tectonicas 95 M")
     done = told(star(), like(life=2), mapped("Bacterium", "Stratum"), sampled()).bodies[13]
     assert done.pays() == pytest.approx(life.PRICES["bacterial_12"] / 1e6, abs=0.8)
 

@@ -116,7 +116,7 @@ def test_nothing_is_said_that_the_game_does_not_say():
 def test_the_real_map_of_a_planet_with_eight_kinds_is_read():
     lines = shown([{**MAP, "event": "SAASignalsFound"}])
     assert lines[0] == "%s: 8 life signals" % MAP["BodyName"]
-    assert lines[1].count(" · ") == 7 and all(" M" in one for one in lines[1].split(" · ")) and "Cactoida 2.5 to 16 M" in lines[1]
+    assert lines[1].count(" · ") == 7 and all(" M" in one for one in lines[1].split(" · ")) and "Cactoida 12 to 81 M" in lines[1]
 
 
 # -- which one first --------------------------------------------------------------------------
@@ -199,7 +199,7 @@ def test_at_most_four_planets_and_those_without_life_give_way():
     assert [line.split(":")[0] for line in lines] == ["A 7 first", "A 6", "A 5", "A 4", "and 3 more"]
     # The kinds of a mapped one take the place of a planet, and it is among them.
     lines = shown(*many, mapped("Stratum", name="A 1", number=1))
-    assert [line.split(":")[0] for line in lines] == ["A 7 so far", "A 6", "A 1", "likely Stratum Tectonicas 19 M", "and 4 more"]
+    assert [line.split(":")[0] for line in lines] == ["A 7 so far", "A 6", "A 1", "likely Stratum Tectonicas 95 M, with the bonus", "and 4 more"]
 
 
 # -- once it is mapped ------------------------------------------------------------------------
@@ -208,14 +208,14 @@ def test_at_most_four_planets_and_those_without_life_give_way():
 def test_a_mapped_planet_names_each_kind_with_its_pay_the_best_first():
     assert shown(planet(), mapped("Bacterium", "Stratum", "Frutexa")) == [
         "A 4: 3 life signals · not walked on · 812 ls · 0.24 g",
-        "likely Stratum Tectonicas 19 M · Frutexa 1.6 to 10 M · Bacterium 1.7 to 1.9 M"]
+        "likely Stratum Tectonicas 95 M · Frutexa 8.2 to 52 M · Bacterium 8.4 to 9.7 M, with the bonus"]
 
 
 def test_a_sample_gives_one_figure_then_a_tick_and_says_what_is_left():
     before = [planet(), mapped("Bacterium", "Stratum", "Frutexa")]
-    assert shown(*before, sampled(scan="Log"))[1].startswith("Stratum 19 M · Frutexa")
+    assert shown(*before, sampled(scan="Log"))[1].startswith("Stratum 95 M · Frutexa")
     done = [*before, sampled(scan="Log"), sampled()]
-    assert shown(*done) == ["A 4: 2 left here · 812 ls · 0.24 g", "Frutexa 1.6 to 10 M · Bacterium 1.7 to 1.9 M · ✓ Stratum"]
+    assert shown(*done) == ["A 4: 2 left here · 812 ls · 0.24 g", "Frutexa 8.2 to 52 M · Bacterium 8.4 to 9.7 M · ✓ Stratum, with the bonus"]
     all_done = [*done, sampled("Frutexa", "Shrubs_05"), sampled("Bacterium", "Bacterial_01")]
     assert shown(*all_done) == ["✓ A 4: all done"]
     assert shown(*all_done, near("LeaveBody")) == []
@@ -317,7 +317,7 @@ def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
     for line in planet():
         life.line(MY_FID, line)
     plugin._show_planets()
-    assert drawn[-1] == ("A planet with life", [("A 4", "3 signals", "", "812 ls", "0.24 g")]) and life.told is False
+    assert drawn[-1] == ("A planet with life", [("A 4", "3 signals · not walked on", "", "812 ls", "0.24 g")]) and life.told is False
 
 
 def test_at_a_target_a_planet_says_what_would_be_new_in_their_codex():
@@ -369,9 +369,9 @@ def test_every_kind_that_came_with_odyssey_has_its_pay_and_an_older_one_only_its
         assert family.casefold() in families or family == "Ingensradices"
     # Its species have codes of another make, so nothing is claimed until one is scanned.
     trees = plugin.Kind("$Codex_Ent_Brancae_Name;", "Brain Trees")
-    assert trees.words() == "Brain Trees"
+    assert trees.words(5) == "Brain Trees"
     trees.species = plugin.code_of("$Codex_Ent_SeedABCD_02_Name;")
-    assert trees.words() == "Brain Trees 1.6 M"
+    assert trees.words(5) == "Brain Trees 8 M" and trees.words(1) == "Brain Trees 1.6 M"
 
 
 def test_the_plugin_has_only_tables_counted_from_what_players_mapped_and_says_whose_finds():
@@ -401,15 +401,15 @@ def looked_at(name: str, number=13) -> dict:
 
 def test_a_species_is_named_where_nearly_all_finds_were_that_one():
     ammonia = planet(life=1, **COLD_AMMONIA)
-    assert shown(ammonia, mapped("Bacterium"))[1] == "likely Bacterium Alcyoneum 1.7 M"
+    assert shown(ammonia, mapped("Bacterium"))[1] == "likely Bacterium Alcyoneum 8.3 M, with the bonus"
     # Whichever of the two lines comes first, and not once the game has said it.
-    assert shown(mapped("Bacterium"), ammonia)[1] == "likely Bacterium Alcyoneum 1.7 M"
+    assert shown(mapped("Bacterium"), ammonia)[1] == "likely Bacterium Alcyoneum 8.3 M, with the bonus"
     assert "likely" not in shown(ammonia, mapped("Bacterium"), sampled("Bacterium", "Bacterial_06", "Log"))[1]
 
 
 def test_nothing_is_guessed_without_the_planets_sort_or_from_a_few_finds():
     unknown = planet(life=1, **{**COLD_AMMONIA, "SurfaceTemperature": None})
-    assert shown(unknown, mapped("Bacterium"))[1] == "Bacterium 1 to 8.4 M"
+    assert shown(unknown, mapped("Bacterium"))[1] == "Bacterium 5 to 42 M, with the bonus"
     assert plugin.could_be("bacterial", "Earthlike body", "Ammonia", "", 165, 0.2) == {}
     assert plugin.could_be("bacterial", "High metal content body", "Ammonia", "", 900, 0.2) == \
         plugin.could_be("bacterial", "High metal content body", "Ammonia", "", 165, 0.2)
@@ -420,7 +420,7 @@ def test_nothing_is_guessed_without_the_planets_sort_or_from_a_few_finds():
 
 def test_the_composition_scanner_names_the_species_for_certain():
     lines = (planet(life=1, **COLD_AMMONIA), mapped("Bacterium"))
-    pays = "%s M" % plugin.millions(plugin.PRICES["bacterial_12"])
+    pays = "%s M, with the bonus" % plugin.millions(5 * plugin.PRICES["bacterial_12"])
     assert shown(*lines, looked_at("Bacterial_12_K"))[1] == "Bacterium " + pays
     # A plant of a kind that is not on the planet's map changes nothing.
     assert shown(*lines, looked_at("Stratum_07_K")) == shown(*lines)
