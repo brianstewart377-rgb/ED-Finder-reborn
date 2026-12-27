@@ -63,6 +63,7 @@
   import FlightNow from './FlightNow.svelte';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
+  import YearNow from './YearNow.svelte';
   import { asOf } from '$lib/features/exobiology/as-of';
   import { createSaying } from '$lib/features/exobiology/saying.svelte';
   import UpToDatePanel from '$lib/features/exobiology/UpToDatePanel.svelte';
@@ -317,6 +318,7 @@
 {/if}
 <TripWaits {route} />
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
+<YearNow {now} />
 <div
   class="now"
   class:with-build={leading !== null || flying !== null || deciding}
