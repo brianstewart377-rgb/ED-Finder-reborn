@@ -39,13 +39,14 @@ it, the name the galaxy update tool on the Pi knows it by):
     up to date first, and systems further than 500 ly are taken off the
     waiting list with no Find row written (``spansh_delta.reach``).
   * Each system on the waiting list (``v3_state.rescore_queue``) gets its Find
-    row written again and leaves the list: a batch of them in one transaction.
+    row and Find's facts written again and leaves the list: a batch of them in
+    one transaction, so that a stop leaves the whole batch waiting.
     One the galaxy does not hold, or one of whose bodies has no class in its
     row (written before migration 027 and not since; never so on the Pi), keeps
     its row and stays on the list, and the report says why.
   * Then every system within 500 ly that has no Find row gets one: systems that
     came within reach, mostly.
-  * Find's facts and lists are kept up to date beside the rows
+  * Find's other facts and its lists are kept up to date beside the rows
     (``economy_facts``, ``economy_top``), and Haul's list of goods from the
     file in the image (``commodities``).
 
@@ -667,13 +668,16 @@ def apply_waiting(connection: psycopg.Connection[Any], *, limit: int | None = No
                 break
             after = rows[-1][0]
             batch = {int(system_id): list(tables) for system_id, tables in rows}
-            write_batch(connection, target.schema, generation_id, list(batch), report)
-            if report.facts is not None:
-                # A station coming or going changes none of the facts.
-                economy_facts.changed(
-                    connection, target.schema,
-                    [system_id for system_id, tables in batch.items() if set(tables) & set(galaxy.SCORING_TABLES)],
-                    report.facts)
+            # The rows, the facts and the taking off the list are one step. Where the
+            # facts came after it, a stop in between left them old for good.
+            with connection.transaction():
+                write_batch(connection, target.schema, generation_id, list(batch), report)
+                if report.facts is not None:
+                    # A station coming or going changes none of the facts.
+                    economy_facts.changed(
+                        connection, target.schema,
+                        [system_id for system_id, tables in batch.items() if set(tables) & set(galaxy.SCORING_TABLES)],
+                        report.facts)
             if progress and time.monotonic() - last >= galaxy.PROGRESS_SECONDS:
                 last = time.monotonic()
                 galaxy.say(f"  ... {report.systems_read:,} systems taken from the waiting list, "

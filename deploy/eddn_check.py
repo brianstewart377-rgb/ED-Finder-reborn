@@ -54,7 +54,8 @@ And it looks at four things that nothing else tells the owner about:
     the site     its first page does not come, on this machine or from outside
                  (through Cloudflare), in three tries over a minute
     the API      its health address does not say "ok", in the same three tries
-    the drives   one has under a tenth of its room free; well again at 12%
+    the drives   the system's, the database's or the backups' has under a tenth of
+                 its room free; well again at 12%
     the heat     80 C or more, where a Pi 5 slows itself down, in each of three
                  looks; well again under 75 C
 
@@ -65,6 +66,10 @@ while there is another would go untold: what was wrong at the last look is
 therefore kept (in /var/lib/edfinder/eddn-check.json), and when that has changed
 the check is first said to be well, so that this run's failure is an email of
 its own, which names all there is.
+
+Where the database and the backups are comes from the environment, then from a
+"deploy.conf" file beside this script (EDFINDER_BACKUP_DATA_DIR and
+EDFINDER_BACKUP_DIR, as for backup.py), then from the usual folders below.
 
 Standard library only; needs Python 3.8 or newer and to run as root (Docker).
 """
@@ -114,9 +119,11 @@ SITE_TRIES = 3
 SITE_PAUSE_SECONDS = 25.0
 SITE_TIMEOUT_SECONDS = 10.0
 
-# The folders whose drives matter: the system's, the database's, the backups'.
-DRIVES = (("the system's drive", "/"), ("the database's drive", "/srv/data"),
-          ("the backups' drive", "/var/backups/edfinder"))
+HERE = Path(__file__).resolve().parent
+# The folders whose drives matter, beside the system's own: the database's and the
+# backups', by the names that the other tools know them by (deploy.conf beside this script).
+FOLDERS = (("the database's drive", "EDFINDER_BACKUP_DATA_DIR", "/srv/data"),
+           ("the backups' drive", "EDFINDER_BACKUP_DIR", "/var/backups/edfinder"))
 ROOM_LOW, ROOM_WELL = 0.10, 0.12
 
 HEAT_FILE = Path("/sys/class/thermal/thermal_zone0/temp")
@@ -338,10 +345,31 @@ def site_and_api(get: Callable[[str], Tuple[int, bytes]] = fetch,
     return {name: "%s %s" % (words % why[name], then) for name, words, then, _ in left}
 
 
-def drives(known: Set[str], room: Callable[[str], Tuple[int, int, int]] = shutil.disk_usage) -> Wrong:
+def read_conf(path: Path) -> Dict[str, str]:
+    values: Dict[str, str] = {}
+    if not path.is_file():
+        return values
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def folders(conf: Optional[Dict[str, str]] = None) -> List[Tuple[str, str]]:
+    """Each drive's name in words, and a folder on it."""
+    conf = read_conf(HERE / "deploy.conf") if conf is None else conf
+    return [("the system's drive", "/")] + [
+        (what, os.environ.get(key) or conf.get(key) or usual) for what, key, usual in FOLDERS]
+
+
+def drives(known: Set[str], room: Callable[[str], Tuple[int, int, int]] = shutil.disk_usage,
+           where: Optional[List[Tuple[str, str]]] = None) -> Wrong:
     """The drives that are nearly full; one that was is well again a little later."""
     wrong: Wrong = {}
-    for what, folder in DRIVES:
+    for what, folder in folders() if where is None else where:
         try:
             total, _, free = room(folder)
         except OSError:

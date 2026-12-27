@@ -198,7 +198,8 @@ UPSERT = (
 POSITIONS_SQL = "SELECT id64, x_ly, y_ly, z_ly FROM {systems} WHERE id64 = ANY(%s::bigint[])"
 # The counts Find filters on, from the systems' search rows as Find serves
 # them. The nightly work has just written those rows for the systems it took,
-# and the facts row is written straight after, so the two say the same.
+# and the facts row is written straight after, in the same transaction, so the
+# two say the same.
 COUNTS_SQL = (f"SELECT system_id64, {', '.join(COUNT_COLUMNS)} FROM v3_app.system_search "
               "WHERE system_id64 = ANY(%s::bigint[])")
 # A system with no search row: its facts row has no counts.
@@ -332,10 +333,24 @@ def without_facts(connection: psycopg.Connection[Any]) -> list[int]:
 
 def changed(connection: psycopg.Connection[Any], schema: str, system_ids: Sequence[int],
             report: FactsReport) -> None:
-    """Systems whose galaxy rows changed: new rows for them (the nightly work)."""
-    if report.skipped is None:
-        for batch in _in_batches(list(system_ids)):
-            report.changed += write(connection, schema, batch, report)
+    """Systems whose galaxy rows changed: new rows for them (the nightly work).
+    If the database refuses a row, one system at a time, so that only the one at
+    fault keeps the row it had: the waiting list waits for these."""
+    if report.skipped is not None:
+        return
+    # Each in a transaction of its own, reading and all: this is part of a bigger
+    # one, which a refused row would spoil otherwise.
+    for batch in _in_batches(list(system_ids)):
+        try:
+            with connection.transaction():
+                report.changed += write(connection, schema, batch, report)
+        except galaxy.ROW_ERRORS:
+            for system_id in batch:
+                try:
+                    with connection.transaction():
+                        report.changed += write(connection, schema, [system_id], report)
+                except galaxy.ROW_ERRORS as error:
+                    report.failed[system_id] = galaxy._database_reason(error)
 
 
 def tidy(connection: psycopg.Connection[Any], fill: Fill, report: FactsReport, *,

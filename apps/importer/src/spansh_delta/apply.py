@@ -169,6 +169,24 @@ def too_many(set_aside: int, read: int) -> bool:
     return set_aside > max(MAX_SET_ASIDE, int(read * MAX_SET_ASIDE_SHARE))
 
 
+# Records of the file that cannot be read are counted by the same measure, over
+# this many systems at least: a few odd ones may lie together in a good file.
+UNUSABLE_JUDGED_AFTER = 5_000
+
+
+def unreadable(report: Report, *, whole: bool) -> str:
+    """What is wrong with the file, where it is not the odd record that cannot be
+    read: Spansh writes it another way now, or it holds nothing. Without this
+    such a night counted as a good one, and its days as up to date."""
+    unusable = sum(report.unusable.values())
+    if whole and not report.systems_read:
+        return f"{report.file_name} holds no system at all"
+    if (whole or report.systems_read >= UNUSABLE_JUDGED_AFTER) and too_many(unusable, report.systems_read):
+        return (f"{unusable:,} of the first {report.systems_read:,} systems in {report.file_name} could not be read, "
+                f"the first of them because: {next(iter(report.unusable))}")
+    return ""
+
+
 _SCHEMA = re.compile(r"^v3_gen_[a-z][a-z0-9_]{0,55}$")
 _KEY_INDEX = {table: COPY_COLUMNS[table].index(key) for table, key in PARENT_KEY.items()}
 
@@ -1051,9 +1069,13 @@ def _run_batches(connection: psycopg.Connection[Any], target: Target, path: Path
                 raise UpdateError(
                     f"{len(report.set_aside)} systems could not be applied; stopping. "
                     "What was applied so far is complete and stays.")
+            if why := unreadable(report, whole=False):
+                raise UpdateError(f"{why}; stopping. What was applied so far is complete and stays.")
             if progress and time.monotonic() - last >= PROGRESS_SECONDS:
                 last = time.monotonic()
                 say(_progress(report, total, last - started))
+        if why := unreadable(report, whole=True):
+            raise UpdateError(f"{why}. The galaxy does not count as up to date with this file.")
         report.seconds = time.monotonic() - started
         if writer is not None:
             finish_run(connection, run, report)
