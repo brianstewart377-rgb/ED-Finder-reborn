@@ -792,6 +792,28 @@ export type Changes = {
 };
 
 /**
+ * ClaimOpens
+ */
+export type ClaimOpens = {
+    /**
+     * Reach Ly
+     */
+    reach_ly: number;
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Nothing Known
+     */
+    nothing_known: number;
+    /**
+     * Best
+     */
+    best: Array<OpenedForEconomy>;
+};
+
+/**
  * ClaimPlace
  *
  * A station that sells the claim. Who runs it and who runs its system are
@@ -5910,6 +5932,34 @@ export type OfferRequest = {
      * File Sha256
      */
     file_sha256: Array<string>;
+};
+
+/**
+ * OpenedForEconomy
+ *
+ * Of the systems a claim opens, the one an economy can get strongest in.
+ */
+export type OpenedForEconomy = {
+    /**
+     * Economy
+     */
+    economy: 'Agriculture' | 'Refinery' | 'Industrial' | 'HighTech' | 'Military' | 'Tourism' | 'Extraction';
+    /**
+     * Up To
+     */
+    up_to: number;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
 };
 
 /**
@@ -14372,3 +14422,33 @@ export type GetClaimPlacesResponses = {
 };
 
 export type GetClaimPlacesResponse = GetClaimPlacesResponses[keyof GetClaimPlacesResponses];
+
+export type GetClaimOpensData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/can-claim/{system_id64}/opens';
+};
+
+export type GetClaimOpensErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetClaimOpensError = GetClaimOpensErrors[keyof GetClaimOpensErrors];
+
+export type GetClaimOpensResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClaimOpens;
+};
+
+export type GetClaimOpensResponse = GetClaimOpensResponses[keyof GetClaimOpensResponses];

@@ -54,6 +54,34 @@ describe('comparison snapshots', () => {
       'Unknown',
     ]);
   });
+  it('says what a claim opens beside the claim, each its own, and once where none opens any', () => {
+    const three = ['1', '2', '3'].map((id) => entry(id));
+    const row = (opens: CompareMetricOptions['opens']) => {
+      const rows = buildCompareRows(three, { opens });
+      const found = rows.find(({ label }) => label === 'A claim opens');
+      return { found, at: rows.indexOf(found!), out: setOut(rows) };
+    };
+    // None of them is still to be claimed: there is no such row.
+    expect(row({}).found).toBeUndefined();
+    const some = row({ '1': 4, '2': null });
+    expect(some.at).toBe(1);
+    expect(some.found!.cells.map(({ display }) => display)).toEqual([
+      '4 systems',
+      'Unknown',
+      '',
+    ]);
+    // As many, but not the same ones: never folded away.
+    expect(row({ '1': 4, '2': 4, '3': 4 }).out.rows).toContainEqual(
+      expect.objectContaining({ label: 'A claim opens' }),
+    );
+    expect(row({ '1': 0, '2': 0, '3': 0 }).out.alike).toContainEqual({
+      label: 'A claim opens',
+      words: 'Nothing new',
+    });
+    expect(
+      row({ '1': undefined, '2': undefined, '3': undefined }).out.alike,
+    ).not.toContainEqual(expect.objectContaining({ label: 'A claim opens' }));
+  });
   it('keeps the six-system limit', () => {
     expect(COMPARE_MAX).toBe(6);
   });

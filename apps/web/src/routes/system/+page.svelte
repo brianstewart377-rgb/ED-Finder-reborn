@@ -9,6 +9,7 @@
     type InspectTab,
   } from '$lib/components/inspect-tabs';
   import Key from '$lib/components/kit/Key.svelte';
+  import { isFleetCarrier } from '$lib/components/system-detail-format';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import { queryClient, queryKeys } from '$lib/api/query';
@@ -191,7 +192,14 @@
 {/snippet}
 
 {#snippet stands(name: string)}
-  <SystemStands id64={systemId!} {name} words={mine.words} />
+  <SystemStands
+    id64={systemId!}
+    {name}
+    words={mine.words}
+    empty={detail.data?.stations.every(({ stationType }) =>
+      isFleetCarrier(stationType),
+    )}
+  />
   <MyPlace id64={systemId!} {mine} />
 {/snippet}
 

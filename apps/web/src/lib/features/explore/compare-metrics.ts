@@ -16,6 +16,7 @@ import { figure } from '$lib/words/figures';
 import { shortBodyName } from '$lib/features/plan/locations';
 import { apart, type Place } from '$lib/spatial/apart';
 import { dayOf, lightYearsAway } from '$lib/features/claims/can-claim';
+import { opensWords } from '$lib/features/opens/opens';
 import { ECONOMY_NAMES } from './economy-state';
 import { amount, economyLabel } from './economy-words';
 import { starClassLabel } from './star-label';
@@ -62,6 +63,10 @@ export interface CompareMetricOptions {
   economies?: Readonly<Record<string, CompareEconomies>>;
   /** Whether each can be claimed, in words, by its id64. */
   claims?: Readonly<Record<string, string>>;
+  /** How many systems a claim on each opens; null where nothing can be said, and
+   * nothing at all while it is on its way. Not there: it is not still to be
+   * claimed. */
+  opens?: Readonly<Record<string, number | null | undefined>>;
   /** The slots the member counted in each system, where they did. */
   counted?: Readonly<Record<string, CountedSlots | null>>;
   /** The economies looked for, one or a pair: what is said of them comes
@@ -75,6 +80,7 @@ export interface CompareMetricOptions {
 }
 
 export const CLAIM_ROW = 'Can I claim it?';
+export const OPENS_ROW = 'A claim opens';
 export const SAVED_ROW = 'Saved on';
 export const NOTE_ROW = 'Your note';
 export const STRONGEST_ROW = 'Strongest economy';
@@ -204,6 +210,7 @@ export function buildCompareRows(
     stays(
       plain(CLAIM_ROW, (entry) => options?.claims?.[entry.id64] ?? UNKNOWN),
     ),
+    ...opensRow(entries, options?.opens ?? {}, plain),
     ...economyRows(entries, options ?? {}, plain, numeric),
     ...(entries.some((entry) => notes[entry.id64])
       ? [stays(plain(NOTE_ROW, (entry) => notes[entry.id64] ?? ''))]
@@ -229,6 +236,24 @@ export function buildCompareRows(
       fileOnly: true as const,
     },
   ];
+}
+
+/** What a claim on each opens, where one is still to be made on any of them. More is
+ * not called better: that is for the member to say. */
+function opensRow(
+  entries: readonly CompareEntry[],
+  opens: NonNullable<CompareMetricOptions['opens']>,
+  plain: PlainRow,
+): CompareMetricRow[] {
+  if (!entries.some(({ id64 }) => id64 in opens)) return [];
+  const row = plain(OPENS_ROW, ({ id64 }) => {
+    if (!(id64 in opens)) return '';
+    const systems = opens[id64];
+    if (systems === undefined) return LOADING;
+    return systems === null ? UNKNOWN : opensWords({ systems }, true);
+  });
+  // As many each, but not the same ones: each has its own behind it.
+  return [Object.values(opens).some(Boolean) ? stays(row) : row];
 }
 
 export interface ComparisonSetOut {

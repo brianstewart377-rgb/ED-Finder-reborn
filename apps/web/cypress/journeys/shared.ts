@@ -1,9 +1,11 @@
 // What more than one group of journeys needs: the answers played back, and the
 // ways to open a page.
+import whatOpens from '../../src/lib/features/opens/__fixtures__/claim-opens.json';
 import canClaim from '../fixtures/journeys/can-claim.json';
 import { unanswered } from './apart';
 
 export const LP_634_1 = '6131166483162';
+export const HD_52057 = '168288845';
 
 export { unanswered };
 
@@ -156,6 +158,22 @@ export function claimsAnswer(delay = 0): void {
   cy.intercept('GET', `/api/v1/can-claim/${LP_634_1}/sellers`, {
     fixture: 'journeys/claim-places.json',
   });
+  // What a claim opens: at LP 634-1 nothing, for places that sell claims reach all
+  // of it already. HD 52057's is what the site answers from Spansh's records of 27
+  // December (tests/test_claim_opens.py). Of any other nothing is said.
+  cy.intercept('GET', '/api/v1/can-claim/*/opens', {
+    statusCode: 404,
+    body: { detail: 'Nothing is kept of this system.' },
+  }).as('opensElsewhere');
+  cy.intercept('GET', `/api/v1/can-claim/${LP_634_1}/opens`, {
+    reach_ly: 15,
+    systems: 0,
+    nothing_known: 0,
+    best: [],
+  });
+  cy.intercept('GET', `/api/v1/can-claim/${HD_52057}/opens`, {
+    body: whatOpens[HD_52057],
+  }).as('opens');
   // Nobody lives in a member's systems, wherever a journey is not about it.
   cy.intercept('GET', '/api/v1/my-factions/population', { systems: [] });
   // A member with no colony and no carrier. A visitor's page asks neither.

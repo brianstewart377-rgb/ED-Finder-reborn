@@ -131,6 +131,9 @@ export const queryKeys = {
   /** The places in reach that sell a claim on one system. */
   claimPlaces: (id64: string) =>
     [...queryKeys.all, 'can-claim', 'places', id64] as const,
+  /** What a claim on one system opens. */
+  claimOpens: (id64: string) =>
+    [...queryKeys.all, 'can-claim', 'opens', id64] as const,
   /** Every economy a body of one system suits (Find's facts). */
   systemEconomies: (id64: Id64) =>
     [...queryKeys.all, 'system', id64, 'economies'] as const,

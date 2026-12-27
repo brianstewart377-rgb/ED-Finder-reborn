@@ -2,6 +2,7 @@
 // ./client, like everything in this folder.
 import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
 import type {
+  ClaimOpens as OpensAnswer,
   ClaimPlace as PlaceAnswer,
   ClaimPlaces as PlacesAnswer,
   ClaimSeller as SellerAnswer,
@@ -9,6 +10,7 @@ import type {
 } from './generated/types.gen';
 import {
   getCanClaim as getCanClaimCall,
+  getClaimOpens as getClaimOpensCall,
   getClaimPlaces as getClaimPlacesCall,
 } from './generated/sdk.gen';
 
@@ -18,6 +20,7 @@ export const CAN_CLAIM_AT_ONCE = 200;
 export type ClaimSeller = SellerAnswer;
 export type ClaimPlace = PlaceAnswer;
 export type ClaimPlaces = PlacesAnswer;
+export type ClaimOpens = OpensAnswer;
 export type SystemClaimState = Omit<StateAnswer, 'system_id64'> & {
   system_id64: Id64;
   /** How far a claim reaches, in light years. */
@@ -47,6 +50,20 @@ export const getClaimPlaces = async (
   signal?: AbortSignal,
 ): Promise<ClaimPlaces> => {
   const { data } = await getClaimPlacesCall({
+    path: { system_id64: system as unknown as number },
+    throwOnError: true,
+    signal,
+  });
+  return data;
+};
+
+/** What a claim on one system opens: how many that nobody can claim today, and
+ *  for each economy the best of them. */
+export const getClaimOpens = async (
+  system: Id64,
+  signal?: AbortSignal,
+): Promise<ClaimOpens> => {
+  const { data } = await getClaimOpensCall({
     path: { system_id64: system as unknown as number },
     throwOnError: true,
     signal,
