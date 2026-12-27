@@ -39,8 +39,8 @@ TABLE: Final = "v3_private.member_phone"
 # One or two is what there is; this keeps a browser gone wrong from filling the table.
 MOST: Final = 6
 NAME_MAX: Final = 60
-# How long after its sign-in ended for certain a phone is kept. A sign-in lasts
-# ``settings.sign_in_most_days`` at the most.
+# How long a phone is kept once its sign-in is over, counted from the longest that one can last
+# (``settings.sign_in_most_days``).
 OVER_FOR: Final = timedelta(days=90)
 
 
@@ -69,7 +69,7 @@ class Phone:
     phone_key: bytes
     phone_secret: bytes
     added_at: datetime
-    signed_in_at: Optional[datetime]
+    signed_in_at: datetime
     told_until: datetime
     reached_at: Optional[datetime]
 
@@ -108,12 +108,12 @@ async def of_member(conn: Any, account_id: uuid.UUID) -> list[Phone]:
         f"SELECT {_COLUMNS} FROM {TABLE} WHERE owner_account_id = $1 ORDER BY added_at, phone_id", account_id)]
 
 
-# Whether the sign-in that the phone has is still good, by the rule of auth.py. Not known: taken to be.
-_IS_SIGNED_IN: Final = """(phone.signed_in_at IS NULL OR EXISTS (
+# Whether the sign-in that the phone has is still good, by the rule of auth.py.
+_IS_SIGNED_IN: Final = """EXISTS (
                 SELECT 1 FROM v3_identity.session
                  WHERE session.account_id = phone.owner_account_id AND session.created_at = phone.signed_in_at
                    AND session.session_state = 'ACTIVE'
-                   AND session.idle_expires_at > now() AND session.absolute_expires_at > now()))"""
+                   AND session.idle_expires_at > now() AND session.absolute_expires_at > now())"""
 
 
 async def signed_in_on(conn: Any, account_id: uuid.UUID) -> frozenset[uuid.UUID]:

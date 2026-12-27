@@ -935,8 +935,8 @@ def test_unlinking_the_sign_in_a_key_came_through_deletes_the_key(database, fron
             (uuid.uuid4(), account, auth_route.FRONTIER_ISSUER, other_subject))
         # And messages on a phone: they may be about this one's carrier.
         database.execute(
-            "INSERT INTO v3_private.member_phone (owner_account_id, name, carrier, claim, push_address, phone_key, phone_secret) "
-            "VALUES (%s, 'My phone', true, true, %s, %s, %s)",
+            "INSERT INTO v3_private.member_phone (owner_account_id, name, carrier, claim, push_address, phone_key, phone_secret, "
+            "signed_in_at) VALUES (%s, 'My phone', true, true, %s, %s, %s, now())",
             (account, f"https://fcm.googleapis.com/fcm/send/{account}", bytes(65), bytes(16)))
         identity_id = kept(database, account)[0][1]
         return await client.delete(f"/api/v1/auth/identities/{identity_id}", headers=signed_in(account))
