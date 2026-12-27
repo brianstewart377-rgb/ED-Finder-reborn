@@ -41,12 +41,12 @@
     onmark,
     onundo,
     onwhy,
+    further,
+    goesAlong = false,
     skipMeans,
     forAll = false,
     toSend = null,
     commander = null,
-    further,
-    goesAlong = false,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
@@ -65,6 +65,10 @@
     onundo: (planets: readonly ExobiologyTarget[]) => void;
     /** Asks for the panel about a planet. */
     onwhy: (planet: ExobiologyTarget) => void;
+    /** The key that looks further out, where that finds more. */
+    further?: Snippet;
+    /** The page looks from where they are by itself. */
+    goesAlong?: boolean;
     /** What Skip does, in a few words. */
     skipMeans: string;
     /** The member has more commanders than one, and it is skipped for each. */
@@ -73,10 +77,6 @@
     toSend?: readonly RouteStop[] | null;
     /** Whose list it is, by their Frontier ID. */
     commander?: string | null;
-    /** The key that looks further out, where that finds more. */
-    further?: Snippet;
-    /** The page looks from where they are by itself. */
-    goesAlong?: boolean;
   } = $props();
 
   const LINES = 3;
