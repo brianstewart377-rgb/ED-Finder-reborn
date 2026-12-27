@@ -18,7 +18,7 @@
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import PeopleWhenFull from './PeopleWhenFull.svelte';
-  import { nextStep } from './next-step';
+  import { nextStep, ONCE_BUILT, waitsForPoints } from './next-step';
   import PlanIcon from './PlanIcon.svelte';
   import { systemPeople } from './population';
   import ShopLink from './ShopLink.svelte';
@@ -528,6 +528,12 @@
         >
       </li>
     </ul>
+    {#if waitsForPoints(next, evaluation)}<p
+        class="plan-muted"
+        data-testid="plan-next-waits"
+      >
+        {ONCE_BUILT.replace(/^o/u, 'O')}: until then its points are short.
+      </p>{/if}
     {#if realSites !== null}<p class="next-shop">
         <ShopLink
           system={model.system_id64}

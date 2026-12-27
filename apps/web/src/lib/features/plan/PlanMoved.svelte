@@ -14,7 +14,13 @@
     moved: readonly string[];
     /** What comes next in the plan, once something is finished: "step 5, Refinery hub
      * on body 2". */
-    next?: { system: string; step: string; words: string } | null;
+    next?: {
+      system: string;
+      step: string;
+      words: string;
+      /** What it has to wait for, if anything. */
+      once: string | null;
+    } | null;
     onundo: () => void;
     onclose: () => void;
   } = $props();
@@ -27,7 +33,9 @@
 >
   <p role="status">
     <strong>From the game:</strong>
-    {moved.join('. ')}.{next ? ` Next in your plan: ${next.words}.` : ''}
+    {moved.join('. ')}.{next
+      ? ` Next in your plan: ${[next.words, next.once].filter(Boolean).join(', ')}.`
+      : ''}
   </p>
   <div class="keys">
     {#if next}

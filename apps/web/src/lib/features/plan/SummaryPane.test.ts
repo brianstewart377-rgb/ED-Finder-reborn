@@ -948,6 +948,20 @@ describe('system unlocks and the haul', () => {
       'href',
       `/build/haul?system=${realModel.system_id64}&step=${next.site_id}`,
     );
+    // The game lets it be placed only once its points are there.
+    const costs = (cost_t2: number) => ({
+      ...evaluation,
+      now: { ...evaluation.now, t2: 2 },
+      steps: evaluation.steps.map((step) =>
+        step.site_id === next.site_id ? { ...step, cost_t2 } : step,
+      ),
+    });
+    await rerender({ evaluation: costs(3) });
+    expect(screen.getByTestId('plan-next-waits')).toHaveTextContent(
+      'Once what is being built is finished: until then its points are short.',
+    );
+    await rerender({ evaluation: costs(2) });
+    expect(screen.queryByTestId('plan-next-waits')).toBeNull();
     // Before the check has answered, and with nothing planned, none is named.
     await rerender({ evaluation: null });
     expect(screen.queryByRole('list', { name: 'Next' })).toBeNull();

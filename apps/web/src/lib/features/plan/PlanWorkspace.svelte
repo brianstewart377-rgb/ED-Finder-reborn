@@ -119,7 +119,7 @@
     facilityShortName,
     stepOnBody,
   } from './facility-names';
-  import { nextStep } from './next-step';
+  import { nextStep, ONCE_BUILT, waitsForPoints } from './next-step';
   import { findHome } from '$lib/features/explore/find-link';
   import type { PlanTab } from './tabs';
   import {
@@ -263,6 +263,7 @@
       system: systemId,
       step: next.site_id,
       words: `step ${model.sites.indexOf(next) + 1}, ${words}`,
+      once: waitsForPoints(next, evaluation) ? ONCE_BUILT : null,
     };
   });
   function noteMove(
