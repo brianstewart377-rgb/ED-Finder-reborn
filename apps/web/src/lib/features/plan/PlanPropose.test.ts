@@ -105,6 +105,8 @@ function haulAt(hold: number | null): HaulAnswer {
 
 type Take = (setAside: string[], stop: PlanProposalV1) => boolean;
 
+/** Gives the part that show() put there another plan, as an Undo does. */
+let rerender: ReturnType<typeof render<typeof PlanPropose>>['rerender'];
 function show(
   overrides: Partial<{
     model: PlannerModel;
@@ -117,7 +119,7 @@ function show(
   const plan = overrides.model ?? model;
   const data = overrides.bodies ?? bodies;
   const ontake = overrides.ontake ?? vi.fn<Take>(() => true);
-  render(PlanPropose, {
+  ({ rerender } = render(PlanPropose, {
     model: plan,
     bodies: data,
     facilities,
@@ -130,7 +132,7 @@ function show(
     goods: overrides.goods ?? null,
     ontake,
     onfirst: overrides.onfirst ?? vi.fn(() => true),
-  });
+  }));
   return ontake;
 }
 
@@ -867,6 +869,22 @@ describe('taking a layout', () => {
     expect(screen.getByTestId('plan-propose-taken')).toHaveTextContent(
       'Done. The 79 builds are in your plan, at the end of the build order. Undo takes them out again.',
     );
+  });
+
+  it('takes nothing when the plan has changed by the time of the yes', async () => {
+    let answered!: (yes: boolean) => void;
+    vi.mocked(ask).mockReturnValue(new Promise((done) => (answered = done)));
+    const ontake = show();
+    await proposed();
+    await fireEvent.click(screen.getByTestId('plan-propose-take'));
+    // The page goes on living under the question: another device has saved.
+    const later = { ...model, sites: model.sites.slice(0, -1) };
+    await rerender({ model: later, request: toPlanRequest(later, bodies) });
+    expect(screen.getByTestId('plan-propose-stale')).toBeInTheDocument();
+    answered(true);
+    await new Promise((done) => setTimeout(done));
+    expect(ontake).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('plan-propose-taken')).toBeNull();
   });
 
   it('hands over the layout the slider is on', async () => {
