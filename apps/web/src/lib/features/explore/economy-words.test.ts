@@ -54,6 +54,7 @@ import {
   summaryPlaces,
   systemGroundWords,
   unknownNames,
+  unknownWords,
   warningWords,
   worstColour,
 } from './economy-words';
@@ -493,6 +494,17 @@ describe('what is not known, and what to take care with', () => {
     // Signals alone are left to "Why here?", here too.
     expect(unknownNames([{ unknowns: ['signals'] }])).toEqual([]);
     expect(unknownNames([])).toEqual([]);
+    // Reserves are counted, and not left out as the rest is.
+    expect(unknownWords(['reserves', 'volcanism'])).toBe(
+      'Reserves are not known, and counted as rich. Not known, so not counted: volcanism.',
+    );
+    expect(unknownWords(['volcanism', 'tidal lock'])).toBe(
+      'Not known, so not counted: volcanism and tidal lock.',
+    );
+    expect(unknownWords(['reserves'])).toBe(
+      'Reserves are not known, and counted as rich.',
+    );
+    expect(unknownWords([])).toBeNull();
   });
 
   it('never says a body was not scanned: the data cannot tell', () => {

@@ -386,6 +386,23 @@ export function unknownNames(
   return names;
 }
 
+/**
+ * The same in a sentence. Reserves nobody has recorded are counted, as rich
+ * ones: at every real colony where it could be told they were (docs/development/
+ * rulebook-real-colonies.md). The rest is left out of the numbers.
+ */
+export function unknownWords(names: readonly string[]): string | null {
+  const reserves = names.includes(UNKNOWN_NAMES.reserve);
+  const others = names.filter((name) => name !== UNKNOWN_NAMES.reserve);
+  const said = [
+    ...(reserves ? ['Reserves are not known, and counted as rich.'] : []),
+    ...(others.length
+      ? [`Not known, so not counted: ${inWords(others, 'and')}.`]
+      : []),
+  ];
+  return said.length ? said.join(' ') : null;
+}
+
 /** The signals note for "Why here?"; nothing where signals are on record. */
 export function signalsWords(
   pick: Pick<EconomyCardPick, 'unknowns' | 'body'>,

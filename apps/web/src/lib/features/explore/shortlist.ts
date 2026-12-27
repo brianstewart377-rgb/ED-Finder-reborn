@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import type { ExploreSystem } from '$lib/api/client';
+import type { ExploreSystem, SystemDetail } from '$lib/api/client';
 import type { CompareEntry, PersistedStore } from '$lib/persistence/storage';
 import { COMPARE_MAX } from './compare-metrics';
 
@@ -21,6 +21,28 @@ export function snapshotFromExplore(system: ExploreSystem): CompareEntry {
     ...kept,
     name: system.name?.trim() || `System ${system.id64}`,
     distance_reference: system.distance_reference ?? null,
+  };
+}
+
+/**
+ * The same from a system's own page: its place, its star and its worlds, as far
+ * as every body of it is known, and how many there are. Its people are not of the page's own answer.
+ */
+export function snapshotFromDetail(detail: SystemDetail): CompareEntry {
+  const { id64, name, x, y, z, bodies, sourceBodyCount } = detail;
+  const all = sourceBodyCount !== null && bodies.length >= sourceBodyCount;
+  const ofClass = (words: RegExp): number =>
+    bodies.filter((body) => words.test(body.bodyClass ?? '')).length;
+  return {
+    id64,
+    name,
+    coords: { x: x ?? null, y: y ?? null, z: z ?? null },
+    main_star_type: bodies.find((body) => body.isMainStar)?.bodyClass ?? null,
+    ...(all && {
+      elw_count: ofClass(/^earth-like world$/iu),
+      ww_count: ofClass(/^water world$/iu),
+      ammonia_count: ofClass(/^ammonia world$/iu),
+    }),
   };
 }
 

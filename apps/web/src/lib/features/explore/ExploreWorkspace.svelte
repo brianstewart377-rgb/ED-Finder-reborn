@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { MapPin, Search } from '@lucide/svelte';
   import {
     ApiError,
@@ -147,11 +147,18 @@
   // The bookmarks open in the side panel, over the end of the results'
   // lines. Compare sets up to six systems side by side, which needs more
   // width than the panel has, so it is a pop-out.
-  // `?open=saved` opens it at once.
-  let savedOpen = $state(
-    untrack(() => page.url.searchParams.get('open')) === 'saved',
-  );
+  // `?open=saved` opens it at once, and `?open=compare` the other.
+  const toOpen = untrack(() => page.url.searchParams.get('open'));
+  let savedOpen = $state(toOpen === 'saved');
   let compareOpen = $state(false);
+  onMount(() => {
+    if (toOpen !== 'compare') return;
+    // It stands beside the key that opens it.
+    compareTrigger =
+      document.querySelector<HTMLButtonElement>('[data-compare-open]') ??
+      undefined;
+    compareOpen = true;
+  });
   let savedTrigger = $state<HTMLButtonElement>();
   // All there is to know of a result opens in the side panel when it is
   // chosen, and the results move over, so that they stand beside it.
@@ -845,6 +852,7 @@
       <Key
         data-inspect-popout-trigger
         aria-haspopup="dialog"
+        data-compare-open
         aria-expanded={compareOpen}
         aria-controls={compareOpen ? 'explore-compare-systems' : undefined}
         onclick={(event) => {

@@ -11,11 +11,11 @@
     amount,
     bodyKindWords,
     economyLabel,
-    inWords,
     nothingElseWords,
     otherBrief,
     roomWords,
     unknownNames,
+    unknownWords,
     warningWords,
     worstColour,
   } from '$lib/features/explore/economy-words';
@@ -90,7 +90,7 @@
   const alternatives = $derived(
     alternativesWords(picks.map((pick) => pick.numbers[0])),
   );
-  const unknown = $derived(unknownNames(picks));
+  const unknown = $derived(unknownWords(unknownNames(picks)));
   /** What to take care of with the best one stands above the table; with
    * another one, in its row. */
   const warningsOf = (pick: EconomyCardPick | undefined): string[] => [
@@ -283,10 +283,8 @@
         </tbody>
       </table>
     </div>
-    {#if unknown.length}
-      <p class="note" data-economies-unknown>
-        Not known, so not counted: {inWords(unknown, 'and')}.
-      </p>
+    {#if unknown}
+      <p class="note" data-economies-unknown>{unknown}</p>
     {/if}
     <p class="room" data-economies-room>
       <Term label="Room" help={HELP.room} />: {roomWords(card.room)}{mine
