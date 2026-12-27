@@ -26,7 +26,7 @@ describe('what goes on after a fresh sign-in', () => {
   it('is what was asked for, once', () => {
     signInAndGoOn('my-data');
     expect(auth.signIn).toHaveBeenCalledExactlyOnceWith();
-    expect(goesOn('stop one')).toBe(false);
+    expect(goesOn('something else')).toBe(false);
     expect(goesOn('my-data')).toBe(true);
     expect(goesOn('my-data')).toBe(false);
   });

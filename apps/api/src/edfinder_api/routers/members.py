@@ -5,10 +5,10 @@ role, signed in on the site. A member gets 403, a visitor 401, and the admin
 token of the command line is not taken. A write needs the site's own origin as
 well, so that no other site can make the owner's browser do it.
 
-Giving access (an invite, letting a member back in) and stopping a member need a
-recent sign-in, as making a plugin key does: a browser stays signed in for weeks,
-and one that was left open, or a cookie somebody got hold of, is not enough to let
-people in or put them out. Taking back an invite that nobody has used does not.
+Giving access (an invite, letting a member back in) needs a recent sign-in, as
+making a plugin key does: a cookie somebody got hold of is not enough to let
+people in. Taking access away does not: it protects the site and can be undone, and
+it has to work at once, also while nobody can sign in because Frontier is down.
 
 The answers hold what the owner needs to know who is who: commanders' names,
 days, and the note on the invite. Nothing a member keeps on the site is in them.
@@ -34,7 +34,6 @@ router = APIRouter(prefix='/api/v1/members', tags=['members'])
 
 NOT_READY = 'Invites are not ready on this site yet: its database still needs migration 049.'
 SIGN_IN_AGAIN = 'Sign in again to let somebody in'
-SIGN_IN_TO_STOP = 'Sign in again to stop a member'
 
 
 class Invite(BaseModel):
@@ -82,7 +81,7 @@ class MembersAnswer(BaseModel):
 
     # False until migration 049 is applied: no invite can be made.
     invites_ready: bool
-    # Whether the owner's sign-in is recent enough to let somebody in, or stop them, now.
+    # Whether the owner's sign-in is recent enough to let somebody in now.
     recently_signed_in: bool
     # Those that still let somebody in, newest first.
     invites: list[Invite]
@@ -101,9 +100,9 @@ async def the_owner(request: Request, response: Response) -> AuthenticatedUser:
     return user
 
 
-def _recently(owner: AuthenticatedUser, or_say: str = SIGN_IN_AGAIN) -> None:
+def _recently(owner: AuthenticatedUser) -> None:
     if not owner.recently_authenticated:
-        raise HTTPException(403, or_say)
+        raise HTTPException(403, SIGN_IN_AGAIN)
 
 
 def _link(secret: str) -> str:
@@ -185,7 +184,6 @@ async def stop_member(
     account_id: uuid.UUID, owner: AuthenticatedUser = Depends(the_owner), pool: asyncpg.Pool = Depends(get_pool),
 ) -> None:
     """Sign a member out everywhere and refuse them from now on. Deletes nothing."""
-    _recently(owner, SIGN_IN_TO_STOP)
     await _change_access(pool, members.stop, account_id, owner)
     # The key held in memory for reading their carrier from Frontier goes too.
     carrier_runner.forget_account(account_id)
