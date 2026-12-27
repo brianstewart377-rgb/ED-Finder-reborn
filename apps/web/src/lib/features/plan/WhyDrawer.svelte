@@ -335,9 +335,14 @@
       animation: why-in 200ms ease-out;
     }
   }
+  /* Uncovered from the right as they are, with Close in its place from the
+     first moment. */
   @keyframes why-in {
     from {
-      transform: translateX(100%);
+      clip-path: inset(0 0 0 60%);
+    }
+    to {
+      clip-path: inset(0 0 0 -6rem);
     }
   }
   header {

@@ -99,13 +99,21 @@ describe('Signing out', () => {
       cy.get('[data-testid=exo-row]').should('have.length', 14);
 
       const panel = '.side-panel:not([hidden])';
-      cy.contains('button', 'Why this one?').click();
-      // Once it has slid in: until then its Close is on its way.
-      cy.get(panel).should(($panel) => {
-        expect($panel[0].getAnimations()).to.have.length(0);
-        expect($panel[0].getBoundingClientRect().right).to.be.at.most(width);
-      });
       cy.scrollTo('top');
+      // Its Close can be pressed from the first moment, while the panel is
+      // still on its way in, and a quick press is not lost.
+      cy.contains('button', 'Why this one?').then(async ($open) => {
+        const page = $open[0].ownerDocument;
+        $open[0].click();
+        await new Promise((next) =>
+          page.defaultView!.requestAnimationFrame(next),
+        );
+        const close = page.querySelector(`${panel} header button`)!;
+        const { left, top, width, height } = close.getBoundingClientRect();
+        const there = page.elementFromPoint(left + width / 2, top + height / 2);
+        expect(page.querySelector(panel)!.getAnimations()).to.have.length(1);
+        expect(close.contains(there), 'Close can be pressed').to.equal(true);
+      });
       pressTwice(`${panel} header button`);
       cy.get(panel).should('not.exist');
       // Still in, and still here.

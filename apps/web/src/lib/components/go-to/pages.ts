@@ -79,6 +79,12 @@ export const PAGES: readonly SitePage[] = [
     also: 'exobiology',
     for: 'member',
   },
+  {
+    name: 'Your year',
+    href: '/year',
+    also: '2026 look back month picture',
+    for: 'member',
+  },
   { name: 'Account', href: '/account', also: 'plugin journals pcs keys edmc' },
   { name: 'Members', href: '/account/members', also: 'invite', for: 'owner' },
 ];
