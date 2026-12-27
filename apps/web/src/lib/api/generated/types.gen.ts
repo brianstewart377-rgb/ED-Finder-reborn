@@ -9223,6 +9223,10 @@ export type TripAhead = {
      * Changed At
      */
     changed_at: string;
+    /**
+     * Flown
+     */
+    flown?: boolean;
 };
 
 /**

@@ -29,7 +29,7 @@ commander. Until it is applied nothing waits: what is sent takes the place of wh
 
 Nothing of it is worked out by the plugin, which is told what is there after each move: an
 older one shows the trip too. What is read are the member's own rows, by the table's key,
-and their planned trips (``trips_ahead.TRIPS_MAX``, 20) for the name of one that waits.
+and their planned trips (``trips_ahead.TRIPS_MAX`` at most) for the name of one that waits.
 """
 from __future__ import annotations
 

@@ -30,7 +30,14 @@ import { cameOfInWords, dayToday } from './flown';
 import { commanderShown, exobiology } from '$lib/persistence/stores';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
-import { doneOf, isTrip, sentAgain, toRoute, tripPart } from './trip-ahead';
+import {
+  byTheDay,
+  doneOf,
+  isTrip,
+  sentAgain,
+  toRoute,
+  tripPart,
+} from './trip-ahead';
 
 // Planned trips on the real Map page. The network and the map's graphics are
 // stood in for: the site here keeps what it is sent, as the real one does.
@@ -276,16 +283,31 @@ describe('the planned trips', () => {
     expect(mockedPage.url.search).toBe('?log=planned');
   });
 
-  it('start with one press, and a second has a name of its own', async () => {
-    kept = [trip({ name: 'My trip' })];
+  it('say which were flown, after the ones still to fly', async () => {
+    kept = [
+      trip({ flown: true }),
+      trip({ trip_id: ID.replace(/.$/u, '8'), name: 'Next week' }),
+    ];
+    open('/map?log=planned');
+    await waitFor(() => button(/Next week/u));
+    const rows = [...log().querySelectorAll('[data-planned-trip]')];
+    expect(
+      rows.map((row) => row.textContent!.replace(/\s+/gu, ' ').trim()),
+    ).toEqual(['Next week 6 systems', 'Carina, twice 6 systems Flown']);
+  });
+
+  it('start with one press, named by the day, and a second of the day has a name of its own', async () => {
+    const first = byTheDay([]);
+    expect(first).toMatch(/^Trip of \d{1,2} [A-Z]\p{L}+$/u);
+    kept = [trip({ name: first })];
     open('/map?log=planned');
     await waitFor(() => button(/New trip/u));
     await press(/New trip/u);
     await waitFor(() =>
-      expect(screen.getByLabelText('Name')).toHaveValue('My trip 2'),
+      expect(screen.getByLabelText('Name')).toHaveValue(`${first} (2)`),
     );
     expect(api.addTripAhead).toHaveBeenCalledExactlyOnceWith('account-a', {
-      name: 'My trip 2',
+      name: `${first} (2)`,
       stops: [],
       ends_there: false,
     });
@@ -1490,8 +1512,9 @@ describe('Add to trip, on a card', () => {
     kept = [];
     await theCard();
     await add();
-    await waitFor(() => expect(answer()).toHaveTextContent('Added to My trip'));
-    expect(kept[0]).toMatchObject({ name: 'My trip', stops: [SYSTEM] });
+    const name = byTheDay([]);
+    await waitFor(() => expect(answer()).toHaveTextContent(`Added to ${name}`));
+    expect(kept[0]).toMatchObject({ name, stops: [SYSTEM] });
   });
 
   it('adds it to what another device made of the trip meanwhile', async () => {
@@ -1522,12 +1545,12 @@ describe('Add to trip, on a card', () => {
   it('says why when there is no room, or nobody is signed in', async () => {
     kept = [];
     vi.mocked(api.addTripAhead).mockRejectedValue(
-      new ApiError(409, 'Conflict', { detail: 'You have 20 planned trips.' }),
+      new ApiError(409, 'Conflict', { detail: 'You have 100 planned trips.' }),
     );
     await theCard();
     await add();
     await waitFor(() =>
-      expect(answer()).toHaveTextContent('You have 20 planned trips.'),
+      expect(answer()).toHaveTextContent('You have 100 planned trips.'),
     );
     await session(false);
     await tick();

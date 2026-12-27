@@ -249,14 +249,15 @@ describe('What a member does on the Exobiology page', () => {
       cy.get('[data-testid=exo-planned]').should('not.exist');
       cy.get('[data-testid=exo-row] [data-add-to-trip]').first().click();
       cy.get('[data-testid=exo-row] [data-added-to-trip]')
-        .should('contain.text', 'Added to My trip.')
-        .and('contain.text', 'Undo');
+        .contains(/Added to Trip of \d+ \p{L}+\./u)
+        .parent()
+        .should('contain.text', 'Undo');
       cy.contains('button', 'First 10 in a good order').click();
       // The one that is in already is counted out.
       cy.contains('button', 'Add these 10 to trip').click();
-      cy.contains('[data-added-to-trip]', '9 added to My trip.');
+      cy.contains('[data-added-to-trip]', '9 added to Trip of ');
       // And a way to it that stays, at the top of the page.
-      cy.contains('[data-testid=exo-planned]', 'Your trip: My trip').should(
+      cy.contains('[data-testid=exo-planned]', 'Your trip: Trip of ').should(
         'have.attr',
         'href',
         '/map?log=planned-00000000-0000-4000-8000-000000000010',

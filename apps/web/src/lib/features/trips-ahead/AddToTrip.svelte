@@ -1,7 +1,8 @@
 <script lang="ts">
   // "Add to trip": systems from where the member is looking at them, for the
-  // planned trip changed last (or a first one). Nothing is asked before it is
-  // pressed; then one line says which trip they are in, with an Undo.
+  // planned trip changed last that is not flown yet (or a new one). Nothing is
+  // asked before it is pressed; then one line says which trip they are in, with
+  // an Undo, and a key that puts them in a new one instead.
   import { tick } from 'svelte';
   import type { TripAheadStop } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
@@ -21,6 +22,7 @@
     words = 'Add to trip',
     about,
     button,
+    called,
   }: {
     stops: readonly TripAheadStop[];
     /** The trip that is open on this page. */
@@ -33,6 +35,9 @@
     about?: string;
     /** The class of a plain button, where the keys beside it are such. */
     button?: string;
+    /** What a new trip from here is for, the beginning of its name:
+     *  "Exobiology". */
+    called?: string;
   } = $props();
 
   let busy = $state(false);
@@ -54,7 +59,7 @@
     takenOff = false;
     said = null;
     const for_ = which;
-    const answer = await trips.addSystems(stops, into);
+    const answer = await trips.addSystems(stops, { trip: into, called });
     if (for_ === which) said = answer;
     busy = false;
   }
@@ -73,6 +78,21 @@
     // Undo has gone from under the keyboard.
     const key = line?.previousElementSibling;
     if (done && key instanceof HTMLElement) key.focus({ preventScroll: true });
+  }
+
+  /** Out of the trip they went into, and into a new one. */
+  async function anew(): Promise<void> {
+    if (busy || !said) return;
+    busy = true;
+    const was = said;
+    const for_ = which;
+    // What was in it before the press stays there.
+    const out = !was.systems.length || (await trips.takeBack(was));
+    const now = out
+      ? await trips.addSystems(stops, { fresh: true, called })
+      : { ...was, why: trips.problem };
+    if (for_ === which) said = now;
+    busy = false;
   }
 
   const answer = $derived.by((): string => {
@@ -125,6 +145,11 @@
       <a href={mapHref(null, plannedHref(said.trip.trip_id))}>Open the trip</a>
       {#if said.systems.length}
         <button type="button" onclick={() => void undo()}>Undo</button>
+      {/if}
+      {#if !said.made && into === null}
+        <button type="button" onclick={() => void anew()}
+          >Into a new trip</button
+        >
       {/if}
     {/if}
   </span>

@@ -592,7 +592,7 @@ describe('the line under the name', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('navigation', { name: 'System actions' }),
-      ).toHaveTextContent('Added to My trip. Open the trip'),
+      ).toHaveTextContent(/Added to Trip of \d+ \p{L}+\. Open the trip/u),
     );
     expect(theTrips.kept[0].stops).toEqual([
       {

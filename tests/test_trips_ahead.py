@@ -5,7 +5,7 @@ addresses say for them (where the member is, and where to sell from the end).
 What must hold: only the signed-in member, on the site's own pages, reads or
 changes their own; a list keeps its order and each system once; one that was
 changed somewhere else is not written over; there is a most of both; it says
-where its systems are; it goes with the account; and without the table the site
+where its systems are, and whether it has been flown; it goes with the account; and without the table the site
 says "not yet".
 
 The database tests need RATINGS_V4_VALIDATION_DATABASE_URL; CI sets
@@ -15,7 +15,8 @@ twelve real Spansh records; the member and the trips are made up.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+import json
 import os
 from pathlib import Path
 import uuid
@@ -32,8 +33,10 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul.colonies import Place  # noqa: E402
+from edfinder_api.journal import trips  # noqa: E402
 from edfinder_api.routers import trips_ahead as route  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
+from tests.test_my_route import linked  # noqa: E402
 
 MIGRATION = Path(__file__).resolve().parents[1] / "sql/v3/migrations/059_v3_trip_ahead.sql"
 ADDRESS = "/api/v1/trips-ahead"
@@ -216,6 +219,64 @@ def test_a_list_changed_somewhere_else_is_not_written_over(database):
     assert late["saved"] is False and late["now"] == new["now"]
     assert other == {"saved": False, "now": None, "places": {}} and still["trips"] == [new["now"]]
     assert gone == 204 and after["saved"] is False and after["now"] is None and nothing["trips"] == []
+
+
+def test_which_of_them_are_flown():
+    day = date(2026, 12, 26)
+
+    def flown(ended=None, in_edmc=(), changed="2026-12-25T20:00:00+00:00", stops=STOPS):
+        trip = trips_ahead.TripAhead(trip_id=uuid.UUID(int=7), name="Out and back", version=1, stops=stops,
+                                     changed_at=datetime.fromisoformat(changed))
+        now, = trips_ahead.with_flown([trip], ended or {}, in_edmc)
+        assert now.model_copy(update={"flown": False}) == trip
+        return now.flown
+    one = uuid.UUID(int=7)
+    assert not flown() and flown({one: day}) and flown(in_edmc={one}) and not flown({uuid.UUID(int=8): day})
+    # On its way once more, whatever EDMC has behind it.
+    assert not flown({one: None}, {one})
+    # Systems were put in it the day after: it is planned again. On the day itself is not after it.
+    assert not flown({one: day}, changed="2026-12-27T00:10:00+00:00") and flown({one: day}, changed="2026-12-26T23:50:00+00:00")
+    assert not flown({one: day}, {one}, stops=[])
+
+
+def test_a_trip_is_flown_once_its_flying_has_ended_or_all_of_it_is_behind_them_in_edmc(database):
+    fid = "F1000071"
+    commander = uuid.uuid5(uuid.NAMESPACE_OID, fid)
+    linked(database, MINE, fid, "Test Commander One")
+
+    async def scenario(me, them):
+        async def flown():
+            return {one["name"] for one in (await me.all())["trips"] if one["flown"]}
+        logged, sent = [(await me.add(name=name)).json()["now"] for name in ("In the log", "In EDMC")]
+        steps = [await flown()]
+        number = trips.flown_number(uuid.UUID(logged["trip_id"]), commander, 1)
+        database.execute("INSERT INTO v3_private.trip (trip_id, owner_account_id, commander_id, name, first_day, last_day) "
+                         "VALUES (%s, %s, %s, 'In the log', current_date - 1, NULL)", (number, MINE, commander))
+        steps.append(await flown())
+        # It is to end tomorrow, and then it has.
+        for last in ("current_date + 1", "current_date"):
+            database.execute(f"UPDATE v3_private.trip SET last_day = {last}")
+            steps.append(await flown())
+        stops = [{**stop, "words": "As it was sent"} for stop in STOPS]
+        database.execute("INSERT INTO v3_private.commander_route (owner_account_id, journal_fid, route_id, kind, stops, stops_done) "
+                         "VALUES (%s, %s, %s, 'trip', %s::jsonb, %s)", (MINE, fid, uuid.uuid4(), json.dumps(stops), len(stops) - 1))
+        await me.ask("DELETE", "/" + logged["trip_id"])
+        steps.append(await flown())
+        database.execute("UPDATE v3_private.commander_route SET stops_done = %s", (len(stops),))
+        steps.append(await flown())
+        # A system more: that one is not behind them.
+        more = (await me.change(sent, stops=[*STOPS, {"system_id64": "2106438158699", "system": "LHS 1047"}])).json()["now"]
+        return steps, more["flown"], await flown(), (await them.all())["trips"]
+
+    try:
+        steps, more, last, theirs = through(database, scenario)
+    finally:
+        for table in ("v3_private.trip", "v3_private.commander_route", "v3_identity.account_commander_access",
+                      "v3_identity.commander_external_identity"):
+            database.execute(f"DELETE FROM {table}")
+        database.execute("DELETE FROM v3_identity.commander WHERE commander_id = %s", (commander,))
+    assert steps == [set(), set(), set(), {"In the log"}, set(), {"In EDMC"}]
+    assert more is False and last == set() and theirs == []
 
 
 def test_there_is_a_most_and_it_says_so(database, monkeypatch):

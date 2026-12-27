@@ -70,10 +70,7 @@ describe('What a member notes about systems', () => {
       // Into a planned trip as well, with a way back out of it.
       const trips = aMembersTrips();
       cy.get('[data-add-to-trip]').click();
-      cy.get('[data-added-to-trip]').should(
-        'contain.text',
-        'Added to My trip.',
-      );
+      cy.contains('[data-added-to-trip]', /Added to Trip of \d+ \p{L}+\./u);
       cy.injectAxe();
       cy.checkA11y('[aria-label="System actions"]');
       nothingScrollsSideways();

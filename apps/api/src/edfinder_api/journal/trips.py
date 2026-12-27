@@ -228,6 +228,19 @@ async def listed(conn: Any, account_id: uuid.UUID, commander_id: uuid.UUID | Non
         account_id, whose)])
 
 
+async def plans_flown(conn: Any, account_id: uuid.UUID, today: dt.date) -> dict[uuid.UUID, dt.date | None]:
+    """The planned trips that have been flown, each with the last day of the last time, and None for
+    one that is on its way now. ``today`` as the site has it."""
+    found: dict[uuid.UUID, dt.date | None] = {}
+    for one in await listed(conn, account_id) if await ready(conn) else []:
+        if one.planned is None or one.planned in found and found[one.planned] is None:
+            continue
+        ended = one.last_day if one.last_day is not None and one.last_day <= today else None
+        before = found.get(one.planned)
+        found[one.planned] = max(ended, before) if ended and before else ended
+    return found
+
+
 async def _number_for(conn: Any, account_id: uuid.UUID, plan: uuid.UUID, commander_id: uuid.UUID) -> uuid.UUID:
     """The number of the next flying of a planned trip. Any number, where the
     member has no such plan."""
