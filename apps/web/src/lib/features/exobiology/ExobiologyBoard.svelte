@@ -127,6 +127,7 @@
   import NextStop from './NextStop.svelte';
   import { lessSampled, renewed } from './renewed';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
+  import { POOR_IN_WORDS, poorOnes } from './poor-ones';
   import { createSystemLife } from './system-life.svelte';
   import TargetPanel from './TargetPanel.svelte';
   import { bestFirst, withOnly } from './what-is-left';
@@ -412,6 +413,9 @@
         open.length > 0 && (!order || order.systems.includes(stop.system.id64)),
     ),
   );
+  /** Of those, what an evening does without. Where they want what is new for the
+   * codex, the chance of it is what they fly for. */
+  const poor = $derived(answer?.only_new ? new Set<string>() : poorOnes(these));
   /** All of those are in the trip: there is nothing to add to it. */
   const allInTrip = $derived(
     onTrip &&
@@ -1182,6 +1186,7 @@
                   />{/if}
                 <FlyTonight
                   stops={these.map(asStop)}
+                  leaveOut={{ systems: poor, why: POOR_IN_WORDS }}
                   called="Exobiology"
                   commander={begun?.fid}
                   places={measured?.places}

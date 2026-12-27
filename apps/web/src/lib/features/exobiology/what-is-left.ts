@@ -17,6 +17,13 @@ export const renewedStop = (
   targets: ExobiologyTarget[],
 ): Renewed => ({ ...stop, targets, was: wasOf(stop) });
 
+/** How likely it is that nothing of what is looked for is on any of these: as if
+ * each were by itself (ranking.py, `none_there`). */
+export const noneThere = (planets: readonly ExobiologyTarget[]): number =>
+  planets
+    .flatMap(({ kinds }) => kinds)
+    .reduce((none, { chance }) => none * (1 - chance), 1);
+
 /** The stop as a trip for these of its planets alone. It is as it was where
  * nothing is marked, and where nothing is left. */
 export function withOnly(
@@ -28,11 +35,7 @@ export function withOnly(
   if (open.length === 0 || (was === stop && open.length === before.length))
     return stop;
   // Landing, by the chance of it; the flight to the far ones, once; and what a
-  // system with nothing costs, by the chance of that (ranking.py, `none_there`).
-  const noneThere = (planets: readonly ExobiologyTarget[]) =>
-    planets
-      .flatMap(({ kinds }) => kinds)
-      .reduce((none, { chance }) => none * (1 - chance), 1);
+  // system with nothing costs, by the chance of that.
   const minutesOf = (planets: readonly ExobiologyTarget[]) => {
     const far = planets.filter(({ far_minutes }) => far_minutes);
     return (

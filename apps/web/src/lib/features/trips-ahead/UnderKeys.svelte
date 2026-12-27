@@ -57,6 +57,13 @@
     font: inherit;
     cursor: pointer;
   }
+  /* For a finger, as app.css has it for links. */
+  @media (pointer: coarse) {
+    .said :global(button) {
+      padding-block: 0.4rem;
+      margin-block: -0.4rem;
+    }
+  }
   .said :global(:is(a, button):focus-visible) {
     outline: 2px solid var(--focus);
     outline-offset: 2px;

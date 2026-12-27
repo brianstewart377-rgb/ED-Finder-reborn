@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
@@ -337,6 +337,87 @@ it('says how far it is through them, where the page knows where they are', async
   sellAt(SELL.distance_ly);
   await fireEvent.click(await key());
   await waitFor(() => expect(line()).toContain(words.split(', ')[1]));
+});
+
+describe('with some that the page would rather leave out', () => {
+  const POOR = STOPS.slice(4).map((one) => one.system_id64);
+  const leaveOut = { systems: new Set(POOR), why: 'a poor chance' };
+  const said = () =>
+    document.querySelector('[data-left-out] [role=status]')?.textContent;
+  const flown = () =>
+    theRoutes.routes[0].stops
+      .slice(0, STOPS.length)
+      .map((one) => one.system_id64);
+
+  it('does without them, and says how many', async () => {
+    open({ places: PLACES, leaveOut });
+    const words = (await key()).textContent!.trim();
+    expect(words).toMatch(/^Fly these 4 tonight, about \d+ jumps$/u);
+    expect(said()).toBe('Leaves out 2 with a poor chance.');
+    const { violations } = await axe.run(document.body, {
+      rules: {
+        'color-contrast': { enabled: false },
+        region: { enabled: false },
+      },
+    });
+    expect(violations).toEqual([]);
+    await fireEvent.click(await key());
+    await waitFor(() => expect(line()).toMatch(/^5 stops, about /u));
+    expect(flown().filter((one) => POOR.includes(one))).toEqual([]);
+    // It is about the key, which is away.
+    expect(said()).toBeUndefined();
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(said()).toMatch(/^Leaves out 2/u));
+  });
+
+  it('takes them too in one press, and leaves them out again in one', async () => {
+    open({ places: PLACES, leaveOut });
+    await key();
+    const turn = screen.getByRole('button', { name: 'Take them too' });
+    turn.focus();
+    await fireEvent.click(turn);
+    expect((await key()).textContent).toMatch(/Fly these 6 tonight/u);
+    expect(said()).toBe('With 2 that have a poor chance.');
+    // The same key, so the keyboard has not lost it.
+    expect(turn).toHaveFocus();
+    expect(turn).toHaveTextContent('Leave them out');
+    await fireEvent.click(turn);
+    expect((await key()).textContent).toMatch(/Fly these 4 tonight/u);
+    await fireEvent.click(turn);
+    await fireEvent.click(await key());
+    await waitFor(() => expect(line()).toMatch(/^7 stops, about /u));
+    expect(flown()).toEqual(expect.arrayContaining(POOR));
+  });
+
+  it('asks again for others than those that were taken', async () => {
+    const { rerender } = open({ leaveOut });
+    await key();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Take them too' }),
+    );
+    await rerender({
+      leaveOut: {
+        ...leaveOut,
+        systems: new Set(STOPS.slice(3).map((one) => one.system_id64)),
+      },
+    });
+    expect(said()).toBe('Leaves out 1 with a poor chance.');
+    expect((await key()).textContent).toMatch(/Fly these 5 tonight/u);
+    await fireEvent.click(screen.getByRole('button', { name: 'Take it too' }));
+    expect(said()).toBe('With 3 that have a poor chance.');
+  });
+
+  it('knows a trip without them as the one they are flying', async () => {
+    open({ leaveOut });
+    await fireEvent.click(await key());
+    await screen.findByRole('button', { name: 'Undo' });
+    cleanup();
+    open({ leaveOut });
+    await waitFor(() =>
+      expect(line()).toBe('These are in EDMC already: stop 1 of 5 is next.'),
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });
 
 it('is a trip without an end where the site cannot say who buys samples', async () => {

@@ -10,7 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologyTargets } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
@@ -22,6 +22,7 @@ import {
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import selling from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
+import { forgetSearch } from './last-search';
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
@@ -48,9 +49,13 @@ const real: ExobiologyTargets = {
 };
 afterEach(cleanup);
 
-it('takes the targets on the page to EDMC, for the one whose list it is', async () => {
+/** Signed in, with this for an answer, and one of their two commanders seen lately. */
+function onThePageWith(answer: ExobiologyTargets) {
   localStorage.clear();
-  theTrips.places = real.places;
+  forgetSearch();
+  theRoutes.clear();
+  theTrips.clear();
+  theTrips.places = answer.places;
   // The other one flew last, and is not whom the list was found for.
   theRoutes.commanders = [TWO, ONE];
   (auth as unknown as { set: (state: Partial<AuthState>) => void }).set({
@@ -58,7 +63,7 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
     authenticated: true,
     user: { account_id: 'me', commander_name: null, is_owner: false },
   });
-  vi.mocked(api.getExobiologyTargets).mockResolvedValue(real);
+  vi.mocked(api.getExobiologyTargets).mockResolvedValue(answer);
   // As if a station that buys samples were near enough to end there.
   vi.mocked(api.getWhereToSellFrom).mockResolvedValue({
     ...(selling as api.ExobiologyWhereToSell),
@@ -72,8 +77,8 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
     trips: [],
   } as never);
   const here = {
-    system: real.start,
-    place: real.places[real.start.id64],
+    system: answer.start,
+    place: answer.places[answer.start.id64],
     seen_at: new Date().toISOString(),
     source: 'plugin' as const,
     longest_jump: { ly: 30, at: new Date().toISOString() },
@@ -89,6 +94,10 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
     ],
   });
   render(ExobiologyBoard);
+}
+
+it('takes the targets on the page to EDMC, for the one whose list it is', async () => {
+  onThePageWith(real);
   await screen.findByTestId('exo-table');
   const onThePage = screen
     .getAllByTestId('exo-row')
@@ -115,4 +124,51 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
   ).toEqual(onThePage.toSorted());
   expect(stops.every((one) => one.words)).toBe(true);
   expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
+describe('the poor ones', () => {
+  const whole = recorded as ExobiologyTargets;
+  const LINE = 'Leaves out 3 with a chance under 1 in 6 of finding any.';
+  const systemsOf = (stops: ExobiologyTargets['stops']) =>
+    stops.map(({ system }) => system.name).toSorted();
+  const flown = () =>
+    theRoutes.routes[0].stops
+      .slice(0, -1)
+      .map((one) => one.system)
+      .toSorted();
+
+  it('are left out, and "Add these to trip" has them all', async () => {
+    onThePageWith(whole);
+    await fireEvent.click(
+      await screen.findByRole('button', { name: /^Fly these 11 tonight, /u }),
+    );
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+    // Those of 9 to 15%, and none that only pays little.
+    expect(flown()).toEqual(systemsOf(whole.stops.slice(0, 11)));
+    expect(
+      screen.getByRole('button', { name: 'Add these 14 to trip' }),
+    ).toBeEnabled();
+  });
+
+  it('come along where they are asked for', async () => {
+    onThePageWith(whole);
+    expect(await screen.findByText(LINE)).toBeVisible();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Take them too' }),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: /^Fly these 14 tonight, /u }),
+    );
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+    expect(flown()).toEqual(systemsOf(whole.stops));
+  });
+
+  it('come along where only what is new for the codex is shown', async () => {
+    onThePageWith({ ...whole, only_new: true, new_for_codex: whole.total });
+    expect(
+      await screen.findByRole('button', { name: /^Fly these 14 tonight, /u }),
+    ).toBeEnabled();
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Take them too' })).toBeNull();
+  });
 });
