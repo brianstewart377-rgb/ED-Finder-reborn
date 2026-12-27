@@ -151,6 +151,8 @@ describe('private journal import', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Your commanders could not be looked up just now.',
     );
+    // Who they are is not known, so nothing is said of signing in again.
+    expect(screen.queryByText(/Sign in again/)).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByText(/F123/);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -167,9 +169,20 @@ describe('private journal import', () => {
     );
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'It broke off. What was sent is kept. Try again in a minute.',
+        'It broke off. What was sent is kept. Press Import journals again in a minute.',
       ),
     );
+    // That key is the way on. Another one beside the words did something else.
+    expect(
+      screen.queryByRole('button', { name: 'Try again' }),
+    ).not.toBeInTheDocument();
+    mockUpload(result());
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Import journals' }),
+    );
+    await screen.findByText('Import finished');
+    expect(uploadJournalBatches).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it.each(['complete', 'partial', 'cancelled', 'interrupted'] as const)(

@@ -38,6 +38,8 @@
   let busy = $state(false);
   let status = $state('Looking up your commanders…');
   let error = $state('');
+  /** Who their commanders are is known, or could not be looked up. */
+  let who = $state<'asked' | 'known' | 'failed'>('asked');
   let receipt = $state<V3VerifiedImportReceipt | null>(null);
   let warnings = $state<Array<{ name: string; reason: string }>>([]);
   let heldSummary = $state('');
@@ -69,14 +71,16 @@
 
   async function refresh(): Promise<void> {
     const generation = ++refreshGeneration;
-    error = '';
     try {
       const linked = await getVerifiedCommanders(lifetime.signal);
       if (lifetime.signal.aborted || generation !== refreshGeneration) return;
       commanders = linked;
+      who = 'known';
     } catch {
       if (lifetime.signal.aborted || generation !== refreshGeneration) return;
-      error = 'Your commanders could not be looked up just now.';
+      who = 'failed';
+      status = '';
+      return;
     }
     status = commanders.length
       ? 'Ready to import your journals'
@@ -140,10 +144,12 @@
           ? 'Not all of it arrived. Press Import journals again: what is here already is not added twice.'
           : 'Import finished';
     } catch {
-      if (!lifetime.signal.aborted)
+      if (!lifetime.signal.aborted) {
+        status = '';
         error = operation?.signal.aborted
           ? STOPPED
-          : 'It broke off. What was sent is kept. Try again in a minute.';
+          : 'It broke off. What was sent is kept. Press Import journals again in a minute.';
+      }
     } finally {
       if (!lifetime.signal.aborted) busy = false;
       operation = null;
@@ -183,7 +189,7 @@
             </li>
           {/each}
         </ul>
-      {:else}
+      {:else if who === 'known'}
         <p>Sign in again to match your journals to your commander.</p>
         <button
           class="secondary-button"
@@ -259,7 +265,10 @@
       </div>
       <p role="status">{status}</p>
       {#if heldSummary}<p role="alert">{heldSummary}</p>{/if}
-      {#if error}<p role="alert">{error}</p>
+      {#if error}<p role="alert">{error}</p>{/if}
+      {#if who === 'failed'}<p role="alert">
+          Your commanders could not be looked up just now.
+        </p>
         <button
           type="button"
           class="quiet-button"

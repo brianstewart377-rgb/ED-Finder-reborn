@@ -1,3 +1,5 @@
+import { figure } from '$lib/words/figures';
+
 /**
  * Why a journal file, or part of one, was left out of an import, in words. The
  * reasons are the importer's own (import-worker.ts, uploader.ts) and the
@@ -15,6 +17,7 @@ export const HELD_WORDS = {
   not_arrived: 'it did not arrive, so import it again',
   commander_not_linked: 'it is from a commander you have not linked',
   mixed_commanders: 'two commanders are in it',
+  duplicate_file_name: 'another file with this name is in the same import',
   missing_commander_header: NO_COMMANDER,
   missing_commander_identity: NO_COMMANDER,
   ambiguous_record_order: 'its lines are not in the game’s order',
@@ -37,7 +40,7 @@ export function heldInAll(held: readonly { reason: string }[]): string {
   return [...counts]
     .map(
       ([words, count]) =>
-        `${count === 1 ? '1 file' : `${count} files`}: ${words}.`,
+        `${count === 1 ? '1 file' : `${figure(count)} files`}: ${words}.`,
     )
     .join(' ');
 }
