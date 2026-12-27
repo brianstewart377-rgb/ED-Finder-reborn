@@ -856,7 +856,7 @@ class Route:
                 to = stop
             if to is None or to.id64 == self.system:
                 return None
-            return (route.id, place, self.loads, to.market, to.id64), to.system
+            return (route.id, place, self.loads, to.market), to.system
 
     def shopping(self) -> bool:
         """Whether a stop to buy at is next, or the place that it is for, and they are on it."""
