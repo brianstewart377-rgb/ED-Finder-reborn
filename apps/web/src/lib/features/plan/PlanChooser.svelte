@@ -14,6 +14,7 @@
   import { queryKeys } from '$lib/api/query';
   import { whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
+  import type { Id64 } from '$lib/domain/id64';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import {
@@ -30,6 +31,8 @@
     whoseText,
   } from '$lib/features/build/commanders';
   import { claimName, clocksOf } from '$lib/features/build/first-port';
+  import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
+  import { nextToLast, whoMayClaim } from '$lib/features/claims/next-colony';
   import { findHome } from '$lib/features/explore/find-link';
   import { peopleOnCard } from '$lib/features/factions/people';
   import Key from '$lib/components/kit/Key.svelte';
@@ -140,6 +143,19 @@
   const onlyPlanned = $derived(
     who ? listed.filter(({ id64 }) => !whose.has(id64)).length : 0,
   );
+  // A system that is planned and that no claim or site of theirs is known in:
+  // whether they can claim it now is what comes next there. Not while they may
+  // claim nothing, with a first port to finish.
+  const noClaim = $derived(
+    haul && whoMayClaim(due, haul.my_commanders ?? []) !== null
+      ? listed.filter(
+          ({ id64, counts }) => counts.planned > 0 && !whose.has(id64),
+        )
+      : [],
+  );
+  const canClaim = createCanClaim(() =>
+    noClaim.map(({ id64 }) => id64 as Id64).toSorted(),
+  );
   const totals = $derived(totalCounts(shown));
   // A card for each where something goes on, and for each favourite; the others
   // are a line each under them.
@@ -234,6 +250,14 @@
             data-testid="build-saved">Saved systems</Key
           >
           <Key href={resolve('/system/factions')}>Factions</Key>
+          {#if haul && systems.length > 0 && !systems.some(goesOn)}
+            <Key
+              kind="main"
+              href={resolve(nextToLast(claims) as '/find')}
+              title="What you can claim now, near the colony you claimed last"
+              >Find the next one</Key
+            >
+          {/if}
         </div>
       {/if}
       {#if systems.length > 0}
@@ -327,6 +351,9 @@
                     onfavourite={() => void star(system.id64)}
                     whose={whoseOf(system.id64)}
                     people={people.get(system.id64)}
+                    claimable={noClaim.includes(system)
+                      ? canClaim.line(system.id64)
+                      : null}
                     ready={settled}
                   />
                 </li>

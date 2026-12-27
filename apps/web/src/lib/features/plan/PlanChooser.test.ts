@@ -13,7 +13,7 @@ import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { claimMarks } from '$lib/features/build/claim-marks';
-import { claimAnswer } from '$lib/features/claims/fixtures';
+import { claimAnswer, CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { dayText } from '$lib/features/build/first-port';
 import {
   SHIP_SYSTEM,
@@ -49,6 +49,7 @@ vi.mock('$lib/api/client', async (original) => ({
   listV3PlanBodies: vi.fn(),
   getSystemNotes: vi.fn(),
   getCanClaim: vi.fn(),
+  getHaulColonies: vi.fn(),
 }));
 // The queue itself is tested alone (polite-queue.test.ts); one is shared by
 // the whole page, so here each test has its own.
@@ -139,6 +140,109 @@ describe('choosing the system to plan', () => {
     sign(false);
     await vi.waitFor(() =>
       expect(document.querySelector('[data-card-people]')).toBeNull(),
+    );
+  });
+
+  it('says of a system that is only planned whether it can be claimed, and from where', async () => {
+    vi.mocked(api.getCanClaim).mockImplementation(claimAnswer);
+    const [free] = CLAIM_STATES;
+    const real = realModel();
+    /** The real plan with nothing built yet, for another system. */
+    const planFor = (system_id64: string, systemName: string) =>
+      plannerToRecord(
+        {
+          ...real,
+          system_id64,
+          sites: real.sites.map((site) => ({ ...site, status: 'planned' })),
+        },
+        undefined,
+        {
+          id: `plan-${system_id64}`,
+          now: '2026-12-01T12:00:00.000Z',
+          systemName,
+        },
+      );
+    colonyProjects.set({
+      version: 3,
+      state: {
+        projects: {
+          free: planFor(free.system_id64, 'LHS 1047'),
+          theirs: planFor(TWO_SITE_SYSTEM, 'Theirs'),
+        },
+      },
+    });
+    render(PlanChooser);
+    const card = await cardOf(free.system_id64);
+    await fireEvent.click(
+      await within(card).findByRole('button', { name: 'You can claim it now' }),
+    );
+    expect(card).toHaveTextContent('Soundproof Hidden Basement Dungeon');
+    // Not of one they build in, though more is planned there: it is theirs.
+    await cardOf(TWO_SITE_SYSTEM);
+    expect(document.querySelectorAll('[data-can-claim]')).toHaveLength(1);
+    expect(vi.mocked(api.getCanClaim).mock.calls.map(([ids]) => ids)).toEqual([
+      [free.system_id64],
+    ]);
+    // Whose they are is known from their sites and claims.
+    expect(api.getHaulColonies).not.toHaveBeenCalled();
+    cleanup();
+    // With a first port to finish they can claim nothing else.
+    vi.mocked(api.getCanClaim).mockClear();
+    const day = 86_400_000;
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites,
+      claims: [
+        {
+          system_id64: SHIP_SYSTEM,
+          system_name: null,
+          journal_fid: 'F1000001',
+          claimed_at: new Date(Date.now() - day).toISOString(),
+          first_port: 'building',
+          due_at: new Date(Date.now() + 27 * day).toISOString(),
+        },
+      ],
+      my_commanders: [
+        { journal_fid: 'F1000001', commander_name: 'Test Commander One' },
+      ],
+    });
+    render(PlanChooser);
+    const waiting = await cardOf(free.system_id64);
+    await cardOf(TWO_SITE_SYSTEM);
+    expect(waiting.querySelector('[data-can-claim]')).toBeNull();
+    expect(api.getCanClaim).not.toHaveBeenCalled();
+  });
+
+  it('leads on to the next system once nothing is going on in any of them', async () => {
+    const claim = (system_id64: string, claimed_at: string) => ({
+      system_id64,
+      system_name: null,
+      claimed_at,
+      first_port: 'finished' as const,
+      due_at: null,
+    });
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: realSites().map((site) => ({ ...site, state: 'complete' })),
+      claims: [
+        claim(TWO_SITE_SYSTEM, '2026-10-01T12:00:00Z'),
+        claim(SHIP_SYSTEM, '2026-11-01T12:00:00Z'),
+      ],
+    });
+    render(PlanChooser);
+    await cardOf(TWO_SITE_SYSTEM);
+    expect(
+      screen.getByRole('link', { name: 'Find the next one' }),
+    ).toHaveAttribute(
+      'href',
+      `/find?by=economy&claimable=now&near=${SHIP_SYSTEM}`,
+    );
+    cleanup();
+    vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
+    render(PlanChooser);
+    await cardOf(TWO_SITE_SYSTEM);
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('link', { name: 'Find the next one' }),
+      ).toBeNull(),
     );
   });
 

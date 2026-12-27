@@ -24,6 +24,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import { claimMarks } from '$lib/features/build/claim-marks';
   import { clocksOf } from '$lib/features/build/first-port';
+  import { createNextColony } from '$lib/features/claims/next-colony.svelte';
   import { ABOARD } from '$lib/features/exobiology/aboard';
   import { nextTargets } from '$lib/features/exobiology/next-targets';
   import {
@@ -51,6 +52,7 @@
   import { carriedBy } from '$lib/features/exobiology/selling';
   import LeftOff from './LeftOff.svelte';
   import { listOf } from '$lib/features/route/at-it';
+  import NextColony from './NextColony.svelte';
   import NextStop from './NextStop.svelte';
   import {
     buildInHand,
@@ -171,6 +173,17 @@
       ({ claim }) => claim.system_id64 !== leading?.system_id64,
     ),
   );
+  const nextColony = createNextColony(() =>
+    haul
+      ? {
+          due: clocksOf(haul.first_ports ?? [], $claimMarks.value, now).map(
+            ({ claim }) => claim,
+          ),
+          commanders: haul.my_commanders ?? [],
+          building: build !== null,
+        }
+      : undefined,
+  );
   const placed = $derived(
     (carriers.data?.carriers ?? []).filter(
       (one) => one.system_id64 || one.jump,
@@ -288,6 +301,7 @@
   const beside = $derived(
     (flying !== null && build !== null) ||
       clocks.length > 0 ||
+      nextColony.says !== null ||
       placed.length > 0 ||
       unsold !== null ||
       tileTarget !== null ||
@@ -392,6 +406,8 @@
           {now}
         />
       {/if}
+      <!-- Last: it is there after two answers, and moves nothing down. -->
+      {#if nextColony.says}<NextColony says={nextColony.says} />{/if}
     </div>
   {/if}
   {#if empty && (!flying || !started || friends.length > 0)}
