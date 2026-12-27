@@ -1243,12 +1243,27 @@ describe('the front page of a member', () => {
       );
       cleanup();
 
-      // Nothing is left there: no other system is called the next one.
-      theAccount.has.one = {
-        planet: Object.fromEntries(
-          next.targets.map(({ body_id }) => [body_id, 'done']),
-        ),
-      };
+      // Nothing is left there: it is about the stop after it, and once nothing is
+      // left of the trip no other system is called the next one.
+      const doneIn = (
+        ...stops: readonly ExobiologyTargets['stops'][number][]
+      ) =>
+        Object.fromEntries(
+          stops.flatMap(({ targets: planets }) =>
+            planets.map(({ body_id }) => [body_id, 'done'] as const),
+          ),
+        );
+      theAccount.has.one = { planet: doneIn(next) };
+      render(HomeNow);
+      await waitFor(() =>
+        expect(
+          within(screen.getByTestId('now-flight')).getByRole('heading', {
+            level: 2,
+          }),
+        ).toHaveTextContent(best.system.name),
+      );
+      cleanup();
+      theAccount.has.one = { planet: doneIn(next, best) };
       render(HomeNow);
       await screen.findByTestId('now-next-stop');
       await waitFor(() =>

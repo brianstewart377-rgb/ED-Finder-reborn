@@ -241,12 +241,16 @@
   );
   /** Some of it is still to come on that trip. */
   const onTrip = $derived(trip !== null && trip.ahead.length > 0);
-  /** Where EDMC goes before the next target here, unless they are there. */
-  const onTheWay = $derived(
-    trip?.over && trip.over.system_id64 !== own?.system.id64
-      ? trip.over
-      : (trip?.elsewhere ?? null),
-  );
+  /** Where EDMC goes before the next target here: a place that is no target, or one
+   * that they skipped. From one that is done with it goes on as they jump. */
+  const onTheWay = $derived.by(() => {
+    const skipped = answer?.stops
+      .find(({ system }) => system.id64 === trip?.over?.system_id64)
+      ?.targets.some(({ body_id }) => marks[body_id] === 'skip');
+    return skipped && trip?.over?.system_id64 !== own?.system.id64
+      ? trip!.over
+      : (trip?.elsewhere ?? null);
+  });
   /** Its place in the trip or the good order, or after all of that. */
   const placeInOrder = (stop: ExobiologyStop): number => {
     if (trip && (onTrip || !order)) return placeInTrip(trip, stop.system.id64);
@@ -1021,9 +1025,7 @@
         {#if onTheWay}
           <p data-testid="exo-trip-elsewhere">
             Your trip goes to <strong>{onTheWay.system}</strong>
-            first{onTheWay === trip?.over
-              ? ', where nothing is left for you'
-              : ''}.
+            first{onTheWay === trip?.over ? ', which you skipped' : ''}.
           </p>
         {/if}
         <p>

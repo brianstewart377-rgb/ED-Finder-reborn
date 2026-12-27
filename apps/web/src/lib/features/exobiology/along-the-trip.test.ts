@@ -190,7 +190,7 @@ it('goes past a stop that they skipped, and says so where EDMC does not', async 
   has(TRIP, 1);
   fakeChanges.say('stops');
   expect(await screen.findByTestId('exo-trip-elsewhere')).toHaveTextContent(
-    `Your trip goes to ${C.name} first, where nothing is left for you.`,
+    `Your trip goes to ${C.name} first, which you skipped.`,
   );
   expect(card()).toHaveTextContent(E.name);
 });
