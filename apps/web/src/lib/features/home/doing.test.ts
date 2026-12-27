@@ -99,15 +99,18 @@ describe('what the large card is about', () => {
     expect(lead(buildOf(null, 2000), who)).toBe('build');
   });
 
-  it('is the build while a list for one has just been sent, whatever was mapped on the way', () => {
+  it('is the build while a list for one has just been sent, until they have surely gone exploring', () => {
     const who = one('F1', true, 1, 5);
     const old = buildOf('F2', 2000);
-    expect(lead(old, who, { list: list('buying', 60) })).toBe('build');
-    expect(lead(old, who, { list: list('buying', 600) })).toBe('flight');
+    expect(lead(old, who, { list: list('buying', 15) })).toBe('build');
+    // Left unfinished: they have mapped planets since.
+    expect(lead(old, who, { list: list('buying', 60) })).toBe('flight');
+    const shops = one('F1', true, 1, 170);
+    expect(lead(old, shops, { list: list('buying', 160) })).toBe('build');
     // "Load there, then bring it": a trip to the site.
     const to = old.system_id64!;
-    expect(lead(old, who, { list: list('trip', 60, { to }) })).toBe('build');
-    expect(lead(old, who, { list: list('trip', 60) })).toBe('flight');
+    expect(lead(old, who, { list: list('trip', 15, { to }) })).toBe('build');
+    expect(lead(old, who, { list: list('trip', 15) })).toBe('flight');
   });
 
   it('is the flight at the start of a game and before a carrier’s jump, though the site has just read the carrier', () => {
