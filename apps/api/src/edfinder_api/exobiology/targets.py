@@ -50,7 +50,8 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import cells, my_samples, own_visits, people, position, ranking, regions, rules, sightings
+from edfinder_api.exobiology import (
+    all_life, cells, my_samples, own_visits, people, position, ranking, regions, rules, sightings)
 from edfinder_api.fake_systems import not_fake_sql
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -235,6 +236,8 @@ class Target:
     landing_minutes: float
     # When the member had sampled all that counts there: nothing is left to do.
     sampled_at: datetime | None = None
+    # What all the life on it pays, not only that which is looked for; None where nobody can say.
+    all_life: all_life.AllLife | None = None
 
     @property
     def kinds(self) -> list[Kind]:
@@ -648,7 +651,8 @@ def judged(species: Sequence[Mapping[str, Any]], found: Found, now: datetime) ->
             still_there = ranking.bonus(
                 walked, sign, now, theirs, found.people_ly.get(planet.system_id64),
                 younger=planet.body_pk not in found.own_reports and ranking.told_lately(theirs, now))
-            targets.append(_target(planet, finds, walked, still_there, sampled_at))
+            targets.append(replace(_target(planet, finds, walked, still_there, sampled_at),
+                                   all_life=all_life.of(planet, bodies, logged)))
     return targets
 
 

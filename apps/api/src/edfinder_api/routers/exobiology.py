@@ -51,7 +51,9 @@ from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import along, cells, codex, codex_marks, flown_past, jump_range, my_samples, own_carrier, ranking, rules, targets, to_sell
+from edfinder_api.exobiology import (
+    all_life, along, cells, codex, codex_marks, flown_past, jump_range, my_samples, own_carrier, ranking, rules, targets,
+    to_sell)
 from edfinder_api.haul import claims, heard, keys
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
@@ -194,6 +196,16 @@ class ExobiologyKind(_Model):
     new_for_codex: list[ExobiologyNew] = []
 
 
+class ExobiologyAllLife(_Model):
+    """What all the life on a planet pays, as the plugin says it: from and to, the same twice
+    where it can be no other sum."""
+
+    least_cr: int
+    most_cr: int
+    least_with_bonus_cr: int
+    most_with_bonus_cr: int
+
+
 class ExobiologyTarget(_Model):
     """A planet."""
 
@@ -216,6 +228,9 @@ class ExobiologyTarget(_Model):
     pay_cr: int
     # The pay if all that counts is there, the bonus's odds counted.
     pay_if_there_cr: int
+    # All of its life, also what is not looked for, with none of the odds in it. None where
+    # nobody has counted its life, or nothing is known of planets like it.
+    all_life: Optional[ExobiologyAllLife] = None
     # Its part of the stop's minutes, by how likely it is that they land.
     minutes: float
     # What the flight to a planet this far from the star adds to the stop's
@@ -728,6 +743,12 @@ def _marked(marks: codex_marks.Marks, found: targets.Found | None) -> Marked:
     return new
 
 
+def _all_life(one: all_life.AllLife | None) -> ExobiologyAllLife | None:
+    return one and ExobiologyAllLife(least_cr=one.least_cr, most_cr=one.most_cr,
+                                     least_with_bonus_cr=one.with_bonus.least_cr,
+                                     most_with_bonus_cr=one.with_bonus.most_cr)
+
+
 def _target(one: targets.Target, system: targets.System, marked: Marked) -> ExobiologyTarget:
     planet, first = one.planet, one.finds[0].likely
     star = next((find.likely.star for find in one.finds if find.likely.star is not None), None)
@@ -753,7 +774,7 @@ def _target(one: targets.Target, system: targets.System, marked: Marked) -> Exob
                               people_ly=None if one.bonus.people_ly is None else round(one.bonus.people_ly, 1),
                               walked_share=None if one.bonus.walked_share is None
                               else round(one.bonus.walked_share, 3)),
-        pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr),
+        pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr), all_life=_all_life(one.all_life),
         minutes=round(one.landing_minutes, 2), far_minutes=ranking.FAR_MINUTES if one.far else None,
         gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
         atmosphere=planet.atmosphere, pressure_atm=one.pressure_atm,

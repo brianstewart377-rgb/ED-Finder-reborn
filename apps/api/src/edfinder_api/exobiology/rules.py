@@ -83,7 +83,7 @@ _COVERED_CLASSES: Final = frozenset((*"OBAFGKMLTY", "TTS"))
 # How the game's own names begin for each genus that came with Odyssey, as EDDI lists them
 # (species_prices.json has the source). A planet has one species of each at most, and a signal for
 # each. The older kinds are left out: of those it can have several under names of their own.
-_ODYSSEY_GENERA: Final = frozenset((
+ODYSSEY_GENERA: Final = frozenset((
     "aleoids", "bacterial", "cactoid", "clypeus", "conchas", "electricae", "fonticulus", "fumerolas", "fungoids",
     "osseus", "recepta", "shrubs", "stratum", "tubus", "tussocks"))
 _CLASS = re.compile(r"([A-Za-z]+)")
@@ -323,7 +323,7 @@ def _past_a_limit(species: Mapping[str, Any], planet: Planet) -> bool:
             or planet.temperature_k > species["max_temperature_k"])  # type: ignore[operator]
 
 
-def _life_signals(planet: Planet) -> int | None:
+def life_signals(planet: Planet) -> int | None:
     """How many biological signals it has; None where nobody has counted them
     since Odyssey."""
     counted = planet.signals_at is not None and planet.signals_at >= ODYSSEY and bool(planet.signals)
@@ -344,8 +344,8 @@ def all_logged(planet: Planet, seen: Mapping[str, datetime]) -> bool:
     """Whether as many kinds of life were logged on the planet as it has signals
     of life. ``seen`` is what was logged: by anyone, or by the member. A map
     that lists the genera says more, and is gone by instead."""
-    signals = _life_signals(planet)
-    kinds = {name.casefold().split("_", 1)[0] for name in seen} & _ODYSSEY_GENERA
+    signals = life_signals(planet)
+    kinds = {name.casefold().split("_", 1)[0] for name in seen} & ODYSSEY_GENERA
     return not planet.genera and signals is not None and 0 < signals <= len(kinds)
 
 
@@ -377,7 +377,7 @@ def _by_signals(bands: Collection[Mapping[str, Any]], planet: Planet, signals: i
 def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int | None] | None:
     """(chance, what it is from, biological signals), or None for no figure, or
     one too low to go there for."""
-    signals = _life_signals(planet)
+    signals = life_signals(planet)
     if planet.genera:
         if species["genus"] not in planet.genera:
             return None
@@ -406,7 +406,7 @@ def likely(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neig
     star = deciding_star(planet.body_pk, bodies, species["blocked_star_classes"], species["blocked_when_alone"])
     genus_seen, seen_at = logged(species, planet.seen)
     if seen_at is not None:
-        return Likely(1.0, BASIS_SEEN, _life_signals(planet), star, landing, seen_at=seen_at)
+        return Likely(1.0, BASIS_SEEN, life_signals(planet), star, landing, seen_at=seen_at)
     if genus_seen or _never_landable(species, planet):
         return None
     if star.state == STAR_BLOCKED:
@@ -443,7 +443,7 @@ def can_grow(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Ne
     landing, kinds = _landing(planet), cells.homes(species, planet)
     if landing is None or not kinds:
         return None
-    signals = _life_signals(planet)
+    signals = life_signals(planet)
     genus_seen, seen_at = logged(species, planet.seen)
     if seen_at is not None:
         return Likely(None, BASIS_SEEN, signals, None, landing, kinds[0].get("sightings"), seen_at)
