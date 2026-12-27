@@ -30,7 +30,12 @@ than half the hold of the one kept takes its place only once that has not been
 seen for ``HOLD_STAYS`` (a flight in a combat ship with some cargo is no reason to
 count trips at its few tonnes while the big freighter waits). An older ``Loadout`` takes
 the place of a newer one only where that is so (``takes_its_place``), so "send
-past journals" can send old ones safely and in any order. The size is kept for the
+past journals" can send old ones safely: a line sent again changes nothing, and
+the ship at the end is the same forwards and backwards but for one rare case.
+Three ships that go down by steps inside ``HOLD_STAYS`` (1,000 t, then 600, then
+400, a day apart) end at 400 as flown, and at 1,000 when the newest comes first,
+as the plugin sends past journals. A flight after the ``HOLD_STAYS`` puts that
+right. The size is kept for the
 whole account, and, once migration 040 has made the table for it, for each
 commander too (the plugin sends every batch as one commander, by the journal's
 FID), by the same rules, so that two commanders who fly different ships each

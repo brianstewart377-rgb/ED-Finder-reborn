@@ -116,7 +116,10 @@ What was decided on 28 November:
   for the whole account, and the newest Loadout of any ship replaced it, so a
   Viper's 6 t, written after the hauler's Loadout, turned a build's trips into
   hundreds. A Loadout of a ship with under 100 t of hold no longer replaces a
-  size of 100 t or more; the newest hauler's still does. Two haulers on one
+  size of 100 t or more; the newest hauler's still does. (Since 27 December
+  a ship with under half the hold of the one kept takes its place only once
+  that one has not been seen for two weeks, so a combat ship with a little
+  over 100 t no longer does either.) Two haulers on one
   account still take turns in that one row; the next item gives each
   commander a row of their own, and waits for the owner's say-so. No table
   change here.

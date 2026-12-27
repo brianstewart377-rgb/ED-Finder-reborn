@@ -485,7 +485,7 @@ def test_a_flight_in_a_ship_with_little_cargo_does_not_take_the_freighters_place
     assert not takes(99, on_day(300), COMBAT, on_day(0)) and takes(COMBAT, on_day(0), 99, on_day(300))
 
 
-def test_whatever_order_a_members_journals_come_in_the_ship_counted_is_the_same(two_commanders):
+def test_forwards_backwards_and_in_batches_the_ship_counted_is_the_same(two_commanders):
     """The freighter, the combat ship twice, a refit, the combat ship again: line by line, in one batch, and
     the later half before the earlier."""
     database = two_commanders
