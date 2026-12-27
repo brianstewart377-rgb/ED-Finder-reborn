@@ -899,7 +899,7 @@ describe('the search, in words', () => {
 
   it('says which ports "port starts with" is true of', () => {
     expect(SPECIALISED_PORT_WORDS).toBe(
-      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',
+      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with its own economy alone. The body can still add to it or take from it.',
     );
   });
 
@@ -1034,6 +1034,30 @@ describe('"Why here?" in short', () => {
     expect(short('LHS 1047 1')).toBe(
       'Build your port at LHS 1047 1, and put a small Industrial port in orbit there. The body itself gives a port Industrial.',
     );
+  });
+
+  it('sends nobody to build on none of its ground slots', () => {
+    // As at LP 634-1 1 a, where Find gives both slots to Refinery: no recorded
+    // pair has it, so here a recorded one is given such a share.
+    const pair = picks.find((pick) => pick.numbers.length === 2)!;
+    const share = (industrial: number, refinery: number, starts = 1.4) => ({
+      ...pair,
+      numbers: pair.numbers.map((numbers) => ({
+        ...numbers,
+        ...(numbers.economy === 'Industrial'
+          ? { ground_slots_used: industrial, port_starts_with: starts }
+          : { ground_slots_used: refinery }),
+      })),
+    });
+    const port = `Build your port at ${pair.body.name}`;
+    expect(`${buildWords(share(0, 2))} ${reasonWords(share(0, 2))}`).toBe(
+      `${port}, and put a Refinery hub on each of its 2 ground slots. No ground slot goes to Industrial: it is only what the port starts with. Each one gets a bonus for the rich reserves.`,
+    );
+    // Where the port does not start with it, nothing is said of a start.
+    expect(buildWords(share(0, 1, 0))).toBe(
+      `${port}, and put a Refinery hub on its 1 ground slot. No ground slot goes to Industrial.`,
+    );
+    for (const pick of picks) expect(buildWords(pick)).not.toMatch(/ on 0 /u);
   });
 
   it('names a penalty as a penalty, and says a pair apart where its reasons differ', () => {

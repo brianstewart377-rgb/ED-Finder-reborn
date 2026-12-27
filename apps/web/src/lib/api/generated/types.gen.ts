@@ -4033,6 +4033,22 @@ export type HaulElsewhere = {
 };
 
 /**
+ * HaulFewerStops
+ *
+ * Fewer stations than the stops that leave no more of any good, where the way there is not as good.
+ */
+export type HaulFewerStops = {
+    /**
+     * Stations
+     */
+    stations: Array<HaulOffer>;
+    /**
+     * But
+     */
+    but: 'further' | 'flight' | 'old';
+};
+
+/**
  * HaulFinishedBuild
  *
  * A build no longer listed, because its port has been seen standing since the member last read
@@ -4341,6 +4357,7 @@ export type HaulSellersAnswer = {
      */
     stops: Array<HaulStop>;
     shorter_flights?: HaulShorterFlights | null;
+    fewer_stops?: HaulFewerStops | null;
     /**
      * Not Covered
      */
@@ -4937,6 +4954,14 @@ export type JournalFlightDay = {
      */
     light_years: number;
     /**
+     * Carrier Jumps
+     */
+    carrier_jumps: number;
+    /**
+     * Carried Ly
+     */
+    carried_ly: number;
+    /**
      * Bodies Scanned
      */
     bodies_scanned: number;
@@ -5293,6 +5318,14 @@ export type JournalTripFlown = {
      */
     light_years: number;
     /**
+     * Carrier Jumps
+     */
+    carrier_jumps: number;
+    /**
+     * Carried Ly
+     */
+    carried_ly: number;
+    /**
      * Systems
      */
     systems: number;
@@ -5312,6 +5345,10 @@ export type JournalTripFlown = {
      * Sampled Cr
      */
     sampled_cr: number;
+    /**
+     * Sampled Is Least
+     */
+    sampled_is_least: boolean;
     /**
      * Earned Cr
      */
@@ -5446,6 +5483,14 @@ export type JournalYear = {
      */
     light_years: number;
     /**
+     * Carrier Jumps
+     */
+    carrier_jumps: number;
+    /**
+     * Carried Ly
+     */
+    carried_ly: number;
+    /**
      * Systems
      */
     systems: number;
@@ -5477,6 +5522,10 @@ export type JournalYear = {
      * Samples
      */
     samples: number;
+    /**
+     * Sampled On
+     */
+    sampled_on: number;
     /**
      * Sampled Cr
      */
@@ -6912,9 +6961,9 @@ export type PlanKeepFreeV1 = {
 /**
  * PlanMarketOpenersV1
  *
- * ``closed``: the ports with no market at first. ``linked``: what opens
- * it from the same body, by a strong link. ``system``: what opens it from
- * anywhere in the system.
+ * ``closed``: the ports that may have no market at first, unless they are
+ * the system's first port. ``linked``: what opens it from the same body, by a
+ * strong link. ``system``: what opens it from anywhere in the system.
  */
 export type PlanMarketOpenersV1 = {
     /**
@@ -6936,7 +6985,7 @@ export type PlanMarketOpenersV1 = {
  *
  * What one port sells of the goods construction sites ask for. A good in
  * none of the three lists is not sold there. ``market``: false while the
- * port has none (the lists are then what it would sell). ``deciding``: the
+ * port may have none (the lists are then what it would sell). ``deciding``: the
  * economies whose goods are sure, strongest first. ``level``: those level
  * for the last sure place. ``lead``: how many points the second is ahead
  * of the third.
@@ -7515,11 +7564,11 @@ export type PlanSellV1 = {
     /**
      * Cannot Here
      */
-    cannot_here: 'only_on_ground' | 'only_in_orbit' | 'passes_its_goods_on' | 'not_placed' | 'no_room' | 'not_enough_room' | null;
+    cannot_here: 'only_on_ground' | 'only_in_orbit' | 'passes_its_goods_on' | 'not_placed' | 'no_room' | 'not_enough_room' | 'too_many_builds' | null;
     /**
      * Cannot Elsewhere
      */
-    cannot_elsewhere: 'only_on_ground' | 'only_in_orbit' | 'passes_its_goods_on' | 'not_placed' | 'no_room' | 'not_enough_room' | null;
+    cannot_elsewhere: 'only_on_ground' | 'only_in_orbit' | 'passes_its_goods_on' | 'not_placed' | 'no_room' | 'not_enough_room' | 'too_many_builds' | null;
 };
 
 /**
@@ -10286,6 +10335,10 @@ export type YearBestDay = {
      * Worth Cr
      */
     worth_cr: number;
+    /**
+     * Worth Is Least
+     */
+    worth_is_least: boolean;
     /**
      * Light Years
      */

@@ -166,7 +166,7 @@ describe('What a member does on the Map page', () => {
       cy.contains('[data-flight-trip]', 'Carina, the long way').click();
       cy.get('[data-trip-came]').should('contain.text', 'at least 3 visited');
       cy.get('[data-trip-sums]')
-        .should('contain.text', '329')
+        .should('contain.text', 'And 47 light years on a carrier')
         .and('contain.text', 'First discoveries');
       itFits();
       cy.checkA11y('#map-tools');
@@ -565,7 +565,7 @@ describe('What a member does on the Map page', () => {
       cy.get('[data-end-trip]').should('not.exist');
       cy.get('[data-in-the-log=ended]').should(
         'contain.text',
-        '4 stops planned, at least 3 visited, 105 M sampled',
+        '4 stops planned, at least 3 visited, at least 105 M sampled',
       );
       itFits();
       cy.get('[data-planned-remove]').click();

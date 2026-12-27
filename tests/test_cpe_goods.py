@@ -166,12 +166,13 @@ def test_the_goods_are_no_part_of_finds_facts() -> None:
 # -- ports with no market yet --------------------------------------------------------------
 
 
-def market_of(*sites):
-    """Which of these finished sites have no market."""
+def market_of(*sites, first=None):
+    """Which of these finished sites have no market. ``first``: the system's
+    first port, where it is not one of them."""
     bodies = (EconomyBody('1', kind='icy_body'), EconomyBody('2', kind='icy_body'))
     built = tuple(Site(site_id, facility_id, body_ref, 'surface' if facility_id.startswith('surface') else 'orbital',
                        'complete') for site_id, facility_id, body_ref in sites)
-    return closed_markets(built, evaluate_economies(built, bodies, EconomySystem(), 'now').ports)
+    return closed_markets(built, evaluate_economies(built, bodies, EconomySystem(), 'now').ports, first or 'another')
 
 
 OUTPOST = ('port', 'orbital_outpost_scientific', '1')
@@ -190,6 +191,30 @@ OUTPOST = ('port', 'orbital_outpost_scientific', '1')
 ])
 def test_an_outpost_without_a_market_opens_with_the_catalogues_builds(others, closed) -> None:
     assert market_of(OUTPOST, *others) == (frozenset({'port'}) if closed else frozenset())
+
+
+@pytest.mark.parametrize('kind', ['criminal', 'scientific', 'military'])
+def test_the_systems_first_port_has_its_market_from_the_start(kind) -> None:
+    alone = ('port', f'orbital_outpost_{kind}', '1')
+    assert market_of(alone, first='port') == frozenset()
+    # The same outpost as a second port, at a body of its own.
+    second = ('second', f'orbital_outpost_{kind}', '2')
+    assert market_of(alone, second, first='port') == {'second'}
+    assert market_of(alone, second, ('a', 'orbital_installation_comm_station', '2'), first='port') == frozenset()
+
+
+def test_a_later_port_does_not_pass_for_a_first_one_that_is_not_finished() -> None:
+    """Plan's check of what stands counts the finished builds only."""
+    first = {'site_id': 'first', 'facility_id': 'orbital_outpost_civilian', 'body_ref': '1', 'slot_kind': 'orbital',
+             'status': 'building', 'name': None}
+    later = {**first, 'site_id': 'later', 'facility_id': 'orbital_outpost_military', 'body_ref': '2', 'status': 'complete'}
+    body = {'orbital_slots': 4, 'surface_slots': 0, 'is_landable': False, 'is_ringed': False,
+            'economy': {'kind': 'icy_body'}}
+    plan = {'system_id64': '1', 'bodies': [{'body_ref': '1', **body}, {'body_ref': '2', **body}]}
+    goods = checked({**plan, 'sites': [first, later]})['goods']
+    assert [(port['site_id'], port['market']) for port in goods['now']] == [('later', False)]
+    turned = checked({**plan, 'sites': [later, first]})['goods']
+    assert [(port['site_id'], port['market']) for port in turned['now']] == [('later', True)]
 
 
 def test_only_three_kinds_of_outpost_start_with_no_market() -> None:
@@ -217,9 +242,18 @@ def test_an_engine_port_is_read_as_the_page_gives_it() -> None:
 # -- what the page is sent ----------------------------------------------------------------
 
 
+def checked(plan: dict) -> dict:
+    """Plan's check of a plan, as the page asks for it."""
+    return asked(plan)[0]
+
+
 def page(name: str) -> tuple[dict, dict]:
-    """Plan's check of a real system's plan, and its catalogue, as the page
-    asks for them."""
+    """The same of a real system's plan, and Plan's catalogue."""
+    plan = json.loads((ROOT / 'tests' / 'fixtures' / 'layout_solver' / f'{name}.json').read_text(encoding='utf-8'))
+    return asked(plan['plan'])
+
+
+def asked(plan: dict) -> tuple[dict, dict]:
     import asyncio
     import os
 
@@ -230,14 +264,13 @@ def page(name: str) -> tuple[dict, dict]:
     from edfinder_api.config import limiter
     from edfinder_api.routers import plan as plan_route
 
-    plan = json.loads((ROOT / 'tests' / 'fixtures' / 'layout_solver' / f'{name}.json').read_text(encoding='utf-8'))
-
     async def run():
+        limiter.reset()
         app = FastAPI()
         app.state.limiter = limiter
         app.include_router(plan_route.router)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://plan.test') as client:
-            return (await client.post('/api/v1/plan/evaluate', json=plan['plan']),
+            return (await client.post('/api/v1/plan/evaluate', json=plan),
                     await client.get('/api/v1/plan/catalogue'))
     answers = asyncio.run(run())
     assert [answer.status_code for answer in answers] == [200, 200]
@@ -256,8 +289,10 @@ def test_plans_check_says_what_each_port_sells() -> None:
             assert chances == sorted(chances, reverse=True) and all(3 <= chance <= 97 for chance in chances)
     now, after = ({port['site_id']: port for port in check['goods'][view]} for view in ('now', 'after_plan'))
     # The system's first port is a scientific outpost with its Comm Stations
-    # at another body: no market until the plan's Space Bar or Outpost hub.
-    assert (now['site-01']['market'], after['site-01']['market']) == (False, True)
+    # at another body: it has its market all the same. The military outpost
+    # built later may have none, as nothing in the plan opens it.
+    assert (now['site-01']['market'], after['site-01']['market']) == (True, True)
+    assert (now['site-05']['market'], after['site-05']['market']) == (False, False)
     # A ground outpost with Refinery first sells composites; the asteroid
     # bases in orbit never do.
     assert after['site-07']['deciding'] == ['Refinery', 'Extraction']

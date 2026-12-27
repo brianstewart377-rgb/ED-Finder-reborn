@@ -254,8 +254,9 @@ class Kind:
         self.done = False
         # Sold: a death does not bring it back.
         self.sold = False
-        # Somebody had logged this species there before, by the game's word on a sample.
-        self.logged = False
+        # Whether somebody had logged this species there before, by the game's word on a sample.
+        # None: it has not said.
+        self.logged: Optional[bool] = None
 
     def likely(self) -> Optional[str]:
         """The one species it nearly certainly is, before the game has said it."""
@@ -484,10 +485,10 @@ class Planet:
         """Of its price, for the first who sells it."""
         return 1 if self.people else FIRST_TIMES
 
-    def times(self) -> int:
-        """The same for what is on board, as ED-Finder counts it: only where the game says that nobody
-        has walked."""
-        return self.bonus() if self.walked is False else 1
+    def times(self, kind: Kind) -> int:
+        """The same for a sample on board, by ED-Finder's rule for it (exobiology/my_samples.py, ``bonus``):
+        where the sample says that nobody had logged it, and no scan that somebody had walked there."""
+        return self.bonus() if kind.logged is False and not self.walked else 1
 
     def sorted_kinds(self) -> "list[Kind]":
         """What is left first, the best paid first, and what is done behind it."""
@@ -579,10 +580,13 @@ class Planets:
     def __init__(self) -> None:
         self.system: Any = None
         self.system_name = ""
-        # What they sampled in systems they have left, while EDMC runs: the kinds by body.
-        self.sampled: "dict[tuple[Any, int], dict[str, Kind]]" = {}
-        # Where they were the first to walk, while EDMC runs.
+        # The planets they sampled in systems they have left.
+        self.sampled: "dict[tuple[Any, int], Planet]" = {}
+        # Where they were the first to walk.
         self.first_walked: "set[tuple[Any, int]]" = set()
+        # The game has said that they are in this system. Not so where that is from a journal it has
+        # done with: they may be elsewhere now, and nothing is shown.
+        self.there = True
         self._clear()
 
     def _clear(self) -> None:
@@ -624,6 +628,8 @@ class Planets:
                 self.people = True
             return self._at(entry.get("BodyID") if entry.get("BodyType") == "Planet" and
                             entry.get("Latitude") is not None else None) or came
+        if kind == "StartJump" and entry.get("JumpType") == "Hyperspace":
+            return self._three_are_all()
         if kind == "SellOrganicData":
             return self._sold(entry.get("BioData"))
         if kind == "Died":
@@ -635,6 +641,8 @@ class Planets:
             return not before
         if entry.get("SystemAddress") is not None and kind in (
                 "Scan", "ScanOrganic", "CodexEntry", "FSSDiscoveryScan", "FSSAllBodiesFound", *COUNTED):
+            if self._late(entry):
+                return a_body(entry.get("Body")) and self._sample(entry["Body"], entry)
             self._now_in(entry["SystemAddress"], False, entry.get("StarSystem") or entry.get("SystemName"))
         if kind == "FSSDiscoveryScan":
             return self._counted(entry.get("BodyCount"), a_number(entry.get("Progress")) == 1)
@@ -666,13 +674,15 @@ class Planets:
             self.first_walked.add((self.system, number))
 
     def _now_in(self, system: Any, jumped: bool, name: Any = None) -> bool:
+        self.there = True
         if isinstance(name, str) and name and (jumped or system != self.system or not self.system_name):
             self.system_name = name
         if system == self.system and not jumped:
             return False
+        self._three_are_all()
         for number, planet in self.bodies.items():
             if planet.done():
-                self.sampled[self.system, number] = planet.kinds
+                self.sampled[self.system, number] = planet
         self.system = system
         self._clear()
         return True
@@ -685,8 +695,7 @@ class Planets:
 
     def _planet(self, number: int) -> Planet:
         if number not in self.bodies:
-            planet = self.bodies[number] = Planet()
-            planet.kinds = self.sampled.pop((self.system, number), {})
+            planet = self.bodies[number] = self.sampled.pop((self.system, number), None) or Planet()
             if (self.system, number) in self.first_walked:
                 planet.own, planet.walked = True, False
         return self.bodies[number]
@@ -766,19 +775,29 @@ class Planets:
         name = said if isinstance(said, str) and said else (code_of(genus) or genus).replace("_genus", "").capitalize()
         return planet.kinds.setdefault(genus.casefold(), Kind(genus, name))
 
+    def _late(self, entry: dict) -> bool:
+        """The last line of a third sample, of a system they have left. The game writes it when the tool is
+        next in the hand: who gets into the SRV at once has it on the next planet, or in the next system."""
+        return entry.get("event") == "ScanOrganic" and entry.get("ScanType") == "Analyse" and \
+            self.system is not None and entry.get("SystemAddress") not in (None, self.system)
+
     def _sample(self, number: int, entry: dict) -> bool:
         if not isinstance(entry.get("Genus"), str):
             return False
-        planet = self._planet(number)
+        late = self._late(entry)
+        planet = self.sampled.setdefault((entry["SystemAddress"], number), Planet()) if late else self._planet(number)
         kind = self._kind(planet, entry)
         kind.species = code_of(entry.get("Species")) or kind.species
         said = entry.get("Species_Localised")
         kind.title = said if isinstance(said, str) and said else kind.title
-        kind.logged = entry.get("WasLogged") is True
+        kind.logged = entry["WasLogged"] if isinstance(entry.get("WasLogged"), bool) else None
         self._count(kind, entry.get("ScanType"))
+        if late:
+            return True
         self._walked_here(number)
         planet.name = planet.name or "This planet"
-        self.at = number
+        if self.at is None or entry.get("ScanType") != "Analyse":
+            self.at = number
         return True
 
     def _looked_at(self, number: int, entry: dict) -> bool:
@@ -804,9 +823,16 @@ class Planets:
                 other.taken = 0
         kind.taken = 1 if scan == "Log" else min(SAMPLES, max(kind.taken, 1) + 1)
 
+    def _three_are_all(self) -> bool:
+        """Who leaves the system with three samples in the tool has that kind, though the game writes its last
+        line only when the tool is next in the hand."""
+        full = [kind for kind in self._all_kinds() if kind.taken == SAMPLES and not kind.done]
+        for kind in full:
+            kind.done, kind.sold = True, False
+        return bool(full)
+
     def _all_kinds(self) -> "list[Kind]":
-        return [kind for kinds in [*(planet.kinds for planet in self.bodies.values()), *self.sampled.values()]
-                for kind in kinds.values()]
+        return [kind for planet in [*self.bodies.values(), *self.sampled.values()] for kind in planet.kinds.values()]
 
     def _sold(self, sold: Any) -> bool:
         """A sale names the species and not the planet: every one of it that is done counts as sold."""
@@ -831,12 +857,13 @@ class Planets:
     def sampled_now(self, entry: dict) -> int:
         """What the sample that this line finished pays; 0 for any other line."""
         found = self._finished(entry)
-        return found[1].most(found[1].times(found[0].times())) if found is not None and len(found[1].pays()) == 1 else 0
+        return found[1].most(found[0].times(found[1])) if found is not None and len(found[1].pays()) == 1 else 0
 
     def _finished(self, entry: dict) -> "Optional[tuple[Planet, Kind]]":
         if entry.get("event") != "ScanOrganic" or entry.get("ScanType") != "Analyse" or not isinstance(entry.get("Genus"), str):
             return None
-        planet = self.bodies.get(entry.get("Body"))
+        number = entry.get("Body")
+        planet = self.sampled.get((entry["SystemAddress"], number)) if self._late(entry) else self.bodies.get(number)
         kind = planet.kinds.get(entry["Genus"].casefold()) if planet is not None else None
         return (planet, kind) if planet is not None and kind is not None else None
 
@@ -849,7 +876,8 @@ class Planets:
             paid = kind.paid(planet.bonus())
             words = [paid.words() if paid is not None else ""]
             left = planet.left()
-            words.append("nothing left to sample here" if not left else "%d kind%s left to sample here" % (left, "" if left == 1 else "s"))
+            if self.at is not None and self.bodies.get(self.at) is planet:
+                words.append("nothing left to sample here" if not left else "%d kind%s left to sample here" % (left, "" if left == 1 else "s"))
             return Note("%s: 3 of 3 samples" % (kind.title or kind.name), " · ".join(word for word in words if word))
         if entry.get("event") == "StartJump":
             return self._left_behind() if entry.get("JumpType") == "Hyperspace" else None
@@ -1009,8 +1037,8 @@ class Life:
             with self.lock:
                 self.newest = fid
                 planets = self.each.setdefault(fid, Planets())
-                before = planets.at
-                changed = planets.entry(entry)
+                before, there = planets.at, planets.there
+                changed = planets.entry(entry) or planets.there != there
                 note, worth = planets.note(entry, before), planets.sampled_now(entry)
                 shown = self.fid in (None, fid)
             self._pass_on(fid, entry, note if shown and not hauls else None, worth)
@@ -1019,6 +1047,21 @@ class Life:
             return
         if changed:
             self._tell()
+
+    def before(self, fid: str, entry: dict) -> None:
+        """A line of a journal that the game has done with, for what they scanned and sampled then.
+        It is no news, so nobody is told of it; and nothing of it is shown until the game has said
+        where they are now."""
+        try:
+            with self.lock:
+                planets = self.each.setdefault(fid, Planets())
+                at = planets.at
+                planets.entry(entry)
+                # What was said at the time is not said once more.
+                planets.note(entry, at)
+                planets.there = False
+        except Exception:  # noqa: BLE001 - as above
+            logger.exception("ED-Finder: a line about planets could not be read")
 
     def _pass_on(self, fid: str, entry: dict, note: Optional[Note], worth: int) -> None:
         at = seconds_of(entry.get("timestamp"))
@@ -1036,7 +1079,8 @@ class Life:
             self.changed()
 
     def _shown(self) -> Optional[Planets]:
-        return self.each.get(self.fid or self.newest or "")
+        planets = self.each.get(self.fid or self.newest or "")
+        return planets if planets is not None and planets.there else None
 
     def lines_now(self, most: int = PLANETS_SHOWN) -> "list[str]":
         """For the older overlay, which draws no panels."""

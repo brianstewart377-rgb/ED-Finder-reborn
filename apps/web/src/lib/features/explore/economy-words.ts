@@ -637,7 +637,7 @@ export function alternativesWords(
 
 /** "Why here?": which ports "port starts with" is true of. */
 export const SPECIALISED_PORT_WORDS =
-  '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.';
+  '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with its own economy alone. The body can still add to it or take from it.';
 
 /**
  * Why a search found nothing, as far as the page can tell. With body
@@ -871,16 +871,26 @@ function toBuild(numbers: EconomyCardNumbers, way: EconomyCardWay): string {
   );
 }
 
+/** Whether what would build this economy up stands on the ground, where it gets
+ * no slot: the other economy of a pair has them all. */
+export const getsNoSlot = (numbers: EconomyCardNumbers): boolean =>
+  numbers.ground_slots_used === 0 && mainWay(numbers)?.where === 'surface';
+
+/** "No ground slot goes to Industrial", with no full stop. */
+export const noSlotWords = (economy: string): string =>
+  `No ground slot goes to ${economyLabel(economy)}`;
+
 /** The verdict's first sentence: what to build, and where. */
 export function buildWords(
   pick: Pick<EconomyCardPick, 'body' | 'numbers'>,
 ): string {
-  const shared = pick.numbers.length > 1;
+  const without = pick.numbers.filter(getsNoSlot);
+  const shared = pick.numbers.length - without.length > 1;
   const ground: string[] = [];
   const orbit: string[] = [];
   for (const numbers of pick.numbers) {
     const way = mainWay(numbers);
-    if (!way) continue;
+    if (!way || without.includes(numbers)) continue;
     const thing = toBuild(numbers, way);
     const slots = numbers.ground_slots_used;
     if (way.where !== 'surface') orbit.push(thing);
@@ -894,14 +904,20 @@ export function buildWords(
   }
   if (orbit.length) ground.push(`${inWords(orbit, 'and')} in orbit there`);
   const port = `Build your port at ${pick.body.name}`;
-  return ground.length
-    ? `${port}, and put ${inWords(ground, 'and')}.`
-    : `${port}.`;
+  return [
+    ground.length ? `${port}, and put ${inWords(ground, 'and')}.` : `${port}.`,
+    ...without.map(
+      (numbers) =>
+        `${noSlotWords(numbers.economy)}${numbers.port_starts_with > 0 ? ': it is only what the port starts with' : ''}.`,
+    ),
+  ].join(' ');
 }
 
-/** The verdict's second sentence: the main reason. */
+/** The verdict's second sentence: the main reason. It is said of what is built. */
 export function reasonWords(pick: Pick<EconomyCardPick, 'numbers'>): string {
-  const reasons = pick.numbers.map((numbers) => {
+  const built = pick.numbers.filter((numbers) => !getsNoSlot(numbers));
+  if (!built.length) return '';
+  const reasons = built.map((numbers) => {
     const modifiers = mainWay(numbers)?.modifiers ?? [];
     const named = (good: boolean) =>
       inWords(
@@ -926,14 +942,14 @@ export function reasonWords(pick: Pick<EconomyCardPick, 'numbers'>): string {
   });
   if (reasons.every((reason) => reason === reasons[0])) {
     if (reasons[0]) return `Each one ${reasons[0]}.`;
-    if (pick.numbers.every((numbers) => numbers.port_start))
+    if (built.every((numbers) => numbers.port_start))
       return `The body itself gives a port ${inWords(
-        pick.numbers.map((numbers) => economyLabel(numbers.economy)),
+        built.map((numbers) => economyLabel(numbers.economy)),
         'and',
       )}.`;
     return 'No bonus or penalty is on record there.';
   }
-  return `${pick.numbers
+  return `${built
     .map(
       (numbers, index) =>
         `${economyLabel(numbers.economy)} ${reasons[index] || 'gets no bonus'}`,

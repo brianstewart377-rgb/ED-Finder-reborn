@@ -338,7 +338,7 @@
               <strong
                 ><Term of="reserves" label="Reserves" /> are not known,</strong
               >
-              so they are counted as neither good nor bad: {reserves}.
+              so they count as pristine, the best there is: {reserves}.
             </p>
           {/if}
         </div>

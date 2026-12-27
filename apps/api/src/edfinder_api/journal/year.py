@@ -3,14 +3,15 @@ the life they sampled, the best day and the farthest place. The page "Your 2026"
 
 It is worked out when it is asked, from the member's own journals, by the rules the
 flight log and its trips have (journal/flight_log.py, journal/trips.py): so its
-jumps and light years are what the days of the log say together.
+jumps, its light years and those a carrier carried them are what the days of the log
+say together.
 
 **What is read.** One commander's lines of those days once, by
 ``journal_event_commander_time_idx`` (the account, the commander, the time), a
 month at a time: each month is a statement of its own with the time limit of the
 flight log's, and no connection is held between two. An evening of exploring writes
 some hundreds of the lines read here, so a busy year is about 100,000.
-Of a scan only two flags leave the database. After that a few small looks by the
+Of a scan only two answers leave the database. After that a few small looks by the
 keys of what they ask: the planets they stood on, the systems they sampled in, and
 the bodies of the first month that seemed new.
 
@@ -21,12 +22,16 @@ in it that they had not, it is read again at once: so what they upload is there 
 they come back. One is read at a time, for the whole site.
 
 - A body scanned twice is one, and a first discovery when the game said that nobody
-  had found it. One of the first month that this commander had scanned before is
+  had found it (journal/firsts.py, ``nobody_had_found``). One of the first month that this commander had scanned before is
   not: until its scan is sold the game says the same at every visit.
 - "First to walk on" is a planet of which their own first scan says that nobody had
   walked there (exobiology/before_them.py) and on which they then stood. In the lines
   of before 2026 the game does not say, so such planets are counted apart.
-- A sample is worth what My samples would say of it, sold since or not.
+- A sample is worth what My samples would say of it, sold since or not. Where the game
+  did not say whether the first-time bonus is there, as in all of 2025, that is the
+  least it pays.
+- The best day is one of samples or of light years they flew. What a carrier carried
+  them makes no day the best.
 - The route is a line for each stretch that is whole in the journals, seen from
   above, with no more bends than can be seen.
 
@@ -53,7 +58,7 @@ from edfinder_api.exobiology import before_them, codex, codex_pictures, my_sampl
 from edfinder_api.exobiology.my_samples import SALES, Read, Sample, sale_income
 from edfinder_api.haul import builds, claims
 from edfinder_api.journal import flight_log
-from edfinder_api.journal.firsts import JUMPS
+from edfinder_api.journal.firsts import JUMPS, NOBODY_HAD_FOUND_SQL
 from edfinder_api.journal.flight_log import NotTheirs, Stop
 
 KINDS: Final = (*JUMPS, "Scan", "SAAScanComplete", "ScanOrganic", "Disembark", *SALES)
@@ -71,14 +76,13 @@ KEPT_FOR: Final = 24 * 3_600.0
 # Where new lines came in since.
 KEPT_WHILE_FLYING: Final = 3_600.0
 
-LINES_SQL: Final = """
+LINES_SQL: Final = f"""
     SELECT e.event_type, e.event_timestamp,
            (e.event_timestamp AT TIME ZONE $6::text)::date AS day,
            e.event_key->>'SystemAddress' AS system_id64,
            e.event_key->>'BodyID' AS body_id,
            e.event_payload ? 'StarType' OR e.event_payload ? 'PlanetClass' AS body,
-           e.event_payload->>'WasDiscovered' = 'false'
-               AND e.event_payload->>'WasMapped' IS DISTINCT FROM 'true' AS new,
+           {NOBODY_HAD_FOUND_SQL} AS new,
            CASE WHEN e.event_type IN ('Scan', 'SAAScanComplete') THEN NULL ELSE e.event_payload END AS payload
       FROM v3_private.journal_event e
      WHERE e.owner_account_id = $1
@@ -121,15 +125,18 @@ def months(days: Days) -> Iterator[Days]:
 
 @dataclass
 class Day:
-    """What one day came to."""
+    """What one day came to: the samples, and what they flew in a ship."""
 
     worth_cr: int = 0
+    # Whether that is the least they pay.
+    is_least: bool = False
     samples: int = 0
     light_years: float = 0.0
     jumps: int = 0
 
     def add(self, other: "Day") -> None:
         self.worth_cr += other.worth_cr
+        self.is_least = self.is_least or other.is_least
         self.samples += other.samples
         self.light_years += other.light_years
         self.jumps += other.jumps
@@ -151,7 +158,10 @@ class Part:
     """What one commander's lines of those days come to."""
 
     jumps: int = 0
+    # Flown in a ship; and how many of the jumps were a carrier's, and how far those were.
     light_years: float = 0.0
+    carrier_jumps: int = 0
+    carried_ly: float = 0.0
     systems: set[str] = field(default_factory=set)
     bodies: int = 0
     mapped: int = 0
@@ -163,6 +173,8 @@ class Part:
     walked_unknown: set[Place] = field(default_factory=set)
     # Of each sample the species, its colour, what the game called it and its worth.
     samples: list[tuple[str, str, str | None, int]] = field(default_factory=list)
+    # The planets those are from, by system and body.
+    sampled_on: set[Place] = field(default_factory=set)
     sold_samples_cr: int = 0
     sold_scans_cr: int = 0
     days: dict[dt.date, Day] = field(default_factory=dict)
@@ -261,10 +273,10 @@ def _day_of(row_days: Mapping[dt.datetime, dt.date], at: dt.datetime | None) -> 
 
 
 def part_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Iterable[Place],
-              samples: Sequence[tuple[Sample, int]], walked: Iterable[Mapping[str, Any]], days: Days) -> Part:
+              samples: Sequence[tuple[Sample, int, bool]], walked: Iterable[Mapping[str, Any]], days: Days) -> Part:
     """``before`` is the last jump before those days, ``known_before`` those of the
     new bodies that were scanned before them, ``samples`` the finished ones with
-    what each is worth, and ``walked`` what before_them.WALKED_SQL says of the planets
+    what each is worth and whether that is the least it pays, and ``walked`` what before_them.WALKED_SQL says of the planets
     they stood on."""
     stops = flight_log.stops_from(lines.jumps, before)
     flight_log.join(stops)
@@ -277,9 +289,11 @@ def part_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Iter
         if day is None:
             continue
         found.jumps += 1
-        found.light_years += stop.distance_ly or 0.0
+        found.light_years += stop.flown_ly
+        found.carrier_jumps += stop.came_by == "carrier"
+        found.carried_ly += stop.carried_ly
         found.systems.add(stop.system_id64 or "")
-        found.days.setdefault(day, Day()).add(Day(light_years=stop.distance_ly or 0.0, jumps=1))
+        found.days.setdefault(day, Day()).add(Day(light_years=stop.flown_ly, jumps=int(stop.came_by == "jump")))
         if stop.position and stop.system_id64 and stop.system_name:
             away = math.hypot(*stop.position)
             if found.farthest is None or away > found.farthest.light_years:
@@ -287,10 +301,11 @@ def part_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Iter
     # Where they set out from is on the picture only if a line starts there.
     found.lines = lines_of(stops[1:] if stops and stops[0].at is None and not (
         len(stops) > 1 and stops[1].joined) else stops)
-    for sample, worth_cr in samples:
+    for sample, worth_cr, is_least in samples:
         found.samples.append((sample.species, sample.variant, sample.called, worth_cr))
+        found.sampled_on.add((sample.system_id64, sample.body_id))
         if (day := _day_of(day_at, sample.at)) is not None:
-            found.days.setdefault(day, Day()).add(Day(worth_cr=worth_cr, samples=1))
+            found.days.setdefault(day, Day()).add(Day(worth_cr=worth_cr, is_least=is_least, samples=1))
     found.walked = set(lines.stood)
     for row in walked:
         place = (row["system_id64"], row["body_id"])
@@ -311,9 +326,10 @@ def together(parts: Sequence[Part]) -> Part:
         return parts[0]
     whole = Part()
     for part in parts:
-        for name in ("jumps", "light_years", "bodies", "mapped", "sold_samples_cr", "sold_scans_cr"):
+        for name in ("jumps", "light_years", "carrier_jumps", "carried_ly", "bodies", "mapped", "sold_samples_cr",
+                     "sold_scans_cr"):
             setattr(whole, name, getattr(whole, name) + getattr(part, name))
-        for name in ("systems", "first_discoveries", "walked", "walked_first", "walked_unknown"):
+        for name in ("systems", "first_discoveries", "walked", "walked_first", "walked_unknown", "sampled_on"):
             getattr(whole, name).update(getattr(part, name))
         whole.samples.extend(part.samples)
         for day, came_to in part.days.items():
@@ -325,10 +341,12 @@ def together(parts: Sequence[Part]) -> Part:
 
 
 def best_day(days: Mapping[dt.date, Day]) -> tuple[dt.date, Day] | None:
-    """The one with the most worth of samples; with none, the one that went farthest."""
-    if not days:
+    """The one with the most worth of samples; with none, the one they flew farthest. A day
+    with neither is no best day: on a carrier they were carried."""
+    good = [(day, came_to) for day, came_to in days.items() if came_to.samples or came_to.light_years]
+    if not good:
         return None
-    return max(days.items(), key=lambda one: (one[1].worth_cr, one[1].samples, one[1].light_years, one[0]))
+    return max(good, key=lambda one: (one[1].worth_cr, one[1].samples, one[1].light_years, one[0]))
 
 
 def life(samples: Iterable[tuple[str, str, str | None, int]],
@@ -435,7 +453,7 @@ async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UU
         lived_in = await conn.fetch(my_samples.LIVED_IN_SQL, numbers, timeout=limit) if numbers else []
     read = Read({}, {}, {}, (), lived_in=frozenset(str(row["system_id64"]) for row in lived_in),
                 walked=before_them.walked_from(walked))
-    worth = [(one, my_samples.worth_of([one], read)) for one in finished]
+    worth = [(one, my_samples.worth_of([one], read), my_samples.is_least([one], read)) for one in finished]
     return await asyncio.to_thread(part_from, lines, before, known_before, worth, walked, days)
 
 
@@ -506,6 +524,8 @@ def answer(period: str, zone: str, commanders: Sequence[Mapping[str, Any]], comm
         "read_to": whole.read_to,
         "jumps": whole.jumps,
         "light_years": round(whole.light_years),
+        "carrier_jumps": whole.carrier_jumps,
+        "carried_ly": round(whole.carried_ly),
         "systems": len(whole.systems),
         "bodies": whole.bodies,
         "mapped": whole.mapped,
@@ -514,11 +534,13 @@ def answer(period: str, zone: str, commanders: Sequence[Mapping[str, Any]], comm
         "walked_first": len(whole.walked_first),
         "walked_unknown": len(whole.walked_unknown - whole.walked_first),
         "samples": len(whole.samples),
+        "sampled_on": len(whole.sampled_on),
         "sampled_cr": sum(one[3] for one in whole.samples),
         "sold_samples_cr": whole.sold_samples_cr,
         "sold_scans_cr": whole.sold_scans_cr,
         "life": life(whole.samples, pictures),
         "best_day": best and {"day": best[0], "samples": best[1].samples, "worth_cr": best[1].worth_cr,
+                              "worth_is_least": best[1].is_least,
                               "light_years": round(best[1].light_years), "jumps": best[1].jumps},
         "farthest": whole.farthest and {
             "system_id64": whole.farthest.system_id64, "system_name": whole.farthest.system_name,

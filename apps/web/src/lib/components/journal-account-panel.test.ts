@@ -235,6 +235,27 @@ describe('private journal import', () => {
     },
   );
 
+  it.each([
+    [
+      { events_inserted: 1, duplicates_skipped: 1, events_filled: 1 },
+      '1 new entry. 1 says what another says already. 1 older entry has more in it now.',
+    ],
+    [
+      { events_inserted: 28_000, duplicates_skipped: 1_900, events_filled: 0 },
+      // Some lines are kept once, also of an account that had none before.
+      '28,000 new entries. 1,900 say what others say already.',
+    ],
+  ])('says what came of an import: %o', async (came, words) => {
+    mockUpload(result({ receipt: { ...saved, ...came } }));
+    render(JournalAccountPanel);
+    await selectFile();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Import journals' }),
+    );
+    const said = await screen.findByText(/new entr/u);
+    expect(said.textContent!.replace(/\s+/gu, ' ').trim()).toBe(words);
+  });
+
   it('asks for old journals once more, says what they gained, and then stops asking', async () => {
     vi.mocked(api.getFilesToSendAgain)
       .mockResolvedValueOnce(1312)
