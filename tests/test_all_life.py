@@ -22,9 +22,9 @@ STAR = rules.Neighbour(2, None, "star", None, 700_000.0, 5000.0, None)
 EVERY = [one for system in SYSTEMS for one in system]
 
 
-def star_class(letter: str) -> str:
-    """"D" as the galaxy tables have it."""
-    return {"D": "DA4", "TTS": "T Tauri Star"}.get(letter, f"{letter}5")
+def star_class(letter: str | None) -> str | None:
+    """"D" as the galaxy tables have it. None: its class is not known."""
+    return letter and {"D": "DA4", "TTS": "T Tauri Star"}.get(letter, f"{letter}5")
 
 
 def ours(one: Real, **more) -> rules.Planet:
@@ -36,7 +36,7 @@ def ours(one: Real, **more) -> rules.Planet:
         signals={"Biological": one.signals}, signals_at=COUNTED, volcanism=one.volcanism or "No volcanism"), **more)
 
 
-def around(star: str) -> dict[int, rules.Neighbour]:
+def around(star: str | None) -> dict[int, rules.Neighbour]:
     """The planet round its star, or round the middle of a pair."""
     if star == "pair":
         return {1: replace(STAR, body_pk=1, parent_pk=3, kind="planet"), 3: replace(STAR, body_pk=3, kind="barycentre"),
