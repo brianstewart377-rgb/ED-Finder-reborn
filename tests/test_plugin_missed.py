@@ -189,6 +189,31 @@ def test_a_refused_part_that_is_taken_later_is_done_with(pc, monkeypatch):
     assert "missed" not in pc.config.get_str(plugin.TAKEN_SETTING)
 
 
+def test_a_part_refused_twice_is_kept_though_what_came_after_it_is_taken(pc):
+    """The rest of a long part goes in batches: one can be refused, and the next one taken."""
+    name = pc.flies(0)
+    lines = plugin.ExplorationFile(name).read_all((pc.folder / name).read_bytes())
+
+    def left() -> list[int]:
+        taken = plugin.Taken(lambda: pc.config)
+        return [one.start for one in taken.left_in(name, list(lines), len(JOURNAL))[0]]
+    starts = [one.start for one in lines]
+    taken = plugin.Taken(lambda: pc.config)
+    taken.took(lines[:2])
+    taken.missed(lines[2:9], refused=True)
+    taken.took(lines[9:])
+    assert left() == starts[2:9]
+    # At the next start of EDMC: refused again, taken, and nothing more heard of the last two.
+    again = plugin.Taken(lambda: pc.config)
+    again.missed(lines[2:5], refused=True)
+    again.took(lines[5:7])
+    assert left() == starts[2:5] + starts[7:9]
+    again.took(lines[7:9])
+    assert left() == starts[2:5]
+    again.took(lines[2:5])
+    assert left() == [] and "missed" not in pc.config.get_str(plugin.TAKEN_SETTING)
+
+
 def test_lines_pushed_out_of_a_full_queue_go_at_the_next_start(pc, monkeypatch):
     pc.flies(0)
     monkeypatch.setattr(plugin, "QUEUE_MAX", 5)

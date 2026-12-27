@@ -87,6 +87,22 @@ def _words(value: str | None) -> str:
     return ' '.join((value or '').casefold().split())
 
 
+def _volcanism(body: Mapping[str, Any]) -> bool | None:
+    """Whether a body has volcanism; None where nobody has said.
+
+    The game's scan of a planet always says, and says "none" with an empty
+    word, which Spansh's file passes on as nothing at all. So a planet that has
+    been scanned, which its temperature shows, and has no word for volcanism has
+    none. Without a temperature nothing is known of it yet. A star has no
+    volcanism to scan for.
+    """
+    said = _words(body['volcanism'])
+    if said:
+        return said != 'no volcanism'
+    scanned = _words(body['body_type']) == 'planet' and body['surface_temperature_k'] is not None
+    return False if scanned else None
+
+
 def galaxy_body_facts(
     bodies: Sequence[Mapping[str, Any]],
     rings: Sequence[Mapping[str, Any]],
@@ -99,11 +115,13 @@ def galaxy_body_facts(
     body that is still there and is not a barycentre or a belt cluster, and a
     reserve only where the body's own rings and belts that are still there
     agree on one. On 22 November 2026 every fact of every such body of the
-    twelve real test systems came out the same as Ratings V4's.
+    twelve real test systems came out the same as Ratings V4's. Since 27 December
+    2026 one differs, on purpose: a scanned planet with no word for volcanism has
+    none (``_volcanism``), where it was "not known".
 
     ``bodies``: body_pk, body_type, lifecycle_state, body_class,
-    spectral_class, is_tidally_locked, and the words for volcanism and
-    terraforming_state. ``rings`` (rings and belts): body_pk, reserve (its
+    spectral_class, surface_temperature_k, is_tidally_locked, and the words for
+    volcanism and terraforming_state. ``rings`` (rings and belts): body_pk, reserve (its
     words) and lifecycle_state.
     """
     reserves: dict[int, set[str]] = {}
@@ -115,12 +133,12 @@ def galaxy_body_facts(
         if body['lifecycle_state'] != 'ACTIVE' or _words(body['body_type']).replace('_', ' ') in (
                 'barycentre', 'belt cluster'):
             continue
-        volcanism, terraforming = _words(body['volcanism']), _words(body['terraforming_state'])
+        terraforming = _words(body['terraforming_state'])
         own = reserves.get(body['body_pk'], set())
         facts[body['body_pk']] = {
             'body_class': body['body_class'],
             'spectral_class': body['spectral_class'],
-            'volcanism': volcanism != 'no volcanism' if volcanism else None,
+            'volcanism': _volcanism(body),
             'terraformable': terraforming != 'not terraformable' if terraforming else None,
             'tidally_locked': body['is_tidally_locked'],
             'reserve_level': next(iter(own)) if len(own) == 1 else None,

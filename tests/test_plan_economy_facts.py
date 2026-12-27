@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 import sys
 
@@ -15,8 +16,10 @@ from edfinder_api.routers.plan_economy_facts import (  # noqa: E402
     aggregate_reserve_levels,
     economy_kind,
     economy_topology,
+    galaxy_body_facts,
     own_class,
 )
+from tests.helpers.real_systems import load_source_fixture  # noqa: E402
 
 
 pytestmark = pytest.mark.unit
@@ -139,6 +142,36 @@ def _body(body_pk, body_type='Planet', parent=None, lifecycle='ACTIVE'):
         'body_type': body_type,
         'direct_parent_body_pk': parent,
         'lifecycle_state': lifecycle,
+    }
+
+
+def test_a_scanned_planet_with_no_word_for_volcanism_has_none() -> None:
+    """The game's scan says "none" with an empty word, and Spansh's file then has
+    no word at all. Over the planets of the twelve real test systems, 143 have
+    none in the file: they were called "not known"."""
+    _, _, payloads = load_source_fixture(ROOT / 'tests/fixtures/ratings_v4_sources')
+    seen: Counter[tuple[str, str | None, bool | None]] = Counter()
+    for payload in payloads:
+        rows = [{
+            'body_pk': body['id64'], 'body_type': body['type'].lower(), 'lifecycle_state': 'ACTIVE',
+            'body_class': body.get('subType'), 'spectral_class': body.get('spectralClass'),
+            'surface_temperature_k': body.get('surfaceTemperature'),
+            'is_tidally_locked': body.get('rotationalPeriodTidallyLocked'),
+            'volcanism': body.get('volcanismType'), 'terraforming_state': body.get('terraformingState'),
+        } for body in payload['system']['bodies']]
+        facts = galaxy_body_facts(rows, [])
+        for row in rows:
+            if row['body_pk'] in facts:
+                word = row['volcanism'] if row['volcanism'] in (None, 'No volcanism') else 'named'
+                seen[row['body_type'], word, facts[row['body_pk']]['volcanism']] += 1
+        # The same planets had nobody scanned them: nothing is known.
+        unseen = galaxy_body_facts([{**row, 'surface_temperature_k': None} for row in rows
+                                    if row['volcanism'] is None], [])
+        assert all(fact['volcanism'] is None for fact in unseen.values())
+    assert seen == {
+        ('planet', 'named', True): 124, ('planet', 'No volcanism', False): 60, ('planet', None, False): 143,
+        # A star has none to scan for.
+        ('star', None, None): 33,
     }
 
 

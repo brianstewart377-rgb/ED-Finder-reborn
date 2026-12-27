@@ -136,7 +136,10 @@ describe('"Why here?"', () => {
             const reserves = block.querySelector('[data-why-reserves]');
             expect(reserves !== null).toBe(numbers.if_reserve != null);
             if (reserves)
-              expect(said(reserves)).toContain(reserveRangeWords(numbers)!);
+              // The number shown is the one with the best reserves.
+              expect(said(reserves)).toBe(
+                `Reserves are not known, so they count as pristine, the best there is: ${reserveRangeWords(numbers)}.`,
+              );
           }
           // The port's other economies, each with where it would sit.
           const others = [...section.querySelectorAll('[data-why-other]')];
@@ -585,7 +588,7 @@ describe('"Why here?" checked by hand', () => {
     );
     // What "port starts with" is true of, with the guide's page.
     expect(said(why.querySelector('[data-why-colony-port]'))).toBe(
-      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',
+      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with its own economy alone. The body can still add to it or take from it.',
     );
     // The rules, each headed by the id the others name it by.
     expect(lines(why, '[data-why-rule] strong')).toEqual([

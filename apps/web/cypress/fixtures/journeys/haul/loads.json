@@ -2535,6 +2535,7 @@
         }
       ],
       "shorter_flights": null,
+      "fewer_stops": null,
       "not_covered": [
         {
           "symbol": "cmmcomposite",
@@ -4063,6 +4064,7 @@
           }
         ],
         "shorter_flights": null,
+        "fewer_stops": null,
         "not_covered": [],
         "elsewhere": [],
         "stations": [
@@ -4447,6 +4449,7 @@
           }
         ],
         "shorter_flights": null,
+        "fewer_stops": null,
         "not_covered": [],
         "elsewhere": [],
         "stations": [
@@ -5003,6 +5006,7 @@
           }
         ],
         "shorter_flights": null,
+        "fewer_stops": null,
         "not_covered": [],
         "elsewhere": [],
         "stations": [

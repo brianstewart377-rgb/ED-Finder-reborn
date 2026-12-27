@@ -1,5 +1,5 @@
 import { parseJournalFilesStreaming } from '@ed-finder/planner-core/journal';
-import type { HeldReason } from './held';
+import { linesNotRead, type HeldReason } from './held';
 import type { ParsedFile } from './uploader';
 
 // Streaming, pull-driven parse worker. The main thread pulls one file at a
@@ -63,7 +63,7 @@ async function processNext(): Promise<
     if (parsed.preview.skipped_lines)
       held.push({
         name,
-        reason: `${parsed.preview.skipped_lines === 1 ? '1 line' : `${parsed.preview.skipped_lines} lines`} of it could not be used. The rest is in.`,
+        reason: linesNotRead(parsed.preview.skipped_lines),
       });
     return {
       type: 'file',

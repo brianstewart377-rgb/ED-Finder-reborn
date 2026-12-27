@@ -282,6 +282,17 @@ def test_real_dockings_are_read_as_the_game_gave_them():
     assert read["no_pads"].pads is None and read["no_economies"].economies == ()
 
 
+def test_a_criminal_outposts_economy_has_plans_name_from_both_sources():
+    """The game and Spansh call it "Service". Plan calls it Contraband, and compares names."""
+    row = {**as_a_row(dockings()["largest_share"]), "economies": [{"name": "Service", "proportion": 1.0}]}
+    assert ports_seen.feed_reading(row).economies == (Economy("Contraband", 1.0, 1),)
+    station = {"name": "Test Port", "station_type": "outpost", "source_updated_at": NOON, "services_complete": False}
+    file = ports_seen.file_reading(station, [{"public_code": "service", "is_primary": True, "is_secondary": False}], [])
+    assert file.economies == (Economy("Contraband", None, 1),)
+    # So the feed's own figure stands when a newer file names the same one.
+    assert seen(ports_seen.feed_reading({**row, "source_record_ts": NOON - DAY}), file)[0] == "docking"
+
+
 def test_a_megaship_the_feed_once_saw_here_is_not_listed():
     assert ports_seen._moves(ports_seen.feed_reading(as_a_row(dockings()["no_economies"])))
     assert not ports_seen._moves(ports_seen.feed_reading(as_a_row(dockings()["largest_share"])))
