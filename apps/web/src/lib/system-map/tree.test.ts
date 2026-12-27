@@ -10,6 +10,7 @@ import {
 import { layoutOf } from './layout';
 import {
   buildTree,
+  inOrder,
   pairMembers,
   ringsInWords,
   systemFromDetail,
@@ -382,5 +383,24 @@ describe('rings', () => {
     // Our data: a metal-rich ring inside an icy one.
     expect(ringsInWords(rings)).toBe('rings: metal rich, icy');
     expect(ringsInWords([])).toBeNull();
+  });
+});
+
+describe('the bodies as a list', () => {
+  it('has each moon right after its planet and a step further in, and every body once', () => {
+    const tree = treeOf('sol');
+    const list = inOrder(tree).map(({ node, depth }) => [node.name, depth]);
+    const from = (name: string) => list.findIndex(([one]) => one === name);
+    expect(list[0]).toEqual(['Sol', 0]);
+    expect(list.slice(from('Earth'), from('Earth') + 3)).toEqual([
+      ['Earth', 0],
+      ['Moon', 1],
+      ['Mars', 0],
+    ]);
+    const bodies = [...tree.nodes.values()].filter(
+      (node) => node.type !== 'barycentre',
+    );
+    expect(list).toHaveLength(bodies.length);
+    expect(new Set(list.map(([name]) => name)).size).toBe(bodies.length);
   });
 });
