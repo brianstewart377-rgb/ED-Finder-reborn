@@ -272,7 +272,7 @@
     </Nothing>
   {:else if asked.isError && !answer}
     <Nothing trouble title="Your systems could not be read">
-      ED-Finder did not answer just now.
+      Try again in a minute.
       {#snippet keys()}<Key kind="main" onclick={() => void asked.refetch()}
           >Try again</Key
         >{/snippet}

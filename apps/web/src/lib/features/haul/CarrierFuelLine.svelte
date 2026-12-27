@@ -29,6 +29,11 @@
   } = $props();
 
   const fuel = $derived(carrierFuel(carrier, now, loadT));
+  /** The line up to where the system's name ends, and the rest of it: its copy
+   * sign stands beside the name. */
+  const cut = $derived(
+    to && way.includes(to) ? way.indexOf(to) + to.length : way.length,
+  );
   const route = createMyRoute();
   /** Whose carrier it is: they buy its tritium. */
   const whose = $derived(
@@ -39,14 +44,17 @@
 </script>
 
 <p class="fuel" data-testid="haul-carrier-fuel">
-  {way}{#if to}<CopyText text={to} />{/if}{#if fuel}{#if fuel.cost},
+  {way.slice(0, cut)}{#if to}<CopyText text={to} />{/if}{way.slice(
+    cut,
+  )}{#if fuel}{#if fuel.cost},
       <strong>{fuel.cost}</strong>{/if}.
     {fuel.has ?? ''}
     {#if fuel.enough}That is enough.{/if}
     {#if fuel.seller}
       {@const { station, system, away } = fuel.seller}
-      Nearest seller: {station}, {system ? `${system}, ` : ''}{away}
-      {#if system}<CopyText text={system} />{/if}
+      Nearest seller: {station}, {#if system}{system}<CopyText
+          text={system}
+        />{/if}{system ? ', ' : ''}{away}
       {#if system && carrier.tritium_near}<NextInEdmc
           small
           stop={{
@@ -68,5 +76,9 @@
   }
   strong {
     font-weight: 650;
+  }
+  /* What comes after the sign is a comma or a colon: close to it. */
+  .fuel :global(.copy-text) {
+    margin-right: -0.2rem;
   }
 </style>

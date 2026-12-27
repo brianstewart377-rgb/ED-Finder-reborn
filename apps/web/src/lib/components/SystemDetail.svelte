@@ -671,7 +671,7 @@
     </header>
     <Nothing
       trouble
-      title={notFound ? 'No such system' : 'Not just now'}
+      title={notFound ? 'Not known here' : 'Not just now'}
       data-unavailable-fields
       data-availability={notFound ? 'unknown' : 'unavailable'}
     >
