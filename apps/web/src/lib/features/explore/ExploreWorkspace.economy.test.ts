@@ -725,6 +725,11 @@ describe('Find by economy on the Explore page', () => {
       const offer = await screen.findByText(
         'Nothing on this page can be claimed today.',
       );
+      // Its room is there before the answer is, and nothing to read or press in
+      // it: the list does not sink when it comes.
+      expect(offer).not.toBeVisible();
+      expect(offer).toHaveAttribute('data-none-now', 'waiting');
+      await waitFor(() => expect(offer).toBeVisible());
       // One line among the others about the list, and no box over it.
       expect(offer.closest('.results-bar')).not.toBeNull();
       await fireEvent.click(screen.getByRole('button', { name: SWITCH }));

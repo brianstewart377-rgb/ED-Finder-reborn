@@ -571,6 +571,47 @@ describe('What a visitor does', () => {
       cy.checkA11y('.inspect-popout:not([hidden])');
     });
 
+  // Whether each can be claimed is asked for once the systems are there. They
+  // stay where they are as that answer comes: nobody loses the one they read, or
+  // comes back from the map to another one.
+  for (const [width, height, look] of [
+    [360, 800, 'steel'],
+    [390, 844, 'hud'],
+    [412, 915, 'steel'],
+    [1440, 900, 'hud'],
+  ] as const)
+    it(`has the systems where they are when it is said which can be claimed, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      findByEconomyAnswers();
+      let answer = () => {};
+      cy.intercept(
+        'POST',
+        '/api/v1/can-claim',
+        () => new Promise<void>((go) => (answer = go)),
+      ).as('claims');
+      cy.visit('/find?page_size=10&by=economy&economy=Refinery', {
+        onBeforeLoad: (page) => {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      const tops = ($rows: JQuery<HTMLElement>) =>
+        [...$rows].map((row) => Math.round(row.getBoundingClientRect().top));
+      cy.get('[data-can-claim=waiting]').should('have.length', 10);
+      cy.document().its('fonts.status').should('equal', 'loaded');
+      cy.get('[data-system-result]').then(($rows) => {
+        const before = tops($rows);
+        cy.then(() => answer());
+        cy.contains('[data-none-now]', 'can be claimed today').should(
+          'be.visible',
+        );
+        cy.get('[data-can-claim=waiting]').should('not.exist');
+        cy.get('[data-system-result]').then(($now) =>
+          expect(tops($now), 'where each one begins').to.deep.equal(before),
+        );
+      });
+    });
+
   it('finds the best systems for an economy, and is told why one is there', () => {
     findByEconomyAnswers();
     const HD_52057 = '168288845';

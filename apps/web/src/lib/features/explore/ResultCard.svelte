@@ -221,6 +221,20 @@
     align-items: center;
     gap: 0.3rem 0.5rem;
   }
+  /* On a phone, whether it can be claimed is mostly two rows of words, and "A
+     long flight in" a row of its own under them. They have that room before the
+     answer is there: the list would sink as it comes. */
+  @media (max-width: 30rem) {
+    .best .marks :global(.can-claim > .pill) {
+      min-height: calc(2.49rem + 3px);
+    }
+  }
+  @media (max-width: 25rem) {
+    .stack .marks {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
   .stack {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
