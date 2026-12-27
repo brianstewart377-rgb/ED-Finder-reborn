@@ -3,6 +3,7 @@
   // while Architect Mode is open in the game: Tab or Enter goes to the next
   // number. What is typed is kept as each number is left, and one Undo takes
   // one number back, as with the counts on the bodies.
+  import { SvelteSet } from 'svelte/reactivity';
   import type { PlanBodiesV1 } from '$lib/api';
   import { buildBodyTree, flattenBodyTree, placeName } from './locations';
   import {
@@ -30,7 +31,8 @@
   const id = $props.id();
   /** The most the site takes for a body. */
   const MOST = 64;
-  type Kind = 'orbital' | 'surface';
+  const KINDS = ['orbital', 'surface'] as const;
+  type Kind = (typeof KINDS)[number];
 
   const rows = $derived(
     flattenBodyTree(buildBodyTree(bodies)).map((place) => {
@@ -50,18 +52,18 @@
     }),
   );
   const missing = $derived(rows.filter((row) => row.orbital === null).length);
-  /** The box whose words are no number the site takes. */
-  let wrong = $state<string | null>(null);
+  /** The boxes whose words are no number the site takes. */
+  const wrong = new SvelteSet<string>();
   let list = $state<HTMLElement>();
 
   function keep(ref: string, kind: Kind, input: HTMLInputElement): void {
     const text = input.value.trim();
     const value = text === '' ? null : Number(text);
     if (value !== null && !(/^\d+$/u.test(text) && value <= MOST)) {
-      wrong = `${ref} ${kind}`;
+      wrong.add(`${ref} ${kind}`);
       return;
     }
-    if (wrong === `${ref} ${kind}`) wrong = null;
+    wrong.delete(`${ref} ${kind}`);
     onslot(ref, kind, value);
   }
 
@@ -75,7 +77,10 @@
         event.key === 'Enter' ? 'input' : `input[data-kind="${kind}"]`,
       ) ?? []),
     ];
-    boxes[boxes.indexOf(event.currentTarget) + step]?.focus();
+    // After the last there is none: leaving it keeps its number.
+    const next = boxes[boxes.indexOf(event.currentTarget) + step];
+    if (next) next.focus();
+    else if (event.key === 'Enter') event.currentTarget.blur();
   }
 </script>
 
@@ -91,8 +96,8 @@
       ? `~${row.guess}`
       : '?'}
     aria-label={`${row.name}, ${kind === 'orbital' ? 'in orbit' : 'on the ground'}`}
-    aria-invalid={wrong === key}
-    aria-describedby={wrong === key ? `${id}-wrong` : undefined}
+    aria-invalid={wrong.has(key)}
+    aria-describedby={wrong.has(key) ? `${id}-${row.ref}-${kind}` : undefined}
     data-kind={kind}
     data-slot-box={key}
     onfocus={(event) => event.currentTarget.select()}
@@ -109,9 +114,6 @@
     ? 'Every orbital count is in.'
     : `${missing} ${missing === 1 ? 'body has' : 'bodies have'} no orbital count yet.`}
 </p>
-{#if wrong}<p id={`${id}-wrong`} class="plan-error" role="alert">
-    A number from 0 to {MOST}, or nothing.
-  </p>{/if}
 <div class="slot-list" bind:this={list} data-testid="plan-slot-list">
   <div class="row head" aria-hidden="true">
     <span>Body</span><span>In orbit</span><span>On the ground</span>
@@ -121,6 +123,13 @@
       <span class="name" style:--depth={row.depth}>{row.name}</span>
       {@render box(row, 'orbital')}
       {#if row.ground}{@render box(row, 'surface')}{/if}
+      {#each KINDS as kind (kind)}{#if wrong.has(`${row.ref} ${kind}`)}<p
+            id={`${id}-${row.ref}-${kind}`}
+            class="plan-error"
+            role="alert"
+          >
+            A number from 0 to {MOST}, or nothing.
+          </p>{/if}{/each}
     </div>
   {/each}
 </div>
@@ -144,6 +153,11 @@
     background: var(--well-face);
     color: var(--text-muted);
     font-size: 0.78rem;
+  }
+  .row p {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: right;
   }
   .name {
     padding-left: calc(var(--depth, 0) * 0.9rem);

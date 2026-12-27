@@ -87,6 +87,15 @@ describe('the list of slot counts', () => {
     expect(at).toHaveAttribute('aria-invalid', 'false');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(onslot).toHaveBeenCalledTimes(1);
+    // Two at once: each says it of its own.
+    const other = box('1, in orbit');
+    await fireEvent.change(at, { target: { value: '99' } });
+    await fireEvent.change(other, { target: { value: '88' } });
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(at).toHaveAttribute('aria-invalid', 'true');
+    await fireEvent.change(other, { target: { value: '8' } });
+    expect(at).toHaveAttribute('aria-invalid', 'true');
+    expect(other).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('goes to the next number with Enter, and up and down its own column', async () => {
@@ -106,6 +115,11 @@ describe('the list of slot counts', () => {
     box('Star, in orbit').focus();
     await press('ArrowUp');
     expect(box('Star, in orbit')).toHaveFocus();
+    // There is no next one after the last: Enter leaves it, which keeps it.
+    const last = screen.getAllByRole('textbox').at(-1)!;
+    last.focus();
+    await press('Enter');
+    expect(last).not.toHaveFocus();
   });
 
   it('has no axe violations', async () => {
