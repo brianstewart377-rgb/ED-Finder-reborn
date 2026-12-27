@@ -30,7 +30,8 @@ import {
   type PlannedBuild,
 } from './planned';
 import { createPlannedBuilds } from './planned-builds.svelte';
-import { isSharedWithMe, onTheWay } from './sharing';
+import { bothOf, fetchedIn, isSharedWithMe, onTheWay } from './sharing';
+import { createMyRoute } from '$lib/features/route/my-route.svelte';
 
 export type HaulLooking = ReturnType<typeof createHaulLooking>;
 
@@ -228,15 +229,34 @@ export function createHaulLooking({
   const haulingKey = $derived(chosenShared?.system_id64 ?? planKey);
   // What is on its way, under each good: of the build being looked at, or of
   // all that are being counted.
-  const coming = $derived(
+  const these = $derived(
     chosenBuild
-      ? onTheWay([chosenBuild], false)
-      : onTheWay(
-          [...builds, ...shared].filter((build) =>
-            counted.includes(build.market_id),
-          ),
-          true,
+      ? [chosenBuild]
+      : [...builds, ...shared].filter((build) =>
+          counted.includes(build.market_id),
         ),
+  );
+  const told = $derived(onTheWay(these, chosenBuild === null));
+  const route = createMyRoute();
+  /** Two who fly: each is told what the other has gone for. */
+  const twoFly = $derived(route.commanders.length > 1);
+  /** And what their own commanders have gone for, by their lists in EDMC. One
+   * alone knows that. */
+  const coming = $derived(
+    bothOf(
+      told,
+      fetchedIn(twoFly ? route.routes : [], {
+        goods: table?.goods ?? [],
+        markets: [
+          ...these.map((build) => build.market_id),
+          ...(answer?.carriers ?? []).map((one) => Number(one.carrier_id)),
+        ],
+        nameOf: (fid) =>
+          route.commanders.find((one) => one.journal_fid === fid)
+            ?.commander_name ?? null,
+        told,
+      }),
+    ),
   );
   const countedAll = $derived(
     allPlanned.length > 0
@@ -386,6 +406,9 @@ export function createHaulLooking({
     },
     get coming() {
       return coming;
+    },
+    get twoFly() {
+      return twoFly;
     },
     get countedAll() {
       return countedAll;

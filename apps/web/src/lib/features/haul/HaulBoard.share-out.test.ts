@@ -1,0 +1,375 @@
+// The shopping shared out between a member's two commanders, on the Haul page
+// from the search to what each has in EDMC. The builds, the carriers and the
+// search are recorded ones.
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as api from '$lib/api/client';
+import type { HaulAnswer, HaulSellersAnswer } from '$lib/api/client';
+import { auth, type AuthState } from '$lib/auth/auth';
+import {
+  ONE,
+  TWO,
+  routesApi,
+  theRoutes,
+} from '$lib/features/route/__fixtures__/the-routes';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
+import { commanderShown } from '$lib/persistence/stores';
+import HaulBoard from './HaulBoardTestHost.svelte';
+import { togetherTable, tonnes } from './haul';
+import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
+import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
+
+vi.mock('$lib/api/client', async () => {
+  const { routesApi: site } =
+    await import('$lib/features/route/__fixtures__/the-routes');
+  return {
+    ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
+    ...site,
+    sendMyRoute: vi.fn(),
+    getHaul: vi.fn(),
+    getHaulCarriers: vi.fn(),
+    getHaulPace: vi.fn(),
+    getHaulSellers: vi.fn(),
+    getHaulSellersTogether: vi.fn(),
+    getPluginKeys: vi.fn(),
+    getCarrierLink: vi.fn(),
+  };
+});
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+
+const lately = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+const found = whereToBuy.within_150 as unknown as HaulSellersAnswer;
+const build = {
+  ...(journey as unknown as HaulAnswer).builds[0],
+  read_at: lately,
+};
+
+/** Haul's answer, with this much brought of some goods by somebody else. */
+function haul(
+  brought: Record<string, number> = {},
+  commanders = [ONE, TWO],
+): HaulAnswer {
+  const goods = build.needs.goods.map((good) => {
+    const more = Math.min(good.left, brought[good.symbol] ?? 0);
+    return {
+      ...good,
+      provided: good.provided + more,
+      left: good.left - more,
+      to_buy: Math.max(0, good.to_buy - more),
+    };
+  });
+  const left = togetherTable([
+    { ...build, needs: { ...build.needs, goods } },
+  ] as never);
+  const needs = {
+    ...left,
+    goods: left.goods.filter((good) => good.left > 0),
+  };
+  return {
+    ...(journey as unknown as HaulAnswer),
+    claims_known: true,
+    my_commanders: commanders,
+    commanders: commanders.map((one, at) => ({
+      ...one,
+      hold_size_t: [784, 1_232][at],
+      hold_size_at: lately,
+    })),
+    builds: [{ ...build, needs }],
+    together: { ...needs, delivered: [] },
+  } as HaulAnswer;
+}
+/** The search, with nothing more to buy of these goods. */
+const without = (symbol: string): HaulSellersAnswer => ({
+  ...found,
+  goods: found.goods.filter((good) => good.symbol !== symbol),
+  stops: found.stops.map((stop) => {
+    const goods = stop.goods.filter((good) => good.symbol !== symbol);
+    return {
+      ...stop,
+      goods,
+      tonnes: goods.reduce((all, good) => all + good.tonnes, 0),
+    };
+  }),
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  localStorage.clear();
+  theAccount.clear();
+  theRoutes.clear();
+  // The other one flew last: that turns nothing round.
+  theRoutes.commanders = [TWO, ONE];
+  commanderShown.hydrate();
+  vi.mocked(api.sendMyRoute).mockImplementation(routesApi.sendMyRoute as never);
+  vi.mocked(api.getHaul).mockResolvedValue(haul());
+  vi.mocked(api.getHaulSellers).mockResolvedValue(found);
+  vi.mocked(api.getHaulSellersTogether).mockResolvedValue(found);
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [],
+  });
+  vi.mocked(api.getHaulPace).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+  vi.mocked(api.getCarrierLink).mockReturnValue(new Promise(() => {}));
+  (auth as typeof auth & { set: (value: AuthState) => void }).set({
+    authenticated: true,
+    loading: false,
+    user: { account_id: 'account-one', commander_name: null, is_owner: false },
+    ownerClaimAvailable: false,
+    error: null,
+  });
+});
+afterEach(cleanup);
+
+const press = (id: string) => fireEvent.click(screen.getByTestId(id));
+async function openWhere(): Promise<void> {
+  render(HaulBoard);
+  await screen.findByTestId('haul-table');
+  await press('haul-where-open');
+  await waitFor(() =>
+    expect(screen.queryAllByTestId('haul-stops').length).toBeGreaterThan(0),
+  );
+}
+const cards = () => screen.getAllByTestId('haul-share');
+/** What each is to buy, by who has the list in EDMC. */
+const inEdmc = (fid: string) => {
+  const list = theRoutes.routes.find((one) => one.commander === fid);
+  const all = new Map<string, number>();
+  for (const { goods } of list?.stops ?? [])
+    for (const { symbol, tonnes: some } of goods ?? [])
+      all.set(symbol, (all.get(symbol) ?? 0) + some);
+  return all;
+};
+const sum = (all: Map<string, number>) =>
+  [...all.values()].reduce((total, one) => total + one, 0);
+
+describe('the shopping shared out between two commanders', () => {
+  it('is offered beside the two keys, seen before anything is sent, and sent in one press', async () => {
+    await openWhere();
+    const keys = await screen.findAllByTestId('edmc-for');
+    expect(keys).toHaveLength(2);
+    const share = screen.getByTestId('haul-share-it');
+    expect(share).toHaveTextContent(
+      'Share it between Test Commander One and Test Commander Two',
+    );
+    await fireEvent.click(share);
+    // What each buys, One first, and nothing has left the page.
+    expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual([
+      ONE.commander_name,
+      TWO.commander_name,
+    ]);
+    expect(cards()[0]).toHaveTextContent(/trips? of 784 t/u);
+    expect(cards()[1]).toHaveTextContent(/trips? of 1,232 t/u);
+    expect(theRoutes.routes).toHaveLength(0);
+    expect(
+      (
+        await axe.run(screen.getByTestId('haul-share-out'), {
+          rules: { 'color-contrast': { enabled: false } },
+        })
+      ).violations,
+    ).toEqual([]);
+
+    await press('haul-share-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
+    const all = found.stops.flatMap((stop) => stop.goods);
+    expect(sum(inEdmc('F1000061')) + sum(inEdmc('F1000062'))).toBe(
+      all.reduce((total, good) => total + good.tonnes, 0),
+    );
+    // Each brings it to the site.
+    for (const { stops } of theRoutes.routes)
+      expect(stops.at(-1)?.station).toBe(build.site_name);
+    await waitFor(() =>
+      expect(screen.queryByTestId('haul-share-send')).toBeNull(),
+    );
+    // Haul counts both as on their way, and the boxes stand One before Two.
+    expect(screen.getByTestId('haul-now')).toHaveTextContent('on the way');
+    expect(
+      screen
+        .getAllByTestId('route-box')
+        .map((box) => within(box).getByRole('heading').textContent?.trim()),
+    ).toEqual([
+      'Your stops: Test Commander One',
+      'Your stops: Test Commander Two',
+    ]);
+    // Who sent them is not asked to take back what was told to nobody.
+    expect(screen.getAllByTestId('haul-on-the-way')[0]).toHaveTextContent(
+      /^Test Commander (One|Two) is bringing [\d,]+ t/u,
+    );
+    expect(screen.queryByTestId('haul-take-back')).toBeNull();
+  });
+
+  it('opens shared the next time, stays so while one of them still flies, and can be undone', async () => {
+    await openWhere();
+    await fireEvent.click(await screen.findByTestId('haul-share-it'));
+    cleanup();
+    await openWhere();
+    expect(cards()).toHaveLength(2);
+    await press('haul-share-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
+    // One is through. An hour later the panel is opened again.
+    theRoutes.routes = theRoutes.routes.map((one) =>
+      one.commander === 'F1000061' ? { ...one, done: one.stops.length } : one,
+    );
+    cleanup();
+    const later = Date.now() + 60 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    const asked = vi.mocked(api.getHaulSellersTogether).mock.calls.length;
+    await openWhere();
+    expect(cards()).toHaveLength(2);
+    expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(asked);
+    clock.mockRestore();
+    theRoutes.clear();
+    theRoutes.commanders = [TWO, ONE];
+    cleanup();
+    await openWhere();
+    await press('haul-share-whole');
+    expect(await screen.findAllByTestId('edmc-for')).toHaveLength(2);
+    expect(screen.queryByTestId('haul-share')).toBeNull();
+  });
+
+  it('is still offered beside "Send to ... too", where both would have bought it all', async () => {
+    await openWhere();
+    await fireEvent.click((await screen.findAllByTestId('edmc-for'))[0]);
+    expect(await screen.findByTestId('edmc-too')).toBeVisible();
+    await press('haul-share-it');
+    expect(screen.getByTestId('haul-share-out')).toHaveTextContent(
+      'Test Commander Two: In the place of the stops you sent before.',
+    );
+  });
+
+  it('says who has their part when the second was not taken, and sends only that one again', async () => {
+    // Both have the whole list from before.
+    await openWhere();
+    for (const one of [ONE, TWO])
+      await routesApi.sendMyRoute('', {
+        kind: 'buying',
+        commander: one.journal_fid,
+        stops: [{ system_id64: '10477373803', system: 'Sol' }],
+      } as never);
+    cleanup();
+    await openWhere();
+    await fireEvent.click(await screen.findByTestId('haul-share-it'));
+    // Not even the first is taken: then the second is not tried.
+    vi.mocked(api.sendMyRoute).mockRejectedValueOnce(new Error('away'));
+    await press('haul-share-send');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The site did not answer\. Try again\.$/u,
+    );
+    expect(api.sendMyRoute).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('haul-share-send')).toHaveTextContent(
+      'Send each their own',
+    );
+    vi.mocked(api.sendMyRoute).mockClear();
+    vi.mocked(api.sendMyRoute)
+      .mockImplementationOnce(routesApi.sendMyRoute as never)
+      .mockRejectedValueOnce(new Error('away'));
+    await press('haul-share-send');
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('One has their part'),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Test Commander One has their part in EDMC. Test Commander Two does not, and still has the stops from before. The site did not answer. Try again.',
+    );
+    const first = inEdmc('F1000061');
+    expect(inEdmc('F1000062').size).toBe(0);
+    const again = screen.getByTestId('haul-share-send');
+    expect(again).toHaveTextContent('Send to Test Commander Two');
+    await fireEvent.click(again);
+    await waitFor(() => expect(inEdmc('F1000062').size).toBeGreaterThan(0));
+    // The first one's was not touched.
+    expect(inEdmc('F1000061')).toEqual(first);
+    expect(
+      vi.mocked(api.sendMyRoute).mock.calls.map(([, to]) => to.commander),
+    ).toEqual(['F1000061', 'F1000062', 'F1000062']);
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('when a friend has brought some meanwhile, says that the lists are as they were, and shares out only what is left', async () => {
+    await openWhere();
+    await fireEvent.click(await screen.findByTestId('haul-share-it'));
+    await press('haul-share-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
+    const before = theRoutes.now();
+    // The friend brings all that was to buy of one good, in two loads.
+    const { symbol, name, to_buy } = build.needs.goods.find((good) =>
+      found.stops.some((stop) =>
+        stop.goods.some((one) => one.symbol === good.symbol),
+      ),
+    )!;
+    vi.mocked(api.getHaulSellersTogether).mockResolvedValue(without(symbol));
+    const way = () =>
+      screen
+        .queryAllByTestId('haul-on-the-way')
+        .find((line) =>
+          line.closest('tr')?.textContent?.includes(name ?? symbol),
+        )?.textContent ?? '';
+    // First all but 100 t: no more than that is said to be on its way.
+    vi.mocked(api.getHaul).mockResolvedValue(haul({ [symbol]: to_buy - 100 }));
+    await press('haul-refresh');
+    await waitFor(() => expect(way()).toMatch(/is bringing 100 t/u));
+    // Then the rest, and nobody is said to bring it any more.
+    vi.mocked(api.getHaul).mockResolvedValue(haul({ [symbol]: to_buy }));
+    await press('haul-refresh');
+    await waitFor(() => expect(way()).toBe(''));
+    expect(theRoutes.now()).toEqual(before);
+    expect(screen.getByTestId('haul-where-stale')).toHaveTextContent(
+      'The stops in EDMC are as you sent them.',
+    );
+    await press('haul-look-again');
+    await waitFor(() =>
+      expect(screen.queryByTestId('haul-where-stale')).toBeNull(),
+    );
+    for (const card of cards())
+      expect(within(card).queryByText(name ?? symbol)).toBeNull();
+    await press('haul-share-send');
+    await waitFor(() => expect(theRoutes.now()).not.toEqual(before));
+    await waitFor(() =>
+      expect(screen.queryByTestId('haul-share-send')).toBeNull(),
+    );
+    for (const fid of ['F1000061', 'F1000062']) {
+      expect(inEdmc(fid).has(symbol)).toBe(false);
+      expect(inEdmc(fid).size).toBeGreaterThan(0);
+    }
+    expect(tonnes(sum(inEdmc('F1000061')) + sum(inEdmc('F1000062')))).toBe(
+      tonnes(
+        without(symbol).stops.reduce((total, stop) => total + stop.tonnes, 0),
+      ),
+    );
+  });
+
+  it('is nothing at all to a member with one commander, or where one is picked for the whole site', async () => {
+    theRoutes.commanders = [ONE];
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    await openWhere();
+    expect(await screen.findByTestId('edmc-send')).toHaveTextContent(
+      'Send to EDMC',
+    );
+    expect(screen.queryByTestId('haul-share-it')).toBeNull();
+    // Nor is one told what they are on their way for themselves.
+    const before = screen.getByTestId('haul-now').textContent;
+    await press('edmc-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+    await screen.findByTestId('route-box');
+    expect(screen.getByTestId('haul-now').textContent).toBe(before);
+    expect(screen.queryByTestId('haul-on-the-way')).toBeNull();
+    cleanup();
+    theRoutes.clear();
+    theRoutes.commanders = [TWO, ONE];
+    vi.mocked(api.getHaul).mockResolvedValue(haul());
+    commanderShown.set(ONE.journal_fid);
+    await openWhere();
+    expect(await screen.findByTestId('edmc-send')).toBeVisible();
+    expect(screen.queryByTestId('haul-share-it')).toBeNull();
+  });
+});

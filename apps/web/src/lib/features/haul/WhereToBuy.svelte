@@ -18,6 +18,7 @@
     type AutocompleteSystem,
     type HaulBuild,
     type HaulCarrierPlace,
+    type HaulCommanderHold,
     type HaulOffer,
     type HaulPad,
     type HaulSellersAnswer,
@@ -45,7 +46,8 @@
   import Term from '$lib/features/explore/Term.svelte';
   import OwnPort from './OwnPort.svelte';
   import { stationAge, stationPlace } from './station-words';
-  import StopsToSend from './StopsToSend.svelte';
+  import { flyersOf, sharesSent } from './share-out';
+  import StopsForWhom from './StopsForWhom.svelte';
   import {
     ARRIVAL_CHOICES,
     arrivalText,
@@ -82,6 +84,7 @@
     carriers = [],
     tell = null,
     bringTo = () => [],
+    holds = null,
     shown = false,
   }: {
     marketId: number | null;
@@ -97,6 +100,8 @@
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
     /** Where what is bought at the stops of an answer goes. */
     bringTo?: (answer: HaulSellersAnswer) => readonly RouteStop[];
+    /** What each commander's ship holds, where they can share it out. */
+    holds?: readonly HaulCommanderHold[] | null;
     /** Whether its panel is open: nothing is looked up while it is shut. */
     shown?: boolean;
   } = $props();
@@ -131,6 +136,7 @@
   const beforeStations = $derived(
     answer !== null && answer.position_known && !Array.isArray(answer.stations),
   );
+  const mayLookAgain = $derived(!loading && (stale || beforeStations));
   let order = $state<StationOrder>('goods');
   // The stations whose goods are shut, by market number: every station's
   // goods are written out on its row until the member shuts them.
@@ -303,9 +309,11 @@
         .map((good) => ({ ...good, name: good.name ?? good.symbol })),
     ),
   });
+  const flyers = $derived(flyersOf(route.commanders, holds));
   const underWay = $derived.by(() => {
     const found = answer;
     if (!found?.stops) return false;
+    if (flyers && sharesSent(found.stops, route.routes, flyers)) return true;
     const shops = stopsOf(found);
     return route.routes.some(
       (one) =>
@@ -552,21 +560,36 @@
     {:else if stale}
       <p role="status" data-testid="haul-where-stale">
         {together
-          ? 'The builds you are counting, or what they need, have changed since;'
-          : "This build's needs have changed since;"} press Find stations again.
+          ? 'The builds you are counting, or what they need, have changed since.'
+          : "This build's needs have changed since."}
+        {#if underWay}The stops in EDMC are as you sent them. Look again before
+          the next round, and only what is left is in the new ones.{/if}
       </p>
     {:else if beforeStations}
       <p role="status" data-testid="haul-where-before-stations">
-        This search was made before stations were listed; press Find stations
-        again.
+        This search was made before stations were listed.
       </p>
     {/if}
-    {#if forMap}
-      <Key onclick={showOnMap} data-testid="haul-show-on-map">
-        {#snippet icon()}<MapIcon size={17} aria-hidden="true" />{/snippet}
-        Show on map
-      </Key>
-    {:else if answer.stations?.length && !answer.places}
+    {#if forMap || mayLookAgain}
+      <div class="of-the-search">
+        {#if mayLookAgain}
+          <Key
+            onclick={() => {
+              nearAsFound();
+              void find(false);
+            }}
+            data-testid="haul-look-again">Look again</Key
+          >
+        {/if}
+        {#if forMap}
+          <Key onclick={showOnMap} data-testid="haul-show-on-map">
+            {#snippet icon()}<MapIcon size={17} aria-hidden="true" />{/snippet}
+            Show on map
+          </Key>
+        {/if}
+      </div>
+    {/if}
+    {#if !forMap && answer.stations?.length && !answer.places}
       <!-- Kept on this browser from before an answer said where its stations are. -->
       <p class="state-copy" data-testid="haul-no-map-yet">
         Press Find stations again to see these on the map.
@@ -605,7 +628,7 @@
             >
           </div>
         {/if}
-        <StopsToSend {answer} {stale} {tell} bringTo={bringTo(answer)} />
+        <StopsForWhom {route} {answer} {flyers} {stale} {tell} {bringTo} />
         {#if answer.not_covered.length > 0 && !answer.elsewhere?.length}
           <!-- An answer kept on this browser from before each good said
                where the rest of it can be had. -->
@@ -888,6 +911,11 @@
 </section>
 
 <style>
+  .of-the-search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
   .where-to-buy h3 {
     margin: 0 0 0.4rem;
     color: var(--heading);

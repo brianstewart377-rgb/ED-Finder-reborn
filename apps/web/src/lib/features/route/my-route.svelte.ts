@@ -13,6 +13,7 @@ import {
   moveMyRoute,
   sendMyRoute,
   takeOffMyRoute,
+  type HaulCommander,
   type HaulSellersAnswer,
   type MyRoute,
   type MyRoutes,
@@ -87,6 +88,13 @@ export type Before = MyRoute & {
    *  a claim or a place to sell. */
   waits?: boolean;
 };
+
+/** In the order of their names, as the switch for whose builds are shown has
+ *  them: the order they come in is of who flew last, and changes all evening. */
+export const byName = (commanders: readonly HaulCommander[]): HaulCommander[] =>
+  commanders.toSorted((a, b) =>
+    a.commander_name.localeCompare(b.commander_name),
+  );
 
 /** "Your trip “A week out”" or "Your shopping". */
 export const whatWaits = ({

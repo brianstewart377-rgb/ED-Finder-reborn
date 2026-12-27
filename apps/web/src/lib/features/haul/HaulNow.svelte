@@ -69,6 +69,22 @@
     about ? percentDone(about.progress) : table ? shareDelivered(table) : null,
   );
   const aboardT = $derived(table ? table.left_t - table.to_buy_t : 0);
+  /** What somebody has gone for, where two of them fly: no more of a good than
+   * is still to buy. */
+  const comingT = $derived(
+    (at.twoFly ? (table?.goods ?? []) : []).reduce(
+      (total, good) =>
+        total +
+        Math.min(
+          good.to_buy,
+          (at.coming.get(good.symbol) ?? []).reduce(
+            (all, line) => all + line.tonnes,
+            0,
+          ),
+        ),
+      0,
+    ),
+  );
   const carrierWord = $derived(
     (answer?.carriers?.length ?? 0) > 1 ? 'carriers' : 'carrier',
   );
@@ -187,9 +203,16 @@
             means="still-to-buy"
             value={table.to_buy_t}
             format={(figure) => tonnes(figure)}
-            note={aboardT > 0
-              ? `${tonnes(aboardT)} is on your ${carrierWord}`
-              : `None is on your ${carrierWord}`}
+            note={[
+              aboardT > 0
+                ? `${tonnes(aboardT)} is on your ${carrierWord}`
+                : comingT > 0
+                  ? null
+                  : `None is on your ${carrierWord}`,
+              comingT > 0 ? `${tonnes(comingT)} on the way` : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
           />
         {/if}
         <BigNumber

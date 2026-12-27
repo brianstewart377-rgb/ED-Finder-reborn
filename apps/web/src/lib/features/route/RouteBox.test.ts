@@ -98,18 +98,19 @@ describe('the stops sent to EDMC', () => {
     const trip = at(0, { commander: null, kind: 'trip', route_id: 'a-trip' });
     vi.mocked(api.getMyRoute).mockResolvedValue({
       routes: [two, trip, one],
-      commanders: [ONE, TWO],
+      // In the order of their names, though the other one flew last.
+      commanders: [TWO, ONE],
     });
     render(RouteTestHost);
     const boxes = await screen.findAllByTestId('route-box');
     expect(
       boxes.map((box) => within(box).getByRole('heading').textContent!.trim()),
     ).toEqual([
-      'Your stops: Test Commander Two',
       'Your stops: Test Commander One',
+      'Your stops: Test Commander Two',
     ]);
-    expect(boxes[0]).toHaveTextContent('Stop 1 of 2');
-    expect(boxes[1]).toHaveTextContent('Stop 2 of 4');
+    expect(boxes[0]).toHaveTextContent('Stop 2 of 4');
+    expect(boxes[1]).toHaveTextContent('Stop 1 of 2');
     // The page's one main key is Where to buy.
     expect(document.querySelectorAll('.kit-key.main')).toHaveLength(0);
     await fireEvent.click(
