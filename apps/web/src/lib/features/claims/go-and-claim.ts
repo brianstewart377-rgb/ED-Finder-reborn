@@ -15,6 +15,12 @@ export interface ClaimStops {
   beacon: RouteStop;
 }
 
+export const beaconStop = (system: Id64, name: string): RouteStop => ({
+  system_id64: system,
+  system: name,
+  words: 'Place the beacon within 24 hours of buying the claim.',
+});
+
 /** The 24 hours to place the beacon begin at the station, so both say it. */
 export const claimStops = (
   seller: ClaimSeller,
@@ -28,11 +34,7 @@ export const claimStops = (
       `Buy the claim at ${seller.station_name}. The 24 hours start then.`,
     ),
   },
-  beacon: {
-    system_id64: system,
-    system: name,
-    words: 'Place the beacon within 24 hours of buying the claim.',
-  },
+  beacon: beaconStop(system, name),
 });
 
 /** Both as the next two, before what is left of a trip that is on its way. */
