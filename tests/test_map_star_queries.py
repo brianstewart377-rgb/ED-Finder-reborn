@@ -7,9 +7,16 @@ look the class up before the cut, so a box holding 55,775 systems made 55,775
 lookups to return 5,001 rows; on the Raspberry Pi that took 4.5 seconds, and
 the map's stars arrived late or not at all. Now the cut comes first.
 
-These tests hold two things on the twelve real fixture systems: the rows and
-their order are the same as the old query gave, and the number of visits to
-`bodies` is the number of rows returned, not the number of systems in the box.
+And it finds the systems by the number of the 10 light year cell they are in,
+where it went by the cell's place on x, y and z: only the number has an index
+in every galaxy.
+
+These tests hold three things, on 33 real systems within 60 light years of Eta
+Carinae: the rows and their order are the same as the old query gave, for boxes
+whose sides run through a system or along a cell's border too; the number of
+visits to `bodies` is the number of rows returned, not the number of systems in
+the box; and the site's boxes touch few cells. That PostgreSQL goes by the
+index, at the Pi's sizes, is in tests/test_exobiology_database.py.
 
 Runs on PostgreSQL 18 with every migration applied; needs
 RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
@@ -17,6 +24,7 @@ RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 import json
 import math
 import os
@@ -28,16 +36,34 @@ from psycopg.conninfo import conninfo_to_dict
 
 os.environ.setdefault("CORS_ORIGINS", "https://map-stars-test.invalid")
 
-from tests.test_galaxy_update import SOL, Galaxy, galaxy, template  # noqa: E402,F401
+from edfinder_api.routers import map as route  # noqa: E402
+from tests.helpers import exobiology_systems as real  # noqa: E402
+from v3_spansh.contracts import macro_grid_key  # noqa: E402
+from tests.test_galaxy_update import Galaxy, galaxy, run, template  # noqa: E402,F401
 
-# A box that holds the whole fixture galaxy, and one that holds only the
-# systems on the side of Sol with x below zero.
-EVERYWHERE = (-100_000.0, 100_000.0, -100_000.0, 100_000.0, -100_000.0, 100_000.0)
-WEST_OF_SOL = (-100_000.0, -0.001, -100_000.0, 100_000.0, -100_000.0, 100_000.0)
+# The widest box the address gives, over most of those systems.
+WIDE = (7284.0, 7384.0, -131.0, -31.0, 2301.0, 2379.0)
+# The half of it on this side of y = -100, where one cell ends and the next begins.
+# One of the systems lies exactly there.
+ON_THE_BORDER = "Bleia Eork VJ-P b39-1"
+BORDER_LY = -100.0
+BEYOND = (7284.0, 7384.0, -131.0, BORDER_LY, 2301.0, 2379.0)
+BEFORE = (7284.0, 7384.0, BORDER_LY, -31.0, 2301.0, 2379.0)
+# As close as two places in the game's galaxy can be.
+STEP_LY = 1 / 32
+
+
+@pytest.fixture
+def around_eta(galaxy, tmp_path) -> Galaxy:  # noqa: F811
+    """The fixture galaxy with those systems, written by the nightly update."""
+    records = real.records()
+    run(galaxy, tmp_path, records.values())
+    return replace(galaxy, records=records)
 
 
 def old_close_up(schema: str) -> str:
-    """The close-up query as it was: the class looked up before the cut."""
+    """The close-up query as it was: by the cell's place on x, y and z, and the
+    class looked up before the cut."""
     return f"""
         SELECT s.id64, s.name, s.x_ly AS x, s.y_ly AS y, s.z_ly AS z,
                s.galaxy_region_id,
@@ -63,9 +89,9 @@ def old_close_up(schema: str) -> str:
     """
 
 
-def close_up_parameters(box: tuple[float, ...], rows: int) -> tuple:
-    """The parameters the route sends for a close-up box: the 10 light year
-    grid cells the box touches, then the box itself, then the row count."""
+def old_values(box: tuple[float, ...], rows: int) -> tuple:
+    """What the route sent for it: the 10 light year grid cells the box
+    touches, then the box itself, then the row count."""
     lo_x, hi_x, lo_y, hi_y, lo_z, hi_z = box
     return (
         math.floor(lo_x / 10), math.floor(hi_x / 10),
@@ -127,59 +153,107 @@ def main_star_class(record: dict) -> str | None:
     return stars[0].get("spectralClass") if stars else None
 
 
-def systems_in(galaxy: Galaxy, box: tuple[float, ...]) -> int:  # noqa: F811
-    return galaxy.one(
-        "SELECT count(*) FROM {s}.systems WHERE x_ly BETWEEN %s AND %s "
-        "AND y_ly BETWEEN %s AND %s AND z_ly BETWEEN %s AND %s", *box)[0]
+def systems_in(records: dict[int, dict], box: tuple[float, ...]) -> list[int]:
+    """The systems whose place, in their real records, is in the box."""
+    return sorted(id64 for id64, record in records.items() if all(
+        low <= record["coords"][axis] <= high for axis, low, high in zip("xyz", box[::2], box[1::2], strict=True)))
 
 
-def test_the_fixture_galaxy_can_tell_the_two_ways_apart(galaxy: Galaxy):  # noqa: F811
-    """The tests below need a box with more systems than they ask for, a
-    smaller box inside it, and stars that have a class to look up."""
-    everywhere = systems_in(galaxy, EVERYWHERE)
-    west = systems_in(galaxy, WEST_OF_SOL)
-    assert everywhere == len(galaxy.records) == 12
-    assert 3 < west < everywhere
-    with_a_class = galaxy.one(
-        "SELECT count(DISTINCT system_id64) FROM {s}.bodies "
-        "WHERE is_main_star AND spectral_class IS NOT NULL")[0]
-    assert with_a_class >= 6
+def test_the_systems_can_tell_the_ways_apart():
+    """The tests below need more systems than they ask for, some on both sides
+    of a cell's border and one on it, and stars that have a class to look up."""
+    records = real.records()
+    wide, beyond, before = (systems_in(records, box) for box in (WIDE, BEYOND, BEFORE))
+    (on_it,) = (id64 for id64, record in records.items() if record["name"] == ON_THE_BORDER)
+    assert records[on_it]["coords"]["y"] == BORDER_LY and BORDER_LY % route.GRID_LY == 0
+    assert set(beyond) & set(before) == {on_it} and set(beyond) | set(before) == set(wide)
+    assert len(wide) >= 30 and min(len(beyond), len(before)) >= 8
+    assert sum(main_star_class(records[id64]) is not None for id64 in wide) >= 6
 
 
-@pytest.mark.parametrize("box", [EVERYWHERE, WEST_OF_SOL], ids=["whole galaxy", "west of Sol"])
-@pytest.mark.parametrize("rows", [1, 4, 12, 13, 5001])
-def test_close_up_gives_the_rows_it_gave_before(galaxy: Galaxy, box, rows):  # noqa: F811
-    from edfinder_api.routers.map import close_up_stars_sql
-
-    parameters = close_up_parameters(box, rows)
-    before = rows_of(galaxy, old_close_up(galaxy.schema), parameters)
-    after = rows_of(galaxy, close_up_stars_sql(galaxy.schema), parameters)
-
-    assert after == before
-    assert len(after) == min(rows, systems_in(galaxy, box))
-    assert [row[0] for row in after] == sorted(row[0] for row in after)
+@pytest.mark.parametrize("box", [WIDE, BEYOND, BEFORE], ids=["wide", "beyond the border", "before the border"])
+def test_close_up_gives_the_rows_it_gave_before(around_eta: Galaxy, box):
+    expected = systems_in(around_eta.records, box)
+    for rows in (1, 4, len(expected), len(expected) + 1, 10_001):
+        before = rows_of(around_eta, old_close_up(around_eta.schema), old_values(box, rows))
+        after = rows_of(around_eta, route.close_up_stars_sql(around_eta.schema), route.close_up_values(box, rows))
+        assert after == before
+        assert [row[0] for row in after] == expected[:rows]
 
 
-def test_some_returned_star_has_a_class(galaxy: Galaxy):  # noqa: F811
-    """The comparison above would pass with every class missing on both sides."""
-    from edfinder_api.routers.map import close_up_stars_sql
+def boxes_with_a_system_on_their_side() -> list[tuple[float, ...]]:
+    """For each system: boxes that begin exactly at it and boxes that end there, a
+    step more and a step less, of the site's own size and of the widest."""
+    found = []
+    for record in real.records().values():
+        at = [record["coords"][axis] for axis in "xyz"]
+        for side in (0.0, 32.0, 100.0):
+            for step in (-STEP_LY, 0.0, STEP_LY):
+                begins = [(value + step, value + step + side) for value in at]
+                ends = [(value + step - side, value + step) for value in at]
+                found += [tuple(edge for pair in box for edge in pair) for box in (begins, ends)]
+    return found
 
-    close_up = rows_of(galaxy, close_up_stars_sql(galaxy.schema), close_up_parameters(EVERYWHERE, 13))
 
-    in_the_records = {system_id64: main_star_class(record) for system_id64, record in galaxy.records.items()}
-    assert in_the_records[SOL] == "G2"
-    assert sum(star_class is not None for star_class in in_the_records.values()) >= 6
-    assert {row[0]: row[-1] for row in close_up} == in_the_records
+def boxes_along_the_borders() -> list[tuple[float, ...]]:
+    """Each cell from the first to the last system on x and y, alone and with a
+    step into the next, over the whole depth."""
+    found = []
+    for x in range(7280, 7390, 10):
+        for y in range(-140, -30, 10):
+            for less, more in ((0.0, 0.0), (0.0, STEP_LY), (STEP_LY, 0.0)):
+                found.append((x - less, x + 10.0 + more, y - less, y + 10.0 + more, 2300.0, 2380.0))
+    return found
 
 
-def test_close_up_visits_bodies_once_for_each_row_it_returns(galaxy: Galaxy):  # noqa: F811
-    from edfinder_api.routers.map import close_up_stars_sql
+@pytest.mark.parametrize("boxes", [boxes_with_a_system_on_their_side, boxes_along_the_borders],
+                         ids=lambda boxes: boxes.__name__.replace("_", " "))
+def test_the_answer_is_the_same_on_the_sides_of_a_box_and_across_the_cells_borders(around_eta: Galaxy, boxes):
+    every_box = boxes()
 
-    parameters = close_up_parameters(EVERYWHERE, 4)
+    async def work(connection):
+        return [[[tuple(row.values()) for row in await connection.fetch(query, *values)] for query, values in (
+            (old_close_up(around_eta.schema), old_values(box, 10_001)),
+            (route.close_up_stars_sql(around_eta.schema), route.close_up_values(box, 10_001)))] for box in every_box]
 
+    held = 0
+    for box, (before, after) in zip(every_box, on_the_database(around_eta, work), strict=True):
+        assert after == before, box
+        assert [row[0] for row in after] == systems_in(around_eta.records, box), box
+        held += len(after)
+    # Each system in three of them at the least: no comparison of nothing with nothing.
+    assert held >= 3 * len(around_eta.records)
+
+
+def test_each_star_has_the_class_of_its_record(around_eta: Galaxy):
+    """The comparisons above would pass with every class missing on both sides."""
+    close_up = rows_of(around_eta, route.close_up_stars_sql(around_eta.schema), route.close_up_values(WIDE, 10_001))
+    assert {row[0]: row[-1] for row in close_up} == {
+        id64: main_star_class(around_eta.records[id64]) for id64 in systems_in(around_eta.records, WIDE)}
+
+
+def test_close_up_visits_bodies_once_for_each_row_it_returns(around_eta: Galaxy):
     # The old way went in once for every system in the box.
-    assert visits_to_bodies(galaxy, old_close_up(galaxy.schema), parameters) == 12
-    assert visits_to_bodies(galaxy, close_up_stars_sql(galaxy.schema), parameters) == 4
+    everywhere = len(systems_in(around_eta.records, WIDE))
+    assert visits_to_bodies(around_eta, old_close_up(around_eta.schema), old_values(WIDE, 4)) == everywhere
+    assert visits_to_bodies(around_eta, route.close_up_stars_sql(around_eta.schema), route.close_up_values(WIDE, 4)) == 4
+
+
+# -- the cells a box touches --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("side, most", [(2 * 16, 125), (route.MAX_BOX_LY, 1_331)])
+def test_a_box_touches_few_cells_wherever_it_lies(side, most):
+    counts = {len(route.cells_touched((low, low + side) * 3)) for low in (-105.0, -100.0, -0.5, 0.0, 9.0, 9.96875)}
+    assert max(counts) == most
+
+
+def test_a_box_touches_each_cell_with_a_system_in_it():
+    for record in real.records().values():
+        x, y, z = (record["coords"][axis] for axis in "xyz")
+        cell = macro_grid_key(*(math.floor(value / 10) for value in (x, y, z)))
+        assert route.cells_touched((x, x, y, y, z, z)) == [cell]
+        assert cell in route.cells_touched((x - 7, x, y, y + 7, z - 3, z + 3))
 
 
 # -- the address itself: what it refuses ------------------------------------------------
@@ -191,7 +265,6 @@ def ask(box: dict, limit: int | None = None) -> tuple[int, dict, list]:
     import httpx
 
     from edfinder_api.main import app
-    from edfinder_api.routers import map as route
 
     asked: list = []
 
@@ -236,8 +309,6 @@ def a_box(side: float, *, centre: float = 0.0, **edges) -> dict:
 
 def test_a_box_the_site_asks_for_is_answered(monkeypatch):
     from edfinder_api.config import limiter
-    from edfinder_api.routers import map as route
-
     monkeypatch.setattr(limiter, "enabled", False)
     content = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/galaxy-map/map-content.ts").read_text()
     range_ly = int(re.search(r"export const RANGE_LY = (\d+);", content)[1])
