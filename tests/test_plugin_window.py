@@ -87,15 +87,16 @@ def test_what_is_said_without_a_planet_and_that_the_table_is_large_enough():
 
 def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
     """Everything that has keys and is there while they fly stands above what grows with the scan."""
+    # The widget is kept too: Python gives the number of one that is gone to another.
     placed = {}
     widget = type(flying.ui["frame"])
-    monkeypatch.setattr(widget, "grid", lambda self, **where: placed.setdefault(id(self), where) and None)
-    monkeypatch.setattr(wiring, "_route", types.SimpleNamespace(attach=lambda frame, row, wide: placed.update(route={"row": row}), playing=True,
+    monkeypatch.setattr(widget, "grid", lambda self, **where: placed.setdefault(id(self), (self, where)) and None)
+    monkeypatch.setattr(wiring, "_route", types.SimpleNamespace(attach=lambda frame, row, wide: placed.update(route=row), playing=True,
                                                                   copy_next=lambda: None, on_trip=lambda: False))
     plugin.plugin_app(None)
-    row = {name: placed[id(flying.ui[name])]["row"] for name in ("keys", "target", "unsold", "carriers", "site", "goods")}
-    table = placed[id(flying.ui["planets"].frame)]["row"]
-    assert row["keys"] < placed["route"]["row"] < row["target"] < row["unsold"] < min(row["carriers"], row["site"], row["goods"], table)
+    row = {name: placed[id(flying.ui[name])][1]["row"] for name in ("keys", "target", "unsold", "carriers", "site", "goods")}
+    table = placed[id(flying.ui["planets"].frame)][1]["row"]
+    assert row["keys"] < placed["route"] < row["target"] < row["unsold"] < min(row["carriers"], row["site"], row["goods"], table)
 
 
 def test_without_a_key_it_says_what_to_do_and_has_that_key_only(edmc):  # noqa: F811
