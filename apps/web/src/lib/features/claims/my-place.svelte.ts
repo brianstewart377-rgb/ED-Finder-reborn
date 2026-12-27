@@ -8,7 +8,7 @@ import {
   getHaulSites,
   type HaulCarrierPlace,
   type HaulClaim,
-  type HaulColony,
+  type HaulColoniesAnswer,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
@@ -46,7 +46,10 @@ const whichCarrier = ({
   commander_name ? `${callsign} (${commander_name})` : callsign;
 
 type Builds = Readonly<
-  Pick<HaulColony, 'building' | 'complete' | 'may_be_finished' | 'unticked'>
+  Pick<
+    HaulColoniesAnswer['colonies'][number],
+    'building' | 'complete' | 'may_be_finished' | 'unticked'
+  >
 >;
 
 /** The builds that do not count in Haul: "26 more may be finished" or "2 are
