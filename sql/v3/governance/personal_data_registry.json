@@ -507,7 +507,7 @@
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id.",
       "export_behavior": "Include the name, which messages, which company they go through and the times; never the phone's address or its keys.",
-      "delete_withdraw_behavior": "Deleted at once when the member switches the messages off, signs out on that phone or everywhere, ends that sign-in from another device, or unlinks a Frontier account, when the owner stops their access, and when the company says that the phone is gone; the rows go with the account (ON DELETE CASCADE).",
+      "delete_withdraw_behavior": "Deleted at once when the member switches the messages off, signs out on that phone or everywhere, ends that sign-in from another device, or unlinks a Frontier account, when the owner stops their access, when the company says that the phone is gone, and when nobody has been signed in on it for 90 days; the rows go with the account (ON DELETE CASCADE).",
       "retention_class": "SECURITY_CREDENTIAL",
       "backup_deletion_ledger_behavior": "Backups hold the phones that were on that night; without the site's own key, which no backup holds, nobody can send to them. They expire under the nightly retention, and a restore must remove the rows of phones switched off or signed out since; one that is left gets nothing, as its browser gave its address back and the company refuses it."
     },
