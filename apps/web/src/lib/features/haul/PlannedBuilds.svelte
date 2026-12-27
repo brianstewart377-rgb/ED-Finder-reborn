@@ -73,12 +73,10 @@
 >
   <h3>
     <Term
-      label="Planned, an estimate"
-      help={`Steps of your plan that you have not started. The tonnes are an estimate: a real site asks a little more or less. Once you have docked at the site and it is linked to its step, the game's own list takes over.${
-        someAboard && twice
-          ? ' What is still to buy is for each step by itself: what is aboard can only be used once.'
-          : ''
-      }`}
+      of="estimate"
+      help={someAboard && twice
+        ? 'What is still to buy is for each step by itself: what is aboard can only be used once.'
+        : undefined}
     />
   </h3>
   {#if ready}

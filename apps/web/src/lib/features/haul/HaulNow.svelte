@@ -129,10 +129,7 @@
       </h2>
       <p data-testid="haul-about">
         {#if estimated.length > 0 && (about || allPlanned.length > 0)}
-          <Term
-            label="Planned, an estimate"
-            help="A real site asks a little more or less. Once you have docked there, the game's own list takes over."
-          />
+          <Term of="estimate" />
         {:else if about}
           {#if chosenShared}
             <strong data-testid="haul-whose-build"
@@ -185,6 +182,7 @@
         {#if buyColumn}
           <BigNumber
             label="Still to buy"
+            means="still-to-buy"
             value={table.to_buy_t}
             format={(figure) => tonnes(figure)}
             note={aboardT > 0
@@ -194,6 +192,7 @@
         {/if}
         <BigNumber
           label="Still to deliver"
+          means="still-to-deliver"
           value={table.left_t}
           format={(figure) => tonnes(figure)}
           note={table.goods.length === 1
