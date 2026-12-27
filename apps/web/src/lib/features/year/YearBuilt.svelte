@@ -1,13 +1,22 @@
 <script lang="ts">
-  // What they finished building in those days, and who lives there now.
+  // What they finished building in those days, and who lives there now. Build counts
+  // more (the steps of a plan, and every year), so it is said here what this is.
   import { resolve } from '$app/paths';
   import type { YearBuilt } from '$lib/api/client';
   import Panel from '$lib/components/kit/Panel.svelte';
   import { counted } from '$lib/features/exobiology/my-samples';
+  import Term from '$lib/features/explore/Term.svelte';
   import { tonnes } from '$lib/features/haul/haul';
   import { figure } from '$lib/words/figures';
 
-  let { built }: { built: YearBuilt } = $props();
+  let {
+    built,
+    period,
+  }: {
+    built: YearBuilt;
+    /** "2026", or "December 2026". */
+    period: string;
+  } = $props();
   const SHOWN = 6;
   let all = $state(false);
   const shown = $derived(all ? built.systems : built.systems.slice(0, SHOWN));
@@ -21,7 +30,11 @@
         ? `, ${counted(built.ports, 'port')} among them`
         : ''}. {tonnes(built.tonnes)} went into {built.builds === 1
         ? 'it'
-        : 'them'}.</span
+        : 'them'}.
+      <Term
+        label="What counts?"
+        help={`The building sites you docked at, in systems you claimed, that were finished in ${period}. Build can have more: those finished before, those in other systems, and steps of a plan that you set to finished yourself.`}
+      /></span
     >
   </p>
   {#if built.people}

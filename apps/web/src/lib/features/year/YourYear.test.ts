@@ -72,6 +72,13 @@ describe('a year', () => {
     expect(text(screen.getByTestId('year-built'))).toContain(
       '5 builds finished, 2 ports among them. 214,330 t went into them.',
     );
+    // Build has another number, and nobody has to wonder why.
+    await fireEvent.click(screen.getByRole('button', { name: 'What counts?' }));
+    expect(
+      screen.getByText(
+        /^The building sites you docked at, in systems you claimed, that were finished in 2026\. Build can have more: /u,
+      ),
+    ).toBeVisible();
     expect(
       within(screen.getByTestId('year-life'))
         .getAllByRole('listitem')
