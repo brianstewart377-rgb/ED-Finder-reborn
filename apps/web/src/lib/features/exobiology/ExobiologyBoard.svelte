@@ -571,9 +571,11 @@
       follows &&
       to.fid === begun?.fid &&
       to.system.id64 === answer.start.id64 &&
-      // What is counted in it is for the codex of the one they picked.
+      // What is counted in it is for the codex of the one they picked; a list
+      // that is being flown stays, and its figure says whose it is.
       (typeof answer.new_for_codex !== 'number' ||
-        codexNow()?.fid === listCodex?.fid)
+        codexNow()?.fid === listCodex?.fid ||
+        (inUse && !answer.only_new))
     )
       return;
     if (answer || failed || isLately(to, Date.now())) void findTargets(to.fid);
@@ -1114,6 +1116,7 @@
                       <div class="planet">
                         {@render planetName(stop, alone)}
                         {@render bonus(alone)}
+                        <span class="pay alone">{planetPay(alone)}</span>
                       </div>
                     {:else}
                       <p class="trip">
@@ -1418,6 +1421,9 @@
   .pay {
     font-variant-numeric: tabular-nums;
     font-weight: 650;
+  }
+  .pay.alone {
+    flex-basis: 100%;
   }
   .exo-open {
     padding: 0;

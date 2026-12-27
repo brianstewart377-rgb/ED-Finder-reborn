@@ -22,6 +22,7 @@
     millions,
     onDay,
     percent,
+    planetPay,
     STRATUM,
     payFigures,
     starReason,
@@ -142,6 +143,10 @@
       </dd>
       <dt>Worth</dt>
       <dd>
+        <strong>{planetPay(target)}.</strong>
+        {target.all_life
+          ? 'That is all the life here. The list goes by the well paid species alone.'
+          : 'Nobody has counted the life here: that is the well paid species alone.'}
         {#if there}
           About {first.text} on average, how likely it is to be there counted. {there.text}
           {there.label}, the odds of the bonus counted.

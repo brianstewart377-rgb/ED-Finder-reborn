@@ -192,6 +192,21 @@ def test_the_best_few_of_the_pages_own_list_in_its_order(site):
     assert first["pay_if_there_cr"] == round(best[0].pay_if_there_cr) and answer["searched_ly"] == 50
 
 
+def test_all_the_life_on_its_planets_pays_what_the_page_says_of_each(site):
+    stratum, best, stops = 19_010_800, the_pages_list(), site(ASKED).json()["stops"]
+    known = {str(one.system.id64): [target.all_life for target in one.targets] for one in best}
+    for stop in stops:
+        # One kind is looked for: that is the pay where nobody has counted the life.
+        each = [one or (stratum, stratum) for one in known[stop["id64"]]]
+        assert stop["all_life_least_cr"] == sum(least for least, _ in each)
+        assert stop["all_life_most_cr"] == sum(max(most, stratum) for _, most in each)
+    assert {one is None for each in known.values() for one in each} == {True, False}
+    # Of several kinds that nobody has counted: the surest alone (Clypeus), and all five.
+    [first, *_] = site({**ASKED, "look_for": rules.HIGH_VALUE}).json()["stops"]
+    assert first["id64"] == str(MANY)
+    assert (first["all_life_least_cr"], first["all_life_most_cr"]) == (11_873_200, 74_335_400)
+
+
 def test_a_planet_of_many_kinds_names_each_as_the_page_does(site):
     answer = site({**ASKED, "look_for": rules.HIGH_VALUE}).json()
     assert site.read == [(HOME, list(rules.SPECIES), 50, MEMBER)]

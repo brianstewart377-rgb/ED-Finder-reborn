@@ -1,0 +1,181 @@
+"""What all the life on a planet pays: one pair of figures, "21 M, or 104 M with the bonus",
+the same here as in ED-Finder's plugin for EDMC.
+
+The rest of Exobiology goes by the well paid species it looks for, each by its chance. What a
+planet pays once everything on it has been sampled is another question, and the plugin answers
+it for every planet it hears of. So this is the plugin's own way (edfinder_life.py, ``worth_of``
+and ``could_be``) with the plugin's own tables, likely_worth.json and species_where.json: both
+say what they were counted from, and tests/test_all_life.py holds the files and the answers to
+the plugin's.
+
+Three things are known here that the plugin can not know before a sample, and they come first:
+the kinds a surface map listed, the species players have logged there, and that as many of them
+were logged as the planet has signals of life.
+
+The figures are without the first-time bonus. This module reads no database.
+"""
+from __future__ import annotations
+
+from collections.abc import Collection, Mapping
+from functools import lru_cache
+import json
+from pathlib import Path
+from typing import Any, Final, NamedTuple
+
+from edfinder_api.exobiology import cells, ranking, rules
+
+
+def _read(name: str, part: str) -> Any:
+    return json.loads(Path(__file__).with_name(name).read_text(encoding="utf-8"))[part]
+
+
+_SPECIES: Final[dict[str, Mapping[str, Any]]] = {
+    code.casefold(): one for code, one in _read("species_prices.json", "species").items()}
+PRICES: Final[dict[str, int]] = {code: int(one["value_cr"]) for code, one in _SPECIES.items()}
+# "Frutexa" is "shrubs" in the game's own names: a species' code begins with it, and a map the
+# listener or the member has says "Shrubs". Only of the kinds that came with Odyssey: a planet
+# has one species of each.
+FAMILY_OF: Final[dict[str, str]] = {**{one.capitalize(): one for one in rules.ODYSSEY_GENERA}, **{
+    str(one["name"]).split(" ")[0]: family for code, one in _SPECIES.items()
+    if (family := code.split("_")[0]) in rules.ODYSSEY_GENERA}}
+_WORTH: Final[dict[str, Any]] = _read("likely_worth.json", "worth")
+_GROWS: Final[dict[str, dict[str, dict[str, list[float]]]]] = _read("species_where.json", "grows")
+# As in edfinder_life.py: a species is taken for the one where so many of a hundred finds on such
+# planets were that one, of so many finds at least; and so much outside of what was found is
+# still taken, in kelvin and in g.
+_SURE_SHARE, _SURE_FINDS = 0.95, 10
+_WARMTH_ROOM, _WEIGHT_ROOM = 1.5, 0.01
+_LIKELY: Final = 900
+_VOLCANISMS: Final = ("water", "nitrogen", "silicate", "metallic", "carbon dioxide", "methane", "ammonia", "rocky")
+# The galaxy tables' words for the kinds of planet, and the journal's.
+_CLASSES: Final = {"High metal content world": "High metal content body", "Rocky Ice world": "Rocky ice body"}
+PAIR: Final = "pair"
+
+
+class AllLife(NamedTuple):
+    """What it pays in credits, without the bonus: nine in ten such planets paid from ``least_cr``
+    to ``most_cr``. The same twice where it can be no other sum."""
+
+    least_cr: int
+    most_cr: int
+
+    @property
+    def with_bonus(self) -> "AllLife":
+        return AllLife(ranking.with_bonus(self.least_cr), ranking.with_bonus(self.most_cr))
+
+
+def kind_of(planet: rules.Planet) -> str | None:
+    """"High metal content body|CarbonDioxideRich", as the tables have it; None where its air is
+    not thin or is not known."""
+    gas = cells.thin_gas(planet.atmosphere)
+    if gas is None or planet.body_class is None:
+        return None
+    air = "".join(word[:1].upper() + word[1:] for word in gas.replace("-", " ").split())
+    return f"{_CLASSES.get(planet.body_class, planet.body_class)}|{air}"
+
+
+def _eruption(planet: rules.Planet) -> str:
+    said = (planet.volcanism or "").casefold()
+    return "" if said == "no volcanism" else next((one for one in _VOLCANISMS if one in said), "")
+
+
+def star_of(body_pk: int, bodies: Mapping[int, rules.Neighbour]) -> str | None:
+    """The class of the nearest star the planet goes round, "D" for every white dwarf; "pair"
+    where it goes round two together and no star of its own; None where that is not known."""
+    here, seen, above = bodies[body_pk].parent_pk if body_pk in bodies else None, {body_pk}, None
+    while here is not None and here in bodies and here not in seen:
+        seen.add(here)
+        body = bodies[here]
+        if body.kind == "star":
+            return _letter(body)
+        if above is None and body.kind != "planet":
+            above = body.kind
+        here = body.parent_pk
+    if above == "barycentre" and here is None:
+        return PAIR
+    # The way up is not known: it is the one star of its system.
+    stars = [one for one in bodies.values() if one.kind == "star"]
+    return _letter(stars[0]) if len(stars) == 1 else None
+
+
+def _letter(star: rules.Neighbour) -> str | None:
+    letter = rules.star_letter(star.star_class)
+    return "D" if letter and letter.startswith("D") else letter
+
+
+def _on_planets_like_it(planet: rules.Planet, signals: int, star: str | None) -> list[Any] | None:
+    """The answer of likely_worth.json, which says what each is. None where there is no answer, or
+    where it hangs on the star and that is not known."""
+    told = _WORTH.get(kind_of(planet) or "")
+    amounts = {"kelvin": planet.temperature_k, "g": planet.gravity_g, "signals": signals}
+    if told is None or None in amounts.values():
+        return None
+    while isinstance(told[0], str):
+        what, limit, yes, no = told
+        if what in amounts:
+            told = yes if amounts[what] <= limit else no  # type: ignore[operator]
+        elif what == "star" and star is None:
+            return None
+        else:
+            told = yes if limit == (star if what == "star" else _eruption(planet)) else no
+    return told
+
+
+@lru_cache(maxsize=None)
+def _prices_of(family: str) -> tuple[int, ...]:
+    return tuple(sorted(price for code, price in PRICES.items() if code.startswith(f"{family}_")))
+
+
+def can_pay(family: str, planet: rules.Planet) -> tuple[int, int]:
+    """What a kind of life on the planet pays, from and to: by its species where that is nearly
+    sure, by those that were found on such planets, or by all of its kind."""
+    found = _GROWS.get(family, {}).get(f"{kind_of(planet)}|{_eruption(planet)}", {})
+    kelvin, weight = planet.temperature_k or 0.0, planet.gravity_g or 0.0
+    fits = {code: times for code, (times, coldest, warmest, heaviest) in found.items()
+            if coldest - _WARMTH_ROOM <= kelvin <= warmest + _WARMTH_ROOM and weight <= heaviest + _WEIGHT_ROOM}
+    fits = fits or {code: one[0] for code, one in found.items()}
+    finds = sum(fits.values())
+    if finds >= _SURE_FINDS:
+        best = max(fits, key=lambda code: fits[code])
+        if fits[best] >= _SURE_SHARE * finds and best in PRICES:
+            return PRICES[best], PRICES[best]
+        among = [PRICES[code] for code in fits if code in PRICES]
+        if among:
+            return min(among), max(among)
+    prices = _prices_of(family)
+    return (prices[0], prices[-1]) if prices else (0, 0)
+
+
+def _logged(seen: Collection[str]) -> dict[str, int]:
+    """What players logged there, by its kind: the price of the species."""
+    codes = {"_".join(name.casefold().split("_")[:2]) for name in seen}
+    return {code.split("_")[0]: PRICES[code] for code in codes
+            if code in PRICES and code.split("_")[0] in rules.ODYSSEY_GENERA}
+
+
+def of(planet: rules.Planet, bodies: Mapping[int, rules.Neighbour], seen: Collection[str]) -> AllLife | None:
+    """What all the life on the planet pays. ``seen``: what was logged there, by anyone or by the
+    member. None where nobody has counted its life, where there is none, or where nothing is
+    known of planets like it."""
+    signals, logged = rules.life_signals(planet), _logged(seen)
+    if planet.genera:
+        families = {FAMILY_OF[genus] for genus in planet.genera if genus in FAMILY_OF} | set(logged)
+        if not families:
+            return None
+        each = [(logged[one],) * 2 if one in logged else can_pay(one, planet) for one in families]
+        return AllLife(sum(least for least, _ in each), sum(most for _, most in each))
+    if not signals:
+        return None
+    if signals <= len(logged):
+        return AllLife(sum(logged.values()), sum(logged.values()))
+    told = _on_planets_like_it(planet, signals, star_of(planet.body_pk, bodies))
+    if told is None:
+        return None
+    _planets, _pays, least, most, good, kinds, *_ = told
+    if good >= _LIKELY and len(families := kinds.split()) == signals:
+        # Nearly every such planet had these, and there is no room for another.
+        each = [can_pay(one, planet) for one in families]
+        if all(low == high for low, high in each):
+            least = most = sum(low for low, _ in each) / 1e6
+    there = sum(logged.values())
+    return AllLife(max(round(least * 1e6), there), max(round(most * 1e6), there))
