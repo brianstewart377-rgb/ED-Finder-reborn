@@ -28,6 +28,7 @@ import changedPlans from './__fixtures__/plan-attention-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { resolvePlanLocations } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
+import { nextStep } from './next-step';
 
 afterEach(cleanup);
 
@@ -827,6 +828,7 @@ describe('system unlocks and the haul', () => {
       stale: boolean;
       realSites: HaulSite[] | null;
       joined: Record<string, string>;
+      onsite: (id: string) => void;
     }> = {},
   ) {
     const rendered = render(SummaryPane, {
@@ -920,6 +922,34 @@ describe('system unlocks and the haul', () => {
       'Cargo for planned builds',
       'counted for “Whole plan built” only',
     ]);
+  });
+
+  it('names the first planned build that can be started, in either view, and leads to its goods for a member', async () => {
+    const evaluation = withCargo();
+    const next = nextStep(realModel.sites, evaluation)!;
+    const number = realModel.sites.indexOf(next) + 1;
+    const onsite = vi.fn();
+    const { rerender } = extras('now', { onsite });
+    const list = () => screen.getByRole('list', { name: 'Next' });
+    const row = within(list()).getByRole('button');
+    expect(row).toHaveTextContent(String(number));
+    await fireEvent.click(row);
+    expect(onsite).toHaveBeenCalledExactlyOnceWith(next.site_id);
+    // A visitor has no Haul.
+    expect(screen.queryByRole('link', { name: /^Shop for this/u })).toBeNull();
+    await rerender({ view: 'after_plan', realSites: [] });
+    expect(within(list()).getByRole('button')).toHaveTextContent(
+      String(number),
+    );
+    expect(
+      screen.getByRole('link', { name: /^Shop for this: /u }),
+    ).toHaveAttribute(
+      'href',
+      `/build/haul?system=${realModel.system_id64}&step=${next.site_id}`,
+    );
+    // Before the check has answered, and with nothing planned, none is named.
+    await rerender({ evaluation: null });
+    expect(screen.queryByRole('list', { name: 'Next' })).toBeNull();
   });
 
   it('says so when nothing counted unlocks anything', () => {

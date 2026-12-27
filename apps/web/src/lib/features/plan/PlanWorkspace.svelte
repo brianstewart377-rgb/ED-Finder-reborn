@@ -38,7 +38,12 @@
     Redo2,
     Undo2,
   } from '@lucide/svelte';
-  import { locationLabel, midPlace, resolvePlanLocations } from './locations';
+  import {
+    bodyWords,
+    locationLabel,
+    midPlace,
+    resolvePlanLocations,
+  } from './locations';
   import { lateParts } from './late-parts';
   import { createPlanFiles, RAVEN_IMPORTED } from './plan-files.svelte';
   import {
@@ -86,6 +91,7 @@
     moveKey,
     movesPutBack,
     putMovesBack,
+    siteOfStep,
     sitesIn,
     statusWord,
   } from './haul-sites';
@@ -108,7 +114,12 @@
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
-  import { facilityName, facilityShortName } from './facility-names';
+  import {
+    facilityName,
+    facilityShortName,
+    stepOnBody,
+  } from './facility-names';
+  import { nextStep } from './next-step';
   import { findHome } from '$lib/features/explore/find-link';
   import type { PlanTab } from './tabs';
   import {
@@ -225,6 +236,35 @@
           ];
     }),
   );
+  /** How far along the real sites being built are, by their steps. */
+  const shares = $derived.by(() => {
+    const here = realSites;
+    if (!here) return undefined;
+    return new Map(
+      model.sites.flatMap((site, index): [string, number][] => {
+        if (site.status !== 'building') return [];
+        const real = siteOfStep(index, here, model.sites, siteLinks.joined);
+        return real ? [[site.site_id, real.progress]] : [];
+      }),
+    );
+  });
+  /** The step that comes next, once one has been finished. */
+  const nextWords = $derived.by(() => {
+    if (!moved.some(({ now }) => now === 'complete') || stale) return null;
+    const next = nextStep(model.sites, evaluation);
+    if (!next) return null;
+    const words = stepOnBody(
+      next,
+      facilities.find((one) => one.id === next.facility_id),
+      facilities,
+      bodyWords(next.body_ref, locations, systemName),
+    );
+    return {
+      system: systemId,
+      step: next.site_id,
+      words: `step ${model.sites.indexOf(next) + 1}, ${words}`,
+    };
+  });
   function noteMove(
     id: string,
     was: PlannerSite['status'],
@@ -1995,6 +2035,7 @@
   {#if movedWords.length > 0}
     <PlanMoved
       moved={movedWords}
+      next={nextWords}
       onundo={undoMoves}
       onclose={() => (moved = [])}
     />
@@ -2347,6 +2388,7 @@
         onselectbody={(ref) => (selectedBody = ref)}
         onopenbody={toggleBodyCard}
         onselectsite={toggleCard}
+        {shares}
         onslot={(ref, kind, value) =>
           change((current) => setSlotCount(current, ref, kind, value))}
         onkeep={leaveEmpty}

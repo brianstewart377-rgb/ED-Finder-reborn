@@ -384,7 +384,10 @@ describe('a build’s name shows how far along it is', () => {
       );
       expect(words).toEqual([
         ['planned', 'Planned: its name in grey italics'],
-        ['building', 'Being built: its name in yellow'],
+        [
+          'building',
+          'Being built: its name in yellow, filled as far as it is built',
+        ],
         ['complete', 'Finished'],
         ['demolished', 'Demolished: its name struck out'],
       ]);

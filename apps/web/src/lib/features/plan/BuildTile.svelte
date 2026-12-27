@@ -12,6 +12,7 @@
   import PlanIcon from './PlanIcon.svelte';
   import { pointsShort, resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
+  import { percentDone } from '$lib/features/haul/haul';
 
   let {
     site,
@@ -22,6 +23,7 @@
     step,
     economy,
     elsewhere = null,
+    share = null,
     selected,
     stale,
     chart = [],
@@ -41,6 +43,9 @@
     economy: { name: string; label: string } | null;
     /** Where it is, for a body no longer in the galaxy data. */
     elsewhere?: { name: string; state: string } | null;
+    /** How far along the real site is, from 0 to 1, where it is being built
+     * and is known. */
+    share?: number | null;
     selected: boolean;
     stale: boolean;
     chart?: ChartSegment[];
@@ -56,6 +61,8 @@
   /** "Being built", "needs 12 T3": what a finished or a buildable one has no
    * need to say. */
   const state = $derived.by((): string => {
+    if (site.status === 'building' && share !== null)
+      return `${percentDone(share)}% done`;
     if (site.status === 'building' || site.status === 'demolished')
       return STATUS_LABELS[site.status];
     if (!checked) return '';
@@ -107,6 +114,7 @@
 <li
   class="plan-site-row"
   style:--economy-colour={economyColour(economy?.name ?? '')}
+  style:--built={share === null ? undefined : `${share * 100}%`}
 >
   <!-- svelte-ignore a11y_role_supports_aria_props_implicit (aria-description is for every role: Svelte's list is older) -->
   <button
@@ -114,6 +122,7 @@
     class="plan-tile"
     class:blocked={checked?.result === 'BLOCKED'}
     class:stale
+    class:known-share={share !== null}
     title={label}
     aria-label={spoken}
     aria-description={`Step ${index + 1}`}
@@ -342,6 +351,20 @@
         )
         0 var(--build-stripes-lit),
       var(--build-ground) var(--build-stripes-lit) var(--build-stripes-end)
+    );
+    background-origin: border-box;
+  }
+  /* The game has said how much of it is built: filled as far. */
+  :global(.plan-workspace) .plan-tile[data-status='building'].known-share {
+    background: linear-gradient(
+      90deg,
+      color-mix(
+          in srgb,
+          var(--economy-colour) var(--build-stripe),
+          var(--build-ground)
+        )
+        var(--built),
+      var(--build-ground) var(--built)
     );
     background-origin: border-box;
   }

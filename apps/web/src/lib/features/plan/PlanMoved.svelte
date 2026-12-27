@@ -2,14 +2,19 @@
   // What the game has just moved on in the plan that is open, with the way
   // back: the plan is often on a second screen while the member builds.
   import Key from '$lib/components/kit/Key.svelte';
+  import ShopLink from './ShopLink.svelte';
 
   let {
     moved,
+    next = null,
     onundo,
     onclose,
   }: {
     /** "Step 4, Refinery hub, is now finished", for each. */
     moved: readonly string[];
+    /** What comes next in the plan, once something is finished: "step 5, Refinery hub
+     * on body 2". */
+    next?: { system: string; step: string; words: string } | null;
     onundo: () => void;
     onclose: () => void;
   } = $props();
@@ -22,9 +27,12 @@
 >
   <p role="status">
     <strong>From the game:</strong>
-    {moved.join('. ')}.
+    {moved.join('. ')}.{#if next}{' '}Next in your plan: {next.words}.{/if}
   </p>
   <div class="keys">
+    {#if next}
+      <ShopLink system={next.system} step={next.step} about={next.words} />
+    {/if}
     <Key
       title="Puts the plan back, and leaves it so"
       onclick={onundo}
