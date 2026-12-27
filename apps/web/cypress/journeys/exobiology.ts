@@ -731,6 +731,9 @@ describe('What a member does on the Exobiology page', () => {
               ready: true,
               trips: [],
             });
+            cy.intercept('GET', '/api/v1/exobiology/where-to-sell?near=*', {
+              fixture: 'journeys/exobiology-where-to-sell.json',
+            });
           },
         );
         cy.contains('[role=tab]', 'Not reported').click();
@@ -790,8 +793,9 @@ describe('What a member does on the Exobiology page', () => {
         cy.contains('[data-testid=exo-unreported-moved]', first.name, {
           timeout: 20_000,
         }).should('contain.text', 'Look from there');
-        cy.contains(row, first.name).should('not.exist');
-        cy.contains(row, third.name).should('exist');
+        const done = (name: string) => `button[aria-label="Done with ${name}"]`;
+        cy.get(done(first.name)).should('not.exist');
+        cy.get(done(third.name)).should('be.visible');
       });
     });
 
