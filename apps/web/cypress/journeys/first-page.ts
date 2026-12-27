@@ -346,6 +346,18 @@ describe('What a member meets first', () => {
         'Building: Test Commander Two',
       );
       cy.get('[data-testid=now-build]').should('not.exist');
+      // Where to sell, opened: nothing of it runs under the box beside it.
+      cy.get('[data-testid=now-flight] [data-testid=now-sell] summary').click();
+      cy.get('[data-testid=now-flight] [data-testid=now-unsold]').should(
+        ([box]) => {
+          const { right } = box.getBoundingClientRect();
+          for (const one of box.querySelectorAll('button, strong, span'))
+            expect(
+              one.getBoundingClientRect().right,
+              one.textContent ?? '',
+            ).to.be.at.most(right + 1);
+        },
+      );
       nothingScrollsSideways();
       cy.injectAxe();
       cy.checkA11y();
