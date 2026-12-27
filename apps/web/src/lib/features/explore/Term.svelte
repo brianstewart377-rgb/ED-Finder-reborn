@@ -8,6 +8,9 @@
   // `of` names a word of the glossary (lib/words/glossary.ts), which has the
   // meaning of every word that means the same on every page. `help` is for what
   // only this place knows, such as a date or a hold; with both, it comes after.
+  //
+  // Never inside a <label> without `for`: the word is a button, and the label
+  // would be that button's and no longer the box's. Put it beside the label.
   import { GLOSSARY, type WordId } from '$lib/words/glossary';
   import { floatBy } from './term-place';
 

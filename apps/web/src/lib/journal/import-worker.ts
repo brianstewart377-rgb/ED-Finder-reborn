@@ -1,4 +1,5 @@
 import { parseJournalFilesStreaming } from '@ed-finder/planner-core/journal';
+import type { HeldReason } from './held';
 import type { ParsedFile } from './uploader';
 
 // Streaming, pull-driven parse worker. The main thread pulls one file at a
@@ -14,7 +15,7 @@ let index = 0;
 
 function heldFile(
   name: string,
-  reason: string,
+  reason: HeldReason,
 ): { type: 'file'; file: ParsedFile } {
   return {
     type: 'file',
@@ -29,10 +30,8 @@ async function processNext(): Promise<
   const position = index++;
   const file = files[position];
   const name = file.name;
-  if (position >= MAX_FILES)
-    return heldFile(name, 'Select up to 2000 files per import');
-  if (file.size > MAX_FILE_BYTES)
-    return heldFile(name, 'File exceeds this importer’s per-file size limit');
+  if (position >= MAX_FILES) return heldFile(name, 'too_many_files');
+  if (file.size > MAX_FILE_BYTES) return heldFile(name, 'too_big');
   try {
     // Parse one file at a time so cross-file line dedupe cannot remove an
     // identity header. The server owns account/commander semantic dedupe.
@@ -45,10 +44,7 @@ async function processNext(): Promise<
           (!row.observed_at || !Number.isFinite(Date.parse(row.observed_at))),
       )
     )
-      return heldFile(
-        name,
-        'Commander identity record has an invalid timestamp; file held for review',
-      );
+      return heldFile(name, 'unclear_commander');
     const events = parsed.observations
       .filter(
         (row) =>
@@ -62,20 +58,19 @@ async function processNext(): Promise<
         source_offset: row.source_offset ?? 0,
         payload: row.payload,
       }));
-    if (!events.length)
-      return heldFile(name, 'No supported events with valid timestamps');
+    if (!events.length) return heldFile(name, 'nothing_to_keep');
     const held: Array<{ name: string; reason: string }> = [];
     if (parsed.preview.skipped_lines)
       held.push({
         name,
-        reason: `${parsed.preview.skipped_lines} malformed, duplicate or unsupported lines skipped; valid records retained`,
+        reason: `${parsed.preview.skipped_lines === 1 ? '1 line' : `${parsed.preview.skipped_lines} lines`} of it could not be used. The rest is in.`,
       });
     return {
       type: 'file',
       file: { manifest: parsed.file_manifest, events, held },
     };
   } catch {
-    return heldFile(name, 'Could not read this file; other files can continue');
+    return heldFile(name, 'not_readable');
   }
 }
 

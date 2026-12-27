@@ -64,6 +64,7 @@ describe('The menu on a phone', () => {
         fixture: 'journeys/haul/session-member.json',
       });
       plansStayInTheBrowser();
+      nobodySeenYet();
       noPaceYet();
       noStopsSent();
       placesToSell();

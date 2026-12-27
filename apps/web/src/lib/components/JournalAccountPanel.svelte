@@ -12,6 +12,7 @@
     type V3VerifiedImportReceipt,
   } from '$lib/api/client';
   import { JOURNAL_PARSER_VERSION } from '@ed-finder/planner-core/journal';
+  import { heldInAll, heldWords } from '$lib/journal/held';
   import { streamJournals } from '$lib/journal/parse';
   import { createOldJournalsNote } from '$lib/persistence/stores';
   import {
@@ -29,11 +30,16 @@
     beside?: Snippet;
   } = $props();
 
+  const STOPPED =
+    'Stopped. What was sent is kept. To go on, press Import journals again.';
+
   let commanders = $state<VerifiedCommanderResponse[]>([]);
   let selected = $state<FileList | undefined>();
   let busy = $state(false);
-  let status = $state('Checking linked commanders…');
+  let status = $state('Looking up your commanders…');
   let error = $state('');
+  /** Who their commanders are is known, or could not be looked up. */
+  let who = $state<'asked' | 'known' | 'failed'>('asked');
   let receipt = $state<V3VerifiedImportReceipt | null>(null);
   let warnings = $state<Array<{ name: string; reason: string }>>([]);
   let heldSummary = $state('');
@@ -63,52 +69,22 @@
       : `${figure(filesToSendAgain)} older files`,
   );
 
-  // Maps the exact held-reason sentences produced by import-worker.ts to a
-  // short clause used to build the "why nothing was imported" summary below.
-  // Keep in sync with apps/web/src/lib/journal/import-worker.ts.
-  const HELD_REASON_CLAUSES: Record<string, string> = {
-    'File exceeds this importer’s per-file size limit':
-      'exceed the per-file size limit',
-    'Commander identity record has an invalid timestamp; file held for review':
-      'have no valid Commander/LoadGame timestamp',
-    'No supported events with valid timestamps':
-      'have no supported events with valid timestamps',
-    'Could not read this file; other files can continue': 'could not be read',
-    'Select up to 2000 files per import':
-      'exceed the 2000-file selection limit',
-  };
-
-  function summarizeHeldFiles(
-    held: Array<{ name: string; reason: string }>,
-  ): string {
-    if (!held.length)
-      return 'No recognizable journal files were found in this selection.';
-    const counts: Record<string, number> = {};
-    for (const item of held) {
-      const clause = HELD_REASON_CLAUSES[item.reason] ?? item.reason;
-      counts[clause] = (counts[clause] ?? 0) + 1;
-    }
-    const parts = Object.entries(counts).map(
-      ([clause, count]) =>
-        `${count} ${count === 1 ? 'file' : 'files'} ${clause}`,
-    );
-    return `All ${held.length} selected file${held.length === 1 ? '' : 's'} were held: ${parts.join(', ')}.`;
-  }
-
   async function refresh(): Promise<void> {
     const generation = ++refreshGeneration;
-    error = '';
     try {
       const linked = await getVerifiedCommanders(lifetime.signal);
       if (lifetime.signal.aborted || generation !== refreshGeneration) return;
       commanders = linked;
+      who = 'known';
     } catch {
       if (lifetime.signal.aborted || generation !== refreshGeneration) return;
-      error = 'Some account data could not be loaded. Retry to refresh it.';
+      who = 'failed';
+      status = '';
+      return;
     }
     status = commanders.length
       ? 'Ready to import your journals'
-      : 'Sign in again to verify your commander with Frontier';
+      : 'Sign in again first, so that ED-Finder knows your commander';
   }
 
   /** Only a reminder: if it cannot be asked, nothing is said. */
@@ -129,6 +105,7 @@
     warnings = [];
     heldSummary = '';
     const importingAccountId = accountId;
+    const chosen = selected.length;
     operation = new AbortController();
     const committed: CommittedBatch[] = [];
     try {
@@ -141,7 +118,7 @@
           signal: operation.signal,
           onProgress: (progress) => {
             if (!lifetime.signal.aborted)
-              status = `Uploaded ${progress.filesCommitted}/${progress.filesParsed} files · ${progress.eventsCommitted} events · batch ${progress.batchesSent}`;
+              status = `Sent ${figure(progress.filesCommitted)} of ${figure(chosen)} files…`;
           },
           onBatchCommitted: (batch) => committed.push(batch),
         },
@@ -150,25 +127,29 @@
       warnings = result.held;
       receipt = result.receipt;
       if (operation.signal.aborted) {
-        status = 'Import stopped. Saved events remain; re-import to continue.';
+        status = STOPPED;
         return;
       }
       if (!result.committedShas.length && !result.failed.length) {
-        heldSummary = summarizeHeldFiles(result.held);
-        status = 'Import held: no files were saved';
+        receipt = null;
+        // Of one file the line with its name says it.
+        if (result.held.length !== 1) heldSummary = heldInAll(result.held);
+        status = 'Nothing was imported';
         return;
       }
       await refresh();
       // Last, because reading the account again says how that stands.
       if (!lifetime.signal.aborted)
         status = result.failed.length
-          ? `Import finished: ${result.failed.length} batch${result.failed.length === 1 ? '' : 'es'} need a retry. Re-import to continue; saved events are skipped.`
+          ? 'Not all of it arrived. Press Import journals again: what is here already is not added twice.'
           : 'Import finished';
     } catch {
-      if (!lifetime.signal.aborted)
+      if (!lifetime.signal.aborted) {
+        status = '';
         error = operation?.signal.aborted
-          ? 'Import stopped. Any events already committed remain saved; retrying is safe.'
-          : 'Import could not finish. Saved progress is safe; please try again.';
+          ? STOPPED
+          : 'It broke off. What was sent is kept. Press Import journals again in a minute.';
+      }
     } finally {
       if (!lifetime.signal.aborted) busy = false;
       operation = null;
@@ -208,7 +189,7 @@
             </li>
           {/each}
         </ul>
-      {:else}
+      {:else if who === 'known'}
         <p>Sign in again to match your journals to your commander.</p>
         <button
           class="secondary-button"
@@ -258,12 +239,12 @@
         <label
           for="journal-files"
           class="secondary-button"
-          class:is-disabled={busy}>Select journal logs</label
+          class:is-disabled={busy}>Choose journal files</label
         >
         <span class="state-copy journal-file-status" aria-live="polite">
           {selected?.length
-            ? `${selected.length} file${selected.length === 1 ? '' : 's'} selected`
-            : 'No files selected'}
+            ? `${selected.length === 1 ? '1 file' : `${figure(selected.length)} files`} chosen`
+            : 'No files chosen'}
         </span>
       </div>
       <p class="state-copy">
@@ -284,30 +265,37 @@
       </div>
       <p role="status">{status}</p>
       {#if heldSummary}<p role="alert">{heldSummary}</p>{/if}
-      {#if error}<p role="alert">{error}</p>
+      {#if error}<p role="alert">{error}</p>{/if}
+      {#if who === 'failed'}<p role="alert">
+          Your commanders could not be looked up just now.
+        </p>
         <button
           type="button"
           class="quiet-button"
           disabled={busy}
-          onclick={() => void refresh()}>Refresh account</button
+          onclick={() => void refresh()}>Try again</button
         >
       {/if}
       {#if receipt}
         <p>
-          {receipt.events_inserted} events saved · {receipt.duplicates_skipped} duplicate
-          events · {receipt.files_skipped} previously imported files
-          {#if receipt.events_filled}· {receipt.events_filled} older events filled
-            in{/if}
+          {figure(receipt.events_inserted)} new entries.
+          {#if receipt.duplicates_skipped}{figure(receipt.duplicates_skipped)} were
+            here already.{/if}
+          {#if receipt.files_skipped}{receipt.files_skipped === 1
+              ? '1 file'
+              : `${figure(receipt.files_skipped)} files`} had been sent before.{/if}
+          {#if receipt.events_filled}{figure(receipt.events_filled)} older entries
+            have more in them now.{/if}
         </p>
         <ul>
           {#each receipt.held_files as file, index (index)}<li>
-              {file.name}: {file.reason.replaceAll('_', ' ')}
+              {file.name}: {heldWords(file.reason)}
             </li>{/each}
         </ul>
       {/if}
       {#if warnings.length}<ul>
           {#each warnings as warning, index (index)}<li>
-              {warning.name}: {warning.reason}
+              {warning.name}: {heldWords(warning.reason)}
             </li>{/each}
         </ul>{/if}
     </section>

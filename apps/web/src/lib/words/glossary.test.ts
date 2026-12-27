@@ -66,7 +66,11 @@ describe('the glossary', () => {
     );
 
     expect(life.bonus.multiplier).toBe(5);
-    expect(says('first-time-bonus')).toContain('five times as much');
+    // The dearest there is, as an example that a member will meet.
+    const dearest = Math.max(...life.species.map((one) => one.value_cr)) / 1e6;
+    expect(says('first-time-bonus')).toContain(
+      `five times as much, such as ${Math.round(dearest * 5)} M in place of ${Math.round(dearest)} M`,
+    );
     expect(says('walked-on')).toContain(
       `about 1 time in ${Math.round(1 / life.bonus.if_walked)}`,
     );

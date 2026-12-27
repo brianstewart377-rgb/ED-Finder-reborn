@@ -258,8 +258,7 @@ export async function uploadJournalBatches(
       const reason = errorMessage(error);
       failed.push({ files: names, reason });
       for (const sha of shas) partly.add(sha);
-      for (const name of names)
-        held.push({ name, reason: `Upload failed: ${reason}` });
+      for (const name of names) held.push({ name, reason: 'not_arrived' });
       return;
     }
     batchesSent += 1;

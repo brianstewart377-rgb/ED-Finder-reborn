@@ -24,9 +24,9 @@ afterEach(() => {
 
 async function openSources() {
   await fireEvent.click(
-    screen.getByRole('button', { name: 'Where it is from' }),
+    screen.getByRole('button', { name: 'How old is this?' }),
   );
-  return screen.getByRole('dialog', { name: 'Where it is from' });
+  return screen.getByRole('dialog', { name: 'How old is this?' });
 }
 
 describe('shared Inspect pop-out lifecycle', () => {
@@ -53,7 +53,7 @@ describe('shared Inspect pop-out lifecycle', () => {
       expect(dialog.scrollTop).toBe(150);
       expect(outside).toHaveFocus();
       expect(
-        screen.getByRole('button', { name: 'Where it is from' }),
+        screen.getByRole('button', { name: 'How old is this?' }),
       ).toHaveAttribute('aria-expanded', 'true');
     } finally {
       outside.remove();
@@ -83,7 +83,7 @@ describe('shared Inspect pop-out lifecycle', () => {
     render(SourcesFreshness, props);
     render(SourcesFreshness, { ...props, systemId: parseId64('43') });
     const triggers = screen.getAllByRole('button', {
-      name: 'Where it is from',
+      name: 'How old is this?',
     });
     await fireEvent.click(triggers[0]);
     const first = screen.getByRole('dialog');
@@ -121,7 +121,7 @@ describe('shared Inspect pop-out lifecycle', () => {
     render(SourcesFreshness, { target: context, props });
     try {
       const dialog = await openSources();
-      screen.getByRole('button', { name: 'Where it is from' }).remove();
+      screen.getByRole('button', { name: 'How old is this?' }).remove();
       await fireEvent.click(
         within(dialog).getByRole('button', { name: 'Close' }),
       );
