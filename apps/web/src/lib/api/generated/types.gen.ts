@@ -12137,6 +12137,121 @@ export type GetHaulCarriersResponses = {
 
 export type GetHaulCarriersResponse = GetHaulCarriersResponses[keyof GetHaulCarriersResponses];
 
+export type DeleteHaulBuildData = {
+    body?: never;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}';
+};
+
+export type DeleteHaulBuildErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteHaulBuildError = DeleteHaulBuildErrors[keyof DeleteHaulBuildErrors];
+
+export type DeleteHaulBuildResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulBuildRemoved;
+};
+
+export type DeleteHaulBuildResponse = DeleteHaulBuildResponses[keyof DeleteHaulBuildResponses];
+
+export type GetHaulPaceData = {
+    body?: never;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}/pace';
+};
+
+export type GetHaulPaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulPaceError = GetHaulPaceErrors[keyof GetHaulPaceErrors];
+
+export type GetHaulPaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulPace;
+};
+
+export type GetHaulPaceResponse = GetHaulPaceResponses[keyof GetHaulPaceResponses];
+
+export type PutHaulCarrierStockData = {
+    body: CarrierFigures;
+    path?: never;
+    query?: never;
+    url: '/api/v1/haul/carrier/stock';
+};
+
+export type PutHaulCarrierStockErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutHaulCarrierStockError = PutHaulCarrierStockErrors[keyof PutHaulCarrierStockErrors];
+
+export type PutHaulCarrierStockResponses = {
+    /**
+     * Successful Response
+     */
+    200: CarrierFiguresSaved;
+};
+
+export type PutHaulCarrierStockResponse = PutHaulCarrierStockResponses[keyof PutHaulCarrierStockResponses];
+
+export type PutHaulCarrierData = {
+    body: CarrierKept;
+    path: {
+        /**
+         * Carrier Id
+         */
+        carrier_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/carriers/{carrier_id}';
+};
+
+export type PutHaulCarrierErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutHaulCarrierError = PutHaulCarrierErrors[keyof PutHaulCarrierErrors];
+
+export type PutHaulCarrierResponses = {
+    /**
+     * Successful Response
+     */
+    200: CarrierKept;
+};
+
+export type PutHaulCarrierResponse = PutHaulCarrierResponses[keyof PutHaulCarrierResponses];
+
 export type GetHaulSellersData = {
     body?: never;
     path: {
@@ -12375,121 +12490,6 @@ export type GetHaulSellersOfGoodsResponses = {
 };
 
 export type GetHaulSellersOfGoodsResponse = GetHaulSellersOfGoodsResponses[keyof GetHaulSellersOfGoodsResponses];
-
-export type DeleteHaulBuildData = {
-    body?: never;
-    path: {
-        /**
-         * Market Id
-         */
-        market_id: number;
-    };
-    query?: never;
-    url: '/api/v1/haul/builds/{market_id}';
-};
-
-export type DeleteHaulBuildErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type DeleteHaulBuildError = DeleteHaulBuildErrors[keyof DeleteHaulBuildErrors];
-
-export type DeleteHaulBuildResponses = {
-    /**
-     * Successful Response
-     */
-    200: HaulBuildRemoved;
-};
-
-export type DeleteHaulBuildResponse = DeleteHaulBuildResponses[keyof DeleteHaulBuildResponses];
-
-export type GetHaulPaceData = {
-    body?: never;
-    path: {
-        /**
-         * Market Id
-         */
-        market_id: number;
-    };
-    query?: never;
-    url: '/api/v1/haul/builds/{market_id}/pace';
-};
-
-export type GetHaulPaceErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetHaulPaceError = GetHaulPaceErrors[keyof GetHaulPaceErrors];
-
-export type GetHaulPaceResponses = {
-    /**
-     * Successful Response
-     */
-    200: HaulPace;
-};
-
-export type GetHaulPaceResponse = GetHaulPaceResponses[keyof GetHaulPaceResponses];
-
-export type PutHaulCarrierStockData = {
-    body: CarrierFigures;
-    path?: never;
-    query?: never;
-    url: '/api/v1/haul/carrier/stock';
-};
-
-export type PutHaulCarrierStockErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type PutHaulCarrierStockError = PutHaulCarrierStockErrors[keyof PutHaulCarrierStockErrors];
-
-export type PutHaulCarrierStockResponses = {
-    /**
-     * Successful Response
-     */
-    200: CarrierFiguresSaved;
-};
-
-export type PutHaulCarrierStockResponse = PutHaulCarrierStockResponses[keyof PutHaulCarrierStockResponses];
-
-export type PutHaulCarrierData = {
-    body: CarrierKept;
-    path: {
-        /**
-         * Carrier Id
-         */
-        carrier_id: number;
-    };
-    query?: never;
-    url: '/api/v1/haul/carriers/{carrier_id}';
-};
-
-export type PutHaulCarrierErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type PutHaulCarrierError = PutHaulCarrierErrors[keyof PutHaulCarrierErrors];
-
-export type PutHaulCarrierResponses = {
-    /**
-     * Successful Response
-     */
-    200: CarrierKept;
-};
-
-export type PutHaulCarrierResponse = PutHaulCarrierResponses[keyof PutHaulCarrierResponses];
 
 export type GetHaulStandingData = {
     body?: never;
