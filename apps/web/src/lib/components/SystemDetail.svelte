@@ -664,21 +664,21 @@
     <header class="system-top">
       <div class="system-title">
         <h1 id={headingId}>
-          {notFound ? 'System not found' : 'System detail unavailable'}
+          {notFound ? 'System not found' : 'This system could not be read'}
         </h1>
       </div>
       {@render actions?.()}
     </header>
     <Nothing
       trouble
-      title={notFound ? 'No such system' : AVAILABILITY_LABELS.unavailable}
+      title={notFound ? 'No such system' : 'Not just now'}
       data-unavailable-fields
       data-availability={notFound ? 'unknown' : 'unavailable'}
     >
       {#if notFound}
         We have no system with the ID64 <code>{id64}</code>.
       {:else}
-        ED-Finder could not load this system.
+        Try again in a minute.
       {/if}
       {#snippet keys()}
         <Key onclick={() => detail.refetch()}>Try again</Key>
@@ -764,11 +764,11 @@
             {#if detail.data.lifecycleState !== 'ACTIVE'}<div
                 data-system-lifecycle={detail.data.lifecycleState}
               >
-                <dt>Catalogue status</dt>
+                <dt>In the galaxy data</dt>
                 <dd>
                   {detail.data.lifecycleState === 'RETIRED'
-                    ? 'Retired from the catalogue'
-                    : 'Missing from the latest catalogue source'}
+                    ? 'No longer: it was taken out'
+                    : 'Not in the newest copy'}
                 </dd>
               </div>{/if}
             {#if bodiesMissing}
@@ -910,12 +910,6 @@
                             <dd>{orbits}</dd>
                           </div>
                         {/if}
-                      {/if}
-                      {#if selectedBody.bodyType === 'planet' && selectedBody.bodyClass != null && selectedBody.bodyClassSource === 'ratings-v4-derived'}
-                        <div>
-                          <dt>Class source</dt>
-                          <dd>Ratings V4 derived catalogue</dd>
-                        </div>
                       {/if}
                       {#if selectedBody.distanceFromArrivalLs != null}
                         <div>
@@ -1086,10 +1080,6 @@
                 its name or its distance, and marked so.
               </p>
               <SystemMapLegend />
-              <p>
-                Planet classes come from the catalogue, or from the published
-                Ratings V4 derived catalogue where it has none.
-              </p>
               {#if guessedBodies.length > 0}
                 <h3>Placed by name or distance</h3>
                 <p>

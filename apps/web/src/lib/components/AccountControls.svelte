@@ -15,13 +15,13 @@
 
 <section class="account-controls" aria-label="Commander account">
   {#if $auth.loading}
-    <span class="account-status" role="status">Checking session…</span>
+    <span class="account-status" role="status">Checking your sign-in…</span>
   {:else if $auth.error}
-    <span class="account-status" role="status">Account unavailable</span>
+    <span class="account-status" role="status">Sign-in not checked</span>
     <button
       class="quiet-button"
       type="button"
-      onclick={() => void auth.bootstrap()}>Retry</button
+      onclick={() => void auth.bootstrap()}>Try again</button
     >
   {:else if $auth.authenticated}
     <a

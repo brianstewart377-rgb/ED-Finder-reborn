@@ -48,9 +48,7 @@ describe('Explore search URL', () => {
       const result = parse(`near=42&reach=${encodeURIComponent(raw)}`);
       expect(result.reach).toBe(250);
       expect(result.near).toBe('42');
-      expect(result.issues).toEqual([
-        'Invalid reach in this link has been cleared.',
-      ]);
+      expect(result.issues).toEqual(['reach']);
       expect(result.canonical.has('reach')).toBe(false);
     },
   );
@@ -58,9 +56,7 @@ describe('Explore search URL', () => {
   it('clears a repeated reach and keeps other parameters', () => {
     const result = parse('reach=500&reach=500&view=cards');
     expect(result.reach).toBe(250);
-    expect(result.issues).toEqual([
-      'Invalid reach in this link has been cleared.',
-    ]);
+    expect(result.issues).toEqual(['reach']);
     expect(result.canonical.toString()).toBe('view=cards');
     expect(normalizeReach(500)).toBe(500);
     expect(normalizeReach('500')).toBe(250);
@@ -85,9 +81,7 @@ describe('Explore search URL', () => {
     (raw) => {
       const result = parse(`near=42&${raw}`);
       expect(result.claimable).toBe(false);
-      expect(result.issues).toEqual([
-        'Invalid claim option in this link has been cleared.',
-      ]);
+      expect(result.issues).toEqual(['claimable']);
       expect(result.canonical.toString()).toBe('near=42');
     },
   );
@@ -132,9 +126,7 @@ describe('Explore search URL', () => {
       `radius=${encodeURIComponent(radius)}&near=42&selected=99`,
     );
     expect(result.radius).toBe(DEFAULT_SEARCH_RADIUS);
-    expect(result.issues).toEqual([
-      'Invalid search radius in this link has been cleared.',
-    ]);
+    expect(result.issues).toEqual(['radius']);
     expect(result.canonical.toString()).toBe('selected=99&near=42');
   });
 

@@ -349,7 +349,7 @@ export function ravenToPlannerModel(
     if (!validCount(source.orbital_slots) || !validCount(source.surface_slots))
       warn(
         'invalid_slots',
-        `Invalid slot counts for "${source.raven_body_name}" were changed to Unknown.`,
+        `The slot counts of "${source.raven_body_name}" cannot be right, so they are left empty.`,
       );
     slots.set(ref, {
       orbital_slots: validCount(source.orbital_slots)

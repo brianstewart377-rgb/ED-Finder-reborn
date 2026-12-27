@@ -140,10 +140,12 @@ describe('a word with its meaning', () => {
   // It is a button, and a label without `for` belongs to the first button or
   // box inside it. The box beside it would then have no name.
   const taken = (source: string): string[] =>
-    (source.match(/<label\b.*?<\/label>/gsu) ?? []).filter(
-      (label) => /<Term\b/u.test(label) && !/^<label\b[^<]*\sfor=/u.test(label),
+    (source.match(/<label\b.*?<\/label\s*>/gsu) ?? []).filter(
+      (label) =>
+        !/^<label\b[^<]*\sfor=/u.test(label) &&
+        /<(?:Term|input|select|textarea)\b/u.exec(label)?.[0] === '<Term',
     );
-  it('is in no label on the site, which would be its own and not the box’s', () => {
+  it('is first in no label on the site, which would be its own and not the box’s', () => {
     const root = resolve(process.cwd(), 'src');
     const pages = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((name) => name.endsWith('.svelte'))
@@ -160,7 +162,9 @@ describe('a word with its meaning', () => {
     expect(
       taken('<label><Term of="t2" /><select></select></label>'),
     ).toHaveLength(1);
+    expect(taken('<label>\n<Term of="t2" /></label\n>')).toHaveLength(1);
     expect(taken('<label for="hold"><Term of="t2" /></label>')).toEqual([]);
+    expect(taken('<label><input /> <Term of="t2" /></label>')).toEqual([]);
     expect(
       taken('<label>Hold</label><Term of="t2" /><label>Pad</label>'),
     ).toEqual([]);

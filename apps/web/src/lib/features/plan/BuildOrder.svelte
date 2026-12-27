@@ -802,7 +802,7 @@
               data-step-later>{whenFinishedWords(finished)}</span
             >{/if}
           {#if !step}<span class="step-awaiting plan-muted"
-              >Awaiting evaluation</span
+              >Not checked yet</span
             >{:else if !restatesStatus(site.status, step.result)}<span
               class="plan-chip evaluation-value"
               class:stale

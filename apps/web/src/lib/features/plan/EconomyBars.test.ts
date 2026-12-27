@@ -405,7 +405,7 @@ describe('port economy bars', () => {
     ])
       expect(within(tooltip).getByText(label)).toBeVisible();
     expect(tooltip).toHaveTextContent(
-      '20% (base 30%) · Modifiers: reserve_low -10% · Minimum applied · Count: 2 · From: Colony site 2 · Via: Colony site 3 · Rules: RB-0015',
+      '20% (base 30%) · Because of: reserve_low -10% · Raised to the least there can be · Count: 2 · From: Colony site 2 · By way of: Colony site 3 · Rules: RB-0015',
     );
     await fireEvent.click(segment);
     expect(data.onwhy).toHaveBeenCalledWith({
@@ -432,7 +432,7 @@ describe('port economy bars', () => {
     });
     await fireEvent.mouseEnter(segment);
     const tooltip = screen.getByRole('tooltip');
-    expect(within(tooltip).getAllByText('None returned')).toHaveLength(4);
+    expect(within(tooltip).getAllByText('Nothing gives it')).toHaveLength(4);
     await fireEvent.mouseLeave(segment.closest('[data-economy-view]')!);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });

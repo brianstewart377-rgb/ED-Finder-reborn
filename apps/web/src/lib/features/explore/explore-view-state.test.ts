@@ -115,7 +115,7 @@ describe('Explore view lifetime', () => {
     ];
     const changed = {
       query: 'Unsubmitted query',
-      rankingNotice: 'Unsupported link option',
+      rankingNotice: 'A part of this link was not understood',
       resolvedAnchor: anchor,
       anchorSelectionRevision: 4,
       focusedAnchorRevision: 3,
@@ -444,7 +444,7 @@ describe('Find by economy in the address', () => {
     expect(createView('?by=economy&economy=Mining').view.parsedEconomy).toEqual(
       {
         state: { on: true, economies: [], order: 'strongest' },
-        issues: ['The economy link option was not understood.'],
+        issues: ['economy'],
       },
     );
   });
