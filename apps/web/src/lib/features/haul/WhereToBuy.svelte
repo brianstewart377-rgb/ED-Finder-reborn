@@ -33,10 +33,10 @@
   import { carrierName, carrierSystem } from './carrier-where';
   import {
     createMyRoute,
+    isBringTo,
     sameStops,
     stopsOf,
   } from '$lib/features/route/my-route.svelte';
-  import { stillNeeded } from './bring-to';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
   import Term from '$lib/features/explore/Term.svelte';
@@ -267,6 +267,9 @@
    * markets are read once a night, and what players see at them comes in
    * between. */
   const HOLDS_MS = 10 * 60_000;
+  /** And how long it is looked near the same place again, where that is not the
+   * build's own. */
+  const NEAR_HOLDS_MS = 24 * 60 * 60_000;
 
   /** The search on screen, made again: from the system it was measured from,
    * which may be one that the box no longer names. */
@@ -279,38 +282,42 @@
     nearPicks += 1;
   }
 
-  // The stops of the answer on screen, in EDMC and not all behind the member:
-  // others must not take their place while they are being flown.
+  // The shops of the answer on screen, in EDMC and not all behind the member:
+  // others must not take their place while they are being flown. Where the
+  // goods go is left out: a carrier may have jumped since.
   const route = createMyRoute();
   const underWay = $derived.by(() => {
     const found = answer;
     if (!found?.stops) return false;
-    const to = bringTo(found);
-    const stops = stopsOf(found, to);
+    const shops = stopsOf(found);
     return route.routes.some(
       (one) =>
-        one.done < one.stops.length && sameStops(stillNeeded(one, to), stops),
+        one.done < one.stops.length &&
+        sameStops(
+          { stops: one.stops.filter((stop) => !isBringTo(stop)) },
+          shops,
+        ),
     );
   });
 
-  // Once for each time the panel is opened. What is in EDMC is known by then:
-  // the page has it at its top.
+  // Once for each time the panel is opened, and not before it is known what is
+  // in EDMC: on a page that is loaded afresh that is still being asked.
   let looked = false;
   $effect(() => {
     if (!shown) {
       looked = false;
       return;
     }
-    if (looked) return;
+    if (looked || route.asking) return;
     looked = true;
     untrack(() => {
+      const age = Date.now() - Date.parse(searchedAt ?? '');
       const holds =
-        answer?.position_known &&
-        !stale &&
-        !beforeStations &&
-        Date.now() - Date.parse(searchedAt ?? '') < HOLDS_MS;
+        answer?.position_known && !stale && !beforeStations && age < HOLDS_MS;
       if (loading || holds || underWay || buying.length === 0) return;
-      nearAsFound();
+      // After a day the place the last search was measured from says nothing
+      // any more: a carrier has moved on.
+      if (age < NEAR_HOLDS_MS) nearAsFound();
       void find(false);
     });
   });
@@ -494,7 +501,7 @@
     <p role="alert" data-testid="haul-where-problem">{problem}</p>
   {/if}
   {#if answer === null}
-    {#if loading}
+    {#if loading || (shown && route.asking)}
       <p role="status" data-testid="haul-where-looking">
         Looking for stations…
       </p>
@@ -523,7 +530,9 @@
           : ''}.{searchedAt ? ` You searched ${when(searchedAt)}.` : ''}</small
       >
     </p>
-    {#if stale}
+    {#if loading}
+      <p role="status" data-testid="haul-where-again">Looking again…</p>
+    {:else if stale}
       <p role="status" data-testid="haul-where-stale">
         {together
           ? 'The builds you are counting, or what they need, have changed since;'

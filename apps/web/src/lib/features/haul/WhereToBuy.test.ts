@@ -19,6 +19,8 @@ import type {
   HaulStop,
   HaulStopGood,
   HaulTable,
+  MyRoutes,
+  RouteStop,
 } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
 import {
@@ -264,6 +266,13 @@ const needs: HaulTable = {
   trips: null,
 };
 const SITE = 3954301442;
+/** A carrier in a real system, as the last stop of what is bought for it. */
+const CARRIER: RouteStop = {
+  system_id64: parseId64('3932277478106'),
+  system: 'Shinrarta Dezhra',
+  market_id: 3700000011,
+  station: 'ABC-011',
+};
 
 async function findStations(): Promise<HTMLElement> {
   await fireEvent.click(screen.getByTestId('haul-find'));
@@ -508,6 +517,86 @@ describe('where to buy', () => {
       await screen.findByTestId('edmc-sent');
       await again.rerender(opened());
       await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(1));
+    });
+
+    it('waits until it is known what is in EDMC, on a page that is loaded afresh', async () => {
+      rememberSearch(SITE, { answer, searchedAt: '2026-01-01T00:00:00Z' });
+      let known = (_: MyRoutes): void => {};
+      vi.mocked(api.getMyRoute).mockReturnValue(
+        new Promise((done) => (known = done)),
+      );
+      render(WhereToBuy, opened());
+      await tick();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+      known({
+        routes: [
+          {
+            route_id: '00000000-0000-4000-8000-000000000056',
+            kind: 'buying',
+            // The carrier it was all for has jumped since.
+            stops: stopsOf(answer, [CARRIER]),
+            done: 1,
+            sent_at: '2026-12-23T14:00:00Z',
+          },
+        ],
+        commanders: [],
+      });
+      await screen.findByTestId('edmc-sent');
+      await tick();
+      expect(api.getHaulSellers).not.toHaveBeenCalled();
+    });
+
+    it('looks all the same when what is in EDMC cannot be read', async () => {
+      vi.mocked(api.getMyRoute).mockRejectedValue(
+        new ApiError(502, 'a page', null),
+      );
+      render(WhereToBuy, opened());
+      await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(1));
+    });
+
+    it('says that it is looking again, and not to press for it', async () => {
+      rememberSearch(SITE, { answer, searchedAt: new Date().toISOString() });
+      vi.mocked(api.getHaulSellers).mockReturnValue(new Promise(() => {}));
+      const [first, ...rest] = needs.goods;
+      const more = [
+        { ...first, left: first.left + 1, to_buy: first.to_buy + 1 },
+      ];
+      render(
+        WhereToBuy,
+        opened({ needs: { ...needs, goods: [...more, ...rest] } }),
+      );
+      expect(await screen.findByTestId('haul-where-again')).toHaveTextContent(
+        'Looking again…',
+      );
+      expect(screen.queryByTestId('haul-where-stale')).toBeNull();
+    });
+
+    it('looks near the same place again for a day, and then from the build', async () => {
+      const near = {
+        ...answer,
+        near_id64: CARRIER.system_id64,
+        near_name: CARRIER.system,
+        places: {
+          ...answer.places,
+          [String(CARRIER.system_id64)]: { x: 1, y: 2, z: 3 },
+        },
+      };
+      const kept = (hours: number) =>
+        rememberSearch(SITE, {
+          answer: near,
+          searchedAt: new Date(Date.now() - hours * 3_600_000).toISOString(),
+        });
+      const from = () => vi.mocked(api.getHaulSellers).mock.calls.at(-1)?.[1];
+      kept(23);
+      const first = render(WhereToBuy, opened());
+      await waitFor(() =>
+        expect(from()).toHaveProperty('nearId64', CARRIER.system_id64),
+      );
+      first.unmount();
+      kept(25);
+      render(WhereToBuy, opened());
+      await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(2));
+      expect(from()).toHaveProperty('nearId64', null);
     });
 
     it('opens the options when it was not answered, to look again by hand', async () => {
