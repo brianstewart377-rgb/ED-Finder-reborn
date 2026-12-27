@@ -440,7 +440,9 @@ def test_each_commander_was_last_seen_somewhere_of_their_own(galaxy):
     def told(whose, system, day):
         galaxy.connection.execute(
             "INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) "
-            "VALUES (%s, %s, %s, %s)", (MINE, whose.journal_fid, system, day))
+            "VALUES (%s, %s, %s, %s) ON CONFLICT (owner_account_id, journal_fid) DO UPDATE "
+            "SET system_id64 = excluded.system_id64, seen_at = excluded.seen_at",
+            (MINE, whose.journal_fid, system, day))
 
     clear()
     spring, today = datetime(2026, 4, 3, tzinfo=timezone.utc), datetime(2026, 12, 20, tzinfo=timezone.utc)
@@ -453,6 +455,11 @@ def test_each_commander_was_last_seen_somewhere_of_their_own(galaxy):
     # The plugin's word counts for the one it is of; and nobody else's rows.
     told(hauler, LOGGED, today + timedelta(hours=1))
     assert last_seen(galaxy, whose=hauler).source == "plugin"
+    # A docking since then says where they are now, and one from before does not.
+    docked(galaxy, MAPPED, today + timedelta(hours=2), hauler.journal_fid)
+    assert (last_seen(galaxy, whose=hauler).id64, last_seen(galaxy, whose=hauler).source) == (MAPPED, "construction_site")
+    told(hauler, LOGGED, today + timedelta(hours=3))
+    assert (last_seen(galaxy, whose=hauler).id64, last_seen(galaxy, whose=hauler).source) == (LOGGED, "plugin")
     assert last_seen(galaxy, whose=far_out).seen_at == spring
     assert last_seen(galaxy, THEIRS, far_out) is None
     clear()
