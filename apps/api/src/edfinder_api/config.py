@@ -57,10 +57,15 @@ class Settings(BaseSettings):
     # the API, outside the database and every backup. With no file, the
     # carrier link is switched off (edfinder_api/haul/frontier_link.py).
     frontier_token_key_path: str = '/run/edfinder-keys/frontier_token.key'
+    # The file holding the key that this site signs messages to members' phones
+    # with, in the same folder and of the same form. The deploy tool makes it on
+    # the Pi. With no file there are no messages (edfinder_api/phones/push.py).
+    phone_messages_key_path: str = '/run/edfinder-keys/phone_messages.key'
     # Whether this API asks Frontier for members' carriers, in a loop that runs
     # as long as the process (edfinder_api/haul/carrier_runner.py). Off unless
     # the deploy tool says this is the live site: the test copy of a new build
-    # runs against the same database and must not.
+    # runs against the same database and must not. The loop that sends messages
+    # to members' phones goes by the same word (edfinder_api/phones/sender.py).
     carrier_reader_enabled: bool = False
     # Optional break-glass provisioning by verified Frontier subject. The
     # normal bootstrap is the one-time ADMIN_TOKEN owner claim.
