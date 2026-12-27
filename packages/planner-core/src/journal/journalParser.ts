@@ -230,10 +230,9 @@ export async function parseJournalFilesStreaming(
         seenPowerplayKeys.add(recordHash);
         powerplayEvents.push(powerplayEvent);
       }
-      if (!observation || seenKeys.has(recordHash)) {
-        if (!powerplayEvent) skippedLines += 1;
-        continue;
-      }
+      // A kind that is not kept (music, chat, cargo), or the same line once more:
+      // nothing is wrong with it, so it is not counted as skipped.
+      if (!observation || seenKeys.has(recordHash)) continue;
 
       seenKeys.add(recordHash);
       observations.push(observation);

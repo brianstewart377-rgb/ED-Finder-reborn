@@ -88,6 +88,7 @@ export interface JournalImportParseSummary {
   files_processed: number;
   lines_read: number;
   observations_ready: number;
+  /** Lines that could not be read, such as the half of one the game was writing. */
   skipped_lines: number;
   powerplay_events_ready: number;
   event_counts: Record<string, number>;
