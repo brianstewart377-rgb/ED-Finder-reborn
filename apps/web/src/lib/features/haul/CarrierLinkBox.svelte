@@ -343,6 +343,7 @@
     margin: 0;
     padding-left: 1.4rem;
     line-height: 1.6;
+    list-style: decimal;
   }
   .haul-carrier-links > li > button {
     grid-row: 1;
