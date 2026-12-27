@@ -355,8 +355,8 @@ class EconomySearchRow(BaseModel):
     # systems a page of the site shows), and for a system whose card could
     # not be worked out.
     card:          Optional[EconomyCard] = None
-    # The search row's counts; the landable ones as the facts row has them,
-    # which is what the filter goes by (shared_contracts/landable.py).
+    # The search row's counts; the landable bodies as the facts row or the ranked
+    # list has them, which is what the filter goes by (shared_contracts/landable.py).
     body_count:          Optional[int] = None
     station_count:       Optional[int] = None
     elw_count:           Optional[int] = None
