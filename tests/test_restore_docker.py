@@ -103,7 +103,8 @@ def lost(pi, template, tmp_path_factory):  # noqa: F811
 
 
 def follow_the_readme(pi, lost, heading: str, directory: Path | None = None) -> list[str]:
-    """Every command under a heading, word for word but for the date."""
+    """Every command under a heading, word for word but for the date. After each that brings something back
+    nobody is signed in: the site may be started then, whatever the README says."""
     said = []
     for command in readme_commands(heading):
         for wanted, name in (("edfinder-full-<date>.dump", lost.full), ("edfinder-small-<date>", lost.small)):
@@ -112,14 +113,28 @@ def follow_the_readme(pi, lost, heading: str, directory: Path | None = None) -> 
         done = pi.run(command, directory or lost.directory)
         assert done.returncode == 0, "%s\n%s\n%s" % (command, done.stdout[-1500:], done.stderr[-1500:])
         said.append(done.stdout)
+        if "restore.py full" in command or "restore.py members" in command:
+            nobody_is_in(pi)
     return said
+
+
+# What is not as it was: nobody is signed in with a backup, and no phone gets messages by it.
+SIGN_INS, PHONES = "v3_identity.session", "v3_private.member_phone"
 
 
 def members_are_back(pi, lost) -> None:
     counts = pi.counts()
-    assert {table: counts[table] for table in lost.members} == {table: lost.counts[table] for table in lost.members}
-    assert pi.contents(lost.members) == lost.contents
-    assert min(counts[table] for table in lost.members) > 0
+    assert {table: counts[table] for table in lost.members} == {
+        table: 0 if table == PHONES else lost.counts[table] for table in lost.members}
+    nobody_is_in(pi)
+    same = [table for table in lost.members if table not in (SIGN_INS, PHONES)]
+    assert pi.contents(same) == {table: lost.contents[table] for table in same}
+    assert min(lost.counts[table] for table in lost.members) > 0
+
+
+def nobody_is_in(pi) -> None:
+    assert pi.sql("SELECT session_state, revocation_reason, count(*) FROM v3_identity.session GROUP BY 1, 2 ORDER BY 1") == (
+        "REVOKED|backup_brought_back|1\nROTATED|rotated|1")
 
 
 def readers(pi) -> dict[str, int]:
@@ -146,6 +161,7 @@ def test_after_a_loss_the_full_backup_and_the_small_one_over_it_bring_everything
     pi.empty()
     said = follow_the_readme(pi, lost, AFTER_A_LOSS)
     assert said[0].strip() == "0", "the look first says that the new database is empty"
+    assert "Everybody signs in once more" in said[-2] and "Messages on phones are off as well" in said[-2]
     # Which of the small backups to go on with, as another may be made by then; and the nights are back.
     assert "Now bring back %s over it" % lost.small in said[2]
     assert pi.timers_off() == set()
@@ -156,7 +172,8 @@ def test_after_a_loss_the_full_backup_and_the_small_one_over_it_bring_everything
     counts = pi.counts()
     differs = {table: (counts.get(table), rows) for table, rows in lost.counts.items() if counts.get(table) != rows}
     assert differs == {"v3_source.source_artifact": (lost.counts["v3_source.source_artifact"] - 1,
-                                                     lost.counts["v3_source.source_artifact"])}
+                                                     lost.counts["v3_source.source_artifact"]),
+                       PHONES: (0, lost.counts[PHONES])}
     assert readers(pi) == {the_reader(): 3}
 
 
@@ -284,7 +301,7 @@ def test_a_small_backup_from_before_the_newest_tables_comes_back(pi, lost, tmp_p
     there = pi.counts()
     newer = ("v3_private.trip", "v3_private.colony_plan")
     for table in lost.members:
-        expected = 0 if table in newer or table.startswith(("v3_observe.", "v3_state.")) else lost.counts[table]
+        expected = 0 if table in (*newer, PHONES) or table.startswith(("v3_observe.", "v3_state.")) else lost.counts[table]
         assert there[table] == expected, table
     assert pi.sql("SELECT count(*) FROM v3_private.haul_site_reading WHERE journal_fid IS NULL") == "1"
 

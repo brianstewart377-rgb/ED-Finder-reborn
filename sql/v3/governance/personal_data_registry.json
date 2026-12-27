@@ -119,7 +119,7 @@
       "export_behavior": "Include bounded session lifecycle/device metadata, never the session token hash.",
       "delete_withdraw_behavior": "Revoke immediately; purge expired session rows and token hashes on the short security retention schedule.",
       "retention_class": "EPHEMERAL_SECURITY_SESSION",
-      "backup_deletion_ledger_behavior": "Do not retain session payload in the deletion ledger; record account-wide revocation completion and let backups expire promptly."
+      "backup_deletion_ledger_behavior": "Do not retain session payload in the deletion ledger; record account-wide revocation completion and let backups expire promptly. A restore ends every session that comes back (deploy/restore.py)."
     },
     {
       "data_class": "Personal-data rights request workflow",
