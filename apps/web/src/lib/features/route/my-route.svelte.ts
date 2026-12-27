@@ -13,6 +13,7 @@ import {
   moveMyRoute,
   sendMyRoute,
   takeOffMyRoute,
+  type HaulCommander,
   type HaulSellersAnswer,
   type MyRoute,
   type MyRoutes,

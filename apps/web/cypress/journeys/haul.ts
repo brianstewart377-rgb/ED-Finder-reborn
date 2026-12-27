@@ -1002,6 +1002,85 @@ describe('What a member does on the Haul page', () => {
     });
   }
 
+  // Two who fly at the same time: each has a part of it, and both are sent in
+  // one press.
+  for (const [width, height, look] of [
+    [1568, 1000, 'hud'],
+    [390, 844, 'steel'],
+  ] as const) {
+    it(`shares the shopping out between two commanders, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      const two = [
+        { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
+        { journal_fid: 'F1000062', commander_name: 'Test Commander Two' },
+      ];
+      aMemberOpensHaul();
+      const kept = aMembersStops(two);
+      cy.fixture('journeys/haul/haul.json').then((haul) =>
+        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+          ...haul,
+          commanders: two.map((one, at) => ({
+            ...one,
+            hold_size_t: [784, 1232][at],
+            hold_size_at: haul.carrier_at,
+          })),
+        }),
+      );
+      cy.window().then((page) =>
+        page.localStorage.setItem('ed-finder:look:v1', look),
+      );
+      cy.reload();
+      cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
+        const answer = told.within_150;
+        cy.intercept(
+          'GET',
+          `/api/v1/haul/builds/${answer.market_id}/sellers*`,
+          answer,
+        );
+        openTheList(width);
+        cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
+        cy.get('[data-testid=haul-where-open]').click();
+        cy.get('[data-testid=haul-share-it]').click();
+        cy.get('[data-testid=haul-share]')
+          .should('have.length', 2)
+          .and('contain.text', 'trips of 784 t')
+          .and('contain.text', 'trips of 1,232 t');
+        cy.injectAxe();
+        cy.checkA11y('#haul-where-panel');
+        cy.get('#haul-where-panel .side-panel-body').should(([body]) =>
+          expect(body.scrollWidth, "the panel's width").to.be.at.most(
+            body.clientWidth,
+          ),
+        );
+        nothingScrollsSideways();
+        cy.get('[data-testid=haul-share-send]').click();
+        cy.get('[data-testid=haul-share-send]').should('not.exist');
+        cy.then(() => {
+          expect(kept.map((one) => one.commander).sort()).to.deep.equal([
+            'F1000061',
+            'F1000062',
+          ]);
+          const bought = kept
+            .flatMap((one) => one.stops)
+            .flatMap((stop) => stop.goods ?? [])
+            .reduce((all, good) => all + good.tonnes, 0);
+          expect(bought, 'all of it, and once').to.equal(
+            answer.stops.reduce(
+              (all: number, stop: { tonnes: number }) => all + stop.tonnes,
+              0,
+            ),
+          );
+        });
+        cy.get('[data-testid=haul-where-panel-close]').click();
+        cy.get('[data-testid=route-box]')
+          .should('have.length', 2)
+          .first()
+          .should('contain.text', 'Your stops: Test Commander One');
+        nothingScrollsSideways();
+      });
+    });
+  }
+
   it('works out a load for a carrier and opens Where to buy for that load', () => {
     cy.viewport(1280, 800);
     aMemberOpensHaul();
