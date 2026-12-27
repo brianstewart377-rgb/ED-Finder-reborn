@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from tests.test_edmc_plugin import MY_FID, Site, loaded, plugin, sender
+from tests.test_edmc_plugin import MY_FID, FakeConfig, Site, loaded, plugin, sender
 from tests.test_plugin_newer import edmc  # noqa: F401 - a fixture
 
 bank = plugin.having("bank_of")[0]
@@ -34,8 +34,14 @@ def stats(balance, open_=ALL_OPEN, suspended=(), at=AT, **changes) -> dict:
             "SpaceUsage": {"Cargo": 0, "FreeSpace": 25000}, **changes}
 
 
-def at(text=AT):
-    return bank.Banks(now=lambda: seconds_of(text))
+def at(text=AT, config=None):
+    config = config if config is not None else FakeConfig()
+    return bank.Banks(lambda: config, now=lambda: seconds_of(text))
+
+
+def paid(balance, at="2026-02-21T18:00:00Z", **changes) -> dict:
+    """MADE UP from the game's field names: money put into the bank."""
+    return {"timestamp": at, "event": "CarrierBankTransfer", "CarrierID": 3700000007, "Deposit": 5, "PlayerBalance": 6, "CarrierBalance": balance, **changes}
 
 
 @pytest.mark.parametrize("services, suspended, weekly", [
@@ -57,8 +63,44 @@ def test_it_lasts_until_the_first_thursday_it_cannot_pay():
     assert [line.split(" lasts")[0] for line in one.lines()] == ["Carrier ABC-011's bank", "Carrier ABC-012's bank"]
 
 
+def test_weeks_later_it_is_still_known_and_a_day_that_has_passed_is_said_to_have():
+    """The bank runs out in weeks in which nobody has Carrier Management open."""
+    config = FakeConfig()
+    at(config=config).line(stats(40_000_000))
+    said = "Your carrier's bank %s: 40 M on 20 February, 15 M a week"
+    # EDMC was closed and started again, each time.
+    assert at("2026-03-10T18:00:00Z", config).lines() == [said % "lasts until about 12 March"]
+    assert at("2026-03-13T18:00:00Z", config).lines() == [said % "ran out about 12 March, unless you paid in since"]
+    assert at("2026-05-08T18:00:00Z", config).lines() == []
+    # Kept on this PC, in EDMC's settings, by this plugin alone.
+    assert "ABC-011" in config.get_str(bank.SETTING)
+    for odd in ("", "x", "[]", "5", '{"1": 5}', '{"1": ["ABC-011", "x", 1, 1]}', '{"1": ["ABC-011", 1, 1, 0]}'):
+        config.set(bank.SETTING, odd)
+        assert at(config=config).lines() == [], odd
+
+
+def test_what_was_paid_in_counts_and_an_older_line_does_not():
+    one = at()
+    # Before the game has said what the services cost there is nothing to reckon with.
+    one.line(paid(40_000_000))
+    assert one.lines() == []
+    one.line(stats(1_000_000))
+    one.line(paid(40_000_000))
+    assert one.lines() == ["Your carrier's bank lasts until about 12 March: 40 M on 21 February, 15 M a week"]
+    # A journal is read from its start when EDMC is started.
+    one.line(stats(1_000_000))
+    assert "40 M on 21 February" in one.lines()[0]
+    one.line(paid(4_000_000_000, "2026-02-22T18:00:00Z"))
+    assert one.lines() == []
+    one.line(paid(40_000_000, "2026-02-23T18:00:00Z"))
+    one.line({"timestamp": AT, "event": "CarrierDecommission", "CarrierID": 3700000007})
+    assert one.lines()
+    one.line({"timestamp": "2026-02-24T18:00:00Z", "event": "CarrierDecommission", "CarrierID": 3700000007})
+    assert one.lines() == []
+
+
 @pytest.mark.parametrize("line", [
-    stats(14_600_000 * 8 + 1), stats(1, CarrierType="SquadronCarrier"), stats(1, {"Something new"}), stats("much"), stats(1, Finance=None),
+    paid("much"), paid(True), paid(1, CarrierID=8), {"event": "CarrierBankTransfer"}, stats(14_600_000 * 8 + 1), stats(1, CarrierType="SquadronCarrier"), stats(1, {"Something new"}), stats("much"), stats(1, Finance=None),
     stats(1, Crew="none"), stats(1, timestamp=None), {"event": "CarrierStats"}], ids=str)
 def test_nothing_is_said_where_there_is_time_or_it_is_not_known(line, caplog):
     one = at()

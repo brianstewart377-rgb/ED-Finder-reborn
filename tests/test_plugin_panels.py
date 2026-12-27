@@ -418,6 +418,8 @@ def test_as_they_jump_away_from_something_good_that_is_said_once(flying):
 
 def test_nothing_is_said_of_what_is_poor_or_walked_on_or_not_known_or_left_while_hauling(flying, monkeypatch):
     for system in (planet("A 1", 1, walked=True, life=5), planet("A 1", 1, life=None),
+                   # The game did not say whether anyone has walked there.
+                   [*planet("A 1", 1, life=1, walked=None), mapped(1, "Stratum")],
                    [*planet("A 1", 1, life=1), mapped(1, "Bacterium")]):
         flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(1), *system, found(1), away())
         flying.look()

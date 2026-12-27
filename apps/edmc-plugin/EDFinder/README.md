@@ -505,9 +505,11 @@ A line that this PC works out from what the game writes. **It is not sent**, not
 
 - `Your carrier's bank lasts until about 12 March: 40 M on 20 February, 15 M a week`
 
-It is there only while that is less than eight weeks away. The money is what the game last said, when you
-had Carrier Management open, and the line gives that day. The weekly cost is the sum for the services your
-carrier has. What its jumps cost and what it earns is not in it.
+It is there only while that is less than eight weeks away. The money is what the game last said on this PC,
+when you had Carrier Management open or paid in, and the line gives that day. It is kept in EDMC's settings
+here, so that the line is there weeks later too. The weekly cost is the sum for the services your carrier
+has. What its jumps cost and what it earns is not in it. Once the day has passed it says `ran out about`,
+for another eight weeks.
 
 ## The system's page, one click from EDMC
 

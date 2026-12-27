@@ -848,7 +848,7 @@ class Planets:
     def _left_behind(self) -> Optional[Note]:
         """As they jump away, once: the best planet here that nobody has walked on, where that likely
         pays well."""
-        best = next((planet for planet in self._worth_it() if planet.group() == 0 and planet.judged()), None)
+        best = next((planet for planet in self._worth_it() if planet.group() == 0 and planet.walked is False and planet.judged()), None)
         if self.said_left or best is None or best.pays() * best.bonus() < LEFT_BEHIND:
             return None
         self.said_left = True
