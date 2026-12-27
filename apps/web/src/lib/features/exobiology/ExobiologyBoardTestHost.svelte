@@ -7,6 +7,10 @@
   import ExobiologyBoard from './ExobiologyBoard.svelte';
 
   const board: ComponentProps<typeof ExobiologyBoard> = $props();
+  let shown = $state<ExobiologyBoard>();
+  /** The key on My codex. */
+  export const newNearMe: ExobiologyBoard['newNearMe'] = (whose) =>
+    shown?.newNearMe(whose);
 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -18,6 +22,6 @@
 <QueryClientProvider {client}>
   <main>
     <h1>Exobiology</h1>
-    <ExobiologyBoard {...board} />
+    <ExobiologyBoard bind:this={shown} {...board} />
   </main>
 </QueryClientProvider>

@@ -247,8 +247,8 @@
     {#if opened.includes('codex')}<MyCodex
         {where}
         shown={view === 'codex'}
-        onnearme={() => {
-          board?.newNearMe();
+        onnearme={(whose) => {
+          board?.newNearMe(whose);
           void go('targets');
         }}
       />{/if}
