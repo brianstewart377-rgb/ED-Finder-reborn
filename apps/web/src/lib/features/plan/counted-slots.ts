@@ -1,6 +1,7 @@
 // The slots a member counted in the game and typed in Plan. For that member
 // they are the truth: Find's "Why here?", the System page and Compare show
-// them, marked "you counted", where the site otherwise says what it predicts.
+// them, marked "you counted", where the site otherwise says what it predicts, and
+// their numbers go by them.
 // They are read from the plans this browser shows (the account's, signed in).
 import type {
   EconomyCardBody,
@@ -8,9 +9,8 @@ import type {
   EconomyCardRoom,
 } from '$lib/api/client';
 import {
-  amount,
-  economyLabel,
   groundSlotsWords,
+  summaryWords,
 } from '$lib/features/explore/economy-words';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
 import { findPlannerProject, recordToPlanner } from './model';
@@ -34,14 +34,36 @@ export interface CountedSlots {
 
 const NOT_COUNTED: CountedAt = { ground: null, orbital: null };
 
+function slotsOf(
+  projects: Record<string, ColonyProjectRecord>,
+  systemId: string,
+) {
+  const project = findPlannerProject(projects, systemId);
+  return project ? recordToPlanner(project).slots : null;
+}
+
+/** The ground slots they counted, by the body's id, for the API to work out what
+ * they come to; null where they counted none. */
+export function countedGround(
+  projects: Record<string, ColonyProjectRecord>,
+  systemId: string,
+): Record<string, number> | null {
+  const counts = Object.entries(slotsOf(projects, systemId) ?? {}).flatMap(
+    ([ref, { surface_slots }]): [string, number][] =>
+      surface_slots !== null && /^\d{1,20}$/u.test(ref)
+        ? [[ref, surface_slots]]
+        : [],
+  );
+  return counts.length ? Object.fromEntries(counts) : null;
+}
+
 /** What the member counted in one system; null where they counted nothing. */
 export function countedSlots(
   projects: Record<string, ColonyProjectRecord>,
   systemId: string,
 ): CountedSlots | null {
-  const project = findPlannerProject(projects, systemId);
-  if (!project) return null;
-  const { slots } = recordToPlanner(project);
+  const slots = slotsOf(projects, systemId);
+  if (!slots) return null;
   const sum = (kind: 'surface_slots' | 'orbital_slots'): CountedSum => {
     const counts = Object.entries(slots)
       .flatMap(([ref, one]) => (isKeepMark(ref) ? [] : one[kind]))
@@ -128,26 +150,16 @@ export function bodyRoomWords(
 }
 
 /**
- * What the member's count changes in Find's advice for one body, in one line;
- * null where it changes nothing. The number is the API's own sum with another
- * count: what the port starts with, and what each build on the ground adds.
+ * What the member's counts change in what Find says of a system; null where they
+ * change nothing. Both are the API's own cards: Find's, and the same with their
+ * counts in the place of the predicted slots. The best body can be another one.
  */
 export function countChangesWords(
-  pick: Pick<EconomyCardPick, 'body' | 'numbers'>,
-  counted: CountedSlots | null,
+  predicted: readonly EconomyCardPick[],
+  mine: readonly EconomyCardPick[],
+  system: string | null | undefined,
 ): string | null {
-  const mine = counted?.at(pick.body.id).ground ?? null;
-  const reckoned = pick.body.ground_slots ?? null;
-  const [numbers] = pick.numbers;
-  if (mine === null || mine === reckoned || numbers?.ground_adds == null)
-    return null;
-  const against =
-    reckoned === null
-      ? 'which Find did not know'
-      : `not the ${reckoned} Find reckoned with`;
-  const lead = `With your ${slotsWords(mine, 'ground').replace(/^no /u, '0 ')}, ${against},`;
-  if (pick.numbers.length > 1)
-    return `${lead} there ${mine === 1 ? 'is' : 'are'} ${mine} to share between the two.`;
-  const upTo = numbers.port_starts_with + mine * numbers.ground_adds;
-  return `${lead} ${economyLabel(numbers.economy)} goes up to ${amount(upTo)}, not ${amount(numbers.ground_part)}.`;
+  const before = summaryWords(predicted, system);
+  const after = summaryWords(mine, system);
+  return before === after ? null : after || 'no body suits it';
 }

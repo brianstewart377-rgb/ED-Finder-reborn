@@ -4,13 +4,8 @@
   import { page } from '$app/state';
   import { createQueries } from '@tanstack/svelte-query';
   import { Bookmark, MapPin, X } from '@lucide/svelte';
-  import {
-    ApiError,
-    getSystemEconomies,
-    type EconomyName,
-    type ExploreSystem,
-  } from '$lib/api/client';
-  import { queryClient, queryKeys } from '$lib/api/query';
+  import type { EconomyName, ExploreSystem } from '$lib/api/client';
+  import { queryClient } from '$lib/api/query';
   import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Nothing from '$lib/components/kit/Nothing.svelte';
@@ -43,19 +38,26 @@
     type CompareEconomies,
     type CompareMetricRow,
   } from './compare-metrics';
-  import { ECONOMY_NAMES } from './economy-state';
+  import { DEFAULT_ECONOMY_ORDER, ECONOMY_NAMES } from './economy-state';
   import { economiesLabel, economyLabel } from './economy-words';
+  import {
+    ANY_ECONOMY,
+    needsItsCard,
+    picksFor,
+    type LookedFor,
+  } from './looked-for';
   import { inspectHref, navigateWithAnchor } from './navigation';
   import { snapshotFromExplore, toggleComparison } from './shortlist';
+  import { economiesQuery, isAbsent } from './system-economies.svelte';
 
   let {
-    asked = [],
+    asked = ANY_ECONOMY,
     offer = [],
     onOpenDetail,
     inPopout = false,
   }: {
-    /** The economies Find was last asked for: what is said of them is first. */
-    asked?: readonly EconomyName[];
+    /** What Find was last asked for: what is said of that is first. */
+    asked?: LookedFor;
     /** What stands on Find's page, to put side by side with one press while
      * nothing is. */
     offer?: readonly ExploreSystem[];
@@ -67,26 +69,30 @@
   const entries = $derived($compare.value);
   /** Another economy, chosen here: '' for none of them. */
   let other = $state<EconomyName | '' | null>(null);
-  const looking = $derived<readonly EconomyName[]>(
-    other === null ? asked : other === '' ? [] : [other],
+  const looking = $derived<LookedFor>(
+    other === null
+      ? asked
+      : other === ''
+        ? ANY_ECONOMY
+        : { economies: [other], order: DEFAULT_ECONOMY_ORDER },
   );
-  const PAIR = 'pair';
-  const lookingAs = $derived(looking.length > 1 ? PAIR : (looking[0] ?? ''));
+  /** A pair, or the purest of one: no choice of the list says that. */
+  const AS_ASKED = 'as-asked';
+  const lookingAs = $derived(
+    needsItsCard(looking) ? AS_ASKED : (looking.economies[0] ?? ''),
+  );
 
   // With Find by economy, each system's economies are asked afresh from
-  // Find's facts (the same answer as its Inspect page), never saved. 404:
-  // Find keeps no facts for it; 422: an id64 beyond the key space.
-  const isAbsent = (error: unknown): boolean =>
-    error instanceof ApiError && (error.status === 404 || error.status === 422);
+  // Find's facts (the same answer as its Inspect page), never saved.
   const economyQueries = createQueries(
     () => ({
-      queries: entries.map((entry) => ({
-        queryKey: queryKeys.systemEconomies(entry.id64),
-        queryFn: ({ signal }: { signal: AbortSignal }) =>
-          getSystemEconomies(entry.id64, signal),
-        retry: (failureCount: number, error: unknown) =>
-          !isAbsent(error) && failureCount < 1,
-      })),
+      queries: entries.map((entry) =>
+        economiesQuery(
+          entry.id64,
+          $colonyProjects.value.state.projects,
+          looking,
+        ),
+      ),
     }),
     () => queryClient,
   );
@@ -161,7 +167,7 @@
     claims: claimWords,
     opens: opensCount,
     counted,
-    asked: looking,
+    looking,
     from: seen.chosen?.place
       ? { from: seen.chosen.commander ?? 'you', place: seen.chosen.place }
       : null,
@@ -226,17 +232,13 @@
     URL.revokeObjectURL(url);
   }
 
-  /** With what Find advises there, for the economy looked for: as "Plan here" in
+  /** With what Find advises there, for what is looked for: as "Plan here" in
    * "Why here?" has it. */
   function planQuery(id64: Id64): string {
     const known = economies[id64];
     const picks =
-      known?.state === 'available'
-        ? known.answer.card.picks.filter(
-            (pick) => !looking.length || pick.economies[0] === looking[0],
-          )
-        : [];
-    return planHereQuery({ id64, card: { picks } }, counted[id64]);
+      known?.state === 'available' ? picksFor(known.answer, looking) : null;
+    return planHereQuery({ id64, card: { picks: picks ?? [] } });
   }
 
   function inspectLink(id64: Id64): string {
@@ -335,11 +337,13 @@
         <select
           value={lookingAs}
           onchange={({ currentTarget: { value } }) =>
-            (other = value === PAIR ? null : (value as EconomyName | ''))}
+            (other = value === AS_ASKED ? null : (value as EconomyName | ''))}
         >
           <option value="">Any economy</option>
-          {#if asked.length > 1}<option value={PAIR}
-              >{economiesLabel(asked)}</option
+          {#if needsItsCard(asked)}<option value={AS_ASKED}
+              >{economiesLabel(asked.economies)}{asked.economies.length > 1
+                ? ''
+                : ', purest'}</option
             >{/if}
           {#each ECONOMY_NAMES as name (name)}
             <option value={name}>{economyLabel(name)}</option>
@@ -478,7 +482,7 @@
           onclick={() => (othersOpen = !othersOpen)}
           >{othersOpen
             ? 'Hide the other economies'
-            : looking.length
+            : looking.economies.length
               ? `The other economies (${table.aside.length})`
               : `Each economy (${table.aside.length})`}</Key
         >
@@ -491,6 +495,11 @@
             ? ' · '
             : ''}{one.label}
           <b>{one.words}</b>{/each}
+      </p>
+    {/if}
+    {#if entries.some((entry) => counted[entry.id64]?.ground.bodies)}
+      <p class="compare-note" data-compare-counted>
+        Where you counted ground slots, the numbers go by your count.
       </p>
     {/if}
     {#if since}

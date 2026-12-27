@@ -11,7 +11,6 @@
   import {
     allCounted,
     bodyRoomWords,
-    countChangesWords,
     countedHereWords,
     countedSlots,
     countedSystemWords,
@@ -137,14 +136,7 @@
     );
   }
 
-  /** Two picks at one body cannot both have all its ground slots. (A pair
-   *  is one pick, and shares them out.) */
-  const alternatives = $derived.by(() => {
-    const picks = card?.picks ?? [];
-    return picks.every((pick) => pick.body.id === picks[0].body.id)
-      ? alternativesWords(picks.map((pick) => pick.numbers[0]))
-      : null;
-  });
+  const alternatives = $derived(alternativesWords(card?.picks ?? []));
 
   /** The bodies to build at, each once. */
   const bodies = $derived(
@@ -283,7 +275,6 @@
   {#if countedHereWords(counted?.at(pick.body.id), pick.body.name)}
     <YouCounted
       words={sentence(bodyRoomWords(pick.body, counted)).slice(0, -1)}
-      changes={countChangesWords(pick, counted)}
     />
   {:else}
     <p class="why-room-here">{sentence(bodyRoomWords(pick.body, null))}</p>
