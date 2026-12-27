@@ -480,7 +480,7 @@ describe('where to buy', () => {
       'https://spansh.co.uk',
     );
     expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
-      'Stations within 150 ly of the build, with a large pad or bigger.',
+      'Stations within 150 ly of the build, with a large pad.',
     );
   });
 
@@ -703,7 +703,7 @@ describe('where to buy', () => {
       },
     ]);
     expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
-      'Stations within 150 ly of Test System, with a large pad or bigger.',
+      'Stations within 150 ly of Test System, with a large pad.',
     );
   });
 
