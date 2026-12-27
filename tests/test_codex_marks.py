@@ -222,11 +222,13 @@ def test_only_what_is_new_is_chosen_before_the_list_is_cut(monkeypatch):
     assert [one["cr_per_hour"] for one in new["stops"]] == sorted((one["cr_per_hour"] for one in new["stops"]), reverse=True)
     for stop in new["stops"]:
         assert stop["pay_cr"] == pytest.approx(sum(one["pay_cr"] for one in stop["targets"]), abs=5)
-    # One that would be cut off the whole list is on this one.
+    # One that would be cut off the whole list is on this one: they have all that the first of it has.
+    first = {name for one in whole["stops"][0]["targets"] for kind in one["kinds"] for name in kind["species"]}
+    marks = have(*((called(name)["species_code"].casefold(), HERE, colour, ONE) for name in first for colour in (None, "k", "m")))
     monkeypatch.setattr(targets, "TARGETS_MAX", 1)
-    short = answer(marks)
-    assert not any(map(new_to, planets(short).values())) and short["new_for_codex"] == len(expected)
-    assert all(map(new_to, planets(answer(marks, only_new=True)).values()))
+    short, new = answer(marks), answer(marks, only_new=True)
+    assert not any(map(new_to, planets(short).values())) and short["new_for_codex"] == new["new_for_codex"] > 0
+    assert len(new["stops"]) == 1 and all(map(new_to, planets(new).values()))
 
 
 def test_only_what_is_new_for_one_of_two_commanders():
