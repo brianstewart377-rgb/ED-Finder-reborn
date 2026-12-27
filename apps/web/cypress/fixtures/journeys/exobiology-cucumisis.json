@@ -202,41 +202,31 @@
           "kinds": [
             {
               "genus": "Osseus",
-              "species": [
-                "Osseus Pellebantus"
-              ],
+              "species": ["Osseus Pellebantus"],
               "chance": 1.0,
               "new_for_codex": []
             },
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Cucumisis"
-              ],
+              "species": ["Stratum Cucumisis"],
               "chance": 0.5294,
               "new_for_codex": []
             },
             {
               "genus": "Clypeus",
-              "species": [
-                "Clypeus Lacrimam"
-              ],
+              "species": ["Clypeus Lacrimam"],
               "chance": 0.9825,
               "new_for_codex": []
             },
             {
               "genus": "Frutexa",
-              "species": [
-                "Frutexa Acus"
-              ],
+              "species": ["Frutexa Acus"],
               "chance": 1.0,
               "new_for_codex": []
             },
             {
               "genus": "Tussock",
-              "species": [
-                "Tussock Triticum"
-              ],
+              "species": ["Tussock Triticum"],
               "chance": 1.0,
               "new_for_codex": []
             }

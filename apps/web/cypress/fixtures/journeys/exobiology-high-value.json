@@ -151,17 +151,13 @@
           "kinds": [
             {
               "genus": "Fumerola",
-              "species": [
-                "Fumerola Extremus"
-              ],
+              "species": ["Fumerola Extremus"],
               "chance": 0.99,
               "new_for_codex": []
             },
             {
               "genus": "Osseus",
-              "species": [
-                "Osseus Discus"
-              ],
+              "species": ["Osseus Discus"],
               "chance": 0.45,
               "new_for_codex": []
             }
@@ -247,17 +243,13 @@
           "kinds": [
             {
               "genus": "Fumerola",
-              "species": [
-                "Fumerola Extremus"
-              ],
+              "species": ["Fumerola Extremus"],
               "chance": 0.99,
               "new_for_codex": []
             },
             {
               "genus": "Osseus",
-              "species": [
-                "Osseus Discus"
-              ],
+              "species": ["Osseus Discus"],
               "chance": 0.45,
               "new_for_codex": []
             }
@@ -344,9 +336,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 0.98,
               "new_for_codex": []
             }
@@ -487,33 +477,25 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 1.0,
               "new_for_codex": []
             },
             {
               "genus": "Cactoida",
-              "species": [
-                "Cactoida Vermis"
-              ],
+              "species": ["Cactoida Vermis"],
               "chance": 1.0,
               "new_for_codex": []
             },
             {
               "genus": "Tussock",
-              "species": [
-                "Tussock Virgam"
-              ],
+              "species": ["Tussock Virgam"],
               "chance": 1.0,
               "new_for_codex": []
             },
             {
               "genus": "Clypeus",
-              "species": [
-                "Clypeus Margaritus"
-              ],
+              "species": ["Clypeus Margaritus"],
               "chance": 1.0,
               "new_for_codex": []
             }
@@ -603,9 +585,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 0.98,
               "new_for_codex": []
             }
@@ -695,9 +675,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 1.0,
               "new_for_codex": []
             }
@@ -787,9 +765,7 @@
           "kinds": [
             {
               "genus": "Stratum",
-              "species": [
-                "Stratum Tectonicas"
-              ],
+              "species": ["Stratum Tectonicas"],
               "chance": 0.09,
               "new_for_codex": []
             }
