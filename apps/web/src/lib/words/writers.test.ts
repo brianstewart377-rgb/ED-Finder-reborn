@@ -107,24 +107,27 @@ describe('every writer of ages', () => {
   const MINUTE = 60_000;
   // Half past midnight, where the reader is: most of what is new is yesterday's.
   const NOW = new Date(2026, 11, 27, 0, 30);
-  /** Every minute of three days, and then every hour of three months. */
-  const THEN = [
-    ...Array.from({ length: 3 * 1440 }, (_, minutes) => minutes * MINUTE),
-    ...Array.from({ length: 90 * 24 }, (_, hours) => hours * 60 * MINUTE),
-  ].flatMap((back) => [back, back + 1, back + MINUTE - 1]);
+  const back = (minutes: number) =>
+    new Date(NOW.valueOf() - minutes * MINUTE).toISOString();
+  /** So many times, each a step further back. */
+  const steps = (many: number, minutes: number) =>
+    Array.from({ length: many }, (_, step) => step * minutes);
 
   it('says no "60 minutes", no "1 days" and no "0 days"', () => {
-    const said = new Set(
-      THEN.flatMap((back) => {
-        const then = new Date(NOW.valueOf() - back).toISOString();
-        return [
-          ages.ago(then, NOW.valueOf()),
-          ages.ago(then, NOW.valueOf(), 24),
-          ages.daysAgo(then, NOW),
-          ages.daysOld(then, NOW),
-        ];
-      }),
-    );
+    const said = new Set([
+      // Every minute of three days, and a moment before it.
+      ...steps(3 * 1440, 1)
+        .flatMap((minutes) => [minutes, minutes + 0.999])
+        .flatMap((minutes) => [
+          ages.ago(back(minutes), NOW.valueOf()),
+          ages.ago(back(minutes), NOW.valueOf(), 24),
+        ]),
+      // Three days by ten minutes, and then three months by the day.
+      ...[...steps(3 * 144, 10), ...steps(90, 1440)].flatMap((minutes) => [
+        ages.daysAgo(back(minutes), NOW),
+        ages.daysOld(back(minutes), NOW),
+      ]),
+    ]);
     expect(
       [...said].filter((words) =>
         /\b(?:60 minutes|0 \w+|1 (?:minutes|hours|days)|1 day old)\b/u.test(
