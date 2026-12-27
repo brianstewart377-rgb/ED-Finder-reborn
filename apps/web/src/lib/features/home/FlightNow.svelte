@@ -89,7 +89,7 @@
   const planets = $derived(target?.planets ?? []);
   const paid = $derived(target?.known ? 'on average' : 'if it is there');
   const worth = $derived(planets.reduce((sum, one) => sum + one.worth_cr, 0));
-  const there = $derived(
+  const whenThere = $derived(
     planets.reduce((sum, one) => sum + (one.there_cr ?? 0), 0),
   );
   /** The best chance among them; none in a search kept from before this. */
@@ -110,9 +110,9 @@
       ...(planets.length > 1 && worth > 0
         ? [`${millions(worth, 0)} together`]
         : []),
-      ...(target?.known && worth < there * 0.9
+      ...(target?.known && worth < whenThere * 0.9
         ? [
-            `${millions(there, 0)} if ${planets.length > 1 ? 'all of it' : 'it'} is there`,
+            `${millions(whenThere, 0)} if ${planets.length > 1 ? 'all of it' : 'it'} is there`,
           ]
         : []),
     ].join(', '),
