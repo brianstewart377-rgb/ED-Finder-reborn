@@ -89,6 +89,8 @@ def test_a_map_and_what_was_logged_come_before_planets_like_it():
     mapped = all_life.of(replace(planet, genera=frozenset(("Stratum", "Bacterium"))), bodies, ())
     assert all_life.can_pay("stratum", planet) == (stratum, stratum)
     assert mapped == (stratum + bacteria[0], stratum + bacteria[1])
+    # A map from the game's feed has the game's own names.
+    assert all_life.of(replace(planet, genera=frozenset(("Stratum", "Bacterial"))), bodies, ()) == mapped
     # As many kinds were logged as it has signals: it is their sum, whatever others like it paid.
     logged = {"Stratum_07_K": COUNTED, "Bacterial_12_Yttrium": COUNTED, "Fungoids_03_K": COUNTED}
     assert set(all_life.of(planet, bodies, logged)) == {

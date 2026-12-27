@@ -32,11 +32,12 @@ def _read(name: str, part: str) -> Any:
 _SPECIES: Final[dict[str, Mapping[str, Any]]] = {
     code.casefold(): one for code, one in _read("species_prices.json", "species").items()}
 PRICES: Final[dict[str, int]] = {code: int(one["value_cr"]) for code, one in _SPECIES.items()}
-# "Frutexa" is "shrubs" in the game's own names: a species' code begins with it. Only of the kinds
-# that came with Odyssey: a planet has one species of each.
-FAMILY_OF: Final[dict[str, str]] = {
+# "Frutexa" is "shrubs" in the game's own names: a species' code begins with it, and a map the
+# listener or the member has says "Shrubs". Only of the kinds that came with Odyssey: a planet
+# has one species of each.
+FAMILY_OF: Final[dict[str, str]] = {**{one.capitalize(): one for one in rules.ODYSSEY_GENERA}, **{
     str(one["name"]).split(" ")[0]: family for code, one in _SPECIES.items()
-    if (family := code.split("_")[0]) in rules.ODYSSEY_GENERA}
+    if (family := code.split("_")[0]) in rules.ODYSSEY_GENERA}}
 _WORTH: Final[dict[str, Any]] = _read("likely_worth.json", "worth")
 _GROWS: Final[dict[str, dict[str, dict[str, list[float]]]]] = _read("species_where.json", "grows")
 # As in edfinder_life.py: a species is taken for the one where so many of a hundred finds on such
