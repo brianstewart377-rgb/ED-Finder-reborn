@@ -6588,6 +6588,7 @@ export type PlanEvaluationV1 = {
     stats?: PlanSystemStatsV1 | null;
     stats_weighted?: PlanSystemStatsV1 | null;
     goods?: PlanGoodsV1 | null;
+    next_port_cost_now?: PlanTotalsV1 | null;
 };
 
 /**

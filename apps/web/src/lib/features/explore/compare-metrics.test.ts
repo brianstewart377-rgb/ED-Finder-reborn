@@ -51,6 +51,18 @@ describe('comparison snapshots', () => {
       ),
     ).toBeNull();
   });
+  it('writes the people as System does, also just under a million', () => {
+    const people = [12_300, 999_999, 14_567_890, 999_950_000, 640];
+    expect(
+      buildCompareRows(
+        people.map((population, at) => entry(String(at + 1), { population })),
+        {},
+      )
+        .find((row) => row.label === 'Population')
+        ?.cells.map((cell) => cell.display),
+    ).toEqual(['12.3 thousand', '1 million', '15 million', '1 billion', '640']);
+  });
+
   it('gives a saved security level its name in the game', () => {
     const saved = [
       entry('1', { security: 'Anarchy', population: 0 }),

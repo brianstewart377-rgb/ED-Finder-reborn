@@ -53,7 +53,7 @@ export const GLOSSARY = {
   ),
   'next-port': entry(
     'Next port',
-    'What your next port of this tier costs. The first two after the Primary Port have the lowest price. Each later one costs more.',
+    'What your next port of this tier costs: today in “Built so far”, after the plan in “Whole plan built”. The first two after the Primary Port have the lowest price. Each later one costs more.',
     'plan',
   ),
   'port-price': entry(

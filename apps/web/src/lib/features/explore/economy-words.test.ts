@@ -43,7 +43,6 @@ import {
   otherBrief,
   outOfStepWords,
   pagesWords,
-  peopleWords,
   placeWords,
   populationWords,
   reserveRangeWords,
@@ -113,12 +112,6 @@ describe('numbers and lists, as the guide writes them', () => {
       '',
       '',
     ]);
-  });
-
-  it('writes people in millions and billions', () => {
-    expect(
-      [3_100_000_000, 1_825_000_000, 100_000_000, 136_850].map(peopleWords),
-    ).toEqual(['3.1 billion', '1.8 billion', '100 million', '136,850']);
   });
 });
 

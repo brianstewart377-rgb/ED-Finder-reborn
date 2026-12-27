@@ -1227,6 +1227,11 @@ describe('the words', () => {
       text: 'Not walked on, seen 2 days ago',
       tone: 'good',
     });
+    // Last night is not today, the next morning.
+    const evening = new Date(2026, 11, 26, 21, 30).toISOString();
+    expect(
+      bonusBadge(free(evening, 0.999), new Date(2026, 11, 27, 9)).text,
+    ).toBe('Not walked on, seen yesterday');
     expect(bonusReason(free(seen_at, 0.999))).toContain(
       'Nobody had walked here on 20 December 2026. That counts for a little less each day',
     );

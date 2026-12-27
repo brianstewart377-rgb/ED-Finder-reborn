@@ -2,8 +2,10 @@
 
 The figures are from the Commodities tab of DaftMav's "Colonization
 Construction" sheet (THIRD_PARTY_NOTICES.md): one for each kind of facility.
-A real site asks a little more or less than the sheet's figure, so each is an
-estimate until that site's own list is known.
+Six of them are not the sheet's: real sites of those kinds ask for something
+else, and the file has what they ask, with the sheet's figure beside it
+(``source.corrected``). A real site asks a little more or less than the figure
+here, so each is an estimate until that site's own list is known.
 
 A system's first port takes more than the same port built later. The sheet
 has that figure for the eleven ports that can be a first port, all of them in

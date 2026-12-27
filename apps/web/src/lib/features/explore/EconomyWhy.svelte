@@ -453,7 +453,7 @@
       <details data-why-fold="room" data-why-room>
         <summary
           >Room in the whole system{countedAll.ground && counted
-            ? `: ${counted.ground.slots} ground slots, you counted`
+            ? `: ${counted.ground.slots} ground ${counted.ground.slots === 1 ? 'slot' : 'slots'}, you counted`
             : card.room.landable_bodies
               ? `: ${groundTotalWords(card.room)}, all bodies together`
               : ''}</summary

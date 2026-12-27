@@ -5,7 +5,16 @@
   "spreadsheet_version": "3.4",
   "sheet": "Commodities",
   "read_on": "2026-12-08",
-  "cells": "Row 1 names each structure, row 7 is the sheet's own total for it, and rows 9 to 74 are the goods, each under the game's own name for it (column C). The columns that end \"(Primary)\" are the same port as a system's first port."
+  "cells": "Row 1 names each structure, row 7 is the sheet's own total for it, and rows 9 to 74 are the goods, each under the game's own name for it (column C). The columns that end \"(Primary)\" are the same port as a system's first port.",
+  "corrections": "Six structures differ from the sheet, and each is held here at what real sites of that kind ask for in the game: the sheet's figure and the real one are both below. The totals are the ones public records of real sites have (Raven Colonial), read on 27 December 2026. Which good is out is from the game's own list of a real site, or from the table of construction requirements players keep on Frontier's forum.",
+  "corrected": {
+   "surface_hub_outpost": {"tonnes": {"sheet": 9198, "real": 9922}, "goods": {"polymers": {"sheet": 0, "real": 724}}},
+   "industrial_facility": {"tonnes": {"sheet": 9753, "real": 9919}, "goods": {"cmmcomposite": {"sheet": 0, "real": 166}}},
+   "surface_hub_civilian": {"tonnes": {"sheet": 9772, "real": 9924}, "goods": {"powergenerators": {"sheet": 0, "real": 26}, "terrainenrichmentsystems": {"sheet": 0, "real": 126}}},
+   "extraction_facility": {"tonnes": {"sheet": 9893, "real": 9919}, "goods": {"powergenerators": {"sheet": 0, "real": 26}}},
+   "tourism_installation": {"tonnes": {"sheet": 10087, "real": 10078}, "goods": {"steel": {"sheet": 2598, "real": 2589}}},
+   "orbital_installation_space_bar": {"tonnes": {"sheet": 10076, "real": 10085}, "goods": {"tea": {"sheet": 178, "real": 187}}}
+  }
  },
  "goods": {
   "advancedcatalysers": "Advanced Catalysers",
@@ -85,8 +94,8 @@
   },
   "extraction_facility": {
    "structure": "Surface - Hub - Extraction",
-   "tonnes": 9893,
-   "goods": {"surfacestabilisers": 756, "evacuationshelter": 51, "survivalequipment": 26, "foodcartridges": 51, "fruitandvegetables": 34, "ceramiccomposites": 252, "polymers": 672, "buildingfabricators": 210, "emergencypowercells": 42, "geologicalequipment": 210, "aluminium": 2352, "copper": 84, "steel": 3359, "bioreducinglichen": 714, "computercomponents": 38, "hazardousenvironmentsuits": 126, "mutomimager": 160, "robotics": 252, "structuralregulators": 504}
+   "tonnes": 9919,
+   "goods": {"surfacestabilisers": 756, "evacuationshelter": 51, "survivalequipment": 26, "foodcartridges": 51, "fruitandvegetables": 34, "ceramiccomposites": 252, "polymers": 672, "buildingfabricators": 210, "emergencypowercells": 42, "geologicalequipment": 210, "powergenerators": 26, "aluminium": 2352, "copper": 84, "steel": 3359, "bioreducinglichen": 714, "computercomponents": 38, "hazardousenvironmentsuits": 126, "mutomimager": 160, "robotics": 252, "structuralregulators": 504}
   },
   "hightech_research": {
    "structure": "Surface - Hub - High Tech",
@@ -95,8 +104,8 @@
   },
   "industrial_facility": {
    "structure": "Surface - Hub - Industrial",
-   "tonnes": 9753,
-   "goods": {"surfacestabilisers": 498, "evacuationshelter": 50, "survivalequipment": 25, "foodcartridges": 50, "fruitandvegetables": 34, "ceramiccomposites": 249, "polymers": 664, "semiconductors": 75, "superconductors": 75, "buildingfabricators": 208, "emergencypowercells": 42, "heliostaticfurnaces": 415, "mineralextractors": 415, "powergenerators": 25, "thermalcoolingunits": 117, "aluminium": 2407, "copper": 83, "steel": 3320, "computercomponents": 38, "hazardousenvironmentsuits": 83, "microcontrollers": 50, "robotics": 332, "structuralregulators": 498}
+   "tonnes": 9919,
+   "goods": {"surfacestabilisers": 498, "evacuationshelter": 50, "survivalequipment": 25, "foodcartridges": 50, "fruitandvegetables": 34, "ceramiccomposites": 249, "cmmcomposite": 166, "polymers": 664, "semiconductors": 75, "superconductors": 75, "buildingfabricators": 208, "emergencypowercells": 42, "heliostaticfurnaces": 415, "mineralextractors": 415, "powergenerators": 25, "thermalcoolingunits": 117, "aluminium": 2407, "copper": 83, "steel": 3320, "computercomponents": 38, "hazardousenvironmentsuits": 83, "microcontrollers": 50, "robotics": 332, "structuralregulators": 498}
   },
   "military_installation": {
    "structure": "Surface - Hub - Military",
@@ -167,8 +176,8 @@
   },
   "orbital_installation_space_bar": {
    "structure": "Orbital - Installation - Space Bar",
-   "tonnes": 10076,
-   "goods": {"liquidoxygen": 1738, "water": 311, "beer": 497, "liquor": 311, "wine": 621, "animalmeat": 38, "coffee": 63, "fish": 19, "fruitandvegetables": 38, "tea": 178, "ceramiccomposites": 125, "insulatingmembrane": 249, "polymers": 311, "powergenerators": 13, "waterpurifiers": 38, "aluminium": 1217, "copper": 75, "steel": 2483, "titanium": 1738, "computercomponents": 13}
+   "tonnes": 10085,
+   "goods": {"liquidoxygen": 1738, "water": 311, "beer": 497, "liquor": 311, "wine": 621, "animalmeat": 38, "coffee": 63, "fish": 19, "fruitandvegetables": 38, "tea": 187, "ceramiccomposites": 125, "insulatingmembrane": 249, "polymers": 311, "powergenerators": 13, "waterpurifiers": 38, "aluminium": 1217, "copper": 75, "steel": 2483, "titanium": 1738, "computercomponents": 13}
   },
   "orbital_installation_space_farm": {
    "structure": "Orbital - Installation - Space Farm",
@@ -223,8 +232,8 @@
   },
   "surface_hub_civilian": {
    "structure": "Surface - Hub - Civilian",
-   "tonnes": 9772,
-   "goods": {"pesticides": 378, "surfacestabilisers": 588, "evacuationshelter": 68, "survivalequipment": 38, "foodcartridges": 68, "fruitandvegetables": 42, "ceramiccomposites": 126, "polymers": 630, "buildingfabricators": 84, "cropharvesters": 210, "emergencypowercells": 42, "agriculturalmedicines": 235, "aluminium": 2433, "copper": 68, "steel": 3775, "computercomponents": 21, "structuralregulators": 336, "biowaste": 630}
+   "tonnes": 9924,
+   "goods": {"pesticides": 378, "surfacestabilisers": 588, "evacuationshelter": 68, "survivalequipment": 38, "foodcartridges": 68, "fruitandvegetables": 42, "ceramiccomposites": 126, "polymers": 630, "buildingfabricators": 84, "cropharvesters": 210, "emergencypowercells": 42, "powergenerators": 26, "agriculturalmedicines": 235, "aluminium": 2433, "copper": 68, "steel": 3775, "computercomponents": 21, "terrainenrichmentsystems": 126, "structuralregulators": 336, "biowaste": 630}
   },
   "surface_hub_exploration": {
    "structure": "Surface - Hub - Exploration",
@@ -233,8 +242,8 @@
   },
   "surface_hub_outpost": {
    "structure": "Surface - Hub - Outpost",
-   "tonnes": 9198,
-   "goods": {"surfacestabilisers": 1061, "evacuationshelter": 49, "survivalequipment": 29, "foodcartridges": 174, "fruitandvegetables": 87, "ceramiccomposites": 145, "buildingfabricators": 290, "emergencypowercells": 49, "powergenerators": 25, "aluminium": 2797, "copper": 78, "steel": 4051, "computercomponents": 25, "structuralregulators": 338}
+   "tonnes": 9922,
+   "goods": {"surfacestabilisers": 1061, "evacuationshelter": 49, "survivalequipment": 29, "foodcartridges": 174, "fruitandvegetables": 87, "ceramiccomposites": 145, "polymers": 724, "buildingfabricators": 290, "emergencypowercells": 49, "powergenerators": 25, "aluminium": 2797, "copper": 78, "steel": 4051, "computercomponents": 25, "structuralregulators": 338}
   },
   "surface_hub_scientific": {
    "structure": "Surface - Hub - Scientific",
@@ -348,8 +357,8 @@
   },
   "tourism_installation": {
    "structure": "Orbital - Installation - Tourist",
-   "tonnes": 10087,
-   "goods": {"liquidoxygen": 1813, "water": 324, "beer": 389, "liquor": 195, "wine": 259, "animalmeat": 78, "coffee": 130, "fish": 39, "fruitandvegetables": 65, "tea": 259, "ceramiccomposites": 130, "insulatingmembrane": 259, "polymers": 324, "powergenerators": 13, "waterpurifiers": 39, "aluminium": 1269, "copper": 78, "steel": 2598, "titanium": 1813, "computercomponents": 13}
+   "tonnes": 10078,
+   "goods": {"liquidoxygen": 1813, "water": 324, "beer": 389, "liquor": 195, "wine": 259, "animalmeat": 78, "coffee": 130, "fish": 39, "fruitandvegetables": 65, "tea": 259, "ceramiccomposites": 130, "insulatingmembrane": 259, "polymers": 324, "powergenerators": 13, "waterpurifiers": 39, "aluminium": 1269, "copper": 78, "steel": 2589, "titanium": 1813, "computercomponents": 13}
   }
  }
 }

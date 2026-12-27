@@ -10,6 +10,7 @@ import { realRecord } from './__fixtures__/kept-plan';
 import { emptyPlan, plannerToRecord, type PlannerSite } from './model';
 import {
   favouritesFirst,
+  finishedShare,
   goesOn,
   systemLabel,
   systemOverviews,
@@ -199,6 +200,22 @@ describe('one entry for each system', () => {
     );
     expect(found.name).toBeNull();
     expect(systemLabel(found)).toBe(`System ${SHIP_SYSTEM}`);
+  });
+});
+
+describe('how much of a system is finished', () => {
+  const share = (complete: number, all: number) =>
+    finishedShare({ ...NONE, complete, planned: all - complete });
+
+  it('is the whole per cent, and not one too low where it comes out even', () => {
+    expect([share(29, 50), share(29, 100), share(57, 100)]).toEqual([
+      58, 29, 57,
+    ]);
+    // Never rounded up: 199 of 200 is not finished.
+    expect([share(199, 200), share(200, 200), share(0, 7)]).toEqual([
+      99, 100, 0,
+    ]);
+    expect(finishedShare(NONE)).toBeNull();
   });
 });
 
