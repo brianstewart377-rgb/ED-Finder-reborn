@@ -1147,6 +1147,22 @@ describe('the front page of a member', () => {
       );
       expect(screen.queryByTestId('now-unsold')).toBeNull();
     });
+
+    it('has a small sum too, where that is only a part of it', async () => {
+      const scans = { ...together.scans!, complete: false };
+      vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+        ...SAMPLES,
+        holdings: [
+          { ...together, total_cr: 51_654, scans },
+          { ...first, total_cr: 51_654, scans },
+          { ...second, total_cr: 0 },
+        ],
+      });
+      render(HomeNow);
+      expect(await screen.findByTestId('now-unsold')).toHaveTextContent(
+        'at least 51,654',
+      );
+    });
   });
 
   it('says how far that is from where they are now, and whose place it is', async () => {

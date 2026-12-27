@@ -5,7 +5,11 @@
   import type { ExobiologyHolding, ExobiologyMySamples } from '$lib/api/client';
   import { onDay } from '$lib/words/on-day';
   import { knowing, onBoard, type AsOf } from '$lib/features/exobiology/as-of';
-  import { counted, credits } from '$lib/features/exobiology/my-samples';
+  import {
+    counted,
+    credits,
+    moreThanTheSum,
+  } from '$lib/features/exobiology/my-samples';
   import NothingKey from '$lib/features/exobiology/NothingKey.svelte';
   import SaidEmpty from '$lib/features/exobiology/SaidEmpty.svelte';
   import type { Saying } from '$lib/features/exobiology/saying.svelte';
@@ -65,7 +69,7 @@
   {#if !nothing}
     <p class="sum">
       <strong class:old={old !== null}
-        >{holding.scans && !holding.scans.complete ? 'at least ' : ''}{credits(
+        >{moreThanTheSum(holding) ? 'at least ' : ''}{credits(
           holding.total_cr,
         )}</strong
       >
