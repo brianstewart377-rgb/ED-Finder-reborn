@@ -12,6 +12,7 @@ import {
   changeMemberPhone as changeCall,
   getMemberPhones as getCall,
   leaveMemberPhone as leaveCall,
+  openedOnMemberPhone as openedCall,
   removeMemberPhone as removeCall,
   testMemberPhone as testCall,
 } from './generated/sdk.gen';
@@ -53,6 +54,11 @@ export const leaveMemberPhone = async (
     body: { push_address: address },
     signal,
   });
+};
+
+/** The site is open on this phone, by the sign-in it has now. */
+export const openedOnMemberPhone = async (address: string): Promise<void> => {
+  await openedCall({ throwOnError: true, body: { push_address: address } });
 };
 
 /** One message at once, and what became of it. */
