@@ -1302,6 +1302,7 @@ describe('What a visitor does', () => {
         }
       });
     });
+    cy.get('[data-plan-view-key]').click();
     cy.contains('[aria-label="Lay the bodies out in"] button', 'Rows').click();
     plates();
     cards().then((all) =>

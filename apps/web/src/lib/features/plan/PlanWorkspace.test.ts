@@ -1149,7 +1149,9 @@ describe('More, and the DRAFT export', () => {
     expect(menu?.open).toBe(false);
     expect(summary).toHaveTextContent('More');
     expect(
-      [...(menu?.querySelectorAll('button') ?? [])].map((b) => b.textContent),
+      [...(menu?.querySelectorAll('button') ?? [])].map(
+        (b) => b.getAttribute('aria-label') ?? b.textContent,
+      ),
     ).toEqual([
       'Export plan (draft)',
       'Download for Raven Colonial',
@@ -1159,6 +1161,7 @@ describe('More, and the DRAFT export', () => {
       'Import from Raven',
       'Import a Raven file',
       'Import plan',
+      expect.stringMatching(/^Copy \d+$/u),
       'Abandon plan',
     ]);
     // The command bar's right-hand end holds Undo and Redo, and this menu.
