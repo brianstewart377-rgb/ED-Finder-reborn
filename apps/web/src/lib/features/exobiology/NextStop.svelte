@@ -128,9 +128,9 @@
   }
 
   /** Done on a phone, where the next one goes to EDMC and nothing is copied. */
-  function done(sent: boolean): void {
+  function done(): void {
     if (stop === null) return;
-    said = `Done with ${stop.system.name}.${sent && after ? ` ${after.system.name} is next in EDMC.` : ''}`;
+    said = `Done with ${stop.system.name}.`;
     last = planets;
     onmark(planets, 'done');
   }

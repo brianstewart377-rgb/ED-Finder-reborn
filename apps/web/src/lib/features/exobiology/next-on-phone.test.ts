@@ -120,11 +120,8 @@ it('goes to EDMC in one press, and the one after it with Done', async () => {
   await fireEvent.click(key('Done, send the next')!);
   // What is done is not still to come.
   expect(sent()).toEqual([SECOND.system.name]);
-  await waitFor(() =>
-    expect(card()).toHaveTextContent(
-      `Done with ${FIRST.system.name}. ${SECOND.system.name} is next in EDMC.`,
-    ),
-  );
+  await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
+  expect(card()).toHaveTextContent(`Done with ${FIRST.system.name}.`);
   expect(Object.values(theAccount.has.me.planet!)).toEqual(
     FIRST.targets.map(() => 'done'),
   );
@@ -163,6 +160,50 @@ it('goes on from one that EDMC has gone past, as they are there', async () => {
   expect(sent()[0]).toBe(SECOND.system.name);
 });
 
+it('is still to be sent where it only comes later in a trip', async () => {
+  await open();
+  await waitFor(() => expect(key(/^Next stop in EDMC/u)).not.toBeNull());
+  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
+  const [itself] = list!.stops;
+  list = {
+    ...list!,
+    stops: [{ system_id64: '10477373803', system: 'Sol' }, itself],
+  };
+  fakeChanges.say('stops');
+  await waitFor(() => expect(card()).not.toHaveTextContent('Next in EDMC'));
+  // Nobody has been there: it is not done, and it can come first.
+  expect(key('Done, send the next')).toBeNull();
+  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  expect(sent()).toEqual([FIRST.system.name, 'Sol']);
+});
+
+it('says nothing of the one after it where the site did not answer', async () => {
+  await open();
+  await waitFor(() => expect(key(/^Next stop in EDMC/u)).not.toBeNull());
+  await fireEvent.click(key(/^Next stop in EDMC/u)!);
+  await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
+  vi.mocked(api.sendMyRoute).mockRejectedValue(new Error('no answer'));
+  await fireEvent.click(key('Done, send the next')!);
+  await waitFor(() =>
+    expect(card()).toHaveTextContent('The site did not answer. Try again.'),
+  );
+  expect(card()).not.toHaveTextContent('Next in EDMC');
+  expect(key(/^Next stop in EDMC/u)).toBeEnabled();
+});
+
+it('does not change its key while the stops are asked for', async () => {
+  let answer = (_: ReturnType<typeof routes> | undefined): void => {};
+  vi.mocked(api.getMyRoute).mockReturnValue(
+    new Promise((done) => (answer = done)),
+  );
+  await open();
+  expect(screen.queryByTestId('exo-go')).toBeNull();
+  expect(key('Next stop in EDMC')).toBeDisabled();
+  answer(routes());
+  await waitFor(() => expect(key(/^Next stop in EDMC: /u)).toBeEnabled());
+});
+
 it('copies as before at a desk, and where stops cannot be sent', async () => {
   phone = false;
   await open();
@@ -173,6 +214,8 @@ it('copies as before at a desk, and where stops cannot be sent', async () => {
   vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
   forgetSearch();
   await open();
-  expect(screen.getByTestId('exo-go')).toHaveTextContent('Copy next target');
+  expect(await screen.findByTestId('exo-go')).toHaveTextContent(
+    'Copy next target',
+  );
   expect(key(/^Next stop in EDMC/u)).toBeNull();
 });
