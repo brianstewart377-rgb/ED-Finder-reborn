@@ -1542,17 +1542,19 @@ describe('shared system detail', () => {
     ).toEqual([['K7Q-1XZ', 'Fleet Carrier · 12 ls']]);
   });
 
-  it('says what each station really is, once the Stations tab is opened, and lists ports the catalogue lacks', async () => {
+  it('says what each station really is, those being built last, and lists ports the catalogue lacks', async () => {
     // The site's own answer for a real colony, its ports' names replaced; the
     // catalogue here knows one of them, by its market number.
     const answer = { ...told, system_id64: '10477373803' } as SystemPorts;
     vi.mocked(getSystemPorts).mockResolvedValue(answer);
-    const [known, fresh] = ['Test Port 3', 'Test Port 7'].map((name) =>
-      answer.ports.find((port) => port.name === name)!,
-    );
+    const [known, fresh, begun] = [
+      'Test Port 3',
+      'Test Port 7',
+      'Test Port 1',
+    ].map((name) => answer.ports.find((port) => port.name === name)!);
     vi.mocked(getSystemPorts).mockResolvedValue({
       ...answer,
-      ports: [known, fresh],
+      ports: [begun, known, fresh],
     });
     mockedGetSystem.mockResolvedValue(
       systemDetailFromV3(
@@ -1570,12 +1572,18 @@ describe('shared system detail', () => {
     );
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByRole('tab', { name: 'Stations' });
-    expect(getSystemPorts).not.toHaveBeenCalled();
 
     const panel = await openTab('Stations');
     expect(await within(panel).findByText(/Population/)).toHaveTextContent(
       'Population 300 million',
     );
+    // The Overview and this tab ask once.
+    expect(getSystemPorts).toHaveBeenCalledTimes(1);
+    expect(
+      [...panel.querySelectorAll('[data-station-key]')].map((one) =>
+        one.getAttribute('data-station-key'),
+      ),
+    ).toEqual([known, fresh, begun].map((port) => port.market_id));
     const docked = panel.querySelector(
       `[data-station-key="${known.market_id}"]`,
     ) as HTMLElement;
