@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import type { SeenPort, SystemPorts } from '$lib/api/client';
 import told from '../../../../cypress/fixtures/journeys/ports/system-ports.json';
 import {
@@ -157,6 +157,9 @@ it('says yesterday where somebody docked yesterday and nothing had changed', () 
     docked_at: at(22),
   };
   expect(figuresSeen(port)).toBe(at(22));
+  // A day of another year is said with its year, and this goes by the clock.
+  vi.useFakeTimers({ toFake: ['Date'], now });
+  onTestFinished(() => void vi.useRealTimers());
   expect(seenHelp(port)).toBe(
     'The day a player last docked there. The figures have been these since 10 December.',
   );
