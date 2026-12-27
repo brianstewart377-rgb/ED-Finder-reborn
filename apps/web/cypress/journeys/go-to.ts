@@ -147,4 +147,33 @@ describe('Going to a system or a page from anywhere', () => {
       cy.get('#exo-tab-targets').should('have.attr', 'aria-selected', 'true');
     }
   });
+
+  it('covers a phone, where Back shuts it', () => {
+    cy.viewport(390, 844);
+    aMember();
+    visit('/exobiology');
+    cy.contains('h1', 'Exobiology');
+    cy.get('[data-testid=go-to]').click();
+    cy.get('[data-testid=go-to-box]').should('be.visible');
+    nothingScrollsSideways();
+    cy.window()
+      .its('history.state')
+      .should('have.property', 'ed-finder:over', 1);
+    cy.go('back');
+    cy.get('[data-testid=go-to-box]').should('not.exist');
+    cy.location('pathname').should('eq', '/exobiology');
+
+    // To another view of the page that is open, and to its first one again.
+    for (const [name, view] of [
+      ['My codex', 'codex'],
+      ['Exobiology', 'targets'],
+    ] as const) {
+      cy.get('[data-testid=go-to]').click();
+      cy.get('[data-testid=go-to-box] input').type(name);
+      cy.get('[data-testid=go-to-box]').contains('.line a', name).click();
+      cy.location('search').should('eq', `?view=${view}`);
+      cy.get('[data-testid=go-to-box]').should('not.exist');
+    }
+    cy.get('#exo-range').should('be.visible');
+  });
 });

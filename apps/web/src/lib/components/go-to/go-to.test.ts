@@ -18,7 +18,8 @@ import {
   it,
   vi,
 } from 'vitest';
-import { goto } from '$app/navigation';
+import { tick } from 'svelte';
+import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 import {
   autocompleteSystems,
   getExobiologyLastSeen,
@@ -42,6 +43,8 @@ vi.mock('$app/state', () => ({
   updated: { check: vi.fn().mockResolvedValue(false) },
 }));
 vi.mock('$app/navigation', () => ({
+  afterNavigate: vi.fn(),
+  beforeNavigate: vi.fn(),
   goto: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
@@ -297,6 +300,19 @@ describe('going there', () => {
     expect(goto).not.toHaveBeenCalled();
   });
 
+  it('is not left over the page that Back goes to', async () => {
+    render(GoToTestHost);
+    await open();
+    const [went] = vi.mocked(afterNavigate).mock.calls.at(-1)!;
+    const by = (type: string) => went({ type } as Parameters<typeof went>[0]);
+    // The page they came to is ready only now.
+    by('link');
+    await tick();
+    expect(box()).not.toBeNull();
+    by('popstate');
+    await waitFor(() => expect(box()).toBeNull());
+  });
+
   it('waits for the answer to the last letters when Enter comes first', async () => {
     let answer: (found: AutocompleteSystemsResponse) => void = () => {};
     render(GoToTestHost);
@@ -338,7 +354,17 @@ describe('going there', () => {
     // Tab goes from the field to these, and not to every other line's.
     expect(to('Plan: Sol')).toHaveAttribute('tabindex', '0');
     expect(to('Plan: Solati')).toHaveAttribute('tabindex', '-1');
+    const [begins] = vi.mocked(beforeNavigate).mock.calls.at(-1)!;
+    const nothing = {} as Parameters<typeof begins>[0];
+    // Another way begun before is no reason to shut.
+    begins(nothing);
+    await tick();
+    expect(box()).not.toBeNull();
+    // Not at the press, but as the way there begins: before that it would take
+    // back its own step in the history, and the new page's with it.
     await fireEvent.click(to('Plan: Sol'));
-    expect(box()).toBeNull();
+    expect(box()).not.toBeNull();
+    begins(nothing);
+    await waitFor(() => expect(box()).toBeNull());
   });
 });

@@ -9,7 +9,7 @@
   import { tick, untrack } from 'svelte';
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
   import { Search } from '@lucide/svelte';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import {
@@ -18,6 +18,7 @@
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
+  import { backCloses } from '$lib/components/back-closes';
   import CopyText from '$lib/components/CopyText.svelte';
   import { registerPopout } from '$lib/components/popout-stack';
   import {
@@ -150,13 +151,30 @@
     dialog.showModal();
     field?.focus();
     // On top of a side panel, for whoever asks what Escape is for.
-    return registerPopout(dialog);
+    const unregister = registerPopout(dialog);
+    // It covers a phone's screen, where Back shuts it.
+    const uncover = backCloses(dialog, () => onclose());
+    return () => {
+      uncover();
+      unregister();
+    };
+  });
+  // At a desk Back is for the page, and the box is not left over another one.
+  afterNavigate(({ type }) => {
+    if (type === 'popstate') onclose();
   });
 
-  /** A press that opens a new tab leaves the box where it is. */
+  /** A press that opens a new tab leaves the box where it is. For any other the
+   * box shuts once the way there has begun, a moment later: shut before that,
+   * it would give back its own step in the history (backCloses) just as the
+   * page takes a new one, and undo that. */
+  let going = false;
   const pressed = (event: MouseEvent): void => {
-    if (!leftToBrowser(event)) onclose();
+    if (!leftToBrowser(event)) going = true;
   };
+  beforeNavigate(() => {
+    if (going) onclose();
+  });
   function go(href: string): void {
     onclose();
     void goto(resolve(href as '/'));

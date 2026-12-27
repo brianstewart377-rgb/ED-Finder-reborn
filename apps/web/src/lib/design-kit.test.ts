@@ -316,25 +316,23 @@ describe('design-kit action opt-in', () => {
 
       const nav = screen.getByRole('navigation', { name: 'Product journey' });
       const activeLinks = nav.querySelectorAll('a[aria-current="page"]');
-      expect(activeLinks).toHaveLength(pathname === '/' ? 0 : 1);
-      if (pathname !== '/') {
-        const activeLink = activeLinks[0];
-        // Find's link opens Find by economy; Build's, its first page.
-        expect(activeLink).toHaveAttribute(
-          'href',
-          { '/find': '/find?by=economy', '/build/plan': '/build' }[pathname] ??
-            pathname,
-        );
-        const activeStyle = getComputedStyle(activeLink);
-        expect(activeStyle.backgroundImage).toContain('gradient');
-        expect(activeStyle.color).toBe('rgb(255, 255, 255)');
-        const others = [...nav.querySelectorAll('a')].filter(
-          (link) => link !== activeLink,
-        );
-        expect(others).toHaveLength(4);
-        for (const other of others)
-          expect(getComputedStyle(other).backgroundImage).toBe('none');
-      }
+      expect(activeLinks).toHaveLength(1);
+      const activeLink = activeLinks[0];
+      // Find's link opens Find by economy; Build's, its first page.
+      expect(activeLink).toHaveAttribute(
+        'href',
+        { '/find': '/find?by=economy', '/build/plan': '/build' }[pathname] ??
+          pathname,
+      );
+      const activeStyle = getComputedStyle(activeLink);
+      expect(activeStyle.backgroundImage).toContain('gradient');
+      expect(activeStyle.color).toBe('rgb(255, 255, 255)');
+      const others = [...nav.querySelectorAll('a')].filter(
+        (link) => link !== activeLink,
+      );
+      expect(others).toHaveLength(5);
+      for (const other of others)
+        expect(getComputedStyle(other).backgroundImage).toBe('none');
     },
   );
 

@@ -15,7 +15,7 @@ afterEach(() => {
 describe('WorkspaceHeader', () => {
   // Find opens on Find by economy. Build is marked on each of its pages.
   it.each([
-    ['/', null],
+    ['/', 'Now'],
     ['/find', 'Find'],
     ['/find?by=economy', 'Find'],
     ['/map', 'Map'],
@@ -36,6 +36,7 @@ describe('WorkspaceHeader', () => {
     expect(
       links.map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
+      ['Now', '/'],
       ['Find', '/find?by=economy'],
       ['Map', '/map'],
       ['System', '/system'],
