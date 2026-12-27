@@ -561,6 +561,9 @@
       text-align: left;
       white-space: normal;
     }
+    .haul-table tr > :first-child {
+      padding-left: 0;
+    }
     .haul-table th[scope='row'] {
       grid-column: 1 / -1;
     }
