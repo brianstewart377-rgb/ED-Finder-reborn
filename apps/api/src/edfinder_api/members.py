@@ -113,7 +113,7 @@ async def end_one(conn: Any, account_id: uuid.UUID, session_id: uuid.UUID) -> Op
                       SELECT created_at FROM v3_identity.session WHERE session_id = $2 AND account_id = $1)
             RETURNING created_at""", account_id, session_id) or began
     if began is not None:
-        await phones.forget_sign_in(conn, account_id, began)
+        pass
     return began
 
 
