@@ -1302,6 +1302,61 @@ describe('Find by economy on the Explore page', () => {
     expect(asked()).toHaveLength(2);
   });
 
+  describe('on a phone', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(max-width: 40rem)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+    });
+    const bar = () => said(document.querySelector('.results-bar'));
+
+    it('says the search once and how many in a few words, and leaves the rest to the guide', async () => {
+      open('page_size=10&by=economy&economy=Refinery');
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      // The line that the search folds into says it. The one under the title is
+      // still read out: it describes the list.
+      const scope = document.querySelector('#results-scope')!;
+      expect(scope.firstElementChild).toHaveClass('sr-only');
+      expect(said(screen.getByTestId('searched-for'))).toContain(
+        'Up to 250 ly from where people live, Refinery',
+      );
+      expect(screen.getByRole('link', { name: 'All on map' })).toBeVisible();
+      expect(bar()).toContain('10 of 1,000+');
+      expect(bar()).not.toMatch(/Showing|listed|All reach/u);
+
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'How to read a result' }),
+      );
+      const guide = await screen.findByRole('dialog', {
+        name: 'How to read a result',
+      });
+      expect(said(guide.querySelector('[data-guide-list]'))).toBe(
+        'This list: up to 250 ly from where people live · the best 20,000 for Refinery · strongest Refinery body first',
+      );
+      expect(said(guide.querySelector('[data-guide-gauges]'))).toBe(
+        'All reach 9.8, so the gauges show ground slots.',
+      );
+    });
+
+    it('says what there is to choose before anything was searched for', () => {
+      open('');
+      const scope = document.querySelector('#results-scope')!;
+      expect(said(scope)).toContain('Choose an economy');
+      expect(scope.firstElementChild).not.toHaveClass('sr-only');
+    });
+
+    it('says once that nothing was found', async () => {
+      vi.mocked(api.findByEconomy).mockResolvedValue(
+        await answerTo(NOTHING_FOUND.request),
+      );
+      open('page_size=10&by=economy&economy=Refinery');
+      expect(await screen.findByText('None found')).toBeVisible();
+      expect(document.querySelector('.ranking-summary')).toBeNull();
+    });
+  });
+
   it('opens "How to read a result" only from its button', async () => {
     open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
       anchor: SOL_ANCHOR,
@@ -1325,6 +1380,9 @@ describe('Find by economy on the Explore page', () => {
       'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
     expect(guide.querySelectorAll('li')).toHaveLength(5);
+    // The page itself says these at a desk.
+    expect(guide.querySelector('[data-guide-list]')).toBeNull();
+    expect(guide.querySelector('[data-guide-gauges]')).toBeNull();
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(button).toHaveFocus();

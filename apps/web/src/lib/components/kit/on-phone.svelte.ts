@@ -11,8 +11,9 @@ export function createOnPhone(): { readonly current: boolean } {
     if (!query) return;
     const look = () => (phone = query.matches);
     look();
-    query.addEventListener('change', look);
-    return () => query.removeEventListener('change', look);
+    // (Not there in every test's stand-in for it.)
+    query.addEventListener?.('change', look);
+    return () => query.removeEventListener?.('change', look);
   });
   return {
     get current() {

@@ -81,6 +81,7 @@
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
   import { askForOnMap, keepPlace, keepResults } from './kept-results';
   import Key from '$lib/components/kit/Key.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
@@ -577,6 +578,14 @@
   const figures = $derived(
     economyAnswer ? pageFigures(systems, economyAnswer.economy) : null,
   );
+  const gaugeNote = $derived(
+    figures?.level
+      ? `All reach ${figures.level}, so the gauges show ground slots.`
+      : null,
+  );
+  /** There the first system is to be on the first screen: what stands over it
+   * is short, and what that leaves out is in "How to read a result". */
+  const phone = createOnPhone();
   const lead = $derived(
     economyAnswer
       ? leaders(systems, economyAnswer.economy, anchor?.name ?? null)
@@ -832,13 +841,15 @@
 
 <WorkspaceHeader />
 <main class="product-page">
-  <PageHeader
-    {title}
-    factsId="results-scope"
-    facts={viewState.hasResultsIntent
-      ? economyScope
-      : 'Choose an economy, or search for a system to see what is near it.'}
-  >
+  <PageHeader {title} factsId="results-scope">
+    {#snippet facts()}
+      <!-- On a phone the search says it, in the line right below. -->
+      <span class:sr-only={phone.current && searched !== null}
+        >{viewState.hasResultsIntent
+          ? economyScope
+          : 'Choose an economy, or search for a system to see what is near it.'}</span
+      >
+    {/snippet}
     {#snippet actions()}
       <Key
         aria-haspopup="dialog"
@@ -870,7 +881,7 @@
           onclick={(event) => void showOnMap(event, null)}
         >
           {#snippet icon()}<MapPin aria-hidden="true" size={15} />{/snippet}
-          Show all on map
+          {phone.current ? 'All on map' : 'Show all on map'}
         </Key>
       {/if}
     {/snippet}
@@ -1042,6 +1053,7 @@
             <ResultsSummary
               page={shownPage ?? displayedResults.page}
               counting={countingMatches}
+              short={phone.current}
             />
           {/if}
           {#if economyAnswer && systems.length > 0}
@@ -1059,10 +1071,8 @@
               }}>How to read a result</button
             >
           {/if}
-          {#if figures?.level && !updatingResults}
-            <span data-gauge-note
-              >All reach {figures.level}, so the gauges show ground slots.</span
-            >
+          {#if gaugeNote && !phone.current && !updatingResults}
+            <span data-gauge-note>{gaugeNote}</span>
           {/if}
           {#if workedOut && !updatingResults}
             <span data-claimable-age
@@ -1072,7 +1082,9 @@
           <!-- Each system says so of itself, too: here is the way on. -->
           {#if noneNow && !results.isError}
             <span data-none-now
-              >Nothing on this page can be claimed today.
+              >{phone.current
+                ? 'None can be claimed today.'
+                : 'Nothing on this page can be claimed today.'}
               <button
                 type="button"
                 class="as-link"
@@ -1239,7 +1251,11 @@
     onclose={() => (guideOpen = false)}
   >
     {#if economyAnswer}
-      <FindGuide intro={keyWords(economyAnswer.economy)} />
+      <FindGuide
+        intro={keyWords(economyAnswer.economy)}
+        list={phone.current ? economyScope : null}
+        gauges={phone.current ? gaugeNote : null}
+      />
     {/if}
   </InspectPopout>
   <SidePanel
@@ -1381,6 +1397,16 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0.8rem;
   }
+  /* Three keys in one row, unless the letters are too large for it. */
+  @media (max-width: 40rem) {
+    main :global(.kit-page-header > .actions) {
+      gap: 0.35rem;
+    }
+    main :global(.kit-page-header > .actions > .kit-key) {
+      flex: 1 1 auto;
+      padding-inline: 0.4rem;
+    }
+  }
   .results-bar {
     display: flex;
     flex-wrap: wrap;
@@ -1390,6 +1416,15 @@
     padding-inline: 0.35rem;
     color: var(--text-muted);
     font-size: 0.82rem;
+  }
+  /* Two lines at most: how many, and what to do where none can be claimed. */
+  @media (max-width: 40rem) {
+    .results-bar {
+      min-height: 0;
+    }
+    [data-none-now] {
+      flex-basis: 100%;
+    }
   }
   .as-link {
     padding: 0;
