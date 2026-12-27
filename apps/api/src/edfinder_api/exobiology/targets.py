@@ -793,6 +793,9 @@ def listed(stops: Sequence[Stop]) -> list[Stop]:
 # are there still; and where the jump before it is not known, that they are there at
 # all. (A target or a route is of another system, and does not name it in its key.)
 # At the same second a jump goes before what was still said of the system they left.
+# The last line of a finished sample says it only where the line before has them in that system
+# too: the game writes it when the tool is next in the hand, which can be in the next system,
+# and it names the one of the plant.
 # By journal_event_owner_time_idx, or journal_event_commander_time_idx, from the
 # newest line back to the first of those: a few lines.
 _TRAVELLED = ("FSDJump", "CarrierJump", "Location")
@@ -800,6 +803,17 @@ JOURNAL_SQL = """
 SELECT event_key->>'SystemAddress' AS system_id64, event_timestamp AS seen_at
   FROM v3_private.journal_event
  WHERE owner_account_id = $1 AND event_key->>'SystemAddress' IS NOT NULL
+   AND (event_key->>'ScanType' IS DISTINCT FROM 'Analyse'
+        OR event_key->>'SystemAddress' = coalesce((
+            SELECT earlier.event_key->>'SystemAddress'
+              FROM v3_private.journal_event earlier
+             WHERE earlier.owner_account_id = journal_event.owner_account_id
+               AND earlier.owner_commander_id = journal_event.owner_commander_id
+               AND earlier.event_timestamp <= journal_event.event_timestamp
+               AND earlier.event_key->>'SystemAddress' IS NOT NULL
+               AND earlier.event_key->>'ScanType' IS DISTINCT FROM 'Analyse'
+             ORDER BY earlier.event_timestamp DESC
+             LIMIT 1), event_key->>'SystemAddress'))
  ORDER BY event_timestamp DESC, event_type = ANY($2::text[]) DESC
  LIMIT 1
 """

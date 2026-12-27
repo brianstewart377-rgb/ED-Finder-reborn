@@ -219,8 +219,11 @@ export function nextTrip(
   );
   if (alone) return answer([load(alone, wanted)], true);
 
-  // Shared out: first what only one of them has, then the rest to the one who
-  // has the most room left.
+  // Shared out so that the ships take as much as they can between them. First
+  // what the others do not have: all of a good that is on one carrier, and of one
+  // that is on several what the others are short of. Of the rest, which any of
+  // them could bring, each gets what still fits their ship, the one with the most
+  // room first; what fits none stays behind.
   const shares = ships.map((ship) => ({
     ship,
     asked: new Map<string, number>(),
@@ -231,21 +234,25 @@ export function nextTrip(
     symbol: string,
     amount: number,
   ) => {
-    const taken = Math.min(amount, has(share.ship, symbol));
+    const already = share.asked.get(symbol) ?? 0;
+    const taken = Math.min(amount, has(share.ship, symbol) - already);
     if (taken <= 0) return 0;
-    share.asked.set(symbol, (share.asked.get(symbol) ?? 0) + taken);
+    share.asked.set(symbol, already + taken);
     share.room -= taken;
     return taken;
   };
-  const holders = (symbol: string) =>
-    shares.filter((one) => has(one.ship, symbol) > 0);
-  for (const [symbol, amount] of wanted)
-    if (holders(symbol).length === 1) give(holders(symbol)[0], symbol, amount);
   for (const [symbol, amount] of wanted) {
-    if (holders(symbol).length < 2) continue;
+    const all = shares.reduce((sum, one) => sum + has(one.ship, symbol), 0);
+    for (const share of shares)
+      give(share, symbol, amount - (all - has(share.ship, symbol)));
+  }
+  for (const [symbol, amount] of wanted) {
     let still = amount;
-    for (const share of holders(symbol).sort((a, b) => b.room - a.room))
-      still -= give(share, symbol, still);
+    for (const share of shares) still -= share.asked.get(symbol) ?? 0;
+    const byRoom = [...shares].sort((a, b) => b.room - a.room);
+    for (const share of byRoom)
+      still -= give(share, symbol, Math.min(still, share.room));
+    for (const share of byRoom) still -= give(share, symbol, still);
   }
   const trips = shares
     .filter((one) => one.asked.size > 0)

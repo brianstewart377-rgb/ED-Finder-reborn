@@ -1,7 +1,7 @@
 // The words and the shapes of "My samples". Every sum comes from the site
 // (apps/api/src/edfinder_api/exobiology/my_samples.py); the only one made here is that of
 // the months the chart shows.
-import { figure, LANGUAGE } from '$lib/words/figures';
+import { counted, figure, LANGUAGE } from '$lib/words/figures';
 import type {
   ExobiologyHolding,
   ExobiologyIncome,
@@ -12,6 +12,8 @@ import type {
 import { ago } from '$lib/words/ago';
 import { atTime } from './as-of';
 import { millions, onDay } from './exobiology';
+
+export { counted };
 
 /** How many samples the list opens with. */
 export const FIRST_SAMPLES = 12;
@@ -54,10 +56,6 @@ export function credits(amount: number): string {
   return millions(amount, amount < 99_950_000 ? 1 : 0);
 }
 
-export function counted(number: number, one: string, more = `${one}s`): string {
-  return `${figure(number, 0)} ${number === 1 ? one : more}`;
-}
-
 /** How fresh it is, and what that means. `now`: the time, where the figures are
  * today's. */
 export function freshLine(
@@ -94,7 +92,7 @@ export function olderLine(older: ExobiologyOlder, now: Date): string {
 /** Samples that were sold and never seen here, and when they are from. */
 export function unseenLine(unseen: ExobiologyUnseen, now: Date): string {
   const { commander, samples, sold_at, hole_from, hole_to } = unseen;
-  const said = `At least ${counted(samples, 'sample')} ${commander ?? 'you'} sold on ${onDay(sold_at)} ${samples === 1 ? 'is' : 'are'} not in ${commander ? 'their' : 'your'} journals here.`;
+  const said = `At least ${counted(samples, 'sample')} ${commander ?? 'you'} sold on ${atTime(sold_at, now)} ${samples === 1 ? 'is' : 'are'} not in ${commander ? 'their' : 'your'} journals here.`;
   return hole_from && hole_to
     ? `${said} Likely missing: ${atTime(hole_from, now)} to ${atTime(hole_to, now)}.`
     : said;

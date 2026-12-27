@@ -6,7 +6,7 @@
   // What the map shows is worked out from the address (the chosen system),
   // the results Find handed over (../explore/kept-results.ts) and the list of
   // layers ($lib/galaxy-map/layers.ts).
-  import { figure } from '$lib/words/figures';
+  import { counted } from '$lib/words/figures';
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
@@ -98,6 +98,7 @@
   import {
     carriersPlaces,
     COLONIES_LIMITS,
+    isInHaul,
     colonyNote,
     type Bookmark,
   } from '$lib/galaxy-map/my-systems';
@@ -1111,7 +1112,10 @@
               {:else if myJourneys.state === 'empty'}
                 No travel in your imported journals yet
               {:else}
-                {figure(myJourneys.count)} visited systems{myJourneys.truncated
+                {counted(
+                  myJourneys.count,
+                  'visited system',
+                )}{myJourneys.truncated
                   ? ' · your most recent'
                   : ''}{myJourneys.haveLines
                   ? ` · ${JOURNEY_LINES_IN_SHORT}`
@@ -1228,7 +1232,7 @@
                   : []}
                 search={kept?.search ?? null}
                 haul={myColonies.every?.some(
-                  (one) => one.id64 === pickedSystem.id64 && one.building > 0,
+                  (one) => one.id64 === pickedSystem.id64 && isInHaul(one),
                 )}
                 claim={claims.line(pickedSystem.id64)}
                 note={myNotes.of(pickedSystem.id64)}

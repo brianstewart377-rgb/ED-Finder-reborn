@@ -347,7 +347,7 @@
               <strong
                 ><Term of="reserves" label="Reserves" /> are not known,</strong
               >
-              so they are counted as neither good nor bad: {reserves}.
+              so they count as pristine, the best there is: {reserves}.
             </p>
           {/if}
         </div>
@@ -462,7 +462,7 @@
       <details data-why-fold="room" data-why-room>
         <summary
           >Room in the whole system{countedAll.ground && counted
-            ? `: ${counted.ground.slots} ground slots, you counted`
+            ? `: ${counted.ground.slots} ground ${counted.ground.slots === 1 ? 'slot' : 'slots'}, you counted`
             : card.room.landable_bodies
               ? `: ${groundTotalWords(card.room)}, all bodies together`
               : ''}</summary

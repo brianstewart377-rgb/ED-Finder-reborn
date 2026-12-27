@@ -312,7 +312,37 @@ def test_the_catalogue_sends_each_facilitys_pad_stats_unlocks_and_link_values():
     assert (coriolis['pad_size'], coriolis['strong_link_value'], coriolis['is_colony_port']) == ('L', 0.8, True)
     assert coriolis['stats'] == {
         'security': -2.0, 'tech_level': 2.0, 'wealth': 3.0, 'standard_of_living': 3.0, 'development_level': 3.0}
-    assert sum(len(facility['unlocks']) for facility in sent.values()) == 29
+    assert sum(len(facility['unlocks']) for facility in sent.values()) == 36
+
+
+def test_every_build_that_waits_for_another_is_said_to_be_unlocked_by_it():
+    """The sheet leaves out the Extraction hub, the Civilian hub and the
+    Security station; Plan's own prerequisites have them."""
+    # What the sheet calls the builds that need another one first.
+    called = {
+        'surface_hub_outpost': 'Outpost Hub', 'surface_hub_civilian': 'Civilian Hub',
+        'surface_hub_exploration': 'Exploration Hub', 'extraction_facility': 'Extraction Hub',
+        'industrial_facility': 'Industrial Hub', 'military_installation': 'Military Hub',
+        'orbital_installation_military': 'Military Installations',
+        'orbital_installation_research_station': 'Scientific Installations',
+        'orbital_installation_security_station': 'Security Installations',
+        'tourism_installation': 'Tourist Installations',
+        **{f'surface_settlement_tourism_{size}': 'Tourist Settlements' for size in ('t1_s', 't1_m', 't2_l')},
+    }
+    sent = {facility['id']: facility for facility in ask('GET', '/api/v1/plan/catalogue').json()['facilities']}
+    waits = {facility_id: facility['prerequisites'] for facility_id, facility in sent.items() if facility['prerequisites']}
+    assert set(waits) == set(called)
+    for facility_id, groups in waits.items():
+        for first in (one for group in groups for one in group):
+            unlocks = [part.strip() for unlock in sent[first]['unlocks'] if unlock['kind'] == 'system'
+                       for part in unlock['text'].split(',')]
+            assert called[facility_id] in unlocks, (first, facility_id)
+    # And no build is said to unlock one that does not wait for it.
+    for name in set(called.values()):
+        firsts = {first for facility_id, groups in waits.items() if called[facility_id] == name
+                  for group in groups for first in group}
+        assert firsts == {facility_id for facility_id, facility in sent.items()
+                          if any(name in unlock['text'] for unlock in facility['unlocks'])}, name
 
 
 def test_an_unlock_of_a_kind_not_looked_at_stops_the_catalogue():

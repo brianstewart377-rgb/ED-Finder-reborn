@@ -2,7 +2,7 @@
   // "Your notes" on a system's page: the bookmark, and a text that saves by
   // itself. Only the member sees it. A text changed in another tab or on
   // another device is never written over: both are shown, and they choose.
-  import { figure } from '$lib/words/figures';
+  import { counted } from '$lib/words/figures';
   import { untrack } from 'svelte';
   import { NOTE_MAX } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
@@ -124,7 +124,8 @@
       <p class="under">
         <span id={`${uid}-about`}>Only you see this. It saves by itself.</span>
         {#if near && editor}
-          <span>{figure(NOTE_MAX - editor.text.length)} characters left</span>
+          <span>{counted(NOTE_MAX - editor.text.length, 'character')} left</span
+          >
         {/if}
         <span class="status" role="status" data-note-status
           >{status}{#if editor?.trouble && editor.unsaved && !editor.saving}

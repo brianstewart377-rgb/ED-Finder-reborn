@@ -209,6 +209,9 @@ async def take_arrivals(conn: Any, account_id: uuid.UUID, lines: Iterable[Mappin
 # after one that was made, to the site's pages when the carrier left: they count from it to
 # when it can jump again.
 JUST_LEFT = timedelta(minutes=10)
+# So long before the time to leave the game can already write that the carrier is where it goes:
+# mostly it is that very second, now and then some seconds sooner.
+WRITTEN_EARLY = timedelta(seconds=30)
 
 
 @dataclass(frozen=True)
@@ -229,21 +232,19 @@ class CarrierRow:
 
 
 def with_jump_still_to_come(row: CarrierRow) -> CarrierRow:
-    """The row without its jump, when a line has placed the carrier since the
-    jump was to leave, or in the system it was to go to since the jump was
-    asked for: then it was made, or never will be. A carrier last seen there
-    before the jump was asked for has been somewhere else in between, and is
-    on its way back."""
-    if row.jump_leaves_at is None:
+    """The row without its jump, once a line has placed the carrier since the jump was to
+    leave: then it was made, or never will be. A line of just before that counts too where it
+    has the carrier in the system it was to go to, as the game can write that some seconds
+    early. One of longer before does not: a jump to another planet goes to the system that the
+    carrier is in, and they can dock at it there until it leaves; and one that was seen there
+    long ago has been somewhere else in between, and is on its way back."""
+    if row.jump_leaves_at is None or row.seen_at is None:
         return row
-    asked_at = row.jump_told_at
-    if row.seen_at is not None and (
-            row.seen_at >= row.jump_leaves_at
-            or row.system_id64 == row.jump_system_id64 and (asked_at is None or row.seen_at >= asked_at)):
-        made = row.seen_at >= row.jump_leaves_at and row.system_id64 == row.jump_system_id64
-        return CarrierRow(row.carrier_id, row.callsign, row.journal_fid, row.system_id64, row.system_name, row.seen_at,
-                          left_at=row.jump_leaves_at if made else None)
-    return row
+    there = row.system_id64 == row.jump_system_id64
+    if row.seen_at < row.jump_leaves_at - (WRITTEN_EARLY if there else timedelta()):
+        return row
+    return CarrierRow(row.carrier_id, row.callsign, row.journal_fid, row.system_id64, row.system_name, row.seen_at,
+                      left_at=row.jump_leaves_at if there else None)
 
 
 async def load(conn: Any, account_id: uuid.UUID, mine: Collection[str]) -> list[CarrierRow]:

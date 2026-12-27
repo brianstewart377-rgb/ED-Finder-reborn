@@ -38,6 +38,7 @@ from dataclasses import dataclass, field, replace
 from edfinder_api.cpe import Body, Site
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
+from edfinder_api.cpe.goods import CLOSED_AT_FIRST, market_openers
 from edfinder_api.mechanics import cp_rules
 
 from .demolish import blocked_points, candidates, must_stay, spare_points
@@ -177,9 +178,10 @@ class Model:
     # The gain before any cargo is counted against it.
     aim: Terms
     # Each asked-for lead that may be missed: the column that holds how far
-    # it is missed, and the row that says so (its terms, and the least they
-    # must come to with that column).
-    misses: list[tuple[int, Terms, float]]
+    # it is missed (None where nothing the solver decides changes it), and the
+    # row that says so (its terms, and the least they must come to with that
+    # column).
+    misses: list[tuple[int | None, Terms, float]]
     # The system's stats after the plan, and the ones that have a floor.
     stats: dict[str, Linear]
     floors: list[FloorRow]
@@ -217,6 +219,10 @@ class Model:
         return sorted(found, key=lambda pair: (self.body_order[pair[0].body_ref], pair[0].kind,
                                                pair[0].role, pair[0].facility_id))
 
+    def going(self, values: Sequence[int]) -> dict[str, int]:
+        """The builds a solution takes down, by site, each with its column."""
+        return {site.site_id: column for column, site in self.removals.items() if values[column]}
+
     def gain_at(self, weight: float) -> Terms:
         """The aim, with each tonne of cargo counting ``weight`` hundredths
         of strength against its build."""
@@ -226,10 +232,16 @@ class Model:
         return gain
 
     def missed(self, values: Sequence[int]) -> int:
-        """How far the asked-for leads are missed in all, in hundredths."""
+        """How far the asked-for leads that new builds can change are missed
+        in all, in hundredths."""
         return sum(
             max(0, round(least - sum(value * values[column] for column, value in terms.items())))
-            for _, terms, least in self.misses)
+            for short, terms, least in self.misses if short is not None)
+
+    @property
+    def missed_whatever(self) -> int:
+        """The same for those no build changes."""
+        return sum(max(0, round(least)) for short, _, least in self.misses if short is None)
 
     def missed_floors(self, values: Sequence[int]) -> int:
         """How far the asked-for stats that new builds can change are missed
@@ -320,7 +332,7 @@ class _Builder:
         self.lp = Lp()
         self.columns: dict[Build, int] = {}
         self.gain: Terms = defaultdict(float)
-        self.misses: list[tuple[int, Terms, float]] = []
+        self.misses: list[tuple[int | None, Terms, float]] = []
         self.names = economy_names()
         self.weak = probes.weak()
         self.bodies: dict[str, Body] = {body.body_ref: body for body in problem.bodies}
@@ -477,14 +489,14 @@ class _Builder:
                     most=max(0, MAX_SITES - len(self.kept.sites)))
 
     def add_prerequisite_rows(self) -> None:
+        now = {site.facility_id for site in self.kept.standing()}
         may_go = {site.site_id for site in self.removals.values()}
-        self.fixed_facilities = {site.facility_id for site in self.kept.sites if site.site_id not in may_go
-                                 and site.status != "demolished"} & self.kept.available
+        stays = {site.facility_id for site in self.kept.standing(may_go)}
         for facility_id, wanted in self.by_facility.items():
             for group in prerequisites_for(facility_id):
-                there = [] if group & self.fixed_facilities else [
+                there = [] if group & stays else [
                     column for column, site in self.removals.items() if site.facility_id in group]
-                if group & self.kept.available and not there:
+                if group & now and not there:
                     continue
                 # None of this facility unless one of those it needs is built.
                 most = min(MAX_SITES, sum(self.lp.upper[column] for column in wanted))
@@ -591,6 +603,33 @@ class _Builder:
             if user is not None:
                 row[column_of[user]] = row.get(column_of[user], 0) - 1
             self.lp.row(row, most=len(ids) - 1)
+
+    def add_market_rows(self) -> None:
+        """A port founded for a market asked for has one. Three outposts have
+        none until something opens it (cpe/goods.py), so one of those is
+        founded only where such a build stands or is built too. (It is never
+        the system's first port, which is always kept.)"""
+        openers = market_openers()
+        for item in self.asked:
+            if item.site_id is not None:
+                continue
+            here = self.leads.get((item.body_ref, ORBITAL), ())
+            closed = {column: 1 for build, column in self.columns.items()
+                      if column in here and build.facility_id in CLOSED_AT_FIRST}
+            if not closed:
+                continue
+
+            def opens(facility_id: str, ref: str | None, at: str = item.body_ref) -> bool:
+                return facility_id in openers["system"] or (facility_id in openers["linked"] and ref == at)
+
+            # (As closed_markets counts them: every build of the plan that is not demolished.)
+            there = [site.site_id for site in self.kept.sites
+                     if site.status != "demolished" and opens(site.facility_id, site.body_ref)]
+            goes = [column for column, site in self.removals.items() if site.site_id in there]
+            if len(there) > len(goes):
+                continue
+            built = [column for build, column in self.columns.items() if opens(build.facility_id, build.body_ref)]
+            self.lp.row({**closed, **dict.fromkeys(built, -1), **dict.fromkeys(goes, 1)}, most=len(goes))
 
     # -- the markets ------------------------------------------------------------
 
@@ -709,7 +748,23 @@ class _Builder:
         first, second = target.first, target.second
         lead = round(100 * (self.options.lead if target.lead is None else target.lead))
         others = [name for name in self.names if name not in (first, second)]
-        rest = [name for name in others if name != target.behind]
+
+        def among_the_first_two() -> None:
+            """One economy, whichever, may be ahead of the first: a yes/no
+            column for each says which."""
+            may_lead = {name: self.lp.column(1) for name in others}
+            self.lp.row(dict.fromkeys(may_lead.values(), 1), most=1)
+            for name, leads in may_lead.items():
+                difference = port.economies[first].copy().add(port.economies[name].terms, -1)
+                least = lead - (difference.constant - port.economies[name].constant)
+                # As far as it can be behind: enough to let that row go.
+                worst = least - sum(min(0, value) * self.lp.upper[column]
+                                    for column, value in difference.terms.items())
+                short = self.lp.column(1e7, whole=False)
+                terms = {**difference.terms, leads: max(0, worst)}
+                self.lp.row({**terms, short: 1}, least=least)
+                self.misses.append((short, terms, least))
+                self.gain[short] -= ORDER_WEIGHT
 
         def ahead(front: str, gap: int, behind: Sequence[str]) -> None:
             # Economies that cannot differ are held back by one row, not one each.
@@ -717,16 +772,21 @@ class _Builder:
                         for name in behind}
             for name in distinct.values():
                 difference = port.economies[front].copy().add(port.economies[name].terms, -1)
+                least = gap - (difference.constant - port.economies[name].constant)
                 if difference.fixed():
+                    # No build changes it, so the solver has no part in it: a
+                    # miss is only counted.
+                    self.misses.append((None, {}, least))
                     continue
                 short = self.lp.column(1e7, whole=False)
-                least = gap - (difference.constant - port.economies[name].constant)
                 self.lp.row({**difference.terms, short: 1}, least=least)
                 self.misses.append((short, dict(difference.terms), least))
                 self.gain[short] -= ORDER_WEIGHT
 
-        if second is None:
-            ahead(first, lead, rest)
+        if target.second_will_do:
+            among_the_first_two()
+        elif second is None:
+            ahead(first, lead, others)
         else:
             ahead(first, lead, [second])
             ahead(second, second_lead(lead), others)
@@ -825,6 +885,7 @@ def build_model(problem: Problem, options: Options, kept: Kept, probes: Probes,
     builder.add_slot_rows()
     builder.add_prerequisite_rows()
     builder.add_point_rows()
+    builder.add_market_rows()
     watched = builder.add_targets()
     if options.protect_other_ports:
         builder.add_protected(watched)

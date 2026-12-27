@@ -53,7 +53,7 @@ export const GLOSSARY = {
   ),
   'next-port': entry(
     'Next port',
-    'What your next port of this tier costs. The first two after the Primary Port have the lowest price. Each later one costs more.',
+    'What your next port of this tier costs: today in “Built so far”, after the plan in “Whole plan built”. The first two after the Primary Port have the lowest price. Each later one costs more.',
     'plan',
   ),
   'port-price': entry(
@@ -86,6 +86,12 @@ export const GLOSSARY = {
     '140%, 175% in all',
     'How strong an economy is in a port. Mostly it starts at 100%, and builds add to it. It is not a share, so the economies of one port can add up to more than 100%.',
     'plan',
+  ),
+  contraband: entry(
+    'Contraband',
+    'The economy of a criminal outpost. The game’s own station screen calls it Service.',
+    'plan',
+    'find',
   ),
   'two-strongest': entry(
     'Its two strongest economies decide this',

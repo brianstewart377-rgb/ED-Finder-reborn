@@ -1001,6 +1001,7 @@
       }
     ],
     "shorter_flights": null,
+    "fewer_stops": null,
     "not_covered": [
       {
         "symbol": "cmmcomposite",
@@ -3066,6 +3067,7 @@
       }
     ],
     "shorter_flights": null,
+    "fewer_stops": null,
     "not_covered": [],
     "elsewhere": [],
     "stations": [
@@ -5064,6 +5066,7 @@
       "stops": 2,
       "furthest_ly": 0.0
     },
+    "fewer_stops": null,
     "not_covered": [],
     "elsewhere": [],
     "stations": [
@@ -5731,6 +5734,7 @@
       }
     ],
     "shorter_flights": null,
+    "fewer_stops": null,
     "not_covered": [],
     "elsewhere": [],
     "stations": [
@@ -6041,6 +6045,478 @@
         "x": -33.65625,
         "y": 72.46875,
         "z": -20.65625
+      },
+      "164098653": {
+        "x": 67.5,
+        "y": -119.46875,
+        "z": 24.84375
+      }
+    },
+    "own_systems": []
+  },
+  "one_stop_would_do": {
+    "market_id": null,
+    "system_name": "Sol",
+    "radius_ly": 150,
+    "pad": "L",
+    "cheapest_first": false,
+    "hide_old": false,
+    "only_enough": false,
+    "no_surface": false,
+    "max_arrival_ls": null,
+    "near_id64": "10477373803",
+    "near_name": "Sol",
+    "markets_as_of": "2026-09-20T02:00:00Z",
+    "position_known": true,
+    "goods": [
+      {
+        "symbol": "titanium",
+        "name": "Titanium",
+        "to_buy": 1707,
+        "sellers": [
+          {
+            "station": {
+              "market_id": 128016384,
+              "station_name": "Daedalus",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 186.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:55:40Z",
+              "old": false,
+              "live": false
+            },
+            "price": 4404,
+            "supply": 464023,
+            "enough": true
+          },
+          {
+            "station": {
+              "market_id": 128016640,
+              "station_name": "Galileo",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 500.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:13:06Z",
+              "old": false,
+              "live": false
+            },
+            "price": 4405,
+            "supply": 455332,
+            "enough": true
+          },
+          {
+            "station": {
+              "market_id": 128017920,
+              "station_name": "Columbus",
+              "station_type": "Ocellus Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 2620.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T18:49:20Z",
+              "old": false,
+              "live": false
+            },
+            "price": 4644,
+            "supply": 18791,
+            "enough": true
+          },
+          {
+            "station": {
+              "market_id": 128018176,
+              "station_name": "Titan City",
+              "station_type": "Orbis Starport",
+              "system_id64": "10477373803",
+              "system_name": "Sol",
+              "distance_ly": 0.0,
+              "distance_to_arrival_ls": 4724.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-09-08T19:40:15Z",
+              "old": false,
+              "live": false
+            },
+            "price": 4644,
+            "supply": 6742,
+            "enough": true
+          },
+          {
+            "station": {
+              "market_id": 3531252224,
+              "station_name": "Stillman Settlement",
+              "station_type": "Planetary Outpost",
+              "system_id64": "2037701937507",
+              "system_name": "Deriv-Dar",
+              "distance_ly": 83.57,
+              "distance_to_arrival_ls": 124809.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-06-23T03:08:06Z",
+              "old": true,
+              "live": false
+            },
+            "price": 4311,
+            "supply": 19799,
+            "enough": true
+          }
+        ]
+      },
+      {
+        "symbol": "ceramiccomposites",
+        "name": "Ceramic Composites",
+        "to_buy": 216,
+        "sellers": [
+          {
+            "station": {
+              "market_id": 3531252224,
+              "station_name": "Stillman Settlement",
+              "station_type": "Planetary Outpost",
+              "system_id64": "2037701937507",
+              "system_name": "Deriv-Dar",
+              "distance_ly": 83.57,
+              "distance_to_arrival_ls": 124809.0,
+              "largest_pad": "L",
+              "market_updated_at": "2026-06-23T03:08:06Z",
+              "old": true,
+              "live": false
+            },
+            "price": 859,
+            "supply": 14011,
+            "enough": true
+          }
+        ]
+      }
+    ],
+    "stops": [
+      {
+        "station": {
+          "market_id": 128016384,
+          "station_name": "Daedalus",
+          "station_type": "Orbis Starport",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 186.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-08T19:55:40Z",
+          "old": false,
+          "live": false
+        },
+        "tonnes": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "tonnes": 1707,
+            "short": false
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3531252224,
+          "station_name": "Stillman Settlement",
+          "station_type": "Planetary Outpost",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 124809.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-06-23T03:08:06Z",
+          "old": true,
+          "live": false
+        },
+        "tonnes": 216,
+        "goods": [
+          {
+            "symbol": "ceramiccomposites",
+            "name": "Ceramic Composites",
+            "tonnes": 216,
+            "short": false
+          }
+        ]
+      }
+    ],
+    "shorter_flights": null,
+    "fewer_stops": {
+      "stations": [
+        {
+          "market_id": 3531252224,
+          "station_name": "Stillman Settlement",
+          "station_type": "Planetary Outpost",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 124809.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-06-23T03:08:06Z",
+          "old": true,
+          "live": false
+        }
+      ],
+      "but": "further"
+    },
+    "not_covered": [],
+    "elsewhere": [],
+    "stations": [
+      {
+        "station": {
+          "market_id": 3531252224,
+          "station_name": "Stillman Settlement",
+          "station_type": "Planetary Outpost",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 124809.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-06-23T03:08:06Z",
+          "old": true,
+          "live": false
+        },
+        "matches": 2,
+        "partial": 0,
+        "covered_t": 1923,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 4311,
+            "supply": 19799,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          },
+          {
+            "symbol": "ceramiccomposites",
+            "name": "Ceramic Composites",
+            "price": 859,
+            "supply": 14011,
+            "to_buy": 216,
+            "enough": true,
+            "tonnes": 216
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 128016384,
+          "station_name": "Daedalus",
+          "station_type": "Orbis Starport",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 186.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-08T19:55:40Z",
+          "old": false,
+          "live": false
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 4404,
+            "supply": 464023,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 128016640,
+          "station_name": "Galileo",
+          "station_type": "Ocellus Starport",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 500.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-08T19:13:06Z",
+          "old": false,
+          "live": false
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 4405,
+            "supply": 455332,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 128017920,
+          "station_name": "Columbus",
+          "station_type": "Ocellus Starport",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 2620.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-08T18:49:20Z",
+          "old": false,
+          "live": false
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 4644,
+            "supply": 18791,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 128018176,
+          "station_name": "Titan City",
+          "station_type": "Orbis Starport",
+          "system_id64": "10477373803",
+          "system_name": "Sol",
+          "distance_ly": 0.0,
+          "distance_to_arrival_ls": 4724.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-08T19:40:15Z",
+          "old": false,
+          "live": false
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 4644,
+            "supply": 6742,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 128048640,
+          "station_name": "Baker Terminal",
+          "station_type": "Coriolis Starport",
+          "system_id64": "164098653",
+          "system_name": "Achenar",
+          "distance_ly": 139.45,
+          "distance_to_arrival_ls": 20798.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-09-07T19:49:27Z",
+          "old": false,
+          "live": false
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 4273,
+            "supply": 9772,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3227947264,
+          "station_name": "Duckworth City",
+          "station_type": "Ocellus Starport",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 124923.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-06-24T07:47:30Z",
+          "old": true,
+          "live": false
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 4354,
+            "supply": 897681,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          }
+        ]
+      },
+      {
+        "station": {
+          "market_id": 3227947520,
+          "station_name": "Davy Terminal",
+          "station_type": "Ocellus Starport",
+          "system_id64": "2037701937507",
+          "system_name": "Deriv-Dar",
+          "distance_ly": 83.57,
+          "distance_to_arrival_ls": 125064.0,
+          "largest_pad": "L",
+          "market_updated_at": "2026-07-25T12:04:53Z",
+          "old": true,
+          "live": false
+        },
+        "matches": 1,
+        "partial": 0,
+        "covered_t": 1707,
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "price": 3920,
+            "supply": 897681,
+            "to_buy": 1707,
+            "enough": true,
+            "tonnes": 1707
+          }
+        ]
+      }
+    ],
+    "system_id64": "10477373803",
+    "places": {
+      "2037701937507": {
+        "x": -4.46875,
+        "y": 11.0,
+        "z": -82.71875
+      },
+      "10477373803": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
       },
       "164098653": {
         "x": 67.5,

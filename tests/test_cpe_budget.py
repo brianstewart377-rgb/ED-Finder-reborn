@@ -77,6 +77,38 @@ def test_complete_ports_use_one_shared_counter_through_sixth_port() -> None:
     assert result.next_port_cost.t3 == cp_rules.t3_port_green_cost(7)
 
 
+def test_the_next_ports_price_is_todays_and_beside_it_the_one_after_the_plan() -> None:
+    comms = tuple(site(f'comm-{i}', 'orbital_installation_comm_station', 'complete') for i in range(9))
+    built = (PRIMARY, *comms, site('first', 'coriolis_station', 'complete'))
+
+    def prices(*sites: Site) -> tuple[tuple[int, int], tuple[int, int]]:
+        result = evaluate_plan(plan(*sites))
+        return ((result.next_port_cost_now.t2, result.next_port_cost_now.t3),
+                (result.next_port_cost.t2, result.next_port_cost.t3))
+
+    assert prices(*built) == ((3, 6), (3, 6))
+    # One more is planned, and nothing more is built: today's price stays.
+    more = evaluate_plan(plan(*built, site('second', 'coriolis_station')))
+    assert balances(more) == ((7, 1), (4, 2))
+    assert prices(*built, site('second', 'coriolis_station')) == ((3, 6), (5, 12))
+    # Once it is started it counts today too.
+    assert prices(*built, site('second', 'coriolis_station', 'building')) == ((5, 12), (5, 12))
+
+
+def test_the_answers_recorded_for_the_pages_buildable_order_are_these_ones() -> None:
+    """Two small plans, each in every order "Put in a buildable order" asks about."""
+    recorded = json.loads((ROOT / 'apps/web/src/lib/features/plan/__fixtures__/plan-auto-order-small.json')
+                          .read_text(encoding='utf-8'))
+    for name, small in recorded['plans'].items():
+        sites = {each['site_id']: Site(body_ref='b', **each) for each in small['sites']}
+        body = Body('b', small['slots'], small['slots'], True, True)
+        for answer in small['answers']:
+            found = evaluate_plan(Plan(1, (body,), tuple(sites[site_id] for site_id in answer['order'])))
+            steps = [asdict(step) for step in found.steps]
+            assert [{**{key: step[key] for key in kept}, 'reasons': list(step['reasons'])}
+                    for step, kept in zip(steps, answer['steps'], strict=True)] == answer['steps'], name
+
+
 def test_building_ports_pay_and_count_now_then_earn_before_planned_sites() -> None:
     # A planned site may appear before already-started builds in the list.
     result = evaluate_plan(plan(PRIMARY, *funds(5), site('planned', 'coriolis_station'),

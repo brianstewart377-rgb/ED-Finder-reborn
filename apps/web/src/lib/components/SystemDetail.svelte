@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { figure, LANGUAGE } from '$lib/words/figures';
+  import { figure } from '$lib/words/figures';
+  import { onDay } from '$lib/words/on-day';
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
   import {
@@ -329,10 +330,7 @@
   const catalogueUpdated = $derived.by(() => {
     const value = detail.data?.sourceUpdatedAt;
     if (!value) return null;
-    const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? null
-      : new Intl.DateTimeFormat(LANGUAGE, { dateStyle: 'medium' }).format(date);
+    return Number.isNaN(Date.parse(value)) ? null : onDay(value);
   });
   /** Whose journals, colonies and plans are asked for; null: signed out. */
   const accountId = $derived(

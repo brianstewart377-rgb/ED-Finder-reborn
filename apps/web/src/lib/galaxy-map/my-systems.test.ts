@@ -5,6 +5,7 @@ import { mapContent, starsInRange, type MapSystem } from './map-content';
 import {
   beenHereFrom,
   coloniesDrawing,
+  coloniesInWords,
   colonyNote,
   type Been,
   type BeenHere,
@@ -133,6 +134,37 @@ describe('My colonies', () => {
     expect(colonyNote(colony(NEAREST, { claimedAt: null, finished: 3 }))).toBe(
       '3 finished',
     );
+    expect(
+      colonyNote(colony(NEAREST, { claimedAt: null, mayBeFinished: 12 })),
+    ).toBe('12 may be finished');
+    expect(
+      colonyNote(
+        colony(NEAREST, {
+          claimedAt: null,
+          building: 1,
+          left: 40,
+          unticked: 2,
+        }),
+      ),
+    ).toBe('1 being built · 40 t still to deliver · 2 unticked in Haul');
+  });
+
+  it('says of all of them together what Haul says, and how many it leaves out', () => {
+    const two = [
+      colony(NEAREST, { building: 2, left: 1_200, mayBeFinished: 1 }),
+      colony(null, { building: 1, left: 34 }),
+    ];
+    expect(coloniesInWords(two)).toBe(
+      '2 systems · 3 being built · 1,234 t still to deliver · 1 not counted: not read for two weeks, it may be finished',
+    );
+    expect(
+      coloniesInWords([
+        ...two,
+        colony(null, { mayBeFinished: 8, unticked: 4 }),
+      ]),
+    ).toMatch(
+      /· 9 not counted: not read for two weeks, they may be finished · 4 unticked in Haul$/u,
+    );
   });
 });
 
@@ -231,6 +263,14 @@ describe('Where I’ve been', () => {
       'Every body scanned by you',
     );
     expect(says(STARS.at(-1)!.id64)).toBeNull();
+    // The visits' own row, of a member's first system.
+    const visit = { id64: SOL.id64, visits: 1 } as NonNullable<
+      MapData['journeys']
+    >[number];
+    const row = (journeys: MapData['journeys']) =>
+      layer('journeys').says({ ...AROUND_SOL, journeys });
+    expect(row([visit])).toBe('1 system');
+    expect(row([visit, visit])).toBe('2 systems');
     for (const one of MAP_LAYERS)
       expect(`${one.about} ${one.says(AROUND_SOL)}`).not.toMatch(
         /never|not visited/iu,

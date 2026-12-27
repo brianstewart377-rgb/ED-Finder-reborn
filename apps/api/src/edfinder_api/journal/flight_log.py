@@ -18,9 +18,13 @@ Two questions: which days have anything in them, and what happened on one.
   to when, also over a night. Where a carrier may have moved them, it says so
   only when a sale of samples never seen here proves that lines are missing, and
   calls it likely.
+- Light years are those the member flew. What a carrier carried them is a sum of its
+  own: the game counts such a jump among a commander's jumps, and not one light
+  year of it.
 - A body counts as the member's first discovery when the game said nobody had
-  found it and this commander had not scanned it on an earlier day: until the
-  scans are sold, the game says the same at every visit.
+  found it (journal/firsts.py, ``nobody_had_found``) and this commander had not
+  scanned it on an earlier day: until the scans are sold, the game says the same
+  at every visit.
 - A death is told where the member was, with what went unsold with it where
   the journals say (exobiology/my_samples.py). Who did it is not read, and
   neither is what coming back cost: members were told that ED-Finder is sent
@@ -42,7 +46,7 @@ import asyncpg
 
 from edfinder_api.exobiology.my_samples import SALES, Lost, lost_in, proven, sale_income
 from edfinder_api.journal.commanders import verified_commanders
-from edfinder_api.journal.firsts import JUMPS, QUERY_TIMEOUT_SECONDS
+from edfinder_api.journal.firsts import JUMPS, QUERY_TIMEOUT_SECONDS, nobody_had_found
 from edfinder_api.journal.holes import LONGEST_CARRIER_JUMP_LY, SAME_LENGTH_LY, Hole, Position, holes_in, position_of
 
 UTC_ZONE = 'UTC'
@@ -181,6 +185,21 @@ class Stop:
     hole_before: Hole | None = None
     hole_after: Hole | None = None
 
+    def add_sample(self, body: str | None, line: Mapping[str, Any]) -> None:
+        """The third scan of three: the sample is whole. One lost with a death and taken
+        again on the same planet is still one."""
+        self.samples[body, _text(line.get('Species'))] = _text(line.get('Species_Localised')) or 'A species with no name'
+
+    @property
+    def flown_ly(self) -> float:
+        """How far they flew to come here, in a ship."""
+        return self.distance_ly or 0.0 if self.came_by == 'jump' else 0.0
+
+    @property
+    def carried_ly(self) -> float:
+        """How far a carrier carried them, where that is known."""
+        return self.distance_ly or 0.0 if self.came_by == 'carrier' else 0.0
+
 
 def _text(value: object) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
@@ -214,6 +233,21 @@ def stops_from(rows: Iterable[Row], before: Row | None = None) -> list[Stop]:
             continue
         # A sale names no system: it was made where the member was.
         where = row['system_id64']
+        finished = kind == 'ScanOrganic' and line.get('ScanType') == 'Analyse'
+        if finished and stops and where != stops[-1].system_id64:
+            # The game writes the last line of a sample when the tool is next in the hand, which can
+            # be in the next system. They were not back where the plant is: it is a sample of that stop.
+            place = next((number for number in reversed(range(len(stops))) if stops[number].system_id64 == where), None)
+            if place is None:
+                # No other line has them there. It was before they came to where they are.
+                place = len(stops) - 1
+                stops.insert(place, _stop(row))
+                stops[place].at = None
+            # They are in the system they are in at that moment, if no line of the day has said so yet.
+            stops[-1].at = stops[-1].at or row['event_timestamp']
+            stops[place].at = stops[place].at or stops[place + 1].at or row['event_timestamp']
+            stops[place].add_sample(row['body_id'], line)
+            continue
         if not stops or (where is not None and where != stops[-1].system_id64):
             stops.append(_stop(row))
         stop = stops[-1]
@@ -221,19 +255,14 @@ def stops_from(rows: Iterable[Row], before: Row | None = None) -> list[Stop]:
         body = row['body_id']
         if kind == 'Scan' and body is not None and ('StarType' in line or 'PlanetClass' in line):
             stop.scanned.add(body)
-            # Not discovered, yet mapped: a body near where people have always
-            # lived, which was nobody's discovery.
-            if line.get('WasDiscovered') is False and line.get('WasMapped') is not True:
+            if nobody_had_found(line.get('WasDiscovered'), line.get('WasMapped'), line.get('ScanType')):
                 stop.discovered.add(body)
             if line.get('DistanceFromArrivalLS') == 0:
                 stop.star_class = _text(line.get('StarType')) or stop.star_class
         elif kind == 'SAAScanComplete' and body is not None:
             stop.mapped.add(body)
-        elif kind == 'ScanOrganic' and line.get('ScanType') == 'Analyse':
-            # The third scan of three: the sample is whole. One lost with a death
-            # and taken again on the same planet is still one.
-            stop.samples[body, _text(line.get('Species'))] = _text(
-                line.get('Species_Localised')) or 'A species with no name'
+        elif finished:
+            stop.add_sample(body, line)
         elif kind == 'SellOrganicData':
             stop.sold_samples_cr += sale_income(kind, line)
         elif kind in SALES:
@@ -289,16 +318,25 @@ def _hole(hole: Hole | None) -> dict[str, Any] | None:
     return hole and {'from_at': hole.start.isoformat(), 'to_at': hole.end.isoformat(), 'sure': hole.sure}
 
 
+def how_far(stops: Sequence[Stop]) -> dict[str, float]:
+    """The jumps, as the game counts them, with how many of them were a carrier's; and
+    how far they flew, and were carried."""
+    return {
+        'jumps': sum(stop.came_by is not None for stop in stops),
+        'light_years': round(sum(stop.flown_ly for stop in stops), 1),
+        'carrier_jumps': sum(stop.came_by == 'carrier' for stop in stops),
+        'carried_ly': round(sum(stop.carried_ly for stop in stops), 1),
+    }
+
+
 def day_from(stops: list[Stop], commander_id: uuid.UUID) -> dict[str, Any]:
     """One commander's stops as the page gets them, with the day's totals."""
     join(stops)
     # Where the day began, if nothing was done there and no line starts there.
     if stops and stops[0].at is None and not (len(stops) > 1 and stops[1].joined):
         stops = stops[1:]
-    jumps = [stop for stop in stops if stop.came_by]
     return {
-        'jumps': len(jumps),
-        'light_years': round(sum(stop.distance_ly or 0 for stop in jumps), 1),
+        **how_far(stops),
         'bodies_scanned': len({(stop.system_id64, body) for stop in stops for body in stop.scanned}),
         'earned_cr': sum(stop.sold_samples_cr + stop.sold_scans_cr for stop in stops),
         'stops': [{
@@ -340,8 +378,8 @@ def everybodys(days: Sequence[dict[str, Any]]) -> dict[str, Any]:
             at = stop['at'] or next((one['at'] for one in stops[place:] if one['at']), '')
             timed.append(((at, whose, place), stop))
     return {
-        **{key: sum(day[key] for day in days) for key in ('jumps', 'bodies_scanned', 'earned_cr')},
-        'light_years': round(sum(day['light_years'] for day in days), 1),
+        **{key: sum(day[key] for day in days) for key in ('jumps', 'carrier_jumps', 'bodies_scanned', 'earned_cr')},
+        **{key: round(sum(day[key] for day in days), 1) for key in ('light_years', 'carried_ly')},
         'stops': [stop for _, stop in sorted(timed, key=lambda one: one[0])],
     }
 

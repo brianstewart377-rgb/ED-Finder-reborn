@@ -9,7 +9,9 @@
  */
 export const LANGUAGE = 'en-GB';
 
-const plain = new Intl.NumberFormat(LANGUAGE);
+/** What rounds to nothing is "0", and never "-0". */
+const signDisplay = 'negative';
+const plain = new Intl.NumberFormat(LANGUAGE, { signDisplay });
 const upTo = new Map<number, Intl.NumberFormat>();
 
 /** A number as it is, with at most three decimals, or as many as said. */
@@ -19,6 +21,7 @@ export function figure(value: number, decimals?: number): string {
   if (!format) {
     format = new Intl.NumberFormat(LANGUAGE, {
       maximumFractionDigits: decimals,
+      signDisplay,
     });
     upTo.set(decimals, format);
   }
@@ -30,7 +33,25 @@ export function figureTo(value: number, decimals: number): string {
   return value.toLocaleString(LANGUAGE, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
+    signDisplay,
   });
+}
+
+/** "1 system", "2 systems", "0 systems". For a word with another plural, that
+ * too: counted(2, 'entry', 'entries'). */
+export function counted(number: number, one: string, more = `${one}s`): string {
+  return `${figure(number, 0)} ${number === 1 ? one : more}`;
+}
+
+/** How many people live somewhere: "1,234" under ten thousand, then "12.3
+ * thousand" and "1.2 million". 999,999 is "1 million". */
+export function peopleWords(people: number): string {
+  if (people < 10_000) return figure(people);
+  return new Intl.NumberFormat(LANGUAGE, {
+    notation: 'compact',
+    compactDisplay: 'long',
+    maximumSignificantDigits: people < 1_000_000 ? 3 : 2,
+  }).format(people);
 }
 
 /** A sum in millions, in short: 19010800 is "19.0 M", and 1643000000 is
