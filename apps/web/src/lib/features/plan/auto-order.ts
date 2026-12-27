@@ -23,6 +23,15 @@ export const ORDER_REASONS = [
 ] as const;
 export type OrderReason = (typeof ORDER_REASONS)[number];
 
+/** What the check says is not known (cpe/checks.py). It blocks nothing, and
+ * stands beside the reasons of a step that is blocked for something else. */
+const NOT_KNOWN: readonly string[] = [
+  'NOT_PLACED',
+  'SLOTS_UNKNOWN',
+  'LANDABLE_UNKNOWN',
+  'RINGED_UNKNOWN',
+];
+
 /** Asks Plan's check about a plan: the engine's answer, or a thrown error. */
 export type CheckPlan = (
   model: PlannerModel,
@@ -51,7 +60,7 @@ export interface Stuck {
   siteId: string;
   reason: OrderReason;
   /** For points: how many more it needs, and how many all the later
-   * planned steps that are not blocked earn, by the catalogue. */
+   * planned steps earn that the order can put before it, by the catalogue. */
   short?: number;
   later?: number;
   /** For a prerequisite: the facilities, by catalogue id, any one of which
@@ -109,11 +118,12 @@ function earns(facility: PlanFacilityV1 | undefined, tier: Tier): number {
 
 /**
  * The later planned step to move in front of `blocked`, or why there is none.
- * For points: the first later planned step that earns that tier by the
- * catalogue and is not blocked itself. For a prerequisite: the first later
- * planned step whose facility is one the step still needs; one that is not
- * blocked first, else one blocked only for reasons the order can cure (it
- * is then worked on in its turn).
+ * Only a step that is not blocked, or is blocked for nothing but reasons the
+ * order can cure: such a one is then worked on in its turn. For points: one
+ * that earns that tier by the catalogue; the first that is not blocked, else
+ * the first that is not short of the same points, else the first. For a
+ * prerequisite: one whose facility is one the step still needs; the first
+ * that is not blocked, else the first.
  */
 function cureFor(
   model: PlannerModel,
@@ -130,6 +140,15 @@ function cureFor(
   );
   const notBlocked = (site: PlannerSite) =>
     steps.get(site.site_id)?.result !== 'BLOCKED';
+  const reasonsOf = (site: PlannerSite): readonly string[] =>
+    steps.get(site.site_id)?.reasons ?? [];
+  const curable = (site: PlannerSite) =>
+    notBlocked(site) ||
+    reasonsOf(site).every(
+      (reason) =>
+        (ORDER_REASONS as readonly string[]).includes(reason) ||
+        NOT_KNOWN.includes(reason),
+    );
   const cures: PlannerSite[] = [];
   for (const reason of blocked.reasons) {
     const stuck = { siteId: blocked.site.site_id, reason };
@@ -153,22 +172,14 @@ function cureFor(
       ).filter((group) => !group.some((id) => present.has(id)));
       const needs = [...new Set(missing.flat())];
       const fits = later.filter((site) => needs.includes(site.facility_id));
-      const cure =
-        fits.find(notBlocked) ??
-        fits.find((site) =>
-          steps
-            .get(site.site_id)
-            ?.reasons.every((item) =>
-              (ORDER_REASONS as readonly string[]).includes(item),
-            ),
-        );
+      const cure = fits.find(notBlocked) ?? fits.find(curable);
       if (!cure) return { ...stuck, needs };
       cures.push(cure);
     } else {
       const tier: Tier = reason === 'INSUFFICIENT_T2' ? 2 : 3;
       const earners = later.filter(
         (site) =>
-          earns(catalogue.get(site.facility_id), tier) > 0 && notBlocked(site),
+          earns(catalogue.get(site.facility_id), tier) > 0 && curable(site),
       );
       const short = pointsShort(own, tier) ?? 0;
       const total = earners.reduce(
@@ -178,7 +189,11 @@ function cureFor(
       // Even all of them moved up front would not pay for it.
       if (!earners.length || total < short)
         return { ...stuck, short, later: total };
-      cures.push(earners[0]);
+      cures.push(
+        earners.find(notBlocked) ??
+          earners.find((site) => !reasonsOf(site).includes(reason)) ??
+          earners[0],
+      );
     }
   }
   return cures[0];
