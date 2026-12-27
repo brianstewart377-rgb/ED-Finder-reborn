@@ -43,6 +43,7 @@ from edfinder_api.haul import keys, sharing, tracker  # noqa: E402
 from edfinder_api.haul.becomes import becomes_port  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
 from edfinder_api.routers import haul as haul_route  # noqa: E402
+from edfinder_api.routers import haul_sellers as sellers_route  # noqa: E402
 from edfinder_api.routers import haul_sharing as sharing_route  # noqa: E402
 from edfinder_api.routers import plugin_events as events_route  # noqa: E402
 from edfinder_api.routers import plugin_tracker as tracker_route  # noqa: E402
@@ -114,8 +115,8 @@ def shared_database(database, monkeypatch):
         request.state.member = account
         return AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
                                  recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
-    monkeypatch.setattr(haul_route, "get_request_user", who_is_asking)
-    monkeypatch.setattr(sharing_route, "get_request_user", who_is_asking)
+    for route in (haul_route, sellers_route, sharing_route):
+        monkeypatch.setattr(route, "get_request_user", who_is_asking)
     return database
 
 
@@ -185,7 +186,7 @@ def run(connection, scenario):
         pool = await the_apis_own_pool(connection)
         app = FastAPI()
         app.state.limiter = limiter
-        for route in (events_route, haul_route, sharing_route, tracker_route):
+        for route in (events_route, haul_route, sellers_route, sharing_route, tracker_route):
             app.include_router(route.router)
         app.dependency_overrides[get_pool] = lambda: pool
         try:

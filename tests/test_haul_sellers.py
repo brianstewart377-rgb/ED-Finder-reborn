@@ -1,5 +1,5 @@
 """Where to buy what a build still needs (``GET /api/v1/haul/builds/{id}/sellers``,
-routers/haul.py and edfinder_api/haul/sellers.py). "Haul — design", part 7,
+routers/haul_sellers.py and edfinder_api/haul/sellers.py). "Haul — design", part 7,
 step 6.
 
 Where to buy for the builds the member counts, together
@@ -509,7 +509,7 @@ def an_answer(build: dict, wanted: list[tuple[str, str, int]], reach: int, arriv
     """What the site's own code answers for these goods of the build (symbol, name, tonnes to buy), looked
     for around Sol (the "Search near" box): the real stations and places."""
     os.environ.setdefault("CORS_ORIGINS", "https://haul-sellers-test.invalid")
-    from edfinder_api.routers.haul import sellers_said
+    from edfinder_api.routers.haul_sellers import sellers_said
     to_buy = {symbol: tonnes for symbol, _, tonnes in wanted}
     names = {symbol: name for symbol, name, _ in wanted}
     known = {record["id64"]: record for record in records()}  # read once here: each reading takes a tenth of a second
