@@ -605,12 +605,17 @@ describe('What a member does on the Exobiology page', () => {
         aMemberOnExobiology(
           {},
           () => {},
-          () =>
-            cy
-              .intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
-                request.reply(lastSeenIn(now, { ...flies, ...one }, two)),
-              )
-              .as('looked'),
+          () => {
+            // Where stops cannot be sent, the large key copies on a phone too.
+            cy.intercept('GET', '/api/v1/route', {
+              ready: false,
+              routes: [],
+              commanders: [],
+            });
+            cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+              request.reply(lastSeenIn(now, { ...flies, ...one }, two)),
+            ).as('looked');
+          },
         );
         /** They come back to the page, minutes later. */
         const lookAgain = (minutes: number) => {
