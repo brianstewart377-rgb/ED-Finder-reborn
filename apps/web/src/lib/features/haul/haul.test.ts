@@ -57,6 +57,7 @@ import {
   togetherTable,
   tonnes,
   tripsText,
+  asCounted,
   shareDelivered,
   shorterFlightsText,
 } from './haul';
@@ -309,6 +310,16 @@ describe('which builds count', () => {
       expect(
         countedIds([one], tick ? { '7': tick === 'on' } : {}, today),
       ).toEqual(counts ? [7] : []);
+      // One that does not count may be finished, or the member has unticked it.
+      const { counted, mayBeFinished, unticked } = asCounted(
+        [one],
+        tick ? { '7': tick === 'on' } : {},
+        today,
+      );
+      expect(counted).toEqual(counts ? [one] : []);
+      expect([mayBeFinished, unticked]).toEqual(
+        counts ? [0, 0] : days > 14 && !still_on ? [1, 0] : [0, 1],
+      );
     },
   );
 

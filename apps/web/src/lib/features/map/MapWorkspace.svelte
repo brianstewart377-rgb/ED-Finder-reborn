@@ -98,6 +98,7 @@
   import {
     carriersPlaces,
     COLONIES_LIMITS,
+    isInHaul,
     colonyNote,
     type Bookmark,
   } from '$lib/galaxy-map/my-systems';
@@ -1228,7 +1229,7 @@
                   : []}
                 search={kept?.search ?? null}
                 haul={myColonies.every?.some(
-                  (one) => one.id64 === pickedSystem.id64 && one.building > 0,
+                  (one) => one.id64 === pickedSystem.id64 && isInHaul(one),
                 )}
                 claim={claims.line(pickedSystem.id64)}
                 note={myNotes.of(pickedSystem.id64)}

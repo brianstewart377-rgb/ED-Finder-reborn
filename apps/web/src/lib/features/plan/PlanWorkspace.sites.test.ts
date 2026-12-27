@@ -416,12 +416,14 @@ it(
     );
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     await screen.findByRole('button', { name: 'Your sites (2)' });
-    // EDDI's two lists: 90% and 24% delivered.
+    // EDDI's two lists are of April 2025, so Haul counts neither by itself.
     expect(
       document.querySelector(
         '[data-plan-summary] [data-summary-haul="building"] dd',
       ),
-    ).toHaveTextContent(/^2 builds, 57% delivered on average$/);
+    ).toHaveTextContent(
+      /^2 builds that may be finished: you have not docked there for two weeks$/,
+    );
   },
   HEAVY,
 );

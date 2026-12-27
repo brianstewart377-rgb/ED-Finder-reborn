@@ -33,6 +33,9 @@
     STAT_PLACES,
     type Snapshots,
   } from './snapshots';
+  import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
+  import { thisMinute } from '$lib/words/this-minute';
   import { signedPoints } from './header';
   import { lowStats, type StatName } from './propose';
   import {
@@ -178,7 +181,11 @@
   /** What the builds counted in this view unlock for the whole system. */
   const unlocks = $derived(systemUnlocks(model.sites, facilities, view));
   const haulLeft = $derived(stillToHaul(evaluation?.cargo));
-  const progress = $derived(inGameProgress(realSites, model.sites, joined));
+  // The same builds as Haul adds up, by the member's own ticks there.
+  lookWhileOpen(buildMarks);
+  const progress = $derived(
+    inGameProgress(realSites, model.sites, joined, $buildChoices, thisMinute()),
+  );
   /** What the figures are compared with: a snapshot of this same view. */
   const then = $derived(
     snapshots.system?.view === view ? snapshots.system : null,

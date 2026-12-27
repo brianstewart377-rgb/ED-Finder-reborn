@@ -4,7 +4,12 @@
 import { figure } from '$lib/words/figures';
 import type { PlanCargoV1, PlanFacilityV1 } from '$lib/api';
 import type { HaulSite } from '$lib/api/client';
-import { percentDone, tonnes } from '$lib/features/haul/haul';
+import {
+  asCounted,
+  percentDone,
+  tonnes,
+  type CountChoices,
+} from '$lib/features/haul/haul';
 import { planStep, type JoinedSites } from './haul-sites';
 import { allTonnes } from './cargo';
 import type { PlannerSite } from './model';
@@ -117,35 +122,80 @@ export function stillToHaulText(haul: {
   return `about ${tonnes(haul.tonnes)} (estimate) for ${plannedBuilds(haul.builds)}`;
 }
 
+/** The real sites being built that are steps of the plan. */
+export interface InGameProgress {
+  /** Those that count in Haul, how much of what they take has been delivered,
+   * and what is left. */
+  builds: number;
+  percent: number;
+  left: number;
+  /** Those that do not: not read for two weeks, or unticked by the member. */
+  mayBeFinished: number;
+  unticked: number;
+}
+
 /**
  * How far along the member's real sites being built here are, from Haul:
  * each site the member has said is a step of the plan, or that has a step's
- * name, and that the game says is still being built. `percent` is how much
- * of what they take has been delivered, on average, as Haul writes a
- * site's ("62%"). Null when no such site is known.
+ * name, and that the game says is still being built. The builds, the tonnes and
+ * `percent` are those of Haul for the same sites: the ones that count there, and
+ * a large one weighs as much more as it takes more. Null when no such site is
+ * known.
  */
 export function inGameProgress(
   realSites: readonly HaulSite[] | null | undefined,
   planSites: readonly PlannerSite[],
   joined: JoinedSites = {},
-): { builds: number; percent: number } | null {
+  choices: CountChoices = {},
+  now: Date = new Date(),
+): InGameProgress | null {
   const linked = (realSites ?? []).filter(
     (site) =>
       site.state === 'building' && planStep(site, planSites, joined) !== null,
   );
   if (linked.length === 0) return null;
+  const { counted, ...rest } = asCounted(linked, choices, now);
+  const left = counted.reduce((sum, site) => sum + site.left_t, 0);
+  // The game's share is of the tonnes, so what is left says what a site takes.
+  const asked = counted.reduce(
+    (sum, site) =>
+      site.progress < 1 ? sum + site.left_t / (1 - site.progress) : sum,
+    0,
+  );
   const share =
-    linked.reduce((sum, site) => sum + site.progress, 0) / linked.length;
-  return { builds: linked.length, percent: percentDone(share) };
+    counted.length === 1
+      ? counted[0].progress
+      : asked > 0
+        ? 1 - left / asked
+        : 1;
+  return {
+    builds: counted.length,
+    percent: percentDone(share),
+    left,
+    ...rest,
+  };
 }
 
-/** "2 builds, 57% delivered on average", or for one "1 build, 90%
- * delivered". */
-export function inGameProgressText(progress: {
-  builds: number;
-  percent: number;
-}): string {
-  return progress.builds === 1
-    ? `1 build, ${progress.percent}% delivered`
-    : `${figure(progress.builds)} builds, ${progress.percent}% delivered on average`;
+/** "7 builds, 28% delivered, 2,942 t to go, and 10 that may be finished", or
+ * "1 build that may be finished: you have not docked there for two weeks". */
+export function inGameProgressText(progress: InGameProgress): string {
+  const { builds, percent, left, mayBeFinished, unticked } = progress;
+  const many = (count: number) =>
+    count === 1 ? '1 build' : `${figure(count)} builds`;
+  const off = unticked > 0 ? `${figure(unticked)} unticked in Haul` : null;
+  if (builds > 0) {
+    const others = [
+      mayBeFinished > 0
+        ? `${figure(mayBeFinished)} that may be finished`
+        : null,
+      off,
+    ].filter(Boolean);
+    return `${many(builds)}, ${percent}% delivered, ${tonnes(left)} to go${
+      others.length > 0 ? `, and ${others.join(' and ')}` : ''
+    }`;
+  }
+  if (mayBeFinished === 0) return `${many(unticked)}, unticked in Haul`;
+  return `${many(mayBeFinished)} that may be finished: you have not docked there for two weeks${
+    off ? `. And ${off}` : ''
+  }`;
 }

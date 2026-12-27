@@ -12,7 +12,14 @@ docking gave one of its sites its newest list.
 
 A site stands as its newest reading says (haul/builds.py ``sites``): a build is
 finished once the game's own list says so, which it does only when the member
-docks there afterwards. A failed build is counted nowhere.
+docks there afterwards, or once its port has been seen standing. A failed build
+is counted nowhere.
+
+Of those still being built, the same ones are added up as in Haul
+(``tracker.Ticks``): the member's own tick where there is one, else every build
+that is not old. An installation that was finished while the member was away
+stays "being built" for ever, and its tonnes would never be hauled. The others
+are told apart: those that may be finished, and those the member has unticked.
 
 ``places`` says where systems are. One the galaxy does not have is not in the
 answer, and then it has no place: never 0, 0, 0, which is Sol's.
@@ -25,7 +32,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
 
-from . import builds, claims
+from . import builds, claims, tracker
 
 
 @dataclass
@@ -33,10 +40,13 @@ class Colony:
     system_id64: int
     system_name: Optional[str]
     claimed_at: Optional[datetime]
+    # Those being built that count in Haul, and the tonnes still to deliver to them.
     building: int = 0
-    complete: int = 0
-    # Tonnes still to deliver to the builds under way.
     left_t: int = 0
+    complete: int = 0
+    # Those that do not count: not read for a fortnight, or unticked by the member.
+    may_be_finished: int = 0
+    unticked: int = 0
     # The commanders it is listed under; empty when not known.
     journal_fids: list[str] = field(default_factory=list)
 
@@ -50,7 +60,7 @@ class Place:
     z: float
 
 
-def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site],
+def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site], ticks: tracker.Ticks,
                   any_claim: Optional[bool] = None) -> list[Colony]:
     """One entry for each system, the most still to deliver first, then the
     newest claim. ``any_claim``: whether a claim is known, for a member who has
@@ -66,8 +76,13 @@ def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site],
         if not any_claim and site.journal_fid and site.journal_fid not in colony.journal_fids:
             colony.journal_fids.append(site.journal_fid)
         if site.state == "building":
-            colony.building += 1
-            colony.left_t += site.left_t
+            if ticks.on(site.market_id, site.read_at, site.still_on):
+                colony.building += 1
+                colony.left_t += site.left_t
+            elif ticks.forgotten(site.read_at, site.still_on):
+                colony.may_be_finished += 1
+            else:
+                colony.unticked += 1
         elif site.state == "complete":
             colony.complete += 1
     return sorted(found.values(), key=lambda one: (
@@ -78,7 +93,8 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -
     """The member's colonies, and whether any claim of theirs is known."""
     claimed = await claims.rows(conn, account_id)
     known = await claims.claimed(conn, account_id) is not None
-    return colonies_from(claimed, await builds.sites(conn, account_id, galaxy_schema), known), known
+    ticks = await tracker.ticks_of(conn, account_id)
+    return colonies_from(claimed, await builds.sites(conn, account_id, galaxy_schema), ticks, known), known
 
 
 async def places(conn: Any, galaxy_schema: Optional[str], systems: Iterable[int]) -> dict[int, Place]:
