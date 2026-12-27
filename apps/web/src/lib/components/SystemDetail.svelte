@@ -19,6 +19,7 @@
   import { signInEnded, whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
+  import { starsAndPlanets } from '$lib/domain/stars-and-planets';
   import {
     bodyTypeLabel,
     stellarClassification,
@@ -306,13 +307,15 @@
           ]),
     ];
   });
+  const knownBodies = $derived(
+    starsAndPlanets(detail.data?.bodies ?? []).length,
+  );
   /** Only where some are missing: how many there are is said above. The source's
    * own total can lag behind the bodies actually loaded, which is no gap. */
   const bodiesMissing = $derived.by(() => {
-    if (!detail.data) return null;
-    const { bodies, sourceBodyCount } = detail.data;
-    return sourceBodyCount != null && bodies.length < sourceBodyCount
-      ? `${integer(bodies.length)} of ${integer(sourceBodyCount)} known`
+    const total = detail.data?.sourceBodyCount;
+    return total != null && knownBodies < total
+      ? `${integer(knownBodies)} of ${integer(total)} known`
       : null;
   });
   const planets = $derived(
@@ -1031,9 +1034,9 @@
                   </article>
                 {:else}
                   <p class="system-body-empty">
-                    {integer(detail.data.bodies.length)}
-                    {detail.data.bodies.length === 1 ? 'body' : 'bodies'}.
-                    Select one in the map or the list for details.
+                    {integer(knownBodies)}
+                    {knownBodies === 1 ? 'body' : 'bodies'}. Select one in the
+                    map or the list for details.
                   </p>
                 {/if}
                 <ol aria-label="System bodies">

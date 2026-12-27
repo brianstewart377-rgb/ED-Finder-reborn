@@ -50,6 +50,7 @@ from edfinder_api.find_inputs import (  # noqa: E402
     PlannerInputs,
     SystemRows,
     facts_for,
+    known_bodies_sql,
     landable,
     planner_inputs,
 )
@@ -916,6 +917,16 @@ def test_one_system_whose_card_cannot_be_made_does_not_take_the_page(near, monke
     assert [row["card"] for row in results if row["id64"] != odd] \
         == [row["card"] for row in whole if row["id64"] != odd]
     assert f"no card for system {odd}: ValueError: an odd system" in caplog.text
+
+
+def test_a_page_that_reads_no_bodies_counts_them_as_find_does(near):
+    """The Map and a shared link take the count from a statement; Find counts the
+    bodies it has read, and stores that."""
+    counted = dict(near.all(f"SELECT s.id64, {known_bodies_sql('{s}', 's.id64')} FROM {{s}}.systems s"))
+    stored = dict(near.all("SELECT system_id64, bodies_known FROM v3_state.economy_facts"))
+    assert stored and {system: counted[system] for system in stored} == stored
+    # Not the number of rows: some of these are the empty points that pairs circle.
+    assert any(rows > counted[system] for system, rows in near.all("SELECT id64, loaded_body_count FROM {s}.systems"))
 
 
 def test_a_system_with_no_known_bodies_has_a_card_with_no_picks():
