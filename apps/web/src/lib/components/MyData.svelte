@@ -1,15 +1,20 @@
 <script lang="ts">
   // "Download everything": what the site keeps that is the member's own, as one
   // file (apps/api/src/edfinder_api/my_data.py says what is in it).
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import { downloadMyData } from '$lib/api/client';
+  import { goesOn, signInAndGoOn } from '$lib/auth/go-on';
   import Term from '$lib/features/explore/Term.svelte';
   import { figure } from '$lib/words/figures';
 
   let bytes = $state<number | null>(null);
   let said = $state('');
   let trouble = $state('');
+  // Everything of theirs at once is not for whoever finds a browser left open.
+  let needsSignIn = $state(false);
+  let section = $state<HTMLElement>();
+  const THIS = 'my-data';
   const leaving = new AbortController();
   onDestroy(() => leaving.abort());
 
@@ -18,6 +23,8 @@
 
   function why(cause: unknown): string {
     const status = cause instanceof ApiError ? cause.status : null;
+    if (status === 403)
+      return 'For safety, this needs a sign-in from the last 15 minutes. Sign in again, and the download starts by itself.';
     if (status === 503)
       return 'Another member is downloading just now. Try again in a minute.';
     if (status === 429)
@@ -29,6 +36,7 @@
     if (bytes !== null) return;
     bytes = 0;
     said = trouble = '';
+    needsSignIn = false;
     try {
       const file = await downloadMyData((so) => (bytes = so), leaving.signal);
       if (leaving.signal.aborted) return;
@@ -44,14 +52,26 @@
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       said = `${name} is ready, ${size(file.size)}. Your browser keeps it with your downloads.`;
     } catch (cause) {
-      if (!leaving.signal.aborted) trouble = why(cause);
+      if (leaving.signal.aborted) return;
+      trouble = why(cause);
+      needsSignIn = cause instanceof ApiError && cause.status === 403;
     } finally {
       bytes = null;
     }
   }
+
+  onMount(() => {
+    if (!goesOn(THIS)) return;
+    section?.scrollIntoView?.({ block: 'center' });
+    void download();
+  });
 </script>
 
-<section class="identity-panel" aria-labelledby="my-data-heading">
+<section
+  class="identity-panel"
+  aria-labelledby="my-data-heading"
+  bind:this={section}
+>
   <h2 id="my-data-heading">Download all that’s yours</h2>
   <p>
     Your plans, notes, trips, builds, samples and journals in one file, to keep
@@ -73,6 +93,13 @@
         : 'Asking…'}{:else}{said}{/if}
   </p>
   {#if trouble}<p role="alert">{trouble}</p>{/if}
+  {#if needsSignIn}
+    <button
+      type="button"
+      class="secondary-button"
+      onclick={() => signInAndGoOn(THIS)}>Sign in again</button
+    >
+  {/if}
 </section>
 
 <style>

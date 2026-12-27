@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { auth } from '$lib/auth/auth';
 import MyData from './MyData.svelte';
 
 /** The site's answer in these pieces, or an error of this number. */
@@ -77,6 +78,32 @@ describe('Download all that is yours', () => {
     await press();
     expect(await screen.findByRole('alert')).toHaveTextContent(words);
     expect(saved).toHaveLength(0);
+  });
+
+  it('asks for a fresh sign-in, and starts by itself after it, once', async () => {
+    const signIn = vi.spyOn(auth, 'signIn').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ detail: 'Sign in again' }, { status: 403 }),
+    );
+    await press();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'this needs a sign-in from the last 15 minutes. Sign in again, and the download starts by itself.',
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Sign in again' }),
+    );
+    expect(signIn).toHaveBeenCalledOnce();
+    cleanup();
+
+    const asked = theSiteSends('{"notes": [],\n"complete": true}\n');
+    asked.mockClear();
+    render(MyData);
+    expect(await screen.findByText(/is ready/u)).toBeVisible();
+    expect(saved).toHaveLength(1);
+    cleanup();
+    render(MyData);
+    await Promise.resolve();
+    expect(asked).toHaveBeenCalledOnce();
   });
 
   it('has nothing axe finds wrong', async () => {

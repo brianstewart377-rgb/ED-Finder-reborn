@@ -172,7 +172,7 @@ describe("the owner's page", () => {
     expect(api.letMemberBackIn).toHaveBeenCalledWith('account-one');
   });
 
-  it('asks for a fresh sign-in before it lets anybody in, but not to put out', async () => {
+  it('asks for a fresh sign-in before it lets anybody in', async () => {
     vi.mocked(api.getMembers).mockResolvedValue({
       ...answer,
       recently_signed_in: false,
@@ -188,11 +188,58 @@ describe("the owner's page", () => {
         name: 'Sign in again to let them back in',
       }),
     ).toBeVisible();
-    expect(
-      row('account-one').getByRole('button', { name: /^Stop access/ }),
-    ).toBeEnabled();
     await fireEvent.click(again);
     expect(auth.signIn).toHaveBeenCalledOnce();
+  });
+
+  it('asks for one before it stops somebody, and is back at the question afterwards', async () => {
+    const stop = { name: /^Stop access for Test Commander One/ };
+    const yes = { name: 'Yes, stop access' };
+    vi.mocked(api.getMembers).mockResolvedValue({
+      ...answer,
+      recently_signed_in: false,
+    });
+    const before = render(MembersBoard);
+    await fireEvent.click(await screen.findByRole('button', stop));
+    expect(row('account-one').queryByRole('button', yes)).toBeNull();
+    expect(
+      row('account-one').getByText(/a sign-in from the last 15 minutes/),
+    ).toBeVisible();
+    await fireEvent.click(
+      row('account-one').getByRole('button', { name: 'Sign in again' }),
+    );
+    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith();
+    before.unmount();
+
+    // Back from Frontier. Nobody is stopped until they say so.
+    vi.mocked(api.getMembers).mockResolvedValue(answer);
+    const after = render(MembersBoard);
+    await fireEvent.click(await screen.findByRole('button', yes));
+    expect(api.stopMember).toHaveBeenCalledExactlyOnceWith('account-one');
+    after.unmount();
+    // Once only.
+    render(MembersBoard);
+    await screen.findByRole('button', stop);
+    expect(screen.queryByRole('button', yes)).toBeNull();
+  });
+
+  it('asks for one where it got old while the question was open', async () => {
+    vi.mocked(api.stopMember).mockRejectedValue(
+      new ApiError(403, '/members/account-one/stop', { detail: 'no' }),
+    );
+    render(MembersBoard);
+    await fireEvent.click(
+      await screen.findByRole('button', { name: /^Stop access for/ }),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Yes, stop access' }),
+    );
+    expect(
+      await row('account-one').findByRole('button', { name: 'Sign in again' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Yes, stop access' }),
+    ).toBeNull();
   });
 
   it('notices a sign-in that got old while the page was open', async () => {

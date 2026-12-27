@@ -2,7 +2,7 @@
   // The owner's page: make an invite link, take one back, and see who the
   // members are. Of a member it shows the commanders' names and two days, and
   // nothing they keep here.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import { resolve } from '$app/paths';
   import {
@@ -17,6 +17,7 @@
     type NewInvite,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import { goesOn, signInAndGoOn } from '$lib/auth/go-on';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Field from '$lib/components/kit/Field.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -108,11 +109,25 @@
     });
   }
 
+  const stopping = (member: Member): string => `stop ${member.account_id}`;
+
+  /** Back from signing in to stop somebody: the question about them is open again. */
+  async function goOn(): Promise<void> {
+    await refresh();
+    const asked = members.find((one) => goesOn(stopping(one)));
+    if (!asked || asked.stopped) return;
+    asking = asked.account_id;
+    await tick();
+    document
+      .querySelector(`[data-member="${asked.account_id}"]`)
+      ?.scrollIntoView?.({ block: 'center' });
+  }
+
   function letBackIn(member: Member): void {
     void act(member.account_id, () => letMemberBackIn(member.account_id));
   }
 
-  onMount(() => void refresh());
+  onMount(() => void goOn());
   onDestroy(() => lifetime.abort());
 </script>
 
@@ -259,15 +274,27 @@
                   They are signed out everywhere at once, and cannot sign in or send
                   from the plugin. Nothing of theirs is deleted, and you can let them
                   back in.
+                  {#if !fresh}
+                    This needs a sign-in from the last 15 minutes. You come back
+                    to this question.
+                  {/if}
                 </p>
-                <Key
-                  kind="danger"
-                  disabled={busy !== null}
-                  onclick={() => stop(member)}
-                  >{busy === member.account_id
-                    ? 'Stopping…'
-                    : 'Yes, stop access'}</Key
-                >
+                {#if fresh}
+                  <Key
+                    kind="danger"
+                    disabled={busy !== null}
+                    onclick={() => stop(member)}
+                    >{busy === member.account_id
+                      ? 'Stopping…'
+                      : 'Yes, stop access'}</Key
+                  >
+                {:else}
+                  <Key
+                    kind="main"
+                    onclick={() => signInAndGoOn(stopping(member))}
+                    >Sign in again</Key
+                  >
+                {/if}
                 <Key disabled={busy !== null} onclick={() => (asking = null)}
                   >Keep them</Key
                 >

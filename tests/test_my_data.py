@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -52,10 +52,10 @@ def nobody_is_downloading(monkeypatch):
     limiter.reset()
 
 
-def ask(pool, who: uuid.UUID | None, monkeypatch):
+def ask(pool, who: uuid.UUID | None, monkeypatch, *, signed_in_ago=timedelta(0)):
     async def asking(_):
         return who and AuthenticatedUser(account_id=who, commander_name=None, is_owner=False,
-                                         recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
+                                         recent_auth_at=datetime.now(timezone.utc) - signed_in_ago, session_id=uuid.uuid4())
     monkeypatch.setattr(route, "get_request_user", asking)
     app = FastAPI()
     app.state.limiter = limiter
@@ -172,6 +172,14 @@ def test_one_at_a_time_and_a_browser_that_went_away_does_not_hold_it_for_ever(mo
 def test_signed_out_there_is_no_file(monkeypatch):
     assert asyncio.run(ask(None, None, monkeypatch)).status_code == 401
     assert my_data.turn.take(time.monotonic()), "a visitor took the turn"
+
+
+def test_a_browser_that_was_left_open_does_not_hand_it_out(monkeypatch):
+    """No database here: whoever gets past the question meets that."""
+    refused = asyncio.run(ask(None, ONE, monkeypatch, signed_in_ago=timedelta(minutes=16)))
+    assert (refused.status_code, refused.json()["detail"]) == (403, "Sign in again to download what is yours")
+    # It has taken nobody's turn.
+    assert my_data.turn.take(time.monotonic()) is not None
 
 
 # -- with one ---------------------------------------------------------------------------
