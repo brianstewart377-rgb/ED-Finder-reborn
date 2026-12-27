@@ -136,6 +136,7 @@
   const beforeStations = $derived(
     answer !== null && answer.position_known && !Array.isArray(answer.stations),
   );
+  const mayLookAgain = $derived(!loading && (stale || beforeStations));
   let order = $state<StationOrder>('goods');
   // The stations whose goods are shut, by market number: every station's
   // goods are written out on its row until the member shuts them.
@@ -564,19 +565,31 @@
         {#if underWay}The stops in EDMC are as you sent them. Look again before
           the next round, and only what is left is in the new ones.{/if}
       </p>
-      {@render lookAgain()}
     {:else if beforeStations}
       <p role="status" data-testid="haul-where-before-stations">
         This search was made before stations were listed.
       </p>
-      {@render lookAgain()}
     {/if}
-    {#if forMap}
-      <Key onclick={showOnMap} data-testid="haul-show-on-map">
-        {#snippet icon()}<MapIcon size={17} aria-hidden="true" />{/snippet}
-        Show on map
-      </Key>
-    {:else if answer.stations?.length && !answer.places}
+    {#if forMap || mayLookAgain}
+      <div class="of-the-search">
+        {#if mayLookAgain}
+          <Key
+            onclick={() => {
+              nearAsFound();
+              void find(false);
+            }}
+            data-testid="haul-look-again">Look again</Key
+          >
+        {/if}
+        {#if forMap}
+          <Key onclick={showOnMap} data-testid="haul-show-on-map">
+            {#snippet icon()}<MapIcon size={17} aria-hidden="true" />{/snippet}
+            Show on map
+          </Key>
+        {/if}
+      </div>
+    {/if}
+    {#if !forMap && answer.stations?.length && !answer.places}
       <!-- Kept on this browser from before an answer said where its stations are. -->
       <p class="state-copy" data-testid="haul-no-map-yet">
         Press Find stations again to see these on the map.
@@ -897,17 +910,12 @@
   {/if}
 </section>
 
-{#snippet lookAgain()}
-  <Key
-    onclick={() => {
-      nearAsFound();
-      void find(false);
-    }}
-    data-testid="haul-look-again">Look again</Key
-  >
-{/snippet}
-
 <style>
+  .of-the-search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
   .where-to-buy h3 {
     margin: 0 0 0.4rem;
     color: var(--heading);

@@ -238,11 +238,14 @@ export function createHaulLooking({
   );
   const told = $derived(onTheWay(these, chosenBuild === null));
   const route = createMyRoute();
-  /** And what their own commanders have gone for, by their lists in EDMC. */
+  /** Two who fly: each is told what the other has gone for. */
+  const twoFly = $derived(route.commanders.length > 1);
+  /** And what their own commanders have gone for, by their lists in EDMC. One
+   * alone knows that. */
   const coming = $derived(
     bothOf(
       told,
-      fetchedIn(route.routes, {
+      fetchedIn(twoFly ? route.routes : [], {
         goods: table?.goods ?? [],
         markets: [
           ...these.map((build) => build.market_id),
@@ -403,6 +406,9 @@ export function createHaulLooking({
     },
     get coming() {
       return coming;
+    },
+    get twoFly() {
+      return twoFly;
     },
     get countedAll() {
       return countedAll;

@@ -356,7 +356,15 @@ describe('the shopping shared out between two commanders', () => {
       'Send to EDMC',
     );
     expect(screen.queryByTestId('haul-share-it')).toBeNull();
+    // Nor is one told what they are on their way for themselves.
+    const before = screen.getByTestId('haul-now').textContent;
+    await press('edmc-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+    await screen.findByTestId('route-box');
+    expect(screen.getByTestId('haul-now').textContent).toBe(before);
+    expect(screen.queryByTestId('haul-on-the-way')).toBeNull();
     cleanup();
+    theRoutes.clear();
     theRoutes.commanders = [TWO, ONE];
     vi.mocked(api.getHaul).mockResolvedValue(haul());
     commanderShown.set(ONE.journal_fid);

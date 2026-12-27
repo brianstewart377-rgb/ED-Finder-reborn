@@ -69,9 +69,10 @@
     about ? percentDone(about.progress) : table ? shareDelivered(table) : null,
   );
   const aboardT = $derived(table ? table.left_t - table.to_buy_t : 0);
-  /** What somebody has gone for: no more of a good than is still to buy. */
+  /** What somebody has gone for, where two of them fly: no more of a good than
+   * is still to buy. */
   const comingT = $derived(
-    (table?.goods ?? []).reduce(
+    (at.twoFly ? (table?.goods ?? []) : []).reduce(
       (total, good) =>
         total +
         Math.min(
