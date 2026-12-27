@@ -760,11 +760,13 @@ SELECT event_key->>'SystemAddress' AS system_id64, event_timestamp AS seen_at
  ORDER BY event_timestamp DESC, event_type = ANY($2::text[]) DESC
  LIMIT 1
 """
-# What the plugin sends keeps a system only for a construction site docked at.
+# What the plugin sends keeps a system only for a construction site docked at. There
+# is one more reading with each delivery, and the table's key is (member, site, time):
+# so only those newer than the place that is known already are asked for.
 DOCKED_SQL = """
 SELECT system_id64::text AS system_id64, read_at AS seen_at
   FROM v3_private.haul_site_reading
- WHERE owner_account_id = $1 AND system_id64 IS NOT NULL
+ WHERE owner_account_id = $1 AND system_id64 IS NOT NULL AND read_at > coalesce($2::timestamptz, '-infinity')
  ORDER BY read_at DESC
  LIMIT 1
 """
@@ -832,19 +834,25 @@ async def last_seen(connection: asyncpg.Connection, schema: str, account_id: uui
         told = await position.ready(connection)
         if whose is None:
             journal = await connection.fetchrow(JOURNAL_SQL, account_id, list(_TRAVELLED))
-            docked = await connection.fetchrow(DOCKED_SQL, account_id)
             plugin = await connection.fetchrow(PLUGIN_SQL, account_id) if told else None
         else:
             journal = await connection.fetchrow(JOURNAL_OF_ONE_SQL, account_id, list(_TRAVELLED), whose.commander_id)
-            docked = await connection.fetchrow(DOCKED_OF_ONE_SQL, account_id, whose.journal_fid)
             plugin = await connection.fetchrow(PLUGIN_OF_ONE_SQL, account_id, whose.journal_fid) if told else None
-        seen = [(row, source) for row, source in (
-            (plugin, "plugin"), (journal, "journal"), (docked, "construction_site")) if row]
-        for row, source in sorted(seen, key=lambda one: one[0]["seen_at"], reverse=True):
-            text = row["system_id64"] or ""
-            if not (text.isascii() and text.isdigit()) or int(text) > BIGGEST_ID:
-                continue
-            name = await connection.fetchval(NAME_SQL.format(schema=schema), int(text))
-            if name is not None:
-                return LastSeen(int(text), name, row["seen_at"], source)
-    return None
+        here = None
+        for row, source in sorted(((row, source) for row, source in ((plugin, "plugin"), (journal, "journal")) if row),
+                                  key=lambda one: one[0]["seen_at"], reverse=True):
+            here = here or await _place(connection, schema, row, source)
+        since = here and here.seen_at
+        docked = await (connection.fetchrow(DOCKED_SQL, account_id, since) if whose is None
+                        else connection.fetchrow(DOCKED_OF_ONE_SQL, account_id, since, whose.journal_fid))
+        newer = docked and await _place(connection, schema, docked, "construction_site")
+        return newer or here
+
+
+async def _place(connection: asyncpg.Connection, schema: str, row: asyncpg.Record, source: str) -> LastSeen | None:
+    """None for a system the galaxy does not have, or a number that is none."""
+    text = row["system_id64"] or ""
+    if not (text.isascii() and text.isdigit()) or int(text) > BIGGEST_ID:
+        return None
+    name = await connection.fetchval(NAME_SQL.format(schema=schema), int(text))
+    return None if name is None else LastSeen(int(text), name, row["seen_at"], source)
