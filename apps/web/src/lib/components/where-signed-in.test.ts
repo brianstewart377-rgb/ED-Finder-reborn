@@ -96,6 +96,20 @@ describe('where a member is signed in', () => {
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 
+  it('shows six, and the rest when asked', async () => {
+    const many = Array.from({ length: 30 }, (_, at) => ({
+      ...PHONE,
+      sign_in_id: `00000000-0000-4000-8000-0000000001${at + 10}`,
+    }));
+    vi.mocked(api.getSignIns).mockResolvedValue([HERE, ...many]);
+    render(WhereSignedIn);
+    await screen.findByText('This browser');
+    expect(lines()).toHaveLength(6);
+    await fireEvent.click(screen.getByRole('button', { name: 'Show all 31' }));
+    expect(lines()).toHaveLength(31);
+    expect(screen.queryByRole('button', { name: /^Show all/u })).toBeNull();
+  });
+
   it('says so where it was signed out already, and where it did not work', async () => {
     vi.mocked(ask).mockResolvedValue(true);
     render(WhereSignedIn);

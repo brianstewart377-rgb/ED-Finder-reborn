@@ -49,11 +49,14 @@ async def _member(request: Request, response: Response) -> AuthenticatedUser:
 async def list_sign_ins(
     user: AuthenticatedUser = Depends(_member), pool: asyncpg.Pool = Depends(get_pool),
 ) -> list[SignIn]:
-    """This browser's first, then the one that was here last."""
+    """This browser's first, then the one that was here last.
+
+    This browser's is told by the moment it began, as the one to end is: its key may have been
+    changed, by another question of the same page, since it was looked at who asks."""
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             """SELECT session_id AS sign_in_id, created_at AS signed_in_at, last_seen_at AS last_visit_at,
-                      session_id = $2 AS this_browser
+                      created_at = (SELECT created_at FROM v3_identity.session WHERE session_id = $2) AS this_browser
                  FROM v3_identity.session
                 WHERE account_id = $1 AND session_state = 'ACTIVE' AND idle_expires_at > $3 AND absolute_expires_at > $3
                 ORDER BY this_browser DESC, last_seen_at DESC, session_id LIMIT $4""",
