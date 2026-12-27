@@ -274,6 +274,13 @@ it('says so where it took too long, and has the rest of the page', async () => {
   expect(screen.queryByTestId('exo-by-name-total')).toBeNull();
 });
 
+it('says nothing of them where the site does not know that list yet', async () => {
+  asked.mockResolvedValue({ ...real, by_name: undefined, places: undefined });
+  render(ExobiologyViews, { first: 'unreported' });
+  expect(await screen.findAllByTestId('exo-unreported-box')).toHaveLength(6);
+  expect(screen.queryByTestId('exo-by-name-late')).toBeNull();
+});
+
 it('is one press away where Targets has nothing', async () => {
   const { start, ...none } = targets as unknown as ExobiologyTargets;
   vi.mocked(api.getExobiologyTargets).mockResolvedValue({

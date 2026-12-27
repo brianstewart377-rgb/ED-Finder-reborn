@@ -184,7 +184,7 @@
         {showMarked}
       />
     {/key}
-  {:else}
+  {:else if answer.by_name === null}
     <p class="late" data-testid="exo-by-name-late">
       The systems that are known by name only could not be looked up in time.
     </p>
