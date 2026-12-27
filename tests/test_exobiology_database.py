@@ -964,10 +964,10 @@ def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_syste
         # In the station's own system.
         lived_in.connection.execute(put, (MINE, page.nearest.system_id64, datetime(2026, 12, 21, tzinfo=timezone.utc)))
         assert told().places.nearest.distance_ly == 0 and len(looked) == 2
-        # In one that nobody has reported, by their own jump: far from there.
+        # In one that nobody has reported, by their own jump: thousands of light years from the nearest.
         jumped(lived_in, "FSDJump", str(UNREPORTED), datetime(2026, 12, 22, tzinfo=timezone.utc), ITS_JUMP, j.FIRST)
         found = told()
-        assert found.from_id64 == UNREPORTED and found.places.nearest is None and len(looked) == 3
+        assert found.from_id64 == UNREPORTED and found.places.nearest.distance_ly > 10_000 and len(looked) == 3
         lived_in.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
         # Too slow: nothing is said, and it is left alone for a while.
         monkeypatch.setattr(sell_now, "_found", {})
