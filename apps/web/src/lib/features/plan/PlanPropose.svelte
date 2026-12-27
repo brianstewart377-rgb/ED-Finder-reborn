@@ -67,6 +67,7 @@
     goods = null,
     ontake,
     onfirst = () => false,
+    onslots,
   }: {
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -88,6 +89,8 @@
     ontake: (setAside: string[], stop: PlanProposalV1) => boolean;
     /** Put the system's first port in an empty plan. */
     onfirst?: (facility: PlanFacilityV1, bodyRef: string) => boolean;
+    /** Opens the list of all slot counts. */
+    onslots?: () => void;
   } = $props();
 
   const GENERAL = 'This could not be worked out just now. Try again shortly.';
@@ -489,6 +492,7 @@
       places={choices}
       {planned}
       {noOrbitalCount}
+      {onslots}
       keptEmpty={keptInAll(model, bodies, keepFree)}
     />
     {#if error}

@@ -32,6 +32,7 @@
     places,
     planned,
     noOrbitalCount,
+    onslots,
     keptEmpty,
   }: {
     goals: Goal[];
@@ -50,6 +51,8 @@
     planned: number;
     /** Bodies whose orbital slots are not counted. */
     noOrbitalCount: number;
+    /** Opens the list of all slot counts. */
+    onslots?: () => void;
     /** The free slots the member leaves empty. */
     keptEmpty: { slots: number; bodies: number };
   } = $props();
@@ -293,8 +296,14 @@
     {noOrbitalCount === 1 ? 'body' : 'bodies'}:
     <Term
       label="no orbital count yet"
-      help="Orbital slots are never guessed. Enter the counts on the bodies in System layout, and they will be used."
+      help="Orbital slots are never guessed. Enter the counts, and they will be used."
     />.
+    {#if onslots}<button
+        type="button"
+        class="slots"
+        onclick={onslots}
+        data-testid="plan-propose-slots">Type them in</button
+      >{/if}
   </p>
 {/if}
 
@@ -471,6 +480,11 @@
   .under {
     margin: 0;
     color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .slots {
+    min-height: 1.75rem;
+    padding: 0.1rem 0.6rem;
     font-size: 0.8rem;
   }
   .propose-want .under {

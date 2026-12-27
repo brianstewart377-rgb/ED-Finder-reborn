@@ -8,6 +8,7 @@ export { default as PlanCopies } from './PlanCopies.svelte';
 /** "Work it out for me", with Compare all. */
 export { default as PlanPropose } from './PlanPropose.svelte';
 export { default as SiteCard } from './SiteCard.svelte';
+export { default as SlotList } from './SlotList.svelte';
 /** "Start from what stands here". */
 export { default as WhatStands } from './WhatStands.svelte';
 export { default as WhyDrawer } from './WhyDrawer.svelte';
