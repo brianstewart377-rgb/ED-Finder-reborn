@@ -29,7 +29,7 @@ import {
 import PlanChooser from './PlanChooserTestHost.svelte';
 import axe from 'axe-core';
 import type { PlanBodiesV1, PlanEvaluationV1 } from '$lib/api';
-import { toPlanRequest } from './model';
+import { plannerToRecord, toPlanRequest } from './model';
 import { leaveOut } from './new-site';
 import { STAT_ROWS, signedStat } from './stats-presentation';
 import real from './__fixtures__/plan-propose-real.json';
@@ -814,6 +814,31 @@ describe('choosing the system to plan', () => {
       expect(again).not.toHaveTextContent('not in the plan');
       const left = /(\d+) needs? attention/u.exec(again.textContent);
       expect(left ? Number(left[1]) : 0).toBe(count - 2);
+    });
+
+    it('are said on the line of a system where nothing goes on, too', async () => {
+      const done = realModel();
+      for (const site of done.sites) site.status = 'complete';
+      keep(
+        plannerToRecord(done, undefined, {
+          now: '2025-01-01T00:00:00.000Z',
+          systemName: real.system_name,
+        }),
+      );
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites: [1, 2].map((market) => ({
+          ...outside(market),
+          state: 'complete',
+          progress: 1,
+        })),
+      });
+      leaveOut(localStorage, 2);
+      render(PlanChooser);
+      const line = await cardOf(REAL_SYSTEM);
+      await vi.waitFor(() =>
+        expect(line).toHaveTextContent('1 not in the plan'),
+      );
+      expect(line).toHaveAttribute('data-system-line');
     });
   });
 
