@@ -100,6 +100,12 @@
           data-testid="haul-share-whole">Each the whole list</Key
         >{/if}
     </div>
+    <!-- On a phone the second one's card is a screen further down. -->
+    {#if missing.length === 2}<p class="at-once" data-testid="haul-share-sums">
+        {shares
+          .map(({ who, tonnes: own }) => `${who.name} ${tonnes(own)}`)
+          .join(', ')}
+      </p>{/if}
     {#each instead as words (words)}<p class="quiet">{words}</p>{/each}
   {/if}
   {#if route.problem && missing.length > 0}<p role="alert">
@@ -159,8 +165,21 @@
   h4 {
     margin: 0;
     color: var(--name);
-    font-size: 1.05rem;
+    font-family: var(--font-hud);
+    font-size: 1.15rem;
+    font-weight: 650;
     overflow-wrap: anywhere;
+  }
+  .at-once {
+    display: none;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  @media (max-width: 40rem) {
+    .at-once {
+      display: block;
+    }
   }
   .sum {
     margin: 0.15rem 0 0.6rem;
