@@ -152,9 +152,9 @@ class Follower:
     lately; a line the game has not finished writing waits for the next look.
     Files already there when the plugin starts are read from their start if
     written to in the last ``FOLLOW_RECENT_SECONDS``, else left alone until the
-    game writes to them, but for the newest few (``_planets_of``). A file not written to for that long is looked at only
-    every ``FOLLOW_IDLE_EVERY_SECONDS``, and read again the moment it grows.
-    A file's length is asked of the open file (``measure``)."""
+    game writes to them, but for the newest few (``_planets_of``). A file not
+    written to for that long is looked at only every ``FOLLOW_IDLE_EVERY_SECONDS``,
+    and read again the moment it grows. A file's length is asked of the open file (``measure``)."""
 
     def __init__(self, folder: Callable[[], Optional[Path]], sender: Sender,
                  clock: Callable[[], float] = time.time):

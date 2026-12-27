@@ -250,7 +250,7 @@ ED-Finder's targets a planet can end in `codex: new species` (**Your next exobio
 target**, below). The rest needs no key and no
 ED-Finder account, and nothing is sent for it. What you sampled on another PC is not known to it. When
 EDMC is started again it looks through the journals of the last three times you played, so what you sampled
-the evening before is still done. What is older than those is not known to it.
+the evening before still counts as done. What you sampled before those is not known to it.
 
 ### Samples on board, and where to sell them
 
