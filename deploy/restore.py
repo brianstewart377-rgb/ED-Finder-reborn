@@ -14,7 +14,8 @@
     sudo python3 restore.py members NAME --replace
                                            bring a small backup back: what the
                                            members' tables hold is replaced by
-                                           what is in it
+                                           what is in it. Everybody signs in
+                                           once more afterwards
     sudo python3 restore.py full NAME      bring a whole database back, into an
                                            empty one. About a day's work.
 
@@ -274,6 +275,21 @@ END $checks$;
 SELECT line FROM pg_temp.edf_said;
 """
 
+# A sign-in lasts for weeks (config.py of the site), and the backup has the ones of
+# its night: with them somebody would be in again who has signed out since, or was
+# signed out, a lost phone say. The same goes for the phones that get messages. So
+# neither is brought back to use. The table of phones came with migration 067.
+NOBODY_IN_SQL = """
+DO $nobody_in$
+BEGIN
+    UPDATE v3_identity.session SET session_state = 'REVOKED', revoked_at = GREATEST(now(), created_at),
+           revocation_reason = 'backup_brought_back' WHERE session_state = 'ACTIVE';
+    IF to_regclass('v3_private.member_phone') IS NOT NULL THEN
+        DELETE FROM v3_private.member_phone;
+    END IF;
+END $nobody_in$;
+"""
+
 
 def say(message: str) -> None:
     print(message, flush=True)
@@ -415,6 +431,7 @@ def members_script(server: Settings, folder: Path, rows: Dict[str, int]) -> Iter
     pointing = backup.pointers(server, schemas)["source_run_id"]
     yield (STAND_INS_SQL % backup.pointed_at(pointing)).encode("utf-8")
     yield (CHECKS_SQL % ", ".join("('%s', %d)" % (table.replace("'", "''"), rows[table]) for table in tables)).encode("utf-8")
+    yield NOBODY_IN_SQL.encode("utf-8")
     yield b"COMMIT;\n"
 
 
@@ -510,6 +527,12 @@ def members(settings: Settings, name: str, replace: bool) -> int:
     rows = bring_members(settings, folder)
     say("DONE in %s: %d tables, %d rows, the same numbers as in the backup, and every rule between them holds."
         % (took(time.monotonic() - began), len(rows), sum(rows.values())))
+    say("Everybody signs in once more: every sign-in that was in the backup is ended now. One of them could be on a phone "
+        "that was lost since.")
+    if rows.get("v3_private.member_phone"):
+        say("Messages on phones are off as well. Whoever wants them switches them on again on their phone.")
+    say("What was taken away since that backup is back too, for example a member you stopped, an invite you took back or a "
+        "plugin key that was cancelled. Do that once more.")
     return 0
 
 
@@ -535,7 +558,7 @@ def full(settings: Settings, name: str) -> int:
                           % str(error).rstrip(".")) from error
     say("Everything is in, after %s. Counting the tables afresh, so that searches are quick ..."
         % took(time.monotonic() - began))
-    tell(settings, iter([b"ANALYZE;\n"]))
+    tell(settings, iter([NOBODY_IN_SQL.encode("utf-8"), b"ANALYZE;\n"]))
     say("DONE in %s: %d tables. Now bring back %s over it, and start the nightly work again only after that (README)."
         % (took(time.monotonic() - began), backup.tables_in(settings),
            smalls[-1].name if smalls else "the newest small backup"))

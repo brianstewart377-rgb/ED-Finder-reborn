@@ -803,8 +803,15 @@ sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
 docker start edfinder-api edfinder-eddn
 ```
 
-Sign-ins come back as they were when the backup was made. Anybody who has pressed
-"Sign out everywhere" since then presses it once more.
+**Everybody signs in once more after a backup was brought back**, the full one or
+the small one. A sign-in lasts for weeks, and the backup has the ones of its night:
+one of them could be on a phone that was lost since. So `restore.py` ends them all.
+It also switches messages on phones off: whoever wants them switches them on again
+on their phone.
+
+What was taken away since that night is back too, and has to be done once more. For
+example a member you stopped or an invite you took back (both on Account, "Members
+and invites"), or a plugin key that was cancelled (each member, on Account).
 
 #### Backups made before 23 December 2026
 
