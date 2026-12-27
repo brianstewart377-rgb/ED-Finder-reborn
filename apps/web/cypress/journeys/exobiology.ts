@@ -51,6 +51,7 @@ function aMemberOnExobiology(
   cy.intercept('GET', '/api/v1/exobiology/targets*', {
     fixture: 'journeys/exobiology-near-eta-carinae.json',
   }).as('targets');
+  whatLivesAtATarget();
   // What the site's own code says of real journal lines, most of them moved to
   // another time and place (tests/test_my_samples.py).
   cy.intercept('GET', '/api/v1/exobiology/my-samples', {
@@ -62,6 +63,45 @@ function aMemberOnExobiology(
   besides();
   visit('/exobiology');
   return trips;
+}
+
+/** While they are at one of the targets the page asks about that system alone: the
+ * same planets as in the list (tests/test_in_system.py). `sampled`: those systems
+ * where they have sampled all of it by then. */
+function whatLivesAtATarget(sampled: () => string[] = () => []): void {
+  cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) =>
+    cy
+      .intercept('GET', '/api/v1/exobiology/system/*', (request) => {
+        const id = new URL(request.url).pathname.split('/').pop()!;
+        const { system, targets } = found.stops.find(
+          (stop: { system: { id64: string } }) => stop.system.id64 === id,
+        );
+        const at = sampled().includes(id) ? '2026-12-21T21:00:00Z' : null;
+        request.reply({
+          system,
+          lived_in: false,
+          planets: targets.map((target: Record<string, unknown>) => ({
+            body_id: target.body_id,
+            body_name: target.body_name,
+            biological_signals: target.biological_signals,
+            kinds: [],
+            walked: target.walked,
+            bonus: target.bonus,
+            target: {
+              ...target,
+              sampled_at: at,
+              finds: (target.finds as object[]).map((find) => ({
+                ...find,
+                sampled_at: at,
+              })),
+            },
+            sampled: at ? 1 : 0,
+            done: false,
+          })),
+        });
+      })
+      .as('here'),
+  );
 }
 
 /** "Nothing on board any more" of the first commander: only what the second one
@@ -343,6 +383,40 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('@send.all').should('have.length', 1);
     nothingScrollsSideways();
     cy.injectAxe();
+    cy.checkA11y();
+    // They are there, and sample all of it: the one after it is next, and nothing
+    // was pressed for that.
+    cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
+      const [{ stops }] = sent as { stops: { system_id64: string }[] }[];
+      const { system_id64: id, system: name } = stops[1] as {
+        system_id64: string;
+        system: string;
+      };
+      cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+        request.reply(
+          lastSeenIn(Date.now(), {
+            who: 'One',
+            system: { id64: id, name },
+            place: found.places[id],
+            ago: 0,
+            ly: 30,
+            pc: 'gaming PC',
+          }),
+        ),
+      );
+      whatLivesAtATarget(() => [id]);
+      cy.then(() => somethingChanged('place'));
+      cy.window().then((page) =>
+        page.document.dispatchEvent(
+          new page.Event('visibilitychange', { bubbles: true }),
+        ),
+      );
+      cy.wait('@here');
+      cy.get('[data-testid=exo-next]')
+        .should('contain.text', (stops[2] as { system: string }).system)
+        .and('contain.text', `Nothing is left for you in ${name}.`);
+    });
+    nothingScrollsSideways();
     cy.checkA11y();
   });
 
