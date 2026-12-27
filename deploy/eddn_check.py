@@ -37,7 +37,10 @@ signals, species), apart from the station sightings, and says how that is
 going on a line of its own in its health check. A healthy listener that cannot
 save them makes this run count as failed, so an email follows, but it is not
 started afresh: that would interrupt the station sightings, and the listener
-tries again by itself.
+tries again by itself. It is the same for what it saves beside the dockings: when a
+station was last seen, what it has in stock and who runs members' systems. The
+line about stations says so once one of them has gone wrong three times and for a
+quarter of an hour, with nothing saved in between.
 
 Being the one look that runs all day, it also asks systemd whether any of
 ED-Finder's timers has stopped. A timer that cannot start its job ("Failed to
@@ -101,9 +104,11 @@ FORMAT = ("{{.State.Status}} "
           "{{else}}none 0{{end}}")
 
 # What the listener's health check printed, oldest first (Docker keeps the last
-# five), and how its line about planets starts.
+# five). What each of its lines is about, how it starts (apps/eddn_v3, metrics.py),
+# and what goes on all the same where it says FAILING.
 SAID_FORMAT = "{{if .State.Health}}{{range .State.Health.Log}}{{.Output}}\n{{end}}{{end}}"
-PLANETS = "planets: "
+SAYS = (("planets", "planets: ", "The station sightings are not affected"),
+        ("stations", "stations: ", "The dockings themselves are still saved"))
 
 # ED-Finder's own timers, as systemd is asked for them.
 TIMERS = "edfinder-*.timer"
@@ -216,18 +221,22 @@ def look(ask: Docker) -> Tuple[str, str, int]:
     return parts[0], parts[1], int(parts[2])
 
 
-def planets(ask: Docker) -> Tuple[bool, List[str]]:
-    """How a healthy listener's planet sightings are: whether that is well, and
-    the line it said. Nothing, and well, from a build that says no such line."""
+def what_it_saves(ask: Docker) -> Tuple[bool, List[str]]:
+    """How a healthy listener's planet sightings are, and what it saves beside the
+    dockings: whether that is well, and the lines it said. Nothing, and well, from a
+    build that says no such line."""
     code, printed = ask(["inspect", "--type", "container", "--format", SAID_FORMAT, CONTAINER])
-    said = [line for line in printed.splitlines() if line.startswith(PLANETS)] if code == 0 else []
-    if not said:
-        return True, []
-    line = "About planets, it says: %s" % said[-1][len(PLANETS):]
-    if not said[-1].startswith(PLANETS + "FAILING"):
-        return True, [line]
-    return False, [line, "The station sightings are not affected, and it was not started afresh. "
-                         "To see why: sudo docker logs --tail 50 %s" % CONTAINER]
+    well, lines = True, []
+    for about, begins, unharmed in SAYS:
+        said = [line for line in printed.splitlines() if line.startswith(begins)] if code == 0 else []
+        if not said:
+            continue
+        lines.append("About %s, it says: %s" % (about, said[-1][len(begins):]))
+        if said[-1].startswith(begins + "FAILING"):
+            well = False
+            lines.append("%s, and it was not started afresh. To see why: sudo docker logs --tail 50 %s" % (
+                unharmed, CONTAINER))
+    return well, lines
 
 
 def check(ask: Docker, restart: bool) -> Tuple[bool, List[str]]:
@@ -252,7 +261,7 @@ def check(ask: Docker, restart: bool) -> Tuple[bool, List[str]]:
             "healthy" if health == "healthy" else "has just started")]
         if health == "starting":
             return True, lines
-        well, more = planets(ask)
+        well, more = what_it_saves(ask)
         return well, lines + more
     if health == "none":
         return False, ["The listener is running, but its image has no health check, "

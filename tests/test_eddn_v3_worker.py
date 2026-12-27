@@ -7,6 +7,7 @@ loop against a fake subscriber and a fake writer.
 from __future__ import annotations
 
 import ast
+import contextlib
 import json
 import logging
 import math
@@ -35,6 +36,7 @@ from edfinder_observe.eddn_docked import (  # noqa: E402
     decode_frame,
     normalise_docked,
 )
+from edfinder_observe.market_seen import MarketSeen  # noqa: E402
 from edfinder_observe.metrics import Metrics, serve_metrics  # noqa: E402
 from edfinder_observe.sightings import (  # noqa: E402
     SeenWatermarks,
@@ -43,6 +45,8 @@ from edfinder_observe.sightings import (  # noqa: E402
     build_sighting,
     state_sha256,
 )
+from edfinder_observe.station_seen import StationSeen  # noqa: E402
+from edfinder_observe.system_seen import SystemSeen  # noqa: E402
 from edfinder_observe.worker import (  # noqa: E402
     FinalFlushFailed,
     FlushFailureThresholdExceeded,
@@ -180,6 +184,117 @@ def test_blank_station_type_is_rejected_and_counted_not_recorded_as_a_removal(bl
     assert worker.metrics.rejected_total['incomplete_state'] == 1
     assert 'edfinder_eddn_v3_messages_rejected_total{reason="incomplete_state"} 1' in worker.metrics.render()
     assert worker.metrics.stations() == 'stations: 0 dockings read and 1 refused since the start.'
+
+
+class NoSuchTable(Exception):
+    sqlstate = '42P01'
+
+
+class Refused(Exception):
+    sqlstate = '23514'
+
+
+# Each saver, its words, and what its write answers where nothing was news.
+SAVERS = pytest.mark.parametrize('saver, what, nothing', [
+    (StationSeen, 'when each was last seen', 0), (MarketSeen, 'what each has in stock', (0, 0)),
+    (SystemSeen, "who runs members' systems", 0)])
+
+
+@SAVERS
+def test_a_saver_that_goes_wrong_every_time_is_said_after_a_quarter_of_an_hour(saver, what, nothing):
+    """Each of them only put a counter up that nobody reads. The savers themselves, on a
+    database that refuses the first question; the dockings are saved before they are asked."""
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    works = [False]
+
+    class Connection:
+        def transaction(self):
+            return contextlib.nullcontext()
+
+        def execute(self, *_):
+            if works[0]:
+                # The table is not there yet, which is no failure.
+                return type('Answer', (), {'fetchone': staticmethod(lambda: (False,))})
+            raise NoSuchTable
+
+    one = saver(metrics)
+
+    def said_after(seconds: float) -> str:
+        clock[0] += seconds
+        one.record(Connection(), [])
+        return metrics.stations()
+
+    assert 'FAILING' not in said_after(0) + said_after(30) + said_after(840)
+    assert said_after(30).startswith(f'stations: FAILING: {what} has not been saved for 15 minutes (4 tries in a row). ')
+    # The listener is not unwell by it: a restart would interrupt the dockings.
+    metrics.message_received()
+    assert metrics.health(300) == (True, 'ok')
+    works[0] = True
+    assert 'FAILING' not in said_after(30)
+
+
+@SAVERS
+def test_a_saver_whose_every_row_is_refused_is_said_though_the_writes_between_have_nothing_in_them(
+        saver, what, nothing, monkeypatch):
+    """The rows that are refused are dropped, so the next write goes well with nothing in it.
+    That counted as saved, and a day of refusals was never said."""
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    one = saver(metrics)
+    accepts = [False]
+
+    def write(conn, *lists):
+        if not any(lists):
+            return nothing
+        if not accepts[0]:
+            raise Refused
+        return (1, 0) if saver is MarketSeen else 1
+
+    monkeypatch.setattr(one, '_write', write)
+
+    def twenty_minutes() -> bool:
+        """A row to write, and then nothing of the kind until the next one is due."""
+        batch = [object()] if saver is StationSeen else []
+        if not batch:
+            one._waiting[1] = object()
+        said = []
+        for at in range(40):
+            one.record(None, batch if at == 0 else [])
+            said.append('FAILING' in metrics.stations())
+            clock[0] += 30
+        assert len(set(said)) == 1
+        return said[0]
+
+    # Two odd rows in a day are no alarm; the third that is refused, with none written since, is.
+    assert [twenty_minutes() for _ in range(4)] == [False, False, True, True]
+    assert f'FAILING: {what} has not been saved for 60 minutes (4 tries in a row). ' in metrics.stations()
+    accepts[0] = True
+    assert not twenty_minutes()
+    accepts[0] = False
+    assert [twenty_minutes() for _ in range(2)] == [False, False]
+
+
+def test_what_waits_is_tried_again_so_a_write_that_then_goes_well_ends_it():
+    """A database that was away for a while: nothing was dropped, and with nothing new to write
+    there may be no row for hours. It is not said to fail all that time."""
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    for _ in range(40):
+        metrics.arrivals_failed(dropped=False)
+        clock[0] += 30
+    assert "FAILING: who runs members' systems" in metrics.stations()
+    metrics.arrivals_saved(0)
+    assert 'FAILING' not in metrics.stations()
+
+
+def test_a_failure_alone_is_no_news_however_long_the_feed_is_silent_after_it():
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    metrics.seen_failed(dropped=True)
+    metrics.arrivals_failed(dropped=False)
+    clock[0] += 90_000
+    assert 'FAILING' not in metrics.stations()
 
 
 def test_what_was_lost_is_counted_and_the_health_page_says_how_the_stations_are():
