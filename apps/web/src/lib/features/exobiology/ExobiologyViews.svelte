@@ -50,7 +50,7 @@
   const pcs = createYourPcs(() => Boolean(carried.answer?.plugin_heard_at));
   /** The planned trip that "Add to trip" adds to: the one changed last. */
   const trips = createTripsAhead(() => member);
-  const trip = $derived(trips.trips[0] ?? null);
+  const trip = $derived(trips.current);
 
   /** How old what is known of the member's commanders is, all together. */
   const everybody = $derived(carried.answer?.holdings[0] ?? null);
