@@ -4,7 +4,7 @@
 // first, with only what that page says of a system. What has been marked Done
 // or Skip since is left out when it is shown.
 import { get } from 'svelte/store';
-import type { ExobiologyTargets } from '$lib/api/client';
+import type { ExobiologySystemLife, ExobiologyTargets } from '$lib/api/client';
 import { auth } from '$lib/auth/auth';
 import type { NextTargets, NextTargetStop } from '$lib/persistence/storage';
 import { createNextTargets } from '$lib/persistence/stores';
@@ -75,7 +75,31 @@ export function keepNextTargets(
   });
 }
 
-/** Whether nothing is left in a system of the list. */
+/** Takes out what they have sampled by now in the system they are in. The system
+ * itself stays, with nothing left in it. */
+export function takeOutSampled({ planets }: ExobiologySystemLife): void {
+  const over = new Set(
+    planets
+      .filter(
+        ({ done, sampled, target }) =>
+          done || target?.sampled_at || (sampled > 0 && !target),
+      )
+      .map(({ body_id }) => body_id),
+  );
+  const kept = nextTargets.read().value;
+  if (!kept?.stops.some((stop) => stop.planets.some(({ id }) => over.has(id))))
+    return;
+  nextTargets.set({
+    ...kept,
+    stops: kept.stops.map((stop) => ({
+      ...stop,
+      planets: stop.planets.filter(({ id }) => !over.has(id)),
+    })),
+  });
+}
+
+/** Whether nothing is left in a system of the list: all of it is marked or
+ * sampled. */
 export const isOver = (
   kept: NextTargets | null,
   marks: Marks,
