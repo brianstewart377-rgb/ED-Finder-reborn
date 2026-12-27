@@ -25,6 +25,7 @@
   import SiteAway from '$lib/components/SiteAway.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
   import { parseId64 } from '$lib/domain/id64';
@@ -749,18 +750,18 @@
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 </script>
 
+{#snippet allTargets()}<Key onclick={() => showOnlyNew(false)}
+    >Show all targets</Key
+  >{/snippet}
 {#if $auth.loading}
   <p role="status">Loading your account…</p>
 {:else if !$auth.authenticated && $auth.error}
   <SiteAway />
 {:else if !$auth.authenticated}
-  <section class="identity-panel" data-testid="exo-signed-out">
-    <h2>Sign in to find targets</h2>
-    <p class="state-copy">
-      Exobiology is for members. Use the sign-in button above to continue with
-      Frontier.
-    </p>
-  </section>
+  <Nothing title="Sign in to find targets" data-testid="exo-signed-out">
+    Exobiology is for members. Use the sign-in button above to continue with
+    Frontier.
+  </Nothing>
 {:else if !ready}
   <p role="status">Looking for where you were last seen…</p>
 {:else}
@@ -873,43 +874,34 @@
         </p>
       </Panel>
     {:else if failed}
-      <Panel class="exo-says">
-        <p role="alert" data-testid="exo-problem">{failed}</p>
-        {#if onlyNew}
-          <Key onclick={() => showOnlyNew(false)}>Show all targets</Key>
-        {/if}
-      </Panel>
+      <Nothing
+        trouble
+        title="The targets could not be looked up"
+        keys={onlyNew ? allTargets : undefined}
+        data-testid="exo-problem">{failed}</Nothing
+      >
     {:else if answer === null}
-      <Panel class="exo-says" title="Where next?">
-        <p data-testid="exo-before">
-          Say where you are and how far you jump, and ED-Finder lists the
-          planets nearby where {species === SPECIES[0].id
-            ? 'one of the best-paid species is likely'
-            : 'Stratum Tectonicas is likely'}.
-        </p>
-      </Panel>
+      <Nothing title="Where next?" data-testid="exo-before">
+        Say where you are and how far you jump, and ED-Finder lists the planets
+        nearby where {species === SPECIES[0].id
+          ? 'one of the best-paid species is likely'
+          : 'Stratum Tectonicas is likely'}.
+      </Nothing>
     {:else if answer.only_new && answer.total === 0}
-      <Panel
-        class="exo-says"
+      <Nothing
         title="Nothing sure to be new here"
+        keys={allTargets}
         data-testid="exo-nothing-new"
       >
-        <p>
-          Of what is looked for, nothing within {lookedTo(answer)} ly of {answer
-            .start.name} is sure to be new in {listCodex
-            ? `${listCodex.commander}’s`
-            : 'your'} codex.
-        </p>
-        <Key onclick={() => showOnlyNew(false)}>Show all targets</Key>
-      </Panel>
+        Of what is looked for, nothing within {lookedTo(answer)} ly of {answer
+          .start.name} is sure to be new in {listCodex
+          ? `${listCodex.commander}’s`
+          : 'your'} codex.
+      </Nothing>
     {:else if answer.total === 0 && sampledHere === 0}
-      <Panel
-        class="exo-says"
-        title="No likely planets here"
-        data-testid="exo-empty"
+      <Nothing title="No likely planets here" data-testid="exo-empty"
+        >{noneLine(answer)}</Nothing
       >
-        <p>{noneLine(answer)}</p>
-      </Panel>
     {:else}
       <MarksUnreachable marks={planetMarks} what="Done and Skip" />
       <!-- Above the next target, and as high whatever is said: nothing moves

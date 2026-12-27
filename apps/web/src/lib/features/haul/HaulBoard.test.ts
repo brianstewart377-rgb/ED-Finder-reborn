@@ -3690,7 +3690,7 @@ describe('the Haul page', () => {
     });
     render(HaulBoard);
     expect(screen.getByRole('status')).toHaveTextContent(
-      'ED-Finder does not answer just now.',
+      'ED-Finder does not answer just now',
     );
     expect(screen.queryByText(/sign in/iu)).toBeNull();
   });

@@ -6,12 +6,13 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { tick } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GLOSSARY } from '$lib/words/glossary';
 import BigNumber from './BigNumber.svelte';
 import Gauge from './Gauge.svelte';
 import KitTestHost from './KitTestHost.svelte';
+import Nothing from './Nothing.svelte';
 
 afterEach(() => {
   cleanup();
@@ -162,6 +163,32 @@ describe('the kit', () => {
       target: { value: 'Refinery' },
     });
     expect(container.querySelector('output')).toHaveTextContent('Refinery');
+  });
+
+  it('says what is not there in one frame, and sounds it only when something went wrong', () => {
+    const words = (text: string) =>
+      createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
+    const said = {
+      title: 'No builds yet',
+      children: words('Dock at a site.'),
+    };
+    render(Nothing, said);
+    const quiet = screen.getByRole('region', { name: 'No builds yet' });
+    expect(quiet).toHaveTextContent('Dock at a site.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    cleanup();
+    render(Nothing, {
+      ...said,
+      trouble: true,
+      keys: createRawSnippet(() => ({
+        render: () => '<button type="button">Try again</button>',
+      })),
+    });
+    const loud = screen.getByRole('alert', { name: 'No builds yet' });
+    expect(within(loud).getByRole('heading', { level: 2 })).toBeVisible();
+    expect(
+      within(loud).getByRole('button', { name: 'Try again' }),
+    ).toBeVisible();
   });
 
   it('has no accessibility fault that can be found without a screen', async () => {

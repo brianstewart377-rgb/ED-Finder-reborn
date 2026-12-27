@@ -49,7 +49,7 @@
   {#if member}
     <HomeNow />
   {:else}
-    {#if $auth.error}<SiteAway />{/if}
+    {#if $auth.error}<SiteAway line />{/if}
     <section class="kit-panel home-hero" aria-labelledby="home-heading">
       <picture class="hero-art cut-frame" aria-hidden="true">
         <source

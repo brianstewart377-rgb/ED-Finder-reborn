@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Key from '$lib/components/kit/Key.svelte';
-  import Nothing from '$lib/components/kit/Nothing.svelte';
   import { figure, LANGUAGE } from '$lib/words/figures';
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
@@ -60,6 +58,8 @@
   } from '$lib/system-map/words';
   import { apart } from '$lib/spatial/apart';
   import CopyText from './CopyText.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import { awayText, createMyPlaces } from './system-from-me.svelte';
   import { livedIn } from './system-lived';
   import SystemGlance from './SystemGlance.svelte';
@@ -681,7 +681,7 @@
         ED-Finder could not load this system.
       {/if}
       {#snippet keys()}
-        <Key kind="main" onclick={() => detail.refetch()}>Try again</Key>
+        <Key onclick={() => detail.refetch()}>Try again</Key>
       {/snippet}
     </Nothing>
   {:else if detail.data}
@@ -1207,7 +1207,7 @@
           {/if}
         </section>
       {:else}
-        <Nothing title="No stations">
+        <Nothing title="Stations">
           No stations are recorded for this system.
         </Nothing>
       {/if}

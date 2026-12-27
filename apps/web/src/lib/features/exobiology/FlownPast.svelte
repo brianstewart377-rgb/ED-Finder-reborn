@@ -13,7 +13,6 @@
   import { signInEnded } from '$lib/api/while-open';
   import Key from '$lib/components/kit/Key.svelte';
   import Nothing from '$lib/components/kit/Nothing.svelte';
-  import Panel from '$lib/components/kit/Panel.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
@@ -139,12 +138,10 @@
 {:else if answer === null}
   <p role="status">Reading your journals…</p>
 {:else if !answer.read_to}
-  <Panel title="No journals yet" data-testid="exo-flown-empty">
-    <p class="words">
-      Upload your journals on the <a href={resolve('/account')}>Account page</a> and
-      this lists the planets where you counted life and never took a sample.
-    </p>
-  </Panel>
+  <Nothing title="No journals yet" data-testid="exo-flown-empty">
+    Upload your journals on the <a href={resolve('/account')}>Account page</a> and
+    this lists the planets where you counted life and never took a sample.
+  </Nothing>
 {:else}
   <div class="summary" data-testid="exo-flown-total">
     <h2>{totalPassed(answer)}</h2>
@@ -288,10 +285,6 @@
   }
   .moved strong {
     color: var(--name);
-  }
-  .words {
-    margin: 0;
-    line-height: 1.55;
   }
   a {
     color: var(--neon-hi);

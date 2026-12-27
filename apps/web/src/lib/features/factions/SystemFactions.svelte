@@ -131,7 +131,7 @@
       >{/snippet}
   </Nothing>
 {:else if factions.length === 0}
-  <Nothing title="No factions" data-factions-none>
+  <Nothing title="Factions" data-factions-none>
     Nobody lives here yet, so there are no factions.
   </Nothing>
 {:else}
