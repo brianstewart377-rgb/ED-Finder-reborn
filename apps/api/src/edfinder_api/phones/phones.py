@@ -11,6 +11,9 @@ of it: no row, no message. A row goes
 - when the company behind the phone's browser says that the phone is gone (sender.py);
 - with the account.
 
+A phone where the sign-in has run out keeps its row and is told nothing: once the member signs
+in there again, it goes on as it was.
+
 A phone's address and its two keys never leave the site again: not to a page, not into
 "Download everything", not into a log. A page knows its own phone by ``known_by``, a
 digest of the address, which that phone can make itself.
@@ -183,12 +186,18 @@ async def forget_all(conn: Any, account_id: uuid.UUID) -> None:
 
 
 async def everybodys(conn: Any) -> list[Phone]:
-    """The phones of the members who may come in, with something wanted on them."""
+    """The phones of the members who may come in, with something wanted on them. A phone whose
+    sign-in has ended or run out is left out, until the member signs in on it again."""
     return [_phone(row) for row in await conn.fetch(
         f"""
         SELECT {', '.join('phone.' + name for name in Phone.__dataclass_fields__)}
           FROM {TABLE} phone JOIN v3_identity.account owner ON owner.account_id = phone.owner_account_id
          WHERE owner.account_state = 'ACTIVE' AND (phone.carrier OR phone.claim)
+           AND (phone.signed_in_at IS NULL OR EXISTS (
+                SELECT 1 FROM v3_identity.session
+                 WHERE session.account_id = phone.owner_account_id AND session.created_at = phone.signed_in_at
+                   AND session.session_state = 'ACTIVE'
+                   AND session.idle_expires_at > now() AND session.absolute_expires_at > now()))
          ORDER BY phone.owner_account_id, phone.phone_id
         """)]
 

@@ -626,6 +626,40 @@ def test_a_phone_goes_with_the_sign_in_it_has(database):
     assert moments() == {IPHONE: later}
 
 
+@pytest.mark.parametrize("sign_in, told", [
+    ("as it was", True), ("its key has been changed", True), ("not known", True), ("signed out", False),
+    ("not used for too long", False), ("too old", False), ("only another one is left", False)])
+def test_a_phone_whose_sign_in_is_over_is_told_nothing_until_there_is_one_again(database, companies, sign_in, told):
+    began = NOW - 40 * DAY
+    phone = a_phone(database, MINE, CHROME)
+    if sign_in != "not known":
+        database.execute(f"UPDATE {TABLE} SET signed_in_at = %s WHERE phone_id = %s", (began, phone))
+    session = a_session(database, MINE, NOW - DAY if sign_in == "only another one is left" else began)
+    change = {
+        "its key has been changed": "session_state = 'ROTATED', rotated_at = now(), revocation_reason = 'rotated', "
+                                    "rotated_to_session_id = (SELECT session_id FROM v3_identity.session WHERE session_id <> %s)",
+        "signed out": "session_state = 'REVOKED', revoked_at = now(), revocation_reason = 'logout'",
+        "not used for too long": "token_issued_at = created_at, last_seen_at = created_at, idle_expires_at = now() - interval '1 hour', "
+                                 "recent_auth_expires_at = created_at + interval '1 hour'",
+        "too old": "token_issued_at = created_at, last_seen_at = created_at, idle_expires_at = now() - interval '1 hour', "
+                   "absolute_expires_at = now() - interval '1 hour', recent_auth_expires_at = created_at + interval '1 hour'",
+    }.get(sign_in)
+    if sign_in == "its key has been changed":
+        a_session(database, MINE, began)
+    if change:
+        database.execute(f"UPDATE v3_identity.session SET {change} WHERE session_id = %s", (*[session] * change.count("%s"), session))
+    a_jump(database, MINE, ONE, NOW - 5 * MINUTE)
+    assert passes(database, NOW, each=companies.said) == [[(CHROME, CAN_JUMP)] if told else []]
+    if not told:
+        # Its row is there still: signed in again on that phone, it goes on, and what is not too old yet is told.
+        anew = a_session(database, MINE, NOW - MINUTE)
+
+        async def scenario(me, them):
+            return (await Page(me.client, "mine", session=anew).ask("POST", "/here", push_address=CHROME)).status_code
+        assert through(database, scenario) == 204
+        assert passes(database, NOW + MINUTE, each=companies.said) == [[(CHROME, CAN_JUMP)]]
+
+
 def test_somebody_else_on_the_phone_ends_the_messages_of_who_was_there_before(database, companies):
     a_phone(database, MINE, CHROME)
     a_phone(database, MINE, FIREFOX)
