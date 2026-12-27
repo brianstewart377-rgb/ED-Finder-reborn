@@ -1,0 +1,60 @@
+<script lang="ts">
+  // What a key has done, in one line under all the keys it stands among,
+  // whatever the page has every key be: the words, and what can be done now.
+  import type { Snippet } from 'svelte';
+  import type { HTMLAttributes } from 'svelte/elements';
+
+  let {
+    words,
+    children,
+    line = $bindable(),
+    ...rest
+  }: {
+    words: string;
+    children?: Snippet;
+    line?: HTMLElement;
+  } & HTMLAttributes<HTMLSpanElement> = $props();
+</script>
+
+<span bind:this={line} class="said" class:nothing={!words} {...rest}>
+  <span role="status">{words}</span>
+  {@render children?.()}
+</span>
+
+<style>
+  .said {
+    display: flex;
+    flex: 1 0 100% !important;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    order: 1;
+    gap: 0.1rem 0.7rem;
+    padding: 0 !important;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .said.nothing {
+    position: absolute;
+  }
+  .said :global(:is(a, button)) {
+    color: var(--neon-hi);
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+  .said :global(button) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  .said :global(:is(a, button):focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+</style>

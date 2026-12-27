@@ -14,10 +14,13 @@ export const theTrips = {
   kept: [] as TripAhead[],
   ready: true,
   reachable: true,
+  /** Where the systems are that the site has a place for. */
+  places: {} as TripsAhead['places'],
   /** How often they were asked for. */
   asked: 0,
   clear(): void {
     this.kept = [];
+    this.places = {};
     this.ready = this.reachable = true;
     this.asked = 0;
   },
@@ -55,7 +58,7 @@ export const tripsApi = {
     return {
       ready: theTrips.ready,
       trips: structuredClone(theTrips.kept),
-      places: {},
+      places: theTrips.places,
     };
   },
   async addTripAhead(_: string, plan: TripAheadPlan): Promise<TripAheadSaved> {
@@ -63,7 +66,7 @@ export const tripsApi = {
     return {
       saved: true,
       now: structuredClone(theTrips.has(plan)),
-      places: {},
+      places: theTrips.places,
     };
   },
   async changeTripAhead(
@@ -75,7 +78,7 @@ export const tripsApi = {
     answers();
     const before = theTrips.kept.find((one) => one.trip_id === id);
     if (before?.version !== was)
-      return { saved: false, now: before ?? null, places: {} };
+      return { saved: false, now: before ?? null, places: theTrips.places };
     const now = structuredClone({
       ...before,
       name,
@@ -84,7 +87,7 @@ export const tripsApi = {
       version: was + 1,
     });
     theTrips.kept = [now, ...theTrips.kept.filter((one) => one !== before)];
-    return { saved: true, now: structuredClone(now), places: {} };
+    return { saved: true, now: structuredClone(now), places: theTrips.places };
   },
   async removeTripAhead(_: string, id: string): Promise<void> {
     answers();

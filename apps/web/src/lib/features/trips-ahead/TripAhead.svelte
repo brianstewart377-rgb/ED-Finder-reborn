@@ -16,7 +16,6 @@
     type ExobiologySellingStation,
     type TripAhead,
     type TripAheadPlan,
-    type TripAheadStop,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
   import { whileOpen } from '$lib/api/while-open';
@@ -52,6 +51,7 @@
   import {
     begun,
     doneOf,
+    endingAt,
     inGoodOrder,
     isTrip,
     movedTo,
@@ -450,16 +450,14 @@
   }
 
   function endAt(station: ExobiologySellingStation, last: string): void {
-    const { system_id64, system, words } = sellingStop(station, 'samples');
-    const end: TripAheadStop = { system_id64, system, words };
-    const others = stops.filter((one) => one.system_id64 !== end.system_id64);
-    if (others.length >= TRIP_STOPS_MAX) {
+    const ending = endingAt(stops, sellingStop(station, 'samples'));
+    if (ending.length > TRIP_STOPS_MAX) {
       choice = null;
       said = `A trip has at most ${TRIP_STOPS_MAX} systems.`;
       return;
     }
     changeAndUndo(
-      { stops: [...others, end], ends_there: true },
+      { stops: ending, ends_there: true },
       `It ends at ${station.name} in ${station.system.name}, ${lightYears(station.distance_ly)} from ${last}.`,
     );
   }

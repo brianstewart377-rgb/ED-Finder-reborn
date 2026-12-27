@@ -75,7 +75,7 @@ export function putNext(
   route: MyRouteState,
   commander: string | null,
   stop: RouteStop,
-): Promise<void> {
+): Promise<unknown> {
   const { stops, done } = asNextStop(route.before(commander), stop);
   return route.send(stops, {
     kind: 'trip',

@@ -14,6 +14,7 @@
     type Added,
     type TripChanges,
   } from './trips-ahead.svelte';
+  import UnderKeys from './UnderKeys.svelte';
 
   let {
     stops,
@@ -133,13 +134,11 @@
       onclick={() => void add()}>{words}</Key
     >
   {/if}
-  <span
-    bind:this={line}
-    class="said"
-    class:nothing={!answer}
+  <UnderKeys
+    bind:line
+    words={answer}
     data-added-to-trip={answer ? '' : undefined}
   >
-    <span role="status">{answer}</span>
     {#if said?.trip}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route -->
       <a href={mapHref(null, plannedHref(said.trip.trip_id))}>Open the trip</a>
@@ -152,47 +151,5 @@
         >
       {/if}
     {/if}
-  </span>
+  </UnderKeys>
 {/if}
-
-<style>
-  /* The key stands among the page's own keys, and the line under all of them,
-     whatever the page has every key be. */
-  .said {
-    display: flex;
-    flex: 1 0 100% !important;
-    flex-wrap: wrap;
-    grid-column: 1 / -1;
-    order: 1;
-    gap: 0.1rem 0.7rem;
-    padding: 0 !important;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    line-height: 1.5;
-    text-align: left;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .said.nothing {
-    position: absolute;
-  }
-  a,
-  .said button {
-    color: var(--neon-hi);
-    text-decoration: underline;
-    text-underline-offset: 0.2rem;
-  }
-  .said button {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    cursor: pointer;
-  }
-  a:focus-visible,
-  .said button:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-</style>
