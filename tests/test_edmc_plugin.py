@@ -1525,7 +1525,7 @@ def test_a_commander_the_account_does_not_have_does_not_stop_the_other(tmp_path)
     out.one_round()
     out.one_round()
     assert [body["fid"] for body in places_sent(site)] == [MY_FID, OTHER_FID]
-    assert told[0] == "This commander is not linked to your ED-Finder account" and "you are in" in told[1]
+    assert told[0] == "This commander is not linked to your ED-Finder account" and told[1].startswith("Sent ")
 
 
 def test_unticking_the_box_has_the_site_forget_and_say_so(tmp_path):

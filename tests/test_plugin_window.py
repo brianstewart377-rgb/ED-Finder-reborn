@@ -90,7 +90,8 @@ def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
     placed = {}
     widget = type(flying.ui["frame"])
     monkeypatch.setattr(widget, "grid", lambda self, **where: placed.setdefault(id(self), where) and None)
-    monkeypatch.setattr(wiring, "_route", types.SimpleNamespace(attach=lambda frame, row, wide: placed.update(route={"row": row}), playing=True))
+    monkeypatch.setattr(wiring, "_route", types.SimpleNamespace(attach=lambda frame, row, wide: placed.update(route={"row": row}), playing=True,
+                                                                  copy_next=lambda: None, on_trip=lambda: False))
     plugin.plugin_app(None)
     row = {name: placed[id(flying.ui[name])]["row"] for name in ("keys", "target", "unsold", "carriers", "site", "goods")}
     table = placed[id(flying.ui["planets"].frame)]["row"]
@@ -127,15 +128,13 @@ def test_one_line_is_enough_while_all_goes_well(ticked, waiting, said):
 
 
 def test_while_nothing_is_played_no_target_is_promised(flying, monkeypatch):
-    route = types.SimpleNamespace(playing=False)
+    route = types.SimpleNamespace(playing=False, copy_next=lambda: None, on_trip=lambda: False)
     monkeypatch.setattr(wiring, "_route", route)
     seen = plugin.TargetView(["Next target: after your next jump"])
     monkeypatch.setattr(wiring, "_target", types.SimpleNamespace(view=lambda: plugin.TargetView(list(seen.lines)), in_short=lambda: None))
     plugin._show_target()
     assert not flying.ui["target"].shown
     route.playing = True
-    monkeypatch.setattr(route, "copy_next", lambda: None, raising=False)
-    monkeypatch.setattr(route, "on_trip", lambda: False, raising=False)
     plugin._show_target()
     assert flying.ui["target"].shown
 

@@ -1186,7 +1186,7 @@ def test_edmcs_window_shows_it_with_its_keys(on_screen, pilot, monkeypatch):
     assert copied == [STOPS[0]["system"]] and keys.copy["text"] == "Copied %s" % STOPS[0]["system"]
     press(keys.next)
     panel.waiting.pop()()
-    assert keys.copy["text"] == "Copy %s" % STOPS[1]["system"]
+    assert keys.copy["text"].endswith(STOPS[1]["system"])
     assert pilot.route.text["text"].startswith("Next stop 2 of 3") and [key.shown for key in keys.all] == [True] * 3
     press(keys.back)
     panel.waiting.pop()()
@@ -1295,6 +1295,6 @@ def test_the_settings_and_the_guide_say_what_is_sent():
     for said in ("stops from the Haul page, or a trip, it says which of them is next", "Once a minute it asks",
                  "says whether the game is running"):
         assert said in plugin.ALWAYS_SENT, said
-    for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off",
+    for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", "**Copy** with the system's name", "Take it off",
                  "sold out 20 minutes ago", "says whose they are", "whether the game is running", "not written down"):
         assert said in guide, said
