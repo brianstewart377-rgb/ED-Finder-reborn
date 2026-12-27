@@ -5,6 +5,7 @@
   import type { JournalYear } from '$lib/api/client';
   import { look } from '$lib/persistence/stores';
   import { figure } from '$lib/words/figures';
+  import { leadOf } from './year';
   import { coloursNow, drawWay, viewOf, type Mark } from './year-map';
 
   let { told, marks }: { told: JournalYear; marks: readonly Mark[] } = $props();
@@ -59,7 +60,7 @@
   <div
     class="picture"
     role="img"
-    aria-label={`Where you went, seen from above the galaxy: ${figure(told.light_years)} light years${marks.map(({ text }) => `, the farthest place ${text}`).join('')}`}
+    aria-label={`Where you went, seen from above the galaxy: ${figure(leadOf(told).value)} ${leadOf(told).label.toLowerCase()}${marks.map(({ text }) => `, the farthest place ${text}`).join('')}`}
   >
     <canvas bind:this={canvas}></canvas>
   </div>

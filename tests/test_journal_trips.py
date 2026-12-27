@@ -52,7 +52,9 @@ def test_a_trip_is_what_its_days_say_together():
     whole = f.read_trip(MINE, FIRST_DAY, LAST_DAY)
     days = [f.read_day(MINE, day, "UTC") for day in f.read_days(MINE)]
     assert whole["jumps"] == sum(one["jumps"] for one in days) == 9
-    assert abs(whole["light_years"] - sum(one["light_years"] for one in days)) < 0.2
+    assert whole["carrier_jumps"] == sum(one["carrier_jumps"] for one in days) == 1
+    for key in ("light_years", "carried_ly"):
+        assert abs(whole[key] - sum(one[key] for one in days)) < 0.2 and whole[key] > 10, key
     assert whole["earned_cr"] == sum(one["earned_cr"] for one in days) > 0
     assert whole["samples"] == sum(len(stop["samples"]) for one in days for stop in one["stops"]) == 3
     assert whole["first_discoveries"] == sum(stop["first_discoveries"] for one in days for stop in one["stops"]) == 9
@@ -78,7 +80,15 @@ def test_what_was_sampled_is_worth_what_my_samples_says_sold_or_not():
     assert whole["samples"] == 3 and whole["sampled_cr"] == 5 * 19_010_800 + 7_774_700 + 2_352_400
     # The sale was of the day before the scans of the second commander's were lost: nothing is taken off.
     assert f.read_trip(f.STORY[j.SECOND], "2026-11-30")["sampled_cr"] == 5 * 19_010_800
-    assert f.read_trip(MINE, "2026-12-18", "2026-12-18")["sampled_cr"] == 0
+    none = f.read_trip(MINE, "2026-12-18", "2026-12-18")
+    assert (none["sampled_cr"], none["sampled_is_least"]) == (0, False)
+    # Of one the game did not say whether it was logged before: it may pay the bonus.
+    assert whole["sampled_is_least"] and not f.read_trip(f.STORY[j.SECOND], "2026-11-30")["sampled_is_least"]
+
+
+def test_a_trip_through_an_old_system_discovers_nothing_there():
+    found = f.read_trip(f.an_old_system("2026-01-20"), "2026-01-20")
+    assert (found["bodies_scanned"], found["first_discoveries"]) == (3, 0)
 
 
 def lost_and_taken_again() -> list[dict]:
@@ -250,6 +260,18 @@ def test_what_a_trip_comes_to_is_what_the_same_lines_give_without_a_database(nam
     for told, expected in through(named, scenario):
         assert told == expected
     assert told["jumps"] > 0
+
+
+@pytest.mark.db
+def test_a_trip_through_an_old_system_has_only_what_was_new_beside_it(named):
+    lines = [*f.an_old_system("2026-01-20"), f.scan(f.YU_P, 33, "2026-01-20T10:30:00Z", **f.NEW)]
+    send(named, {j.FIRST: lines})
+
+    async def scenario(client):
+        made = await client.post(TRIPS, json=a_trip(commander(named), "2026-01-20", "2026-01-20"), headers=upload.me())
+        return (await client.get(f"{TRIPS}/{made.json()['trip_id']}", headers=upload.me())).json()
+    told = through(named, scenario)
+    assert (told["bodies_scanned"], told["first_discoveries"]) == (4, 1)
 
 
 @pytest.mark.db

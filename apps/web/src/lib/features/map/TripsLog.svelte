@@ -10,7 +10,11 @@
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import { credits } from '$lib/features/exobiology/my-samples';
-  import { dayInWords } from '$lib/galaxy-map/flight-log';
+  import {
+    andOnACarrier,
+    dayInWords,
+    madeByACarrier,
+  } from '$lib/galaxy-map/flight-log';
   import {
     daysInWords,
     isBroken,
@@ -184,11 +188,17 @@
         <p role="status">Adding up your trip…</p>
       {:else}
         <div class="sums" data-trip-sums>
-          <BigNumber label="Jumps" value={flown.jumps} format={rounded} />
           <BigNumber
-            label="Light years"
+            label="Jumps"
+            value={flown.jumps}
+            format={rounded}
+            note={madeByACarrier(flown)?.replace(/^o/u, 'O')}
+          />
+          <BigNumber
+            label="Light years flown"
             value={flown.light_years}
             format={rounded}
+            note={andOnACarrier(flown.carried_ly)}
           />
           <BigNumber
             label="Bodies scanned"

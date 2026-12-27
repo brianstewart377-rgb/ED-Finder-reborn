@@ -43,6 +43,9 @@ class YearBestDay(_Model):
     samples: int = Field(ge=0)
     # What those pay, sold since or not.
     worth_cr: int = Field(ge=0)
+    # Of one of them the bonus or the price is not known: they may pay more.
+    worth_is_least: bool
+    # In a ship, and not on a carrier.
     light_years: int = Field(ge=0)
     jumps: int = Field(ge=0)
 
@@ -114,8 +117,12 @@ class JournalYear(_Model):
     last_day: date | None
     days_flown: int = Field(ge=0)
     read_to: datetime | None
+    # All of them, as the game counts; and how far they flew in a ship.
     jumps: int = Field(ge=0)
     light_years: int = Field(ge=0)
+    # Of the jumps those a carrier made with them aboard, and how far that was.
+    carrier_jumps: int = Field(ge=0)
+    carried_ly: int = Field(ge=0)
     systems: int = Field(ge=0)
     bodies: int = Field(ge=0)
     mapped: int = Field(ge=0)
@@ -126,6 +133,8 @@ class JournalYear(_Model):
     walked_first: int = Field(ge=0)
     walked_unknown: int = Field(ge=0)
     samples: int = Field(ge=0)
+    # The planets those are from. (``walked`` has the others they stood on too.)
+    sampled_on: int = Field(ge=0)
     sampled_cr: int = Field(ge=0)
     sold_samples_cr: int = Field(ge=0)
     sold_scans_cr: int = Field(ge=0)

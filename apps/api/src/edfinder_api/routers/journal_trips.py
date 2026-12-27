@@ -127,8 +127,12 @@ class JournalTripFlown(BaseModel):
 
     trip: JournalTrip
     time_zone: str
+    # All of them, as the game counts; and how far they flew in a ship.
     jumps: int = Field(ge=0)
     light_years: float = Field(ge=0)
+    # Of the jumps those a carrier made with them aboard, and how far that was.
+    carrier_jumps: int = Field(ge=0)
+    carried_ly: float = Field(ge=0)
     # Different systems jumped to.
     systems: int = Field(ge=0)
     # Each body once, however often it was scanned.
@@ -138,6 +142,8 @@ class JournalTripFlown(BaseModel):
     samples: int = Field(ge=0)
     # What those pay, sold since or not; one with no known price is not in it.
     sampled_cr: int = Field(ge=0)
+    # Of one of them the bonus or the price is not known: they may pay more.
+    sampled_is_least: bool
     earned_cr: int = Field(ge=0)
     # The stops of the planned trip it was. None: it was not one, or it is not
     # known any more how that one was.
