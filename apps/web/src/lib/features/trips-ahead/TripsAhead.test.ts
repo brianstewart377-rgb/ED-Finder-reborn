@@ -755,7 +755,7 @@ describe('one trip', () => {
     );
     // The nearest of them first.
     expect(mine).toMatch(
-      /^Your carrier ABC-011 HR 3635, 12\.4 ly from .+ You last sold there on 20 December\. Leaves for Sol/u,
+      /^Your carrier ABC-011 HR 3635, 12\.4 ly from .+ You last sold there on 20 December 2026\. Leaves for Sol/u,
     );
     expect(nearest).toMatch(/^The nearest station The Pipework/u);
     await press('End here: your carrier ABC-011');
