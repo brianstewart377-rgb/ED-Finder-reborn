@@ -1,5 +1,6 @@
 <script lang="ts">
   import { figure, LANGUAGE } from '$lib/words/figures';
+  import { landingWords } from '$lib/words/landing';
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
   import {
@@ -831,6 +832,7 @@
                   active={tab === 'overview'}
                   systemId={id64}
                   sourceUpdatedAt={detail.data.sourceUpdatedAt}
+                  bodies={detail.data.bodies}
                   canonicalGenerationId={detail.data.canonicalGenerationId}
                   canonicalGenerationLabel={detail.data
                     .canonicalGenerationLabel}
@@ -943,8 +945,14 @@
                       {/if}
                       {#if selectedBody.isLandable != null}
                         <div>
-                          <dt>Landable</dt>
-                          <dd>{selectedBody.isLandable ? 'Yes' : 'No'}</dd>
+                          <dt><Term of="landable" /></dt>
+                          <dd>
+                            {landingWords({
+                              landable: selectedBody.isLandable,
+                              byTodaysRules: selectedBody.landableByTodaysRules,
+                              scannedAt: selectedBody.sourceUpdatedAt,
+                            })}
+                          </dd>
                         </div>
                       {/if}
                       <div>

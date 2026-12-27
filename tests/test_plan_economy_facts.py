@@ -181,6 +181,26 @@ def test_binary_pair_requires_another_active_planet_at_the_direct_barycentre() -
     assert topology[8] == ('1', False)
 
 
+def test_a_planet_that_goes_round_several_stars_has_the_first_of_them_as_its_parent() -> None:
+    """The game takes the farm loss from one that is locked (RB-0018)."""
+    pair = [_body(1, 'Barycentre'), _body(2, 'Star', 1), _body(3, 'Star', 1)]
+    topology = economy_topology([*pair, _body(4, parent=1), _body(5, parent=1), _body(6, parent=4)])
+    # A pair of planets there too, and a moon of one of them.
+    assert (topology[4], topology[5], topology[6]) == (('2', True), ('2', True), ('4', False))
+    # The stars go round no star of their own, and nor does the point.
+    assert (topology[1][0], topology[2][0], topology[3][0]) == (None, None, None)
+    # The order of the rows does not matter, and a star no longer there is none.
+    assert economy_topology([_body(4, parent=1), *reversed(pair)])[4] == ('2', False)
+    assert economy_topology([pair[0], _body(2, 'Star', 1, 'RETIRED'), pair[2], _body(4, parent=1)])[4] == ('3', False)
+    # A pair of planets round a pair of stars and a third: all of them go round the point in the middle.
+    far = economy_topology([_body(1, 'Barycentre'), _body(2, 'Barycentre', 1), _body(3, 'Star', 2), _body(4, 'Star', 2),
+                            _body(5, 'Star', 1), _body(6, 'Barycentre', 1), _body(7, parent=6), _body(8, parent=6),
+                            _body(9, parent=2)])
+    assert [far[body][0] for body in (7, 8, 5, 9)] == ['3', '3', None, '3']
+    # Planets round each other with no star on record have none.
+    assert economy_topology([_body(1, 'Barycentre'), _body(2, parent=1), _body(3, parent=1)])[2] == (None, True)
+
+
 @pytest.mark.parametrize('bodies', [
     [_body(1, parent=1)],
     [_body(1, parent=2), _body(2, 'Barycentre', 1)],

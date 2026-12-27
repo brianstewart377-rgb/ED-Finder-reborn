@@ -14,6 +14,7 @@
  */
 import { facilityWords as namesOf } from '$lib/words/facilities';
 import { figure } from '$lib/words/figures';
+import { oldScanWords } from '$lib/words/landing';
 import type {
   EconomyCardBody,
   EconomyCardItem,
@@ -170,10 +171,6 @@ export const CONDITION_WORDS: Readonly<Record<string, string>> = {
   on_or_orbiting_terraformable_body: 'a terraformable body',
   on_or_orbiting_planet_tidally_locked_to_star:
     'a planet tidally locked to its star',
-  on_moon_tidally_locked_to_planet_tidally_locked_to_star:
-    'a moon tidally locked to a planet that is locked to its star',
-  orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star:
-    'a moon tidally locked to a planet that is locked to its star',
   orbiting_ammonia_world: 'orbiting an ammonia world',
   orbiting_earth_like_world: 'orbiting an Earth-like world',
   orbiting_water_world: 'orbiting a water world',
@@ -813,10 +810,6 @@ export const CONDITION_BRIEF: Readonly<Record<string, string>> = {
   on_or_orbiting_rocky_ice_body: 'rocky ice body',
   on_or_orbiting_terraformable_body: 'terraformable body',
   on_or_orbiting_planet_tidally_locked_to_star: 'tidally locked',
-  on_moon_tidally_locked_to_planet_tidally_locked_to_star:
-    'tidally locked moon',
-  orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star:
-    'tidally locked moon',
   orbiting_ammonia_world: 'ammonia world',
   orbiting_earth_like_world: 'Earth-like world',
   orbiting_water_world: 'water world',
@@ -1041,6 +1034,12 @@ export function watchOut(pick: EconomyCardPick): WhyPoint[] {
       words: 'Its ground slots could not be predicted: none is counted.',
       ofBody: true,
     });
+  const old = oldScanWords({
+    landable: body.is_landable,
+    byTodaysRules: body.landable_by_todays_rules,
+    scannedAt: body.source_updated_at,
+  });
+  if (old) points.push({ key: 'old-scan', words: old, ofBody: true });
   if (body.is_landable == null && !isStar(body) && !isGiant(body))
     points.push({
       key: 'landable',

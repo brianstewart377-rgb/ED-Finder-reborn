@@ -8,7 +8,7 @@
     "community_guide": "Elite Dangerous Colonization Mega Guide 2.3.0 (31 October 2025, game version 4.2.1.2)",
     "first_party": "Frontier: Trailblazers Update 3 (30 April 2025), update 4.1.2.101, Vanguards Patch 1 (22 August 2025), the Dodec Update notes (FD-0004) and Frontier's staff post that revised the system-statistics weighting (FD-0005)",
     "not_incorporated": "The 4.2.2.0 patch-note change (a nerf announced at -70%, later revised to -25%) is not reflected in the guide; its figures for the system statistics are recorded as RB-0030, which Plan offers as an experimental option.",
-    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026). Checked again against 2,664 figures from 494 ports in 88 systems, and the ports of 423 systems, read up to 23 December 2026 (EV-0009). The tidal lock of planets round a pair of stars and of moons, and the loss on rocky ice bodies, checked against 752 farms read within days of being built (EV-0010, 27 December 2026)."
+    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026). Checked again against 2,664 figures from 494 ports in 88 systems, and the ports of 423 systems, read up to 23 December 2026 (EV-0009). The tidal lock of planets round a pair of stars and of moons, and the loss on rocky ice bodies, checked against 715 farms read within days of being built (EV-0010, 27 December 2026)."
   },
   "status_vocabulary": {
     "Confirmed": "A Frontier first-party source states it, or evidence in this repository verified it in game.",
@@ -86,7 +86,7 @@
     },
     {
       "id": "EV-0010",
-      "title": "Tidal lock and farms: the game's own figure of 752 farms, each read within days of being built (Spansh, May 2025 to December 2026)",
+      "title": "Tidal lock and farms: the game's own figure of 715 farms, each read within days of being built (Spansh, May 2025 to December 2026)",
       "tier": "Tier 1 - in-game measurement",
       "citation_file": "docs/development/rulebook-landable-and-locks.md"
     },

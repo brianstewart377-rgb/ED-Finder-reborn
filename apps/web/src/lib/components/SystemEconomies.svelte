@@ -182,7 +182,10 @@
     {/each}
     {#if !card.in_step}
       <p class="note take-care" data-economies-out-of-step>
-        These numbers are from the newest data. Find's lists catch up tonight.
+        These numbers are from the newest data. Find's lists catch up {answer
+          ?.context.facts.updating
+          ? 'within a week'
+          : 'tonight'}.
       </p>
     {/if}
     <div class="table-wrap">

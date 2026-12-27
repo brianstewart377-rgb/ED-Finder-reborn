@@ -65,6 +65,11 @@ export type SystemDetailBody = Readonly<{
   spectralClass: string | null;
   luminosityClass: string | null;
   isLandable: boolean | null;
+  /** Today's rule and not its last scan, which is from before planets with thin
+   * air could be landed on (lib/words/landing.ts). */
+  landableByTodaysRules?: boolean;
+  /** When it was last scanned. */
+  sourceUpdatedAt?: string | null;
   radiusKm: number | null;
   semiMajorAxisKm: number | null;
   distanceFromArrivalLs: number | null;
@@ -222,6 +227,8 @@ export function systemDetailFromV3(
         spectralClass: body.spectral_class,
         luminosityClass: body.luminosity_class,
         isLandable: body.is_landable,
+        landableByTodaysRules: body.landable_by_todays_rules ?? false,
+        sourceUpdatedAt: body.source_updated_at ?? null,
         radiusKm: body.radius_km,
         semiMajorAxisKm: body.semi_major_axis_km,
         distanceFromArrivalLs: body.distance_from_arrival_ls,

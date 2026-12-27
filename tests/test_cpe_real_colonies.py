@@ -1,4 +1,4 @@
-"""The rules of rulebook release ``edfinder.3`` against real colonies.
+"""The rules of rulebook releases ``edfinder.3`` and ``edfinder.4`` against real colonies.
 
 ``tests/fixtures/real_colonies/figures.json`` holds figures only, with no name
 of a system, a station or anyone (the README there; how they were read is in
@@ -8,6 +8,9 @@ of a system, a station or anyone (the README there; how they were read is in
   ever add to a port, so no reading may be under what the engine says such a
   port starts with, and what is over it comes in steps of 5;
 * ``systems``: whole systems with every build, whose every figure must match.
+
+``farms.json`` beside it holds what 715 farms read by themselves, within days of
+being built (``docs/development/rulebook-landable-and-locks.md``).
 """
 from __future__ import annotations
 
@@ -22,9 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'apps' / 'api' / 'src'))
 
 from edfinder_api.cpe import EconomyBody, EconomySystem, Site, evaluate_economies  # noqa: E402
+from edfinder_api.routers.plan_economy_facts import economy_topology  # noqa: E402
 
 FIGURES = json.loads((ROOT / 'tests/fixtures/real_colonies/figures.json').read_text(encoding='utf-8'))
 READINGS, SYSTEMS = FIGURES['readings'], FIGURES['systems']
+FARMS = json.loads((ROOT / 'tests/fixtures/real_colonies/farms.json').read_text(encoding='utf-8'))
 STAR = EconomyBody('star', kind='other_star', tidally_locked=False, volcanism=False, geological_signals=0,
                    biological_signals=0)
 
@@ -129,3 +134,71 @@ def test_the_systems_hold_what_this_release_changed() -> None:
             for site in system['sites'] if site['site_id'] in system['markets'] and site['body_ref'] == body['body_ref']}
     assert {kind for kind, _ in held} >= {'earth_like_world', 'water_giant'}
     assert any(unknown for _, unknown in held)
+
+
+# -- farms, and what the tidal lock takes from them (release edfinder.4) -----------------------
+
+
+def row(body_pk, body_type, parent):
+    return {'body_pk': body_pk, 'body_type': body_type, 'direct_parent_body_pk': parent, 'lifecycle_state': 'ACTIVE'}
+
+
+# What a farm's body goes round, as the galaxy tables would have it: the farm's body is number 9.
+ROUND = {
+    'star': [row(1, 'star', None), row(9, 'planet', 1)],
+    'several stars': [row(1, 'barycentre', None), row(2, 'star', 1), row(3, 'star', 1), row(9, 'planet', 1)],
+    'planet': [row(1, 'star', None), row(5, 'planet', 1), row(9, 'planet', 5)],
+    'planet of several stars': [row(1, 'barycentre', None), row(2, 'star', 1), row(3, 'star', 1),
+                                row(5, 'planet', 1), row(9, 'planet', 5)],
+}
+
+
+def farm_reads(farm):
+    """What the rules give a farm of its own there, in hundredths: 1.0 and the
+    body's boosts and decreases, which are those of its link to a port."""
+    parents = {body: parent for body, (parent, _) in economy_topology(ROUND[farm['goes_round']]).items()}
+    known = {'volcanism': False, 'geological_signals': 0}
+    bodies = [EconomyBody(str(each['body_pk']), parents[each['body_pk']], kind='other_star',
+                          tidally_locked=False, biological_signals=0, **known)
+              for each in ROUND[farm['goes_round']] if each['body_type'] == 'star']
+    if 'planet' in farm['goes_round']:
+        bodies.append(EconomyBody('5', parents[5], kind='gas_giant', tidally_locked=farm['planet_locked'],
+                                  biological_signals=0, **known))
+    bodies.append(EconomyBody('9', parents[9], kind=farm['kind'], tidally_locked=farm['locked'],
+                              terraformable=farm['terraformable'], biological_signals=int(farm['life']), **known))
+    result = evaluate_economies(
+        (Site('port', 'orbital_outpost_military', '9', 'orbital', 'complete'),
+         Site('farm', 'surface_settlement_agriculture_t1_s', '9', 'surface', 'complete')),
+        bodies, EconomySystem('pristine'), 'now')
+    (link,) = next(item for item in result.ports[0].economies if item.name == 'Agriculture').items
+    return 100 + round(sum(delta for _, delta in link.modifiers) * 100)
+
+
+def farms(**where):
+    """How many farms of one sort read what the rules give, and how many there are."""
+    chosen = [farm for farm in FARMS if all(farm[key] == value for key, value in where.items())]
+    return (sum(farm['farms'] for farm in chosen if farm_reads(farm) == farm['reads']),
+            sum(farm['farms'] for farm in chosen))
+
+
+def test_a_locked_planet_round_several_stars_takes_the_farm_loss() -> None:
+    assert farms(goes_round='several stars', locked=True) == (5, 5)
+    assert farms(goes_round='several stars', locked=False) == (13, 13)
+    # As one that goes round a single star does.
+    assert farms(goes_round='star', locked=True) == (121, 126)
+    assert farms(goes_round='star', locked=False) == (223, 235)
+
+
+def test_a_moon_takes_no_loss_for_being_locked() -> None:
+    assert farms(goes_round='planet', planet_locked=True) == (11, 11)
+    assert farms(goes_round='planet', planet_locked=False) == (210, 218)
+    # Nothing was read at a moon of a locked planet that goes round several stars so soon.
+    assert farms(goes_round='planet of several stars') == (23, 23)
+
+
+def test_a_rocky_ice_body_takes_the_farm_loss() -> None:
+    assert farms(kind='rocky_ice_body') == (13, 14)
+
+
+def test_the_rules_give_what_nearly_every_young_farm_reads() -> None:
+    assert farms() == (688, 715)
