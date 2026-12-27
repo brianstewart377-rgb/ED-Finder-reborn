@@ -67,7 +67,6 @@ describe('The menu on a phone', () => {
       nobodySeenYet();
       noPaceYet();
       noStopsSent();
-      nobodySeenYet();
       placesToSell();
       aMembersNotes();
       theSystemsPageAnswers();

@@ -151,6 +151,15 @@ it('is a few words in a sentence or a long table, and does the same', async () =
   await fireEvent.click(words_);
   await waitFor(() => expect(words()).toMatch(/^Next in EDMC/u));
   expect(theRoutes.routes[0].stops).toEqual([{ ...STOP, put_in: true }]);
+  cleanup();
+  // For whom, where there are two of them.
+  theRoutes.clear();
+  theRoutes.commanders = [ONE, TWO];
+  render(NextInEdmcTestHost, { stop: STOP, small: true });
+  expect(await key()).toHaveAttribute(
+    'title',
+    'Stratum Tectonicas on B 4. For Test Commander One',
+  );
 });
 
 it('says so where it could not be sent, and is not there where nothing can', async () => {

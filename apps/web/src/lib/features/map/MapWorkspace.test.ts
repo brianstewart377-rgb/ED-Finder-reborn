@@ -92,6 +92,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
 }));
 
 const ANSWER = recorded('refinery-near-sol');
@@ -280,6 +282,7 @@ beforeEach(() => {
     bodies_on_record: {},
   });
   vi.mocked(api.getSystemNotes).mockResolvedValue([]);
+  vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
   vi.mocked(api.getAuthSession).mockResolvedValue({
     authenticated: false,
     user: null,
@@ -2240,6 +2243,44 @@ describe('Exobiology’s targets on the map', () => {
     expect(api.getSystemPlace).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'All targets' }));
     expect(address()).toBe('/map?buy=targets');
+  });
+
+  it('sends the one on the card to EDMC with what is to be done there, as a trip has it', async () => {
+    aMember();
+    hand();
+    const [{ system }] = found.stops;
+    const stop = { system_id64: system.id64, system: system.name };
+    const trip = {
+      route_id: '1',
+      sent_at: '2026-12-22T10:00:00Z',
+      kind: 'trip' as const,
+      done: 0,
+    };
+    const sol = { system_id64: SOL.id64, system: SOL.name };
+    const routes = (...stops: api.RouteStop[]) => ({
+      routes: [{ ...trip, stops }],
+      commanders: [],
+    });
+    const more = { ...stop, words: 'Planet A 1 · Look at the rings' };
+    vi.mocked(api.getMyRoute).mockResolvedValue(routes(sol, more));
+    vi.mocked(api.sendMyRoute).mockResolvedValue(routes(more, sol));
+    open('/map?buy=targets');
+    await theMap();
+    await waitFor(() =>
+      expect(document.querySelector('[data-map-pick]')).not.toBeNull(),
+    );
+    await fireEvent.click(document.querySelector('[data-map-pick]')!);
+    const picked = await card(system.name);
+    await fireEvent.click(
+      await within(picked).findByRole('button', {
+        name: `Next stop in EDMC: ${system.name}`,
+      }),
+    );
+    expect(await within(picked).findByText('Next in EDMC')).toBeVisible();
+    expect(vi.mocked(api.sendMyRoute).mock.lastCall![1].stops).toEqual([
+      { ...more, put_in: true },
+      sol,
+    ]);
   });
 
   it('says when they are gone, and never shows them to another account', async () => {

@@ -7,6 +7,7 @@
   import type { HaulCarrierPlace } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { carrierFuel } from './carrier-fuel';
 
@@ -28,6 +29,13 @@
   } = $props();
 
   const fuel = $derived(carrierFuel(carrier, now, loadT));
+  const route = createMyRoute();
+  /** Whose carrier it is: they buy its tritium. */
+  const whose = $derived(
+    route.commanders.find(
+      (one) => one.commander_name === carrier.commander_name,
+    )?.journal_fid,
+  );
 </script>
 
 <p class="fuel" data-testid="haul-carrier-fuel">
@@ -46,6 +54,7 @@
             system,
             words: `Buy tritium at ${station}`,
           }}
+          commander={whose}
         />{/if}
     {/if}
     <Term label="About the fuel" help={fuel.help} />

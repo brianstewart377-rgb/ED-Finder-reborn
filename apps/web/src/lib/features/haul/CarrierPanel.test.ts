@@ -18,14 +18,24 @@ import type {
   HaulMyCarrier,
 } from '$lib/api/client';
 import * as api from '$lib/api/client';
+import {
+  ONE as FIRST,
+  theRoutes,
+  TWO as SECOND,
+} from '$lib/features/route/__fixtures__/the-routes';
 import CarrierPanel from './CarrierPanelTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   getCarrierLink: vi.fn(),
   putCarrierStock: vi.fn(),
   setCarrierMine: vi.fn(),
 }));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: writable({ user: { account_id: 'account-a' } }) };
+});
 
 const ONE: HaulMyCarrier = {
   carrier_id: '3700000007',
@@ -70,6 +80,8 @@ const panel = (mine: HaulMyCarrier[], more = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  theRoutes.clear();
+  theRoutes.ready = false;
   vi.mocked(api.getCarrierLink).mockReturnValue(new Promise(() => {}));
   vi.mocked(api.putCarrierStock).mockResolvedValue({ saved: 1, at: '' });
   vi.mocked(api.setCarrierMine).mockResolvedValue(undefined);
@@ -264,6 +276,31 @@ describe('the fuel for the way to where the goods go', () => {
     expect(
       (await axe.run(screen.getByTestId('haul-carrier-where'))).violations,
     ).toEqual([]);
+  });
+
+  it('sends the seller to whose carrier it is', async () => {
+    theRoutes.ready = true;
+    theRoutes.commanders = [FIRST, SECOND];
+    render(
+      CarrierPanel,
+      panel([ONE], {
+        carriers: place({ commander_name: SECOND.commander_name }),
+        haulingTo: 'LP 634-1',
+      }),
+    );
+    await fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Next stop in EDMC for Test Commander Two: Sol',
+      }),
+    );
+    await waitFor(() =>
+      expect(theRoutes.routes).toMatchObject([
+        {
+          commander: SECOND.journal_fid,
+          stops: [{ system: 'Sol', words: 'Buy tritium at Test Port' }],
+        },
+      ]),
+    );
   });
 
   it('says that there is enough, or only the jumps while nothing is known of it', () => {

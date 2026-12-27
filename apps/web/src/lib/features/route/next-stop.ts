@@ -23,9 +23,17 @@ export const ofTheShopping = (route: Before | null): string | null =>
       ? 'Your shopping waits, and is back after that.'
       : 'It takes the place of the stops you sent before.';
 
+/** Whether a stop in the list is this one, and says what is to be done there at
+ *  least as well: the page of a system knows of nothing to do in it, and the
+ *  member may have written a note beside theirs. */
+const saysIt = (there: RouteStop | undefined, one: RouteStop): boolean =>
+  there?.system_id64 === one.system_id64 &&
+  (there.words ?? '').includes(one.words ?? '');
+
 /** `one` as the next stop: put into a trip that is on its way, before what is
- *  left of it, and else a list of its own. It is marked as put in, so that the
- *  trip's page never takes it for a stop of the trip. */
+ *  left of it, and else a list of its own. One that is there already comes
+ *  forward with its own words. It is marked as put in, so that for the trip's page
+ *  the trip is still the one that was sent. */
 export function asNextStop(route: Before | null, one: RouteStop): NextStop {
   const stop = { ...one, put_in: true };
   const left = route ? route.stops.slice(route.done) : [];
@@ -35,11 +43,19 @@ export function asNextStop(route: Before | null, one: RouteStop): NextStop {
       done: 0,
       replaces: left.length > 0 && !route?.waits,
     };
+  const own = left
+    .filter((other) => saysIt(other, stop))
+    .map((other) => ({ ...other, put_in: true }));
+  const first = own.length ? own : [stop];
   const rest = left.filter((other) => other.system_id64 !== stop.system_id64);
-  const stops = [...route.stops.slice(0, route.done), stop, ...rest];
+  const stops = [...route.stops.slice(0, route.done), ...first, ...rest];
   return stops.length <= STOPS_MAX
     ? { stops, done: route.done, replaces: false }
-    : { stops: [stop, ...rest].slice(0, STOPS_MAX), done: 0, replaces: false };
+    : {
+        stops: [...first, ...rest].slice(0, STOPS_MAX),
+        done: 0,
+        replaces: false,
+      };
 }
 
 /** A list without some of what is still ahead in it: what takes the place of
@@ -72,15 +88,12 @@ export function asNextStops(
   return next;
 }
 
-/** Whether this is the one EDMC shows now. */
-export const isNextStop = (route: MyRoute | null, stop: RouteStop): boolean => {
-  const next = route?.stops[route.done];
-  return (
-    route?.kind === 'trip' &&
-    next?.system_id64 === stop.system_id64 &&
-    next.words === stop.words
-  );
-};
+/** Whether this is the one EDMC shows now. A system with nothing said of it can
+ *  be the next one to buy at as well. */
+export const isNextStop = (route: MyRoute | null, stop: RouteStop): boolean =>
+  !!route &&
+  (route.kind === 'trip' || !stop.words) &&
+  saysIt(route.stops[route.done], stop);
 
 /** Makes it the next stop of this commander, by their Frontier ID. What a key of
  *  the page's own does that marks one done and goes on to the next. */

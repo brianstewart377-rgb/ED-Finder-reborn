@@ -30,7 +30,8 @@
     commander?: string | null;
     main?: boolean;
     /** Words that are pressed, and no key: in a sentence, or on each row of a
-     *  long table. */
+     *  long table. What went wrong is said beside them, wherever the page says
+     *  it. */
     small?: boolean;
   } = $props();
 
@@ -46,8 +47,9 @@
   );
   const forWhom = $derived(name ? ` for ${name}` : '');
   const which = $derived(`${stop.system_id64} ${stop.words ?? ''}`);
-  /** What was pressed here just now. */
+  /** What was pressed here just now, and what of it did not work. */
   let pressed = $state<string | null>(null);
+  let failed = $state<string | null>(null);
   /** A shopping list would go for good: that is asked first. */
   let asking = $state<string | null>(null);
   let box = $state<HTMLElement>();
@@ -68,7 +70,7 @@
     // On a card that opens something else when it is pressed.
     event.stopPropagation();
     if (!asNextStop(now, stop).replaces) {
-      send();
+      void send();
       return;
     }
     asking = which;
@@ -76,11 +78,12 @@
     // The safe answer is the one under the member's hand.
     box?.querySelector<HTMLElement>('[data-leave]')?.focus();
   }
-  function send(event?: MouseEvent): void {
+  async function send(event?: MouseEvent): Promise<void> {
     event?.stopPropagation();
     asking = null;
     pressed = which;
-    void putNext(route, whom, stop);
+    await putNext(route, whom, stop);
+    failed = route.problem ? pressed : null;
   }
   async function leave(event: MouseEvent): Promise<void> {
     event.stopPropagation();
@@ -117,7 +120,9 @@
         class="small"
         disabled={route.busy}
         aria-label={`Next stop in EDMC${forWhom}: ${stop.system}`}
-        title={[stop.words, ofTheShopping(now)].filter(Boolean).join('. ')}
+        title={[stop.words, name && `For ${name}`, ofTheShopping(now)]
+          .filter(Boolean)
+          .join('. ')}
         onclick={press}>Next stop in EDMC</button
       >
     {:else}
@@ -133,7 +138,7 @@
           />{/snippet}Next stop in EDMC</Key
       >
     {/if}
-    {#if !given && pressed === which && route.problem}
+    {#if (small || !given) && failed === which && route.problem}
       <span class="problem" role="alert">{route.problem}</span>
     {/if}
   </span>

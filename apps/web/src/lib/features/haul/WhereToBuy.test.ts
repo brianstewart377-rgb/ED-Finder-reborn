@@ -399,6 +399,21 @@ describe('where to buy', () => {
     );
   });
 
+  it('says beside the station that was pressed why it was not sent, and nowhere else', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue({ routes: [], commanders: [] });
+    vi.mocked(api.sendMyRoute).mockRejectedValue(new Error('no answer'));
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const { market_id } = answer.stations[1].station;
+    const goods = await screen.findByTestId(`haul-station-goods-${market_id}`);
+    await fireEvent.click(
+      await within(goods).findByRole('button', { name: /^Next stop in EDMC/u }),
+    );
+    const said = await within(goods).findByRole('alert');
+    expect(said).toHaveTextContent('The site did not answer. Try again.');
+    expect(screen.getAllByRole('alert')).toEqual([said]);
+  });
+
   it('says at a stop that was sent what has sold out there since the market it goes by', async () => {
     const found = told.within_150 as unknown as HaulSellersAnswer;
     vi.mocked(api.getHaulSellers).mockResolvedValue(found);

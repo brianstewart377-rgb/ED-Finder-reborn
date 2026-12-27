@@ -634,6 +634,26 @@ describe('the line under the name', () => {
     );
   });
 
+  it('knows a system that EDMC has as the next one of a trip, with what is to be done there', async () => {
+    theTrips.clear();
+    theRoutes.clear();
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    vi.mocked(api.getHaulColonies).mockRejectedValue(new Error('away'));
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
+    const { name } = referenceSystemDetail({ id64: inspectedId });
+    const stop = { system_id64: inspectedId, system: name, words: 'Planet 3' };
+    theRoutes.has({ kind: 'trip', stops: [stop] });
+    renderInspect();
+    expect(await screen.findByText('Next in EDMC')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /^Next stop in EDMC/u }),
+    ).toBeNull();
+  });
+
   it('does not call it theirs while no claim of theirs is known', async () => {
     session.set({
       loading: false,

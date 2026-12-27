@@ -715,7 +715,6 @@
           What each has of what you still need. Bright: enough for all of it.
           Dim: only some.
         </p>
-        {#if route.problem}<p role="alert">{route.problem}</p>{/if}
         <div class="haul-table-scroll">
           <table
             class="haul-stations"
