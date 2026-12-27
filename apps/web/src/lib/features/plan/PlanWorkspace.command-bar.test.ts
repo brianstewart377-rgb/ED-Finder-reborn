@@ -272,13 +272,13 @@ describe('at a desk', () => {
       expect(
         within(more()).queryByRole('button', { name: 'Built so far' }),
       ).toBeNull();
-      // Five side panels are in the bar; the sixth, the plan's named copies,
-      // is opened only from More, and the seventh, the key to the marks, from
-      // System layout.
-      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(7);
+      // Five side panels are in the bar; the plan's named copies and the slot
+      // counts are opened only from More, and the key to the marks from System
+      // layout.
+      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(8);
       expect(
         [...more().querySelectorAll('[id^="plan-tool-"]')].map(({ id }) => id),
-      ).toEqual(['plan-tool-copies']);
+      ).toEqual(['plan-tool-copies', 'plan-tool-slots']);
     },
     HEAVY,
   );

@@ -16,6 +16,10 @@ import SlotList from './SlotList.svelte';
 const bodies = real.bodies as unknown as PlanBodiesV1;
 const system = bodies.system_id64;
 const [star, first] = bodies.bodies;
+/** Nothing is built at the middle of a pair, so it has no line. */
+const places = bodies.bodies.filter(
+  ({ body_type }) => body_type !== 'barycentre',
+).length;
 
 afterEach(cleanup);
 
@@ -36,14 +40,12 @@ describe('the list of slot counts', () => {
   it('has a line for every body, with no ground count where nothing can land', () => {
     show();
     const list = screen.getByTestId('plan-slot-list');
-    expect(list.querySelectorAll('[data-kind=orbital]')).toHaveLength(
-      bodies.bodies.length,
-    );
+    expect(list.querySelectorAll('[data-kind=orbital]')).toHaveLength(places);
     expect(
       screen.queryByRole('textbox', { name: 'Star, on the ground' }),
     ).toBeNull();
     expect(screen.getByTestId('plan-slots-missing')).toHaveTextContent(
-      `${bodies.bodies.length} bodies have no orbital count yet.`,
+      `${places} bodies have no orbital count yet.`,
     );
   });
 
@@ -55,7 +57,7 @@ describe('the list of slot counts', () => {
     expect(ground.value).toBe('');
     expect(ground.placeholder).toBe(`~${surfaceSlotPrediction(first)}`);
     expect(screen.getByTestId('plan-slots-missing')).toHaveTextContent(
-      String(bodies.bodies.length - 1),
+      `${places - 1} bodies have`,
     );
   });
 
@@ -112,7 +114,7 @@ describe('the list of slot counts', () => {
     });
     expect(result.violations).toEqual([]);
     expect(within(container).getAllByRole('textbox').length).toBeGreaterThan(
-      bodies.bodies.length,
+      places,
     );
   });
 });
