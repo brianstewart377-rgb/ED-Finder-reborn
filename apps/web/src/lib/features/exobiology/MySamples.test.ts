@@ -642,6 +642,93 @@ describe('a figure that is not today’s', () => {
     expect(headings()[0]).toContain('If you die now');
   });
 
+  it('says that samples may be sold on a PC that sent nothing, and leaves the sum', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'one', commander_name: null, is_owner: false },
+    });
+    // They sampled on the 18th, played on the laptop on the 19th, and again
+    // here since: the journals go to this hour.
+    const laptop = {
+      plugin_key_id: '00000000-0000-4000-8000-000000000002',
+      label: 'laptop',
+      created_at: '2026-11-28T09:30:00Z',
+      last_used_at: '2026-12-19T20:20:00Z',
+      commanders: [
+        {
+          name: 'Test Pilot',
+          game_at: '2026-12-19T20:19:00Z',
+          explored_at: null as string | null,
+          sends_no_exploration: true,
+          silent_until: '2026-12-19T20:19:00Z' as string | null,
+        },
+      ],
+    };
+    const keys = vi.mocked(api.getPluginKeys);
+    keys.mockResolvedValue([laptop]);
+    asked.mockResolvedValue({
+      ...only({ by_plugin: true }),
+      plugin_heard_at: '2026-12-21T20:58:00Z',
+      plugin_sends: true,
+    });
+    await openAndRead();
+    const line = () =>
+      within(screen.getByTestId('exo-lose')).getByTestId('played-elsewhere');
+    await waitFor(() =>
+      expect(line()).toHaveTextContent(
+        /^You played on the laptop until 19 December, 20:19, and it sent no exploration\. What you sampled before that may be sold\. Turn it on$/u,
+      ),
+    );
+    expect(screen.queryByTestId('sold-since')).toBeNull();
+    expect(headings()[0]).toMatch(/^If you die now you lose about 108 M/u);
+    // Above the targets too.
+    expect(
+      within(screen.getByTestId('exo-at-risk')).getByTestId('played-elsewhere'),
+    ).toHaveTextContent('may be sold');
+    await fireEvent.click(
+      within(line()).getByRole('button', { name: 'Turn it on' }),
+    );
+    expect(panel()).toBeVisible();
+    expect(panel()).toHaveTextContent(
+      'You played on the laptop until 19 December, 20:19',
+    );
+    // Their journals are of today, and that is not what is missing.
+    expect(panel()).not.toHaveTextContent('journals here end');
+    const steps = within(panel() as HTMLElement).getAllByRole('listitem');
+    expect(
+      steps.map((one) => one.textContent?.replace(/\s+/gu, ' ').trim()),
+    ).toEqual([
+      'On the laptop, in EDMC, open File, Settings, and the ED-Finder tab.',
+      'Tick Send my exploration to ED-Finder and press Save or OK.',
+      'In EDMC’s main window press Send past journals.',
+    ]);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    // The box is ticked, and that evening has not come yet.
+    const then = (change: Partial<(typeof laptop.commanders)[0]>) =>
+      keys.mockResolvedValue([
+        { ...laptop, commanders: [{ ...laptop.commanders[0], ...change }] },
+      ]);
+    const again = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'I have done that' }));
+    then({ sends_no_exploration: false });
+    await again();
+    await waitFor(() =>
+      expect(panel()).toHaveTextContent('Nothing newer has come yet.'),
+    );
+    expect(line()).toHaveTextContent('may be sold. Bring it up to date');
+    then({
+      sends_no_exploration: false,
+      silent_until: null,
+      explored_at: '2026-12-19T20:15:00Z',
+    });
+    await again();
+    await waitFor(() =>
+      expect(panel()).toHaveTextContent('It is up to date now.'),
+    );
+    expect(screen.queryByTestId('played-elsewhere')).toBeNull();
+  });
+
   it('asks of the PCs only once a plugin was heard, and does without the answer', async () => {
     session.set({
       loading: false,
@@ -1019,6 +1106,20 @@ describe('the samples', () => {
     );
     expect(restOf({ ...FIRST.unfinished[0], scans: 1, body_name: null })).toBe(
       '2 more samples of Tussock Cultro',
+    );
+  });
+
+  it('does not ask for a fourth where only the analysis is missing', async () => {
+    const taken = { ...FIRST.unfinished[0], scans: 3 };
+    asked.mockResolvedValue(only({ unfinished: [taken] }));
+    await openAndRead();
+    const row = screen.getAllByTestId('exo-sample').at(-1)!;
+    expect(row).toHaveTextContent('3 of 3, not analysed yet');
+    expect(row).toHaveTextContent('Nothing yet');
+    expect(row).toHaveTextContent('8.8 M once finished');
+    expect(row).not.toHaveTextContent('All 3');
+    expect(restOf(taken)).toMatch(
+      /^Planet .+: all 3 samples of Tussock Cultro taken, not analysed yet$/u,
     );
   });
 

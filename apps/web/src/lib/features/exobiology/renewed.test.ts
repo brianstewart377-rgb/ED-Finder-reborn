@@ -210,6 +210,7 @@ describe('the list, once more is known of one of its systems', () => {
       system_name: HERE.system.name,
       body_name: PLANET.body_name,
       scans,
+      finished: scans === 3,
       scanned_at: WHEN,
       value_cr: 1,
       value_with_bonus_cr: 5,
