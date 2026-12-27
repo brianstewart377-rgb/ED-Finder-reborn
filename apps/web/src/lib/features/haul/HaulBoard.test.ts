@@ -9,7 +9,15 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type {
@@ -392,6 +400,14 @@ describe('the Haul page', () => {
 
   it('says at the top how far along and how much is left, for all builds and then for one', async () => {
     const answer = journey as unknown as HaulAnswer;
+    // The recorded answer's builds were read on 13 and 14 December 2026, and a
+    // build not read for a fortnight is not counted: the day is held an hour
+    // after the answer was made, as in the journeys that play it back.
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: Date.parse(answer.builds[0].read_at) + 60 * 60_000,
+    });
+    onTestFinished(() => void vi.useRealTimers());
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     const now = await screen.findByTestId('haul-now');

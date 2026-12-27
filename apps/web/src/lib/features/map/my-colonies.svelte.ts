@@ -66,7 +66,8 @@ export function createMyColonies(
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getHaulColonies(planned, signal),
       enabled: accountId !== null && (shown().colonies || shown().planned),
-      ...whileOpen({ haul: 60 }),
+      // Which builds count goes with the member's ticks in Haul.
+      ...whileOpen({ haul: 60, marks: 0 }),
       retry: 0,
       // Switching the plans on leaves the same member's colonies in place.
       placeholderData: (
@@ -101,6 +102,8 @@ export function createMyColonies(
           building: one.building,
           finished: one.complete,
           left: one.left_t,
+          mayBeFinished: one.may_be_finished,
+          unticked: one.unticked,
           fids: one.journal_fids ?? [],
           whose: whoseText(
             { fids: one.journal_fids ?? [], claimed: data.claims_known },

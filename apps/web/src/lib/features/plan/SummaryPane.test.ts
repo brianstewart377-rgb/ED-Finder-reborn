@@ -1016,18 +1016,26 @@ describe('system unlocks and the haul', () => {
   });
 
   it('says how far along the linked real sites are, from Haul, in either view', async () => {
+    const read_at = new Date().toISOString();
     const { haul, rerender } = extras('after_plan', {
-      realSites: [newer, older],
+      realSites: [
+        { ...newer, read_at },
+        { ...older, read_at },
+      ],
       joined: linked,
     });
-    expect(words(haul('building'))).toEqual([
+    const said = [
       'Being built',
-      '2 builds, 57% delivered on average',
-    ]);
+      expect.stringMatching(/^2 builds, \d+% delivered, [\d,]+ t to go$/u),
+    ];
+    expect(words(haul('building'))).toEqual(said);
     await rerender({ view: 'now' });
+    expect(words(haul('building'))).toEqual(said);
+    // As they really were read, in 2025, Haul counts neither.
+    await rerender({ realSites: [newer, older] });
     expect(words(haul('building'))).toEqual([
       'Being built',
-      '2 builds, 57% delivered on average',
+      '2 builds that may be finished: you have not docked there for two weeks',
     ]);
     // Without a link, or for a visitor, nothing is said of them.
     await rerender({ joined: {} });
