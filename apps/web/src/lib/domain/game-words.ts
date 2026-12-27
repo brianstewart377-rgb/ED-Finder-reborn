@@ -18,3 +18,10 @@ export const securityInGame = (word: string, isInhabited: boolean): string =>
     : isInhabited
       ? 'Criminal, level not known yet'
       : 'Un-policed';
+
+/** The same said of a system, in a sentence: "High security", "Low Criminal
+ * security". What the old word stands for says it all by itself. */
+export const securityWords = (word: string, isInhabited: boolean): string => {
+  const said = securityInGame(word, isInhabited);
+  return said === word ? `${said} security` : said;
+};
