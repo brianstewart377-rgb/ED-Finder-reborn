@@ -2,7 +2,7 @@
   // "My codex": all the member has found, by region of the galaxy, by kind and
   // by colour, and what there is still to find. The site answers once with what
   // there is and what is found; the rest is counted here.
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
   import {
@@ -47,7 +47,14 @@
   import RegionList from './RegionList.svelte';
   import Swatch from './Swatch.svelte';
 
-  let { where }: { where: LastSeen } = $props();
+  let {
+    where,
+    shown: inView = true,
+  }: {
+    where: LastSeen;
+    /** The view is open. */
+    shown?: boolean;
+  } = $props();
 
   let codex = $state.raw<ExobiologyCodex | null>(null);
   let trouble = $state.raw<unknown>(null);
@@ -65,12 +72,22 @@
   onMount(() => {
     void ask();
     // Lines of the journals have come in since: the page beside the game goes
-    // along. All of them are read for it, so not at once.
-    const stop = whenChanged({ flown: 300 }, ask);
+    // along. All of them are read for it, so not at once, and not while they are
+    // on another view: then it is asked for as they come back to this one.
+    const stop = whenChanged({ flown: 300 }, () =>
+      inView ? ask() : (behind = true),
+    );
     return () => {
       stop();
       asking.abort();
     };
+  });
+
+  let behind = false;
+  $effect(() => {
+    if (!inView || !behind) return;
+    behind = false;
+    untrack(() => void ask());
   });
 
   let kind = $state<Kind>(LIFE);

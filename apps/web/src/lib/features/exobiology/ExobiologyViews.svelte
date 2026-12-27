@@ -225,7 +225,10 @@
     aria-labelledby="exo-tab-codex"
     hidden={view !== 'codex'}
   >
-    {#if opened.includes('codex')}<MyCodex {where} />{/if}
+    {#if opened.includes('codex')}<MyCodex
+        {where}
+        shown={view === 'codex'}
+      />{/if}
   </div>
   <div
     id="exo-view-flown"

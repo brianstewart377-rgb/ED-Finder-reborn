@@ -449,6 +449,8 @@
   small {
     display: block;
     margin-top: 0.1rem;
+    /* A commander's name can be 22 letters with no space. */
+    overflow-wrap: anywhere;
     color: var(--text-muted);
     font-family: var(--font-sans);
     font-size: 0.78rem;

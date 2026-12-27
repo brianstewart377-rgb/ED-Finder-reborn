@@ -652,6 +652,36 @@ describe('the page', () => {
     ).toHaveAttribute('href', '/account');
   });
 
+  it('goes along with their journals while it is looked at, and only catches up after that', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await open();
+      /** They scan something, more than five minutes after the last reading. */
+      const fly = async () => {
+        await vi.advanceTimersByTimeAsync(6 * 60_000);
+        fakeChanges.say('flown');
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      const tab = (name: string) =>
+        fireEvent.click(screen.getByRole('tab', { name }));
+      expect(asked).toHaveBeenCalledTimes(1);
+      await fly();
+      expect(asked).toHaveBeenCalledTimes(2);
+      // All of their journals are read for it: not for a view nobody sees.
+      await tab('Targets');
+      await fly();
+      await fly();
+      expect(asked).toHaveBeenCalledTimes(2);
+      await tab('My codex');
+      expect(asked).toHaveBeenCalledTimes(3);
+      await tab('Targets');
+      await tab('My codex');
+      expect(asked).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks again when it could not be read', async () => {
     asked.mockRejectedValueOnce(new Error('away'));
     render(ExobiologyViews, { first: 'codex' });

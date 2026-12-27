@@ -253,6 +253,26 @@ describe('What a member sees in a window between a phone and a desk', () => {
     // From here on the build has a column beside it.
     cy.viewport(1150, 900);
     everythingHasItsPlace('Home, wider');
+
+    // On a phone, with a name of 22 letters beside each sample.
+    aMembersTrips();
+    cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+    cy.fixture('journeys/exobiology-my-samples.json').then((samples) =>
+      cy.intercept(
+        'GET',
+        '/api/v1/exobiology/my-samples',
+        JSON.parse(
+          JSON.stringify(samples).replaceAll(
+            'Test Pilot',
+            'TESTCOMMANDERSEVENTEEN',
+          ),
+        ),
+      ),
+    );
+    cy.viewport(390, 844);
+    open('/exobiology?view=mine');
+    cy.contains('[data-testid=exo-sample]', 'TESTCOMMANDERSEVENTEEN');
+    everythingHasItsPlace('My samples, on a phone');
   });
 
   // Chrome's "Very large". A window has the page of a narrower one then.
