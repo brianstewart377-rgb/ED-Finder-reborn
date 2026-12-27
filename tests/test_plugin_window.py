@@ -43,45 +43,45 @@ SYSTEM = [jumped(HOME_ADDRESS, name=HOME), honk(3), *planet("A 1", 1), *planet("
 
 def test_the_table_says_where_to_go_first_and_what_it_pays(flying):
     head, rows = flying(*SYSTEM)
-    assert head == "Best so far"
+    assert head == "Best planets so far"
     head, rows = flying(found(3))
     assert head == "Planets with life, best first" and [row.name for row in rows] == ["A 2", "A 1", "A 3"]
     # The same figure as the panel over the game has.
     _, spots, _, _ = flying.life.spots_now(4)
     assert [row.what.split("\n")[0] for row in rows[:2]] == [spot.pays for spot in spots[:2]] and not spots[2].pays
-    assert rows[0].what == "21 M, or 104 M with the bonus\nLikely Stratum Tectonicas and 4 more · not walked on" and (rows[0].far, rows[0].weight) == ("812 ls", "0.24 g")
-    assert rows[2].what.endswith(" · walked on already") and "walked on already" not in rows[0].what + rows[1].what
+    assert rows[0].what == "21 M, or 104 M with the bonus\nLikely Stratum Tectonicas and 4 more kinds · not walked on" and (rows[0].far, rows[0].weight) == ("812 ls", "0.24 g")
+    assert rows[2].what.endswith(" · walked on") and all(row.what.endswith(" · not walked on") for row in rows[:2])
 
 
 def test_at_a_planet_its_kinds_with_the_samples_and_then_the_next(flying):
     flying(*SYSTEM, found(3), mapped("Stratum", "Bacterium", name="A 2", number=2), near("ApproachBody", 2))
     head, rows = flying({**sampled(scan="Log", number=2), "Species_Localised": "Stratum Tectonicas"})
-    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("21 M, or 105 M with the bonus\n2 kinds left · not walked on")
-    assert rows[1] == ("", "", "with the bonus", "", "")
-    assert (rows[2].name, rows[2].what, rows[2].pays, rows[2].far) == ("", "Stratum Tectonicas", "95 M", "1 of 3")
+    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("21 M, or 105 M with the bonus\n2 kinds left to sample · not walked on")
+    assert rows[1] == ("", "", "each with the bonus", "", "")
+    assert (rows[2].name, rows[2].what, rows[2].pays, rows[2].far) == ("", "Stratum Tectonicas", "95 M", "1 of 3 samples")
     assert rows[3].what.startswith("Bacterium") and rows[3].far == ""
-    assert rows[4].name == "then A 1" and rows[5].what == "and 1 more"
+    assert rows[4].name == "then A 1" and rows[5].what == "1 more planet with life"
     _, rows = flying(sampled(number=2), sampled("Bacterium", "Bacterial_01", number=2))
-    assert rows[0].what == "Nothing left here · not walked on" and {rows[2].far, rows[3].far} == {"done"}
+    assert rows[0].what == "Nothing left to sample here · not walked on" and {rows[2].far, rows[3].far} == {"done"}
 
 
 @pytest.mark.parametrize("spot, what", [
-    (Spot("A", False, 3), "3 signals · not walked on"), (Spot("A", None, None), "Life not counted"), (Spot("A", True, 1), "1 signal · walked on already"),
-    (Spot("A", False, 1, likely="1 in 7: Stratum Tectonicas", named=True, pays="1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium"),
-     "1 in 7: Stratum Tectonicas 19 M, or 95 M with the bonus, else Bacterium\nNot walked on"),
-    (Spot("A", True, 5, likely="1 in 10 for Concha Aureolas", pays="10 M, or 48 M with the bonus"),
-     "10 M, or 48 M with the bonus\n1 in 10 for Concha Aureolas · walked on already"),
-    (Spot("A", None, 1, likely="likely good"), "Likely good"), (Spot("A", None, 1, likely="little here"), "Little here"),
-    (Spot("A", None, 2, likely="likely Stratum Tectonicas and 1 more", new="codex: new species"),
-     "Likely Stratum Tectonicas and 1 more · codex: new species")], ids=str)
+    (Spot("A", False, 3), "3 life signals · not walked on"), (Spot("A", None, None), "Life not counted: scan it in the FSS"), (Spot("A", True, 1), "1 life signal · walked on"),
+    (Spot("A", False, 1, likely="1 in 7 chance of Stratum Tectonicas", named=True, pays="1 in 7 chance of Stratum Tectonicas: 19 M, or 95 M with the bonus. Otherwise it is Bacterium"),
+     "1 in 7 chance of Stratum Tectonicas: 19 M, or 95 M with the bonus. Otherwise it is Bacterium\nNot walked on"),
+    (Spot("A", True, 5, likely="1 in 10 chance of Concha Aureolas", pays="10 M, or 48 M with the bonus"),
+     "10 M, or 48 M with the bonus\n1 in 10 chance of Concha Aureolas · walked on"),
+    (Spot("A", None, 1, likely="likely life worth 35 M or more with the bonus"), "Likely life worth 35 M or more with the bonus"), (Spot("A", None, 1, likely="likely pays little"), "Likely pays little"),
+    (Spot("A", None, 2, likely="likely Stratum Tectonicas and 1 more kind", new="codex: new species"),
+     "Likely Stratum Tectonicas and 1 more kind · codex: new species")], ids=str)
 def test_what_lives_there_in_the_words_of_the_panel(spot, what):
-    _, [row] = planets.table(None, [spot], 0, "")
+    _, [row] = planets.table(None, [spot], "", "")
     assert row.what == what and row.pays == ""
 
 
 def test_the_line_above_is_true_of_every_planet_below_it():
     def head(*spots):
-        return planets.table(None, list(spots), 0, "")[0]
+        return planets.table(None, list(spots), "", "")[0]
     paid = {"likely": "likely Stratum Tectonicas", "pays": "19 M, or 95 M with the bonus"}
     walked, unknown = Spot("A 1", True, 1, **paid), Spot("A 2", False, None)
     assert head(walked) == "A planet with life" and head(walked, walked) == "Planets with life, best first"
@@ -89,12 +89,37 @@ def test_the_line_above_is_true_of_every_planet_below_it():
 
 
 def test_what_is_said_without_a_planet_and_that_the_table_is_large_enough():
-    assert planets.table(None, [], 0, "3 of 12 bodies still to scan") == ("3 of 12 bodies still to scan", [])
+    assert planets.table(None, [], "", "3 of 12 bodies still to scan") == ("3 of 12 bodies still to scan", [])
     kinds = tuple(Sampled("Bacterium", 0, "5 M", False) for _ in range(9))
-    _, rows = planets.table(Spot("A 1", False, 9, kinds=kinds, unknown=3), [Spot("A 2", False, 1)], 6, "")
+    _, rows = planets.table(Spot("A 1", False, 9, kinds=kinds, unknown=3), [Spot("A 2", False, 1)], "6 more planets with life", "")
     assert len(rows) <= planets.ROWS_MOST
-    _, rows = planets.table(None, [Spot("A %d" % number, False, 1) for number in range(4)], 6, "")
+    _, rows = planets.table(None, [Spot("A %d" % number, False, 1) for number in range(4)], "6 more planets with life", "")
     assert len(rows) <= planets.ROWS_MOST
+
+
+def test_a_line_goes_on_between_its_parts_and_never_inside_a_figure():
+    """"walked on" alone on the next row would say the opposite."""
+    from importlib import import_module
+    whole = import_module("edfinder_planets").whole_parts
+    def pieces(text):
+        return [one.replace("\u00a0", " ") for one in whole(text).split(" ")]
+    assert pieces("Likely Stratum Tectonicas and 2 more kinds · not walked on") == ["Likely Stratum Tectonicas and 2 more kinds ·", "not walked on"]
+    long = pieces("21 M, or 104 M with the bonus\n1 in 4 chance of life worth 35 M or more with the bonus · not walked on")
+    assert long[-1] == "not walked on" and any(one.endswith("\n1 in 4") for one in long) and {"35 M", "chance"} <= set(long)
+    target = pieces("1 jump · 64% chance of Stratum Tectonicas. If all of it is there: 62 to 79 M, or 310 to 395 M with the bonus · codex: new species")
+    assert target[0] == "1 jump ·" and {"62 to 79 M,", "310 to 395 M"} <= set(target) and target[-1] == "codex: new species"
+    assert pieces("Bacterium Aurasus") == ["Bacterium", "Aurasus"]
+
+
+def test_the_table_is_narrower_while_the_kinds_of_life_stand_beside_it(flying):
+    """What each kind pays has a column of its own then, and the window is not to grow by it."""
+    def widths():
+        return {line[1]["wraplength"] for line in flying.ui["planets"].cells}
+    flying(*SYSTEM, found(3))
+    [widest] = widths()
+    flying(near("ApproachBody", 2), mapped("Stratum", "Bacterium", name="A 2", number=2))
+    [narrower] = widths()
+    assert 0 < narrower < widest
 
 
 def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
@@ -104,7 +129,7 @@ def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
     widget = type(flying.ui["frame"])
     monkeypatch.setattr(widget, "grid", lambda self, **where: placed.setdefault(id(self), (self, where)) and None)
     monkeypatch.setattr(wiring, "_route", types.SimpleNamespace(attach=lambda frame, row, wide: placed.update(route=row), playing=True,
-                                                                  copy_next=lambda: None, just_came=lambda: None, on_trip=lambda: False))
+                                                                  copy_next=lambda: None, done_here=lambda: None, just_came=lambda: None, on_trip=lambda: False))
     plugin.plugin_app(None)
     row = {name: placed[id(flying.ui[name])][1]["row"] for name in ("keys", "target", "unsold", "carriers", "site", "goods")}
     table = placed[id(flying.ui["planets"].frame)][1]["row"]
@@ -141,9 +166,9 @@ def test_one_line_is_enough_while_all_goes_well(ticked, waiting, said):
 
 
 def test_while_nothing_is_played_no_target_is_promised(flying, monkeypatch):
-    route = types.SimpleNamespace(playing=False, copy_next=lambda: None, just_came=lambda: None, on_trip=lambda: False)
+    route = types.SimpleNamespace(playing=False, copy_next=lambda: None, done_here=lambda: None, just_came=lambda: None, on_trip=lambda: False)
     monkeypatch.setattr(wiring, "_route", route)
-    seen = plugin.TargetView(["Next target: after your next jump"])
+    seen = plugin.TargetView(["Next target: known after your next jump"])
     monkeypatch.setattr(wiring, "_target", types.SimpleNamespace(view=lambda: plugin.TargetView(list(seen.lines)), in_short=lambda: None))
     plugin._show_target()
     assert not flying.ui["target"].shown

@@ -11,7 +11,7 @@ from typing import Any, Callable, Optional
 import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
-from edfinder_planets import Table, table
+from edfinder_planets import Table, table, whole_parts
 from edfinder_watcher import changes_what_is_on_board
 from edfinder_this_pc import LEAVE_IT, TICK_HERE
 from edfinder_wiring import (
@@ -124,15 +124,18 @@ def _show_unsold() -> None:
     _show_or_hide("unsold", bool(worth))
     if not worth:
         return
-    said = "Unsold samples on board: %s" % worth
+    said = "Samples on board: %s" % worth
     if wiring._watcher is not None and wiring._watcher.buys_samples:
-        said, buyers = said + "\nThey are bought here", ()
+        said, buyers = said + "\nSell them here", ()
+    # Where the trip's stop above says where, that has the key.
+    buyers = wiring._not_the_stop(buyers)
     if buyers:
         said += "\nSell at %s" % whole_parts(buyers[0].words())
-        said += "\nLarge pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 else ""
+        said += "\nNearest with a large pad: %s" % whole_parts(buyers[1].words()) if len(buyers) > 1 else ""
     _ui["unsold_text"]["text"] = said
-    # The two can be in one system: one key then.
-    names = tuple(dict.fromkeys(one.system for one in buyers))
+    # The two can be in one system: one key then. And none for the system of the trip's stop, which has its own.
+    stop = wiring._route.said() if wiring._route is not None and wiring._route.on_trip() else None
+    names = tuple(dict.fromkeys(one.system for one in buyers if stop is None or one.system != stop.system))
     for number, name in enumerate(("unsold_copy", "unsold_copy_large")):
         _show_or_hide(name, number < len(names))
         if number < len(names) and names != _ui.get("unsold_systems"):
@@ -216,13 +219,6 @@ def _at_the_map(entry: Any) -> None:
         _copied(frame, name)
 
 
-def whole_parts(line: str) -> str:
-    """A line too long for the window goes on below between two of its parts, and not
-    between a figure and what it counts."""
-    parts = line.split(" · ")
-    return line if len(parts) == 1 else "\u00a0· ".join(part.replace(" ", "\u00a0") for part in parts)
-
-
 def _show_planets(_event: Any = None) -> None:
     if wiring._life is not None and _ui.get("planets") is not None:
         _ui["planets"].show(*table(*wiring._life.looked()))
@@ -304,7 +300,7 @@ def _show_target(_event: Any = None) -> None:
         # "after your next jump" is no news while the game is shut.
         seen.lines = []
     _show_or_hide("target", bool(seen.lines))
-    _ui["target_text"]["text"] = "\n".join(seen.lines)
+    _ui["target_text"]["text"] = whole_parts("\n".join(seen.lines))
     _show_or_hide("target_buttons", seen.system is not None)
     if seen.system != _ui.get("target_system"):
         _ui["target_copy"]["text"] = copy_words(seen.name) if seen.name else ""

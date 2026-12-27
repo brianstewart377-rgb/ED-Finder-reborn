@@ -240,7 +240,10 @@
 
   <div class={['below', { both: told.life.length && told.built?.builds }]}>
     {#if told.life.length}<YearLife life={told.life} />{/if}
-    {#if told.built?.builds}<YearBuilt built={told.built} />{/if}
+    {#if told.built?.builds}<YearBuilt
+        built={told.built}
+        period={periodName(told.period)}
+      />{/if}
   </div>
 
   <p class="from">

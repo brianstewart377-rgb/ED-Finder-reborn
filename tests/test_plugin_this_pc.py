@@ -38,8 +38,8 @@ def this_pc(ticked=(), **saved):
     # All of it goes: the status line above says so, and this one is not there.
     (KINDS, "22:41", 0, ""),
     (["place"], "22:41", 0, "This PC sends: builds, your location\nNot sent from here: exploration, carrier location"),
-    ([], "22:41", 1, "1 line waiting, last sent at 22:41\nThis PC sends: builds\nNot sent from here: exploration, your location, carrier location"),
-    (KINDS, None, 3120, "3,120 lines waiting")])
+    ([], "22:41", 1, "1 line still to send, last sent at 22:41\nThis PC sends: builds\nNot sent from here: exploration, your location, carrier location"),
+    (KINDS, None, 3120, "3,120 lines still to send")])
 def test_the_line_says_what_does_not_go_and_what_waits(ticked, last, waiting, line):
     assert this_pc(ticked).line(last, waiting) == line
 
@@ -194,7 +194,7 @@ WORTH = {"worth_cr": 190_000_000, "samples": 2, "as_of": "2026-12-26T12:00:00+00
 
 
 @pytest.mark.parametrize("told, words", [
-    (NEAR, "Abraham Lincoln, Sol · 14 ly"), (SMALL, "Test Outpost, Achenar · 3.3 ly, 25,940 ls out · no large pad"),
+    (NEAR, "Abraham Lincoln, Sol · 14 ly"), (SMALL, "Test Outpost, Achenar · 3.3 ly, 25,940 ls from the star · no large pad"),
     ({**NEAR, "distance_ly": 0, "distance_to_arrival_ls": None, "largest_pad": None}, "Abraham Lincoln, Sol · in this system"),
     # The member's own carrier, as ED-Finder names it.
     ({"station": "your carrier ABC-011 (leaves in 12 min)", "system": "Achenar", "distance_ly": 3.3, "distance_to_arrival_ls": None,
@@ -231,8 +231,8 @@ def test_the_window_says_where_and_copies_the_system(window, monkeypatch):
     assert window.said("unsold") is None
     plugin.ExploreChoice(lambda: window.config).choose(True)
     show()
-    assert window.said("unsold") == ("Unsold samples on board: 190 M\nSell at Test Outpost, Achenar · 3.3 ly, 25,940 ls out · "
-                                     "no large pad\nLarge pad: Abraham Lincoln, Sol · 14 ly")
+    assert window.said("unsold") == ("Samples on board: 190 M\nSell at Test Outpost, Achenar · 3.3 ly, 25,940 ls from the star · "
+                                     "no large pad\nNearest with a large pad: Abraham Lincoln, Sol · 14 ly")
     window.ui["unsold_copy"]["command"]()
     assert copied == ["Achenar"] and window.ui["unsold_copy"]["text"] == "Copied Achenar"
     window.ui["unsold_copy_large"]["command"]()
@@ -244,12 +244,32 @@ def test_the_window_says_where_and_copies_the_system(window, monkeypatch):
     # The nearest has no large pad, and one in the same system has: one name, one key.
     wiring._unsold.told(MY_FID, {**WORTH, "sell_at": SMALL, "sell_at_large_pad": {**NEAR, "system": "Achenar"}})
     show()
-    assert "Large pad: Abraham Lincoln, Achenar" in window.said("unsold")
+    assert "Nearest with a large pad: Abraham Lincoln, Achenar" in window.said("unsold")
     assert window.ui["unsold_copy"]["text"] == "Copy Achenar" and not window.ui["unsold_copy_large"].shown
+    # While the trip's next stop is that place, the stop has said it, with its key.
+    trip = types.SimpleNamespace(on_trip=lambda: True, said=lambda: plugin.route.Said("Next stop 3 of 3: Sol", buy="Sell samples and scans at your carrier ABC-011", system="Sol"),
+                                 copy_next=lambda: None, just_came=lambda: None, done_here=lambda: None, trips_next=lambda: None)
+    mine = {**NEAR, "station": "Your carrier ABC-011 (leaves in 12 min)"}
+    monkeypatch.setattr(wiring, "_route", trip)
+    wiring._unsold.told(MY_FID, {**WORTH, "sell_at": mine})
+    show()
+    assert window.said("unsold") == "Samples on board: 190 M" and not window.ui["unsold_copy"].shown
+    # Another place in the same system is named, and that system has a key above; one elsewhere has its own.
+    wiring._unsold.told(MY_FID, {**WORTH, "sell_at": NEAR})
+    show()
+    assert "Sell at Abraham Lincoln, Sol" in window.said("unsold") and not window.ui["unsold_copy"].shown
+    wiring._unsold.told(MY_FID, {**WORTH, "sell_at": SMALL, "sell_at_large_pad": mine})
+    show()
+    # Also where the stop is the one with the large pad: no second place beside it.
+    assert window.said("unsold") == "Samples on board: 190 M" and not window.ui["unsold_copy"].shown and not window.ui["unsold_copy_large"].shown
+    monkeypatch.setattr(wiring, "_route", None)
+    wiring._unsold.told(MY_FID, {**WORTH, "sell_at": mine})
+    show()
+    assert "Sell at your carrier ABC-011 (leaves in 12 min), Sol · 14 ly" in window.said("unsold") and window.ui["unsold_copy"].shown
     # Docked where they are bought: no other place is named.
     wiring._watcher.buys_samples = True
     show()
-    assert window.said("unsold") == "Unsold samples on board: 190 M\nThey are bought here" and not window.ui["unsold_copy"].shown
+    assert window.said("unsold") == "Samples on board: 190 M\nSell them here" and not window.ui["unsold_copy"].shown
     wiring._watcher.buys_samples = False
     wiring._unsold.told(MY_FID, None)
     show()

@@ -151,7 +151,7 @@ class Banks:
             if abs(left) >= SAID_WITHIN_WEEKS * WEEK:
                 continue
             who = "Carrier %s's bank" % sign if len(each) > 1 and sign else "Your carrier's bank"
-            out.append("%s %s about %s%s: %.0f M on %s, %.0f M a week" % (
+            out.append("%s %s about %s%s. It held %.0f M on %s, and the carrier costs %.0f M a week" % (
                 who, "lasts until" if left > 0 else "ran out", day(bank.until()), "" if left > 0 else ", unless you paid in since",
                 bank.held, day(bank.at), bank.weekly))
         return out

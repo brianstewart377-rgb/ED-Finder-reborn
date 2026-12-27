@@ -82,7 +82,7 @@ class Stop:
     def way_in(self, planets: "list[dict]") -> str:
         """How far the furthest of them is from the star, where that is far."""
         far = max((planet["far"] or 0 for planet in planets), default=0)
-        return ", {:,.0f} ls from the star".format(far) if far > LONG_FLIGHT_LS else ""
+        return ", {:,.0f} ls from the main star".format(far) if far > LONG_FLIGHT_LS else ""
 
     def _if_there(self) -> str:
         return "if %s is there" % ("all of it" if sum(len(planet["kinds"]) for planet in self.planets) > 1 else "it")
@@ -96,8 +96,10 @@ class Stop:
         words = self.all_life.words()
         if all(planet["seen"] for planet in self.planets):
             return [words, chance]
-        found = "%s, %s" % (words, self._if_there())
-        return [chance, found] if any(planet["seen"] for planet in self.planets) else ["%s: %s" % (chance, found)]
+        if len(self.planets) == 1 and len(self.planets[0]["kinds"]) == 1:
+            return [chance.replace("that it is there", "of %s" % words)]
+        # The chance is of the best paid life, and the sum is for all of it.
+        return ["%s. If all of it is there: %s" % (chance, words)]
 
     def worth(self) -> str:
         """For an older ED-Finder. The average has the chance in it already, so where that is low
@@ -117,8 +119,8 @@ class Stop:
         # Where there is more than one, which of them that is.
         named = best["kinds"][0]["name"] if len(life) > 1 else ""
         if best["seen"]:
-            return ("%s seen there" % named).strip()
-        return "chance %s%d%%" % ("of %s " % named if named else "", min(99, int(best["chance"] * 100 + 0.5)))
+            return "%s was seen there" % (named or "it")
+        return "%d%% chance %s" % (min(99, int(best["chance"] * 100 + 0.5)), "of %s" % named if named else "that it is there")
 
 
 def kinds_of(planet: dict) -> "list[dict]":
@@ -146,7 +148,7 @@ def new_words(planets: "list[dict]") -> str:
 def few_words(names: "list[str]") -> str:
     """The first of them by name, and how many more: never "1 more", its name is no longer."""
     many = len(names) > MOST_NAMED + 1
-    return in_words([*names[:MOST_NAMED], "%d more" % (len(names) - MOST_NAMED)] if many else names)
+    return in_words([*names[:MOST_NAMED], "%d more kinds" % (len(names) - MOST_NAMED)] if many else names)
 
 
 def in_words(names: "list[str]") -> str:
@@ -517,7 +519,7 @@ class NextTarget:
         if self.problem is not None:
             return self.problem
         if now is None:
-            return "after your next jump"
+            return "known after your next jump"
         if self.arrived or self.used_up or self.answered != (now[0], now[1].system):
             return "looking…"
         if not self.known:
@@ -593,7 +595,7 @@ class NextTarget:
         key, site = self.settings()
         if not key or not safe_address(site):
             # What to do about it is in the window's first line already.
-            self._failed("once your key is in", stop=True)
+            self._failed("put your key in Settings first", stop=True)
             self.changed()
             return None
         fid, body = question
@@ -613,9 +615,9 @@ class NextTarget:
                 self.not_before = self.clock()
                 return self._ask()
             if status == 401:
-                self._failed("once ED-Finder accepts the key", stop=True)
+                self._failed("ED-Finder did not accept your key", stop=True)
             elif status in (404, 405, 422):
-                self._failed("this ED-Finder cannot say", NO_SUCH_ADDRESS_SECONDS)
+                self._failed("this ED-Finder is too old to say", NO_SUCH_ADDRESS_SECONDS)
             elif status != 200:
                 self._failed("no answer from ED-Finder", more if isinstance(more, int) else 0)
         self.changed()

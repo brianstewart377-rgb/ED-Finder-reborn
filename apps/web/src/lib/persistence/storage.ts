@@ -1502,6 +1502,9 @@ export interface NextTargets {
   species?: string;
   /** The commander it was for, by their Frontier ID. */
   whose?: string | null;
+  /** When they last flew along it: something of it was pressed, or they came to one
+   * of its systems. */
+  used_at?: string;
   stops: NextTargetStop[];
 }
 export interface NextTargetStop {
@@ -1591,6 +1594,7 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
     ...(typeof value.range_ly === 'number' ? { range_ly: value.range_ly } : {}),
     ...(typeof value.species === 'string' ? { species: value.species } : {}),
     ...(typeof value.whose === 'string' ? { whose: value.whose } : {}),
+    ...(typeof value.used_at === 'string' ? { used_at: value.used_at } : {}),
     stops,
   };
 });

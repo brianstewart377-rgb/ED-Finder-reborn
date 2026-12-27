@@ -129,6 +129,7 @@ no code was copied. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import sys
@@ -181,7 +182,7 @@ if WHOLE:
     from edfinder_choices import tell_of_the_new
     from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
     from edfinder_journal import _capi_time, fleet_carrier_event
-    from edfinder_life import Life
+    from edfinder_life import KIND_NAMES, Life
     from edfinder_missed import Missed, Taken
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
@@ -246,6 +247,8 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._life.on_board = wiring._unsold.happened
     if wiring._route is not None:
         wiring._life.hauls = wiring._route.shopping
+        wiring._route.sampled = functools.partial(wiring._life.sampled_here, route.SampledThere)
+        wiring._route.kinds = KIND_NAMES
     if wiring._over is not None:
         wiring._life.on_note = wiring._over.note
     wiring._sender.start()
@@ -303,7 +306,7 @@ def capi_fleetcarrier(data: Any) -> Optional[str]:
         if event is None or not fid:
             return None
         wiring._sender.add(fid, event, None)
-        _tell("Carrier goods read %s · %s" % ("{:,}".format(len(event["Cargo"])), time.strftime("%H:%M")))
+        _tell("Your carrier's goods were read %s: %s kinds" % (time.strftime("%H:%M"), "{:,}".format(len(event["Cargo"]))))
     except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
         logger.exception("ED-Finder: could not read the carrier's goods")
     return None

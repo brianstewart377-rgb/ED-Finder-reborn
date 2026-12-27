@@ -77,7 +77,7 @@ class ThisPC:
         off = [SENT_KINDS[kind][0] for kind in SENT_KINDS if not ticked.get(kind)]
         out = []
         if waiting:
-            out.append("%s line%s waiting%s" % ("{:,}".format(waiting), "" if waiting == 1 else "s", ", last sent at %s" % last if last else ""))
+            out.append("%s line%s still to send%s" % ("{:,}".format(waiting), "" if waiting == 1 else "s", ", last sent at %s" % last if last else ""))
         if off:
             out += ["This PC sends: %s" % ", ".join(on), "Not sent from here: %s" % ", ".join(off)]
         return "\n".join(out)

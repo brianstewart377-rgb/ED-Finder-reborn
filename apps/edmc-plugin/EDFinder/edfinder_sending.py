@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.23.0"
+VERSION = "0.24.0"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
@@ -684,7 +684,7 @@ class Sender:
         """With the running total of events the site refused, if any, added: the
         window keeps only the last line, and "send past journals" is many
         batches, so a note about one batch would be gone with the next."""
-        return text + " · %d refused, see EDMC's log" % self.refused if self.refused else text
+        return text + " · %d line%s refused, see EDMC's log" % (self.refused, "" if self.refused == 1 else "s") if self.refused else text
 
     def send_events(self, waiting: list, key: str, site: str) -> bool:
         """Send these events. False when the site could not take them now."""
