@@ -22,7 +22,6 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from edfinder_api.cpe.body_facts import ECONOMIES
-from edfinder_api.cpe.goods import CLOSED_AT_FIRST, market_openers
 
 from .engine import KINDS, ORBITAL
 from .problem import BadRequest, NoPlan, Options, Problem, Target
@@ -80,18 +79,14 @@ def _room(problem: Problem, body_ref: str, options: Options) -> Why | None:
 def _best(problem: Problem, target: Target, options: Options) -> Solution | None:
     """The best layout that has the economy decide what the port sells; None
     where there is none."""
-    try:
-        solution = solve(problem, replace(options, targets=(target,)))
-        (port,) = solution.targets
-        if not port.short_by:
-            return solution
-        ranked = list(port.economies)
-        if len(ranked) < 2 or ranked[1] != target.first:
+    for place in (target, replace(target, second_will_do=True)):
+        try:
+            solution = solve(problem, replace(options, targets=(place,)))
+        except NoPlan:
             return None
-        solution = solve(problem, replace(options, targets=(replace(target, behind=ranked[0]),)))
-        return None if solution.targets[0].short_by else solution
-    except NoPlan:
-        return None
+        if not solution.targets[0].short_by:
+            return solution
+    return None
 
 
 def body_choices(problem: Problem, body_ref: str, options: Options) -> Choices:
@@ -103,12 +98,7 @@ def body_choices(problem: Problem, body_ref: str, options: Options) -> Choices:
     if why is not None:
         return Choices((), why, True, round(time.perf_counter() - started, 3))
     now, _ = sold(problem, problem.sites)
-    # A port that would open with no market is no answer to what to sell,
-    # unless something in the plan opens it.
-    opened = any(site.facility_id in market_openers()["system"]
-                 for site in problem.sites if site.status != "demolished")
-    options = replace(options, floors=(), keep_planned=True, fill=False, only_body=body_ref,
-                      forbid=options.forbid | (frozenset() if opened else CLOSED_AT_FIRST))
+    options = replace(options, floors=(), keep_planned=True, fill=False, only_body=body_ref)
     limit = options.time_limit
     found: dict[frozenset, tuple[list[str], Solution]] = {}
     complete = True
@@ -124,7 +114,7 @@ def body_choices(problem: Problem, body_ref: str, options: Options) -> Choices:
         builds = frozenset(Counter((step.site.facility_id, step.site.slot_kind)
                                    for step in solution.new_sites).items())
         same, first = found.get(builds, ([], solution))
-        if first.targets[0].target.behind and not solution.targets[0].target.behind:
+        if first.targets[0].second_to and not solution.targets[0].second_to:
             # The strongest there is named first, and nothing is then second to it.
             found[builds] = ([economy, *same], solution)
         else:
