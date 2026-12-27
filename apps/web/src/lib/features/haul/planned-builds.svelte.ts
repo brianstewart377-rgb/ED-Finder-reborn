@@ -23,6 +23,7 @@ import {
   planStep,
   sitesIn,
 } from '$lib/features/plan/haul-sites';
+import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 import { bodyWords, resolvePlanLocations } from '$lib/features/plan/locations';
 import {
   findPlannerProject,
@@ -191,11 +192,13 @@ export function createPlannedBuilds(page: {
     get builds() {
       return builds;
     },
-    /** False while it is not known yet what is planned. */
+    /** False while it is not known yet what is planned: in a new browser the
+     * plans are still on their way from the account. */
     get ready() {
       return (
-        !wanted ||
-        (!catalogue.isPending && !figures.isPending && !sites.isPending)
+        !planAccount.waiting &&
+        (!wanted ||
+          (!catalogue.isPending && !figures.isPending && !sites.isPending))
       );
     },
     /** What the planned builds take could not be read. */

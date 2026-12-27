@@ -567,8 +567,11 @@ describe('the carrier link box on the Haul page', () => {
             .map((step) => step.textContent),
         ).toEqual([
           'Start the game as Test Commander Two.',
-          'While you are in the game, press Sign in again here.',
+          'While you are in the game, press Sign in again below.',
         ]);
+        expect(refused).toHaveTextContent(
+          'ED-Finder also asks again by itself while you play with EDMC running.',
+        );
         expect(refused).toHaveTextContent('Last list counted 2 days ago.');
         expect(refused).toHaveTextContent('“Still to buy” may be too high');
         expect(

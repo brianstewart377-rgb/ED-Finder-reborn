@@ -8,6 +8,7 @@
     ShoppingCart,
   } from '@lucide/svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { buildTitle } from './haul';
   import type { HaulCarriers } from './haul-carriers.svelte';
   import type { HaulLooking } from './haul-looking.svelte';
@@ -34,6 +35,13 @@
       : allPlanned.length > 0
         ? `what is planned in ${active?.name}`
         : 'the builds you are counting',
+  );
+  // While they fly from shop to shop the stops are what the page is about.
+  const route = createMyRoute();
+  const shopping = $derived(
+    route.routes.some(
+      (one) => one.kind === 'buying' && one.done < one.stops.length,
+    ),
   );
 </script>
 
@@ -64,7 +72,7 @@
     Fill a carrier
   </Key>
   <Key
-    kind={somethingToBuy ? 'main' : 'quiet'}
+    kind={somethingToBuy && !shopping ? 'main' : 'quiet'}
     aria-expanded={panel === 'where'}
     aria-label={`Where to buy for ${whereTitle}`}
     title={somethingToBuy
