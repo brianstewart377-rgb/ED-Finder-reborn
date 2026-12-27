@@ -1,72 +1,168 @@
 <script lang="ts">
-  // One press: this system is the next stop in EDMC. Nothing where stops
-  // cannot be sent (signed out, or the site has no place for them yet).
+  // One press: this system is the next stop in EDMC, on the PC the game runs on,
+  // whatever the member holds in their hand. Nothing where stops cannot be sent
+  // (signed out, or the site has no place for them yet).
+  //
+  //   <NextInEdmc {stop} />          beside other keys
+  //   <NextInEdmc {stop} main />     what the page is for: on a phone, where a
+  //                                  copied name is no use, it is the large key
   import { Check, Route } from '@lucide/svelte';
+  import { onMount, tick } from 'svelte';
   import type { RouteStop } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
-  import type { MyRouteState } from './my-route.svelte';
-  import { asNextStop, isNextStop, ofTheShopping } from './next-stop';
+  import { createMyRoute, type MyRouteState } from './my-route.svelte';
+  import { asNextStop, isNextStop, ofTheShopping, putNext } from './next-stop';
 
   let {
-    route,
+    route: given,
     stop,
     commander,
+    main = false,
   }: {
-    route: MyRouteState;
+    /** The page's own, where it shows the stops, or has several of these and
+     *  says itself what went wrong. */
+    route?: MyRouteState;
+    /** The system, and in `words` what to do there: EDMC shows them. */
     stop: RouteStop;
     /** Whose stop it is, by their Frontier ID; none for what all of the
      *  member's commanders have together. */
     commander?: string | null;
+    main?: boolean;
   } = $props();
 
+  const own = createMyRoute();
+  const route = $derived(given ?? own);
   const whom = $derived(route.theirs(commander));
   const now = $derived(route.before(whom));
-  const next = $derived(asNextStop(now, stop));
   /** Said where there are two of them. */
   const name = $derived(
     route.commanders.length > 1
       ? route.commanders.find((one) => one.journal_fid === whom)?.commander_name
       : undefined,
   );
+  const forWhom = $derived(name ? ` for ${name}` : '');
+  const which = $derived(`${stop.system_id64} ${stop.words ?? ''}`);
+  /** What was pressed here just now. */
+  let pressed = $state<string | null>(null);
+  /** A shopping list would go for good: that is asked first. */
+  let asking = $state<string | null>(null);
+  let box = $state<HTMLElement>();
 
-  function send(): void {
-    const { stops, done } = next;
-    void route.send(stops, {
-      kind: 'trip',
-      done,
-      ...(whom ? { commander: whom } : {}),
-    });
+  let phone = $state(false);
+  onMount(() => {
+    const query = window.matchMedia?.('(max-width: 40rem)');
+    if (!query) return;
+    const look = () => (phone = query.matches);
+    look();
+    query.addEventListener('change', look);
+    return () => query.removeEventListener('change', look);
+  });
+
+  async function press(event: MouseEvent): Promise<void> {
+    // On a card that opens something else when it is pressed.
+    event.stopPropagation();
+    if (!asNextStop(now, stop).replaces) {
+      send();
+      return;
+    }
+    asking = which;
+    await tick();
+    // The safe answer is the one under the member's hand.
+    box?.querySelector<HTMLElement>('[data-leave]')?.focus();
+  }
+  function send(event?: MouseEvent): void {
+    event?.stopPropagation();
+    asking = null;
+    pressed = which;
+    void putNext(route, whom, stop);
+  }
+  async function leave(event: MouseEvent): Promise<void> {
+    event.stopPropagation();
+    asking = null;
+    await tick();
+    box?.querySelector('button')?.focus();
   }
 </script>
 
 {#if route.ready}
-  {#if isNextStop(now, stop)}
-    <span class="is-next" role="status" data-next-in-edmc="yes"
-      ><Check aria-hidden="true" size={15} />Next in EDMC{name
-        ? ` for ${name}`
-        : ''}</span
-    >
-  {:else}
-    <Key
-      disabled={route.busy}
-      aria-label={`Next stop in EDMC${name ? ` for ${name}` : ''}: ${stop.system}`}
-      title={ofTheShopping(now) ?? (name && `For ${name}`)}
-      onclick={send}
-      data-next-in-edmc="no"
-      >{#snippet icon()}<Route aria-hidden="true" size={15} />{/snippet}Next
-      stop in EDMC</Key
-    >
-  {/if}
+  <span
+    class="next-in-edmc"
+    class:large={main && phone}
+    bind:this={box}
+    data-next-in-edmc={isNextStop(now, stop) ? 'yes' : 'no'}
+  >
+    {#if isNextStop(now, stop)}
+      <span class="is-next" role="status"
+        ><Check aria-hidden="true" size={15} /><span>Next in EDMC{forWhom}</span
+        >
+        {#if pressed === which}<span class="quiet"
+            >It is there within a minute.</span
+          >{/if}</span
+      >
+    {:else if asking === which}
+      <span class="ask" role="group" aria-label={`${stop.system} in EDMC`}>
+        <span>{ofTheShopping(now)}</span>
+        <Key disabled={route.busy} onclick={send}>Send it</Key>
+        <Key onclick={leave} data-leave>Leave it</Key>
+      </span>
+    {:else}
+      <Key
+        kind={main && phone ? 'main' : 'quiet'}
+        disabled={route.busy}
+        aria-label={`Next stop in EDMC${forWhom}: ${stop.system}`}
+        title={ofTheShopping(now) ?? (name && `For ${name}`)}
+        onclick={press}
+        >{#snippet icon()}<Route
+            aria-hidden="true"
+            size={main && phone ? 18 : 15}
+          />{/snippet}Next stop in EDMC</Key
+      >
+    {/if}
+    {#if !given && pressed === which && route.problem}
+      <span class="problem" role="alert">{route.problem}</span>
+    {/if}
+  </span>
 {/if}
 
 <style>
+  .next-in-edmc,
+  .ask {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    max-width: 100%;
+  }
+  /* The whole width, for a thumb. */
+  .large {
+    display: flex;
+    flex: 1 1 100%;
+  }
+  .large > :global(.kit-key) {
+    flex: 1 1 auto;
+    min-height: 3rem;
+  }
   .is-next {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0 0.35rem;
     min-height: 2.25rem;
     color: var(--ok);
     font-size: 0.85rem;
     font-weight: 650;
+    line-height: 1.4;
+  }
+  .quiet {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .is-next > :global(svg) {
+    flex: none;
+  }
+  .ask,
+  .problem {
+    font-size: 0.85rem;
+    line-height: 1.4;
   }
 </style>
