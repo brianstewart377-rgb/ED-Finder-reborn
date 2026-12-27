@@ -57,7 +57,7 @@ describe('one claim at a time', () => {
       whole:
         'You can claim it after your first port: 4.8 ly from Wregoe ZN-X c28-28',
     });
-    expect(line.behind[0]).toBe(
+    expect(line.why).toBe(
       'You have a first port to finish in Achenar. A commander has one claim at a time.',
     );
     expect(line.commander).toBeUndefined();
@@ -72,6 +72,7 @@ describe('one claim at a time', () => {
       words: 'Test Commander Two can claim it now',
       commander: TWO.journal_fid,
     });
+    expect(line.why).toBeUndefined();
     expect(line.behind[0]).toMatch(
       /^Test Commander One has a first port to finish in Achenar\./u,
     );

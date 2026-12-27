@@ -31,6 +31,9 @@ export interface ClaimLine {
   /** "at least 9 claims in a row", where one does not reach: said with what
    *  that means before the rest that is behind it. */
   inARow?: string;
+  /** Why not, where that is theirs and not the system's: said before the rest
+   *  that is behind it. */
+  why?: string;
   /** Behind it, one press away; nothing for a line that says it all. */
   behind: readonly string[];
   /** Where the claim is sold, shown with the rest that is behind it. */
@@ -97,15 +100,17 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
       : may.who
         ? 'You can claim it now'
         : 'You can claim it after your first port';
+    const waits = may.waits.length
+      ? `${may.waits.join(' ')} A commander has one claim at a time.`
+      : null;
     return {
       tone: may.who ? 'yes' : 'not-yet',
       words,
       whole: `${words}: ${ly} from ${seller.system_name ?? seller.station_name}`,
       ...(one ? { commander: one.journal_fid } : {}),
+      ...(waits && !may.who ? { why: waits } : {}),
       behind: [
-        ...(may.waits.length
-          ? [`${may.waits.join(' ')} A commander has one claim at a time.`]
-          : []),
+        ...(waits && may.who ? [waits] : []),
         `A claim reaches ${reach} ly. The game can still refuse one, for a permit say. ${CHECK}`,
       ],
       seller,

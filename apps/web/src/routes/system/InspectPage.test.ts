@@ -493,8 +493,10 @@ describe('the line under the name', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: /^You can claim it/u }),
     );
-    expect(stands()).toHaveTextContent(
-      'You have a first port to finish in Achenar. A commander has one claim at a time.',
+    expect(
+      document.querySelector('[data-can-claim-more]')?.textContent?.trim(),
+    ).toMatch(
+      /^You have a first port to finish in Achenar\. A commander has one claim at a time\./u,
     );
     expect(
       screen.queryByRole('button', { name: /^Go and claim it/u }),

@@ -117,6 +117,7 @@
         {@attach floatBy(() => word)}
       >
         <span class="box cut-main">
+          {#if line.why}<span class="why">{line.why}</span>{/if}
           {#if line.seller}
             {@const { seller } = line}
             {@const said = sellerWords(seller, now)}
@@ -274,6 +275,9 @@
   .quiet {
     color: var(--text-muted);
     font-size: 0.8rem;
+  }
+  .why {
+    margin-bottom: 0.5rem;
   }
   .system {
     font-weight: 600;
