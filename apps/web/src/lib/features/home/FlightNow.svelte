@@ -201,7 +201,7 @@
       label={`Flown ${when}`}
       value={day.light_years}
       format={lightYears}
-      note={`${day.jumps === 1 ? '1 jump' : `${day.jumps} jumps`}, nothing sold`}
+      note={day.jumps === 1 ? '1 jump' : `${day.jumps} jumps`}
     />
   {/if}
 {/snippet}
