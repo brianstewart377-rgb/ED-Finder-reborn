@@ -32,7 +32,12 @@ For one of a member's builds, and each good still to buy there:
   then listed nearest first. Adapted from the ``make_plan`` of
   Yokeshi/Elit-Dangerous-colony-sourcing (MIT; see THIRD_PARTY_NOTICES.md),
   which picks by the number of goods a station covers; Haul picks by tonnes,
-  as its design says. A good answer, not a perfect one.
+  as its design says. That is a good answer and mostly the quicker flight, but
+  not always the fewest stops there are, so a smaller set is looked for as
+  well (``fewer_stops``), with all that the best stations have. One that is
+  about as near takes the place of the stops; one that is further away is
+  named (``FewerStops``), and the member decides. To give the fewest whatever
+  the way would send a member twice as far for each tonne.
 * **The flight in from the star.** Of two sets of stops that cover as much in
   as few stops, the one with less flying in is given, unless its goods come
   from further away (``WORTH_SAVING_LS``, ``FURTHER_FOR_IT_LY``). When a long
@@ -65,15 +70,17 @@ The database keeps, per good, only the best 50 offers in the chosen order, so
 a busy area does not send tens of thousands of rows to Python; the fewest
 stops are picked from those. The stations are ranked in the database over
 every offer in reach, so a station's matches are never undercounted by that
-cap, and only the best 60 stations' offers are sent.
+cap, and only the best 60 stations' offers are sent. Both are looked in for a
+smaller set of stops: what a station further off has of a common good is only
+among its own offers.
 
 All SQL is parameterised.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Collection, Mapping, Optional, Sequence
+from typing import Any, Collection, Literal, Mapping, Optional, Sequence
 
 from edfinder_api.haul import builds, claims, colonies, markets
 
@@ -126,6 +133,9 @@ VERY_LONG_FLIGHT_LS = 50_000
 # The distances those other stops are looked for within, the shortest first:
 # the page can leave stations out by each of them.
 NEARER_LIMITS = (LONG_FLIGHT_LS, VERY_LONG_FLIGHT_LS)
+# The most ways tried to find fewer stops, so that it is always quick. A build's
+# list in a busy place takes a few hundred at most.
+WAYS_TRIED = 5_000
 # Spansh's names for ports on a body's surface: "Planetary Port", "Planetary
 # Outpost", "Settlement", "Odyssey Settlement". A station whose kind is not
 # known counts as not on a surface.
@@ -198,6 +208,16 @@ class ShorterFlights:
     stops: int
     # The furthest of them, in light years.
     furthest_ly: float
+
+
+@dataclass(frozen=True)
+class FewerStops:
+    """Fewer stations than the stops, that leave no more of any good."""
+    # Nearest first.
+    stops: list[Stop]
+    # Why they are not the stops: they are further away, the flights in from
+    # the star are longer, or more of the markets may be out of date.
+    but: Literal["further", "flight", "old"]
 
 
 @dataclass
@@ -296,6 +316,8 @@ class Sellers:
     shorter_flights: Optional[ShorterFlights] = None
     # The systems of the answer that the member has claimed: ports there are theirs.
     own_systems: list[int] = field(default_factory=list)
+    # Set when fewer stations than the stops would do, for less good a flight.
+    fewer_stops: Optional[FewerStops] = None
 
 
 @dataclass(frozen=True)
@@ -499,6 +521,98 @@ def _carried_ly(stops: Sequence[Stop]) -> float:
     """How far a tonne is carried, on average: a big load from far away
     weighs more than a small one, as it is more trips."""
     return sum(stop.offer.distance_ly * stop.tonnes for stop in stops) / max(1, sum(stop.tonnes for stop in stops))
+
+
+def with_stations(offers: Sequence[Offer], stations: Sequence[Station]) -> list[Offer]:
+    """The offers, and with them all that the best stations have. The cap on
+    each good leaves out what a station further off has of a common one, and
+    the station then looks as if it had none."""
+    known = {(offer.market_id, offer.symbol) for offer in offers}
+    return [*offers, *(replace(station.offer, symbol=good.symbol, price=good.price, supply=good.supply)
+                       for station in stations for good in station.goods
+                       if (station.offer.market_id, good.symbol) not in known)]
+
+
+def fewer_stops(offers: Sequence[Offer], to_buy: Mapping[str, int], names: Mapping[str, Optional[str]],
+                stops: Sequence[Stop], left: Sequence[StopGood],
+                now: datetime) -> Optional[tuple[list[Stop], list[StopGood]]]:
+    """Fewer stations than ``stops`` that leave no more of any good than those
+    do: of the smallest sets there are, one that is as good a flight as those
+    where there is one, then the one with the fewest markets that may be out of
+    date, and then the one a tonne is carried the least far from. None where
+    there is none."""
+    uncovered = {good.symbol: good.tonnes for good in left}
+    wanted = {symbol: tonnes - uncovered.get(symbol, 0) for symbol, tonnes in to_buy.items()
+              if tonnes > uncovered.get(symbol, 0)}
+    sold: dict[int, list[Offer]] = {}
+    stock: dict[int, dict[str, int]] = {}
+    for offer in offers:
+        sold.setdefault(offer.market_id, []).append(offer)
+        if offer.symbol in wanted:
+            stock.setdefault(offer.market_id, {})[offer.symbol] = min(offer.supply, wanted[offer.symbol])
+    # A station is never needed where as many others that come before it, as
+    # there may be stops, have as much of all it has: one of those is free.
+    first: list[int] = []
+    for market in sorted(stock, key=lambda one: (is_old(sold[one][0].market_updated_at, now), _nearness(sold[one][0]))):
+        as_good = sum(all(stock[other].get(symbol, 0) >= tonnes for symbol, tonnes in stock[market].items())
+                      for other in first)
+        if as_good < len(stops) - 1:
+            first.append(market)
+    sellers = {symbol: [market for market in first if symbol in stock[market]] for symbol in wanted}
+    found: list[tuple[list[Stop], list[StopGood]]] = []
+    tried = 0
+
+    def look(chosen: list[int], need: Mapping[str, int], more: int) -> None:
+        nonlocal tried
+        if not need:
+            found.append(_biggest_covers([offer for market in chosen for offer in sold[market]], to_buy, names, now))
+            return
+        # One of them has to have some of the good that the fewest sell.
+        for market in sellers[min(need, key=lambda symbol: len(sellers[symbol]))]:
+            if market in chosen:
+                continue
+            tried += 1
+            if tried > WAYS_TRIED:
+                return
+            rest = {symbol: tonnes - stock[market].get(symbol, 0) for symbol, tonnes in need.items()
+                    if tonnes > stock[market].get(symbol, 0)}
+            if more > 1 or not rest:
+                look([*chosen, market], rest, more - 1)
+
+    for count in range(1, len(stops)):
+        look([], wanted, count)
+        if found:
+            return min(found, key=lambda one: (_less_good(one[0], stops) is not None,
+                                               sum(stop.old for stop in one[0]), _carried_ly(one[0])))
+    return None
+
+
+def _less_good(these: Sequence[Stop], those: Sequence[Stop]) -> Optional[Literal["further", "flight", "old"]]:
+    """What is worse about these stops than about those: that they are more
+    than about a jump further away, that the flights in are longer, or that
+    more of the markets may be out of date. None when they are about as good."""
+    if (_carried_ly(these) > _carried_ly(those) + FURTHER_FOR_IT_LY
+            or _furthest_ly(these) > _furthest_ly(those) + FURTHER_FOR_IT_LY):
+        return "further"
+    if _all_flights(these) - _all_flights(those) >= WORTH_SAVING_LS:
+        return "flight"
+    return "old" if sum(stop.old for stop in these) > sum(stop.old for stop in those) else None
+
+
+def stops_for(offers: Sequence[Offer], stations: Sequence[Station], to_buy: Mapping[str, int],
+              names: Mapping[str, Optional[str]],
+              now: datetime) -> tuple[list[Stop], list[StopGood], Optional[FewerStops]]:
+    """The stops the page gives, what they leave uncovered, and the fewer that
+    would do as well but for a longer way. Worked out from the offers and the
+    stations already read: the database is asked nothing more."""
+    stops, left = fewest_stops(offers, to_buy, names, now)
+    fewer = fewer_stops(with_stations(offers, stations), to_buy, names, stops, left, now)
+    if fewer is None:
+        return stops, left, None
+    but = _less_good(fewer[0], stops)
+    if but is None:
+        return *fewer, None
+    return stops, left, FewerStops(fewer[0], but)
 
 
 def _within(offers: Sequence[Offer], limit: int) -> list[Offer]:
@@ -782,7 +896,8 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
         goods.append(GoodSellers(good.symbol, good.name, good.to_buy,
                                  [Seller(offer, offer.supply >= good.to_buy, is_old(offer.market_updated_at, now))
                                   for offer in best]))
-    stops, not_covered = fewest_stops(offers, to_buy, names, now) if position is not None else ([], [])
+    stops, not_covered, fewer = (stops_for(offers, stations, to_buy, names, now) if position is not None
+                                 else ([], [], None))
     shorter = shorter_flights(offers, to_buy, stops, not_covered, now)
 
     # Where the rest of each good the stops leave uncovered can be had: in the
@@ -808,7 +923,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
     places: dict[int, tuple[float, float, float]] = {}
     shown = sorted({one for one in (system_id64, near_id64) if one is not None}
                    | {seller.offer.system_id64 for good in goods for seller in good.sellers}
-                   | {stop.offer.system_id64 for stop in stops}
+                   | {stop.offer.system_id64 for stop in (*stops, *(fewer.stops if fewer is not None else ()))}
                    | {station.offer.system_id64 for station in stations}
                    | {seller.offer.system_id64 for one in elsewhere for seller in one.sellers})
     if galaxy_schema and shown:
@@ -822,7 +937,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
     return Sellers(market_id, system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
                    position is not None, goods, stops, not_covered, stations, system_names, elsewhere,
-                   system_id64, places, shorter, sorted(claimed.intersection(shown)))
+                   system_id64, places, shorter, sorted(claimed.intersection(shown)), fewer)
 
 
 def _offers(rows: Sequence[Mapping[str, Any]]) -> list[Offer]:

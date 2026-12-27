@@ -4009,6 +4009,22 @@ export type HaulElsewhere = {
 };
 
 /**
+ * HaulFewerStops
+ *
+ * Fewer stations than the stops that leave no more of any good, where the way there is not as good.
+ */
+export type HaulFewerStops = {
+    /**
+     * Stations
+     */
+    stations: Array<HaulOffer>;
+    /**
+     * But
+     */
+    but: 'further' | 'flight' | 'old';
+};
+
+/**
  * HaulFinishedBuild
  *
  * A build no longer listed, because its port has been seen standing since the member last read
@@ -4317,6 +4333,7 @@ export type HaulSellersAnswer = {
      */
     stops: Array<HaulStop>;
     shorter_flights?: HaulShorterFlights | null;
+    fewer_stops?: HaulFewerStops | null;
     /**
      * Not Covered
      */
