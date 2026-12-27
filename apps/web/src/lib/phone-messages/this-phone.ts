@@ -131,6 +131,12 @@ export async function switchOffHere(): Promise<void> {
   await (await navigator.serviceWorker.getRegistration())?.unregister();
 }
 
+/** The same for a member who has signed out. It never fails, and it is waited for a few
+ * seconds only: a browser may ask the company behind it first, which may not answer. The
+ * browser goes on with it by itself. */
+export const switchOffSignedOut = (): Promise<void> =>
+  within(LEAVING_MS, switchOffHere()).catch(() => undefined);
+
 /** Tells the site that this phone is about to be signed out, and wants no messages. It
  * never keeps the member from signing out: where the site does not hear it, it hears
  * from the company that the address is gone, once that is given back. */

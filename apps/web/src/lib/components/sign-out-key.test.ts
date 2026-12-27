@@ -4,16 +4,24 @@ import { auth } from '$lib/auth/auth';
 import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 import { keepLastSearch, lastSearch } from '$lib/features/explore/last-search';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+import { switchOffSignedOut } from '$lib/phone-messages/this-phone';
 import SignOutKey from './SignOutKey.svelte';
 
 vi.mock('$lib/auth/auth', () => ({ auth: { signOut: vi.fn() } }));
 vi.mock('$lib/features/plan/account/plan-account.svelte', () => ({
   planAccount: { beforeSignOut: vi.fn(), putAway: vi.fn() },
 }));
+vi.mock('$lib/phone-messages/this-phone', () => ({
+  leaveThisPhone: vi.fn(async () => {}),
+  switchOffSignedOut: vi.fn(async () => {}),
+}));
 const key = () => screen.getByTestId('sign-out');
 
 describe('Sign out, on Account', () => {
-  beforeEach(() => void vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(switchOffSignedOut).mockResolvedValue();
+  });
   afterEach(cleanup);
 
   it('saves what is not saved, signs out once, and takes the plans away', async () => {
@@ -48,6 +56,22 @@ describe('Sign out, on Account', () => {
     await fireEvent.click(key());
     await vi.waitFor(() => expect(lastSearch('one')).toBeNull());
     expect(localStorage.getItem(PERSISTENCE_KEYS.lastSearch)).toBeNull();
+  });
+
+  it('takes the plans and the search away before the phone gives its address back', async () => {
+    keepLastSearch('one', {
+      search: 'near=1&by=economy',
+      words: 'Near Sol',
+      claimable: false,
+    });
+    // The company behind the phone does not answer, or the page is shut by then.
+    vi.mocked(switchOffSignedOut).mockReturnValue(new Promise(() => {}));
+    render(SignOutKey);
+    await fireEvent.click(key());
+    await vi.waitFor(() => expect(switchOffSignedOut).toHaveBeenCalledOnce());
+    expect(auth.signOut).toHaveBeenCalledOnce();
+    expect(planAccount.putAway).toHaveBeenCalledOnce();
+    expect(lastSearch('one')).toBeNull();
   });
 
   it('can be pressed again when it did not work, and keeps the plans', async () => {

@@ -15,11 +15,16 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
-import type { MemberPhone, NewPhone } from '$lib/api/client';
+import type { MemberPhone, MemberPhones, NewPhone } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import PhoneMessages from './PhoneMessages.svelte';
 import { sayStillHere } from './still-here';
-import { knownBy, leaveThisPhone, switchOffHere } from './this-phone';
+import {
+  knownBy,
+  leaveThisPhone,
+  switchOffHere,
+  switchOffSignedOut,
+} from './this-phone';
 
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -153,8 +158,11 @@ const tick = (name: string | RegExp) =>
   within(panel()).getByRole<HTMLInputElement>('checkbox', { name });
 async function open(): Promise<void> {
   render(PhoneMessages);
-  await screen.findByTestId('phone-messages');
+  await answered();
 }
+/** Its frame is there before the site has answered. */
+const answered = () =>
+  waitFor(() => expect(panel().querySelector('.waiting')).toBeNull());
 async function openAndOn(): Promise<void> {
   await open();
   await fireEvent.click(key('On'));
@@ -505,7 +513,38 @@ describe('elsewhere', () => {
     await nothingWrong();
   });
 
-  it('says that it is not there yet, and nothing where the site is away', async () => {
+  it('has its frame from the first moment, as large as what comes into it', async () => {
+    const asked = Promise.withResolvers<MemberPhones>();
+    vi.mocked(api.getMemberPhones).mockReturnValue(asked.promise);
+    render(PhoneMessages);
+    const words = () => panel().textContent.replaceAll(/\s+/gu, ' ');
+    const first = words();
+    expect(first).toContain('Messages on this phone');
+    expect(first).toContain('Your phone asks too: press “Allow”.');
+    // Nobody can press or hear any of it before it is known to be so.
+    expect(within(panel()).queryByRole('button')).toBeNull();
+    asked.resolve({ ready: true, site_key: SITE_KEY, phones: [] });
+    await answered();
+    expect(words()).toBe(first);
+    expect(key('On')).toBeEnabled();
+  });
+
+  it('has the room for the ticks where this phone has them on already', async () => {
+    await openAndOn();
+    cleanup();
+    const asked = Promise.withResolvers<MemberPhones>();
+    vi.mocked(api.getMemberPhones).mockReturnValue(asked.promise);
+    render(PhoneMessages);
+    await waitFor(() =>
+      expect(panel().querySelectorAll('[type=checkbox]')).toHaveLength(3),
+    );
+    expect(within(panel()).queryByRole('checkbox')).toBeNull();
+    asked.resolve({ ready: true, site_key: SITE_KEY, phones: there });
+    await answered();
+    expect(tick(/carrier/)).toBeChecked();
+  });
+
+  it('says that it is not there yet, and where the site is away, with a key to try again', async () => {
     vi.mocked(api.getMemberPhones).mockResolvedValue({
       ready: false,
       site_key: null,
@@ -517,8 +556,18 @@ describe('elsewhere', () => {
     cleanup();
     vi.mocked(api.getMemberPhones).mockRejectedValue(new Error('away'));
     render(PhoneMessages);
-    await waitFor(() => expect(api.getMemberPhones).toHaveBeenCalledTimes(2));
-    expect(screen.queryByTestId('phone-messages')).toBeNull();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This could not be read just now.',
+    );
+    await nothingWrong();
+    vi.mocked(api.getMemberPhones).mockResolvedValue({
+      ready: true,
+      site_key: SITE_KEY,
+      phones: [],
+    });
+    await fireEvent.click(key('Try again'));
+    await waitFor(() => expect(key('On')).toBeEnabled());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -580,6 +629,21 @@ describe('signing out', () => {
     expect(api.leaveMemberPhone).not.toHaveBeenCalled();
     Reflect.deleteProperty(navigator, 'serviceWorker');
     await expect(switchOffHere()).resolves.toBeUndefined();
+  });
+
+  it('waits three seconds at most for a browser that does not give the address back', async () => {
+    await openAndOn();
+    vi.spyOn(pushManager, 'getSubscription').mockResolvedValue({
+      ...subscription()!,
+      unsubscribe: () => new Promise(() => {}),
+    });
+    vi.useFakeTimers();
+    let isDone = false;
+    void switchOffSignedOut().then(() => (isDone = true));
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(isDone).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(isDone).toBe(true);
   });
 });
 

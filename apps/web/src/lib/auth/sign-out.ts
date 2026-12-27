@@ -4,7 +4,10 @@
 import { auth } from '$lib/auth/auth';
 import { forgetLastSearch } from '$lib/features/explore/last-search';
 import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
-import { leaveThisPhone, switchOffHere } from '$lib/phone-messages/this-phone';
+import {
+  leaveThisPhone,
+  switchOffSignedOut,
+} from '$lib/phone-messages/this-phone';
 
 /** Fails where the site does not answer, and then everything stays. `first`: what
  * is to be done before this browser is signed out. */
@@ -15,10 +18,11 @@ export async function leaveThisBrowser(
   await first();
   await leaveThisPhone();
   await auth.signOut();
-  // And no message to a phone where nobody is signed in, whatever the site heard.
-  await switchOffHere().catch(() => undefined);
+  // At once: nothing else may keep them readable here, or be cut off before them.
   planAccount.putAway();
   forgetLastSearch();
+  // And no message to a phone where nobody is signed in, whatever the site heard.
+  await switchOffSignedOut();
 }
 
 export async function signOutHere(): Promise<void> {

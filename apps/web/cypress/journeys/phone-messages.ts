@@ -186,6 +186,34 @@ describe('Messages on a phone', () => {
       });
     });
 
+  it('stand first on Account on a phone, and move nothing when the site has answered', () => {
+    cy.intercept('GET', '/api/v1/phones', (request) =>
+      request.reply({
+        delay: 1_500,
+        body: { ready: true, site_key: `BA${'A'.repeat(85)}`, phones: [] },
+      }),
+    ).as('phones');
+    cy.viewport(390, 844);
+    openAccount();
+    const next = '#plugin-keys-heading';
+    let top = 0;
+    cy.document().then((page) => cy.wrap(page.fonts.ready));
+    cy.get(next).then(([heading]) => {
+      top = heading.getBoundingClientRect().top;
+      const panel = heading.ownerDocument.querySelector(
+        '[data-testid=phone-messages]',
+      )!;
+      expect(panel.getBoundingClientRect().bottom).to.be.at.most(top);
+    });
+    cy.wait('@phones');
+    cy.get('[data-testid=phone-messages]')
+      .contains('button', /^On$/u)
+      .should('be.visible');
+    cy.get(next).should(([heading]) =>
+      expect(heading.getBoundingClientRect().top).to.be.closeTo(top, 1),
+    );
+  });
+
   it('stop on a phone where the member signs out', () => {
     cy.viewport(390, 844);
     openAccount().then((phone) => {

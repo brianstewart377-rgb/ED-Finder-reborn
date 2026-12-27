@@ -156,7 +156,7 @@
 </span>
 
 <style>
-  /* A box of its own, so that it is as tall waiting as it is answered. */
+  /* A box of its own, so that one row is as tall waiting as it is answered. */
   .can-claim {
     display: flex;
     width: fit-content;
