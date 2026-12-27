@@ -491,9 +491,11 @@ describe('Facility picker server previews', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Costs not shown. You can still add builds.',
     );
-    expect(
-      within(facilityButtons()[0].closest('li')!).getByRole('button'),
-    ).toBeEnabled();
+    // Its name, for the preview, and Add.
+    const first = within(facilityButtons()[0].closest('li')!);
+    expect(first.getAllByRole('button')).toHaveLength(2);
+    for (const button of first.getAllByRole('button'))
+      expect(button).toBeEnabled();
     expect(
       document.querySelector('[data-facility-id="installation-t2"]'),
     ).toBeDisabled();
