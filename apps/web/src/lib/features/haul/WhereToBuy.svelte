@@ -55,6 +55,7 @@
     coverText,
     credits,
     furtherOutText,
+    fewerStopsText,
     lightSeconds,
     lightYears,
     marketText,
@@ -178,6 +179,8 @@
   const shorter = $derived(
     answer?.shorter_flights && !stale ? shorterFlightsText(answer) : null,
   );
+  // Fewer stops that the site found and did not give; as long as that holds.
+  const fewer = $derived(answer && !stale ? fewerStopsText(answer) : null);
   let stopsHeading = $state<HTMLElement>();
 
   // The answer as the map takes it; null when there is nothing to show there.
@@ -605,6 +608,9 @@
         </h3>
         <p class="about">
           These stations, nearest first, cover the most of what is still to buy.
+          {#if fewer}
+            <strong data-testid="haul-fewer-stops">{fewer}</strong>
+          {/if}
         </p>
         {#if shorter && answer.shorter_flights}
           {@const limit = answer.shorter_flights.max_arrival_ls}

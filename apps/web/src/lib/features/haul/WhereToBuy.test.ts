@@ -1539,6 +1539,22 @@ describe('a long flight in from the star', () => {
     expect(rememberedOptions().reach).toBe(150);
   });
 
+  it('says that one stop would do, as long as the needs are what they were', async () => {
+    const answer = told.one_stop_would_do as unknown as HaulSellersAnswer;
+    vi.mocked(api.getHaulSellers).mockResolvedValue(answer);
+    const { rerender } = render(WhereToBuy, {
+      marketId: SITE,
+      needs: needsOf(answer),
+    });
+    await findStations();
+    expect(screen.getByTestId('haul-stops').children).toHaveLength(2);
+    expect(screen.getByTestId('haul-fewer-stops')).toHaveTextContent(
+      'One stop would do, but further away: Stillman Settlement (83.6 ly',
+    );
+    await rerender({ marketId: SITE, needs: needsOf(answer, 5) });
+    expect(screen.queryByTestId('haul-fewer-stops')).toBeNull();
+  });
+
   it('does not offer them once what is needed has changed', async () => {
     vi.mocked(api.getHaulSellers).mockResolvedValue(one);
     const { rerender } = render(WhereToBuy, {

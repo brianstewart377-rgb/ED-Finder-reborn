@@ -127,14 +127,12 @@ class Taken:
             self._keep(held)
 
     def took(self, lines: "Iterable[Exploration]") -> None:
-        """They are there. Of a part that was missed, what comes after them is left."""
+        """They are there. Of a part that was missed, what comes before them and after them is left."""
         def change(name: str, entry: dict, start: int, end: int) -> None:
             left = []
             for first, last in entry.get("missed", ()):
-                if end <= first or last <= start:
-                    left.append([first, last])
-                elif end < last:
-                    left.append([end, last])
+                before, after = [first, min(start, last)], [max(end, first), last]
+                left += [part for part in (before, after) if part[0] < part[1]]
             entry["missed"] = left
         self._change(lines, change)
 

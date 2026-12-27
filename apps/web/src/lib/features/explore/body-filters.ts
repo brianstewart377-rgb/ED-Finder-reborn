@@ -51,7 +51,12 @@ export const BODY_FILTER_GROUPS = [
     label: 'Features',
     filters: [
       { key: 'landable_count', label: 'Landable', sliderMax: 50 },
-      { key: 'walkable_count', label: 'Walkable', sliderMax: 50 },
+      {
+        // Members walk on planets with thin air too: this counts the others.
+        key: 'walkable_count',
+        label: 'Landable, no air',
+        sliderMax: 50,
+      },
       { key: 'ring_count', label: 'Rings', sliderMax: 50 },
       { key: 'bio_signal_total', label: 'Biological signals', sliderMax: 50 },
       { key: 'geo_signal_total', label: 'Geological signals', sliderMax: 50 },

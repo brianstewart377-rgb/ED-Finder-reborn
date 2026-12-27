@@ -21,8 +21,17 @@ export function pictureLines(
     Systems: 'systems',
     'Samples of life': 'samples of life',
   };
+  const flown = {
+    figure: figure(told.light_years),
+    words: 'light years flown',
+  };
+  const carried = {
+    figure: figure(told.carried_ly),
+    words: 'light years on a carrier',
+  };
   return [
-    { figure: figure(told.light_years), words: 'light years' },
+    ...(told.light_years || !told.carried_ly ? [flown] : []),
+    ...(told.carried_ly ? [carried] : []),
     ...figuresOf(told).map(({ label, value }) => ({
       figure: figure(value),
       words: plain[label],

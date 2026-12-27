@@ -136,7 +136,10 @@ describe('"Why here?"', () => {
             const reserves = block.querySelector('[data-why-reserves]');
             expect(reserves !== null).toBe(numbers.if_reserve != null);
             if (reserves)
-              expect(said(reserves)).toContain(reserveRangeWords(numbers)!);
+              // The number shown is the one with the best reserves.
+              expect(said(reserves)).toBe(
+                `Reserves are not known, so they count as pristine, the best there is: ${reserveRangeWords(numbers)}.`,
+              );
           }
           // The port's other economies, each with where it would sit.
           const others = [...section.querySelectorAll('[data-why-other]')];

@@ -277,6 +277,23 @@ describe('the top of a system’s Overview', () => {
       expect(panel).toHaveTextContent('Being built: 62% done');
     });
 
+    it('says the security as the game has it since December, at the top and on the Stations tab', async () => {
+      vi.mocked(getSystemPorts).mockResolvedValue({
+        ...PORTS,
+        security: 'Anarchy',
+      });
+      render(SystemDetailTestHost, { props: { id64 } });
+      const top = await glance();
+      await vi.waitFor(() =>
+        expect(top).toHaveTextContent('Criminal, level not known yet, run by'),
+      );
+      const panel = screen.getByText(/^Population 300 million$/u).closest('p')!;
+      expect(panel).toHaveTextContent(
+        'Population 300 million, criminal, level not known yet',
+      );
+      expect(document.body).not.toHaveTextContent(/anarchy security/iu);
+    });
+
     it('says how much of the plan stands', async () => {
       const step = (at: number, status: 'complete' | 'planned') => ({
         schema: 'cpe_site_v1' as const,

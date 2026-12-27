@@ -49,7 +49,10 @@ class Evaluation:
     steps: tuple[StepResult, ...]
     plan_checks: tuple[PlanCheck, ...]
     summary: dict[str, int]
+    # What the next Tier 2 and the next Tier 3 port cost: after the whole plan,
+    # and as things stand now, with only the ports that are built or started.
     next_port_cost: Totals
+    next_port_cost_now: Totals
 
 
 def _cost(
@@ -68,6 +71,10 @@ def _cost(
         template.yellow_cp_generated, template.green_cp_generated,
     )) else ()
     return template.yellow_cp_cost, template.green_cp_cost, rules
+
+
+def _next_port_cost(counted: int) -> Totals:
+    return Totals(cp_rules.t2_port_yellow_cost(counted + 1), cp_rules.t3_port_green_cost(counted + 1))
 
 
 def evaluate_plan(plan: Plan) -> Evaluation:
@@ -109,7 +116,7 @@ def evaluate_plan(plan: Plan) -> Evaluation:
             before_t2, before_t3, t2, t3, (), rules, (),
         )
 
-    now = Totals(t2, t3)
+    now, next_port_cost_now = Totals(t2, t3), _next_port_cost(counted)
     # Building rewards are prospective and credited before planned steps.
     for site in plan.sites:
         if site.status == 'building':
@@ -157,5 +164,5 @@ def evaluate_plan(plan: Plan) -> Evaluation:
                for result in ('OK', 'BLOCKED', 'NEEDS_INFO', 'COUNTED', 'IGNORED')}
     return Evaluation(
         RULEBOOK_RELEASE, now, Totals(t2, t3), steps, plan_checks(plan), summary,
-        Totals(cp_rules.t2_port_yellow_cost(counted + 1), cp_rules.t3_port_green_cost(counted + 1)),
+        _next_port_cost(counted), next_port_cost_now,
     )

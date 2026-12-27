@@ -1588,7 +1588,7 @@
     if (!model.sites.length || primaryProtected) return;
     const agreed = await ask({
       title: 'Abandon this plan?',
-      words: `All ${model.sites.length} sites for ${systemName} will be removed${planAccount.onAccount ? ', on every device you sign in on' : ''}, as if the claim were cancelled. Slot counts are kept.`,
+      words: `${model.sites.length === 1 ? "This plan's 1 site" : `All ${model.sites.length} sites`} for ${systemName} will be removed${planAccount.onAccount ? ', on every device you sign in on' : ''}, as if the claim were cancelled. Slot counts are kept.`,
       yes: 'Abandon it',
       danger: true,
     });

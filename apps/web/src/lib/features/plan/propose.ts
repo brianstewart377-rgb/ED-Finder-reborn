@@ -3,7 +3,7 @@
 // the system's stats should be better, and by how much, or what market a port
 // should have, or both. The route gives a range of layouts, from the cheapest
 // that does it to the strongest; the page shows them as the stops of a slider.
-import { figure } from '$lib/words/figures';
+import { counted, figure } from '$lib/words/figures';
 import type {
   PlanBodiesV1,
   PlanFacilityV1,
@@ -336,7 +336,7 @@ export function weakLinkNote(stop: PlanProposalV1): string | null {
   const lines: string[] = [];
   if (weakOnly > 0)
     lines.push(
-      `${weakOnly} of ${total} builds help the ports you asked about only by weak links (5% each).`,
+      `${weakOnly} of ${counted(total, 'build')} help${weakOnly === 1 ? 's' : ''} the ports you asked about only by weak links (5% each).`,
     );
   if (none > 0)
     lines.push(

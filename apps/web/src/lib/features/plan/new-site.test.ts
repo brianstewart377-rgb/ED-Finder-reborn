@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  FACILITIES,
   STEPS,
   cargoFigures,
   depotNeeds,
@@ -14,6 +15,7 @@ import {
   stepsItCouldBe,
   takeBackIn,
 } from './new-site';
+import { facilityOf } from './what-stands';
 
 const figures = cargoFigures();
 const step = (id: string, facility: string, more = {}): PlannerSite => ({
@@ -42,6 +44,50 @@ describe('which step a new site probably is', () => {
         likelyStep(asked, [0], [step('a', 'coriolis_station')], figures),
       ).toBeNull();
     }
+  });
+
+  it('is an Outpost hub by the list a real one asks for, 9,922 t with its polymers', () => {
+    const asked = {
+      surfacestabilisers: 1061,
+      evacuationshelter: 49,
+      survivalequipment: 29,
+      foodcartridges: 174,
+      fruitandvegetables: 87,
+      ceramiccomposites: 145,
+      polymers: 724,
+      buildingfabricators: 290,
+      emergencypowercells: 49,
+      powergenerators: 25,
+      aluminium: 2797,
+      copper: 78,
+      steel: 4051,
+      computercomponents: 25,
+      structuralregulators: 338,
+    };
+    expect(Object.values(asked).reduce((sum, one) => sum + one)).toBe(9922);
+    const plan = [
+      step('port', 'coriolis_station'),
+      step('refinery', 'refinery', { slot_kind: 'surface' }),
+      step('civilian', 'surface_hub_civilian', { slot_kind: 'surface' }),
+      step('outpost', 'surface_hub_outpost', { slot_kind: 'surface' }),
+    ];
+    expect(likelyStep(asked, [1, 2, 3], plan, figures)).toBe(3);
+    expect(likelyStep(asked, [1, 2], plan, figures)).toBeNull();
+    // And among all that could be built on the ground, for one that stands
+    // already and is not in the plan.
+    expect(
+      facilityOf(
+        {
+          finished: true,
+          place: 'surface',
+          first: false,
+          economies: [],
+          asked,
+        },
+        FACILITIES,
+        figures,
+      ).known,
+    ).toBe('surface_hub_outpost');
   });
 
   it('is the first in the plan of several alike', () => {
