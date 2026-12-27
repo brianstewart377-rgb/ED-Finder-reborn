@@ -87,7 +87,7 @@
   {#if saying.said}<SaidEmpty {answer} {holding} {saying} {now} />{/if}
   {#if old !== null}<SoldSince {asOf} {now} {nothing} short {onbring} />{/if}
   {#if !nothing}
-    <SellNow {holding} {commander}>
+    <SellNow {holding} {commander} {now}>
       {#snippet more()}<NothingKey {answer} {holding} {saying} />{/snippet}
     </SellNow>
   {/if}

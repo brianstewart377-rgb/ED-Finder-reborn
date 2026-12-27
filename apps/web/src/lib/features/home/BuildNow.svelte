@@ -148,6 +148,7 @@
 {#snippet numbers()}
   <BigNumber
     label="Still to deliver"
+    means="still-to-deliver"
     value={build.needs.left_t}
     format={(figure) => tonnes(figure)}
   />

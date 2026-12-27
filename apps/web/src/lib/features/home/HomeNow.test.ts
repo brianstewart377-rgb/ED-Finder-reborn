@@ -394,6 +394,77 @@ describe('the front page of a member', () => {
     expect(screen.queryByTestId('now-sell')).toBeNull();
   });
 
+  it('says it when their own carrier is the nearest place to sell, with its jump, and a station behind it', async () => {
+    const places = WHERE as api.ExobiologyWhereToSell;
+    /** Made up, in the shape of the site's answer. */
+    const carrier = {
+      carrier_id: CARRIER.carrier_id,
+      callsign: CARRIER.callsign,
+      journal_fid: null,
+      system: { id64: CARRIER.system_id64, name: CARRIER.system_name },
+      distance_ly: 14.4,
+      seen_at: CARRIER.seen_at,
+      sold_at: '2026-12-10T20:00:00Z',
+      jump: {
+        system: {
+          id64: CARRIER.jump.system_id64,
+          name: CARRIER.jump.system_name,
+        },
+        leaves_at: CARRIER.jump.leaves_at,
+      },
+    };
+    const at = (distance_ly: number) => {
+      const one = { ...carrier, distance_ly };
+      vi.mocked(api.getExobiologyWhereToSell).mockResolvedValue({
+        ...places,
+        samples: { ...places.samples, carrier: one },
+        scans: { ...places.scans, carrier: one },
+      });
+    };
+    const lines = (sell: HTMLElement) =>
+      [
+        sell.querySelector('summary')!,
+        ...sell.querySelectorAll('[data-sell]'),
+      ].map((one) => one.textContent!.replace(/\s+/gu, ' ').trim());
+    at(14.4);
+    render(HomeNow);
+    const sell = await screen.findByTestId('now-sell');
+    const [summary, mine, station, own] = lines(sell);
+    expect(summary).toBe(
+      'Nearest place to sell: your carrier ABC-011, 14.4 ly',
+    );
+    expect(mine).toMatch(
+      /^In HR 3635\. You last sold there on 10 December( 2026)?\. Leaves for Shinrarta Dezhra in 15 min/u,
+    );
+    expect(station).toMatch(
+      /^Or at a station: The Pipework, NGC 5315 Sector PD-S b4-1, 3,118\.5 ly\. Services seen/u,
+    );
+    expect(own).toMatch(/^Your own port: Zhuravleva Landing/u);
+    await fireEvent.click(sell.querySelector('summary')!);
+    await fireEvent.click(
+      await within(sell).findByRole('button', {
+        name: 'Next stop in EDMC: HR 3635',
+      }),
+    );
+    await waitFor(() =>
+      expect(theRoutes.routes[0].stops).toEqual([
+        expect.objectContaining({
+          system: 'HR 3635',
+          words: 'Sell samples and scans at your carrier ABC-011',
+        }),
+      ]),
+    );
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    cleanup();
+
+    // Further than a station, it comes after the stations.
+    at(4_000);
+    render(HomeNow);
+    const [nearest, , , last] = lines(await screen.findByTestId('now-sell'));
+    expect(nearest).toBe('Nearest place to sell: The Pipework, 3,118.5 ly');
+    expect(last).toMatch(/^Your carrier ABC-011, HR 3635, 4,000 ly\./u);
+  });
+
   it('sends the place to sell to the commander who carries the samples', async () => {
     const [together, first, second] = SAMPLES.holdings;
     // The other one flew last, and has a trip.
