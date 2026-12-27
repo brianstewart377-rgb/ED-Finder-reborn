@@ -25,6 +25,7 @@ import { commanderShown } from '$lib/persistence/stores';
 import rules from '../../../../../api/src/edfinder_api/exobiology/rules.json';
 import recordedElsewhere from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
+import type BoardShown from './ExobiologyBoard.svelte';
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import { fromHere, MINUTES_PER_JUMP } from './from-here';
 import { jumpsText } from './exobiology';
@@ -716,4 +717,82 @@ it('names nobody where there is one commander, and only those seen somewhere', (
   expect(each.map(({ commander }) => commander)).toEqual([
     'Test Commander One',
   ]);
+});
+
+it('counts what is new for the codex of the one who is picked, and says whose', async () => {
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'One', at: seen(real.start, 0) },
+      { who: 'Two', at: seen(BETWEEN, 17) },
+    ),
+  );
+  asked.mockImplementation(async ({ codexOf, onlyNew }) => ({
+    ...real,
+    new_for_codex: codexOf === 'F1' ? 6 : 4,
+    only_new: onlyNew ?? false,
+  }));
+  await open();
+  const keys = () => screen.getByTestId('exo-codex-switch');
+  const forOne = /^New for Test Commander One’s codex: 6$/u;
+  expect(keys()).toHaveTextContent('New for my codex: 4');
+  // The same place for the same commander, but no longer both of theirs.
+  await press(/Commander One/u);
+  await waitFor(() => expect(keys()).toHaveTextContent('codex: 6'));
+  expect(asked).toHaveBeenCalledTimes(2);
+  // Pressed again it is the same list.
+  await press(/Commander One/u);
+  expect(asked).toHaveBeenCalledTimes(2);
+  await fireEvent.click(within(keys()).getByRole('button', { name: forOne }));
+  await waitFor(() => expect(asked).toHaveBeenCalledTimes(3));
+  expect(asked.mock.lastCall![0]).toMatchObject({
+    onlyNew: true,
+    codexOf: 'F1',
+  });
+  await waitFor(() =>
+    expect(
+      within(keys()).getByRole('button', { name: forOne }),
+    ).toHaveAttribute('aria-pressed', 'true'),
+  );
+  await press(/Whoever/u);
+  await waitFor(() => expect(keys()).toHaveTextContent('New for my codex: 4'));
+  expect(asked.mock.lastCall![0]).toMatchObject({ onlyNew: true });
+  expect(asked.mock.lastCall![0].codexOf).toBeUndefined();
+});
+
+it('stays with the codex they came from, whoever flies, until they pick one', async () => {
+  lastSeen.mockResolvedValue(
+    both(
+      { who: 'One', at: seen(real.start, 0) },
+      { who: 'Two', at: seen(BETWEEN, 17) },
+    ),
+  );
+  asked.mockImplementation(async ({ codexOf, onlyNew }) => ({
+    ...real,
+    new_for_codex: codexOf === 'F2' ? 5 : 4,
+    only_new: onlyNew ?? false,
+  }));
+  const page = render(ExobiologyBoard);
+  await screen.findByTestId('exo-table');
+  const { component } = page as unknown as {
+    component: Pick<BoardShown, 'newNearMe'>;
+  };
+  component.newNearMe({ fid: 'F2', commander: 'Test Commander Two' });
+  const keys = () => screen.getByTestId('exo-codex-switch');
+  await waitFor(() =>
+    expect(keys()).toHaveTextContent('New for Test Commander Two’s codex: 5'),
+  );
+  // From where the one is who flies.
+  expect(asked.mock.lastCall![0]).toMatchObject({
+    system: real.start.id64,
+    codexOf: 'F2',
+  });
+  // Also after a look at another page.
+  page.unmount();
+  await open();
+  expect(keys()).toHaveTextContent('New for Test Commander Two’s codex: 5');
+  await screen.findByTestId('whose-place');
+  await press(/Commander One/u);
+  await waitFor(() =>
+    expect(asked.mock.lastCall![0]).toMatchObject({ codexOf: 'F1' }),
+  );
 });

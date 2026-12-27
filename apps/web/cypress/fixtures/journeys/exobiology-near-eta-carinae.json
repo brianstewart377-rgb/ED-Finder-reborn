@@ -20,6 +20,8 @@
   "systems_looked_at": 21,
   "searched_ly": 50.0,
   "walks_recorded": false,
+  "only_new": false,
+  "new_for_codex": null,
   "total": 23,
   "total_stops": 14,
   "stops": [

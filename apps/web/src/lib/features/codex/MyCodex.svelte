@@ -17,6 +17,7 @@
   import Switch from '$lib/components/kit/Switch.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { pickedCommander } from '$lib/features/build/commanders';
+  import type { Whose } from '$lib/features/exobiology/codex-mark';
   import Term from '$lib/features/explore/Term.svelte';
   import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { commanderShown } from '$lib/persistence/stores';
@@ -50,10 +51,14 @@
   let {
     where,
     shown: inView = true,
+    onnearme,
   }: {
     where: LastSeen;
     /** The view is open. */
     shown?: boolean;
+    /** Opens the targets near them, with only what is not in this codex yet:
+     * that of the commander who is picked, or null for all of theirs. */
+    onnearme?: (whose: Whose | null) => void;
   } = $props();
 
   let codex = $state.raw<ExobiologyCodex | null>(null);
@@ -104,9 +109,8 @@
       journal_fid: fid,
     })),
   );
-  const commander = $derived(
-    pickedCommander($commanderShown.value, commanders)?.journal_fid ?? null,
-  );
+  const picked = $derived(pickedCommander($commanderShown.value, commanders));
+  const commander = $derived(picked?.journal_fid ?? null);
   const all = $derived(codex ? everySpecies(codex) : []);
   const NONE: Known = {
     finds: new Map(),
@@ -355,6 +359,19 @@
             {/if}
           </p>
         </div>
+        {#if kind === LIFE && where.chosen !== null && onnearme}
+          <Key
+            title="Targets near you with a well paid species or colour that you have not found in their region"
+            onclick={() =>
+              onnearme(
+                picked && {
+                  fid: picked.journal_fid,
+                  commander: picked.commander_name,
+                },
+              )}
+            data-testid="codex-near-me">New ones near me</Key
+          >
+        {/if}
         <Switch
           label="What to show"
           options={choices}

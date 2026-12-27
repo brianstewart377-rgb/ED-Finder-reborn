@@ -831,12 +831,106 @@ describe('all the high-value species', () => {
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
 
-  it('says how the list is ordered, in the help of its column', async () => {
+  it('says for which species the chance is, in the help of its column', async () => {
     await searchForAll();
-    await fireEvent.click(screen.getByRole('button', { name: 'On average' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Chance' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'each species by its own chance, and the time for each too',
+      'The big figure is for the one named first.',
     );
+  });
+});
+
+describe('only what is new for their codex', () => {
+  const shown = () => screen.queryByTestId('exo-codex-switch');
+
+  it('is asked of the site, which chooses before it cuts the list, and undone', async () => {
+    asked.mockResolvedValue({ ...real, new_for_codex: 7 });
+    await openAndSearch();
+    await fireEvent.click(
+      within(shown()!).getByRole('button', { name: 'New for my codex: 7' }),
+    );
+    expect(asked.mock.lastCall![0]).toMatchObject({
+      system: real.start.id64,
+      onlyNew: true,
+    });
+    // What the site chose is what is on the page.
+    asked.mockResolvedValue({
+      ...real,
+      stops: [SECOND],
+      total: 2,
+      total_stops: 1,
+      new_for_codex: 2,
+      only_new: true,
+    });
+    await search();
+    await waitFor(() => expect(rowsShown()).toHaveLength(1));
+    expect(
+      within(shown()!).getByRole('button', { name: 'New for my codex: 2' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    asked.mockResolvedValue(real);
+    await fireEvent.click(
+      within(shown()!).getByRole('button', { name: 'All targets' }),
+    );
+    expect(asked.mock.lastCall![0].onlyNew).toBeUndefined();
+    await waitFor(() => expect(rowsShown()).toHaveLength(real.stops.length));
+  });
+
+  it('is not offered where nothing would be new, or the codex was not read', async () => {
+    for (const new_for_codex of [0, null]) {
+      asked.mockResolvedValue({ ...real, new_for_codex });
+      await openAndSearch();
+      expect(shown()).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('says so where there is none, with a way back', async () => {
+    asked.mockResolvedValue({
+      ...real,
+      stops: [],
+      total: 0,
+      total_stops: 0,
+      new_for_codex: 0,
+      only_new: true,
+    });
+    await open();
+    await search();
+    const said = await screen.findByTestId('exo-nothing-new');
+    expect(said).toHaveTextContent(
+      'Of what is looked for, nothing within 50 ly of Eta Carinae is sure to be new in your codex.',
+    );
+    // On a phone that is what they came for, and not the search.
+    expect(
+      within(screen.getByTestId('searched-for')).getByRole('button', {
+        name: 'Change',
+      }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    asked.mockResolvedValue(real);
+    await fireEvent.click(
+      within(said).getByRole('button', { name: 'Show all targets' }),
+    );
+    await screen.findByTestId('exo-table');
+  });
+
+  it('can be left when their codex could not be read', async () => {
+    asked.mockResolvedValue({ ...real, new_for_codex: 7 });
+    await openAndSearch();
+    asked.mockRejectedValue(
+      new ApiError(503, '', { detail: 'Your codex could not be read.' }),
+    );
+    await fireEvent.click(
+      within(shown()!).getByRole('button', { name: 'New for my codex: 7' }),
+    );
+    expect(await screen.findByTestId('exo-problem')).toHaveTextContent(
+      'Your codex could not be read.',
+    );
+    asked.mockResolvedValue(real);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Show all targets' }),
+    );
+    await screen.findByTestId('exo-table');
+    expect(asked.mock.lastCall![0].onlyNew).toBeUndefined();
   });
 });
 
@@ -1071,14 +1165,14 @@ describe('the words', () => {
       'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there: about 1 time in 4.',
     );
     expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
-      text: 'Not walked on 2 days ago',
+      text: 'Untouched 2 days ago',
       tone: 'good',
     });
     expect(bonusReason(free(seen_at, 0.999))).toContain(
       'Nobody had walked here on 20 December 2026. That counts for a little less each day',
     );
     expect(bonusBadge(free('2026-03-01T10:00:00Z', 0.86), NOW)).toEqual({
-      text: 'Not walked on in March 2026',
+      text: 'Untouched in March 2026',
       tone: 'fair',
     });
     // Someone mapped it since: no longer said, but reckoned.
@@ -1216,15 +1310,14 @@ describe('the words', () => {
     expect(screen.queryByTestId('exo-vents')).toBeNull();
   });
 
-  it('says whether the site keeps a record of who walked where', async () => {
-    for (const [walks_recorded, said] of [
-      [false, 'no record yet of who has walked where'],
-      [true, 'come from what players reported'],
-    ] as const) {
+  it('says what players saw only where the site keeps a record of it', async () => {
+    for (const walks_recorded of [false, true]) {
       asked.mockResolvedValue({ ...real, walks_recorded });
       await openAndSearch();
       await fireEvent.click(screen.getByRole('button', { name: 'Untouched' }));
-      expect(screen.getByRole('tooltip')).toHaveTextContent(said);
+      const help = screen.getByRole('tooltip').textContent!;
+      expect(help).toContain('Of ten planets like this one');
+      expect(help.includes('are what players saw')).toBe(walks_recorded);
       cleanup();
     }
   });

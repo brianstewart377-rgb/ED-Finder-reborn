@@ -26,6 +26,7 @@
   import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
+  import Switch from '$lib/components/kit/Switch.svelte';
   import { parseId64 } from '$lib/domain/id64';
   import AmongThese from '$lib/features/explore/AmongThese.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
@@ -57,7 +58,7 @@
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import ChanceDial from './ChanceDial.svelte';
   import CodexMark from './CodexMark.svelte';
-  import { pickedOne } from './codex-mark';
+  import { pickedOne, type Whose } from './codex-mark';
   import {
     betterFurtherOut,
     bonusBadge,
@@ -145,8 +146,14 @@
   const used = $derived(begun?.pressed ?? false);
   /** Where the one was last seen whose place is gone by now. */
   const here = $derived(where.goneBy(begun));
-  /** Whose codex the marks go by. */
-  const whose = $derived(pickedOne(where));
+  /** Whose codex the list was asked with, null for all of theirs together. Its
+   * figure and its marks are of that one, whoever is picked since. */
+  let listCodex = $state.raw<Whose | null>(null);
+  /** The one whose codex they came from; undefined where the pick says it. */
+  let codexChosen = $state.raw<Whose | null | undefined>(undefined);
+  /** Whose codex the next list goes by. */
+  const codexNow = (): Whose | null =>
+    codexChosen === undefined ? pickedOne(where) : codexChosen;
 
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
@@ -158,6 +165,8 @@
   let longestJump = $state.raw<Seen['longest_jump']>(null);
   let distance = $state<number>(50);
   let species = $state<string>(SPECIES[0].id);
+  /** Only what would be new in their codex. */
+  let onlyNew = $state(false);
   let problems = $state<{ start?: string; range?: string }>({});
 
   let answer = $state.raw<ExobiologyTargets | null>(null);
@@ -369,6 +378,8 @@
           follows,
           begun: begun ?? NOBODYS,
           species,
+          onlyNew,
+          codexOf: listCodex,
           order,
         }
       : null;
@@ -376,6 +387,13 @@
   function remember(): void {
     const list = theList();
     rememberSearch(list && { ...list, aside });
+  }
+
+  /** A list that is there again: with whose codex it was asked. */
+  function goByCodexOf(list: LastSearch): void {
+    onlyNew = list.onlyNew ?? false;
+    listCodex = list.codexOf ?? null;
+    codexChosen = onlyNew ? listCodex : undefined;
   }
 
   /** The list that was laid aside, as it was. The one it takes the place of is
@@ -387,6 +405,7 @@
     failed = null;
     aside = inUse ? theList() : null;
     ({ answer, now, start, filled, follows, species, order } = list);
+    goByCodexOf(list);
     const whose = list.begun.fid;
     begun = { ...where.choose(whose), pressed: true };
     if (where.picked && where.picked !== whose) where.pick(whose);
@@ -446,7 +465,9 @@
       begun = null;
       aside = null;
       lastFill = '';
-      asks = follows = false;
+      asks = follows = onlyNew = false;
+      listCodex = null;
+      codexChosen = undefined;
       forgetSearch();
       return;
     }
@@ -456,7 +477,8 @@
     if (before) {
       ({ answer, now, start, filled, follows, begun, species, order, aside } =
         before);
-      searchFolded = answer !== null && answer.stops.length > 0;
+      searchFolded = answer !== null && saysSomething(answer);
+      goByCodexOf(before);
       ready = true;
       forFrontPage = thisList();
     }
@@ -548,7 +570,10 @@
       answer &&
       follows &&
       to.fid === begun?.fid &&
-      to.system.id64 === answer.start.id64
+      to.system.id64 === answer.start.id64 &&
+      // What is counted in it is for the codex of the one they picked.
+      (typeof answer.new_for_codex !== 'number' ||
+        codexNow()?.fid === listCodex?.fid)
     )
       return;
     if (answer || failed || isLately(to, Date.now())) void findTargets(to.fid);
@@ -556,9 +581,17 @@
   }
   /** A pick of one of them gives way to the other one's key. */
   function lookFromOther(to: Seen): void {
-    if (where.picked) where.pick(to.fid);
+    if (where.picked) {
+      where.pick(to.fid);
+      codexChosen = undefined;
+    }
     lookFrom(to);
   }
+
+  /** The search is one line on a phone while what it found is what matters: a list,
+   * or that nothing would be new. */
+  const saysSomething = (found: ExobiologyTargets): boolean =>
+    found.stops.length > 0 || found.only_new === true;
 
   /** `whose`: the commander it is for. `byItself`: nobody has pressed anything,
    * so what is on the page stays there until there is something to take its
@@ -566,6 +599,7 @@
   async function findTargets(
     whose: string | null,
     byItself = false,
+    codex = codexNow(),
   ): Promise<void> {
     const range = jumpRange(typedRange);
     problems = {
@@ -613,6 +647,8 @@
           radiusLy: distance,
           jumpRangeLy: range,
           species,
+          ...(onlyNew ? { onlyNew } : {}),
+          codexOf: codex?.fid,
         },
         asking.signal,
       );
@@ -626,8 +662,9 @@
       if (theirs) aside = theirs;
       else if (aside?.begun.fid === whose) aside = null;
       answer = found;
+      listCodex = codex;
       follows = fromTheirPlace;
-      if (!quietly) searchFolded = found.stops.length > 0;
+      if (!quietly) searchFolded = saysSomething(found);
       now = new Date();
       forFrontPage = '';
       everyRow = false;
@@ -649,6 +686,30 @@
   /** The same search, as far out as it goes. */
   function lookFurther(): void {
     distance = WIDEST;
+    void findTargets(here?.fid ?? null);
+  }
+
+  /** The same place again, with only what would be new in their codex, or all. */
+  function showOnlyNew(only: boolean): void {
+    if (onlyNew === only && answer?.only_new === only) return;
+    onlyNew = only;
+    // For the one whom the key names.
+    void findTargets(
+      begun?.fid ?? here?.fid ?? null,
+      false,
+      answer ? listCodex : codexNow(),
+    );
+  }
+
+  /** From My codex: what would be new in the one it shows, from where they are
+   * now; null for all of theirs together. */
+  export function newNearMe(whose: Whose | null): void {
+    onlyNew = true;
+    codexChosen = whose;
+    if (here) {
+      startFrom(here);
+      fillRange(here.longest_jump);
+    }
     void findTargets(here?.fid ?? null);
   }
 
@@ -680,7 +741,7 @@
 
   /** What the chip of each planet says of the first-time bonus. */
   const UNTOUCHED =
-    'Of ten planets like this one, how many nobody has walked on yet: by its weight, its signals of life, how old its record is and how near people live. Nobody has said so of this one. Where nobody has walked, the first-time bonus is there. Where somebody has, it still is about 1 time in 4.';
+    'Of ten planets like this one, how many nobody has walked on yet. On those the first-time bonus is still to be had. Where somebody has walked it is there about 1 time in 4.';
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 </script>
 
@@ -734,7 +795,10 @@
             <WhosePlace
               {where}
               here={start?.id64 ?? null}
-              onpick={() => lookFrom(where.chosen)}
+              onpick={() => {
+                codexChosen = undefined;
+                lookFrom(where.chosen);
+              }}
             />
           </div>
           <div>
@@ -807,6 +871,9 @@
     {:else if failed}
       <Panel class="exo-says">
         <p role="alert" data-testid="exo-problem">{failed}</p>
+        {#if onlyNew}
+          <Key onclick={() => showOnlyNew(false)}>Show all targets</Key>
+        {/if}
       </Panel>
     {:else if answer === null}
       <Panel class="exo-says" title="Where next?">
@@ -816,6 +883,20 @@
             ? 'one of the best-paid species is likely'
             : 'Stratum Tectonicas is likely'}.
         </p>
+      </Panel>
+    {:else if answer.only_new && answer.total === 0}
+      <Panel
+        class="exo-says"
+        title="Nothing sure to be new here"
+        data-testid="exo-nothing-new"
+      >
+        <p>
+          Of what is looked for, nothing within {lookedTo(answer)} ly of {answer
+            .start.name} is sure to be new in {listCodex
+            ? `${listCodex.commander}’s`
+            : 'your'} codex.
+        </p>
+        <Key onclick={() => showOnlyNew(false)}>Show all targets</Key>
       </Panel>
     {:else if answer.total === 0 && sampledHere === 0}
       <Panel
@@ -879,7 +960,7 @@
               way={waiting[0] ? wayTo(waiting[0].stop) : ''}
               planets={waiting[0]?.open ?? []}
               named={!oneSpecies}
-              {whose}
+              whose={listCodex}
               after={waiting[1]?.stop ?? null}
               note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
               onmark={markPlanets}
@@ -902,10 +983,7 @@
             ? `${answer.looking_for.name} pays`
             : `These ${answer.looking_for.species.length} species pay`}
           {pays?.alone}, or {pays?.bonus} with the
-          <Term
-            label="first-time bonus"
-            help="Paid to the first commander to sell a species from that planet. It is gone in systems people live in, so those are left out."
-          />.
+          <Term of="first-time-bonus" label="first-time bonus" />.
         </p>
         {#if same}
           <p data-testid="exo-same-bonus">
@@ -939,25 +1017,18 @@
           <div class="legend">
             <h2>{order ? 'In a good order' : 'Best first'}</h2>
             <Term
-              label="Chance"
+              of="chance"
               help={oneSpecies
-                ? 'How often planets like this one have the species.'
-                : 'How often planets like this one have the species. The big figure is for the one named first. "Can grow" means players have found the species on planets of this kind, and nobody has measured how often.'}
+                ? undefined
+                : 'The big figure is for the one named first.'}
             />
-            <Term
-              label="On average"
-              help={`What such a trip pays on average: how likely the species and the bonus are is in it already. "If it is there" is the pay when you find it. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side: pauses and the way to sell are not in it. ${
-                oneSpecies
-                  ? 'A long shot can rank high: you scan first, and land only if there is life.'
-                  : 'All that is likely to live on a planet is in it, each species by its own chance, and the time for each too. Systems where something only can grow come last.'
-              }`}
-            />
+            <Term of="on-average" />
             {#if !same}<Term
                 label="Untouched"
                 help={`${UNTOUCHED}${
                   answer.walks_recorded
-                    ? ' "Walked on" and "Not walked on" come from what players reported.'
-                    : ' ED-Finder has no record yet of who has walked where.'
+                    ? ' "Walked on" and "Untouched 2 days ago" are what players saw.'
+                    : ''
                 }`}
               />{/if}
           </div>
@@ -990,6 +1061,22 @@
                     ? `. Best first it is ${order.before}`
                     : ', as many as best first'}.{/if}</span
               >
+            </div>
+          {/if}
+          {#if answer.only_new || answer.new_for_codex}
+            <div class="route" data-testid="exo-codex-switch">
+              <Switch
+                label="Which targets to show"
+                value={answer.only_new ? 'new' : 'all'}
+                options={[
+                  { value: 'all', text: 'All targets' },
+                  {
+                    value: 'new',
+                    text: `New for ${listCodex ? `${listCodex.commander}’s` : 'my'} codex: ${answer.new_for_codex}`,
+                  },
+                ]}
+                onchange={(next) => showOnlyNew(next === 'new')}
+              />
             </div>
           {/if}
           <FoundList
@@ -1127,7 +1214,7 @@
       start={measured.start.name}
       mark={marks[target.body_id] ?? null}
       {skipMeans}
-      {whose}
+      whose={listCodex}
       onmark={(as) => {
         if (as === 'skip') nextStop?.skipped(target.body_name, [target]);
         markPlanets([target], as);
@@ -1182,7 +1269,7 @@
         ><Badge tone={TONES[badge.tone]}>{badge.text}</Badge></span
       >
     {/if}
-    <CodexMark {target} {whose} />
+    <CodexMark {target} whose={listCodex} />
   {/if}
 {/snippet}
 

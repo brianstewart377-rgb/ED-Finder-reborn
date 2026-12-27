@@ -301,6 +301,49 @@ describe('the page', () => {
     expect(problems.violations.map((one) => one.id)).toEqual([]);
   });
 
+  it('goes to the targets near them that would be new in it, where they were seen', async () => {
+    const near = { id64: '1', name: 'Eta Carinae' };
+    const targets = vi.mocked(api.getExobiologyTargets).mockReset();
+    targets.mockReturnValue(new Promise(() => {}));
+    await open();
+    // Nobody knows where they are: there is no near.
+    expect(screen.queryByTestId('codex-near-me')).toBeNull();
+    cleanup();
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      system: near,
+      seen_at: new Date().toISOString(),
+      source: 'plugin',
+      longest_jump: { ly: 62.5, at: new Date().toISOString() },
+    });
+    asked.mockClear();
+    await open();
+    await fireEvent.click(await screen.findByTestId('codex-near-me'));
+    await waitFor(() =>
+      expect(targets.mock.lastCall?.[0]).toMatchObject({
+        system: near.id64,
+        onlyNew: true,
+      }),
+    );
+    expect(screen.getByRole('tab', { name: 'Targets' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(targets.mock.lastCall![0].codexOf).toBeUndefined();
+    // With the codex of one of theirs on the page it is what is new in that one,
+    // whoever's place it is.
+    cleanup();
+    asked.mockClear();
+    commanderShown.set('F1000003');
+    await open();
+    await fireEvent.click(await screen.findByTestId('codex-near-me'));
+    await waitFor(() =>
+      expect(targets.mock.lastCall![0]).toMatchObject({
+        onlyNew: true,
+        codexOf: 'F1000003',
+      }),
+    );
+  });
+
   it('shows one region when it is pressed on the map, or in the list', async () => {
     await open();
     await fireEvent.click(region('Outer Orion Spur'));
