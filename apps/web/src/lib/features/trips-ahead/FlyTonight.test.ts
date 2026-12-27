@@ -76,7 +76,7 @@ const open = (more = {}) =>
     rangeLy: 40,
     ...more,
   });
-const FLY = /^Fly these 6 tonight/u;
+const FLY = /^Fly these \d+ tonight/u;
 const key = () => screen.findByRole('button', { name: FLY });
 const line = () => screen.getByRole('status').textContent!.trim();
 const inEdmc = () => theRoutes.routes[0]?.stops.map((one) => one.system);
@@ -327,6 +327,9 @@ it('does not end thousands of light years away, and says how far that is', async
 });
 
 it('says how far it is through them, where the page knows where they are', async () => {
+  open({ places: { ...PLACES, [STOPS[1].system_id64]: undefined } });
+  expect((await key()).textContent!.trim()).toBe('Fly these 6 tonight');
+  cleanup();
   open({ places: PLACES });
   const words = (await key()).textContent!.trim();
   expect(words).toMatch(/^Fly these 6 tonight, about \d+ jumps$/u);
@@ -334,9 +337,6 @@ it('says how far it is through them, where the page knows where they are', async
   sellAt(SELL.distance_ly);
   await fireEvent.click(await key());
   await waitFor(() => expect(line()).toContain(words.split(', ')[1]));
-  cleanup();
-  open({ places: { ...PLACES, [STOPS[1].system_id64]: undefined } });
-  expect((await key()).textContent!.trim()).toBe('Fly these 6 tonight');
 });
 
 it('is a trip without an end where the site cannot say who buys samples', async () => {

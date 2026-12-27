@@ -59,9 +59,14 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
     user: { account_id: 'me', commander_name: null, is_owner: false },
   });
   vi.mocked(api.getExobiologyTargets).mockResolvedValue(real);
-  vi.mocked(api.getWhereToSellFrom).mockResolvedValue(
-    selling as api.ExobiologyWhereToSell,
-  );
+  // As if a station that buys samples were near enough to end there.
+  vi.mocked(api.getWhereToSellFrom).mockResolvedValue({
+    ...(selling as api.ExobiologyWhereToSell),
+    samples: {
+      ...(selling.samples as api.ExobiologySellingPlaces),
+      nearest: { ...selling.samples.nearest, distance_ly: 120 } as never,
+    },
+  });
   vi.mocked(api.getTrips).mockResolvedValue({
     ready: true,
     trips: [],
