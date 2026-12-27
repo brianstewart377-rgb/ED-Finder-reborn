@@ -8,6 +8,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import FigureRow from '$lib/features/explore/FigureRow.svelte';
   import StarBall from '$lib/features/explore/StarBall.svelte';
+  import { lightYears } from '$lib/features/haul/haul';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
@@ -90,7 +91,7 @@
 <SidePanel
   id="exo-panel"
   heading={target.body_name}
-  subtitle={`${jumpsText(stop.jumps)}, ${stop.distance_ly} ly from ${start}`}
+  subtitle={`${jumpsText(stop.jumps)}, ${lightYears(stop.distance_ly)} from ${start}`}
   label={`Why ${target.body_name}`}
   open
   {onclose}

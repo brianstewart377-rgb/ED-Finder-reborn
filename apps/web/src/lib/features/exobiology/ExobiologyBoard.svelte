@@ -48,6 +48,7 @@
     LATELY_MS,
     createLastSeen,
   } from '$lib/features/last-seen/last-seen.svelte';
+  import { lightYears } from '$lib/features/haul/haul';
   import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
@@ -350,9 +351,9 @@
   function wayTo(stop: ExobiologyStop): string {
     const leg = legs?.get(stop.system.id64);
     if (!leg)
-      return `${jumpsText(stop.jumps)} · ${stop.distance_ly} ly${order ? ` from ${measured!.start.name}` : ''}`;
+      return `${jumpsText(stop.jumps)} · ${lightYears(stop.distance_ly)}${order ? ` from ${measured!.start.name}` : ''}`;
     const first = legs!.keys().next().value === stop.system.id64;
-    return `${jumpsText(leg.jumps)} · ${leg.ly.toFixed(1)} ly from ${first ? measured!.start.name : 'the stop before'}`;
+    return `${jumpsText(leg.jumps)} · ${lightYears(leg.ly)} from ${first ? measured!.start.name : 'the stop before'}`;
   }
 
   function putInOrder(): void {

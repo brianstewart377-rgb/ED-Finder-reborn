@@ -20,6 +20,7 @@ import type {
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { lightYears } from '$lib/features/haul/haul';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
@@ -1865,7 +1866,7 @@ describe('the list in a good order', () => {
     const [one, , three] = wanted.systems.map((id64) => real.places[id64]);
     const ly = Math.hypot(one.x - three.x, one.y - three.y, one.z - three.z);
     expect(screen.getAllByTestId('exo-trip')[0]).toHaveTextContent(
-      `${ly.toFixed(1)} ly from the stop before`,
+      `${lightYears(ly)} from the stop before`,
     );
   });
 
