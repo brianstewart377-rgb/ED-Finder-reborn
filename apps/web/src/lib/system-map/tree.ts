@@ -620,3 +620,29 @@ export function buildTree(system: MapSystem): MapTree {
     notPlaced: built.notPlaced,
   };
 }
+
+/** Every body as the map hangs them, each after what it goes round, with how
+ * deep it hangs. A pair is no body: its two stand where it does. */
+export function inOrder(
+  tree: Pick<MapTree, 'heads'>,
+): { node: MapNode; depth: number }[] {
+  const seen = new Set<string>();
+  const from = (
+    nodes: readonly MapNode[],
+    depth: number,
+  ): { node: MapNode; depth: number }[] =>
+    nodes.flatMap((node) => {
+      if (seen.has(node.id)) return [];
+      seen.add(node.id);
+      return node.type === 'barycentre'
+        ? from([...node.members, ...node.children], depth)
+        : [{ node, depth }, ...from(node.children, depth + 1)];
+    });
+  // What goes round a star is not set in: nearly everything does.
+  return tree.heads.flatMap((head) =>
+    from([head], 0).map(({ node, depth }) => ({
+      node,
+      depth: Math.max(0, depth - (head.type === 'star' ? 1 : 0)),
+    })),
+  );
+}

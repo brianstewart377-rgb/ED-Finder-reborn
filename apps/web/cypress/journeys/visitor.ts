@@ -342,7 +342,8 @@ describe('What a visitor does', () => {
     cy.location('search').should('contain', `system=${LP_634_1}`);
     cy.get('h1').should('contain.text', 'LP 634-1');
     cy.contains('div', 'ID64').should('contain.text', LP_634_1);
-    cy.contains('-23.34, -9.78, 28.19 ly');
+    // Where it is, for one who has not signed in: how far from Sol.
+    cy.get('[data-away-from=Sol]').should('contain.text', '37.9 ly');
     cy.contains('DA6 VII');
 
     // Overview: the seven economies, strongest first, all at its icy moon:
@@ -370,12 +371,13 @@ describe('What a visitor does', () => {
         'High Tech level with Extraction',
         'Military level with High Tech',
         'Refinery level with Military',
-        'Agriculture',
+        'Agriculture take care',
       ]);
       expect(rows[0]).to.deep.equal([
         'Industrial',
         '2.6',
-        'LP 634-1 1 a Icy body',
+        // The whole name for a screen reader, the short one for the eye.
+        'LP 634-1 1 a body 1 a Icy body',
         '0.8',
         '1.0',
         'Nothing else at that port: a pure market.',
@@ -386,9 +388,10 @@ describe('What a visitor does', () => {
         '0.0',
       ]);
     });
-    cy.contains(
-      '[data-economies-warning]',
-      "Take care: on a planet's surface, an Agriculture port",
+    // What to take care of with the last of them is in its row.
+    cy.contains('[data-economy-row=Agriculture] button', 'take care').click();
+    cy.contains("Take care: on a planet's surface, an Agriculture port").should(
+      'be.visible',
     );
     cy.contains('[data-economies-room]', 'Room:');
     // The old scores are off the page.

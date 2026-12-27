@@ -50,6 +50,7 @@
     standsText,
   } from './side';
   import SystemRows, { type SystemRow } from './SystemRows.svelte';
+  import { GLOSSARY } from '$lib/words/glossary';
   import SystemSwitch from './SystemSwitch.svelte';
 
   let { now: given }: { now?: Date } = $props();
@@ -173,7 +174,7 @@
       ? {
           who: 'Run by',
           lead: 'Lead',
-          leadHelp: HELP.lead,
+          leadHelp: GLOSSARY.lead.says,
           changeHelp: HELP.change,
         }
       : {
@@ -268,7 +269,7 @@
   {:else if asked.isError && !answer}
     <div class="failed" role="alert">
       <p class="state-copy">Your systems could not be read just now.</p>
-      <Key onclick={() => void asked.refetch()}>Retry</Key>
+      <Key onclick={() => void asked.refetch()}>Try again</Key>
     </div>
   {:else if every.length === 0}
     <p class="state-copy" data-testid="my-factions-none">
@@ -288,10 +289,11 @@
     {/if}
     <div class="bar">
       <h2 id="needs-a-look">
-        <Term
-          label="Needs a look"
-          help={side === null ? HELP.look : SIDE_HELP.look}
-        />
+        {#if side === null}<Term
+            of="needs-a-look"
+            label="Needs a look"
+            help={HELP.look}
+          />{:else}<Term label="Needs a look" help={SIDE_HELP.look} />{/if}
       </h2>
       {#if side === null}<CommanderSwitch {commanders} />{/if}
       {#if own.length > 0 || names.length > 0}

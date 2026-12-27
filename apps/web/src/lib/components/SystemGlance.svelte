@@ -10,11 +10,7 @@
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
-  import {
-    amount,
-    economyLabel,
-    HELP,
-  } from '$lib/features/explore/economy-words';
+  import { amount, economyLabel } from '$lib/features/explore/economy-words';
   import Term from '$lib/features/explore/Term.svelte';
   import {
     allCounted,
@@ -24,10 +20,11 @@
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
-  import { stellarClassification } from '$lib/spatial/system-scene';
+  import { stellarPresentationSubtype } from '$lib/spatial/system-scene';
   import { aboutOf, lookOf, rgb1, spokenOf } from '$lib/system-map/draw';
   import { drawnRadius } from '$lib/system-map/layout';
   import type { MapNode, MapTree } from '$lib/system-map/tree';
+  import BodyName from './BodyName.svelte';
   import Badge from './kit/Badge.svelte';
   import Gauge from './kit/Gauge.svelte';
   import type { Lived } from './system-lived';
@@ -156,13 +153,14 @@
     <div class="words">
       <p class="star-words">
         {star
-          ? (stellarClassification(star) ?? 'Star (class not recorded)')
+          ? (stellarPresentationSubtype(star) ?? 'Star (class not recorded)')
           : 'Main star not known'}
       </p>
       {#if lived}
         <p class="best">
-          <strong class="people">{lived.people ?? 'A colony'}</strong>
-          {#if since}<span class="since" data-people-since>{since}</span>{/if}
+          <strong class="people">{lived.people ?? 'A colony'}</strong
+          >{#if since}<span class="since" data-people-since>, {since}</span
+            >{/if}
         </p>
         {#if lived.security || ruler}
           <p>
@@ -183,9 +181,9 @@
             style:--economy-colour={economyColour(best.economies[0])}
             >{economyLabel(best.economies[0])}</span
           >
-          at {best.body.name}
+          at <BodyName name={best.body.name} system={detail.name} />
           {#if best.also_at_that_port.length === 0}<Badge tone="good"
-              >pure</Badge
+              ><Term of="pure" label="pure" /></Badge
             >{/if}
         </p>
       {:else if card}
@@ -196,7 +194,7 @@
       <ul class="figures">
         <li>
           <strong>{lived.finished}</strong>
-          {lived.finished === 1 ? 'port' : 'ports'}
+          {lived.finished === 1 ? 'station' : 'stations'}
         </li>
         {#if lived.building > 0}
           <li><strong>{lived.building}</strong> being built</li>
@@ -213,7 +211,7 @@
         </li>
       </ul>
       {#if lived.ports.length > 0}
-        <ul class="ports" aria-label="Its ports">
+        <ul class="ports" aria-label="Its stations">
           {#each lived.ports as port (port.id)}
             <li>
               <button type="button" onclick={() => ontab('stations')}>
@@ -258,7 +256,7 @@
                 ? '+'
                 : ''}</strong
             >
-            <Term label="ground slots" help={HELP.room} />
+            <Term of="ground-slots" label="ground slots" />
           </li>
         {/if}
         {#if counted && mine.orbital}
@@ -270,9 +268,11 @@
             <strong
               >{room.orbital_slots.low} to {room.orbital_slots.high}</strong
             >
-            <span title="Probably: check each body in the game"
-              >orbital slots</span
-            >
+            <Term
+              of="orbital-slots"
+              label="orbital slots"
+              help="So many are likely round all its bodies together."
+            />
           </li>
         {/if}
         {#if countedWords}
@@ -295,6 +295,7 @@
         max={Math.max(FULL, upTo)}
         text={amount(upTo)}
         label={`${economyLabel(best.economies[0])}, up to`}
+        means="up-to"
       />
     {/if}
   </div>

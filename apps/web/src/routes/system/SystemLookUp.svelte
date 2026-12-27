@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The System page with no system to show: a search box, then the systems this
-  // browser already knows the member cares about.
+  // The System page with no system to show: a search box, then the member's own
+  // systems, first of all where they are now.
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -11,6 +11,10 @@
   import { findHome } from '$lib/features/explore/find-link';
   import SystemSwitch from '$lib/features/factions/SystemSwitch.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
+  import {
+    createMySystems,
+    MOST_OF_A_KIND,
+  } from '$lib/features/my-systems/my-systems.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import {
@@ -25,10 +29,13 @@
     asked?: string | null;
   } = $props();
 
-  type Pick = { id64: Id64; name: string };
-
-  const { selectedSystem, colonyProjects } = usePersistenceContext();
+  type Pick = { id64: Id64; name: string; note?: string | null };
+  const { selectedSystem } = usePersistenceContext();
   const notes = createMyNotes();
+  /** What the box offers too when it is pressed empty: here it is in view. */
+  const mine = createMySystems();
+  const COLONIES = 'your-colonies-and-plans';
+  const OWN = ['Where you are', 'Your carriers', 'Your colonies and plans'];
   recentSystems.hydrate();
 
   /** Each system once, the first time it is named, without the one asked for. */
@@ -73,30 +80,19 @@
       })),
     ]),
   );
-  const planned = $derived(
-    once(
-      Object.values($colonyProjects.value.state.projects)
-        .filter(
-          (project) =>
-            !project.archived_at &&
-            project.build_plan_placements.some(
-              (placement) => placement.schema === 'cpe_site_v1',
-            ),
-        )
-        .map((project) => ({
-          id64: project.system_id64,
-          name:
-            typeof project.system_name === 'string' && project.system_name
-              ? project.system_name
-              : `System ${project.system_id64}`,
-        })),
-    ),
-  );
   const lists = $derived(
     [
-      { key: 'recent', title: 'Looked at recently', picks: recent },
+      ...mine.groups
+        .filter((group) => OWN.includes(group.title))
+        .map(({ title, systems }) => ({
+          key: title.toLowerCase().replaceAll(' ', '-'),
+          title,
+          picks: systems
+            .map(({ system, note }): Pick => ({ ...system, note }))
+            .filter((pick) => pick.id64 !== asked),
+        })),
       { key: 'saved', title: 'Saved systems', picks: saved },
-      { key: 'planned', title: 'Your plans', picks: planned },
+      { key: 'recent', title: 'Looked at recently', picks: recent },
     ].filter((list) => list.picks.length > 0),
   );
 
@@ -153,11 +149,16 @@
               <li>
                 <a
                   class="look-up-pick cut-key"
-                  href={resolve(`/system?system=${pick.id64}`)}>{pick.name}</a
+                  href={resolve(`/system?system=${pick.id64}`)}
+                  ><span>{pick.name}</span>
+                  {#if pick.note}<small>{pick.note}</small>{/if}</a
                 >
               </li>
             {/each}
           </ul>
+          {#if list.key === COLONIES && list.picks.length >= MOST_OF_A_KIND}
+            <p class="all"><a href={resolve('/build')}>All of them</a></p>
+          {/if}
         </section>
       {/each}
     </div>
@@ -208,6 +209,15 @@
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
+  .all {
+    margin: 0.7rem 0 0;
+    font-size: 0.875rem;
+  }
+  .all a {
+    color: var(--neon-hi);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
   .look-up-lists {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
@@ -232,7 +242,10 @@
   }
   .look-up-pick {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
+    gap: 0 0.9rem;
     min-height: 2.6rem;
     padding: 0.4rem 0.9rem;
     border: 1.5px solid var(--key-line);
@@ -246,6 +259,11 @@
     transition:
       border-color 0.16s var(--ease),
       transform 0.16s var(--ease);
+  }
+  small {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 400;
   }
   .look-up-pick:is(:hover, :focus-visible) {
     border-color: var(--key-line-lit);

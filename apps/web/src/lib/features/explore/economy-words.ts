@@ -695,8 +695,6 @@ export const HELP = {
     "What one facility of this economy adds to a port on this body. It is the game's own number: the link, plus the body's bonuses and minus its penalties.",
   port_starts_with:
     'What a colony port here starts with, before anything else is built. A body that does not give a port this economy starts it at 0.0; facilities then bring it.',
-  up_to:
-    "How far the economy can be built up here: the port's start, plus a facility on every ground slot of the body. Facilities in orbit add more, but nobody knows how many orbital slots a body has until it is checked in game.",
   room: 'How much there is to build on in the whole system, not at one body: the ground slots predicted on all its landable bodies, added up, and a likely range of orbital slots.',
 } as const;
 

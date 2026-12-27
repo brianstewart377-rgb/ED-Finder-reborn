@@ -27,6 +27,7 @@
   } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import { colonyProjects } from '$lib/persistence/stores';
+  import BodyName from './BodyName.svelte';
   import type { FactsSourceState } from './source-freshness';
 
   // Inspect's Overview leads with what each of the seven economies can do in
@@ -38,12 +39,15 @@
   let {
     id64,
     headingId,
+    name = '',
     active = true,
     lived = false,
     onSourceChange,
   }: {
     id64: Id64;
     headingId: string;
+    /** The system's: its bodies are "body 1 a". */
+    name?: string;
     active?: boolean;
     /** People live there: it is what could be, and not what is. */
     lived?: boolean;
@@ -84,15 +88,14 @@
     alternativesWords(picks.map((pick) => pick.numbers[0])),
   );
   const unknown = $derived(unknownNames(picks));
-  const warnings = $derived.by(() => {
-    const said: string[] = [];
-    for (const pick of picks)
-      for (const warning of pick.warnings) {
-        const words = warningWords(warning, pick);
-        if (!said.includes(words)) said.push(words);
-      }
-    return said;
-  });
+  /** What to take care of with the best one stands above the table; with
+   * another one, in its row. */
+  const warningsOf = (pick: EconomyCardPick | undefined): string[] => [
+    ...new Set(
+      (pick?.warnings ?? []).map((warning) => warningWords(warning, pick!)),
+    ),
+  ];
+  const warnings = $derived(warningsOf(picks[0]));
 
   $effect(() => {
     onSourceChange?.({
@@ -142,9 +145,9 @@
   aria-busy={economies.isPending && active}
 >
   <h2 id={`${headingId}-economies`}>
-    {#if picks.length}<Term
-        label={lived ? 'What each economy could reach' : 'Economies'}
-        help={`Strongest first, each at the body that suits it best${lived ? ', as if nothing stood there yet' : ''}.`}
+    {#if picks.length && lived}<Term
+        label="What each economy could reach"
+        help="As if nothing stood there yet."
       />{:else}Economies{/if}
   </h2>
   {#if economies.isPending}
@@ -161,7 +164,7 @@
         <button
           class="secondary-button"
           type="button"
-          onclick={() => economies.refetch()}>Retry</button
+          onclick={() => economies.refetch()}>Try again</button
         >
       </div>
     {/if}
@@ -186,8 +189,9 @@
             <th scope="col">Economy</th>
             <th scope="col"
               ><Term
+                of="up-to"
                 label="Up to"
-                help={[HELP.up_to, alternatives].filter(Boolean).join(' ')}
+                help={alternatives ?? undefined}
               /></th
             >
             <th scope="col">Best body</th>
@@ -214,6 +218,14 @@
               <th scope="row">
                 {@render economyName(pick.economies[0])}
                 {#if level}<span class="level">{level}</span>{/if}
+                {#if position > 0 && pick.warnings.length > 0}<span
+                    class="level"
+                    data-economies-warning
+                    ><Term
+                      label="take care"
+                      help={warningsOf(pick).join(' ')}
+                    /></span
+                  >{/if}
               </th>
               <td
                 class="number up-to"
@@ -222,7 +234,9 @@
                 >{amount(numbers.ground_part)}</td
               >
               <td>
-                <span class="body-name">{pick.body.name}</span>
+                <span class="body-name"
+                  ><BodyName name={pick.body.name} system={name} /></span
+                >
                 <span class="body-kind">{bodyKindWords(pick.body)}</span>
               </td>
               <td class="number wide">{amount(numbers.each_facility_adds)}</td>

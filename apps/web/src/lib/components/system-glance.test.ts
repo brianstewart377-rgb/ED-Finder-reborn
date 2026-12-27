@@ -95,7 +95,10 @@ describe('the top of a system’s Overview', () => {
     render(SystemDetailTestHost, { props: { id64 } });
     const top = await glance();
     await vi.waitFor(() =>
-      expect(top).toHaveTextContent('Industrial at LP 634-1 1 a pure'),
+      expect(top).toHaveTextContent(
+        // The whole name is for a screen reader, the short one for the eye.
+        'Industrial at LP 634-1 1 a body 1 a pure',
+      ),
     );
     expect(within(top).getByRole('figure')).toHaveTextContent(
       '2.6 Industrial, up to',
@@ -240,7 +243,7 @@ describe('the top of a system’s Overview', () => {
         expect(top).toHaveTextContent('300 million people'),
       );
       expect(top).not.toHaveTextContent('up to');
-      expect(top).toHaveTextContent('5 ports 4 being built');
+      expect(top).toHaveTextContent('5 stations 4 being built');
       expect(top).toHaveTextContent('45 of 55 building goods sold here');
       await vi.waitFor(() =>
         expect(top).toHaveTextContent('High security, run by Mako Militia'),
@@ -249,7 +252,7 @@ describe('the top of a system’s Overview', () => {
         expect(top).toHaveTextContent('counted since 21 December'),
       );
       // The three that sell most of it, with what is known of their economies.
-      const ports = within(top).getByRole('list', { name: 'Its ports' });
+      const ports = within(top).getByRole('list', { name: 'Its stations' });
       expect(
         within(ports)
           .getAllByRole('button')
@@ -325,7 +328,7 @@ describe('the top of a system’s Overview', () => {
       await vi.waitFor(() =>
         expect(top).toHaveTextContent('Nobody lives here yet'),
       );
-      expect(top).toHaveTextContent('0 ports 1 being built');
+      expect(top).toHaveTextContent('0 stations 1 being built');
       cleanup();
       queryClient.clear();
       vi.mocked(getSystemPorts).mockClear();

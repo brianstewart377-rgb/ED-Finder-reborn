@@ -75,12 +75,12 @@
   aria-haspopup="dialog"
   aria-expanded={open}
   aria-controls={open ? `${id}-dialog` : undefined}
-  onclick={toggle}>Sources &amp; freshness</button
+  onclick={toggle}>Where it is from</button
 >
 
 <InspectPopout
   id={`${id}-dialog`}
-  title="Sources & freshness"
+  title="Where it is from"
   {open}
   {active}
   {trigger}
@@ -91,14 +91,11 @@
   <p id={`${id}-help`} class="hint">Each kind of data has its own date.</p>
   <dl class="source-products">
     <div data-source-product="canonical">
-      <dt>Canonical catalogue</dt>
+      <dt>Bodies, stations and its place</dt>
       <dd>
+        <p>From Spansh's galaxy file, kept up to date each day.</p>
         <p>
-          Bodies, stations list and coordinates from the Spansh-derived
-          catalogue.
-        </p>
-        <p>
-          <strong>Available</strong>: catalogue facts loaded for this system.
+          <strong>Available</strong>: read for this system.
         </p>
         <p>
           Updated:
@@ -124,8 +121,8 @@
       <dt>Find's facts</dt>
       <dd>
         <p>
-          What each economy can do here, worked out each night from the
-          catalogue for systems within 500 ly of an inhabited system.
+          What each economy can do here, worked out each night from that file
+          for systems within 500 ly of an inhabited system.
         </p>
         {#if !facts || facts.status === 'loading'}
           <p role="status">
@@ -144,7 +141,7 @@
               : 'the request failed.'}
           </p>
           {#if facts.status === 'unavailable'}
-            <button type="button" onclick={facts.retry}>Retry</button>
+            <button type="button" onclick={facts.retry}>Try again</button>
           {/if}
         {/if}
         {#if facts?.facts}
@@ -165,11 +162,10 @@
     </div>
     {#if stations.length > 0}
       <div data-source-product="station-observations">
-        <dt>Station economies / observations</dt>
+        <dt>What the stations are</dt>
         <dd>
           <p>
-            Economies for the stations shown on this page; observation history
-            is separate from the body catalogue.
+            Their economies, by the same file and by what players saw there.
           </p>
           {#if hasEconomies}
             <p>
@@ -205,19 +201,6 @@
         </dd>
       </div>
     {/if}
-    <div data-source-product="commander">
-      <dt>Commander data</dt>
-      <dd>
-        <p>
-          Population, economy, security, allegiance, government and Development
-          fit.
-        </p>
-        <p data-unavailable-fields data-availability="not-integrated">
-          <strong>Not integrated yet</strong>: ED-Finder does not read these
-          fields yet.
-        </p>
-      </dd>
-    </div>
   </dl>
 </InspectPopout>
 

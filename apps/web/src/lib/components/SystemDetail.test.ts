@@ -115,9 +115,9 @@ async function openTab(
 
 async function openSources(): Promise<HTMLElement> {
   await fireEvent.click(
-    await screen.findByRole('button', { name: 'Sources & freshness' }),
+    await screen.findByRole('button', { name: 'Where it is from' }),
   );
-  return screen.findByRole('dialog', { name: 'Sources & freshness' });
+  return screen.findByRole('dialog', { name: 'Where it is from' });
 }
 
 function sourceRow(dialog: HTMLElement, product: string): HTMLElement {
@@ -182,12 +182,12 @@ describe('shared system detail', () => {
       }
     }
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
-    expect(within(overview).getByText('Coordinates')).toBeVisible();
+    expect(within(overview).getByText('Planets and moons')).toBeVisible();
     expect(
       await within(overview).findByRole('table', { name: 'Economies' }),
     ).toBeVisible();
     expect(
-      within(overview).getByRole('button', { name: 'Sources & freshness' }),
+      within(overview).getByRole('button', { name: 'Where it is from' }),
     ).toBeVisible();
     expect(screen.queryByRole('list', { name: 'System bodies' })).toBeNull();
 
@@ -367,7 +367,7 @@ describe('shared system detail', () => {
     expect(sources).toHaveFocus();
     const bodies = await openTab('Bodies');
     expect(
-      screen.queryByRole('dialog', { name: 'Sources & freshness' }),
+      screen.queryByRole('dialog', { name: 'Where it is from' }),
     ).toBeNull();
     expect(screen.getByRole('tab', { name: 'Bodies' })).toHaveFocus();
     const body = within(bodies).getByRole('button', {
@@ -379,7 +379,7 @@ describe('shared system detail', () => {
     await openTab('Stations');
     await openTab('Overview');
     expect(
-      await screen.findByRole('dialog', { name: 'Sources & freshness' }),
+      await screen.findByRole('dialog', { name: 'Where it is from' }),
     ).toBeVisible();
     await openTab('Bodies');
     expect(within(bodies).getByRole('article')).toBe(selectedCard);
@@ -469,9 +469,17 @@ describe('shared system detail', () => {
       await screen.findByRole('heading', { name: 'V3 Lossless Reach' }),
     ).toBeInTheDocument();
     expect(screen.getByText('9007199254740993')).toBeInTheDocument();
-    expect(detailValue('Coordinates')).toBe('1.00, 2.00, 3.00 ly');
-    expect(detailValue('Main star')).toBe('G2 V');
-    expect(detailValue('Bodies')).toBe('3');
+    // How far it is, with its place behind it; what stands above is not said
+    // again here.
+    const far = screen.getByRole('button', { name: 'From Sol' });
+    expect(far.closest('div')).toHaveTextContent('3.7 ly');
+    await fireEvent.click(far);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'Its place on the galaxy map: 1.00, 2.00, 3.00 ly.',
+    );
+    await fireEvent.click(far);
+    expect(screen.queryByText('Main star', { selector: 'dt' })).toBeNull();
+    expect(screen.queryByText('Bodies', { selector: 'dt' })).toBeNull();
     expect(detailValue('Stations')).toBe('1');
     expect(detailValue('Updated')).not.toBeNull();
     // The facts that decide lead the Overview, then the economies; no
@@ -534,11 +542,9 @@ describe('shared system detail', () => {
       [...dialog.querySelectorAll('[data-source-product]')].map((row) =>
         row.getAttribute('data-source-product'),
       ),
-    ).toEqual(['canonical', 'find-facts', 'station-observations', 'commander']);
+    ).toEqual(['canonical', 'find-facts', 'station-observations']);
     const canonical = sourceRow(dialog, 'canonical');
-    expect(canonical).toHaveTextContent(
-      'Bodies, stations list and coordinates',
-    );
+    expect(canonical).toHaveTextContent('Bodies, stations and its place');
     expect(canonical).toHaveTextContent('canonical-november');
     expect(canonical).toHaveTextContent('canonical-generation-id');
     expect(canonical.querySelector('time')).toHaveAttribute(
@@ -562,14 +568,6 @@ describe('shared system detail', () => {
     );
     expect(within(observations).getByText('Available')).toBeVisible();
     expect(observations).toHaveTextContent('other stations may be older');
-    const commander = sourceRow(dialog, 'commander');
-    expect(commander).toHaveTextContent(
-      'Population, economy, security, allegiance, government and Development fit',
-    );
-    expect(commander).toHaveTextContent('Not integrated yet');
-    expect(commander).toHaveTextContent(
-      'ED-Finder does not read these fields yet',
-    );
     // Opening provenance reuses the detail and economies already on screen.
     expect(mockedGetSystem).toHaveBeenCalledTimes(1);
     expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
@@ -592,14 +590,12 @@ describe('shared system detail', () => {
         [...dialog.querySelectorAll('[data-source-product]')].map((row) =>
           row.getAttribute('data-source-product'),
         ),
-      ).toEqual(['canonical', 'find-facts', 'commander']);
-      expect(
-        within(dialog).queryByText('Station economies / observations'),
-      ).toBeNull();
+      ).toEqual(['canonical', 'find-facts']);
+      expect(within(dialog).queryByText('What the stations are')).toBeNull();
     },
   );
 
-  it('keeps unknown source values distinct from fields that are not integrated', async () => {
+  it('says which source values are unknown', async () => {
     mockedGetSystem.mockResolvedValue(
       referenceSystemDetail({ source_updated_at: null }),
     );
@@ -618,14 +614,9 @@ describe('shared system detail', () => {
     );
     expect(within(observations).getByText('No observation yet')).toBeVisible();
     expect(observations.querySelector('time')).toBeNull();
-    expect(
-      sourceRow(dialog, 'commander').querySelector(
-        '[data-availability="not-integrated"]',
-      ),
-    ).toHaveTextContent('Not integrated yet');
     expect(dialog).not.toHaveTextContent('Not available yet');
     for (const row of dialog.querySelectorAll('[data-unavailable-fields]')) {
-      expect(['unknown', 'not-integrated', 'unavailable']).toContain(
+      expect(['unknown', 'unavailable']).toContain(
         row.getAttribute('data-availability'),
       );
     }
@@ -674,7 +665,9 @@ describe('shared system detail', () => {
     );
     expect(within(facts).getByText('Unknown')).toBeVisible();
     expect(facts).toHaveTextContent('Find keeps no facts for this system.');
-    expect(within(facts).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      within(facts).queryByRole('button', { name: 'Try again' }),
+    ).toBeNull();
     expect(screen.queryByRole('table', { name: 'Economies' })).toBeNull();
     expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
   });
@@ -704,13 +697,17 @@ describe('shared system detail', () => {
     expect(facts).toHaveTextContent('the request failed');
     const callsBeforeRetry = mockedGetEconomies.mock.calls.length;
 
-    await fireEvent.click(within(facts).getByRole('button', { name: 'Retry' }));
+    await fireEvent.click(
+      within(facts).getByRole('button', { name: 'Try again' }),
+    );
 
     await within(facts).findByText('Available');
     expect(facts).toHaveTextContent(
       `Rulebook ${solEconomies().context.facts.version}`,
     );
-    expect(within(facts).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      within(facts).queryByRole('button', { name: 'Try again' }),
+    ).toBeNull();
     expect(mockedGetEconomies).toHaveBeenCalledTimes(callsBeforeRetry + 1);
     expect(mockedGetSystem).toHaveBeenCalledTimes(1);
     expect(
@@ -726,7 +723,7 @@ describe('shared system detail', () => {
         props: { id64: parseId64('10477373803') },
       });
       const trigger = await screen.findByRole('button', {
-        name: 'Sources & freshness',
+        name: 'Where it is from',
       });
       trigger.focus();
       const dialog = await openSources();
@@ -747,7 +744,7 @@ describe('shared system detail', () => {
     },
   );
 
-  it('has no axe violations with Sources & freshness open', async () => {
+  it('has no axe violations with Where it is from open', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByRole('table', { name: 'Economies' });
@@ -772,7 +769,7 @@ describe('shared system detail', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Sources & freshness' }),
+      screen.getByRole('button', { name: 'Where it is from' }),
     ).toHaveFocus();
   });
 
@@ -892,11 +889,10 @@ describe('shared system detail', () => {
       'data-system-id64',
       id64,
     );
-    expect(detailValue('Coordinates')).toBe('Unknown');
+    expect(detailValue('Its place')).toBe('Unknown');
     expect(
-      screen.getByText('Coordinates', { selector: 'dt' }).parentElement,
+      screen.getByText('Its place', { selector: 'dt' }).parentElement,
     ).toHaveAttribute('data-availability', 'unknown');
-    expect(detailValue('Main star')).toBe('G2 V');
     expect(container.textContent).not.toMatch(
       /undefined|null|NaN|0\.00, 0\.00, 0\.00/u,
     );
@@ -929,7 +925,7 @@ describe('shared system detail', () => {
     );
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByRole('heading', { name: 'Reference System' });
-    expect(detailValue('Bodies')).toBe('3');
+    expect(screen.queryByText('Bodies', { selector: 'dt' })).toBeNull();
   });
 
   it('lists every catalogued body as selectable and shows its catalogued facts', async () => {
@@ -943,11 +939,14 @@ describe('shared system detail', () => {
     const buttons = within(list).getAllByRole('button');
     // The map draws by catalogue key, so a body without a Frontier BodyID
     // is drawn and chosen like any other.
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+    expect(buttons).toHaveLength(3);
+    [
       'Reference System Star · G2 V',
       'Reference System 3 Planet',
       'Reference System 3 a Planet',
-    ]);
+    ].forEach((name, at) => expect(buttons[at]).toHaveAccessibleName(name));
+    // The eye has the system's name above the list already.
+    expect(within(buttons[2]).getByText('body 3 a')).toBeVisible();
     await fireEvent.click(buttons[2] as HTMLElement);
     const moon = await screen.findByRole('article');
     expect(moon).toHaveAttribute(
@@ -1389,7 +1388,7 @@ describe('shared system detail', () => {
     expect(failure).toHaveAttribute('data-availability', 'unavailable');
     expect(within(failure).getByText('Temporarily unavailable')).toBeVisible();
     const callsBeforeRetry = mockedGetSystem.mock.calls.length;
-    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() =>
       expect(
         screen.getByRole('heading', { name: 'Recovered system' }),

@@ -4,6 +4,7 @@ import {
   aSignedOutVisitor,
   findByEconomyAnswers,
   LP_634_1,
+  nobodySeenYet,
   nothingScrollsSideways,
   plansStayInTheBrowser,
   searchNearSol,
@@ -41,6 +42,7 @@ describe('What a member notes about systems', () => {
         fixture: 'journeys/haul/session-member.json',
       });
       plansStayInTheBrowser();
+      nobodySeenYet();
       cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
         system_id64: LP_634_1,
         visits: 0,
@@ -102,7 +104,6 @@ describe('What a member notes about systems', () => {
       // Find marks it on its results and has it in Saved systems.
       suggestionsForSol();
       // What the name box asks when it is pressed empty, beside the notes.
-      cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
       cy.intercept('GET', '/api/v1/haul/carriers*', {
         ready: true,
         carriers: [],

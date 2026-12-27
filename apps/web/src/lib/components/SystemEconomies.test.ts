@@ -200,15 +200,35 @@ describe("Inspect's economies", () => {
       expect(why).toHaveTextContent(rule.title);
   });
 
-  it('names the guide’s bug where a pick carries it', async () => {
+  it('names the guide’s bug in the row it is about, and above the table for the best one', async () => {
     const answer = lp6341();
+    const { picks } = answer.card;
+    const warned = picks.find((pick) => pick.warnings.length > 0)!;
+    expect(warned.economies).toEqual(['Agriculture']);
     await table(LP_634_1, answer);
-    const warned = answer.card.picks.some((pick) => pick.warnings.length > 0);
-    expect(warned).toBe(true);
-    const warning = document.querySelector('[data-economies-warning]')!;
+    const warning = document.querySelector<HTMLElement>(
+      '[data-economies-warning]',
+    )!;
+    expect(warning.closest('tr')).toHaveTextContent('Agriculture');
+    await fireEvent.click(within(warning).getByRole('button'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'an Agriculture port sells beer',
+    );
+    cleanup();
+    queryClient.clear();
+
+    await table(LP_634_1, {
+      ...answer,
+      card: {
+        ...answer.card,
+        picks: [warned, ...picks.filter((pick) => pick !== warned)],
+      },
+    });
+    const above = document.querySelector('[data-economies-warning]')!;
     // Before the numbers it is about, not under them.
+    expect(above.closest('tr')).toBeNull();
     expect(
-      warning.compareDocumentPosition(screen.getByRole('table')) &
+      above.compareDocumentPosition(screen.getByRole('table')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -234,11 +254,11 @@ describe("Inspect's economies", () => {
         'Find keeps its facts only for systems within 500 ly of an inhabited system, and has none for this one.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(mocked).toHaveBeenCalledTimes(1);
   });
 
-  it('offers Retry where its economies could not be read', async () => {
+  it('offers to try again where its economies could not be read', async () => {
     mocked
       .mockRejectedValueOnce(new ApiError(503, '/api/find/economy/system', {}))
       .mockRejectedValueOnce(new ApiError(503, '/api/find/economy/system', {}))
@@ -252,7 +272,9 @@ describe("Inspect's economies", () => {
       },
     );
     expect(alert).toHaveTextContent('Its economies could not be loaded.');
-    await fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    await fireEvent.click(
+      within(alert).getByRole('button', { name: 'Try again' }),
+    );
     expect(
       await screen.findByRole('table', { name: 'Economies' }),
     ).toBeInTheDocument();

@@ -2,6 +2,7 @@ import {
   aMembersMarks,
   aMembersNotes,
   aSignedOutVisitor,
+  nobodySeenYet,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
@@ -49,6 +50,7 @@ describe('What a member sees of the factions of their systems', () => {
         }),
       );
       plansStayInTheBrowser();
+      nobodySeenYet();
       aMembersNotes();
       cy.intercept('GET', '/api/v1/my-factions', {
         fixture: 'journeys/factions/my-factions.json',
@@ -192,6 +194,7 @@ describe('What a member sees of the factions of their systems', () => {
         fixture: 'journeys/haul/session-member.json',
       });
       plansStayInTheBrowser();
+      nobodySeenYet();
       aMembersNotes();
       const marks = aMembersMarks();
       cy.fixture('journeys/factions/my-factions-followed.json').then(

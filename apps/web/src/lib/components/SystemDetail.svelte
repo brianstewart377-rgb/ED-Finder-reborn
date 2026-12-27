@@ -39,12 +39,13 @@
   import { HAUL_SITES_KEY } from '$lib/features/plan/haul-sites';
   import { findPlannerProject } from '$lib/features/plan/model';
   import { systemOverviews } from '$lib/features/plan/overview';
+  import { SNAPSHOT_SOL_ID64 } from '$lib/persistence/storage';
   import { colonyProjects } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
   import { windowRem } from '$lib/look/window-width';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
   import SystemMapLegend from '$lib/system-map/SystemMapLegend.svelte';
-  import { buildTree, systemFromDetail } from '$lib/system-map/tree';
+  import { buildTree, inOrder, systemFromDetail } from '$lib/system-map/tree';
   import {
     builtHere,
     groundSlotsInWords,
@@ -53,6 +54,7 @@
     stationInWords,
   } from '$lib/system-map/words';
   import CopyText from './CopyText.svelte';
+  import { apart, awayText, createMyPlaces } from './system-from-me.svelte';
   import { livedIn } from './system-lived';
   import SystemGlance from './SystemGlance.svelte';
   import YourHistory from './YourHistory.svelte';
@@ -65,6 +67,7 @@
     NOT_IN_JOURNALS,
   } from './journal-firsts';
   import { INSPECT_TABS, type InspectTab } from './inspect-tabs';
+  import BodyName from './BodyName.svelte';
   import SystemEconomies from './SystemEconomies.svelte';
   import SourcesFreshness from './SourcesFreshness.svelte';
   import {
@@ -270,17 +273,29 @@
     if (x == null || y == null || z == null) return AVAILABILITY_LABELS.unknown;
     return `${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)} ly`;
   });
-  const mainStar = $derived(
-    detail.data?.bodies.find((body) => body.isMainStar === true) ?? null,
-  );
-  const bodyCount = $derived.by(() => {
+  const places = createMyPlaces();
+  /** From them and their carriers, and always from Sol: with nothing known of
+   * them, it is all there is to say. */
+  const away = $derived.by(() => {
+    if (!detail.data) return [];
+    const { x, y, z } = detail.data;
+    if (x == null || y == null || z == null) return [];
+    const place = { x, y, z };
+    return [
+      ...places.awayFrom(place),
+      ...(id64 === SNAPSHOT_SOL_ID64
+        ? []
+        : [{ from: 'Sol', ly: apart(place, { x: 0, y: 0, z: 0 }) }]),
+    ];
+  });
+  /** Only where some are missing: how many there are is said above. The source's
+   * own total can lag behind the bodies actually loaded, which is no gap. */
+  const bodiesMissing = $derived.by(() => {
     if (!detail.data) return null;
     const { bodies, sourceBodyCount } = detail.data;
-    // Only flag an incomplete catalogue: the source's own body total can lag
-    // behind the bodies actually loaded, which is not a gap.
     return sourceBodyCount != null && bodies.length < sourceBodyCount
       ? `${integer(bodies.length)} of ${integer(sourceBodyCount)} known`
-      : integer(bodies.length);
+      : null;
   });
   const planets = $derived(
     (detail.data?.bodies ?? []).filter((body) => body.bodyType === 'planet'),
@@ -457,6 +472,22 @@
     return buildTree(
       systemFromDetail(system, plan, (key) => counted?.at(key).ground ?? null),
     );
+  });
+  /** The bodies as the map beside the list hangs them: a moon after its planet, a
+   * step further in. */
+  const listed = $derived.by(() => {
+    const bodies = detail.data?.bodies ?? [];
+    if (!mapTree) return bodies.map((body) => ({ body, depth: 0 }));
+    const hung = inOrder(mapTree).flatMap(({ node, depth }) => {
+      const body = bodies.find((one) => one.bodyKey === node.id);
+      return body ? [{ body, depth }] : [];
+    });
+    return [
+      ...hung,
+      ...bodies
+        .filter((body) => !hung.some((one) => one.body === body))
+        .map((body) => ({ body, depth: 0 })),
+    ];
   });
   const selectedBody = $derived(
     detail.data?.bodies.find((body) => body.bodyKey === selectedBodyKey) ??
@@ -635,7 +666,7 @@
     <button
       class="secondary-button"
       type="button"
-      onclick={() => detail.refetch()}>Retry</button
+      onclick={() => detail.refetch()}>Try again</button
     >
   {:else if detail.data}
     <header class="system-top">
@@ -699,18 +730,24 @@
         >
           <h2 id={`${headingId}-about`}>About the system</h2>
           <dl class="detail-grid">
-            <div
-              data-unavailable-fields={coordinates ===
-              AVAILABILITY_LABELS.unknown
-                ? ''
-                : undefined}
-              data-availability={coordinates === AVAILABILITY_LABELS.unknown
-                ? 'unknown'
-                : undefined}
-            >
-              <dt>Coordinates</dt>
-              <dd>{coordinates}</dd>
-            </div>
+            {#each away as { from, ly } (from)}
+              <div data-away-from={from}>
+                <dt>
+                  {#if from === 'Sol'}<Term
+                      label="From Sol"
+                      help={`Its place on the galaxy map: ${coordinates}.`}
+                    />{:else}From {from}{/if}
+                </dt>
+                <dd>{awayText(ly)}</dd>
+              </div>
+            {:else}
+              {#if coordinates === AVAILABILITY_LABELS.unknown}
+                <div data-unavailable-fields data-availability="unknown">
+                  <dt>Its place</dt>
+                  <dd>{coordinates}</dd>
+                </div>
+              {/if}
+            {/each}
             {#if detail.data.lifecycleState !== 'ACTIVE'}<div
                 data-system-lifecycle={detail.data.lifecycleState}
               >
@@ -721,22 +758,12 @@
                     : 'Missing from the latest catalogue source'}
                 </dd>
               </div>{/if}
-            <div
-              data-unavailable-fields={!mainStar ? '' : undefined}
-              data-availability={!mainStar ? 'unknown' : undefined}
-            >
-              <dt>Main star</dt>
-              <dd>
-                {mainStar
-                  ? (stellarClassification(mainStar) ??
-                    'Star (class not recorded)')
-                  : AVAILABILITY_LABELS.unknown}
-              </dd>
-            </div>
-            <div>
-              <dt>Bodies</dt>
-              <dd>{bodyCount}</dd>
-            </div>
+            {#if bodiesMissing}
+              <div>
+                <dt>Bodies</dt>
+                <dd>{bodiesMissing}</dd>
+              </div>
+            {/if}
             <div>
               <dt>Planets and moons</dt>
               <dd>{integer(planets.length)}</dd>
@@ -802,6 +829,7 @@
         </section>
       </div>
       <SystemEconomies
+        name={detail.data.name}
         lived={lived !== null}
         active={tab === 'overview'}
         {id64}
@@ -991,7 +1019,7 @@
                   </p>
                 {/if}
                 <ol aria-label="System bodies">
-                  {#each detail.data.bodies as body (body.bodyKey)}
+                  {#each listed as { body, depth } (body.bodyKey)}
                     {@const own = firsts ? firstsOf(firsts, body) : null}
                     {@const marks = own
                       ? [doneMark(own.done), firstsMark(own)].filter(
@@ -1001,11 +1029,17 @@
                     <li>
                       <button
                         type="button"
+                        style:--depth={depth}
                         class:active={body.bodyKey === selectedBodyKey}
                         aria-pressed={body.bodyKey === selectedBodyKey}
                         onclick={() => pickFromList(body.bodyKey)}
                       >
-                        <strong>{body.name}</strong>
+                        <strong
+                          ><BodyName
+                            name={body.name}
+                            system={detail.data.name}
+                          /></strong
+                        >
                         <span>{bodyClass(body)}</span>
                         {#each marks as mark (mark)}<span class="journal-mark"
                             >{mark}</span
@@ -1266,6 +1300,10 @@
   }
   .beside {
     display: contents;
+  }
+  /* A moon is set in under its planet. */
+  .system-map-side ol button {
+    padding-left: calc(1rem + var(--depth, 0) * 0.9rem);
   }
   .about-system {
     order: 1;

@@ -72,7 +72,7 @@
       <p>Notes and bookmarks are not ready on this site yet.</p>
     {:else if notes.state === 'error'}
       <p role="alert">Your notes could not be read just now.</p>
-      <Key onclick={() => void notes.retry()}>Retry</Key>
+      <Key onclick={() => void notes.retry()}>Try again</Key>
     {:else}
       <!-- The same words, unseen behind the box, make it as tall as they are:
            not every browser does that for a box by itself. -->

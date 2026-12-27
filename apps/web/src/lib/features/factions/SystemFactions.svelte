@@ -126,7 +126,7 @@
   <Panel title="Factions">
     <div class="failed" role="alert">
       <p class="state-copy">Its factions could not be read just now.</p>
-      <Key onclick={() => void asked.refetch()}>Retry</Key>
+      <Key onclick={() => void asked.refetch()}>Try again</Key>
     </div>
   </Panel>
 {:else if factions.length === 0}
@@ -152,7 +152,8 @@
             <p class="run-by">Run by</p>
             <p class="ruler">{controlling.name}</p>
             <p class="by">
-              <strong>{percent(controlling.influence)}</strong> of the influence
+              <strong>{percent(controlling.influence)}</strong> of the
+              <Term of="influence" label="influence" />
             </p>
             {#if reasons.length > 0}<ReasonLine {reasons} />{/if}
           </div>
@@ -164,7 +165,7 @@
                 max={WIDE_LEAD}
                 text={signed(lead)}
               />
-              <Term label="Lead, in points" help={HELP.lead} />
+              <Term of="lead" label="Lead, in points" />
             </div>
           {/if}
         </div>
@@ -201,7 +202,7 @@
       {:else if kept.isError}
         <div class="failed" role="alert">
           <p class="state-copy">Its history could not be read just now.</p>
-          <Key onclick={() => void kept.refetch()}>Retry</Key>
+          <Key onclick={() => void kept.refetch()}>Try again</Key>
         </div>
       {:else}
         <InfluenceChart
