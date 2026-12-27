@@ -52,7 +52,7 @@ describe('what the body card says', () => {
     const sol = treeOf('sol');
     expect(placedInWords(nodeNamed(sol, 'Earth'))).toBeNull();
     expect(placedInWords(nodeNamed(sol, 'Charon'))).toBe(
-      'in a pair placed by how far it is from the star',
+      'in a pair placed by how far it is from the main star',
     );
     const polaris = treeOf('polaris');
     expect(placedInWords(nodeNamed(polaris, 'Polaris B 1 d'))).toBe(

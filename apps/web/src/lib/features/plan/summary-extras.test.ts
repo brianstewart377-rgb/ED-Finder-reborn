@@ -157,7 +157,7 @@ describe('system unlocks', () => {
       'Universal Cartographics at Tier 1 Surface or Tier 2 orbital ports',
     );
     expect(plainUnlock('UC & VG at T1 Surface or T2 orbital ports')).toBe(
-      'Universal Cartographics & Vista Genomics at Tier 1 Surface or Tier 2 orbital ports',
+      'Universal Cartographics and Vista Genomics at Tier 1 Surface or Tier 2 orbital ports',
     );
     // Only a word of its own: the rest is left as the sheet writes it.
     expect(plainUnlock('Outpost Hub')).toBe('Outpost Hub');
@@ -211,13 +211,13 @@ describe('system unlocks', () => {
       [
         'UC & VG at T1 Surface or T2 orbital ports',
         [
-          'Universal Cartographics & Vista Genomics at Tier 1 Surface or Tier 2 orbital ports',
+          'Universal Cartographics and Vista Genomics at Tier 1 Surface or Tier 2 orbital ports',
         ],
       ],
       [
         'UC & VG, Commodities at Pirate, Scientific or Military Outposts',
         [
-          'Universal Cartographics & Vista Genomics',
+          'Universal Cartographics and Vista Genomics',
           'Commodities at Pirate, Scientific or Military Outposts',
         ],
       ],

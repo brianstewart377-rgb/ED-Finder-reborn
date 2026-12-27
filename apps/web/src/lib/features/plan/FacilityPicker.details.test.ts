@@ -321,7 +321,7 @@ describe('unlocks', () => {
         .map((item) => item.textContent?.trim()),
     ).toEqual([
       'For the whole system: Exploration Hub',
-      'For ports it links to strongly: UC & VG, Commodities at Pirate, Scientific or Military Outposts',
+      'For ports it links to strongly: Universal Cartographics and Vista Genomics, Commodities at Pirate, Scientific or Military Outposts',
     ]);
     await fireEvent.click(button);
     expect(list).not.toBeVisible();

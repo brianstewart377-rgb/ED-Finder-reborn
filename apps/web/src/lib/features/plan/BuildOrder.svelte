@@ -350,7 +350,7 @@
         ? 'Waiting for the plan to be checked'
         : !canOrder
           ? 'Nothing to move: no planned build is short of points or waiting for a facility it needs'
-          : 'Moves planned builds so that each one can be paid for, and has the facility it needs built before it, when its turn comes. Finished builds, builds being built and the Primary Port keep their places. Undo puts the old order back.',
+          : 'Moves planned builds so that each can be paid for, and has what it needs, when its turn comes. All others keep their places. Undo puts the old order back.',
   );
   const CHANGED =
     'The plan changed while it was being worked on, so nothing was moved. Press “Put in a buildable order” again.';

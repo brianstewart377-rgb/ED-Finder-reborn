@@ -360,12 +360,19 @@ export function bodyFacts(
   return [
     { label: 'Type', value: bodyTypeWords(body) },
     {
-      label: 'From the star',
+      label: 'From the main star',
       value: measured(body.distance_from_arrival_ls, 'ls'),
+      means: 'ls',
     },
     ...(star
       ? []
-      : [{ label: 'Gravity', value: gravityWords(body.surface_gravity_g) }]),
+      : [
+          {
+            label: 'Gravity',
+            value: gravityWords(body.surface_gravity_g),
+            means: 'g' as const,
+          },
+        ]),
     {
       label: 'Surface temperature',
       value: measured(body.surface_temperature_k, 'K'),

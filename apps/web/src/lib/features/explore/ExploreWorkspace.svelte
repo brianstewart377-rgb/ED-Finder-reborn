@@ -840,7 +840,10 @@
         onclick={(event) => {
           savedTrigger = pressed(event);
           savedOpen = !savedOpen;
-        }}>Bookmarks{myNotes.onAccount ? ` (${myNotes.notes.length})` : ''}</Key
+        }}
+        >Bookmarks{myNotes.onAccount
+          ? ` (${myNotes.notes.filter(({ bookmarked }) => bookmarked).length})`
+          : ''}</Key
       >
       <Key
         data-inspect-popout-trigger

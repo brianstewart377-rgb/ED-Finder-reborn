@@ -293,7 +293,7 @@ describe('design-kit action opt-in', () => {
       expect(signInStyle.backgroundImage).toContain('linear-gradient');
       expect(signInStyle.color).toBe('rgb(28, 13, 0)');
 
-      const nav = screen.getByRole('navigation', { name: 'Product journey' });
+      const nav = screen.getByRole('navigation', { name: 'Pages' });
       const activeLinks = nav.querySelectorAll('a[aria-current="page"]');
       expect(activeLinks).toHaveLength(1);
       const activeLink = activeLinks[0];

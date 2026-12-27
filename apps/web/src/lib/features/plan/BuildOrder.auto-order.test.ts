@@ -100,7 +100,7 @@ describe('Put in a buildable order', () => {
     expect(button()).toHaveAttribute('aria-disabled', 'false');
     expect(button()).toHaveAttribute(
       'title',
-      'Moves planned builds so that each one can be paid for, and has the facility it needs built before it, when its turn comes. Finished builds, builds being built and the Primary Port keep their places. Undo puts the old order back.',
+      'Moves planned builds so that each can be paid for, and has what it needs, when its turn comes. All others keep their places. Undo puts the old order back.',
     );
   });
 

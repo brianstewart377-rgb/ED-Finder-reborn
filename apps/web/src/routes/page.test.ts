@@ -59,7 +59,7 @@ async function chooseReferenceSystem() {
   );
 }
 
-describe('ED-Finder V3 home and shell', () => {
+describe('the first page and what stands round it', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockedGoto.mockResolvedValue(undefined);
@@ -87,7 +87,7 @@ describe('ED-Finder V3 home and shell', () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(
-      within(header).getByRole('navigation', { name: 'Product journey' }),
+      within(header).getByRole('navigation', { name: 'Pages' }),
     ).toBeInTheDocument();
     expect(within(header).getByRole('link', { name: 'Find' })).toHaveAttribute(
       'href',
@@ -335,7 +335,7 @@ describe('ED-Finder V3 home and shell', () => {
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('navigation', { name: 'Product journey' }),
+      screen.getByRole('navigation', { name: 'Pages' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Find your next frontier.' }),
