@@ -720,6 +720,15 @@ describe('all the high-value species', () => {
     );
   });
 
+  it('says of a system with one planet what that pays, too', async () => {
+    await searchForAll();
+    const one = all.stops.find(({ targets }) => targets.length === 1)!;
+    const card = screen
+      .getAllByTestId('exo-stop')
+      .find((row) => row.dataset.stop === one.system.id64)!;
+    expect(card).toHaveTextContent(planetPay(one.targets[0]));
+  });
+
   it('names each kind of life on a planet with its own chance', async () => {
     await searchForAll();
     const [stop] = all.stops.filter(

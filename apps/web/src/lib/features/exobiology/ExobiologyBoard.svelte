@@ -1111,6 +1111,7 @@
                       <div class="planet">
                         {@render planetName(stop, alone)}
                         {@render bonus(alone)}
+                        <span class="pay alone">{planetPay(alone)}</span>
                       </div>
                     {:else}
                       <p class="trip">
@@ -1414,6 +1415,9 @@
   .pay {
     font-variant-numeric: tabular-nums;
     font-weight: 650;
+  }
+  .pay.alone {
+    flex-basis: 100%;
   }
   .exo-open {
     padding: 0;
