@@ -1,5 +1,22 @@
 import 'cypress-axe';
 
+// SCRATCH, never merged: the journeys' own clock three weeks ahead as well.
+{
+  const Real = Date;
+  const AHEAD = 21 * 86_400_000;
+  class Ahead extends Real {
+    constructor(...given: unknown[]) {
+      // @ts-expect-error scratch
+      super(...(given.length ? given : [Real.now() + AHEAD]));
+    }
+    static now(): number {
+      return Real.now() + AHEAD;
+    }
+  }
+  globalThis.Date = Ahead as DateConstructor;
+}
+
+
 const A11Y_TIMEOUT_MS = 60_000;
 
 Cypress.Commands.overwrite(
