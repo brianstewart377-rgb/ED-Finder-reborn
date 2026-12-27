@@ -7,6 +7,7 @@ import {
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
+import type { HaulSite } from '$lib/api/client';
 import { ApiError } from '@ed-finder/api-client/core';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
@@ -709,7 +710,10 @@ describe('choosing the system to plan', () => {
     );
     const ship = realSites().filter((site) => site.system_id64 === SHIP_SYSTEM);
     // The member has been there since: it is no news.
-    const over = { state: 'complete' as const, progress: 1 };
+    const over: Pick<HaulSite, 'state' | 'progress'> = {
+      state: 'complete',
+      progress: 1,
+    };
     vi.mocked(api.getHaulSites).mockResolvedValue({
       sites: [done, ...rest].map((site) => ({ ...site, ...over })).concat(ship),
     });

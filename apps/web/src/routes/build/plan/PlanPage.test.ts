@@ -185,7 +185,7 @@ describe('choosing a system', () => {
   it('lists systems to choose from when none has been opened', async () => {
     renderPage('');
     expect(
-      await screen.findByRole('heading', { name: 'Plan' }),
+      await screen.findByRole('heading', { name: 'Build' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Your systems' }),

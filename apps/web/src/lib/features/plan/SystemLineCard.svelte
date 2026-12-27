@@ -103,17 +103,13 @@
   }
   @media (max-width: 40rem) {
     .line {
-      grid-template-columns: minmax(0, 1fr) auto;
-      padding-inline: 0.6rem 0.2rem;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 0 0.6rem;
+      padding: 0.2rem 0.2rem 0.5rem 0.6rem;
     }
-    .name,
-    .count,
     .more {
-      grid-column: 1;
-    }
-    button {
-      grid-row: 1 / span 3;
-      grid-column: 2;
+      grid-row: 2;
+      grid-column: 1 / -1;
     }
   }
 </style>

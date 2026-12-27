@@ -377,9 +377,16 @@
     gap: 0.25rem 1.25rem;
     font-variant-numeric: tabular-nums;
   }
+  /* Beside Plan and Haul, which keep the place they have on every page. */
   .plan-choose-search {
-    flex: 1 1 16rem;
-    width: min(20rem, 100%);
+    flex: 0 1 18rem;
+    width: 18rem;
+    max-width: 100%;
+  }
+  @media (max-width: 40rem) {
+    .plan-choose-search {
+      flex: 1 1 100%;
+    }
   }
   .plan-choose-lines {
     margin: 1.5rem 0.35rem 0.6rem;
