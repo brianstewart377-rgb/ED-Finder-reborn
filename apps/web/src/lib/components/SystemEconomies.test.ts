@@ -124,6 +124,31 @@ describe("Inspect's economies", () => {
     );
   });
 
+  it("says when Find's lists catch up: tonight, or within the week a refill takes", async () => {
+    const behind = (updating: boolean) => {
+      const answer = sol();
+      return {
+        ...answer,
+        card: { ...answer.card, in_step: false },
+        context: {
+          ...answer.context,
+          facts: { ...answer.context.facts, updating },
+        },
+      };
+    };
+    for (const [updating, words] of [
+      [false, 'catch up tonight.'],
+      [true, 'catch up within a week.'],
+    ] as const) {
+      await table(SOL, behind(updating));
+      expect(
+        document.querySelector('[data-economies-out-of-step]'),
+      ).toHaveTextContent(words);
+      cleanup();
+      queryClient.clear();
+    }
+  });
+
   it('says last which economy no body suits', async () => {
     const rows = rowsOf(await table(LHS_1047, lhs1047()));
     expect(rows[6]).toEqual(['Refinery', 'No body here suits it.']);

@@ -1106,6 +1106,17 @@ describe('"Why here?" in short', () => {
         body: { ...pick.body, ground_slots: null },
       }).map((each) => each.words),
     ).toEqual(['Its ground slots could not be predicted: none is counted.']);
+    const [old] = watchOut({
+      ...pick,
+      unknowns: [],
+      body: {
+        ...pick.body,
+        landable_by_todays_rules: true,
+        source_updated_at: '2021-08-31T17:21:19+00:00',
+      },
+    }).map((each) => each.words);
+    expect(old).toMatch(/^Landable by today’s rules\. .* from 2021, /u);
+    expect(old!.length).toBeLessThanOrEqual(110);
     // A thing this page has no name for yet is shown as the API names it,
     // not dropped.
     expect(
