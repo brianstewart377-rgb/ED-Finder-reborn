@@ -4,7 +4,11 @@
   // far it is, is from where they are now, once that is known.
   import { resolve } from '$app/paths';
   import Key from '$lib/components/kit/Key.svelte';
-  import { jumpsText, millions } from '$lib/features/exobiology/exobiology';
+  import {
+    AT_MOST,
+    jumpsText,
+    millions,
+  } from '$lib/features/exobiology/exobiology';
   import { leg } from '$lib/features/exobiology/good-order';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import { ago } from '$lib/words/ago';
@@ -44,9 +48,9 @@
   const worth = $derived(
     stop.planets.reduce((sum, planet) => sum + planet.worth_cr, 0),
   );
-  /** The pay when it is found; none in a search kept from before this. */
-  const there = $derived(
-    stop.planets.reduce((sum, planet) => sum + (planet.there_cr ?? 0), 0),
+  /** The most of it; none in a search kept from before this. */
+  const most = $derived(
+    stop.planets.reduce((sum, planet) => sum + (planet.most_cr ?? 0), 0),
   );
 </script>
 
@@ -58,11 +62,9 @@
       )}{/snippet}
     {#snippet dial()}{#if worth > 0}<p class="worth">
           <strong>{millions(worth, 0)}</strong>
-          <span>{stop.known ? 'on average' : 'if it is there'}</span>
-          {#if stop.known && worth < there * 0.9}<small
-              >{millions(there, 0)} if {stop.planets.length > 1
-                ? 'all of it'
-                : 'it'} is there</small
+          <span>{stop.known ? 'on average' : AT_MOST}</span>
+          {#if stop.known && most > 0}<small
+              >{millions(most, 0)} {AT_MOST}</small
             >{/if}
         </p>{/if}{/snippet}
     <ul>

@@ -11,6 +11,7 @@
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import {
+    AT_MOST,
     jumpsText,
     listed,
     millions,
@@ -92,10 +93,10 @@
       : '',
   );
   const planets = $derived(target?.planets ?? []);
-  const paid = $derived(target?.known ? 'on average' : 'if it is there');
+  const paid = $derived(target?.known ? 'on average' : AT_MOST);
   const worth = $derived(planets.reduce((sum, one) => sum + one.worth_cr, 0));
-  const whenThere = $derived(
-    planets.reduce((sum, one) => sum + (one.there_cr ?? 0), 0),
+  const most = $derived(
+    planets.reduce((sum, one) => sum + (one.most_cr ?? 0), 0),
   );
   /** The best chance among them; none in a search kept from before this. */
   const chance = $derived(
@@ -105,7 +106,7 @@
       null,
     ),
   );
-  const most = $derived(Math.max(...planets.map((one) => one.worth_cr), 1));
+  const best = $derived(Math.max(...planets.map((one) => one.worth_cr), 1));
   /** What the lines above it do not say: how many more, and what all of it pays. */
   const together = $derived(
     [
@@ -115,11 +116,7 @@
       ...(planets.length > 1 && worth > 0
         ? [`${millions(worth, 0)} together`]
         : []),
-      ...(target?.known && worth < whenThere * 0.9
-        ? [
-            `${millions(whenThere, 0)} if ${planets.length > 1 ? 'all of it' : 'it'} is there`,
-          ]
-        : []),
+      ...(target?.known && most > 0 ? [`${millions(most, 0)} ${AT_MOST}`] : []),
     ].join(', '),
   );
   /** As it is in the trip already; else to go into EDMC with these words. */
@@ -185,7 +182,7 @@
           id: one.id,
           text: `Planet ${one.name}`,
           figure: millions(one.worth_cr, 0),
-          share: one.worth_cr / most,
+          share: one.worth_cr / best,
           note: one.check.replace(/^./u, (first) => first.toUpperCase()),
         })),
         ...(together ? { more: together } : {}),

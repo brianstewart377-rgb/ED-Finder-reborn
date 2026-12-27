@@ -14,10 +14,9 @@
   import StatBar from '$lib/components/kit/StatBar.svelte';
   import ChanceDial from '$lib/features/exobiology/ChanceDial.svelte';
   import {
-    millions,
+    payFigures,
     whatIsThere,
     whyNoAnswer,
-    worthTogether,
   } from '$lib/features/exobiology/exobiology';
   import type { Point } from '$lib/features/exobiology/good-order';
   import {
@@ -248,12 +247,10 @@
           {#snippet dial()}<ChanceDial planets={open} />{/snippet}
           <PlanetLines planets={open} system={name} {now} why {passed} />
           <p class="figure">
-            <strong>{millions(worthTogether(stop, open), 0)}</strong>
-            <span
-              >{stop.evidence === 'known'
-                ? 'on average'
-                : 'if it is there'}</span
-            >
+            {#each payFigures(stop, open).slice(0, 1) as { text, label } (label)}<strong
+                >{text}</strong
+              >
+              <span>{label}</span>{/each}
           </p>
           {#snippet actions()}
             <Key

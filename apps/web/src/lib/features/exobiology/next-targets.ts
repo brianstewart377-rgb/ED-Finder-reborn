@@ -9,6 +9,7 @@ import { auth } from '$lib/auth/auth';
 import type { NextTargets, NextTargetStop } from '$lib/persistence/storage';
 import { createNextTargets } from '$lib/persistence/stores';
 import {
+  atMost,
   bestChance,
   farOut,
   shortBody,
@@ -61,10 +62,11 @@ export function keepNextTargets(
                 whatToDo(planet, found.looking_for.species.length > 1),
                 ...(farOut(planet) ? [`It is ${farOut(planet)}.`] : []),
               ].join(' '),
-              worth_cr: worthTogether(stop, [planet]),
-              // As little as the other where it is not as sure as the best.
-              there_cr:
-                planet.evidence === stop.evidence ? planet.pay_if_there_cr : 0,
+              worth_cr:
+                stop.evidence === 'known'
+                  ? worthTogether(stop, [planet])
+                  : atMost([planet]),
+              most_cr: atMost([planet]),
               ...(chance === undefined ? {} : { chance }),
             };
           }),

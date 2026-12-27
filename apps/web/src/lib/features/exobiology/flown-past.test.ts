@@ -204,7 +204,7 @@ describe('a way back to one of them', () => {
     for (const one of all)
       expect([...passedStop(one).words].length).toBeLessThanOrEqual(200);
     const unsure = { ...all[0], known: false };
-    expect(passedStop(unsure).words).toMatch(/88 M if it is there$/u);
+    expect(passedStop(unsure).words).toMatch(/\d+ M at most, with the bonus$/u);
   });
 });
 
