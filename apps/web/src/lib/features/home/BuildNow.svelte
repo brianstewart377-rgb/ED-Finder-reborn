@@ -3,7 +3,11 @@
   // three goods it needs most, the trips left, and when it would be done.
   import { ShoppingCart } from '@lucide/svelte';
   import { resolve } from '$app/paths';
-  import type { HaulAnswer, HaulBuild } from '$lib/api/client';
+  import type {
+    HaulAnswer,
+    HaulBuild,
+    HaulCarrierPlace,
+  } from '$lib/api/client';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -18,21 +22,26 @@
     percentDone,
     tonnes,
   } from '$lib/features/haul/haul';
+  import { nextTrip, tripWords } from '$lib/features/haul/next-trip';
+  import LoadAndBring from '$lib/features/route/LoadAndBring.svelte';
   import LeadCard from './LeadCard.svelte';
   import NowSystem from './NowSystem.svelte';
   import { isOfNow } from './doing';
-  import { mostNeeded, tripsLeft } from './now';
+  import { mostNeeded, ownerOf, tripsLeft } from './now';
 
   let {
     build,
     answer,
     others,
+    places,
     now,
   }: {
     build: HaulBuild;
     answer: HaulAnswer;
     /** How many more are being built. */
     others: number;
+    /** Where the member's carriers are. */
+    places: readonly HaulCarrierPlace[];
     now: Date;
   } = $props();
 
@@ -40,7 +49,13 @@
   const done = $derived(percentDone(build.progress));
   const needed = $derived(mostNeeded(build));
   const most = $derived(needed.goods[0]?.tonnes ?? 0);
-  const trips = $derived(tripsLeft(build, answer));
+  const buys = $derived(
+    needed.what === 'Still to buy' && needed.goods.length > 0,
+  );
+  const next = $derived(nextTrip(build.needs, answer, ownerOf(build, answer)));
+  /** "One trip finishes it. All of it is on your carrier." */
+  const trip = $derived(tripWords(next));
+  const trips = $derived(next?.last ? null : tripsLeft(build, answer));
   const claim = $derived(
     answer.first_ports?.find((one) => one.system_id64 === build.system_id64) ??
       null,
@@ -71,7 +86,8 @@
   read={asOf(build.read_at, now)}
   list={needed.goods.length > 0
     ? {
-        title: needed.what,
+        // Said once: how much of it there is stands beside it.
+        title: next?.aboard ? 'To load' : needed.what,
         testid: 'now-goods',
         rows: needed.goods.map(({ good, tonnes: amount }) => ({
           id: good.symbol,
@@ -91,11 +107,22 @@
 >
   {#snippet under()}
     {#if build.system_name}<NowSystem name={build.system_name} />{/if}
+    {#if trip}
+      <p class="trip" data-testid="now-trip">
+        {trip.what}
+        {#if trip.where}<span>{trip.where}</span>{/if}
+      </p>
+    {/if}
   {/snippet}
   {#snippet dial()}
     <Gauge value={done} max={100} text={`${done}%`} label="done" />
   {/snippet}
   {#snippet when()}
+    {#if trip && next?.aboard}
+      {#each next.trips as { whose, from } (whose)}
+        <LoadAndBring loads={from} {whose} site={build} carriers={places} />
+      {/each}
+    {/if}
     <BuildPace
       {build}
       dueOn={clockOf(claim, $claimMarks.value, now)?.day}
@@ -104,13 +131,13 @@
     <FirstPortClock {claim} {now} />
   {/snippet}
   {#snippet acts()}
-    {#if needed.what === 'Still to buy' && needed.goods.length > 0}
+    {#if buys}
       <Key kind="main" href={resolve(buying as '/build/haul')}>
         {#snippet icon()}<ShoppingCart size={19} aria-hidden="true" />{/snippet}
         Where to buy
       </Key>
     {/if}
-    <Key href={resolve(haul as '/build/haul')}
+    <Key kind={buys ? 'quiet' : 'main'} href={resolve(haul as '/build/haul')}
       >{others > 0
         ? `Haul, and ${others === 1 ? '1 more build' : `${others} more builds`}`
         : 'Open Haul'}</Key
@@ -132,3 +159,20 @@
     />
   {/if}
 {/snippet}
+
+<style>
+  .trip {
+    margin: 0.2rem 0;
+    color: var(--name);
+    font-family: var(--font-hud);
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .trip span {
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+</style>

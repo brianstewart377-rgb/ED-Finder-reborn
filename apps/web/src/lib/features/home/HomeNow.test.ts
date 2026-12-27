@@ -47,6 +47,7 @@ import {
   commanderShown,
   exobiology,
 } from '$lib/persistence/stores';
+import BuildTile from './BuildTile.svelte';
 import HomeNow from './HomeNowTestHost.svelte';
 import { leftOff, mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
@@ -194,6 +195,101 @@ describe('the front page of a member', () => {
     ).toHaveAttribute('href', `/build/haul?system=${SITE.system_id64}`);
     // One question for the builds, not one for each.
     expect(api.getHaul).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with one trip left to a build', () => {
+    const ship = {
+      commander_name: 'Test Commander One',
+      hold_size_t: 1_232,
+      hold_size_at: '2026-12-14T00:00:00Z',
+    };
+    /** All that is left of the build in hand is `goods`, on their carrier. */
+    const leaves = (toBuy: number): HaulAnswer => {
+      const [tea, water] = SITE.needs.goods;
+      const goods = [
+        { ...tea, left: 7, carrier: 7 - toBuy, to_buy: toBuy },
+        { ...water, left: 772, carrier: 772, to_buy: 0 },
+      ].map((good) => ({
+        ...good,
+        by_carrier: { [CARRIER.carrier_id]: good.carrier },
+      }));
+      return {
+        ...HAUL,
+        builds: [
+          { ...SITE, needs: { goods, left_t: 779, to_buy_t: toBuy } },
+          SHIP,
+        ],
+        carriers: [{ ...CARRIER, counted_t: 0 }],
+        commanders: [ship],
+        hold_size_t: ship.hold_size_t,
+      };
+    };
+
+    it('says that one trip finishes it, and counts no trips beside that', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(leaves(0));
+      render(HomeNow);
+      const build = await screen.findByTestId('now-build');
+      expect(within(build).getByTestId('now-trip')).toHaveTextContent(
+        /^One trip finishes it\. All of it is on your carrier\.$/u,
+      );
+      expect(within(build).getByText('To load')).toBeVisible();
+      expect(build).toHaveTextContent('Still to deliver');
+      expect(build).not.toHaveTextContent('Trips left');
+      expect(build).not.toHaveTextContent('Where to buy');
+    });
+
+    it('puts the carrier and then the site next in EDMC with one press', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(leaves(0));
+      render(HomeNow);
+      await fireEvent.click(
+        await screen.findByRole('button', {
+          name: `Load there, then bring it: ${SITE.site_name}`,
+        }),
+      );
+      await waitFor(() =>
+        expect(theRoutes.routes[0]?.stops.map((one) => one.system)).toEqual([
+          CARRIER.system_name,
+          SITE.system_name,
+        ]),
+      );
+    });
+
+    it('says what is still to buy for it', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(leaves(7));
+      render(HomeNow);
+      expect(await screen.findByTestId('now-trip')).toHaveTextContent(
+        `One trip finishes it. 7 t of ${SITE.needs.goods[0].name} is still to buy. The rest is on your carrier.`,
+      );
+      expect(
+        screen.getByRole('link', { name: 'Where to buy' }),
+      ).toBeInTheDocument();
+    });
+
+    it('says it on the tile too', () => {
+      render(BuildTile, {
+        props: {
+          build: leaves(0).builds[0],
+          answer: leaves(0),
+          others: 0,
+          now: NOW,
+        },
+      });
+      expect(screen.getByTestId('now-build-tile')).toHaveTextContent(
+        '779 t still to deliver One trip finishes it.',
+      );
+    });
+
+    it('counts the trips as before where it takes more', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...HAUL,
+        commanders: [ship],
+        hold_size_t: ship.hold_size_t,
+      });
+      render(HomeNow);
+      const build = await screen.findByTestId('now-build');
+      expect(build).toHaveTextContent('Trips left');
+      expect(within(build).queryByTestId('now-trip')).toBeNull();
+    });
   });
 
   it('no longer says what is not sold once it has been sold in the game, on a page left open', async () => {

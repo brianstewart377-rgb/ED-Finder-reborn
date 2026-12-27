@@ -147,6 +147,11 @@ export function mostNeeded(build: HaulBuild): {
   };
 }
 
+/** The name of the commander whose build it is; null where it is not known. */
+export const ownerOf = (build: HaulBuild, answer: HaulAnswer): string | null =>
+  answer.my_commanders?.find((one) => one.journal_fid === build.journal_fid)
+    ?.commander_name ?? null;
+
 /** How many trips are left, and in whose ship: with more than one commander,
  * the one whose build it is, or else another with a cargo ship. */
 export function tripsLeft(
@@ -161,9 +166,7 @@ export function tripsLeft(
     const trips = tripsAtHold(left, hold);
     return trips === null ? null : { trips, hold, whose: whoseHold(answer) };
   }
-  const owner = answer.my_commanders?.find(
-    (one) => one.journal_fid === build.journal_fid,
-  )?.commander_name;
+  const owner = ownerOf(build, answer);
   const haulers = each.filter((one) => isHauler(one.hold_size_t));
   const one =
     haulers.find((hauler) => hauler.commander_name === owner) ?? haulers[0];

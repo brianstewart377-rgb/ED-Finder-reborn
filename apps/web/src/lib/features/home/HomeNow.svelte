@@ -324,7 +324,7 @@
 >
   <div class="first">
     {#if leading && haul}
-      <BuildNow build={leading} answer={haul} {others} {now} />
+      <BuildNow build={leading} answer={haul} {others} places={placed} {now} />
     {:else if flying}
       <FlightNow
         who={flying}
