@@ -37,8 +37,8 @@ change says how long ago it was made, and the last made is kept.
 Marks do not pile up: with each change the member's own older than ``MAX_AGE``
 go, and the oldest beyond ``MAX_OF_A_KIND``. A faction followed is a choice, not
 a thing done with: it stays for good, and only the two chosen last. That nothing
-was on board stays too: what it took off the page would come back with it. The
-visits are written over by the next one, and are left alone here.
+was on board stays too, and what was said of a claim: what it took off the page would
+come back with it. The visits are written over by the next one, and are left alone here.
 
 Until migration 057 has been applied the table is missing; ``ready`` says so,
 and the pages keep the marks in the browser as they did before, so the build
@@ -125,6 +125,20 @@ async def planets(conn: Any, account_id: uuid.UUID) -> frozenset[int]:
     return frozenset(int(one) for one in (await load(conn, account_id, [PLANET]))[PLANET])
 
 
+async def of_claims(conn: Any, account_id: uuid.UUID) -> dict[tuple[int, int], tuple[bool, Optional[date]]]:
+    """What the member said of each claim, by its system and the second it was claimed in: that
+    it is no longer theirs, and the last day they read in the game. None before the table is
+    there."""
+    if not await ready(conn):
+        return {}
+    found: dict[tuple[int, int], tuple[bool, Optional[date]]] = {}
+    for thing, mark in (await load(conn, account_id, [CLAIM]))[CLAIM].items():
+        what, system, second = thing.split(".")
+        gone, day = found.get((int(system), int(second)), (False, None))
+        found[int(system), int(second)] = (True, day) if what == "gone" else (gone, date.fromisoformat(mark))
+    return found
+
+
 async def planets_lately(conn: Any, account_id: uuid.UUID, within: timedelta, most: int) -> list[int]:
     """The planets marked last, by number: at most so many, and none older. None
     before the table is there."""
@@ -183,6 +197,6 @@ async def clear_old(conn: Any, account_id: uuid.UUID) -> None:
          WHERE kept.owner_account_id = $1 AND kept.kind = mine.kind AND kept.thing = mine.thing
            AND mine.kind <> $6
            AND CASE WHEN mine.kind = $4 THEN mine.place > $5
-                    ELSE mine.place > $2 OR mine.kind <> $7 AND mine.changed_at < now() - $3::interval END
+                    ELSE mine.place > $2 OR mine.kind <> ALL($7::text[]) AND mine.changed_at < now() - $3::interval END
         """,
-        account_id, MAX_OF_A_KIND, MAX_AGE, FACTION, MAX_FACTIONS, VISIT, ON_BOARD)
+        account_id, MAX_OF_A_KIND, MAX_AGE, FACTION, MAX_FACTIONS, VISIT, [ON_BOARD, CLAIM])

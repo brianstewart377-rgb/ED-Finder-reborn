@@ -65,6 +65,11 @@ NOTHING = {
     "POST /api/v1/members/invites": "an invite",
     "DELETE /api/v1/members/invites/{invite_id}": "an invite",
     # Seen where it is done, and nowhere else.
+    "POST /api/v1/phones": "messages on this phone, on Account",
+    "POST /api/v1/phones/off": "the phone itself, as it signs out",
+    "PUT /api/v1/phones/{phone_id}": "which messages, on Account",
+    "DELETE /api/v1/phones/{phone_id}": "no more messages on it, on Account",
+    "POST /api/v1/phones/{phone_id}/test": "a message to look for on the phone",
     "POST /api/v1/last-visit": "that they are on the front page",
     "POST /api/v1/journal/galaxy-contributions/imports/{import_id}": "offers facts of an upload to the galaxy",
     "POST /api/v1/journal/galaxy-contributions/{contribution_id}/withdraw": "takes them back",

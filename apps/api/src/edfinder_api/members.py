@@ -21,6 +21,7 @@ from datetime import date, datetime
 from typing import Any, NamedTuple, Optional
 
 from edfinder_api.auth import write_security_audit_event
+from edfinder_api.phones import phones
 
 # More than there will ever be; so that the list always has an end.
 MAX_LISTED = 500
@@ -85,11 +86,14 @@ class TheOwner(Exception):
 
 
 async def end_sessions(conn: Any, account_id: uuid.UUID, reason: str) -> None:
+    """Every session of the member's, and the messages on their phones: a phone where nobody
+    is signed in any more is told nothing."""
     await conn.execute(
         """UPDATE v3_identity.session
               SET session_state = 'REVOKED', revoked_at = clock_timestamp(), revocation_reason = $2
             WHERE account_id = $1 AND session_state = 'ACTIVE'""", account_id, reason)
     await conn.execute('DELETE FROM v3_identity.oauth_login_state WHERE account_id = $1', account_id)
+    await phones.forget_all(conn, account_id)
 
 
 async def _change(conn: Any, account_id: uuid.UUID, by: uuid.UUID, *, was: str, now: str, event: str) -> None:

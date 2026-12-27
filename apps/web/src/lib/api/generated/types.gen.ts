@@ -5582,6 +5582,66 @@ export type MemberMarks = {
 };
 
 /**
+ * MemberPhone
+ */
+export type MemberPhone = {
+    /**
+     * Phone Id
+     */
+    phone_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Carrier
+     */
+    carrier: boolean;
+    /**
+     * Claim
+     */
+    claim: boolean;
+    /**
+     * Says Little
+     */
+    says_little: boolean;
+    /**
+     * Added At
+     */
+    added_at: string;
+    /**
+     * Reached At
+     */
+    reached_at?: string | null;
+    /**
+     * Through
+     */
+    through: string;
+    /**
+     * Known By
+     */
+    known_by: string;
+};
+
+/**
+ * MemberPhones
+ */
+export type MemberPhones = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Site Key
+     */
+    site_key: string | null;
+    /**
+     * Phones
+     */
+    phones: Array<MemberPhone>;
+};
+
+/**
  * MembersAnswer
  */
 export type MembersAnswer = {
@@ -5732,6 +5792,40 @@ export type NewInvite = {
 };
 
 /**
+ * NewPhone
+ */
+export type NewPhone = {
+    /**
+     * Push Address
+     */
+    push_address: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Carrier
+     */
+    carrier: boolean;
+    /**
+     * Claim
+     */
+    claim: boolean;
+    /**
+     * Says Little
+     */
+    says_little?: boolean;
+    /**
+     * Phone Key
+     */
+    phone_key: string;
+    /**
+     * Phone Secret
+     */
+    phone_secret: string;
+};
+
+/**
  * NewPluginKey
  *
  * The key itself is in ``secret``, here and nowhere else, ever.
@@ -5822,6 +5916,52 @@ export type OwnerClaimRequest = {
      * Admin Token
      */
     admin_token: string;
+};
+
+/**
+ * PhoneAddress
+ */
+export type PhoneAddress = {
+    /**
+     * Push Address
+     */
+    push_address: string;
+};
+
+/**
+ * PhoneTest
+ */
+export type PhoneTest = {
+    /**
+     * Outcome
+     */
+    outcome: 'taken' | 'gone' | 'later' | 'refused';
+    /**
+     * Mark
+     */
+    mark: string;
+};
+
+/**
+ * PhoneWanted
+ */
+export type PhoneWanted = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Carrier
+     */
+    carrier: boolean;
+    /**
+     * Claim
+     */
+    claim: boolean;
+    /**
+     * Says Little
+     */
+    says_little?: boolean;
 };
 
 /**
@@ -12776,6 +12916,162 @@ export type RemoveCarrierLinkResponses = {
 };
 
 export type RemoveCarrierLinkResponse = RemoveCarrierLinkResponses[keyof RemoveCarrierLinkResponses];
+
+export type GetMemberPhonesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/phones';
+};
+
+export type GetMemberPhonesResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberPhones;
+};
+
+export type GetMemberPhonesResponse = GetMemberPhonesResponses[keyof GetMemberPhonesResponses];
+
+export type AddMemberPhoneData = {
+    body: NewPhone;
+    path?: never;
+    query?: never;
+    url: '/api/v1/phones';
+};
+
+export type AddMemberPhoneErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddMemberPhoneError = AddMemberPhoneErrors[keyof AddMemberPhoneErrors];
+
+export type AddMemberPhoneResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberPhone;
+};
+
+export type AddMemberPhoneResponse = AddMemberPhoneResponses[keyof AddMemberPhoneResponses];
+
+export type LeaveMemberPhoneData = {
+    body: PhoneAddress;
+    path?: never;
+    query?: never;
+    url: '/api/v1/phones/off';
+};
+
+export type LeaveMemberPhoneErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LeaveMemberPhoneError = LeaveMemberPhoneErrors[keyof LeaveMemberPhoneErrors];
+
+export type LeaveMemberPhoneResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LeaveMemberPhoneResponse = LeaveMemberPhoneResponses[keyof LeaveMemberPhoneResponses];
+
+export type RemoveMemberPhoneData = {
+    body?: never;
+    path: {
+        /**
+         * Phone Id
+         */
+        phone_id: string;
+    };
+    query?: never;
+    url: '/api/v1/phones/{phone_id}';
+};
+
+export type RemoveMemberPhoneErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveMemberPhoneError = RemoveMemberPhoneErrors[keyof RemoveMemberPhoneErrors];
+
+export type RemoveMemberPhoneResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveMemberPhoneResponse = RemoveMemberPhoneResponses[keyof RemoveMemberPhoneResponses];
+
+export type ChangeMemberPhoneData = {
+    body: PhoneWanted;
+    path: {
+        /**
+         * Phone Id
+         */
+        phone_id: string;
+    };
+    query?: never;
+    url: '/api/v1/phones/{phone_id}';
+};
+
+export type ChangeMemberPhoneErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangeMemberPhoneError = ChangeMemberPhoneErrors[keyof ChangeMemberPhoneErrors];
+
+export type ChangeMemberPhoneResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberPhone;
+};
+
+export type ChangeMemberPhoneResponse = ChangeMemberPhoneResponses[keyof ChangeMemberPhoneResponses];
+
+export type TestMemberPhoneData = {
+    body?: never;
+    path: {
+        /**
+         * Phone Id
+         */
+        phone_id: string;
+    };
+    query?: never;
+    url: '/api/v1/phones/{phone_id}/test';
+};
+
+export type TestMemberPhoneErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TestMemberPhoneError = TestMemberPhoneErrors[keyof TestMemberPhoneErrors];
+
+export type TestMemberPhoneResponses = {
+    /**
+     * Successful Response
+     */
+    200: PhoneTest;
+};
+
+export type TestMemberPhoneResponse = TestMemberPhoneResponses[keyof TestMemberPhoneResponses];
 
 export type GetExobiologyTargetsData = {
     body?: never;
