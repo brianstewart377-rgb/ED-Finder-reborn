@@ -46,8 +46,8 @@ CREATE TABLE IF NOT EXISTS v3_private.member_phone (
     added_at timestamptz NOT NULL DEFAULT transaction_timestamp(),
     -- When the member signed in on this phone. With whose it is that is the sign-in itself
     -- (v3_identity.session, created_at: it stays while the key of a sign-in is changed), so
-    -- a sign-in that is ended takes its phone with it. Empty: not known.
-    signed_in_at timestamptz,
+    -- a sign-in that is ended takes its phone with it.
+    signed_in_at timestamptz NOT NULL,
     -- What fell due up to this moment is behind this phone, sent or not. Written before a
     -- message is sent, so that none comes twice.
     told_until timestamptz NOT NULL DEFAULT transaction_timestamp(),

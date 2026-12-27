@@ -11,6 +11,7 @@
   import { wearLook } from '$lib/look/look';
   import { usePersistenceContext } from '$lib/persistence/context';
   import { hydrateApplicationStores } from '$lib/persistence/stores';
+  import { sayStillHere } from '$lib/phone-messages/still-here';
   import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
   import { applyLegacyHash } from '$lib/routing/legacy-hash';
   import Beat from './Beat.svelte';
@@ -77,6 +78,7 @@
   onMount(wearLook);
   onMount(keepScreenOn);
   onMount(install.listen);
+  onMount(sayStillHere);
   // Before anything reads the plans: whose they are is decided here.
   onMount(() => planAccount.start());
   onMount(() => {
