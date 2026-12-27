@@ -174,11 +174,6 @@ export function partWords(people: number, total: number): string {
   return 'a small part';
 }
 
-export const PEOPLE_HELP =
-  `People move in until each port is full. How many depends on the kind of port and the body it is at. ` +
-  `On ${HOW_SURE.colonies} real colonies with every build known, this came within 5% for ${HOW_SURE.withinFive} and within 10% for ${HOW_SURE.withinTen}. ` +
-  `A settlement adds only about 5,000.`;
-
 export const GROWTH_WORDS =
   `Ports fill slowly: about a fifth by day 15, and half by about day ` +
   `${FIRST_HALF_DAY} to ${LAST_HALF_DAY}.`;

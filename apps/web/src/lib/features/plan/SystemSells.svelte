@@ -4,9 +4,8 @@
   import type { PlanPortGoodsV1 } from '$lib/api/client';
   import Term from '$lib/features/explore/Term.svelte';
   import {
-    DECIDES,
-    decidesHelp,
     LITTLE_AT_FIRST,
+    readWords,
     systemShop,
     type GoodsTable,
   } from './goods';
@@ -86,7 +85,7 @@
   <p class="foot">
     {#if closed}{closed}
       {closed === 1 ? 'port has' : 'ports have'} no market yet.
-    {/if}<Term label={DECIDES} help={decidesHelp(table.read)} />.
+    {/if}<Term of="two-strongest" help={readWords(table.read)} />.
     {LITTLE_AT_FIRST}
   </p>
 </div>

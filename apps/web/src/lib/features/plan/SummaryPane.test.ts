@@ -14,6 +14,7 @@ import type {
   PlanFacilityV1,
 } from '$lib/api';
 import type { HaulSite } from '$lib/api/client';
+import { GLOSSARY } from '$lib/words/glossary';
 import {
   TWO_SITE_SYSTEM,
   realSites,
@@ -312,11 +313,11 @@ describe('the experimental weighting of the system stats', () => {
     const box = screen.getByRole('checkbox', { name: NAME });
     expect(box).toBeChecked();
     expect(screen.getByText('Experimental')).toBeVisible();
-    const why =
-      "The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.";
-    expect(box).toHaveAccessibleDescription(`Experimental ${why}`);
+    expect(box).toHaveAccessibleDescription(
+      "Experimental The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.",
+    );
     expect(await helpFor('Experimental')).toBe(
-      `${why} Turn this off under About these figures.`,
+      `${GLOSSARY.experimental.says} Turn this off under About these figures.`,
     );
     expect(box.closest('details')!.querySelector('summary')).toHaveTextContent(
       'About these figures',

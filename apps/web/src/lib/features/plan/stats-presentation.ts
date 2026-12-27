@@ -1,4 +1,5 @@
 import type { PlanEvaluationV1 } from '$lib/api';
+import type { WordId } from '$lib/words/glossary';
 
 export type PlanStats = NonNullable<PlanEvaluationV1['stats']>['now'];
 
@@ -10,6 +11,15 @@ export const STAT_ROWS = [
   ['standard_of_living', 'Standard of living'],
   ['development_level', 'Development level'],
 ] as const satisfies readonly (readonly [keyof PlanStats, string])[];
+
+/** What the glossary says of each. */
+export const STAT_MEANS = {
+  security: 'security',
+  tech_level: 'tech-level',
+  wealth: 'wealth',
+  standard_of_living: 'standard-of-living',
+  development_level: 'development-level',
+} as const satisfies Record<(typeof STAT_ROWS)[number][0], WordId>;
 
 /** A figure to two decimal places, the most the page shows; a half goes
  * away from 0, so that a minus figure is written as its plus one is. */

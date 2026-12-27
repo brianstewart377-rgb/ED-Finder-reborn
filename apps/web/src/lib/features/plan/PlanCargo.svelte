@@ -192,10 +192,8 @@
         {/if}
       </div>
       <p class="plan-muted" data-testid="plan-cargo-source">
-        <Term
-          label="Estimate"
-          help={`From ${cargo.source}. A real site asks a little more or less.`}
-        />. Planned builds only:
+        <Term of="estimate" label="Estimate" help={`From ${cargo.source}.`} />.
+        Planned builds only:
         <a href={resolve(`/build/haul?system=${model.system_id64}`)}>Haul</a> has
         what the sites being built still need.
       </p>

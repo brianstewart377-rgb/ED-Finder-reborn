@@ -1373,7 +1373,7 @@ describe('What a visitor does', () => {
     cy.get('#plan-tool-summary').click();
     cy.get('#plan-panel-summary').within(() => {
       cy.contains('button', 'Experimental').click();
-      cy.contains('[role=tooltip]', "The percentages are Frontier's.").should(
+      cy.contains('[role=tooltip]', 'by Frontier’s figures').should(
         'be.visible',
       );
     });

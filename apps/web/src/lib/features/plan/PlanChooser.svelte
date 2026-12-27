@@ -286,7 +286,7 @@
       </p>
     {/if}
     {#if settled && !planAccount.waiting && $auth.authenticated && systems.every(({ plan }) => !plan)}
-      <p class="state-copy" data-testid="plan-choose-raven">
+      <p class="state-copy plan-choose-raven" data-testid="plan-choose-raven">
         Planned on Raven Colonial already? Open the system and press Import from
         Raven.
       </p>
@@ -450,6 +450,9 @@
   .plan-choose-under-all {
     margin: 1rem 0.35rem 0;
     font-size: 0.85rem;
+  }
+  .plan-choose-raven {
+    margin: 0 0.35rem 0.75rem;
   }
   .plan-choose-kept {
     display: inline-flex;

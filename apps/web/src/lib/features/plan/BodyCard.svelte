@@ -37,6 +37,7 @@
     portStart,
     portStartRequest,
     portToTry,
+    type BodyFact,
     type PortStart,
   } from './body-card';
 
@@ -183,6 +184,10 @@
   }
 </script>
 
+{#snippet named({ label, means }: BodyFact)}
+  {#if means}<Term of={means} {label} />{:else}{label}{/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape alone, from the controls inside; every one of them is a real control) -->
 <section
   bind:this={element}
@@ -219,7 +224,7 @@
   <dl class="body-card-facts" data-body-facts>
     {#each facts as fact (fact.label)}
       <div>
-        <dt>{fact.label}</dt>
+        <dt>{@render named(fact)}</dt>
         <dd>{fact.value}</dd>
       </div>
     {/each}
@@ -231,7 +236,7 @@
       <dl class="body-card-facts">
         {#each features as feature (feature.label)}
           <div>
-            <dt>{feature.label}</dt>
+            <dt>{@render named(feature)}</dt>
             <dd>{feature.value}</dd>
           </div>
         {/each}
@@ -243,7 +248,9 @@
     <h3 id={`${id}-slots`}>Slots</h3>
     <div class="body-card-slots">
       <div class="body-card-slot">
-        <span class="body-card-label">Orbital</span>
+        <span class="body-card-label"
+          ><Term of="orbital-slots" label="Orbital" /></span
+        >
         <SlotEditor
           label={location.name}
           kind="orbital"
@@ -257,7 +264,9 @@
       </div>
       {#if location.kind !== 'belt'}
         <div class="body-card-slot">
-          <span class="body-card-label">Surface</span>
+          <span class="body-card-label"
+            ><Term of="ground-slots" label="Surface" /></span
+          >
           <SlotEditor
             label={location.name}
             kind="surface"
@@ -290,8 +299,8 @@
           }}
         />
         <Term
-          label="Leave its free slots empty"
-          help="Plan's own suggestions will not build here. You still can. For one slot alone, press the slot figures above."
+          of="leave-empty"
+          help="For one slot alone, press the slot figures above."
         /></label
       >{/if}
     <button

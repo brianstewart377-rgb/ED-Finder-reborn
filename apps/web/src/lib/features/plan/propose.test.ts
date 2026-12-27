@@ -12,7 +12,6 @@ import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
 import {
   DEFAULT_SWITCHES,
   NOT_CHOSEN,
-  STAT_NOTES,
   STAT_SWITCHES,
   askBodies,
   emptyAsk,
@@ -33,7 +32,6 @@ import {
   type Ask,
   type Remembered,
 } from './propose';
-import { STAT_ROWS } from './stats-presentation';
 
 // A real system and its plan, with Plan's own routes' answers for them (the
 // fixture says how each was asked).
@@ -292,14 +290,6 @@ describe('asking for a stat', () => {
     expect(
       lowStats({ ...statGoals.stats_weighted.after_plan, security: 12 }),
     ).toEqual(['security']);
-  });
-
-  it('has a note for every stat, and promises no goods in any', () => {
-    expect(Object.keys(STAT_NOTES).sort()).toEqual(
-      STAT_ROWS.map(([key]) => key as string).sort(),
-    );
-    for (const note of Object.values(STAT_NOTES))
-      expect(note).not.toMatch(/\b(sells?|stocks?|goods|commodit)/i);
   });
 });
 

@@ -97,11 +97,15 @@ describe('its landing pad', () => {
   it('names the largest pad in words', () => {
     show('site-04');
     expect(catalogue('coriolis_station').pad_size).toBe('L');
-    expect(within(adds()).getByText('Largest pad: Large')).toBeVisible();
+    expect(adds().querySelector('[data-plan-site-pad]')).toHaveTextContent(
+      /^Largest pad: Large$/u,
+    );
     cleanup();
     show('site-01');
     expect(catalogue('orbital_outpost_industrial').pad_size).toBe('M');
-    expect(within(adds()).getByText('Largest pad: Medium')).toBeVisible();
+    expect(adds().querySelector('[data-plan-site-pad]')).toHaveTextContent(
+      /^Largest pad: Medium$/u,
+    );
   });
 
   it('says nothing of a pad where the catalogue gives none', () => {
@@ -186,7 +190,9 @@ describe('the stats it changes', () => {
     expect(
       within(adds()).getByText("Changes none of the system's stats."),
     ).toBeVisible();
-    expect(within(adds()).getByText('Largest pad: Large')).toBeVisible();
+    expect(adds().querySelector('[data-plan-site-pad]')).toHaveTextContent(
+      /^Largest pad: Large$/u,
+    );
   });
 
   it('claims nothing about stats from an older catalogue that sends none', () => {

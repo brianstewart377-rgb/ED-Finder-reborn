@@ -76,7 +76,6 @@
     needsMorePoints,
     PLAN_WORDS,
     pointsShort,
-    PORT_NUMBER_TITLE,
     ordinal,
     restatesStatus,
     resultLabel,
@@ -821,10 +820,13 @@
       <!-- What it is built as in the game. It changes nothing Plan checks,
            so it stays open to change on a Primary Port whose facility is
            locked: a record of the layout that was built. -->
-      <label class="site-card-field">
-        <span class="site-card-label">Layout</span>
+      <!-- No label element: the word in it can be pressed, and would take the
+           label from the list. -->
+      <div class="site-card-field">
+        <span class="site-card-label"><Term of="layout" /></span>
         <select
           value={site.layout ?? ''}
+          aria-label="Layout"
           data-plan-site-layout
           onchange={(event) =>
             onupdate(site.site_id, {
@@ -836,7 +838,7 @@
               >{layoutChoiceWords(layouts, at)}</option
             >{/each}
         </select>
-      </label>
+      </div>
     {/if}
     <label class="site-card-field half">
       <span class="site-card-label">Body</span>
@@ -912,7 +914,9 @@
   {/if}
 
   <section class="site-card-part" aria-labelledby={`${id}-points`}>
-    <h3 id={`${id}-points`}>Construction points</h3>
+    <h3 id={`${id}-points`}>
+      <Term of="tier" label="Construction points" />
+    </h3>
     {#if !step}
       <p class="plan-muted">Worked out once Plan has checked the plan.</p>
     {:else}
@@ -957,8 +961,8 @@
             </dd>
           </div>
           {#if step.counted_port_number !== null}
-            <div title={PORT_NUMBER_TITLE}>
-              <dt>Port number for pricing</dt>
+            <div>
+              <dt><Term of="port-price" /></dt>
               <dd>{ordinal(step.counted_port_number)}</dd>
             </div>
           {/if}
@@ -1000,9 +1004,11 @@
       {#if site.status === 'demolished'}
         <p class="plan-muted">Adds nothing now: demolished.</p>
       {:else}
-        {#if pad}<p data-plan-site-pad>Largest pad: {pad.words}</p>{/if}
+        {#if pad}<p data-plan-site-pad>
+            <Term of="pads" label="Largest pad" />: {pad.words}
+          </p>{/if}
         {#if people}<p data-plan-site-people>
-            <Term label="People when full" help={people.help} />: about
+            <Term of="people-when-full" help={people.help} />: about
             {people.range}{people.share
               ? `, ${people.share} of the system's`
               : ''}
@@ -1123,7 +1129,7 @@
               : null}
             explain
           />
-          <h4 id={`${id}-links`}>Market links</h4>
+          <h4 id={`${id}-links`}><Term of="market-links" /></h4>
           {#if linkRows.length}
             <table
               class="site-card-links"
@@ -1133,8 +1139,8 @@
               <thead>
                 <tr>
                   <th scope="col">Economy</th>
-                  <th scope="col">Strong</th>
-                  <th scope="col">Weak</th>
+                  <th scope="col"><Term of="strong-link" label="Strong" /></th>
+                  <th scope="col"><Term of="weak-link" label="Weak" /></th>
                 </tr>
               </thead>
               <tbody>
