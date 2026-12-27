@@ -89,6 +89,23 @@ export const NO_BODY_FILTER: BodyFilter = {
   hideEmpty: false,
 };
 
+/** The ticked features as this browser keeps them, and as they are read back:
+ * in the order of the boxes, and without a feature that is no more. */
+export const keepTicks = (
+  match: FeatureMatch,
+  features: readonly BodyFeature[],
+): string => `${match}:${features.join(',')}`;
+export function readTicks(kept: string): Omit<BodyFilter, 'hideEmpty'> {
+  const [match, features = ''] = kept.split(':');
+  const ticked = features.split(',');
+  return {
+    match: match === 'excluding' ? 'excluding' : 'including',
+    features: BODY_FEATURES.map(({ key }) => key).filter((key) =>
+      ticked.includes(key),
+    ),
+  };
+}
+
 /** Whether a body passes the ticked features. */
 export function matchesFeatures(
   location: PlannerLocation,

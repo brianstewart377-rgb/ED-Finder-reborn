@@ -15,7 +15,9 @@ import {
   planCopiesCodec,
   planLinksCodec,
   planTilingCodec,
+  planBodyFilterCodec,
   planHideEmptyBodiesCodec,
+  planShowNamesCodec,
   planSchematicCodec,
   screenOnCodec,
   planStatsWeightingCodec,
@@ -155,6 +157,20 @@ export const planHideEmptyBodies = createPersistedStore({
   key: PERSISTENCE_KEYS.planHideEmptyBodies,
   initial: () => 'no',
   codec: planHideEmptyBodiesCodec,
+  crossTab: CROSS_TAB,
+});
+/** The features ticked in Plan's "Filter bodies" (body-filter.ts). */
+export const planBodyFilter = createPersistedStore({
+  key: PERSISTENCE_KEYS.planBodyFilter,
+  initial: () => 'including:',
+  codec: planBodyFilterCodec,
+  crossTab: CROSS_TAB,
+});
+/** Whether the builds in Plan's System layout have their names on them. */
+export const planShowNames = createPersistedStore({
+  key: PERSISTENCE_KEYS.planShowNames,
+  initial: () => 'yes',
+  codec: planShowNamesCodec,
   crossTab: CROSS_TAB,
 });
 /**

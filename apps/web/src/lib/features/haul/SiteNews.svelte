@@ -175,7 +175,6 @@
       {@const { site, steps, likely } = asked}
       {#key site.market_id}
         <NewSite
-          framed={false}
           site={[site.site_name ?? 'not named yet', site.system_name]
             .filter(Boolean)
             .join(', ')}

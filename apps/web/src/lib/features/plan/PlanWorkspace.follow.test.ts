@@ -25,6 +25,7 @@ import {
   evaluateV3Plan,
   getHaul,
   getHaulSites,
+  getHaulStanding,
   getPlanCargoFigures,
   getPlanSystem,
   getV3PlanCatalogue,
@@ -33,12 +34,14 @@ import {
   type HaulSite,
   type PlanBodiesV1,
   type PlanEvaluationV1,
+  type StandingHere,
 } from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { follows } from '$lib/api/pulse';
 import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { colonyProjects, planLinks } from '$lib/persistence/stores';
+import standing from '../../../../cypress/fixtures/journeys/haul/standing.json';
 import realCheck from './__fixtures__/plan-evaluate-real.json';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import { findPlannerProject, recordToPlanner, type PlannerSite } from './model';
@@ -49,6 +52,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   evaluateV3Plan: vi.fn(),
   getHaul: vi.fn(),
   getHaulSites: vi.fn(),
+  getHaulStanding: vi.fn(),
   getPlanCargoFigures: vi.fn(),
   getPlanSystem: vi.fn(),
   getV3PlanCatalogue: vi.fn(),
@@ -102,6 +106,10 @@ beforeEach(() => {
   } as Awaited<ReturnType<typeof getPlanSystem>>);
   vi.mocked(evaluateV3Plan).mockReturnValue(new Promise(() => {}));
   vi.mocked(getPlanCargoFigures).mockResolvedValue(cargoFigures());
+  vi.mocked(getHaulStanding).mockResolvedValue({
+    ...standing,
+    builds: [],
+  } as StandingHere);
   vi.mocked(getHaul).mockResolvedValue({
     builds: [{ ...site('building'), needs: depotNeeds(1) }],
   } as unknown as HaulAnswer);
@@ -225,7 +233,7 @@ it(
     render(PlanWorkspaceTestHost, { systemId: PLAN_SYSTEM });
     const question = await screen.findByTestId('new-site');
     expect(question).toHaveTextContent(
-      /^New site: Womack Landing\. Is it step 1, Industrial outpost in orbit at body 9/u,
+      /^From the game: New site: Womack Landing\. Is it step 1, Industrial outpost in orbit at body 9/u,
     );
     expect(statusOf(plan[0].site_id)).toBe('planned');
     await fireEvent.click(screen.getByTestId('new-site-yes'));
@@ -235,6 +243,71 @@ it(
     await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(get(planLinks).value).toEqual({}));
     expect(statusOf(plan[0].site_id)).toBe('planned');
+  },
+  HEAVY,
+);
+
+it(
+  'has all the news from the game in one box under the bar, which goes with its last line',
+  async () => {
+    const step = STEPS.find(
+      (one) => one.status === 'building' && one.slot_kind === 'orbital',
+    )!;
+    keep(STEPS);
+    planLinks.set({ '7': step.site_id });
+    const second = {
+      ...site('building'),
+      market_id: 8,
+      site_name: 'Second Landing',
+    };
+    vi.mocked(getHaulSites).mockResolvedValue({
+      sites: [site('building'), second],
+    });
+    vi.mocked(getHaulStanding).mockResolvedValue({
+      ...standing,
+      builds: standing.builds.filter(({ name }) => name === 'Test Port 1'),
+    } as StandingHere);
+    render(PlanWorkspaceTestHost, { systemId: PLAN_SYSTEM });
+    const box = () => screen.queryByRole('region', { name: 'From the game' });
+    const lines = () =>
+      [...box()!.children]
+        .filter((line) => line.matches('.news-line, .new-site'))
+        .map((line) => (line as HTMLElement).dataset.testid);
+    /** Where it is from is said once, by the first line. */
+    const saysOnce = () => {
+      expect(box()!.textContent!.match(/From the game:/gu)).toHaveLength(1);
+      expect(box()!.querySelector('p')).toHaveTextContent(/^From the game: /u);
+    };
+    await screen.findByTestId('new-site');
+    await screen.findByTestId('plan-standing');
+    expect(lines()).toEqual(['new-site', 'plan-standing']);
+    saysOnce();
+    // The bar stands over it, and does not move when there is news.
+    expect(
+      document.querySelector('[data-plan-command-bar]')!.nextElementSibling,
+    ).toBe(box());
+
+    vi.mocked(getHaulSites).mockResolvedValue({
+      sites: [site('complete'), second],
+    });
+    fakeChanges.say('haul');
+    await vi.advanceTimersByTimeAsync(0);
+    const line = await screen.findByTestId('plan-moved');
+    expect(lines()).toEqual(['plan-moved', 'new-site', 'plan-standing']);
+    saysOnce();
+
+    await fireEvent.click(within(line).getByRole('button', { name: 'Got it' }));
+    await fireEvent.click(screen.getByTestId('new-site-leave'));
+    expect(lines()).toEqual(['plan-standing']);
+    saysOnce();
+    await fireEvent.click(screen.getByRole('button', { name: 'Leave out' }));
+    expect(lines()).toEqual(['plan-standing-left']);
+    saysOnce();
+    await fireEvent.click(
+      within(box()!).getByRole('button', { name: 'Got it' }),
+    );
+    await waitFor(() => expect(box()).toBeNull());
+    expect(screen.getByTestId('plan-news')).not.toHaveClass('kit-panel');
   },
   HEAVY,
 );

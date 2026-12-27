@@ -1,14 +1,15 @@
 <script lang="ts">
   // "New site here. Is it step 7, Refinery hub on body 2?": asked once for a
   // real construction site that no step of the plan is yet, on Haul and on the
-  // plan itself. It links nothing without the member's word (new-site.ts).
+  // plan itself, as a line of the news there. It links nothing without the
+  // member's word (new-site.ts).
   import Key from '$lib/components/kit/Key.svelte';
 
   let {
     site,
     steps,
     likely,
-    framed = true,
+    lead = null,
     onyes,
     onleave,
   }: {
@@ -18,8 +19,8 @@
     steps: readonly { id: string; words: string }[];
     /** The one whose goods it has; null when none is near. */
     likely: string | null;
-    /** A frame of its own; not where it is one line of several in one. */
-    framed?: boolean;
+    /** What the box it is a line of begins with, where it is the first one. */
+    lead?: string | null;
     onyes: (stepId: string) => void;
     /** It is not in the plan. */
     onleave: () => void;
@@ -30,12 +31,9 @@
   let choosing = $state(false);
 </script>
 
-<section
-  class={['new-site', framed && 'kit-panel framed']}
-  aria-label="New site"
-  data-testid="new-site"
->
+<section class="new-site" aria-label="New site" data-testid="new-site">
   <p role="status">
+    {#if lead}<strong class="lead">{lead}</strong>{/if}
     <strong>New site: {site}.</strong>
     {guess ? `Is it ${guess.words}?` : 'Which step of your plan is it?'}
   </p>
@@ -79,9 +77,8 @@
     gap: 0.6rem 1.25rem;
     padding-block: 0.5rem;
   }
-  .framed {
-    margin-bottom: 1rem;
-    padding: 0.8rem 1.1rem;
+  .lead {
+    color: var(--heading);
   }
   p {
     flex: 1 1 20rem;
@@ -95,7 +92,10 @@
     gap: 0.6rem;
     min-width: 0;
   }
+  /* On a phone it shares its line with the key beside it. */
   select {
+    flex: 1 1 11rem;
+    min-width: 0;
     max-width: 100%;
     min-height: 2.25rem;
     padding: 0 0.7rem;

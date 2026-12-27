@@ -17,6 +17,7 @@ import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
+import { openFilter, openView, viewKey } from './__fixtures__/view-menu';
 import SystemPane from './SystemPane.svelte';
 
 vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
@@ -80,10 +81,6 @@ function viewButton(name: 'Bodies' | 'Table') {
     screen.getByRole('group', { name: 'Show the system as' }),
   ).getByRole('button', { name });
 }
-async function openFilter() {
-  await fireEvent.click(screen.getByRole('button', { name: /^Filter bodies/ }));
-  return screen.getByRole('group', { name: 'Filter bodies' });
-}
 function tickBox(name: string) {
   return screen.getByRole('checkbox', { name });
 }
@@ -129,11 +126,7 @@ describe('Bodies or Table', () => {
       expect(drawn).toHaveLength(tree.filter((at) => at.depth <= 1).length);
       expect(shownBodies()).toEqual([]);
       expect(marks()).toBeNull();
-      expect(screen.queryByRole('button', { name: /^Filter bodies/ })).toBe(
-        null,
-      );
-      expect(screen.queryByRole('checkbox', { name: 'Show names' })).toBeNull();
-      expect(screen.queryByRole('combobox', { name: /^Charts:/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^View/u })).toBeNull();
       expect(schematicBodies()).toEqual([]);
       cleanup();
 
@@ -240,6 +233,112 @@ describe('Bodies or Table', () => {
   );
 });
 
+describe('View', () => {
+  it(
+    'says on the key what is not as it comes, and the browser keeps all of it',
+    async () => {
+      const stored = (name: string) =>
+        localStorage.getItem(`ed-finder:plan-${name}:v1`);
+      render(SystemPane, props());
+      expect(viewKey()).toHaveAccessibleName('View');
+      expect(viewKey()).not.toHaveClass('marked');
+      const menu = await openView();
+      await fireEvent.click(
+        within(menu).getByRole('checkbox', { name: 'Show names' }),
+      );
+      expect(viewKey()).toHaveAccessibleName('View, No names');
+      await fireEvent.change(
+        within(menu).getByRole('combobox', { name: 'Charts:' }),
+        { target: { value: 'none' } },
+      );
+      await openFilter();
+      await fireEvent.click(tickBox('Rings'));
+      await fireEvent.click(tickBox('Landable'));
+      await fireEvent.click(
+        screen.getByRole('radio', { name: 'Excluding matches' }),
+      );
+      const said = 'View, 2 filters, Charts: None, No names';
+      expect(viewKey()).toHaveAccessibleName(said);
+      expect(viewKey()).toHaveClass('marked');
+      expect(stored('body-filter')).toBe('excluding:landable,rings');
+      expect(stored('show-names')).toBe('no');
+      const left = shownBodies();
+      expect(left.length).toBeLessThan(tree.length);
+      cleanup();
+
+      // The next time it is all as it was, and said with nothing open.
+      render(SystemPane, props());
+      expect(viewKey()).toHaveAccessibleName(said);
+      expect(shownBodies()).toEqual(left);
+      expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
+      expect(document.querySelector('[data-economy-chart]')).toBeNull();
+      await openFilter();
+      expect(
+        screen.getByRole('radio', { name: 'Excluding matches' }),
+      ).toBeChecked();
+      expect(tickBox('Landable')).toBeChecked();
+      await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+      expect(viewKey()).toHaveAccessibleName('View, Charts: None, No names');
+      cleanup();
+
+      // Anything else kept under the name is set aside.
+      localStorage.setItem('ed-finder:plan-body-filter:v1', 'only rings');
+      render(SystemPane, props());
+      expect(shownBodies()).toHaveLength(tree.length);
+    },
+    HEAVY,
+  );
+
+  it(
+    'shuts with Escape, with a press elsewhere and when the hand goes on, and Escape shuts nothing else',
+    async () => {
+      render(SystemPane, props());
+      const menu = () => screen.queryByRole('group', { name: 'View' });
+      const heard = vi.fn();
+      window.addEventListener('keydown', heard);
+      await openView();
+      expect(viewKey()).toHaveAttribute('aria-controls', menu()!.id);
+      const names = screen.getByRole('checkbox', { name: 'Show names' });
+      names.focus();
+      await fireEvent.keyDown(names, { key: 'Escape' });
+      expect(menu()).toBeNull();
+      expect(viewKey()).toHaveFocus();
+      expect(heard).not.toHaveBeenCalled();
+      // With the menu shut it is the page's key again.
+      await fireEvent.keyDown(viewKey(), { key: 'Escape' });
+      expect(heard).toHaveBeenCalledOnce();
+      window.removeEventListener('keydown', heard);
+
+      await openView();
+      await fireEvent.pointerDown(names.ownerDocument.body);
+      expect(menu()).toBeNull();
+      await openView();
+      viewButton('Table').focus();
+      await vi.waitFor(() => expect(menu()).toBeNull());
+      await openView();
+      await fireEvent.click(viewKey());
+      expect(menu()).toBeNull();
+    },
+    HEAVY,
+  );
+
+  it(
+    'has no automated accessibility violations with the menu open and all of it said',
+    async () => {
+      localStorage.setItem(HIDE_EMPTY, 'yes');
+      localStorage.setItem('ed-finder:plan-charts:v1', 'links');
+      localStorage.setItem('ed-finder:plan-show-names:v1', 'no');
+      const { container } = render(SystemPane, props());
+      await openView();
+      const result = await axe.run(container, {
+        rules: { 'color-contrast': { enabled: false } },
+      });
+      expect(result.violations).toEqual([]);
+    },
+    HEAVY,
+  );
+});
+
 describe('Rows or Columns', () => {
   const TILING = 'ed-finder:plan-tiling:v1';
   const tilingSwitch = () =>
@@ -254,6 +353,7 @@ describe('Rows or Columns', () => {
     async () => {
       render(SystemPane, props());
       expect(tiled()).toBe('columns');
+      await openView();
       expect(choice('Columns')).toHaveAttribute('aria-pressed', 'true');
       const builds = () =>
         [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].map(
@@ -271,6 +371,7 @@ describe('Rows or Columns', () => {
 
       render(SystemPane, props());
       expect(tiled()).toBe('rows');
+      await openView();
       await fireEvent.click(choice('Columns'));
       expect(localStorage.getItem(TILING)).toBe('columns');
       cleanup();
@@ -286,11 +387,11 @@ describe('Rows or Columns', () => {
     'is a choice of Bodies only',
     async () => {
       render(SystemPane, props());
+      await openView();
       expect(tilingSwitch()).toBeVisible();
-      for (const view of ['Line', 'Table']) {
-        await fireEvent.click(screen.getByRole('button', { name: view }));
-        expect(tilingSwitch()).toBeNull();
-      }
+      await fireEvent.click(screen.getByRole('button', { name: 'Line' }));
+      await openView();
+      expect(tilingSwitch()).toBeNull();
     },
     HEAVY,
   );
@@ -317,14 +418,22 @@ describe('Filter bodies', () => {
   );
 
   it(
-    'opens a panel of ticks from the heading; with none ticked, every body shows',
+    'opens a panel of ticks from View, with the hand on the first; with none ticked, every body shows',
     async () => {
       render(SystemPane, props());
-      const toggle = screen.getByRole('button', { name: 'Filter bodies' });
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      const toggle = () =>
+        screen.getByRole('button', { name: 'Filter bodies' });
+      await openView();
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
       const panel = await openFilter();
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(toggle).toHaveAttribute('aria-controls', panel.id);
+      // The menu has made way; the boxes stay while the bodies are looked at.
+      expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
+      await vi.waitFor(() =>
+        expect(tickBox('Hide empty bodies')).toHaveFocus(),
+      );
+      await openView();
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+      expect(toggle()).toHaveAttribute('aria-controls', panel.id);
       expect(
         within(panel)
           .getAllByRole('checkbox')
@@ -348,7 +457,13 @@ describe('Filter bodies', () => {
       expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
       expect(shownBodies()).toHaveLength(tree.length);
       expect(document.querySelector('[data-filter-status]')).toBeNull();
-      await fireEvent.click(toggle);
+      // Its own key shuts it, and so does the one that opened it.
+      await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('group', { name: 'Filter bodies' })).toBeNull();
+      await vi.waitFor(() => expect(viewKey()).toHaveFocus());
+      await openFilter();
+      await openView();
+      await fireEvent.click(toggle());
       expect(screen.queryByRole('group', { name: 'Filter bodies' })).toBeNull();
     },
     HEAVY,
@@ -491,9 +606,7 @@ describe('Filter bodies', () => {
         within(emptyState()!).getByRole('button', { name: 'Show every body' }),
       );
       expect(shownBodies()).toHaveLength(tree.length);
-      expect(
-        screen.getByRole('button', { name: 'Filter bodies' }),
-      ).toBeVisible();
+      expect(viewKey()).toHaveAccessibleName('View');
     },
     HEAVY,
   );
@@ -532,13 +645,13 @@ describe('Filter bodies', () => {
       expect(shownBodies()).toContain(name('14 b'));
       expect(shownBodies()).not.toContain(name('14 a'));
       expect(bodyRow(name('14 b'))).toHaveClass('child');
-      expect(
-        screen.getByRole('button', { name: /^Filter bodies/ }),
-      ).toHaveAccessibleName('Filter bodies, 1 on');
+      expect(viewKey()).toHaveAccessibleName('View, 1 filter');
       cleanup();
 
       render(SystemPane, props());
       expect(shownBodies()).toEqual(expected);
+      // It is said before anything is opened.
+      expect(viewKey()).toHaveAccessibleName('View, 1 filter');
       const panel = await openFilter();
       expect(
         within(panel).getByRole('checkbox', { name: 'Hide empty bodies' }),
