@@ -229,6 +229,39 @@ it('says that what waited is lost, before the press and after the Undo', async (
   );
 });
 
+it.each([
+  ['at their own carrier where that is nearer', null, 'your carrier ABC-011'],
+  [
+    'not at a carrier that is about to jump',
+    {
+      system: { id64: '10477373803', name: 'Sol' },
+      leaves_at: '2026-12-27T21:00:00Z',
+    },
+    SELL.name,
+  ],
+])('ends %s', async (_, jump, name) => {
+  vi.mocked(api.getWhereToSellFrom).mockResolvedValue({
+    ...(selling as api.ExobiologyWhereToSell),
+    samples: {
+      ...(selling.samples as api.ExobiologySellingPlaces),
+      carrier: {
+        carrier_id: '3700000011',
+        callsign: 'ABC-011',
+        system: { id64: '1694121347427', name: 'HR 3635' },
+        distance_ly: 12.4,
+        sold_at: '2026-12-20T20:00:00Z',
+        jump,
+      },
+    },
+  });
+  open();
+  await fireEvent.click(await key());
+  await waitFor(() => expect(line()).toContain(`ends at ${name}.`));
+  expect(theRoutes.routes[0].stops.at(-1)!.words).toBe(
+    `Sell samples at ${name}`,
+  );
+});
+
 it('is a trip without an end where the site cannot say who buys samples', async () => {
   vi.mocked(api.getWhereToSellFrom).mockRejectedValue(new Error('no answer'));
   open({ rangeLy: null });

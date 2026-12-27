@@ -1,6 +1,6 @@
 // "Fly these tonight": systems from a page as one evening's trip, in one press.
 // It is a new planned trip, named by the day, in a good order, with the nearest
-// place to sell at its end; sent to EDMC for one commander, and started in the
+// place that buys samples at its end; sent to EDMC for one commander, and started in the
 // flight log. And the way back from all of that at once.
 import { useQueryClient } from '@tanstack/svelte-query';
 import {
@@ -8,7 +8,6 @@ import {
   getWhereToSellFrom,
   removeTrip,
   TRIP_STOPS_MAX,
-  type ExobiologySellingStation,
   type MyRoute,
   type MyRoutes,
   type TripAhead,
@@ -18,12 +17,12 @@ import {
 import { queryKeys } from '$lib/api/query';
 import type { Point } from '$lib/features/exobiology/good-order';
 import { counted } from '$lib/features/exobiology/my-samples';
-import { sellingStop } from '$lib/features/exobiology/selling';
 import { createMyRoute, placeOf } from '$lib/features/route/my-route.svelte';
 import { dayToday } from './flown';
 import { endingAt, inGoodOrder, toRoute, wayInWords } from './trip-ahead';
 import { wholeWay } from './trip-order';
 import { createTripChanges, type Into } from './trips-ahead.svelte';
+import { bestEnd, endsFor, type End } from './where-it-ends';
 
 export type Evening = Readonly<{
   /** Whose EDMC it goes to, by their Frontier ID; else the one who is picked
@@ -50,14 +49,12 @@ const listOf = (now: MyRoutes | null, commander: string | null) =>
   now?.routes[0] ??
   null;
 
-/** The nearest that buys samples from the last stop. A trip without one is
- *  still a trip: nothing is said of it where the site does not know. */
-async function placeToSell(
-  last: TripAheadStop,
-): Promise<ExobiologySellingStation | null> {
+/** Where samples are sold, from the last stop. A trip without that is still a
+ *  trip: nothing is said of it where the site does not know. */
+async function placeToSell(last: TripAheadStop): Promise<End | null> {
   try {
     const { samples } = await getWhereToSellFrom(last.system_id64);
-    return samples.nearest ?? samples.own ?? null;
+    return bestEnd(endsFor(samples));
   } catch {
     return null;
   }
@@ -105,7 +102,7 @@ export function createFlyTonight() {
     const sells = await placeToSell(
       now.findLast((one) => trips.places[one.system_id64]) ?? now[0],
     );
-    const ending = sells && endingAt(now, sellingStop(sells, 'samples'));
+    const ending = sells && endingAt(now, sells.stop);
     const ends = ending !== null && ending.length <= TRIP_STOPS_MAX;
     if (ends) now = ending;
     let kept = await keep(now, ends);

@@ -13,7 +13,6 @@
     TRIP_NAME_MAX,
     TRIP_STOPS_MAX,
     type AutocompleteSystem,
-    type ExobiologySellingStation,
     type TripAhead,
     type TripAheadPlan,
   } from '$lib/api/client';
@@ -30,11 +29,7 @@
   import SystemSearchBox from '$lib/features/explore/SystemSearchBox.svelte';
   import { jumpRange, onDay } from '$lib/features/exobiology/exobiology';
   import type { Point } from '$lib/features/exobiology/good-order';
-  import {
-    OWN_HELP,
-    ownElsewhere,
-    sellingStop,
-  } from '$lib/features/exobiology/selling';
+  import { carrierJump, OWN_HELP } from '$lib/features/exobiology/selling';
   import RunByYours from '$lib/features/exobiology/RunByYours.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { lightYears } from '$lib/features/haul/haul';
@@ -48,6 +43,7 @@
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
   import { exobiology } from '$lib/persistence/stores';
   import { figure } from '$lib/words/figures';
+  import { thisMinute } from '$lib/words/this-minute';
   import {
     begun,
     doneOf,
@@ -69,6 +65,7 @@
   import InTheLog from './InTheLog.svelte';
   import { legsFrom, wholeWay } from './trip-order';
   import type { TripsAheadState } from './trips-ahead.svelte';
+  import { endsFor, type End } from './where-it-ends';
   import WorthAStop from './WorthAStop.svelte';
 
   let {
@@ -108,12 +105,8 @@
   let said = $state<string | null>(null);
   let undo = $state.raw<Partial<TripAheadPlan> | null>(null);
   let looking = $state(false);
-  /** Two places to end at, and the stop both were looked for from. */
-  let choice = $state.raw<{
-    from: string;
-    nearest: ExobiologySellingStation;
-    own: ExobiologySellingStation;
-  } | null>(null);
+  /** Places to end at, and the stop they were looked for from. */
+  let choice = $state.raw<{ from: string; ends: readonly End[] } | null>(null);
   let deleting = $state(false);
   let logging = $state(false);
   /** The name, where from and the jump range: open for a new trip. */
@@ -435,13 +428,11 @@
     choice = null;
     try {
       const { samples } = await getWhereToSellFrom(last.system_id64);
-      const own = ownElsewhere(samples);
-      const station = samples.nearest ?? own;
-      if (!station)
+      const ends = endsFor(samples);
+      if (!ends.length)
         said = `Nobody buys samples near ${last.system}, as far as is known.`;
-      else if (samples.nearest && own)
-        choice = { from: last.system, nearest: samples.nearest, own };
-      else endAt(station, last.system);
+      else if (ends.length > 1) choice = { from: last.system, ends };
+      else endAt(ends[0], last.system);
     } catch {
       said = 'The site did not answer. Try again.';
     } finally {
@@ -449,8 +440,8 @@
     }
   }
 
-  function endAt(station: ExobiologySellingStation, last: string): void {
-    const ending = endingAt(stops, sellingStop(station, 'samples'));
+  function endAt(end: End, last: string): void {
+    const ending = endingAt(stops, end.stop);
     if (ending.length > TRIP_STOPS_MAX) {
       choice = null;
       said = `A trip has at most ${TRIP_STOPS_MAX} systems.`;
@@ -458,7 +449,7 @@
     }
     changeAndUndo(
       { stops: ending, ends_there: true },
-      `It ends at ${station.name} in ${station.system.name}, ${lightYears(station.distance_ly)} from ${last}.`,
+      `It ends at ${end.name} in ${end.system}, ${lightYears(end.ly)} from ${last}.`,
     );
   }
 
@@ -777,26 +768,45 @@
       >
     </div>
     {#if choice}
-      {@const { from: last, nearest, own } = choice}
+      {@const { from: last, ends } = choice}
       <div
         class="choice"
         role="group"
         aria-label="Where to end"
         data-planned-choice
       >
-        {#each [{ station: nearest, mine: false }, { station: own, mine: true }] as { station, mine } (station.name)}
+        {#each ends as end (end.whose)}
           <p>
-            {#if mine}<Term label="Your own port" help={OWN_HELP} />
-            {:else}The nearest{/if}
-            <strong>{station.name}</strong>
-            <span
-              >{station.system.name}, {lightYears(station.distance_ly)} from {last}.
-              Vista Genomics seen on {onDay(station.seen_at)}.</span
+            {#if end.whose === 'port'}<Term
+                label="Your own port"
+                help={OWN_HELP}
+              />
+            {:else if end.whose === 'carrier'}Your carrier
+            {:else}The nearest{ends.some((one) => one.whose === 'carrier')
+                ? ' station'
+                : ''}{/if}
+            <strong
+              >{end.whose === 'carrier'
+                ? end.carrier.callsign
+                : end.name}</strong
             >
-            <RunByYours {station} />
+            {#if end.whose === 'carrier'}
+              {@const jump = carrierJump(end.carrier, thisMinute().valueOf())}
+              <span
+                >{end.system}, {lightYears(end.ly)} from {last}. You last sold
+                there on {onDay(end.carrier.sold_at)}.</span
+              >
+              {#if jump}<span class="jump">{jump}</span>{/if}
+            {:else}
+              <span
+                >{end.system}, {lightYears(end.ly)} from {last}. Vista Genomics
+                seen on {onDay(end.station.seen_at)}.</span
+              >
+              <RunByYours station={end.station} />
+            {/if}
             <Key
-              aria-label={`End here: ${station.name}`}
-              onclick={() => endAt(station, last)}>End here</Key
+              aria-label={`End here: ${end.name}`}
+              onclick={() => endAt(end, last)}>End here</Key
             >
           </p>
         {/each}
@@ -909,6 +919,9 @@
   }
   .choice span {
     color: var(--text-muted);
+  }
+  .choice .jump {
+    color: var(--warn);
   }
   .stops {
     display: grid;
