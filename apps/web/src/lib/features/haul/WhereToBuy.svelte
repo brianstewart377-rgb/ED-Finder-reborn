@@ -39,6 +39,7 @@
   import { stillNeeded } from './bring-to';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
   import OwnPort from './OwnPort.svelte';
   import { stationAge, stationPlace } from './station-words';
   import StopsToSend from './StopsToSend.svelte';
@@ -687,11 +688,11 @@
             <thead>
               <tr>
                 <th scope="col">Station</th>
-                <th scope="col">Pad</th>
-                <th scope="col">Matches</th>
+                <th scope="col"><Term of="pads" label="Pad" /></th>
+                <th scope="col"><Term of="enough-of" label="Enough of" /></th>
                 <th scope="col">System</th>
                 <th scope="col">Distance</th>
-                <th scope="col">Arrival</th>
+                <th scope="col"><Term of="ls" label="From the star" /></th>
                 <th scope="col">Market</th>
               </tr>
             </thead>

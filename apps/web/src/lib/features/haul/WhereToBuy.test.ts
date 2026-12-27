@@ -654,10 +654,10 @@ describe('where to buy', () => {
     for (const column of [
       'Station',
       'Pad',
-      'Matches',
+      'Enough of',
       'System',
       'Distance',
-      'Arrival',
+      'From the star',
       'Market',
     ])
       expect(
