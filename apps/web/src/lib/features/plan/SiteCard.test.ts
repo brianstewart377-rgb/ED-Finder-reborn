@@ -526,7 +526,7 @@ describe('what the step costs and gives', () => {
     ).toHaveTextContent('0 T2 / 6 T3');
     // A finished site is Counted: the card does not say so twice.
     expect(within(points).queryByText('Counted')).toBeNull();
-    expect(within(card()).queryByRole('region', { name: 'Cargo' })).toBeNull();
+    expect(card().querySelector('[data-plan-site-next]')).toBeNull();
   });
 
   it('waits for the check before it shows points', () => {

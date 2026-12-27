@@ -1,4 +1,4 @@
-// "Docked? Build it" at the foot of a build's card, as on Raven Colonial:
+// "Docked? Build it" at the top of a build's card:
 // saying which real construction site a build of the plan is (first made for
 // Build order's rows). EDDI's two real construction-site lists, on the two
 // real orbital sites of one system, are the member's sites.
@@ -81,7 +81,7 @@ const card = () =>
 afterEach(cleanup);
 
 describe('"Docked? Build it" on a build’s card', () => {
-  it('is at the foot of a planned build’s card for a member, and of one being built only when Haul has a site it could be', () => {
+  it('stands on a planned build’s card for a member, before all there is to fill in, and of one being built only when Haul has a site it could be', () => {
     // The Primary Port too, whose card has no Remove build.
     for (const at of [0, 1]) {
       const { step } = showCard(at, [newer, older]);
@@ -91,7 +91,9 @@ describe('"Docked? Build it" on a build’s card', () => {
         'data-testid',
         `plan-docked-${step.site_id}`,
       );
-      expect(card().lastElementChild).toContainElement(button);
+      expect(
+        button.compareDocumentPosition(screen.getByLabelText('Facility')),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(screen.queryByTestId('plan-docked-box')).toBeNull();
       cleanup();
     }
@@ -225,6 +227,16 @@ describe('"Docked? Build it" on a build’s card', () => {
     );
     expect(line).toHaveTextContent('still to deliver');
     noOpener();
+    // Its goods are one press away, and nothing is to shop for as if planned.
+    const goods = screen.getByRole('link', { name: /^Its goods in Haul: /u });
+    expect(goods).toHaveAttribute(
+      'href',
+      `/build/haul?system=${TWO_SITE_SYSTEM}&build=${newer.market_id}`,
+    );
+    expect(
+      goods.compareDocumentPosition(screen.getByLabelText('Facility')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.queryByRole('link', { name: /^Shop for this/u })).toBeNull();
     cleanup();
     // Another build's card is not that site.
     showCard(2, [newer, older], {
@@ -232,6 +244,9 @@ describe('"Docked? Build it" on a build’s card', () => {
       joined: { [String(newer.market_id)]: 'site-2' },
     });
     expect(screen.queryByTestId('plan-card-real-site')).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /^Its goods in Haul/u }),
+    ).toBeNull();
     opener();
   });
 

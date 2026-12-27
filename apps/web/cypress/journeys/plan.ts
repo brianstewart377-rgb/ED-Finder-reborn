@@ -239,11 +239,8 @@ describe('What a member does on the Plan page', () => {
       cy.checkA11y();
       cy.get('.build-step [data-step-open]').click();
       cy.get('[data-plan-site-card]').within(() => {
-        // At the foot of the card.
-        cy.contains('button', 'Docked? Build it')
-          .scrollIntoView()
-          .should('be.visible')
-          .click();
+        // At the top of the card, in view without scrolling.
+        cy.contains('button', 'Docked? Build it').should('be.visible').click();
         // It asks on the card, with the site chosen and in hand.
         cy.get('[data-testid=plan-docked-box]')
           .should('be.visible')
