@@ -15,7 +15,6 @@ KM_PER_AU: Final[float] = 149_597_870.7
 KM_PER_SOLAR_RADIUS: Final[float] = 695_700.0
 EARTH_GRAVITY_M_S2: Final[float] = 9.80665
 PASCALS_PER_ATMOSPHERE: Final[float] = 101_325.0
-YEARS_PER_MYR: Final[float] = 1_000_000.0
 GRID_EDGE_LY: Final[float] = 10.0
 
 IMPORTER_VERSION: Final[str] = "v3-spansh-4c-correction-gate.1"

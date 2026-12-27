@@ -55,16 +55,12 @@ import asyncpg
 from edfinder_api.exobiology import people, sightings, targets
 from edfinder_api.journal.firsts import TRAVEL
 
-# The corner of the galaxy that the game counts from, and the side of a sector.
+# The corner of the galaxy that the game counts from.
 CORNER: Final = (-49985, -40985, -24105)
-SECTOR_LY: Final = 1280
 # How many sectors there are room for in an id64, along x, y and z.
 SECTORS: Final = (128, 64, 128)
 # Size c: 40 ly to a side, 32 boxes along each side of a sector.
 LETTER, SIZE, EDGE_LY, ALONG, BITS = "c", 2, 40, 32, 5
-# Where the number begins in an id64: size 3, then for z, y and x the box and
-# the sector.
-NUMBER_AT: Final = 3 + 3 * BITS + 7 + 6 + 7
 
 # So many numbers of each box are looked at, from 0. Far out few boxes have a
 # known number above 30, and near the core there are more than enough below 64.

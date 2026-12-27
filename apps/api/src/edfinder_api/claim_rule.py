@@ -44,7 +44,6 @@ STATUS_INHABITED: Final[str] = "inhabited"
 STATUS_BEING_CLAIMED: Final[str] = "being_claimed"
 STATUS_CLAIM_ENDED_UNKNOWN: Final[str] = "claim_ended_unknown"
 STATUS_FREE: Final[str] = "free"
-HIDDEN_STATUSES: Final[frozenset[str]] = frozenset({STATUS_INHABITED, STATUS_BEING_CLAIMED})
 
 # Both fragments read the row through the alias ``claim``. CLAIM_RECENT_DAYS is
 # a server-owned integer, never request input.

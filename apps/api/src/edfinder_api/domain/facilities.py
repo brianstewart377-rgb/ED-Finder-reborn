@@ -70,10 +70,6 @@ class FacilityTemplate:
     # ── Derived helpers ───────────────────────────────────────────────────
 
     @property
-    def needs_orbital(self) -> bool:
-        return self.allowed_location in (LOC_ORBITAL, LOC_RINGED_ORBITAL)
-
-    @property
     def needs_surface(self) -> bool:
         return self.allowed_location == LOC_SURFACE
 
@@ -90,10 +86,6 @@ class FacilityTemplate:
     @property
     def can_go_surface(self) -> bool:
         return self.allowed_location in (LOC_SURFACE, LOC_ORBITAL_SURFACE)
-
-    @property
-    def data_confidence(self) -> str:
-        return self.stat_effects.get('data_confidence', 'estimated')
 
     @classmethod
     def from_db_row(cls, row: dict) -> 'FacilityTemplate':
@@ -119,29 +111,6 @@ class FacilityTemplate:
             economy_effects=row.get('economy_effects') or {},
             stat_effects=row.get('stat_effects') or {},
         )
-
-    def to_dict(self) -> dict:
-        return {
-            'id':                   self.id,
-            'name':                 self.name,
-            'category':             self.category,
-            'tier':                 self.tier,
-            'economy':              self.economy,
-            'is_port':              self.is_port,
-            'is_colony_port':       self.is_colony_port,
-            'is_support_facility':  self.is_support_facility,
-            'yellow_cp_generated':  self.yellow_cp_generated,
-            'green_cp_generated':   self.green_cp_generated,
-            'yellow_cp_cost':       self.yellow_cp_cost,
-            'green_cp_cost':        self.green_cp_cost,
-            'strong_link_value':    self.strong_link_value,
-            'weak_link_value':      self.weak_link_value,
-            'allowed_location':     self.allowed_location,
-            'pad_size':             self.pad_size,
-            'prerequisites':        self.prerequisites,
-            'economy_effects':      self.economy_effects,
-            'data_confidence':      self.data_confidence,
-        }
 
 
 def is_colony_ship(template: FacilityTemplate) -> bool:
