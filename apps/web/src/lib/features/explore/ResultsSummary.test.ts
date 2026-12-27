@@ -88,4 +88,29 @@ describe('how many results are shown, and of how many', () => {
       expect(screen.getByText('Showing 0 to 0 of 0')).toBeInTheDocument();
     },
   );
+
+  it('says it in a few words for a phone, and nothing where none was found', async () => {
+    const counted = { source: 'local-search', total_is_capped: false } as const;
+    const { rerender, container } = render(ResultsSummary, {
+      page: { ...page(153, counted), offset: 0 },
+      short: true,
+    });
+    const said = () => container.textContent?.replace(/\s+/gu, ' ').trim();
+    expect(said()).toBe('3 of 153');
+    // Further on, which of them these are.
+    await rerender({ page: page(153, counted) });
+    expect(said()).toBe('51 to 53 of 153');
+    await rerender({
+      page: page(1_000, { ...counted, total_is_capped: true }),
+    });
+    expect(said()).toBe('51 to 53 of 1,000+');
+    const uncounted = { ...counted, total_is_counted: false };
+    await rerender({
+      page: { ...page(3, uncounted), offset: 0 },
+      counting: true,
+    });
+    expect(said()).toBe('The first 3 Counting the matches…');
+    await rerender({ page: { ...page(0, counted), count: 0, offset: 0 } });
+    expect(said()).toBe('');
+  });
 });

@@ -65,4 +65,10 @@
       font-size: 1.35rem;
     }
   }
+  /* The narrowest phones: Find's four still stand in one row. */
+  @media (max-width: 24rem) {
+    .figures {
+      column-gap: 0.6rem;
+    }
+  }
 </style>

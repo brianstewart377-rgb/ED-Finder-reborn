@@ -9,6 +9,7 @@ import {
   aSignedOutVisitor,
   findByEconomyAnswers,
   LP_634_1,
+  nothingScrollsSideways,
   plansStayInTheBrowser,
   searchNearSol,
   suggestionsForSol,
@@ -520,6 +521,56 @@ describe('What a visitor does', () => {
 
   // -- Find by economy --
 
+  // On a phone the first system is what they came for: it is on the first
+  // screen, with all its keys but on the narrowest, which has the main one. The
+  // three keys of the page are in one row.
+  for (const [width, height, look] of [
+    [360, 800, 'hud'],
+    [390, 844, 'steel'],
+    [430, 932, 'hud'],
+  ] as const)
+    it(`has the best system on a phone's first screen, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      findByEconomyAnswers();
+      cy.visit('/find?page_size=10&by=economy&economy=Refinery', {
+        onBeforeLoad: (page) => {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      cy.wait('@economy');
+      cy.contains('.results-bar', '10 of 1,000+').should('be.visible');
+      cy.contains('[data-none-now]', 'None can be claimed today.');
+      cy.get('.kit-page-header .actions > .kit-key').should(($keys) => {
+        expect($keys.length, 'keys').to.equal(3);
+        const tops = [...$keys].map((key) => key.getBoundingClientRect().top);
+        expect(Math.max(...tops), 'in one row').to.equal(Math.min(...tops));
+      });
+      cy.get('.workspace-header nav').then(([menu]) => {
+        const foot = menu.getBoundingClientRect().top;
+        cy.get('[data-system-result]')
+          .first()
+          .should(([first]) => {
+            const last =
+              width < 390 ? first.querySelector('.kit-key.main')! : first;
+            expect(
+              last.getBoundingClientRect().bottom,
+              'foot of the best system',
+            ).to.be.at.most(foot);
+          });
+      });
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y('main');
+      cy.contains('button', 'How to read a result').click();
+      cy.contains('[data-guide-list]', 'the best 20,000 for Refinery').should(
+        'be.visible',
+      );
+      cy.contains('[data-guide-gauges]', 'All reach 9.8').should('be.visible');
+      nothingScrollsSideways();
+      cy.checkA11y('.inspect-popout:not([hidden])');
+    });
+
   it('finds the best systems for an economy, and is told why one is there', () => {
     findByEconomyAnswers();
     const HD_52057 = '168288845';
@@ -798,6 +849,8 @@ describe('What a visitor does', () => {
       });
     // On a phone it is as it was too.
     cy.viewport(390, 844);
+    // (Its top is shorter there: the place is measured once that has followed.)
+    cy.contains('a', /^\s*All on map\s*$/u).should('be.visible');
     cy.get(`li[data-system-result="${id64}"]`)
       .scrollIntoView()
       .then(($row) => {

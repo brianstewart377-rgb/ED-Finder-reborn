@@ -8,10 +8,13 @@
   let {
     page,
     counting = false,
+    short = false,
   }: {
     page: FinderPageEnvelope;
     /** The page's matches were not counted, and the count is on its way. */
     counting?: boolean;
+    /** In a few words, for a phone: "10 of 1,000+". */
+    short?: boolean;
   } = $props();
   // The API answered this page before its matches were counted: its total
   // is only how many matches the page shows there to be.
@@ -22,6 +25,17 @@
   const first = $derived(page.count === 0 ? 0 : page.offset + 1);
   const last = $derived(page.count === 0 ? 0 : page.offset + page.count);
   const shown = $derived.by(() => {
+    if (short) {
+      const here =
+        first > 1
+          ? `${figure(first)} to ${figure(last)}`
+          : `${uncounted ? 'The first ' : ''}${figure(last)}`;
+      if (uncounted) return here;
+      const more =
+        page.truncation.source === 'local-search' &&
+        page.truncation.total_is_capped;
+      return `${here} of ${figure(page.total)}${more ? '+' : ''}`;
+    }
     const here = `Showing ${figure(first)} to ${figure(last)}`;
     if (uncounted) return here;
     const all = `${here} of ${figure(page.total)}`;
@@ -32,20 +46,23 @@
   });
 </script>
 
-<p class="ranking-summary" data-matches-counted={!uncounted}>
-  <span>{shown}</span>
-  {#if uncounted}
-    <span>
-      {#if counting}
-        Counting the matches…
-      {:else}
-        At least {figure(page.total)}
-        {page.total === 1 ? 'match' : 'matches'}; they could not be counted in
-        time.
-      {/if}
-    </span>
-  {/if}
-</p>
+<!-- On a phone that none was found is said once, right below. -->
+{#if !short || page.total > 0}
+  <p class="ranking-summary" data-matches-counted={!uncounted}>
+    <span>{shown}</span>
+    {#if uncounted}
+      <span>
+        {#if counting}
+          Counting the matches…
+        {:else}
+          At least {figure(page.total)}
+          {page.total === 1 ? 'match' : 'matches'}; they could not be counted in
+          time.
+        {/if}
+      </span>
+    {/if}
+  </p>
+{/if}
 
 <style>
   .ranking-summary {
