@@ -758,7 +758,7 @@ class Route:
         route.told, route.stops = found.told, found.stops
         self._see_where()
         stop = self._stop()
-        if before is not None and stop is not None and stop.id64 != before.id64 and not self.here:
+        if before is not None and stop is not None and stop.id64 != before.id64 and not self.here and not self.exploring:
             self.came = stop
         self._changed()
 
@@ -857,6 +857,22 @@ class Route:
             if to is None or to.id64 == self.system:
                 return None
             return (route.id, place, self.loads, to.market), to.system
+
+    def at_the_map(self) -> Optional[str]:
+        """For who opens the galaxy map: the system that the list sends them to now. None where
+        that is the one they are in, while something is still to buy there, and while a list to
+        buy at was left for exploring."""
+        with self.lock:
+            route, stop = self.route, self._stop()
+            if route is None or stop is None or (self.exploring and not stop.trip):
+                return None
+            to: Optional[Stop] = stop
+            if self.carrying and not self.here:
+                to = next(one for one in route.stops if one.brings)
+            elif self.here:
+                done = stop.trip or bool(self.bought and not self._to_buy())
+                to = route.stops[route.done + 1] if done and route.done + 1 < len(route.stops) else None
+            return to.system if to is not None and to.id64 != self.system else None
 
     def shopping(self) -> bool:
         """Whether a stop to buy at is next, or the place that it is for, and they are on it."""

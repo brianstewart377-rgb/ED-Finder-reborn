@@ -1174,6 +1174,10 @@ def test_a_carrier_that_has_jumped_is_named_where_it_is_now_and_what_was_bought_
     jumps_to(builder, "LP 634-1", "5")
     assert builder.lines() == ["Stop 3 of 3: bring it to Test Site", "LP 634-1"]
     assert builder.route.just_came()[1] == "LP 634-1" and builder.route.just_came() is None
+    # Left for exploring, another name is not put on the clipboard for it.
+    builder.line("SAAScanComplete")
+    jumps_to(builder, "Achenar", "164098653")
+    assert builder.route.said().system == "Achenar" and builder.route.just_came() is None
     # Aboard while it jumps there is nowhere to go; and the same answer again changes nothing.
     builder.dock(SITE["market_id"])
     jumps_to(builder, "Sol", "10477373803")
@@ -1239,6 +1243,42 @@ def test_a_list_left_unfinished_says_where_to_go_until_they_explore(pilot, explo
         assert not pilot.route.leads()
         again()
         assert pilot.route.leads(), again
+
+
+def test_at_the_galaxy_map_it_is_where_the_list_sends_them_now(builder):
+    def name():
+        return builder.route.at_the_map()
+    assert name() == "LP 634-1" and Pilot().route.at_the_map() is None
+    # In that system already there is nothing to look for.
+    builder.line("FSDJump", SystemAddress=5)
+    assert name() is None
+    builder.dock(FIRST)
+    builder.buy(0, tonnes=5)
+    assert name() is None
+    # With a part of it on board it goes to the site first; with all of it to the next shop.
+    builder.line("Undocked")
+    assert name() == "Achenar"
+    builder.dock(FIRST)
+    all_of(builder, 0)
+    assert name() == "Sol"
+    builder.line("Undocked")
+    assert name() == "Sol"
+    # Left for exploring it sends them nowhere.
+    builder.line("SAAScanComplete")
+    assert name() is None
+    builder.route.next()
+    assert name() == "Achenar"
+    builder.dock(SITE["market_id"])
+    assert name() is None
+
+
+def test_at_the_galaxy_map_on_a_trip_it_is_the_system_after_the_one_they_are_in(tripper):
+    first, second = (stop["system"] for stop in TRIP[:2])
+    assert tripper.route.at_the_map() == first
+    tripper.line("FSDJump", SystemAddress=int(TRIP[0]["system_id64"]))
+    assert tripper.route.at_the_map() == second
+    tripper.line("ScanOrganic", ScanType="Log")
+    assert tripper.route.at_the_map() == second
 
 
 def test_a_trip_says_where_to_go_also_while_they_explore(tripper):
