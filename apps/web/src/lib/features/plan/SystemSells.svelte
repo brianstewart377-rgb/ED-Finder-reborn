@@ -84,7 +84,7 @@
   {/if}
   <p class="foot">
     {#if closed}{closed}
-      {closed === 1 ? 'port has' : 'ports have'} no market yet.
+      {closed === 1 ? 'port' : 'ports'} may have no market yet.
     {/if}<Term of="two-strongest" help={readWords(table.read)} />.
     {LITTLE_AT_FIRST}
   </p>

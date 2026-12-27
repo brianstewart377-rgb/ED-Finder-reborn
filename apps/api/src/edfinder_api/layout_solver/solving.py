@@ -341,7 +341,7 @@ def sold(problem: Problem, sites: Sequence[Site]) -> tuple[dict[str, frozenset[s
     market, which sell nothing."""
     ports = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports
     kinds = {site.site_id: site.slot_kind for site in sites}
-    closed = closed_markets([site for site in sites if site.status != "demolished"], ports)
+    closed = closed_markets([site for site in sites if site.status != "demolished"], ports, problem.sites[0].site_id)
     return ({port.site_id: frozenset() if port.site_id in closed
              else frozenset(goods_of(port, kinds[port.site_id]).having("sells")) for port in ports}, closed)
 

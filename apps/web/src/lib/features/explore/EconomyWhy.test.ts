@@ -585,7 +585,7 @@ describe('"Why here?" checked by hand', () => {
     );
     // What "port starts with" is true of, with the guide's page.
     expect(said(why.querySelector('[data-why-colony-port]'))).toBe(
-      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',
+      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with its own economy alone. The body can still add to it or take from it.',
     );
     // The rules, each headed by the id the others name it by.
     expect(lines(why, '[data-why-rule] strong')).toEqual([

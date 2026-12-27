@@ -158,7 +158,7 @@ def test_the_last_build_that_opens_a_market_stays():
     def shut(gone: set[str]) -> frozenset[str]:
         sites = [replace(site, status="demolished") if site.site_id in gone else site for site in kept.sites]
         ports = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports
-        return closed_markets([site for site in sites if site.status != "demolished"], ports)
+        return closed_markets([site for site in sites if site.status != "demolished"], ports, sites[0].site_id)
 
     # Some ports there have no market whatever goes; these ones have one now.
     already = shut(set())

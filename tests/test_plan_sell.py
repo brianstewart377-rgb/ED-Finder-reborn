@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'apps' / 'api' / 'src'))
 
 from edfinder_api.config import limiter  # noqa: E402
-from edfinder_api.cpe import evaluate_economies  # noqa: E402
+from edfinder_api.cpe import Body, EconomyBody, EconomySystem, Plan, Site, evaluate_economies  # noqa: E402
 from edfinder_api.cpe.cargo import facility_cargo  # noqa: E402
 from edfinder_api.cpe.goods import all_goods  # noqa: E402
 from edfinder_api.cpe.sell import MOST_WAYS, ways_to_sell  # noqa: E402
@@ -175,6 +175,26 @@ def test_no_way_says_why() -> None:
     unplaced = replace(plan, sites=tuple(
         replace(site, body_ref=None) if site.site_id == 'site-06' else site for site in plan.sites))
     assert ways_to_sell(unplaced, bodies, system, 'site-06', 'robotics').cannot == {'here': 'not_placed'}
+
+
+def test_with_room_for_more_than_is_tried_it_is_not_the_slots_that_are_short() -> None:
+    """Nine builds or more may do it, and only eight are tried."""
+    port = Site('port', 'coriolis_station', '1', 'orbital', 'complete')
+    bodies = tuple(Body(str(number), 1 if number == 1 else 0, 0 if number == 1 else 8, True, False)
+                   for number in range(1, 10))
+    system = [EconomyBody(body.body_ref, kind='icy_body') for body in bodies]
+
+    def cannot(plan: Plan) -> dict:
+        found = ways_to_sell(plan, system, EconomySystem(), 'port', 'grain')
+        assert found.ways == ()
+        return dict(found.cannot)
+
+    plan = Plan(1, bodies, (port,))
+    # 64 free slots on the other bodies, none here.
+    assert cannot(plan) == {'here': 'no_room', 'elsewhere': 'too_many_builds'}
+    # With two they are what is short.
+    few = tuple(replace(body, surface_slots=2 if body.body_ref == '2' else 0) for body in bodies)
+    assert cannot(replace(plan, bodies=few)) == {'here': 'no_room', 'elsewhere': 'not_enough_room'}
 
 
 def test_a_good_no_port_is_sure_to_sell_is_given_its_best_chance() -> None:

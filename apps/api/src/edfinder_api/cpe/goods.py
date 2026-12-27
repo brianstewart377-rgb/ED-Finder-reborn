@@ -233,7 +233,11 @@ def _work_out(ranked: tuple[tuple[str, int], ...], place: Place, table: Mapping[
 # The sheet's words for it, on each build that opens such a market, and the
 # ports it means. Spansh's stations bear it out (22 December 2026): of the
 # orbital outposts it saw without a market, every one was one of these three,
-# and the planetary scientific outposts all had one.
+# and the planetary scientific outposts all had one. A system's first port is
+# never one of them: of 4,341 criminal, scientific and military outposts that
+# were the first or only port of their colony, all but 53 had a market, and 40
+# of those stood in a system whose state shuts every port's (27 December 2026,
+# docs/development/what-ports-sell.md).
 _OPENS = 'Commodities at Pirate, Scientific or Military Outposts'
 CLOSED_AT_FIRST = frozenset({'orbital_outpost_criminal', 'orbital_outpost_scientific', 'orbital_outpost_military'})
 
@@ -250,18 +254,20 @@ def market_openers() -> Mapping[str, tuple[str, ...]]:
     return MappingProxyType({kind: tuple(ids) for kind, ids in found.items()})
 
 
-def closed_markets(sites: Sequence[Site], ports: Sequence[PortEconomy]) -> frozenset[str]:
-    """The ports that have no market yet. ``ports`` are the engine's, and
-    ``sites`` those it counted for them."""
+def closed_markets(sites: Sequence[Site], ports: Sequence[PortEconomy], first: str) -> frozenset[str]:
+    """The ports that may have no market yet. ``ports`` are the engine's, and
+    ``sites`` those it counted for them. ``first``: the system's first port,
+    which has one from the start; it is the plan's first site, and not always
+    among ``sites``, as only the finished ones may be counted."""
     openers = market_openers()
     if any(site.facility_id in openers['system'] for site in sites):
         return frozenset()
     linked = {site.body_ref for site in sites if site.facility_id in openers['linked'] and site.body_ref is not None}
     facility = {site.site_id: site.facility_id for site in sites}
     return frozenset(
-        port.site_id for port in ports
+        port.site_id for port in ports if port.site_id != first
         # Links in orbit go to the body's main port alone (RB-0020, RB-0029).
-        if facility[port.site_id] in CLOSED_AT_FIRST and not (port.role == 'main' and port.body_ref in linked)
+        and facility[port.site_id] in CLOSED_AT_FIRST and not (port.role == 'main' and port.body_ref in linked)
     )
 
 
