@@ -8,6 +8,8 @@
     ShoppingCart,
   } from '@lucide/svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import { isOpen, isShopping } from '$lib/features/route/at-it';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { buildTitle } from './haul';
   import type { HaulCarriers } from './haul-carriers.svelte';
@@ -38,11 +40,11 @@
   );
   // While they fly from shop to shop the stops are what the page is about.
   const route = createMyRoute();
-  const shopping = $derived(
-    route.routes.some(
-      (one) => one.kind === 'buying' && one.done < one.stops.length,
-    ),
+  // Who flies is asked only where there are some.
+  const lastSeen = createLastSeen(() =>
+    route.routes.some((one) => one.kind === 'buying' && isOpen(one)),
   );
+  const shopping = $derived(isShopping(route, lastSeen.chosen, lastSeen.each));
 </script>
 
 <div class="haul-bar">

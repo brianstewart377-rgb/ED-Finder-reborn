@@ -3,17 +3,20 @@
 // what they did last, by the site's own dates: a planet mapped or sampled, or a
 // docking at a building site. When a carrier was read says nothing of what they do:
 // the site reads it at every start of the game and before each of its jumps.
-import type { HaulAnswer, HaulBuild, MyRoute } from '$lib/api/client';
+import type { HaulAnswer, HaulBuild } from '$lib/api/client';
 import type { Seen } from '$lib/features/last-seen/last-seen';
+import {
+  isAtIt,
+  isOpen,
+  SURELY_MS,
+  type SentList,
+} from '$lib/features/route/at-it';
 
 export type Lead = 'build' | 'flight';
 
 const MINUTE = 60_000;
 /** What was done so long ago at most is what they are doing now. */
 const OF_NOW_MS = 180 * MINUTE;
-/** The card goes over to the other thing only once that is so much newer: one
- * planet mapped between two loads is not "exploring". */
-const SURELY_MS = 15 * MINUTE;
 /** With nobody in the game, a build read so shortly before they were last seen
  * is what they did last. */
 const JUST_BEFORE_MS = 60 * MINUTE;
@@ -26,13 +29,9 @@ const time = (at: string | null | undefined): number =>
 export const isOfNow = (at: string | number, now: Date): boolean =>
   now.valueOf() - (typeof at === 'number' ? at : time(at)) <= OF_NOW_MS;
 
-/** What they have in EDMC, and are not through with. */
-type List = Pick<MyRoute, 'kind' | 'stops' | 'done' | 'sent_at'>;
-const isOpen = (list: List | null): list is List =>
-  list !== null && list.done < list.stops.length;
 /** To shop for a build, or on the way to this one: "Load there, then bring it"
  * is a trip. */
-const isForABuild = (list: List, build: HaulBuild): boolean =>
+const isForABuild = (list: SentList, build: HaulBuild): boolean =>
   list.kind === 'buying' ||
   list.stops
     .slice(list.done)
@@ -70,7 +69,8 @@ export function leadOf({
   who: Seen | null;
   each: readonly Seen[];
   haul: Pick<HaulAnswer, 'builds'> | undefined;
-  list: List | null;
+  /** What they have in EDMC. */
+  list: SentList | null;
   /** What the card has been about since the page was opened. */
   was: Lead | null;
   now: Date;
@@ -85,20 +85,13 @@ export function leadOf({
     return build && hauled >= seen - JUST_BEFORE_MS ? 'build' : 'flight';
   }
   if (!build) return 'flight';
-  const forABuild = isOpen(list) && isForABuild(list, build);
   const { explored } = who;
-  // Shopping has no other date than when its list was sent.
-  if (
-    forABuild &&
-    isOfNow(list.sent_at, now) &&
-    explored - time(list.sent_at) < SURELY_MS
-  )
-    return 'build';
+  if (isAtIt(list, explored) && isForABuild(list, build)) return 'build';
   if (isOfNow(explored, now) || isOfNow(hauled, now)) {
     if (was && Math.abs(explored - hauled) < SURELY_MS) return was;
     return explored > hauled ? 'flight' : 'build';
   }
-  if (isOpen(list)) return forABuild ? 'build' : 'flight';
+  if (isOpen(list) && !isForABuild(list, build)) return 'flight';
   return build.journal_fid && who.fid && build.journal_fid !== who.fid
     ? 'flight'
     : 'build';

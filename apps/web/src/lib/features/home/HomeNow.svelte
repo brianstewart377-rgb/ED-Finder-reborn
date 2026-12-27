@@ -50,6 +50,7 @@
   import HomeFind from './HomeFind.svelte';
   import { carriedBy } from '$lib/features/exobiology/selling';
   import LeftOff from './LeftOff.svelte';
+  import { listOf } from '$lib/features/route/at-it';
   import NextStop from './NextStop.svelte';
   import {
     buildInHand,
@@ -151,7 +152,7 @@
           who,
           each: lastSeen.each,
           haul,
-          list: who && route.before(route.theirs(who.fid)),
+          list: listOf(route, who),
           was,
           now,
         }),
