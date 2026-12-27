@@ -254,7 +254,7 @@ describe('planned builds on the Haul page', () => {
     );
     expect(leftTotal()).toBe(tonnes(NEXT.tonnes));
     await fireEvent.click(screen.getByTestId('haul-where-open'));
-    await fireEvent.click(await screen.findByTestId('haul-find'));
+    await waitFor(() => expect(api.getHaulSellersOfGoods).toHaveBeenCalled());
     const [goods, system] = vi.mocked(api.getHaulSellersOfGoods).mock.calls[0];
     expect(system).toBe(BUILT_IN);
     const figures = cargoFigures().facilities[NEXT.facility_id].goods;
@@ -286,7 +286,7 @@ describe('planned builds on the Haul page', () => {
       `Planned, an estimate needs ${tonnes(small.tonnes)}`,
     );
     await fireEvent.click(screen.getByTestId('haul-fit-where'));
-    await fireEvent.click(await screen.findByTestId('haul-find'));
+    await waitFor(() => expect(api.getHaulSellersOfGoods).toHaveBeenCalled());
     // The two together, with what is on both carriers taken off.
     const [goods, system] = vi.mocked(api.getHaulSellersOfGoods).mock.calls[0];
     expect(system).toBe(BUILT_IN);
@@ -369,7 +369,11 @@ describe('"Shop for this"', () => {
     const panel = await screen.findByRole('dialog', {
       name: /^Where to buy for Step/u,
     });
-    expect(within(panel).getByTestId('haul-find')).toBeVisible();
+    // Which looks by itself.
+    await waitFor(() =>
+      expect(api.getHaulSellersOfGoods).toHaveBeenCalledTimes(1),
+    );
+    expect(panel).toBeVisible();
   });
 });
 

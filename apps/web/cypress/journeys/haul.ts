@@ -549,7 +549,6 @@ describe('What a member does on the Haul page', () => {
           );
         }
         cy.get('[data-testid=haul-where-open]').click();
-        cy.get('[data-testid=haul-find]').click();
         cy.wait('@sellers');
 
         // The one stop that is a long flight from its star says so.
@@ -676,7 +675,6 @@ describe('What a member does on the Haul page', () => {
         openTheList(width);
         cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
         cy.get('[data-testid=haul-where-open]').click();
-        cy.get('[data-testid=haul-find]').click();
         // Nothing has left the page until the button is pressed.
         cy.get('[data-testid=edmc-send]').should('be.visible');
         cy.get('@send.all').should('have.length', 0);
@@ -781,7 +779,6 @@ describe('What a member does on the Haul page', () => {
         openTheList(width);
         cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
         cy.get('[data-testid=haul-where-open]').click();
-        cy.get('[data-testid=haul-find]').click();
         cy.get('[data-testid=edmc-for]')
           .should('have.length', 2)
           .first()
@@ -977,6 +974,9 @@ describe('What a member does on the Haul page', () => {
         ),
       );
     }
+    cy.fixture('journeys/haul/where-to-buy.json').then((answers) =>
+      cy.intercept('GET', '/api/v1/haul/sellers?*', answers.within_150),
+    );
     cy.get('[data-testid=haul-fit-where]').click();
     cy.get('[data-testid=haul-fit-panel]').should('not.be.visible');
     cy.get('[data-testid=haul-where-panel]').should('be.visible');
@@ -984,6 +984,8 @@ describe('What a member does on the Haul page', () => {
       'contain.text',
       'in the load',
     );
+    // It looks by itself.
+    cy.get('[data-testid=haul-stops] > li').should('have.length', 5);
     // Shut it with Escape: the page is as it was.
     cy.get('body').type('{esc}');
     cy.get('[data-testid=haul-where-panel]').should('not.be.visible');

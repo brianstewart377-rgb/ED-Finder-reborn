@@ -521,7 +521,6 @@ describe('the stops sent to EDMC for a shared build', () => {
     vi.mocked(api.getHaulSellersTogether).mockResolvedValue(answer);
     await open(more, market);
     await fireEvent.click(screen.getByTestId('haul-where-open'));
-    await fireEvent.click(await screen.findByTestId('haul-find'));
     await screen.findByTestId('haul-stops');
     // Not before they are sent.
     expect(screen.queryByTestId('haul-tell-others')).toBeNull();
