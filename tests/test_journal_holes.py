@@ -24,7 +24,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://journal-holes-test.invalid")
 
 from edfinder_api.exobiology import my_samples  # noqa: E402
 from edfinder_api.journal import holes  # noqa: E402
-from edfinder_api.routers import exobiology as route  # noqa: E402
+from edfinder_api.routers import exobiology_samples as route  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.eddn_bodies import written_at  # noqa: E402
 

@@ -843,6 +843,14 @@ export const getExobiologyOnTheWay = <ThrowOnError extends boolean = false>(opti
 export const getExobiologyLastSeen = <ThrowOnError extends boolean = false>(options?: Options<GetExobiologyLastSeenData, ThrowOnError>): RequestResult<GetExobiologyLastSeenResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetExobiologyLastSeenResponses, unknown, ThrowOnError>({ url: '/api/v1/exobiology/last-seen', ...options });
 
 /**
+ * Exobiology Flown Past
+ *
+ * Planets with life in the member's own journals that they never sampled,
+ * whichever of their commanders flew past.
+ */
+export const getExobiologyFlownPast = <ThrowOnError extends boolean = false>(options?: Options<GetExobiologyFlownPastData, ThrowOnError>): RequestResult<GetExobiologyFlownPastResponses, GetExobiologyFlownPastErrors, ThrowOnError> => (options?.client ?? client).get<GetExobiologyFlownPastResponses, GetExobiologyFlownPastErrors, ThrowOnError>({ url: '/api/v1/exobiology/flown-past', ...options });
+
+/**
  * Exobiology Where To Sell
  *
  * The nearest places to sell samples and scans, from where the member was
@@ -873,14 +881,6 @@ export const sayNothingOnBoard = <ThrowOnError extends boolean = false>(options:
         ...options.headers
     }
 });
-
-/**
- * Exobiology Flown Past
- *
- * Planets with life in the member's own journals that they never sampled,
- * whichever of their commanders flew past.
- */
-export const getExobiologyFlownPast = <ThrowOnError extends boolean = false>(options?: Options<GetExobiologyFlownPastData, ThrowOnError>): RequestResult<GetExobiologyFlownPastResponses, GetExobiologyFlownPastErrors, ThrowOnError> => (options?.client ?? client).get<GetExobiologyFlownPastResponses, GetExobiologyFlownPastErrors, ThrowOnError>({ url: '/api/v1/exobiology/flown-past', ...options });
 
 /**
  * Exobiology Codex

@@ -32,7 +32,7 @@ from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import holes  # noqa: E402
 from edfinder_api.journal.commanders import verified_commanders  # noqa: E402
 from edfinder_api.journal.event_contract import EXPLORATION_READER  # noqa: E402
-from edfinder_api.routers import exobiology, my_route, plugin_journal, v3_journal  # noqa: E402
+from edfinder_api.routers import exobiology, exobiology_samples, my_route, plugin_journal, v3_journal  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 from tests.test_my_samples import WALKED_BEFORE  # noqa: E402
@@ -234,7 +234,7 @@ def through_the_plugin(site, monkeypatch):  # noqa: F811
         async def work(pool):
             app = FastAPI()
             app.state.limiter = limiter
-            for one in (my_route, plugin_journal, exobiology, v3_journal):
+            for one in (my_route, plugin_journal, exobiology, exobiology_samples, v3_journal):
                 app.include_router(one.router)
             app.dependency_overrides[get_pool] = lambda: pool
             async with pool.acquire() as conn, conn.transaction():
