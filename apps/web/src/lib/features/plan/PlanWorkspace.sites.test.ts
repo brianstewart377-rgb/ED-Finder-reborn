@@ -252,8 +252,9 @@ it(
       await screen.findByTestId(`plan-real-site-${step.site_id}`),
     ).toHaveTextContent('In game:');
     expect(screen.queryByTestId(`plan-docked-${step.site_id}`)).toBeNull();
+    // The card has the site's name as its own by now: said once.
     expect(screen.getByTestId('plan-card-real-site')).toHaveTextContent(
-      newest.site_name ?? '',
+      /^In game \d+% done, /u,
     );
 
     // Your sites says the same, at once, and can undo it.
