@@ -71,7 +71,7 @@
       ? {
           title: 'Then get the plugin',
           words:
-            'What you fly, sample and build is then here by itself, and so is what you did before.',
+            'What you build is then here by itself, and what you fly and sample once you tick a box for it. One press brings what you did before.',
         }
       : !journals
         ? {

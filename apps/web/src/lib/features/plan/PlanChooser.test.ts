@@ -377,9 +377,11 @@ describe('choosing the system to plan', () => {
   it('says so when Haul has no sites yet, when it cannot answer, and to a visitor', async () => {
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites: [] });
     render(PlanChooser);
-    expect(await screen.findByTestId('plan-choose-none')).toHaveTextContent(
-      'when you dock there with the ED-Finder plugin running in EDMC',
-    );
+    const none = await screen.findByTestId('plan-choose-none');
+    expect(none).toHaveTextContent('None yet. Find a system to build in');
+    expect(
+      within(none).getByRole('link', { name: 'Find a system' }),
+    ).toHaveAttribute('href', '/find?by=economy');
     cleanup();
 
     vi.mocked(api.getHaulSites).mockRejectedValue(

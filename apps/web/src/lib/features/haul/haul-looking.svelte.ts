@@ -291,6 +291,19 @@ export function createHaulLooking({
       : 'all';
   }
 
+  /** The system being looked at, while something is being built there. */
+  let building: string | null = null;
+  /** The last build there is finished, and nothing else is counted: the page
+   * goes on to what its plan has next, and not to "0 builds". */
+  function goOn(): void {
+    const there = groups.find((group) => group.key === building);
+    if (there?.builds.length === 0 && chosen === 'all' && countedAll === 0) {
+      const next = startOn(there);
+      if (next !== 'all') [systemKey, chosen] = [there.key, next];
+    }
+    building = active && active.builds.length > 0 ? active.key : null;
+  }
+
   // The planned build being looked at has been started: the game's own list
   // has come for it, and takes its place.
   let lookedAt: string | null = null;
@@ -329,6 +342,7 @@ export function createHaulLooking({
         ![...builds, ...shared].some((build) => build.market_id === chosen)
       )
         chosen = 'all';
+      goOn();
     },
     planned,
     get chosenBuild() {

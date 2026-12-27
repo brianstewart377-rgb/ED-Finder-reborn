@@ -425,6 +425,41 @@ describe('a build shared with you', () => {
     );
   });
 
+  it('is opened by itself for who has nothing of their own, and only as the page opens', async () => {
+    const older = { ...theirs, market_id: 9, site_name: 'Womack Landing' };
+    await open(answerOf([], [theirs, older]));
+    expect(await screen.findByTestId('haul-whose-build')).toHaveTextContent(
+      `${FRIEND}'s build.`,
+    );
+    expect(screen.getByTestId('haul-where-open')).toBeEnabled();
+    // They look at the ticked ones: that stays, also when Haul asks again.
+    await fireEvent.click(screen.getByTestId('haul-all'));
+    await fireEvent.click(screen.getByTestId('haul-refresh'));
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('haul-whose-build')).toBeNull();
+    cleanup();
+    // With a build of their own, or one ticked, the page is about those.
+    for (const answer of [
+      answerOf([mine], [theirs]),
+      answerOf([], [{ ...theirs, helping: true }]),
+    ]) {
+      await open(answer);
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('haul-whose-build')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('is asked of the friend by the name they have to type', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(answerOf([], []));
+    render(HaulBoard);
+    const how = await screen.findByTestId('haul-empty-friend');
+    expect(how).toHaveTextContent('press Share and add Test Commander One');
+    expect(
+      within(how).getByRole('button', { name: 'Copy Test Commander One' }),
+    ).toBeVisible();
+  });
+
   it('is all there is for a member with no build of their own, and Fill a carrier takes it once ticked', async () => {
     await open(answerOf([], [{ ...theirs, helping: true }]));
     expect(screen.queryByTestId('haul-empty')).toBeNull();

@@ -153,7 +153,12 @@ describe('a finished site, on Haul', () => {
     expect(
       within(line).getByRole('link', { name: 'Open the plan' }),
     ).toHaveAttribute('href', `/build/plan?system=${BUILT_IN}`);
+    vi.mocked(api.getHaulSellersOfGoods).mockReturnValue(new Promise(() => {}));
     await fireEvent.click(within(line).getByTestId('haul-finished-shop'));
+    // Where to buy it, as Plan's key of the same name.
+    expect(
+      await screen.findByRole('dialog', { name: /^Where to buy for Step/u }),
+    ).toBeVisible();
     expect(screen.getByTestId('haul-system-select')).toHaveValue(BUILT_IN);
     expect(screen.getByTestId(`haul-plan-${NEXT.site_id}`)).toHaveAttribute(
       'aria-pressed',
@@ -169,6 +174,47 @@ describe('a finished site, on Haul', () => {
     expect(theAccount.has['account-one'].news).toEqual({
       'finished.42': 'seen',
     });
+  });
+
+  it('has the page go on to the next step, where it was the last build there', async () => {
+    const old = { ...SECOND, read_at: '2026-10-01T10:00:00Z' };
+    const none = { ...answer.together, goods: [], left_t: 0, to_buy_t: 0 };
+    for (const [others, then] of [
+      // One left long ago counts no more: there is nothing else to look at.
+      [[old], `haul-plan-${NEXT.site_id}`],
+      // One that counts is what they still haul for.
+      [[SECOND], 'haul-all'],
+    ] as const) {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        builds: [FIRST, ...others],
+      });
+      render(HaulBoard, { system: BUILT_IN });
+      await screen.findByTestId('haul-planned');
+      expect(screen.getByTestId('haul-all')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        builds: [...others],
+        together: others[0] === old ? none : answer.together,
+      });
+      await fireEvent.click(screen.getByTestId('haul-refresh'));
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(`haul-build-${FIRST.market_id}`),
+        ).toBeNull(),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId(then)).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        ),
+      );
+      expect(screen.getByTestId('haul-system-select')).toHaveValue(BUILT_IN);
+      cleanup();
+    }
   });
 
   it('is not said when it was put away on another device, or on the front page', async () => {
