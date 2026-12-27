@@ -191,7 +191,7 @@
                       item.base,
                     )})
                     {#if item.modifiers.length}
-                      · Modifiers: {item.modifiers
+                      · Because of: {item.modifiers
                         .map(
                           (modifier) =>
                             `${modifier.condition} ${modifier.delta >= 0 ? '+' : ''}${economyPercent(modifier.delta)}`,
@@ -199,7 +199,7 @@
                         .join('; ')}
                     {/if}
                     {#if item.floored}
-                      · Minimum applied{/if}
+                      · Raised to the least there can be{/if}
                     {#if item.count !== null}
                       · Count: {item.count}{/if}
                     {#if item.source_site_ids.length}
@@ -208,13 +208,14 @@
                         .join(', ')}
                     {/if}
                     {#if item.via_site_id !== null}
-                      · Via: {siteNames[item.via_site_id] || item.via_site_id}
+                      · By way of: {siteNames[item.via_site_id] ||
+                        item.via_site_id}
                     {/if}
                     {#if item.rule_ids.length}
                       · Rules: {item.rule_ids.join(', ')}{/if}
                   </p>
                 {:else}
-                  None returned
+                  Nothing gives it
                 {/each}
               </dd>
             </div>

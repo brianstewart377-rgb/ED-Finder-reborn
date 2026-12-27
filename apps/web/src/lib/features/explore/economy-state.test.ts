@@ -40,7 +40,7 @@ describe('the address of a search by economy', () => {
     for (const query of ['by=type', 'by=', 'by=economy&by=economy'])
       expect(parse(query)).toEqual({
         state: { on: true, economies: [], order: 'strongest' },
-        issues: ['The "by" link option was not understood.'],
+        issues: ['by'],
       });
   });
 
@@ -108,9 +108,7 @@ describe('the address of a search by economy', () => {
     'economy=',
   ])('says so when the economy is not understood: %s', (query) => {
     const read = parse(`by=economy&${query}`);
-    expect(read.issues).toEqual([
-      'The economy link option was not understood.',
-    ]);
+    expect(read.issues).toEqual(['economy']);
     expect(read.state.on).toBe(true);
     // What could be kept is kept; never more than two, never one twice.
     expect(read.state.economies.length).toBeLessThanOrEqual(2);
@@ -128,9 +126,7 @@ describe('the address of a search by economy', () => {
     ]) {
       const read = parse(query);
       expect(read.state.order).toBe('strongest');
-      expect(read.issues).toEqual([
-        'The order link option does not go with this search.',
-      ]);
+      expect(read.issues).toEqual(['order']);
     }
   });
 

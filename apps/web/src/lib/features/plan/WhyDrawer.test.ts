@@ -124,16 +124,14 @@ describe('plan step Why drawer', () => {
       within(dialog).getByText('Returned economy rule quotation.'),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText(
-        'RB-0027: explanation not supplied by the evaluation.',
-      ),
+      within(dialog).getByText('RB-0027: there is no explanation of it.'),
     ).toBeInTheDocument();
     expect(
       within(dialog).queryByText('RB-0003 · Port construction costs'),
     ).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('table')).not.toBeInTheDocument();
     expect(
-      within(dialog).queryByText('Payer suggestions'),
+      within(dialog).queryByText('What could pay for it'),
     ).not.toBeInTheDocument();
   });
 
@@ -218,7 +216,7 @@ describe('plan step Why drawer', () => {
     }
     expect(screen.getByText('Port number for pricing: 2nd')).toHaveAttribute(
       'title',
-      "Tier 2 and Tier 3 ports after the Primary Port are counted in order. The 1st and 2nd cost the catalogue's price; each one after that costs more.",
+      'Tier 2 and Tier 3 ports after the Primary Port are counted in order. The first two cost their listed price. Each one after that costs more.',
     );
     expect(
       screen.getByRole('heading', {
@@ -245,7 +243,7 @@ describe('plan step Why drawer', () => {
     expect(input.oninsert).toHaveBeenCalledWith('outpost');
     await rerender({ canInsert: false });
     expect(insert).toBeDisabled();
-    expect(screen.getByText(/plan has 300 sites/)).toBeInTheDocument();
+    expect(screen.getByText(/plan has 300 builds/)).toBeInTheDocument();
   });
 
   it('translates API reason codes and marks an outdated evaluation', () => {

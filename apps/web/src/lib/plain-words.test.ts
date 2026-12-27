@@ -18,33 +18,15 @@ const STILL: Readonly<Record<string, number>> = {
   // "JSON", for whoever opens the file.
   'lib/components/MyData.svelte': 1,
 
-  'lib/components/AccountControls.svelte': 3,
-  'lib/components/SystemDetail.svelte': 6,
-  'lib/components/source-freshness.ts': 1,
   'lib/features/explore/ComparePanel.svelte': 6,
-  'lib/features/explore/ExploreWorkspace.svelte': 2,
-  'lib/features/explore/SystemActions.svelte': 1,
   'lib/features/explore/compare-metrics.ts': 1,
-  'lib/features/explore/search-state.ts': 5,
-  'lib/features/home/ReferenceSystemCombobox.svelte': 2,
-  'lib/features/map/MapWorkspace.svelte': 8,
-  'lib/features/plan/BuildOrder.svelte': 1,
-  'lib/features/plan/EconomyBar.svelte': 1,
-  'lib/features/plan/FacilityPicker.svelte': 7,
-  'lib/features/plan/FacilityTable.svelte': 2,
-  'lib/features/plan/PlanWorkspace.svelte': 4,
-  'lib/features/plan/WhyDrawer.svelte': 3,
-  'lib/features/plan/model.ts': 3,
-  'lib/features/plan/plan-files.svelte.ts': 2,
-  'lib/features/plan/raven-apply.ts': 1,
-  'lib/features/plan/raven-import.ts': 4,
 };
 
 const root = resolve(process.cwd(), 'src');
 /** A sentence, or the one word on a key. Not a name in the code. */
 const isRead = (text: string): boolean =>
   (/\s/u.test(text) || /^\p{Lu}\p{Ll}+…?$/u.test(text)) &&
-  !/^[.#[/]|=>|::|[{};=<]/u.test(text);
+  !/^[.#[/]|=>|::|[{}=<]|:[^;]*;/u.test(text);
 const found = (name: string, source: string): string[] =>
   textsOf(name, source, true)
     .map((text) => text.trim().replace(/\s+/gu, ' '))

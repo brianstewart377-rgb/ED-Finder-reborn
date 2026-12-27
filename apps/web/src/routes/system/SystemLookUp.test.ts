@@ -423,7 +423,7 @@ describe('Inspect with an address that is no system of ours', () => {
     expect(
       await screen.findByRole(
         'heading',
-        { name: 'System detail unavailable' },
+        { name: 'This system could not be read' },
         { timeout: 10_000 },
       ),
     ).toBeVisible();

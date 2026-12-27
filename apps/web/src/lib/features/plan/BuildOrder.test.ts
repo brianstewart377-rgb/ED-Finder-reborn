@@ -313,7 +313,7 @@ describe('build order points columns', () => {
     ).toBeNull();
     await rerender({ evaluation: null });
     expect(screen.queryByTestId('build-order-total')).not.toBeInTheDocument();
-    expect(row('site-17')).toHaveTextContent('Awaiting evaluation');
+    expect(row('site-17')).toHaveTextContent('Not checked yet');
     expect(row('site-17').querySelector('.step-points')).toBeNull();
   });
 });

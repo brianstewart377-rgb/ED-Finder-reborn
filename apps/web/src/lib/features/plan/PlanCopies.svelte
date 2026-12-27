@@ -240,9 +240,12 @@
         {changedSince ? 'It has changed since.' : 'It has not changed since.'}
       </p>{/if}
     {#if panelError}<p class="plan-error" role="alert">{panelError}</p>{/if}
-    {#if $planCopies.diagnostic}<p class="plan-error" role="alert">
-        The copies in this browser could not be read: {$planCopies.diagnostic
-          .detail}.
+    {#if $planCopies.diagnostic}<p
+        class="plan-error"
+        role="alert"
+        data-why={$planCopies.diagnostic.detail}
+      >
+        The copies in this browser could not be read.
       </p>{/if}
     {#if read.unreadable}<p class="plan-error" role="status">
         {read.unreadable === 1

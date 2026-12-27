@@ -1369,7 +1369,7 @@ describe('plan JSON exchange', () => {
       },
     ])
       expect(() => importPlan(JSON.stringify(value), '42')).toThrow();
-    expect(() => importPlan('{broken', '42')).toThrow('valid JSON');
+    expect(() => importPlan('{broken', '42')).toThrow('it is damaged');
     expect(() => importPlan(' '.repeat(MAX_IMPORT_BYTES + 1), '42')).toThrow(
       '2 MB',
     );
@@ -1506,7 +1506,7 @@ describe('a site’s layout', () => {
         site_id: 'another',
         layout: 'silenus',
       }),
-    ).toThrow('Invalid site');
+    ).toThrow('This build cannot be added');
   });
 
   it('can be recorded on a Primary Port whose facility is locked', () => {

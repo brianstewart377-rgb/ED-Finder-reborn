@@ -83,7 +83,7 @@ async function advance(ms = 250) {
  * body, for Tier 3 points. A blocked step spends nothing and moves the port
  * count on by nothing, so a second Dodecahedron added after it there has the
  * same points before it and the same price: the check answers it the same
- * way. Nothing else is answered here, so other rows stay "Evaluating CP…".
+ * way. Nothing else is answered here, so other rows stay "Working out the points…".
  */
 function checkWithOneMore(request: PlanRequestV1): Promise<PlanEvaluationV1> {
   const added = request.sites.at(-1)!;
@@ -139,7 +139,7 @@ describe('each row of the picker', () => {
     expect(
       within(coriolis).getByRole('button', { name: 'Coriolis' }),
     ).toHaveAccessibleDescription(
-      "T2 Largest landing pad: Large Evaluating CP… Takes the body's economies Security \u22122 · Tech level +2 · Wealth +3 · Standard of living +3 · Development level +3",
+      "T2 Largest landing pad: Large Working out the points… Takes the body's economies Security \u22122 · Tech level +2 · Wealth +3 · Standard of living +3 · Development level +3",
     );
   });
 
@@ -213,7 +213,7 @@ describe('prerequisites against the plan', () => {
     expect(
       within(security).getByRole('button', { name: 'Security station' }),
     ).toHaveAccessibleDescription(
-      'T2 Evaluating CP… Has a Relay station Military Security +9 · Standard of living +3 · Development level +3',
+      'T2 Working out the points… Has a Relay station Military Security +9 · Standard of living +3 · Development level +3',
     );
     const hub = row('military_installation');
     const needs = hub.querySelector<HTMLElement>('[data-requirement]')!;

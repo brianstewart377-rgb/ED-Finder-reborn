@@ -666,7 +666,9 @@ describe('the Map tab by itself', () => {
     });
     expect(map.systemCount()).toBe(1);
     vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
-    await fireEvent.click(within(said).getByRole('button', { name: 'Retry' }));
+    await fireEvent.click(
+      within(said).getByRole('button', { name: 'Try again' }),
+    );
     await waitFor(() => expect(map.systemCount()).toBe(51));
   });
 
@@ -1055,7 +1057,7 @@ describe('My journeys on the map', () => {
     });
     await fireEvent.click(
       Array.from(status.querySelectorAll('button')).find(
-        (button) => button.textContent === 'Retry',
+        (button) => button.textContent === 'Try again',
       )!,
     );
     await waitFor(() =>
@@ -1310,7 +1312,9 @@ describe('My journeys on the map', () => {
         ),
       { timeout: 3_000 },
     );
-    expect(status).toHaveTextContent('Journal import status unavailable');
+    expect(status).toHaveTextContent(
+      'Your journals could not be read just now',
+    );
     expect(status).not.toHaveTextContent('No imported journals yet');
     const summaryCalls = vi.mocked(api.getCommanderJournalSummary).mock.calls
       .length;
@@ -1321,7 +1325,7 @@ describe('My journeys on the map', () => {
     });
 
     await fireEvent.click(
-      within(status).getByRole('button', { name: 'Retry' }),
+      within(status).getByRole('button', { name: 'Try again' }),
     );
 
     await waitFor(() =>
@@ -1682,7 +1686,7 @@ describe('My carriers on the map', () => {
     );
     known(carrier());
     await fireEvent.click(
-      within(status('carriers')).getByRole('button', { name: 'Retry' }),
+      within(status('carriers')).getByRole('button', { name: 'Try again' }),
     );
     await waitFor(() => expect(listed('carriers')).toHaveLength(1));
   });
@@ -1902,7 +1906,7 @@ describe('My colonies on the map', () => {
       expect(status('colonies')).toHaveTextContent('Could not be read'),
     );
     await fireEvent.click(
-      within(status('colonies')).getByRole('button', { name: 'Retry' }),
+      within(status('colonies')).getByRole('button', { name: 'Try again' }),
     );
     await waitFor(() => expect(map.namesIn('My colonies')).toHaveLength(1));
   });

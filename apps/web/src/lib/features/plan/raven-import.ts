@@ -318,7 +318,7 @@ function parseLayout(input: unknown): RavenImportResult {
     name: typeof input.name === 'string' ? name(input.name, 'System name') : '',
   };
   if (typeof input.name !== 'string' || !result.system.name) {
-    warn('invalid_name', 'The system name is missing or invalid.');
+    warn('invalid_name', 'The layout does not name its system.');
   }
   if (input.bodies !== undefined && !Array.isArray(input.bodies)) {
     warn('invalid_bodies', 'bodies must be an array; no bodies were imported.');
@@ -378,9 +378,7 @@ function parseLayout(input: unknown): RavenImportResult {
         : undefined;
     if (!build) {
       const buildType =
-        typeof site.buildType === 'string'
-          ? site.buildType
-          : '(missing or invalid)';
+        typeof site.buildType === 'string' ? site.buildType : 'not given';
       warn(
         'unknown_build_type',
         `Site "${label}" has unknown buildType "${buildType}"; skipped.`,
@@ -391,7 +389,7 @@ function parseLayout(input: unknown): RavenImportResult {
       typeof site.status === 'string' ? STATUSES.get(site.status) : undefined;
     if (!status) {
       const statusLabel =
-        typeof site.status === 'string' ? site.status : '(missing or invalid)';
+        typeof site.status === 'string' ? site.status : 'not given';
       warn(
         'unknown_status',
         `Site "${label}" has unknown status "${statusLabel}"; skipped.`,
@@ -421,7 +419,7 @@ function parseLayout(input: unknown): RavenImportResult {
     if (bodyName === null) {
       warn(
         'unknown_body',
-        `Site "${label}" refers to an unknown body number ${num ?? '(missing or invalid)'}.`,
+        `Site "${label}" refers to an unknown body number ${num ?? 'not given'}.`,
       );
     }
     result.sites.push({
@@ -468,7 +466,7 @@ function parseLayout(input: unknown): RavenImportResult {
     ) {
       warn(
         'invalid_slots',
-        `Slot counts for "${bodyName}" are incomplete or invalid; unknown counts are null.`,
+        `Slot counts for "${bodyName}" are not complete. What is missing stays empty.`,
       );
     }
     result.slots.push({

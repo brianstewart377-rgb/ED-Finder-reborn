@@ -236,10 +236,10 @@
 
         {#if step.payers.length > 0}
           <section class:stale aria-labelledby={`${id}-payers`}>
-            <h3 id={`${id}-payers`}>Payer suggestions</h3>
+            <h3 id={`${id}-payers`}>What could pay for it</h3>
             <p class="muted">
-              These suggestions come from the evaluation. A new build uses a
-              free suitable slot, or stays unplaced until you choose a location.
+              A new build goes on a free slot that suits it. Where there is
+              none, you choose its place.
             </p>
             <ul class="payers">
               {#each step.payers as facilityId (facilityId)}
@@ -263,8 +263,8 @@
             </ul>
             {#if !canInsert}
               <p class="muted">
-                Adding a payer is unavailable while the evaluation is out of
-                date, before the Primary Port, or when the plan has 300 sites.
+                None can be added while the plan is being checked, before the
+                Primary Port, or once the plan has 300 builds.
               </p>
             {/if}
           </section>
@@ -285,11 +285,11 @@
               <p>{rule.statement}</p>
               <blockquote>{rule.quote}</blockquote>
               <p class="muted">
-                {rule.page === null ? 'Page not supplied' : `Page ${rule.page}`}
+                {rule.page === null ? 'Page not given' : `Page ${rule.page}`}
               </p>
             </article>
           {:else}
-            <p>{ruleId}: explanation not supplied by the evaluation.</p>
+            <p>{ruleId}: there is no explanation of it.</p>
           {/if}
         {/each}
         {#if ruleIds.length === 0}

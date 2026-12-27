@@ -906,7 +906,7 @@
         {/if}
 
         {#snippet retry(again: () => unknown)}
-          · <button type="button" onclick={() => again()}>Retry</button>
+          · <button type="button" onclick={() => again()}>Try again</button>
         {/snippet}
         {#snippet signedOutHint()}
           {#if !$auth.loading && !$auth.authenticated && !$auth.error}
@@ -1085,29 +1085,29 @@
               {#if myJourneys.state === 'checking'}
                 Checking your sign-in…
               {:else if myJourneys.state === 'auth-error'}
-                Account check unavailable · <button
+                Your sign-in could not be checked · <button
                   type="button"
-                  onclick={() => void auth.bootstrap()}>Retry</button
+                  onclick={() => void auth.bootstrap()}>Try again</button
                 >
               {:else if myJourneys.state === 'signed-out'}
                 <a href={resolve('/account')}
                   >Sign in and import your journals</a
                 >
               {:else if myJourneys.state === 'summary-error'}
-                Journal import status unavailable · <button
+                Your journals could not be read just now · <button
                   type="button"
-                  onclick={() => myJourneys.retrySummary()}>Retry</button
+                  onclick={() => myJourneys.retrySummary()}>Try again</button
                 >
               {:else if myJourneys.state === 'off'}
                 My journeys hidden
               {:else if myJourneys.state === 'no-journals'}
                 No imported journals yet
               {:else if myJourneys.state === 'loading'}
-                Reading imported journal visits…
+                Reading your journals…
               {:else if myJourneys.state === 'error'}
-                My journeys unavailable · <button
+                Your journeys could not be read just now · <button
                   type="button"
-                  onclick={() => myJourneys.retryVisits()}>Retry</button
+                  onclick={() => myJourneys.retryVisits()}>Try again</button
                 >
               {:else if myJourneys.state === 'empty'}
                 No travel in your imported journals yet
@@ -1147,7 +1147,7 @@
               {#if phase !== 'failed' && on.stars && showing?.starsState === 'failed'}
                 · <button
                   type="button"
-                  onclick={() => chosenSystem.retryStars()}>Retry</button
+                  onclick={() => chosenSystem.retryStars()}>Try again</button
                 >
               {/if}
             </p>

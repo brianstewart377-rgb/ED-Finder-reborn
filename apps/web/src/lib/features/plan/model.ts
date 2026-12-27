@@ -125,7 +125,7 @@ function readSlots(value: unknown, strict = false): Record<string, SlotCounts> {
     ) {
       if (strict)
         throw new Error(
-          'Each slot count must be Unknown (null) or an integer from 0 to 64.',
+          'This plan file has a slot count that is not a whole number from 0 to 64.',
         );
       continue;
     }
@@ -463,7 +463,7 @@ function checkNewSite(model: PlannerModel, site: PlannerSite): void {
     );
   if (!isPlannerSite(site))
     throw new Error(
-      'Invalid site: use a name of at most 64 characters and a valid status.',
+      'This build cannot be added as it is. A name can have at most 64 characters.',
     );
   if (model.sites.some((existing) => existing.site_id === site.site_id))
     throw new Error('Each site must have a unique site ID.');
@@ -663,7 +663,7 @@ export function updateSite(
       throw new Error(PRIMARY_PORT_PROTECTION);
   }
   if (!isPlannerSite(updated))
-    throw new Error('Invalid site: names must be at most 64 characters.');
+    throw new Error('A name can have at most 64 characters.');
   return {
     ...model,
     sites: model.sites.map((site, at) => (at === index ? updated : site)),
@@ -706,7 +706,7 @@ export function setSlotCount(
   value: number | null,
 ): PlannerModel {
   if (!validSlot(value))
-    throw new Error('Slot counts must be Unknown or an integer from 0 to 64.');
+    throw new Error('A slot count is a whole number from 0 to 64, or empty.');
   return {
     ...model,
     slots: {
@@ -775,10 +775,10 @@ export function importPlan(
   try {
     value = JSON.parse(text);
   } catch {
-    throw new Error('The plan file is not valid JSON.');
+    throw new Error('This is not a plan file, or it is damaged.');
   }
   if (!isRecord(value) || value.schema !== 'cpe_plan_export_v1')
-    throw new Error('Expected a cpe_plan_export_v1 plan file.');
+    throw new Error('This is not a plan file from ED-Finder.');
   if (typeof value.system_id64 !== 'string')
     throw new Error('The system id64 must be a string.');
   const importedSystem = parseId64(value.system_id64);
@@ -794,7 +794,7 @@ export function importPlan(
     !sites.every((site): site is PlannerSite => site !== null)
   )
     throw new Error(
-      'The plan must contain at most 300 valid cpe_site_v1 sites with names up to 64 characters.',
+      'This plan file has more than 300 builds, or one that Plan cannot read.',
     );
   if (new Set(sites.map((site) => site.site_id)).size !== sites.length)
     throw new Error('Each site must have a unique site ID.');

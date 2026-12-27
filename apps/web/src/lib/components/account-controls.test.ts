@@ -41,12 +41,16 @@ describe('shared account controls', () => {
   it('waits for session discovery and lets a failed check retry', async () => {
     state.set({ ...guest, loading: true });
     render(AccountControls);
-    expect(screen.getByRole('status')).toHaveTextContent('Checking session');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Checking your sign-in',
+    );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     state.set({ ...guest, error: 'offline' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    );
     expect(auth.bootstrap).toHaveBeenCalledOnce();
-    expect(screen.getByRole('status')).toHaveTextContent('Account unavailable');
+    expect(screen.getByRole('status')).toHaveTextContent('Sign-in not checked');
   });
 
   describe('the commanders it names', () => {

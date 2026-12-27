@@ -245,7 +245,7 @@
         facilities that can go there have it.
       </p>{/if}
     <p>
-      Base cost and Earns are construction points, from the catalogue. {RISES_NOTE}
+      Base cost and Earns are construction points. {RISES_NOTE}
       The Primary Port costs nothing.
     </p>
   </div>
@@ -259,8 +259,7 @@
   >
     <table>
       <caption id={`${id}-caption`} class="plan-sr-only">
-        Every facility in Plan's catalogue, one row each. Press a heading to
-        sort by it.
+        Every facility, one row each. Press a heading to sort by it.
       </caption>
       <thead>
         <tr>

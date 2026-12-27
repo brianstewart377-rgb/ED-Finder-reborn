@@ -253,7 +253,7 @@
         preview.reward_t2 ? `+${preview.reward_t2} T2` : '',
       ]
         .filter(Boolean)
-        .join(' · ') || '0 CP'
+        .join(' · ') || 'No points'
     );
   }
 
@@ -573,8 +573,8 @@
                   : !model.sites.length && !facility.is_port
                     ? 'Choose a Primary Port first'
                     : previewErrors[facility.id]
-                      ? 'CP preview unavailable'
-                      : 'Evaluating CP…'}
+                      ? 'Points not known just now'
+                      : 'Working out the points…'}
                 {#each pointsWarnings(preview) as warning (warning)}
                   <span class="picker-warning" data-points-warning
                     ><span class="picker-mark" aria-hidden="true">⚠</span>
@@ -768,8 +768,8 @@
                 {preview
                   ? cpSummary(preview)
                   : previewErrors[selected.id]
-                    ? 'CP preview unavailable'
-                    : 'Evaluating CP…'}
+                    ? 'Points not known just now'
+                    : 'Working out the points…'}
               </dd>
             </div>
           </dl>
@@ -851,8 +851,8 @@
               </p>{/each}
           {:else}<p>
               {previewErrors[selected.id]
-                ? 'Economy preview unavailable.'
-                : 'Evaluating economy and links…'}
+                ? 'Economy not known just now.'
+                : 'Working out the economy and links…'}
             </p>{/if}
         </div>
         <div class="preview-actions">
