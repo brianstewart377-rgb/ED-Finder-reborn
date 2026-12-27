@@ -1324,6 +1324,9 @@
   .distance > :global(:first-child) {
     align-self: end;
   }
+  .distance small {
+    font-size: 0.75rem;
+  }
   .distance select {
     width: 100%;
     min-height: 2.6rem;
@@ -1386,6 +1389,12 @@
     text-decoration: underline;
     text-underline-offset: 0.2em;
     cursor: pointer;
+  }
+  @media (pointer: coarse) {
+    .as-link {
+      padding-block: 0.4rem;
+      margin-block: -0.4rem;
+    }
   }
   .as-link:focus-visible {
     outline: 2px solid var(--focus);

@@ -88,7 +88,7 @@
   figcaption {
     padding: 0.25rem 0.6rem 0;
     color: var(--text-muted);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     line-height: 1.25;
     overflow-wrap: anywhere;
   }

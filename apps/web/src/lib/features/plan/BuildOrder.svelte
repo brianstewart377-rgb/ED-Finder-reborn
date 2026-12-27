@@ -1302,6 +1302,10 @@
     font-variant-numeric: tabular-nums;
   }
   @media (pointer: coarse) {
+    :global(.plan-workspace) .step-open {
+      padding-block: 0.4rem;
+      margin-block: -0.4rem;
+    }
     .build-order-pane {
       --grip: 2.25rem;
     }

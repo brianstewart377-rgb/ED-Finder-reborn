@@ -1137,7 +1137,7 @@
     border-radius: var(--radius-pill);
     background: var(--neon-soft);
     color: var(--neon-hi);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .body-filter {
     display: grid;
@@ -1163,7 +1163,7 @@
     margin-bottom: 0.2rem;
     padding: 0;
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 650;
   }
   .body-filter label {
@@ -1412,7 +1412,7 @@
   .body-feature {
     display: inline-flex;
     color: var(--text-on-plate);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 650;
     line-height: 1;
     white-space: nowrap;

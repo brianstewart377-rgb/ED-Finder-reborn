@@ -59,7 +59,7 @@
       gap: 0.4rem 1rem;
     }
     dt {
-      font-size: 0.74rem;
+      font-size: 0.75rem;
     }
     dd {
       font-size: 1.35rem;

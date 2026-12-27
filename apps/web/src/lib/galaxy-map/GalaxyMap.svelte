@@ -530,7 +530,7 @@
     margin: 0;
     padding: 0.25rem 0.5rem 0;
     color: var(--text-muted, inherit);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.35;
   }
   .galaxy-map-notice a {

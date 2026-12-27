@@ -116,7 +116,7 @@
       font-size: 0.92rem;
     }
     .count {
-      font-size: 0.72rem;
+      font-size: 0.75rem;
     }
   }
 </style>

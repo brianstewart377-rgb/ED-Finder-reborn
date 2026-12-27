@@ -1343,7 +1343,7 @@ footer {
 .detail-grid dt {
   margin-bottom: 0.5rem;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .detail-grid dd {
   margin: 0;
@@ -1418,7 +1418,7 @@ footer {
 .system-map-side li button span {
   overflow: hidden;
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1471,7 +1471,7 @@ footer {
 }
 .system-body-card dt {
   color: var(--text-dim);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 .system-body-card dd {
   margin: 0.2rem 0 0;
@@ -2078,5 +2078,20 @@ footer {
   :where(#main-content, .overlay, .workspace-header, .go-to-box)
     :is(button, a, input, select, textarea) {
     transition: none;
+  }
+}
+
+/* <small> is five sixths of what it stands in, and never under 12 px. */
+:where(small) {
+  font-size: max(0.83em, 0.75rem);
+}
+
+/* For a finger: words that are pressed reach further up and down than they are
+   high, so that a thumb finds them. A link in a line of text moves nothing by
+   it. What stands in a row of its own (haul-words.css, BuildOrder and others)
+   gives back as margin what it takes, so the page looks the same. */
+@media (pointer: coarse) {
+  :where(#main-content, .overlay, .side-panel) :where(a[href], summary) {
+    padding-block: 0.4rem;
   }
 }

@@ -708,7 +708,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.4rem;
     margin: 0.6rem 0 0;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .summary-pane .summary-results > * {
     display: grid;
@@ -911,7 +911,7 @@
     border-radius: var(--radius-pill);
     padding: 0 0.45rem;
     color: var(--warn);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.5;
   }
   /* System unlocks and the haul: small type, like the stats above them. */

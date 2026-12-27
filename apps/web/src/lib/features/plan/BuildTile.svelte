@@ -235,7 +235,7 @@
       var(--shadow-build),
       0 0 14px var(--halo);
     color: var(--build-text);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 400;
     line-height: 1.2;
     text-align: left;
