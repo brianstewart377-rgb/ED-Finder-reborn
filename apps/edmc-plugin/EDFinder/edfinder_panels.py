@@ -142,7 +142,12 @@ class Panel:
         self.y += ROW
 
     def lines(self, text: str, colour: str, rows: int = 1) -> None:
-        for row in wrapped(text, self.inner, rows):
+        found = wrapped(text, self.inner, rows)
+        if len(found) > 1:
+            # Up to the edge itself in the wider of the two fonts, where that saves a row.
+            to_the_edge = wrapped(text, self.width - PAD - 2, rows)
+            found = to_the_edge if len(to_the_edge) < len(found) else found
+        for row in found:
             self.words(row, colour)
             self.y += ROW
 

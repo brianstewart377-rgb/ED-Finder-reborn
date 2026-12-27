@@ -192,11 +192,11 @@ def test_the_planets_and_then_the_one_they_are_at(flying):
     said = words(flying.screen)
     # There is no room for both sums in a list: the one with the bonus says that it is that.
     assert said[:4] == ["Planets with life", "A 2", "104 M with the bonus", "Not walked on"]
-    assert said[said.index("Likely Stratum Tectonicas and") + 1] == "4 more kinds" and "5 life signals" not in said
+    assert "Likely Stratum Tectonicas and 4 more kinds" in said and "5 life signals" not in said
     flying.say(near(2))
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "A 2" and {"21 M, or 104 M with the bonus", "Likely Stratum Tectonicas and", "4 more kinds"} <= set(said)
+    assert said[0] == "A 2" and {"21 M, or 104 M with the bonus", "Likely Stratum Tectonicas and 4 more kinds"} <= set(said)
     # Its map takes the place of all that.
     flying.say(mapped(2, "Stratum", "Bacterium"))
     flying.look()

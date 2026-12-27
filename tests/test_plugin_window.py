@@ -97,6 +97,20 @@ def test_what_is_said_without_a_planet_and_that_the_table_is_large_enough():
     assert len(rows) <= planets.ROWS_MOST
 
 
+def test_a_line_goes_on_between_its_parts_and_never_inside_a_figure():
+    """"walked on" alone on the next row would say the opposite."""
+    from importlib import import_module
+    whole = import_module("edfinder_planets").whole_parts
+    def pieces(text):
+        return [one.replace("\u00a0", " ") for one in whole(text).split(" ")]
+    assert pieces("Likely Stratum Tectonicas and 2 more kinds · not walked on") == ["Likely Stratum Tectonicas and 2 more kinds ·", "not walked on"]
+    long = pieces("21 M, or 104 M with the bonus\n1 in 4 chance of life worth 35 M or more with the bonus · not walked on")
+    assert long[-1] == "not walked on" and any(one.endswith("\n1 in 4") for one in long) and {"35 M", "chance"} <= set(long)
+    target = pieces("1 jump · 64% chance of Stratum Tectonicas. If all of it is there: 62 to 79 M, or 310 to 395 M with the bonus · codex: new species")
+    assert target[0] == "1 jump ·" and {"62 to 79 M,", "310 to 395 M"} <= set(target) and target[-1] == "codex: new species"
+    assert pieces("Bacterium Aurasus") == ["Bacterium", "Aurasus"]
+
+
 def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
     """Everything that has keys and is there while they fly stands above what grows with the scan."""
     # The widget is kept too: Python gives the number of one that is gone to another.

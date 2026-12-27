@@ -11,7 +11,7 @@ from typing import Any, Callable, Optional
 import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
-from edfinder_planets import Table, table
+from edfinder_planets import Table, table, whole_parts
 from edfinder_watcher import changes_what_is_on_board
 from edfinder_this_pc import LEAVE_IT, TICK_HERE
 from edfinder_wiring import (
@@ -219,13 +219,6 @@ def _at_the_map(entry: Any) -> None:
         _copied(frame, name)
 
 
-def whole_parts(line: str) -> str:
-    """A line too long for the window goes on below between two of its parts, and not
-    between a figure and what it counts."""
-    parts = line.split(" · ")
-    return line if len(parts) == 1 else "\u00a0· ".join(part.replace(" ", "\u00a0") for part in parts)
-
-
 def _show_planets(_event: Any = None) -> None:
     if wiring._life is not None and _ui.get("planets") is not None:
         _ui["planets"].show(*table(*wiring._life.looked()))
@@ -307,7 +300,7 @@ def _show_target(_event: Any = None) -> None:
         # "after your next jump" is no news while the game is shut.
         seen.lines = []
     _show_or_hide("target", bool(seen.lines))
-    _ui["target_text"]["text"] = "\n".join(seen.lines)
+    _ui["target_text"]["text"] = whole_parts("\n".join(seen.lines))
     _show_or_hide("target_buttons", seen.system is not None)
     if seen.system != _ui.get("target_system"):
         _ui["target_copy"]["text"] = copy_words(seen.name) if seen.name else ""
