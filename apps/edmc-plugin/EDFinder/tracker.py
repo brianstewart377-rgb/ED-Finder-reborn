@@ -312,7 +312,7 @@ class View:
         # What the mark beside a row says, and whether the carrier's goods are known.
         self.mark = ""
         self.has_carrier = False
-        # "and 4 more goods, 91 t"
+        # "and 4 more kinds of goods, 91 t"
         self.more = ""
         # What is wrong, or what to do; and how old the figures are.
         self.note = note
@@ -360,7 +360,7 @@ def fill(wanted: "list[tuple[str, int]]", room: Optional[int]) -> "list[tuple[st
 def in_words(loads: "list[tuple[str, int]]") -> str:
     text = ", ".join("%s %s" % (name, tonnes(amount)) for name, amount in loads[:NAMES_MAX])
     more = len(loads) - NAMES_MAX
-    return text + (" and %d more good%s" % (more, "" if more == 1 else "s") if more > 0 else "")
+    return text + (" and %d more kind%s of goods" % (more, "" if more == 1 else "s") if more > 0 else "")
 
 
 def load_of(answer: Answer, aboard: "dict[str, int]", capacity: Optional[int], here: Optional[Here],
@@ -799,7 +799,7 @@ class Tracker:
                 rows.append(Row(good, ship, here is not None and here.wanted(good, ship) > 0))
             view.rows, rest = rows[:ROWS_MAX], rows[ROWS_MAX:]
             if rest:
-                view.more = "and %d more good%s, %s" % (
+                view.more = "and %d more kind%s of goods, %s" % (
                     len(rest), "" if len(rest) == 1 else "s", tonnes(sum(row.left for row in rest)))
             return view
 

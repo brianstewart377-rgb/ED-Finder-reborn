@@ -518,7 +518,7 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 
 A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
 
-- `Your carrier's bank lasts until about 12 March. It held 40 M on 20 February and costs 15 M a week`
+- `Your carrier's bank lasts until about 12 March. It held 40 M on 20 February, and the carrier costs 15 M a week`
 
 It is there only while that is less than eight weeks away. The money is what the game last said on this PC,
 when you had Carrier Management open or paid in, and the line gives that day. It is kept in EDMC's settings

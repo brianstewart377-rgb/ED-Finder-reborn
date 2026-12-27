@@ -814,9 +814,9 @@ def test_a_long_list_says_what_is_left_out(hauler):
     sent(hauler, kept=1)
     hauler.later()
     view = hauler.shows()
-    assert len(view.rows) == tracker.ROWS_MAX and view.more == "and 5 more goods, 15 t"
+    assert len(view.rows) == tracker.ROWS_MAX and view.more == "and 5 more kinds of goods, 15 t"
     assert view.title == "Site 1" and not view.has_carrier
-    assert view.load == "Next load: good0 20 t, good1 19 t, good2 18 t and 17 more goods"
+    assert view.load == "Next load: good0 20 t, good1 19 t, good2 18 t and 17 more kinds of goods"
 
 
 def test_what_is_kept_wrongly_counts_as_not_chosen():

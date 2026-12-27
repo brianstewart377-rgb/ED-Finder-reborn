@@ -411,7 +411,7 @@ def _loads(panel: Panel, view: Any) -> None:
         panel.y += ROW
     if len(view.loads) > LOADS_SHOWN:
         more = len(view.loads) - LOADS_SHOWN
-        panel.lines("%d more good%s to load" % (more, "" if more == 1 else "s"), QUIET)
+        panel.lines("%d more kind%s of goods to load" % (more, "" if more == 1 else "s"), QUIET)
 
 
 def _needed(panel: Panel, view: Any) -> None:

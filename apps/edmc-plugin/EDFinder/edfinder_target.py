@@ -617,7 +617,7 @@ class NextTarget:
             if status == 401:
                 self._failed("ED-Finder did not accept your key", stop=True)
             elif status in (404, 405, 422):
-                self._failed("this ED-Finder does not have any", NO_SUCH_ADDRESS_SECONDS)
+                self._failed("this ED-Finder is too old to say", NO_SUCH_ADDRESS_SECONDS)
             elif status != 200:
                 self._failed("no answer from ED-Finder", more if isinstance(more, int) else 0)
         self.changed()

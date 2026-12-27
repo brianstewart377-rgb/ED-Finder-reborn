@@ -55,7 +55,7 @@ def test_it_lasts_until_the_first_thursday_it_cannot_pay():
     one = at()
     one.line(stats(40_000_000))
     # Two payments: 26 February and 5 March.
-    assert one.lines() == ["Your carrier's bank lasts until about 12 March. It held 40 M on 20 February and costs 15 M a week"]
+    assert one.lines() == ["Your carrier's bank lasts until about 12 March. It held 40 M on 20 February, and the carrier costs 15 M a week"]
     one.line(stats(1_000_000))
     assert "until about 26 February. It held 1 M" in one.lines()[0]
     # Of two by their names.
@@ -67,7 +67,7 @@ def test_weeks_later_it_is_still_known_and_a_day_that_has_passed_is_said_to_have
     """The bank runs out in weeks in which nobody has Carrier Management open."""
     config = FakeConfig()
     at(config=config).line(stats(40_000_000))
-    said = "Your carrier's bank %s. It held 40 M on 20 February and costs 15 M a week"
+    said = "Your carrier's bank %s. It held 40 M on 20 February, and the carrier costs 15 M a week"
     # EDMC was closed and started again, each time.
     assert at("2026-03-10T18:00:00Z", config).lines() == [said % "lasts until about 12 March"]
     assert at("2026-03-13T18:00:00Z", config).lines() == [said % "ran out about 12 March, unless you paid in since"]
@@ -86,7 +86,7 @@ def test_what_was_paid_in_counts_and_an_older_line_does_not():
     assert one.lines() == []
     one.line(stats(1_000_000))
     one.line(paid(40_000_000))
-    assert one.lines() == ["Your carrier's bank lasts until about 12 March. It held 40 M on 21 February and costs 15 M a week"]
+    assert one.lines() == ["Your carrier's bank lasts until about 12 March. It held 40 M on 21 February, and the carrier costs 15 M a week"]
     # A journal is read from its start when EDMC is started.
     one.line(stats(1_000_000))
     assert "40 M on 21 February" in one.lines()[0]

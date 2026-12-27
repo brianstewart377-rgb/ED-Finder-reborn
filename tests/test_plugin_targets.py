@@ -860,7 +860,7 @@ def test_however_fast_they_jump_it_asks_at_most_once_a_minute(site):
     ((503, 90), 90, "no answer from ED-Finder"), (429, 60, "no answer from ED-Finder"),
     (200, 60, "no answer from ED-Finder"), ((200, {"stops": "?"}), 60, "no answer from ED-Finder"),
     ((200, {"known": True, "here": None, "stops": [{"id64": "5"}]}), 60, "no answer from ED-Finder"),
-    (404, 3600, "this ED-Finder does not have any")], ids=str)
+    (404, 3600, "this ED-Finder is too old to say")], ids=str)
 def test_a_site_that_is_slow_old_or_away_is_left_alone_for_a_while(site, answer, wait, said):
     pilot = Pilot(site)
     pilot.answers = [answer]
@@ -1055,7 +1055,7 @@ def test_a_site_that_refuses_the_question_without_the_word_too_cannot_say(site):
     pilot.answers = [422, 422]
     pilot.jump(HOME)
     assert pilot.target.one_round() == 3600 and len(pilot.asked) == 2
-    assert pilot.shows() == ["Next target: this ED-Finder does not have any"]
+    assert pilot.shows() == ["Next target: this ED-Finder is too old to say"]
     pilot.later(3599)
     assert len(pilot.asked) == 2
     pilot.later(2)

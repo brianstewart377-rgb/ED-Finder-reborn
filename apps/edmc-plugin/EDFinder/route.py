@@ -135,7 +135,7 @@ def ago(seconds: float) -> str:
 # A planet by its short name in a line of ED-Finder's ("A 2", "3", "ABC 1 a"), and no sum: "172 M".
 _BODY = r"(?:[A-Z]{1,4} )?\d{1,3}(?: [a-z])*(?!\w| to \d| M\b|[.,]\d)"
 _BODIES = r"%s(?:(?:, | and )%s)*" % (_BODY, _BODY)
-_LIFE_ON = re.compile(r"(?P<life>[^;]+?) on (?P<bodies>%s)(?P<end>; |, |$)" % _BODIES)
+_LIFE_ON = re.compile(r"(?P<life>[^;]+?) on (?P<bodies>%s)(?P<end>; |, (?=[\d.,]+(?: to [\d.,]+)? M\b)|$)" % _BODIES)
 _BETWEEN = re.compile(r", | and ")
 
 
@@ -169,14 +169,15 @@ def still_to_do(words: str, sampled: "dict[str, SampledThere]", kinds: "Containe
     """The words of a trip's stop, "Stratum Tectonicas on A 2 and A 1, 172 M on average · a note",
     without the planets that are done with, and without the sum, which was for all of them; ""
     where nothing is left. None where they are to be said as they are: no planet of theirs is
-    done, or it is not a line of this kind, but the member's own: what is on the planets must be
-    ``kinds`` of life by name."""
+    done, or some of it cannot be read: it is the member's own, or was too long for ED-Finder. What is
+    on the planets must be ``kinds`` of life by name."""
     line, _, note = words.partition(" · ")
     left, at, dropped = [], 0, False
     while True:
         found = _LIFE_ON.match(line, at)
         if found is None:
-            break
+            # Also where ED-Finder has cut a long line: what is behind it is still to sample.
+            return None
         if not all(_kind(one) in kinds or re.fullmatch(r"\d+ more( kinds)?", one) for one in _BETWEEN.split(found["life"])):
             return None
         bodies = _BETWEEN.split(found["bodies"])
@@ -187,7 +188,7 @@ def still_to_do(words: str, sampled: "dict[str, SampledThere]", kinds: "Containe
         at = found.end()
         if found["end"] != "; ":
             break
-    if not at or not dropped:
+    if not dropped:
         return None
     return " · ".join(one for one in ("; ".join(left), note) if one)
 
@@ -616,7 +617,7 @@ class Route:
         if not found:
             return ""
         names = [name for name, _ in found]
-        said = [*names[:2], "%d more goods" % (len(names) - 2)] if len(names) > 3 else names
+        said = [*names[:2], "%d more kinds of goods" % (len(names) - 2)] if len(names) > 3 else names
         goods = " and ".join(one for one in (", ".join(said[:-1]), said[-1]) if one)
         return "%s sold out %s" % (goods, ago(self.now() - found[0][1]))
 
@@ -902,7 +903,7 @@ class Route:
             left = self._to_buy()
             names = ["%s %s t" % (name, "{:,}".format(tonnes)) for name, tonnes in left[:GOODS_SAID]]
             rest = len(left) - GOODS_SAID
-            more = " and %d more good%s" % (rest, "" if rest == 1 else "s") if rest > 0 else ""
+            more = " and %d more kind%s of goods" % (rest, "" if rest == 1 else "s") if rest > 0 else ""
             buy = "Buy %s%s" % (", ".join(names), more) if left else "All bought. The next stop comes when you leave"
             return Said(title, stop.where(), buy, stop.system, back=route.done > 0, whose=whose, gone=self._gone())
 

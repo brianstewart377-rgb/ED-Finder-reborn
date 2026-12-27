@@ -154,7 +154,7 @@ def test_what_has_sold_out_at_the_next_stop_is_said_in_the_words_of_the_page(pil
 def test_with_many_sold_out_it_names_two_and_counts_the_rest():
     names = [{"symbol": "good%d" % one, "name": "Good %d" % one, "tonnes": 5} for one in range(5)]
     stop = {**STOPS[0], "goods": names}
-    for count, said in ((3, "Good 0, Good 1 and Good 2"), (4, "Good 0, Good 1 and 2 more goods"), (5, "Good 0, Good 1 and 3 more goods")):
+    for count, said in ((3, "Good 0, Good 1 and Good 2"), (4, "Good 0, Good 1 and 2 more kinds of goods"), (5, "Good 0, Good 1 and 3 more kinds of goods")):
         pilot = Pilot()
         pilot.site.send([stop])
         pilot.site.sold_out = gone(stop, *range(count))
@@ -1297,13 +1297,19 @@ def there(done=(), kinds=None, all_done=False):
     ("a Recepta, Tussock Stigmasis and 2 more on D 4; Stratum Tectonicas on A 1, 47 to 66 M", {"D 4": there(["recepta", "tussock"]), "A 1": there(["stratum"])},
      "a Recepta, Tussock Stigmasis and 2 more on D 4"),
     ("a Recepta, Tussock Stigmasis and 2 more on D 4", {"D 4": there(all_done=True)}, ""),
+    # ED-Finder cuts a line at 200 letters: a planet that is not to be read there is still to sample, so nothing is done.
+    ("Clypeus Speculumi, Osseus Pellebantus, Stratum Cucumisis and 2 more on 1 d; Tussock Virgam, Clypeus Margaritus, Cactoida Vermis and "
+     "2 more on B 3; Stratum Tectonicas, Cactoida Vermis, Tussock Virgam\u2026", {"1 d": there(all_done=True), "B 3": there(all_done=True)}, None),
+    ("Stratum Tectonicas on A 4, A 2 and A\u2026", {"A 4": there(["stratum"]), "A 2": there(["stratum"])}, None),
+    ("Stratum Tectonicas on A 4; a Recepta on Moon 1b, 90 M on average", {"A 4": there(["stratum"])}, None),
+    ("Stratum Tectonicas on A 4, A 2 and Moon, 90 M on average", {"A 4": there(["stratum"]), "A 2": there(["stratum"])}, None),
     # What the member has written, or another page, stays word for word.
     ("Stratum Tectonicas on A 2 · Take a picture", {"A 2": there(["stratum"])}, "Take a picture"),
     ("Take a picture on A 2", {"A 2": there(["stratum"], ["stratum"], True)}, None),
     ("Drop a flag on A 2; Stratum Tectonicas on A 2", {"A 2": there(["stratum"], ["stratum"], True)}, None),
     ("Sell samples at Port One", {"A 2": there(all_done=True)}, None), ("", {"A 2": there(all_done=True)}, None)], ids=str)
 def test_a_planet_that_is_sampled_goes_from_the_stops_words(words, sampled, left):
-    assert route.still_to_do(words, sampled, {"stratum", "recepta", "tussock", "bacterium"}) == left
+    assert route.still_to_do(words, sampled, plugin.having("KIND_NAMES")[0].KIND_NAMES) == left
 
 
 def test_at_a_stop_where_all_is_sampled_the_next_one_is_said_and_copied(tripper, monkeypatch):
