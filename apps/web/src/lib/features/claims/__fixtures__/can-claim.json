@@ -37,9 +37,7 @@
       },
       "inhabited_ly": 1.685473320020225,
       "claims": 1,
-      "special_signals": [
-        "Guardian"
-      ],
+      "special_signals": ["Guardian"],
       "seen_signals": [
         {
           "signal": "Human",

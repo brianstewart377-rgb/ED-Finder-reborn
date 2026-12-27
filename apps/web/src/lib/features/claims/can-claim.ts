@@ -41,7 +41,8 @@ export interface ClaimLine {
   /** The system, where that is in reach: who runs the stations a claim on it
    *  can be bought at is worth asking (ClaimPlaces.svelte). */
   inReach: Id64 | null;
-  /** It has signals players report the game refuses a claim for. */
+  /** It has signals no colony has been made beside, or a site the game put
+   *  there itself. */
   mayBeRefused?: true;
   /** Whose claim it would be, by their Frontier ID, where only one of the
    *  member's commanders may: the way there is theirs. */
@@ -77,6 +78,36 @@ const several = (claims: number): string =>
 
 const CHECK = 'Check it in the game before you fly.';
 
+const MONTH: Intl.DateTimeFormatOptions = {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+};
+
+/** ", last seen in October 2023", or nothing where that is not known. */
+function lastSeen(iso: string | null | undefined): string {
+  const when = iso ? new Date(iso) : null;
+  return when && !Number.isNaN(when.getTime())
+    ? `, last seen in ${when.toLocaleDateString(LANGUAGE, MONTH)}`
+    : '';
+}
+
+/** What the game itself put in a system, in a few words. */
+const PLACED: Record<NonNullable<SystemClaimState['placed_site']>, string> = {
+  inra_base: 'an old base stands here',
+  abandoned_settlement: 'an abandoned settlement stands here',
+  generation_ship: 'a generation ship is here',
+};
+
+/** Signals that do not stop a claim, a sentence or two for each kind. */
+function seenWords(state: SystemClaimState): string[] {
+  return (state.seen_signals ?? []).map(({ signal, seen_at }) =>
+    signal === 'Human'
+      ? `It has a Human signal${lastSeen(seen_at)}. That is mostly a fleet carrier that was parked there, and such systems have been claimed. If the game put something there itself, it refuses the claim.`
+      : `Thargoids were here in the war${lastSeen(seen_at)}. Such systems have been claimed since.`,
+  );
+}
+
 /** The line for a system that is not taken, as far as anybody has reported. */
 function open(state: SystemClaimState, may: MayClaim): ClaimLine {
   const { claims, reach_ly: reach } = state;
@@ -84,6 +115,19 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
   const inhabited = state.inhabited_ly ?? null;
   if (claims === 1 && seller) {
     const ly = lightYearsAway(seller.distance_ly);
+    if (state.placed_site)
+      return {
+        tone: 'not-yet',
+        words: 'The game will most likely refuse it',
+        whole: `The game will most likely refuse it: ${PLACED[state.placed_site]}`,
+        behind: [
+          'The game put it there. Nobody has a colony in any system known to have such a site.',
+          CHECK,
+        ],
+        seller,
+        inReach: state.system_id64,
+        mayBeRefused: true,
+      };
     if (state.special_signals.length)
       return {
         tone: 'not-yet',
@@ -114,6 +158,7 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
       ...(waits && !may.who ? { why: waits } : {}),
       behind: [
         ...(waits && may.who ? [waits] : []),
+        ...seenWords(state),
         `A claim reaches ${reach} ly. The game can still refuse one, for a permit say. ${CHECK}`,
       ],
       seller,

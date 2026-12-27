@@ -18,6 +18,9 @@ import {
 
 /** Near Sol too, in the same answer. */
 const LHS_1047 = '13865093965225';
+/** Two more of the ten near Sol, where the game itself put something. */
+const DG_CVN = '9467047585193';
+const CHARICK_DRIFT = '2999774611819';
 
 describe('What a member is told about claiming a system', () => {
   beforeEach(() => {
@@ -82,6 +85,20 @@ describe('What a member is told about claiming a system', () => {
       cy.get(`[data-system-result] [data-can-claim=not-yet]`)
         .first()
         .should('have.text', 'The game may refuse it: Other signals here');
+      // DG Canum Venaticorum has an old INRA base and Charick Drift a
+      // generation ship: nobody has a colony in such a system.
+      cy.get(
+        `li[data-system-result="${DG_CVN}"] [data-can-claim=not-yet]`,
+      ).should(
+        'have.text',
+        'The game will most likely refuse it: an old base stands here',
+      );
+      cy.get(
+        `li[data-system-result="${CHARICK_DRIFT}"] [data-can-claim=not-yet]`,
+      ).should(
+        'have.text',
+        'The game will most likely refuse it: a generation ship is here',
+      );
       cy.get(`li[data-system-result="${LP_634_1}"]`)
         .contains('button', 'You can claim it now')
         .click();

@@ -9315,6 +9315,20 @@ export type SeenPort = {
 };
 
 /**
+ * SeenSignal
+ */
+export type SeenSignal = {
+    /**
+     * Signal
+     */
+    signal: 'Human' | 'Thargoid';
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+};
+
+/**
  * SignIn
  */
 export type SignIn = {
@@ -9549,6 +9563,14 @@ export type SystemClaimState = {
      * Special Signals
      */
     special_signals: Array<string>;
+    /**
+     * Seen Signals
+     */
+    seen_signals?: Array<SeenSignal>;
+    /**
+     * Placed Site
+     */
+    placed_site?: 'inra_base' | 'abandoned_settlement' | 'generation_ship' | null;
 };
 
 /**
