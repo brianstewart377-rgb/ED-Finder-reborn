@@ -1098,7 +1098,7 @@ def test_the_lengths_need_nothing_on_the_machine_and_the_page_names_them(monkeyp
     monkeypatch.setenv("AUTH_SESSION_ABSOLUTE_TTL_SECONDS", "604800")
     fresh = type(settings)()
     assert (fresh.sign_in_unused_days, fresh.sign_in_most_days) == (30, 90)
-    page = (ROOT / "apps/web/src/lib/components/AccountIdentityPanel.svelte").read_text(encoding="utf-8")
+    page = (ROOT / "apps/web/src/lib/components/WhereSignedIn.svelte").read_text(encoding="utf-8")
     assert "stays signed in for %d days after your last visit, and for %d days at most." % (
         fresh.sign_in_unused_days, fresh.sign_in_most_days) in " ".join(page.split())
 

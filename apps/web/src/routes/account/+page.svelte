@@ -12,6 +12,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
   import SignOutKey from '$lib/components/SignOutKey.svelte';
+  import WhereSignedIn from '$lib/components/WhereSignedIn.svelte';
 </script>
 
 <svelte:head><title>Commander account · ED-Finder</title></svelte:head>
@@ -37,8 +38,8 @@
     {#key $auth.user?.account_id}
       <JournalAccountPanel>
         {#snippet first()}<PluginKeysPanel />{/snippet}
-        {#snippet beside()}<AsAnApp /><AccountIdentityPanel /><MyData
-          />{/snippet}
+        {#snippet beside()}<AsAnApp /><AccountIdentityPanel /><WhereSignedIn
+          /><MyData />{/snippet}
       </JournalAccountPanel>
     {/key}
   {:else if $auth.error}

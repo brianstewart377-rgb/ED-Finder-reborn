@@ -90,6 +90,7 @@ from edfinder_api.routers.exobiology_codex import router as exobiology_codex_rou
 from edfinder_api.routers.exobiology_codex_pictures import router as exobiology_codex_pictures_router
 from edfinder_api.routers.exobiology_unreported import router as exobiology_unreported_router
 from edfinder_api.routers.system_notes import router as system_notes_router
+from edfinder_api.routers.sign_ins import router as sign_ins_router
 from edfinder_api.routers.my_data import router as my_data_router
 from edfinder_api.routers.my_route import router as my_route_router
 from edfinder_api.routers.last_visit import router as last_visit_router
@@ -376,6 +377,7 @@ async def generic_error_handler(request: Request, exc: Exception):
 app.include_router(share_router)
 app.include_router(auth_router)
 app.include_router(frontier_callback_compat_router)
+app.include_router(sign_ins_router)
 app.include_router(members_router)
 app.include_router(meta_router)
 app.include_router(search_router)

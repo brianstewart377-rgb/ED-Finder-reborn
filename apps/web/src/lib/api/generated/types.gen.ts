@@ -9142,6 +9142,28 @@ export type SeenPort = {
 };
 
 /**
+ * SignIn
+ */
+export type SignIn = {
+    /**
+     * Sign In Id
+     */
+    sign_in_id: string;
+    /**
+     * Signed In At
+     */
+    signed_in_at: string;
+    /**
+     * Last Visit At
+     */
+    last_visit_at: string;
+    /**
+     * This Browser
+     */
+    this_browser: boolean;
+};
+
+/**
  * StandingBuild
  */
 export type StandingBuild = {
@@ -10648,6 +10670,54 @@ export type UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses =
 };
 
 export type UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponse = UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses[keyof UnlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDeleteResponses];
+
+export type ListSignInsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/sign-ins';
+};
+
+export type ListSignInsResponses = {
+    /**
+     * Response Listsignins
+     *
+     * Successful Response
+     */
+    200: Array<SignIn>;
+};
+
+export type ListSignInsResponse = ListSignInsResponses[keyof ListSignInsResponses];
+
+export type EndSignInData = {
+    body?: never;
+    path: {
+        /**
+         * Sign In Id
+         */
+        sign_in_id: string;
+    };
+    query?: never;
+    url: '/api/v1/auth/sign-ins/{sign_in_id}';
+};
+
+export type EndSignInErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EndSignInError = EndSignInErrors[keyof EndSignInErrors];
+
+export type EndSignInResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type EndSignInResponse = EndSignInResponses[keyof EndSignInResponses];
 
 export type ListMembersData = {
     body?: never;

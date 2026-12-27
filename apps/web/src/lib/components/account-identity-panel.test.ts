@@ -4,13 +4,10 @@ import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { ask } from '$lib/components/kit/ask';
-import { keepLastSearch, lastSearch } from '$lib/features/explore/last-search';
-import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 import AccountIdentityPanel from './AccountIdentityPanel.svelte';
 
 vi.mock('$lib/api/client', () => ({
   getAuthIdentities: vi.fn(),
-  signOutEverywhere: vi.fn(),
   startFrontierLink: vi.fn(),
   unlinkAuthIdentity: vi.fn(),
 }));
@@ -26,9 +23,6 @@ vi.mock('$lib/auth/auth', async () => {
   };
 });
 vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
-vi.mock('$lib/features/plan/account/plan-account.svelte', () => ({
-  planAccount: { beforeSignOut: vi.fn(), putAway: vi.fn() },
-}));
 
 describe('linking another Frontier account', () => {
   beforeEach(() => {
@@ -107,42 +101,6 @@ describe('linking another Frontier account', () => {
       }),
     );
     expect(api.unlinkAuthIdentity).not.toHaveBeenCalled();
-  });
-
-  it('signs out everywhere once the member has said yes, saving plans first', async () => {
-    vi.mocked(ask).mockResolvedValueOnce(false);
-    render(AccountIdentityPanel);
-    await screen.findByText('Test Commander One');
-    const button = screen.getByRole('button', { name: 'Sign out everywhere' });
-    await fireEvent.click(button);
-    await Promise.resolve();
-    expect(api.signOutEverywhere).not.toHaveBeenCalled();
-    keepLastSearch('one', {
-      search: 'near=1&by=economy',
-      words: 'Near Sol',
-      claimable: false,
-    });
-    // The site does not answer: nobody is signed out, and all stays.
-    vi.mocked(api.signOutEverywhere).mockRejectedValueOnce(new Error('no'));
-    vi.mocked(ask).mockResolvedValueOnce(true);
-    await fireEvent.click(button);
-    await screen.findByRole('alert');
-    expect(auth.signOut).not.toHaveBeenCalled();
-    expect(lastSearch('one')).not.toBeNull();
-    vi.mocked(planAccount.beforeSignOut).mockClear();
-    vi.mocked(api.signOutEverywhere).mockClear();
-
-    vi.mocked(ask).mockResolvedValueOnce(true);
-    await fireEvent.click(button);
-    await vi.waitFor(() => expect(planAccount.putAway).toHaveBeenCalled());
-    expect(lastSearch('one')).toBeNull();
-    const order = [
-      planAccount.beforeSignOut,
-      api.signOutEverywhere,
-      auth.signOut,
-      planAccount.putAway,
-    ].map((each) => vi.mocked(each).mock.invocationCallOrder[0]);
-    expect(order).toEqual([...order].sort((one, two) => one - two));
   });
 
   it('never shows the raw answer of anything else that goes wrong', async () => {

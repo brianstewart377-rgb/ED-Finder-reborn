@@ -4,13 +4,11 @@
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getAuthIdentities,
-    signOutEverywhere,
     startFrontierLink,
     unlinkAuthIdentity,
     type AuthIdentity,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
-  import { leaveThisBrowser } from '$lib/auth/sign-out';
   import { ask } from '$lib/components/kit/ask';
 
   let identities = $state<readonly AuthIdentity[]>([]);
@@ -90,26 +88,6 @@
       await unlinkAuthIdentity(identity.external_identity_id);
       await auth.bootstrap();
       await refresh();
-    } catch (cause) {
-      explain(cause);
-    } finally {
-      actionId = null;
-    }
-  }
-
-  async function everywhere(): Promise<void> {
-    const agreed = await ask({
-      title: 'Sign out in every browser, this one too?',
-      words: 'Your plugin goes on working.',
-      yes: 'Sign out everywhere',
-      no: 'Stay signed in',
-    });
-    if (!agreed) return;
-    actionId = 'everywhere';
-    error = null;
-    needsSignIn = false;
-    try {
-      await leaveThisBrowser(signOutEverywhere);
     } catch (cause) {
       explain(cause);
     } finally {
@@ -197,21 +175,6 @@
         {/if}
       </p>
     {/if}
-    <div class="everywhere">
-      <p>
-        A browser stays signed in for 30 days after your last visit, and for 90
-        days at most. Lost a phone or a laptop, or left one open somewhere?
-      </p>
-      <button
-        type="button"
-        class="secondary-button"
-        disabled={actionId !== null}
-        onclick={() => void everywhere()}
-        >{actionId === 'everywhere'
-          ? 'Signing out…'
-          : 'Sign out everywhere'}</button
-      >
-    </div>
   </section>
 {/if}
 
@@ -226,16 +189,6 @@
   }
   .identity-list {
     margin: 0.9rem 0;
-  }
-  .everywhere {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem 1rem;
-    margin-top: 1rem;
-    padding-top: 0.9rem;
-    border-top: 1px solid var(--line);
   }
   .identity-list strong {
     overflow-wrap: anywhere;
