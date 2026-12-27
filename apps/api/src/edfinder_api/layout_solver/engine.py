@@ -15,7 +15,7 @@ All strengths and stats are whole hundredths, as the engine keeps them.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -174,8 +174,7 @@ class Kept:
 
     ``t2``, ``t3``: the points left once every kept step that counts is paid
     for and credited. ``big_ports``: how many ports have already raised the
-    price of the next. ``available``: the facilities there, for
-    prerequisites. ``occupied``: slots taken, by body and kind. ``top``: by
+    price of the next. ``occupied``: slots taken, by body and kind. ``top``: by
     body and kind, the port that leads there (the body's main port, or the
     planetary port below an orbital one). ``strength``: each such port's
     economies. ``weak_senders``: how many weak links each body sends, by
@@ -187,13 +186,18 @@ class Kept:
     t2: int
     t3: int
     big_ports: int
-    available: frozenset[str]
     occupied: Mapping[tuple[str, str], int]
     top: Mapping[tuple[str, str], str]
     strength: Mapping[str, Mapping[str, int]]
     weak_senders: Mapping[tuple[str, str], int]
     facility_senders: tuple[tuple[str, str, str], ...]
     blocked: tuple[str, ...]
+
+    def standing(self, gone: Collection[str] = ()) -> tuple[Site, ...]:
+        """The sites that count, for what another build needs, once those
+        named in ``gone`` are taken down."""
+        return tuple(site for site in self.sites if site.status != "demolished"
+                     and site.site_id not in self.blocked and site.site_id not in gone)
 
 
 def read_kept(
@@ -245,7 +249,6 @@ def read_kept(
         t2=evaluation.after_plan.t2,
         t3=evaluation.after_plan.t3,
         big_ports=sum(step.counted_port_number is not None for step in counts),
-        available=frozenset(step.facility_id for step in counts),
         occupied=dict(occupied),
         top=top,
         strength=strength,

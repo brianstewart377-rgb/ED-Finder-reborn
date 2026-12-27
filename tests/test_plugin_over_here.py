@@ -26,7 +26,7 @@ class Target:
     """edfinder_target.py's, as far as it is asked here."""
 
     def __init__(self):
-        self.now = (HOME_ADDRESS, "Achenar", 2, False)
+        self.now = (HOME_ADDRESS, "Achenar", "2 jumps", False)
 
     def in_short(self):
         return self.now

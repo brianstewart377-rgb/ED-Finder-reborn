@@ -22,7 +22,7 @@ import pytest
 from edfinder_api.cpe import Plan, evaluate_economies, evaluate_plan
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
-from edfinder_api.cpe.goods import all_goods, goods_of
+from edfinder_api.cpe.goods import all_goods, closed_markets, goods_of
 from edfinder_api.layout_solver import (
     BadRequest,
     Disagreement,
@@ -442,7 +442,7 @@ def test_where_it_cannot_be_the_strongest_the_second_place_will_do():
     for stop in found.stops:
         confirm(problem, stop.solution)
         (port,) = stop.solution.targets
-        assert port.target.behind == "HighTech" and not port.short_by
+        assert port.target.second_will_do and port.second_to == "HighTech" and not port.short_by
         assert strongest_first(port, "HighTech", "Tourism")
         assert what_ports_sell(problem, stop.solution.sites)[port.site_id][0] == ("HighTech", "Tourism")
     # Coming as near as can be to first place took 45 builds and 203,439 t,
@@ -452,7 +452,34 @@ def test_where_it_cannot_be_the_strongest_the_second_place_will_do():
     assert stops_to_json(found)["stops"][0]["targets"][0]["second_to"] == "HighTech"
     # Where it cannot be even that, the range comes as near as it can to first.
     found = solve_stops(problem, Options(targets=(Target("Tourism", body_ref=ref["4"]),)))
-    assert found.missed > 0 and found.stops[0].solution.targets[0].target.behind is None
+    (port,) = found.stops[0].solution.targets
+    assert found.missed > 0 and port.short_by and port.second_to is None and not port.target.second_will_do
+
+
+def test_a_miss_that_no_build_changes_is_counted_too():
+    problem, ref = real(HR_W)
+    # Every slot is to stay empty: the port on world 3 keeps what it has.
+    empty = {(body.body_ref, kind): 99 for body in problem.bodies for kind in ("orbital", "surface")}
+    found = solve_stops(problem, Options(targets=(Target("Military", body_ref=ref["3"]),), keep_free=empty))
+    (stop,) = found.stops
+    assert stop.solution.new_sites == () and stop.solution.targets[0].short_by
+    assert found.missed > 0
+
+
+@pytest.mark.parametrize("economy", ["HighTech", "Military", "Agriculture"])
+def test_a_port_founded_for_a_market_has_one(economy):
+    """A Scientific, Military or criminal outpost that is not the system's
+    first port may open with no market. Nothing in this system opens one yet,
+    so where one is founded, what opens it is built too."""
+    problem, ref = real(HR_W)
+    options = Options(targets=(Target(economy, body_ref=ref["2"]),))
+    solutions = [solve(problem, options), *(stop.solution for stop in solve_stops(problem, options).stops)]
+    for solution in solutions:
+        confirm(problem, solution)
+        ports = evaluate_economies(solution.sites, problem.economy_bodies, problem.system, "after_plan").ports
+        counted = [site for site in solution.sites if site.status != "demolished"]
+        assert solution.targets[0].site_id not in closed_markets(counted, ports)
+        assert not solution.targets[0].short_by
 
 
 @pytest.mark.parametrize("name", [HR_W, PRAEA])

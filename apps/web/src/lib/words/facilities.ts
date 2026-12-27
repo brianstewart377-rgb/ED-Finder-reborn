@@ -85,18 +85,6 @@ export function facilityPlace(id: string): string | null {
   return id.startsWith('surface_') ? 'on the ground' : 'in orbit';
 }
 
-const HUBS_ON_THE_GROUND: ReadonlySet<string> = new Set([
-  'extraction_facility',
-  'hightech_research',
-  'industrial_facility',
-  'military_installation',
-  'planetary_port',
-  'refinery',
-]);
-/** Whether it stands on the ground: everything else is built in orbit. */
-export const onTheGround = (id: string): boolean =>
-  id.startsWith('surface_') || HUBS_ON_THE_GROUND.has(id);
-
 const SIZE = /^(Small|Medium|Large) /u;
 /** "Large industrial settlement" as "Industrial settlement"; null for one that
  * has no size. */

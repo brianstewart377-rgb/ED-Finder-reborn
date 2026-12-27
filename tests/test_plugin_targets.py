@@ -546,7 +546,7 @@ def test_the_next_target_in_short_is_the_windows_and_says_what_is_left_here(site
     pilot.later()
     seen = pilot.target.view()
     system, name, jumps, left = pilot.target.in_short()
-    assert (system, name, left) == (HOME, seen.name, False) and seen.lines[2].startswith("%d jump" % jumps)
+    assert (system, name, left) == (HOME, seen.name, False) and seen.lines[2].startswith(jumps + " · ")
     pilot.jump(FIRST)
     # The next one is being looked for.
     assert pilot.target.in_short() is None
@@ -1145,12 +1145,57 @@ def test_the_ships_own_range_unless_the_member_gave_one(site):
     pilot.line(miner)
     pilot.jump(5)
     pilot.later()
-    assert pilot.asked[-1]["jump_range_ly"] == round(miner["MaxJumpRange"], 2) == 45.94
-    for typed, used in (("52,5", 52.5), (" 61.25 ", 61.25), ("4", 45.94), ("501", 45.94), ("far", 45.94), ("nan", 45.94)):
+    # Not the 45.94 that the game calls the most, which is for an empty hold and next to no fuel.
+    assert pilot.asked[-1]["jump_range_ly"] == 43.49
+    for typed, used in (("52,5", 52.5), (" 61.25 ", 61.25), ("4", 43.49), ("501", 43.49), ("far", 43.49), ("nan", 43.49)):
         plugin.TargetChoice(lambda: pilot.config).choose(True, typed, "", rules.STRATUM)
         pilot.target.settings_changed()
         pilot.later()
         assert pilot.asked[-1]["jump_range_ly"] == used, typed
+
+
+def test_a_ship_jumps_less_far_with_its_tank_full_and_goods_in_its_hold():
+    """The weights and the range are a real ship's; the booster is put on it."""
+    target = plugin.having("ship_of")[0]
+    miner = loadouts()[1]
+    ship = target.ship_of(miner)
+    # What it weighs, against that with 32 t of fuel, and with 257 t of goods.
+    assert ship.reach(0) == pytest.approx(45.943 * 567.4 / 599.4, abs=0.001)
+    assert ship.reach(257) == pytest.approx(45.943 * 567.4 / 856.4, abs=0.001)
+    # Of the booster's light years the weight takes nothing.
+    boosted = {**miner, "Modules": [*miner["Modules"], {"Slot": "Slot04_Size5", "Item": "int_guardianfsdbooster_size5", "On": True}]}
+    assert target.ship_of(boosted).reach(257) == pytest.approx(35.443 * 567.4 / 856.4 + 10.5, abs=0.001)
+    off = {**miner, "Modules": [{"Item": "int_guardianfsdbooster_size5", "On": False}, "x", {}]}
+    assert target.ship_of(off) == ship
+    # A line that does not say what it weighs, and one that says nothing.
+    assert target.ship_of({"MaxJumpRange": 30.5}).reach(500) == 30.5
+    for odd in ({}, {"MaxJumpRange": 0}, {"MaxJumpRange": "x", "UnladenMass": 5}):
+        assert target.ship_of(odd) is None
+    assert target.ship_of({"MaxJumpRange": 30.5, "UnladenMass": 0, "FuelCapacity": 5, "Modules": 5}).reach(5) == 30.5
+
+
+@pytest.mark.parametrize("far, words", [
+    (0.5, "1 jump"), (40.0, "1 jump"), (40.1, "2 jumps"), (73.6, "2 jumps"), (73.7, "2 or 3 jumps"), (80.0, "2 or 3 jumps"),
+    (80.1, "3 jumps"), (150.0, "4 or 5 jumps"), (480.0, "about 14 jumps")])
+def test_the_jumps_are_said_as_surely_as_they_are_known(far, words):
+    """One jump is one. Of several each goes a little less far than the ship could: the next star is
+    hardly ever just where one would want it."""
+    assert plugin.having("ship_of")[0].jumps_for(far, 40.0) == words
+
+
+def test_what_is_in_the_hold_counts_and_what_the_buggy_carries_does_not(site):
+    pilot = Pilot(site, jump_range="")
+    pilot.line(loadouts()[1])
+
+    def asks(*lines) -> float:
+        for line in lines:
+            pilot.line(line)
+        return round(pilot.target._reach(MY_FID), 2)
+    hold = {"timestamp": "2026-12-22T10:00:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 257}
+    assert asks() == 43.49 and asks({**hold, "Vessel": "SRV"}, {**hold, "Count": "x"}) == 43.49
+    pilot.jump(HOME)
+    assert asks(hold) == 30.44 and asks({**hold, "Vessel": "SRV", "Count": 1}) == 30.44
+    assert asks({**hold, "Count": 0}) == 43.49
 
 
 def test_a_number_that_cannot_be_used_is_not_kept(site):

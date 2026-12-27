@@ -3,6 +3,7 @@
 // building. For the top of its Overview, in place of what an empty system could
 // become. Every figure is the site's (apps/api/src/edfinder_api/ports_seen.py).
 import type { SeenPort, SystemPorts } from '$lib/api/client';
+import { securityWords } from '$lib/domain/game-words';
 import { economyWords } from '$lib/features/plan/economy-presentation';
 import { shareWords } from '$lib/features/ports/ports';
 import { peopleWords } from '$lib/words/figures';
@@ -68,7 +69,9 @@ export function livedIn(
         : seen.population > 0
           ? `${peopleWords(seen.population)} people`
           : 'Nobody lives here yet',
-    security: seen.security ? `${seen.security} security` : null,
+    security: seen.security
+      ? securityWords(seen.security, (seen.population ?? 0) > 0)
+      : null,
     finished: finished.length,
     building: seen.ports.length - finished.length,
     // The ones that sell most of what is built with, as that is what they are

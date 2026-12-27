@@ -24,9 +24,10 @@ most (two stats added up with their weights: to within a point); its cargo is
 near the least for that, which would take most of the time to prove.
 
 A port sells what its two strongest economies make. So where a target names
-one economy and no layout makes it the strongest, but it can be the second,
-that is what the range is for, and the answer says which economy it is
-second to: anything more would be cargo hauled for no more goods.
+one economy and no layout makes it the strongest, but one makes it the second,
+behind whichever other, that is what the range is for: anything more would be
+cargo hauled for no more goods. Each layout says which economy is ahead of it
+there, where one is.
 
 Every stop comes as near the asked-for markets as any layout can: where one
 of them cannot be reached at all, each stop misses it by the same least
@@ -57,7 +58,7 @@ from . import highs
 from .engine import MAX_SITES
 from .model import Model
 from .problem import BadRequest, Options, Problem, Target, nothing_in_time, nothing_meets_it
-from .solving import Solution, laid_out, prepare, solution_to_json
+from .solving import Solution, laid_out, prepare, short_by, solution_to_json
 
 # What taking down one build that stands must win, in hundredths: of the leads
 # or stats that are missed (a tenth of an economy or of a point), and, once
@@ -144,7 +145,7 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
     kept, model = prepare(problem, options)
     rows = model.lp.rows
     builds = list(model.columns.values())
-    shorts = {short for short, _, _ in model.misses}
+    shorts = {short for short, _, _ in model.misses if short is not None}
     floor_shorts = {row.short for row in model.floors if row.short is not None}
     if options.targets:
         # The aim without the columns that hold a missed lead or a missed
@@ -287,11 +288,12 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
         # As near the asked-for markets as any layout can come. Every stop
         # keeps to that from here on.
         sure = True
-        if shorts:
-            sure, values = run({**dict.fromkeys(shorts, -1.0), **dict.fromkeys(model.removals, -DEMOLISH_SHORT)},
-                               share=0.35)
-            missed = model.missed(values)
-            settled = _second_places(options, model, values) if missed else None
+        if options.targets:
+            # (With no lead a build can change, any layout is as near as another.)
+            sure, values = run(_nearness(model), share=0.35) if shorts else (True, [0] * len(model.lp.upper))
+            within_reach = model.missed(values)
+            missed = within_reach + model.missed_whatever
+            settled = _second_places(problem, options, model, values, started) if missed else None
             if settled is not None:
                 spent = time.perf_counter() - started
                 left = options.time_limit - spent
@@ -299,7 +301,8 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
                     raise _OutOfTime
                 again = solve_stops(problem, replace(options, targets=settled, time_limit=left))
                 return replace(again, seconds=round(again.seconds + spent, 3))
-            model.lp.row(dict.fromkeys(shorts, 1.0), most=missed + 0.5)
+            if shorts:
+                model.lp.row(dict.fromkeys(shorts, 1.0), most=within_reach + 0.5)
         if floor_shorts:
             # Then as near the asked-for stats as those layouts can.
             nearest, values = run({**dict.fromkeys(floor_shorts, -1.0),
@@ -332,22 +335,39 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
     return Stops(stops, missed / 100, complete, round(time.perf_counter() - started, 3), left_out, missed_floors)
 
 
-def _second_places(options: Options, model: Model, values: Sequence[int]) -> tuple[Target, ...] | None:
-    """The targets, with each one that cannot be the strongest but is the
-    second in the nearest layout there is asked to be that; None where there
-    is none such."""
-    settled = list(options.targets)
-    for port in model.watched:
-        target = port.asked.target if port.asked else None
-        if target is None or target.second is not None or target.behind is not None:
-            continue
-        strength = {name: total.value(values) for name, total in port.economies.items()}
-        lead = round(100 * (options.lead if target.lead is None else target.lead))
-        ahead = [name for name in strength
-                 if name != target.first and strength[target.first] - strength[name] < lead]
-        if len(ahead) == 1 and strength[target.first] > 0:
-            settled[settled.index(target)] = replace(target, behind=ahead[0])
-    return tuple(settled) if settled != list(options.targets) else None
+def _nearness(model: Model) -> dict[int, float]:
+    """The aim to come as near the asked-for leads as any layout can."""
+    return {**{short: -1.0 for short, _, _ in model.misses if short is not None},
+            **dict.fromkeys(model.removals, -DEMOLISH_SHORT)}
+
+
+def _missed_by(options: Options, model: Model, values: Sequence[int]) -> set[Target]:
+    """The targets a layout does not reach."""
+    return {port.asked.target for port in model.watched if port.asked and short_by(
+        port.asked.target, {name: total.value(values) for name, total in port.economies.items()}, options)}
+
+
+def _second_places(problem: Problem, options: Options, model: Model, values: Sequence[int],
+                   started: float) -> tuple[Target, ...] | None:
+    """The targets, with each one that the nearest layout there is misses,
+    and that can be the second strongest, asked to be the first or the second;
+    None where there is none such."""
+    wanted = {target: replace(target, second_will_do=True) for target in _missed_by(options, model, values)
+              if target.second is None and not target.second_will_do}
+    left = options.time_limit - (time.perf_counter() - started)
+    if not wanted or left <= 0:
+        return None
+    # A fifth of the time at most: the layouts themselves are still to come.
+    left = min(left, options.time_limit / 5)
+    tried = replace(options, targets=tuple(wanted.get(target, target) for target in options.targets))
+    _, second = prepare(problem, tried)
+    _, nearest = highs.run(second.lp, _nearness(second), left, options.threads)
+    if not nearest:
+        return None
+    missed = _missed_by(tried, second, nearest)
+    settled = tuple(target if wanted.get(target) in missed else wanted.get(target, target)
+                    for target in options.targets)
+    return settled if settled != options.targets else None
 
 
 def _looks(stop: Stop) -> tuple:

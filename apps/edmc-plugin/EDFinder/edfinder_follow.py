@@ -12,6 +12,7 @@ import os
 import re
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -29,6 +30,9 @@ FOLLOW_RECENT_SECONDS = 2 * 60 * 60
 FOLLOW_IDLE_EVERY_SECONDS = 60.0
 # So many of the newest, that is: the game goes on with none of the thousands before them.
 NEWEST_FILES = 20
+# When EDMC starts, so many of those that the game has done with are read for the planets in the window:
+# what was sampled the evening before is not to be sampled again. Two commanders can have one each.
+READ_FOR_PLANETS = 3
 # The journal must say whose it is: every line is sent as somebody's.
 NOBODY = "The game's journal does not say which commander is playing, so nothing is sent. Log out to the game's main menu and in again."
 JOURNAL_FILE = re.compile(r"Journal\.[0-9T.\-]+\.log\Z")
@@ -60,17 +64,24 @@ class Reader:
         # A line that is to be sent, of a file that has named nobody.
         self.nobodys = False
 
-    def line(self, text: str) -> bool:
-        """One line of the file. True when an event was queued."""
+    def entry(self, text: str) -> Optional[dict]:
+        """One line of the file as the game means it, and whose file it is by that."""
         try:
             entry = json.loads(text)
         except ValueError:
-            return False
+            return None
         if not isinstance(entry, dict):
+            return None
+        if entry.get("event") in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
+            self.fid = entry["FID"]
+        return entry
+
+    def line(self, text: str) -> bool:
+        """One line of the file. True when an event was queued."""
+        entry = self.entry(text)
+        if entry is None:
             return False
         kind = entry.get("event")
-        if kind in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
-            self.fid = entry["FID"]
         self.nobodys = self.fid is None and (self.nobodys or kind in KINDS or kind in EXPLORED)
         queued = False
         wanted = kind in KINDS or (about_my_carrier(entry) and self.sender.telling_carrier())
@@ -141,9 +152,9 @@ class Follower:
     lately; a line the game has not finished writing waits for the next look.
     Files already there when the plugin starts are read from their start if
     written to in the last ``FOLLOW_RECENT_SECONDS``, else left alone until the
-    game writes to them. A file not written to for that long is looked at only
-    every ``FOLLOW_IDLE_EVERY_SECONDS``, and read again the moment it grows.
-    A file's length is asked of the open file (``measure``)."""
+    game writes to them, but for the newest few (``_planets_of``). A file not
+    written to for that long is looked at only every ``FOLLOW_IDLE_EVERY_SECONDS``,
+    and read again the moment it grows. A file's length is asked of the open file (``measure``)."""
 
     def __init__(self, folder: Callable[[], Optional[Path]], sender: Sender,
                  clock: Callable[[], float] = time.time):
@@ -155,6 +166,8 @@ class Follower:
         # What was last said: that a journal names nobody.
         self.said_nobody = False
         self.looked_back = False
+        # What was there when EDMC started has been looked at.
+        self.begun = False
         self.thread: Optional[threading.Thread] = None
         self.stopping = threading.Event()
 
@@ -167,6 +180,7 @@ class Follower:
             return 0
         found = journal_files(folder)
         newest = len(found) - NEWEST_FILES
+        done_with: "deque[Path]" = deque(maxlen=0 if self.begun else READ_FOR_PLANETS)
         for number, path in enumerate(found):
             followed = self.files.get(path.name)
             if followed is not None and followed.done and (
@@ -183,6 +197,7 @@ class Follower:
                 followed.looked_at = now
                 self.files[path.name] = followed
                 if old:
+                    done_with.append(path)
                     continue
             if followed.done:
                 followed.looked_at = now
@@ -207,15 +222,36 @@ class Follower:
                 # a file's time as with its length. (A file read from its start
                 # may have been written long ago, so there the file's time stands.)
                 grew = followed.offset > 0
+                self._planets_of(done_with)
                 queued += self._read_new(path, followed)
                 followed.changed_at = max(changed_at, now) if grew else changed_at
             elif now - followed.changed_at > FOLLOW_RECENT_SECONDS:
                 followed.done = True
                 followed.looked_at = now
             self._see_whose(followed)
+        self._planets_of(done_with)
+        self.begun = True
         if queued:
             self.sender.wake.set()
         return queued
+
+    def _planets_of(self, files: "deque[Path]") -> None:
+        """What was scanned and sampled in these, the oldest first, for the planets in the window
+        (edfinder_life.py) and for nothing else: no line of them is sent, or counted as new."""
+        while files:
+            path = files.popleft()
+            if self.sender.life is None:
+                continue
+            try:
+                data = path.read_bytes()
+            except OSError as failure:
+                logger.info("ED-Finder: could not read %s: %s", path.name, failure)
+                continue
+            reader = Reader(self.sender)
+            for line in data.decode("utf-8", errors="replace").splitlines():
+                entry = reader.entry(line)
+                if entry is not None and reader.fid and FID.fullmatch(reader.fid):
+                    self.sender.life.before(reader.fid, entry)
 
     def _begins_anew(self, path: Path, followed: Followed) -> bool:
         """The file is shorter than what was read of it. In the middle of a session the game can

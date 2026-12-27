@@ -52,9 +52,9 @@ class Target:
     ``body_ref`` and ``port``: the body's main port, or the port that leads
     in orbit or on the ground there. Where the body has no such port yet, the
     solver builds one. ``lead``: how far the first economy must stay ahead
-    (None: the options' lead). ``behind``: an economy that may be ahead of
-    the first, which is then asked to be the second strongest. The range
-    settles for that where no layout can make it the strongest (stops.py); a
+    (None: the options' lead). ``second_will_do``: the first may be the
+    second strongest instead, behind any one economy. The solver settles for
+    that where no layout can make it the strongest (stops.py, bodies.py); a
     request cannot ask for it.
     """
 
@@ -64,7 +64,7 @@ class Target:
     port: PortChoice = "main"
     site_id: str | None = None
     lead: float | None = None
-    behind: str | None = None
+    second_will_do: bool = False
 
 
 @dataclass(frozen=True)
