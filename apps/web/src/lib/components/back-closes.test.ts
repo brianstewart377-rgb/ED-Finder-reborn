@@ -22,6 +22,15 @@ const press = (name: string) =>
 const panel = (id: string) => screen.getByTestId(id);
 const settled = () => new Promise((done) => setTimeout(done, 60));
 
+/** A step as SvelteKit makes one: it knows them by their number. */
+let number = 0;
+const go = (address: string) =>
+  history.pushState({ 'sveltekit:history': ++number }, '', address);
+/** `goto` with `replaceState`: another address on the same step. */
+const change = (address: string) =>
+  history.replaceState({ 'sveltekit:history': number }, '', address);
+const onNumber = () => history.state['sveltekit:history'];
+
 describe('Back on a phone, with something over the page', () => {
   let before = 0;
   beforeEach(async () => {
@@ -32,8 +41,8 @@ describe('Back on a phone, with something over the page', () => {
       () => new DOMRect(0, 0, PHONE * share, 844),
     );
     // A page of its own for each test, with one before it.
-    history.pushState({ page: 'before' }, '', '/before');
-    history.pushState({ page: 'here' }, '', '/here?tab=2');
+    go('/before');
+    go('/here?tab=2');
     before = history.length;
   });
   afterEach(async () => {
@@ -48,12 +57,12 @@ describe('Back on a phone, with something over the page', () => {
     await press('Open first');
     await waitFor(() => expect(steps()).toBe(1));
     // The step is the page's own, so the site's router sees no other page.
-    expect(history.state.page).toBe('here');
+    expect(onNumber()).toBe(number);
     expect(location.pathname + location.search).toBe('/here?tab=2');
     history.back();
     await waitFor(() => expect(panel('first')).not.toBeVisible());
     await settled();
-    expect(history.state).toEqual({ page: 'here' });
+    expect(history.state).toEqual({ 'sveltekit:history': number });
     history.back();
     await waitFor(() => expect(location.pathname).toBe('/before'));
   });
@@ -111,7 +120,7 @@ describe('Back on a phone, with something over the page', () => {
   it('leaves Back alone for a panel that the address opened', async () => {
     // Pressed for on another page, by a link to this one.
     await fireEvent.click(document.body);
-    history.pushState({ page: 'next' }, '', '/next?buy=1');
+    go('/next?buy=1');
     render(SidePanelTestHost, { openFirst: true });
     await settled();
     expect(panel('first')).toBeVisible();
@@ -125,7 +134,7 @@ describe('Back on a phone, with something over the page', () => {
   it('takes no second step where the page has taken one for it', async () => {
     render(SidePanelTestHost);
     await press('Open first');
-    history.pushState({ page: 'here' }, '', '/here?tab=2&selected=1');
+    go('/here?tab=2&selected=1');
     await settled();
     expect(steps()).toBe(0);
     expect(history.length).toBe(before + 1);
@@ -151,8 +160,10 @@ describe('Back on a phone, with something over the page', () => {
     unmount();
     await settled();
     expect(steps()).toBe(1);
-    history.pushState({ page: 'after' }, '', '/after');
+    const panelsPage = number;
+    go('/after');
     way.to = null;
+    await settled();
 
     let arrived = () => {};
     Object.assign(way, {
@@ -168,6 +179,46 @@ describe('Back on a phone, with something over the page', () => {
     way.to = null;
     arrived();
     await waitFor(() => expect(steps()).toBe(0));
-    expect(history.state).toEqual({ page: 'here' });
+    expect(history.state).toEqual({ 'sveltekit:history': panelsPage });
+  });
+
+  it('goes back from a panel that changes the address as it opens', async () => {
+    render(SidePanelTestHost);
+    // As Plan does for Build order: the router is at work while it opens.
+    way.to = {};
+    await press('Open first');
+    await settled();
+    change('/here?tab=1');
+    way.to = null;
+    await waitFor(() => expect(steps()).toBe(1));
+    history.back();
+    await waitFor(() => expect(panel('first')).not.toBeVisible());
+    expect(location.pathname).toBe('/here');
+    history.back();
+    await waitFor(() => expect(location.pathname).toBe('/before'));
+  });
+
+  it('keeps an address that changed while the panel was open, and leaves no step', async () => {
+    render(SidePanelTestHost);
+    await press('Open first');
+    await waitFor(() => expect(steps()).toBe(1));
+    change('/here?tab=3');
+    await press('Open pop-out');
+    await waitFor(() => expect(steps()).toBe(2));
+    // One at a time, though the page wrote over the first one's mark.
+    history.back();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Pop-out' })).toBeNull(),
+    );
+    expect(panel('first')).toBeVisible();
+    change('/here?tab=4');
+    await fireEvent.click(screen.getByTestId('first-close'));
+    await waitFor(() =>
+      expect(history.state).toEqual({ 'sveltekit:history': number }),
+    );
+    await settled();
+    expect(location.search).toBe('?tab=4');
+    history.back();
+    await waitFor(() => expect(location.pathname).toBe('/before'));
   });
 });
