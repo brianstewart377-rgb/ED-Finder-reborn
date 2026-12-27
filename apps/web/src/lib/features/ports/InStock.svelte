@@ -2,7 +2,7 @@
   // The goods construction sites ask for that a port had in stock: how many,
   // and one press away each with its tonnes, and when that was seen.
   import type { SeenPort } from '$lib/api/client';
-  import { ago } from '$lib/features/haul/carrier-link';
+  import { ago } from '$lib/words/ago';
   import { tonnes } from '$lib/features/haul/haul';
   import { thisMinute } from '$lib/words/this-minute';
   import { dayWords } from './ports';

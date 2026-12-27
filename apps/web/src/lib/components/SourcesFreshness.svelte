@@ -5,7 +5,7 @@
   import InspectPopout from './InspectPopout.svelte';
   import type { SystemDetailStation } from '$lib/api/client';
   import type { Id64 } from '$lib/domain/id64';
-  import { ago } from '$lib/features/haul/carrier-link';
+  import { ago } from '$lib/words/ago';
   import { onDay } from '$lib/words/on-day';
   import type { FactsSourceState } from './source-freshness';
 

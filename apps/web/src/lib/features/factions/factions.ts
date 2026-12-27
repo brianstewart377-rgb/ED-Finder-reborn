@@ -1,12 +1,13 @@
 // What the factions of a system come to: who runs it, by how much, who is in
 // conflict, and whether it needs a look. The site sends only what was read in
 // the game; every rule about what matters is in this file.
-import { figure, LANGUAGE } from '$lib/words/figures';
+import { LANGUAGE } from '$lib/words/figures';
 import type {
   FactionReading,
   MySystemFactions,
   SystemFaction,
 } from '$lib/api/client';
+import { ago } from '$lib/words/ago';
 
 /**
  * When a system needs a look. Shares are parts of one: 0.05 is 5 points.
@@ -346,13 +347,9 @@ export const clock = (when: string): string => CLOCK.format(new Date(when));
 export function readAgo(when: string | null | undefined, now: Date): string {
   const time = when ? Date.parse(when) : NaN;
   if (Number.isNaN(time)) return 'not known when';
-  const ago = (count: number, what: string) =>
-    `${figure(count)} ${what}${count === 1 ? '' : 's'} ago`;
-  const minutes = Math.floor((now.getTime() - time) / 60_000);
-  if (minutes < 2) return 'just now';
-  if (minutes < 60) return ago(minutes, 'minute');
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? ago(hours, 'hour') : ago(Math.floor(hours / 24), 'day');
+  return now.getTime() - time < 2 * 60_000
+    ? 'just now'
+    : ago(time, now.getTime(), 24);
 }
 
 const inPoints = (share: number) => `${Math.round(share * 100)}`;

@@ -1,6 +1,6 @@
 // What to buy at a stop that was gone from the shelf when a player last looked.
 import type { RouteSoldOut, RouteStop } from '$lib/api/client';
-import { ago } from '$lib/features/haul/carrier-link';
+import { ago } from '$lib/words/ago';
 import { thisMinute } from '$lib/words/this-minute';
 
 /** "Steel and Titanium sold out 20 minutes ago", or null when all of it was

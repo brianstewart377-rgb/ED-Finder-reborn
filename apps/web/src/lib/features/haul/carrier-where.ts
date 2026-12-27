@@ -5,7 +5,7 @@
 // the carrier's clock: how long until it leaves, and when it can jump again.
 import { LANGUAGE } from '$lib/words/figures';
 import type { HaulCarrierPlace } from '$lib/api/client';
-import { ago } from './carrier-link';
+import { ago } from '$lib/words/ago';
 import { lightYears } from './haul';
 
 /** The furthest a fleet carrier goes in one jump. */

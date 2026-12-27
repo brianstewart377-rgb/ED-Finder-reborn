@@ -11,7 +11,7 @@ import type {
   ExobiologyTarget,
   ExobiologyTargets,
 } from '$lib/api/client';
-import { ago as agoToTheMinute } from '$lib/features/haul/carrier-link';
+import { ago as agoToTheMinute } from '$lib/words/ago';
 import { fromArrival, isLongFlight } from '$lib/features/haul/haul';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import type { ExobiologyMark } from '$lib/persistence/storage';

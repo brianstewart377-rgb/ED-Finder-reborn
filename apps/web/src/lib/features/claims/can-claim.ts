@@ -9,7 +9,8 @@ import type {
   SystemClaimState,
 } from '$lib/api/client';
 import type { Id64 } from '$lib/domain/id64';
-import { ago } from '$lib/features/haul/carrier-link';
+import { ago } from '$lib/words/ago';
+import { inARow } from '$lib/words/in-a-row';
 
 /** How far a claim reaches from the place that sells it, for the words that
  *  come before any answer: an answer brings its own. */
@@ -68,11 +69,6 @@ const several = (claims: number): string =>
 const CHECK = 'Check it in the game before you fly.';
 
 /** "Guardian and Human". */
-const both = (words: readonly string[]): string =>
-  words.length < 2
-    ? words.join('')
-    : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
-
 /** The line for a system that is not taken, as far as anybody has reported. */
 function open(state: SystemClaimState): ClaimLine {
   const { claims, reach_ly: reach } = state;
@@ -84,9 +80,9 @@ function open(state: SystemClaimState): ClaimLine {
       return {
         tone: 'not-yet',
         words: 'The game may refuse it',
-        whole: `The game may refuse it: ${both(state.special_signals)} signals here`,
+        whole: `The game may refuse it: ${inARow(state.special_signals)} signals here`,
         behind: [
-          `It has ${both(state.special_signals)} signals. Players report that the game refuses a claim on such systems.`,
+          `It has ${inARow(state.special_signals)} signals. Players report that the game refuses a claim on such systems.`,
           CHECK,
         ],
         seller,

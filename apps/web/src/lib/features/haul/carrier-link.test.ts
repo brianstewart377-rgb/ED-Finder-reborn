@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { CarrierLink } from '$lib/api/client';
 import {
   CONSENT_LINE,
-  ago,
   cameBack,
   carrierState,
   isRefused,
@@ -28,27 +27,6 @@ function link(more: Partial<CarrierLink> = {}): CarrierLink {
     ...more,
   };
 }
-
-describe('how long ago', () => {
-  it.each([
-    [0, 'less than a minute ago'],
-    [1, '1 minute ago'],
-    [14, '14 minutes ago'],
-    [59, '59 minutes ago'],
-    [60, '1 hour ago'],
-    [125, '2 hours ago'],
-    [47 * 60, '47 hours ago'],
-    [48 * 60, '2 days ago'],
-    [10 * 24 * 60, '10 days ago'],
-  ])('%i minutes is "%s"', (minutes, said) => {
-    expect(ago(minutesBefore(minutes), NOW)).toBe(said);
-  });
-
-  it('never says a time in the future, and copes with a date it cannot read', () => {
-    expect(ago(minutesBefore(-5), NOW)).toBe('less than a minute ago');
-    expect(ago('not a date', NOW)).toBe('a while ago');
-  });
-});
 
 describe('the line about each commander', () => {
   it('says when the last list arrived', () => {

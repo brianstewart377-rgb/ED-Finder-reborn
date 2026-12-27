@@ -7,11 +7,10 @@ import type {
   ExobiologyPlays,
   ExobiologyWhereSeen,
 } from '$lib/api/client';
-import { ago } from '$lib/features/haul/carrier-link';
+import { ago } from '$lib/words/ago';
 import { called } from '$lib/features/pcs/who-sends';
 import type { Chosen } from './whose-place';
-
-type Place = Readonly<{ x: number; y: number; z: number }>;
+import type { Place } from '$lib/spatial/apart';
 
 /** One commander, and the system they were last seen in. */
 export type Seen = Readonly<{

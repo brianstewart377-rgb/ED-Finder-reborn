@@ -7,7 +7,7 @@
 // happened before the site began to note any of this is not known.
 import type { PluginCommander, PluginKey } from '$lib/api/plugin';
 import { clockAndDay, heardAgo } from '$lib/features/haul/haul';
-import { LANGUAGE } from '$lib/words/figures';
+import { inARow } from '$lib/words/in-a-row';
 
 const MINUTE = 60_000;
 /** The plugin asks for stops every five minutes with the game shut, and the site
@@ -95,7 +95,7 @@ export function pcOf(key: PluginKey, now: Date): Pc {
           ? 'Silent'
           : 'Not used yet',
     touch: playing.length
-      ? `${new Intl.ListFormat(LANGUAGE).format(playing)} ${playing.length > 1 ? 'are' : 'is'} playing there now.`
+      ? `${inARow(playing)} ${playing.length > 1 ? 'are' : 'is'} playing there now.`
       : touchOf(key, inTouch, now),
     version: key.plugin_version ?? null,
     newer: key.newer_version ?? null,

@@ -43,7 +43,7 @@
   import { CLAIM_REACH_LY } from '$lib/features/claims/can-claim';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
-  import { ago } from '$lib/features/haul/carrier-link';
+  import { ago } from '$lib/words/ago';
   import EconomyPicker from './EconomyPicker.svelte';
   import FindGuide from './FindGuide.svelte';
   import EconomyWhy from './EconomyWhy.svelte';

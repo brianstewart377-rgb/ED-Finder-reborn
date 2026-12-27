@@ -21,6 +21,7 @@
 import type { JournalCommanderVisits } from '$lib/api/client';
 import { figure, LANGUAGE } from '$lib/words/figures';
 import { stellarPresentation } from '$lib/spatial/stellar-presentation';
+import { apart } from '$lib/spatial/apart';
 
 /** How far around the chosen system the real stars are shown: the claim distance. */
 export const RANGE_LY = 15;
@@ -282,11 +283,7 @@ export function starsInRange(
     if (![found.x, found.y, found.z].every(Number.isFinite)) continue;
     const id64 = String(found.id64);
     if (id64 === chosen.id64) continue;
-    const distance = Math.hypot(
-      found.x - chosen.x,
-      found.y - chosen.y,
-      found.z - chosen.z,
-    );
+    const distance = apart(found, chosen);
     if (distance > rangeLy) continue;
     stars.push({
       id64,
@@ -445,8 +442,6 @@ function linesOf(reached: readonly Reached[], name: string | null): MapLine[] {
       (one, other) =>
         one.at - other.at || one.journey.id64.localeCompare(other.journey.id64),
     );
-  const apart = (one: Journey, other: Journey) =>
-    Math.hypot(one.x - other.x, one.y - other.y, one.z - other.z);
   const lines: MapLine[] = [];
   let route: Journey[] = [];
   let last: Journey | null = null;

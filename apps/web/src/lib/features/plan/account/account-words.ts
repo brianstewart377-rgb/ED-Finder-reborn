@@ -1,6 +1,7 @@
 // The words for what is done with a member's plans.
 import type { PlanNotice } from '$lib/persistence/storage';
 import type { Loose } from './plan-bring';
+import { inARow } from '$lib/words/in-a-row';
 
 const count = (number: number, one: string, more = `${one}s`): string =>
   `${number} ${number === 1 ? one : more}`;
@@ -16,9 +17,7 @@ export function looseInWords(
     loose.copies && count(loose.copies, 'named copy', 'named copies'),
     loose.stars && count(loose.stars, 'favourite'),
   ].filter((part): part is string => !!part);
-  return parts.length > 1
-    ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
-    : (parts[0] ?? 'nothing');
+  return inARow(parts) || 'nothing';
 }
 
 /** How many things there are, to choose between "it" and "them". */
@@ -30,11 +29,7 @@ export function namesOf(plans: Loose['plans'], most = 4): string {
   const names = plans
     .toSorted((a, b) => b.builds - a.builds)
     .map((plan) => plan.name);
-  if (names.length <= most)
-    return names.length > 1
-      ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-      : (names[0] ?? '');
-  return `${names.slice(0, most - 1).join(', ')} and ${names.length - most + 1} more`;
+  return inARow(names, most);
 }
 
 export function noticeInWords(notice: PlanNotice): string {

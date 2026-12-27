@@ -13,6 +13,7 @@ import {
 } from '$lib/features/haul/haul';
 import { facilityName } from './facility-names';
 import type { PlannerSite } from './model';
+import { inARow } from '$lib/words/in-a-row';
 
 /** The member's Haul answer, which says the hold size of their ship. */
 export const HAUL_HOLD_KEY = ['ed-finder', 'haul-hold'] as const;
@@ -76,9 +77,7 @@ export function tripsPhrase(
     ({ name, hold }) =>
       `${tripsText(Math.ceil(amount / hold))} at ${name === null ? 'your' : `${name}'s`} hold of ${tonnes(hold)}`,
   );
-  if (parts.length === 0) return null;
-  if (parts.length === 1) return parts[0];
-  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return inARow(parts) || null;
 }
 
 /** The same count for a table's cell: "12 trips", or with two commanders

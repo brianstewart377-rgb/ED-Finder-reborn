@@ -13,7 +13,7 @@ import type {
   HaulSellersAnswer,
   HaulTable,
 } from '$lib/api/client';
-import { ago } from './carrier-link';
+import { ago } from '$lib/words/ago';
 
 const SITE_TYPES: Readonly<Record<string, string>> = {
   SpaceConstructionDepot: 'Orbital site',
@@ -195,13 +195,7 @@ export const PLUGIN_QUIET_AFTER_MINUTES = 30;
 export function heardAgo(date: Date, now: Date): string {
   const minutes = minutesSince(date, now);
   if (minutes < 5) return 'in the last 5 minutes';
-  if (minutes < 60) return `${minutes} minutes ago`;
-  if (minutes < 24 * 60) {
-    const hours = Math.floor(minutes / 60);
-    return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
-  }
-  const days = Math.floor(minutes / (24 * 60));
-  return days === 1 ? '1 day ago' : `${days} days ago`;
+  return ago(date.valueOf(), now.valueOf(), 24);
 }
 const minutesSince = (date: Date, now: Date): number =>
   Math.max(0, Math.floor((now.valueOf() - date.valueOf()) / 60_000));
