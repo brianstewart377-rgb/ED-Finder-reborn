@@ -19,21 +19,15 @@ const STILL: Readonly<Record<string, number>> = {
   'lib/components/MyData.svelte': 1,
 
   'lib/components/AccountControls.svelte': 3,
-  'lib/components/SystemDetail.svelte': 7,
-  'lib/components/SystemEconomies.svelte': 1,
+  'lib/components/SystemDetail.svelte': 6,
   'lib/components/source-freshness.ts': 1,
   'lib/features/explore/ComparePanel.svelte': 6,
-  'lib/features/explore/ExploreWorkspace.svelte': 3,
+  'lib/features/explore/ExploreWorkspace.svelte': 2,
   'lib/features/explore/SystemActions.svelte': 1,
-  'lib/features/explore/SystemSearchBox.svelte': 3,
   'lib/features/explore/compare-metrics.ts': 1,
   'lib/features/explore/search-state.ts': 5,
-  'lib/features/factions/MyFactions.svelte': 1,
-  'lib/features/factions/SystemFactions.svelte': 2,
   'lib/features/home/ReferenceSystemCombobox.svelte': 2,
   'lib/features/map/MapWorkspace.svelte': 8,
-  'lib/features/notes/MySavedSystems.svelte': 1,
-  'lib/features/notes/NotesPanel.svelte': 1,
   'lib/features/plan/BuildOrder.svelte': 1,
   'lib/features/plan/EconomyBar.svelte': 1,
   'lib/features/plan/FacilityPicker.svelte': 7,
@@ -44,7 +38,6 @@ const STILL: Readonly<Record<string, number>> = {
   'lib/features/plan/plan-files.svelte.ts': 2,
   'lib/features/plan/raven-apply.ts': 1,
   'lib/features/plan/raven-import.ts': 4,
-  'routes/account/+page.svelte': 1,
 };
 
 const root = resolve(process.cwd(), 'src');
