@@ -107,10 +107,13 @@
 
   const place = (commander: string | null) => {
     const before = route.before(commander);
+    const waits = kind === 'buying' && before?.kind === 'trip' && before.waits;
+    // One list waits for each commander: what waits now makes room for it.
+    const goes = waits || kind === 'trip';
     return placeOf(
       before,
-      kind === 'buying' && before?.kind === 'trip' && before.waits,
-      kind === 'trip' && before ? route.waitsBehind(before) : null,
+      waits,
+      goes && before ? route.waitsBehind(before) : null,
     );
   };
 

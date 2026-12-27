@@ -249,20 +249,21 @@ export function createMyRoute() {
 
 /** What a new list takes the place of, said before it is sent; null for
  *  nothing, or for one that is done. `waits`: it is a trip that is back when the
- *  new ones are done. `lost`: what waited behind it, and is not back then. */
+ *  new ones are done. `lost`: what waits behind it now, and is not back then. */
 export function placeOf(
   route: MyRoute | null,
   waits = false,
   lost: Pick<TripWaiting, 'kind'> | null = null,
 ): string | null {
   if (!route || route.done >= route.stops.length) return null;
+  const gone = lost?.kind === 'buying' ? 'shopping' : 'trip';
   if (waits)
-    return `Your trip waits at stop ${route.done + 1} of ${route.stops.length}, and is back when these are done.`;
+    return `Your trip waits at stop ${route.done + 1} of ${route.stops.length}, and is back when these are done.${lost ? ` The ${gone} that waits behind it is not.` : ''}`;
   const what =
     route.kind === 'trip'
       ? 'the trip you sent before'
       : 'the stops you sent before';
-  return `In the place of ${what}${lost ? `, and of your ${lost.kind === 'buying' ? 'shopping' : 'trip'} that waits` : ''}.`;
+  return `In the place of ${what}${lost ? `, and of your ${gone} that waits` : ''}.`;
 }
 
 export type MyRouteState = ReturnType<typeof createMyRoute>;

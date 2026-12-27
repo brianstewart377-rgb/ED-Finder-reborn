@@ -77,6 +77,23 @@ describe('with one commander', () => {
     expect(whole()).toContain(
       'Your trip waits at stop 2 of 3, and is back when these are done.',
     );
+    expect(whole()).not.toContain('is not.');
+    cleanup();
+    // A claim that shopping waits behind: only one of them can wait.
+    theRoutes.waiting = [
+      {
+        commander: ONE.journal_fid,
+        kind: 'buying',
+        done: 1,
+        stops: 4,
+        behind: [],
+      },
+    ];
+    render(ToEdmcTestHost, { stops: STOPS, kind: 'buying' });
+    await button('Send to EDMC');
+    expect(whole()).toContain(
+      'Your trip waits at stop 2 of 3, and is back when these are done. The shopping that waits behind it is not.',
+    );
   });
 
   it('says before a trip is sent that the shopping goes, and what waits behind a stop too', async () => {
