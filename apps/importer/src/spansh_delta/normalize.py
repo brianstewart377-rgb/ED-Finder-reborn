@@ -17,17 +17,13 @@ system rewrites two stored columns every time (see the fixture test against the
   position at scan time (mean anomaly and distance from arrival).  Those move
   on every scan without any body, ring, signal or station changing.
 
-Which policy admits a system into a nightly layer is an owner decision (D3 in
-the canonical-refresh study); the measurement CLI reports both.  Fleet carrier
-rows can additionally be excluded (``include_carriers=False``), which is the
-other half of D3.
+Fleet carrier rows can additionally be excluded (``include_carriers=False``).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
-import hashlib
 import json
 import math
 import struct
@@ -206,8 +202,7 @@ class NormalizedSystem:
     """V3 canonical content of one Spansh system, provenance removed.
 
     ``tables`` maps each of :data:`CONTENT_TABLES` to its rows, each row a tuple
-    in :data:`CONTENT_COLUMNS` order, sorted by its canonical JSON text
-    (``row_json``, kept so digests need not re-encode).
+    in :data:`CONTENT_COLUMNS` order, sorted by its canonical JSON text.
     """
 
     id64: int
@@ -215,18 +210,9 @@ class NormalizedSystem:
     tables: Mapping[str, tuple[Row, ...]]
     fleet_carrier_station_pks: frozenset[int]
     unmapped_vocabulary: frozenset[tuple[str, str]]
-    row_json: Mapping[str, tuple[str, ...]] = field(repr=False, compare=False, default_factory=dict)
 
     def count(self, table: str) -> int:
         return len(self.tables[table])
-
-    @property
-    def fixed_stations(self) -> int:
-        return len(self.tables["stations"]) - len(self.fleet_carrier_station_pks)
-
-    @property
-    def fleet_carriers(self) -> int:
-        return len(self.fleet_carrier_station_pks)
 
 
 def normalize_system(record: Mapping[str, Any]) -> NormalizedSystem:
@@ -240,7 +226,6 @@ def normalize_system(record: Mapping[str, Any]) -> NormalizedSystem:
     if unexpected:
         raise ValueError(f"adapter emitted tables outside the content contract: {sorted(unexpected)}")
     tables: dict[str, tuple[Row, ...]] = {}
-    texts: dict[str, tuple[str, ...]] = {}
     for table in CONTENT_TABLES:
         width = len(COPY_COLUMNS[table])
         keyed = []
@@ -251,7 +236,6 @@ def normalize_system(record: Mapping[str, Any]) -> NormalizedSystem:
             keyed.append((_row_key(row), row))
         keyed.sort(key=_first)
         tables[table] = tuple(row for _, row in keyed)
-        texts[table] = tuple(text for text, _ in keyed)
     station_columns = CONTENT_COLUMNS["stations"]
     pk_index = station_columns.index("station_pk")
     carrier_index = station_columns.index("is_fleet_carrier")
@@ -265,7 +249,6 @@ def normalize_system(record: Mapping[str, Any]) -> NormalizedSystem:
         tables=tables,
         fleet_carrier_station_pks=carriers,
         unmapped_vocabulary=frozenset(batch.unmapped),
-        row_json=texts,
     )
 
 
@@ -287,7 +270,6 @@ def _policy_columns(policy: str) -> Mapping[str, tuple[int, ...]]:
 
 _POLICY_COLUMNS = {policy: _policy_columns(policy) for policy in POLICIES}
 _STATION_PK_INDEX = {table: CONTENT_COLUMNS[table].index("station_pk") for table in STATION_KEYED_TABLES}
-_PHASE_TABLES = frozenset(table for table, _ in ORBITAL_PHASE_COLUMNS)
 
 
 def _projected(tables: Mapping[str, Iterable[Row]], *, policy: str, include_carriers: bool,
@@ -308,83 +290,6 @@ def _projected(tables: Mapping[str, Iterable[Row]], *, policy: str, include_carr
     return result
 
 
-DIGEST_NAMES = ("strict", "strict_excluding_carriers", "stable", "stable_excluding_carriers")
-
-
-def content_digests(system: NormalizedSystem) -> dict[str, bytes]:
-    """SHA-256 of the system's V3 content under every policy / carrier choice.
-
-    Each table contributes its name and its rows' canonical JSON in sorted
-    order, so the digest ignores row order and provenance.  Equal content gives
-    equal digests across nights, runs and machines.
-    """
-    hashes = {name: hashlib.sha256() for name in DIGEST_NAMES}
-    carriers = system.fleet_carrier_station_pks
-    for table in CONTENT_TABLES:
-        rows = system.tables[table]
-        strict_texts = system.row_json.get(table)
-        if strict_texts is None or len(strict_texts) != len(rows):
-            strict_texts = tuple(sorted(_row_key(row) for row in rows))
-            rows = tuple(sorted(rows, key=_row_key))
-        filter_carriers = bool(carriers) and table in STATION_KEYED_TABLES
-        pk = _STATION_PK_INDEX.get(table)
-        strict_flags = [row[pk] in carriers for row in rows] if filter_carriers else None
-        if table in _PHASE_TABLES:
-            indexes = _POLICY_COLUMNS["stable"][table]
-            stable_pairs = sorted(
-                (_row_key(tuple(row[index] for index in indexes)),
-                 filter_carriers and row[pk] in carriers)
-                for row in rows
-            )
-            stable_texts = [text for text, _ in stable_pairs]
-            stable_flags = [flag for _, flag in stable_pairs] if filter_carriers else None
-        else:
-            stable_texts, stable_flags = list(strict_texts), strict_flags
-        for name, texts, flags, exclude in (
-            ("strict", strict_texts, strict_flags, False),
-            ("strict_excluding_carriers", strict_texts, strict_flags, True),
-            ("stable", stable_texts, stable_flags, False),
-            ("stable_excluding_carriers", stable_texts, stable_flags, True),
-        ):
-            if exclude and flags is not None:
-                texts = [text for text, flag in zip(texts, flags, strict=True) if not flag]
-            digest = hashes[name]
-            digest.update(table.encode() + b"\x1e")
-            digest.update("\n".join(texts).encode())
-            digest.update(b"\x1d")
-    return {name: digest.digest() for name, digest in hashes.items()}
-
-
-def content_digest(system: NormalizedSystem, *, policy: str = "stable",
-                   include_carriers: bool = True) -> bytes:
-    """SHA-256 of the system's V3 content under one admission policy."""
-    if policy not in POLICIES:
-        raise ValueError(f"policy must be one of {POLICIES}")
-    name = policy if include_carriers else f"{policy}_excluding_carriers"
-    return content_digests(system)[name]
-
-
-def base_rows_from_export(export: Mapping[str, Any]) -> dict[str, list[Mapping[str, Any]]]:
-    """Adapt a canonical export (``CanonicalSnapshot.export_chunk`` shape or the
-    committed ``canonical.json`` fixtures) to ``{table: [column-keyed rows]}``.
-
-    Only relations of the canonical generation schema are taken; vocabularies
-    are ignored.  Tables the export does not contain are absent, and
-    :func:`classify_material_change` refuses to compare them unless told to
-    restrict the comparison with ``tables=``.
-    """
-    schema = export.get("canonical_schema")
-    result: dict[str, list[Mapping[str, Any]]] = {}
-    for table in ("systems", "bodies"):
-        if table in export:
-            result[table] = list(export[table])
-    for extra in export.get("extras", ()):
-        relation = extra.get("relation")
-        if relation in CONTENT_TABLES and (schema is None or extra.get("schema") == schema):
-            result[relation] = list(extra.get("rows", ()))
-    return result
-
-
 @dataclass(frozen=True)
 class MaterialChange:
     """Admission verdict for one system against the version the app shows."""
@@ -393,7 +298,6 @@ class MaterialChange:
     status: str  # "new" | "changed" | "unchanged"
     policy: str
     include_carriers: bool
-    compared_tables: tuple[str, ...]
     changed_tables: tuple[str, ...]
     changed_columns: tuple[str, ...]
     rows_added: int
@@ -487,8 +391,7 @@ def classify_material_change(
 
     def verdict(status: str, changed: tuple[str, ...] = (), columns: tuple[str, ...] = (),
                 added: int = 0, removed: int = 0) -> MaterialChange:
-        return MaterialChange(system.id64, status, policy, include_carriers, compared,
-                              changed, columns, added, removed)
+        return MaterialChange(system.id64, status, policy, include_carriers, changed, columns, added, removed)
 
     if policy not in POLICIES:
         raise ValueError(f"policy must be one of {POLICIES}")
@@ -519,9 +422,8 @@ def classify_material_change(
     base_carriers = frozenset(
         int(row["station_pk"]) for row in base["stations"] if row.get("is_fleet_carrier") is True
     )
-    # Each snapshot is filtered by its own carrier membership, as
-    # content_digests does: a station that became (or stopped being) a fleet
-    # carrier is a change to the carrier-free view.
+    # Each side is filtered by its own carriers: a station that became (or
+    # stopped being) a fleet carrier is a change to the carrier-free view.
     new_projection = _projected(new_tables, policy=policy, include_carriers=include_carriers,
                                 carriers=system.fleet_carrier_station_pks, only=compared)
     base_projection = _projected(base_tables, policy=policy, include_carriers=include_carriers,
@@ -551,102 +453,3 @@ def classify_material_change(
     if not changed_tables:
         return verdict("unchanged")
     return verdict("changed", tuple(changed_tables), tuple(sorted(changed_columns)), added, removed)
-
-
-# -- timestamp profile (no base needed) -------------------------------------
-
-def _parse_time(value: object) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
-
-
-def _signal_time(entity: Mapping[str, Any]) -> object:
-    signals = entity.get("signals")
-    return signals.get("updateTime") if isinstance(signals, dict) else None
-
-
-def _is_carrier(station: Mapping[str, Any]) -> bool:
-    station_type = station.get("type") or station.get("stationType")
-    return isinstance(station_type, str) and station_type.strip().casefold() in {
-        "fleet carrier", "drake-class carrier",
-    }
-
-
-@dataclass(frozen=True)
-class TouchProfile:
-    """Which parts of a raw record carry update times inside a window.
-
-    A cheap, base-free proxy for admission: a system whose only in-window
-    timestamp is the system ``date`` was most likely touched for faction /
-    population / power state, which V3 does not store.  It over-counts real
-    change (re-scans and market updates also bump timestamps); the base or
-    previous-night comparisons are the precise measures.
-    """
-
-    system_time: datetime | None
-    latest_body_time: datetime | None
-    latest_fixed_station_time: datetime | None
-    latest_carrier_time: datetime | None
-    # bodies (body, body signal, ring or belt signal times) | fixed_stations |
-    # carriers_only | system_only | outside_window | no_timestamps
-    category: str
-
-    @property
-    def latest_v3_time(self) -> datetime | None:
-        values = [value for value in (self.latest_body_time, self.latest_fixed_station_time,
-                                      self.latest_carrier_time) if value is not None]
-        return max(values) if values else None
-
-
-def record_touch_profile(record: Mapping[str, Any], *, window_start: datetime | None) -> TouchProfile:
-    """Profile the update times of one raw Spansh system record."""
-    system_time = _parse_time(record.get("date")) or _parse_time(record.get("updateTime"))
-    body_times: list[datetime] = []
-    fixed_times: list[datetime] = []
-    carrier_times: list[datetime] = []
-    stations: list[Mapping[str, Any]] = [s for s in (record.get("stations") or []) if isinstance(s, dict)]
-    for body in record.get("bodies") or []:
-        if not isinstance(body, dict):
-            continue
-        values = [body.get("updateTime"), _signal_time(body)]
-        # Ring and belt signal inventories map to ring_signal_current.
-        for ring in [*(body.get("rings") or []), *(body.get("belts") or [])]:
-            if isinstance(ring, dict):
-                values.append(ring.get("updateTime"))
-                values.append(_signal_time(ring))
-        for value in values:
-            parsed = _parse_time(value)
-            if parsed is not None:
-                body_times.append(parsed)
-        stations.extend(s for s in (body.get("stations") or []) if isinstance(s, dict))
-    for station in stations:
-        parsed = _parse_time(station.get("updateTime"))
-        if parsed is not None:
-            (carrier_times if _is_carrier(station) else fixed_times).append(parsed)
-    latest_body = max(body_times) if body_times else None
-    latest_fixed = max(fixed_times) if fixed_times else None
-    latest_carrier = max(carrier_times) if carrier_times else None
-
-    def inside(value: datetime | None) -> bool:
-        return value is not None and (window_start is None or value >= window_start)
-
-    if inside(latest_body):
-        category = "bodies"
-    elif inside(latest_fixed):
-        category = "fixed_stations"
-    elif inside(latest_carrier):
-        category = "carriers_only"
-    elif inside(system_time):
-        category = "system_only"
-    elif system_time is None and latest_body is None and latest_fixed is None and latest_carrier is None:
-        category = "no_timestamps"
-    else:
-        category = "outside_window"
-    return TouchProfile(system_time, latest_body, latest_fixed, latest_carrier, category)

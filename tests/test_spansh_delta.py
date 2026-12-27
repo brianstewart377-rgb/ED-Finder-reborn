@@ -1,4 +1,4 @@
-"""Spansh full-detail delta parser, material-change classifier and measurement CLI.
+"""Reading Spansh's file system by system, and telling what in one has changed.
 
 Fixtures are derived at test time from the checksum-pinned Spansh system dumps
 and canonical export under ``tests/fixtures/ratings_v4_sources`` (twelve real
@@ -9,10 +9,9 @@ records fetched 2026-09-08).  No network, no database.
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import gzip
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import re
@@ -25,9 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "importer" / "src"))
 
 from spansh_delta import (  # noqa: E402
-    CONTENT_TABLES, DIGEST_NAMES, ORBITAL_PHASE_COLUMNS, LineFormatError, SpanshStream,
-    base_rows_from_export, classify_material_change, content_digest, content_digests,
-    normalize_system, record_touch_profile,
+    CONTENT_TABLES, ORBITAL_PHASE_COLUMNS, LineFormatError, SpanshStream, classify_material_change, normalize_system,
 )
 from v3_spansh.adapter import SpanshAdapter  # noqa: E402
 from v3_spansh.contracts import COPY_COLUMNS  # noqa: E402
@@ -38,16 +35,18 @@ HD_38179, ALIOTH, SOL, MAIA = 158872029, 1109989017963, 10477373803, 8216113749
 THAILE, BORANN = 31639717276, 5070611621289
 
 
-def _load_cli():
-    spec = importlib.util.spec_from_file_location(
-        "measure_spansh_delta", ROOT / "scripts" / "dev" / "measure_spansh_delta.py")
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
-
-
-CLI = _load_cli()
+def base_rows_from_export(export: dict) -> dict[str, list[dict]]:
+    """The committed canonical rows as {table: [rows by column]}; only the galaxy's own tables."""
+    schema = export.get("canonical_schema")
+    result: dict[str, list[dict]] = {}
+    for table in ("systems", "bodies"):
+        if table in export:
+            result[table] = list(export[table])
+    for extra in export.get("extras", ()):
+        relation = extra.get("relation")
+        if relation in CONTENT_TABLES and (schema is None or extra.get("schema") == schema):
+            result[relation] = list(extra.get("rows", ()))
+    return result
 
 
 @pytest.fixture(scope="module")
@@ -364,11 +363,9 @@ def test_a_station_turning_into_a_carrier_changes_the_carrier_free_view(records)
     base_rows = adapter_rows(fixed)  # base: a fixed Outpost with this Market ID
     verdict = classify_material_change(normalize_system(record), base_rows, include_carriers=False)
     assert verdict.status == "changed" and verdict.rows_removed >= 1
-    assert content_digests(normalize_system(record))["stable_excluding_carriers"] != \
-        content_digests(normalize_system(fixed))["stable_excluding_carriers"]
 
 
-def test_orbital_phase_policy_and_digests(records):
+def test_where_a_body_stands_on_its_orbit_is_a_change_only_when_asked(records):
     record = records[THAILE]
     base_rows = adapter_rows(record)
     moved = deepcopy(record)
@@ -376,29 +373,17 @@ def test_orbital_phase_policy_and_digests(records):
         if "meanAnomaly" in body:
             body["meanAnomaly"] = (body["meanAnomaly"] + 10) % 360
             body["distanceToArrival"] = (body.get("distanceToArrival") or 0) + 1
-    original, shifted = normalize_system(record), normalize_system(moved)
+    shifted = normalize_system(moved)
     assert classify_material_change(shifted, base_rows, policy="strict").status == "changed"
     assert classify_material_change(shifted, base_rows, policy="stable").status == "unchanged"
-    assert content_digest(original, policy="strict") != content_digest(shifted, policy="strict")
-    assert content_digest(original, policy="stable") == content_digest(shifted, policy="stable")
+    with pytest.raises(ValueError, match="policy"):
+        classify_material_change(shifted, base_rows, policy="loose")
 
+    # The order things stand in the file is no change.
     reordered = deepcopy(record)
     reordered["bodies"].reverse()
     reordered["stations"].reverse()
-    assert content_digest(normalize_system(reordered), policy="strict") == content_digest(original, policy="strict")
-    with pytest.raises(ValueError, match="policy"):
-        content_digest(original, policy="loose")
-    digests = content_digests(shifted)
-    assert set(digests) == set(DIGEST_NAMES)
-    for policy in ("strict", "stable"):
-        assert digests[policy] == content_digest(shifted, policy=policy)
-        assert digests[f"{policy}_excluding_carriers"] == content_digest(
-            shifted, policy=policy, include_carriers=False)
-    # Thaile has only carriers: excluding them equals a carrier-free copy.
-    no_carriers = deepcopy(moved)
-    no_carriers["stations"] = []
-    assert digests["stable_excluding_carriers"] == content_digest(normalize_system(no_carriers))
-    assert digests["stable"] != digests["stable_excluding_carriers"]
+    assert classify_material_change(normalize_system(reordered), base_rows, policy="strict").status == "unchanged"
 
 
 def test_float4_composition_compares_at_stored_precision(records):
@@ -418,148 +403,3 @@ def test_adapter_rejections_surface_as_value_errors(records):
     broken.pop("coords")
     with pytest.raises(ValueError, match="coordinates"):
         normalize_system(broken)
-
-
-def test_normalized_counts_separate_fleet_carriers(records):
-    thaile, borann = normalize_system(records[THAILE]), normalize_system(records[BORANN])
-    assert (thaile.fixed_stations, thaile.fleet_carriers) == (0, 2)
-    assert borann.fleet_carriers == 19 and borann.fixed_stations > 0
-
-
-# -- touch profile -------------------------------------------------------------
-
-def test_touch_profile_categories(records):
-    window = datetime(2026, 9, 8, tzinfo=timezone.utc)
-    thaile = deepcopy(records[THAILE])
-    for body in thaile["bodies"]:
-        body["updateTime"] = "2020-01-01 00:00:00+00"
-        if isinstance(body.get("signals"), dict):
-            body["signals"]["updateTime"] = "2020-01-01 00:00:00+00"
-    assert record_touch_profile(thaile, window_start=window).category == "carriers_only"
-    for station in thaile["stations"]:
-        station["updateTime"] = "2020-01-01 00:00:00+00"
-    assert record_touch_profile(thaile, window_start=window).category == "system_only"
-    ringed = deepcopy(thaile)
-    ring_body = next(body for body in ringed["bodies"] if body.get("rings") or body.get("belts"))
-    ring = (ring_body.get("rings") or ring_body.get("belts"))[0]
-    ring["signals"] = {"signals": {"Painite": 3}, "updateTime": "2026-09-08 12:00:00+00"}
-    assert record_touch_profile(ringed, window_start=window).category == "bodies"
-    thaile["date"] = "2020-01-01 00:00:00+00"
-    assert record_touch_profile(thaile, window_start=window).category == "outside_window"
-    bare = {"id64": 1, "name": "x", "coords": {"x": 0, "y": 0, "z": 0}}
-    assert record_touch_profile(bare, window_start=window).category == "no_timestamps"
-    profile = record_touch_profile(records[SOL], window_start=window - timedelta(days=1))
-    assert profile.category in {"bodies", "fixed_stations"}
-    assert profile.latest_v3_time is not None and profile.latest_v3_time.tzinfo is not None
-
-
-# -- measurement CLI -------------------------------------------------------------
-
-def _run_cli(*argv: str) -> int:
-    return CLI.main(list(argv))
-
-
-def test_cli_measures_counts_bytes_and_times(tmp_path, records):
-    night = write_galaxy(tmp_path / "galaxy_1day.json.gz", records.values())
-    headers = tmp_path / "headers.txt"
-    headers.write_text(
-        "HTTP/2 302\r\nlocation: https://example.invalid/x\r\n\r\n"
-        f"HTTP/2 200\r\netag: \"abc\"\r\nlast-modified: Tue, 08 Sep 2026 20:00:00 GMT\r\n"
-        f"content-length: {night.stat().st_size}\r\n\r\n", encoding="latin-1")
-    output, summary, index = tmp_path / "stats.json", tmp_path / "summary.md", tmp_path / "night1.idx"
-    assert _run_cli("--input", str(night), "--output", str(output), "--http-headers", str(headers),
-                    "--write-index", str(index), "--markdown-summary", str(summary)) == 0
-    stats = json.loads(output.read_text())
-    assert stats["schema"] == CLI.STATS_SCHEMA
-    assert stats["source"]["reference_time"] == "2026-09-08T20:00:00Z"
-    assert stats["source"]["reference_time_source"] == "http_last_modified"
-    assert stats["source"]["http"]["etag"] == '"abc"'
-    counts = stats["counts"]
-    expected = [normalize_system(record) for record in records.values()]
-    assert counts["systems"] == counts["distinct_id64"] == 12
-    assert counts["bodies"] == sum(system.count("bodies") for system in expected)
-    assert counts["fleet_carriers"] == sum(system.fleet_carriers for system in expected) == 66
-    assert counts["fixed_stations"] == sum(system.fixed_stations for system in expected)
-    assert stats["canonical_rows"]["stations"] == counts["fixed_stations"] + counts["fleet_carriers"]
-    assert stats["bytes"]["file_bytes"] == night.stat().st_size
-    assert stats["per_system"]["record_bytes"]["n"] == 12
-    assert sum(stats["touch_proxy"]["categories"].values()) == 12
-    system_dates = stats["update_times"]["system_date"]
-    assert system_dates["earliest"] == "2021-02-11T13:43:11Z"
-    assert sum(system_dates["by_utc_date"].values()) == 12
-    assert stats["overlap"] is None
-    assert "Fleet carriers | 66" in summary.read_text()
-
-
-def test_cli_overlap_between_consecutive_nights(tmp_path, records):
-    night1 = write_galaxy(tmp_path / "n1.json.gz", records.values())
-    index1, stats1 = tmp_path / "n1.idx", tmp_path / "n1.json"
-    assert _run_cli("--input", str(night1), "--output", str(stats1), "--write-index", str(index1),
-                    "--reference-time", "2026-09-08T20:00:00Z") == 0
-
-    second = deepcopy(records)
-    del second[MAIA]  # only in night 1
-    for body in second[ALIOTH]["bodies"]:  # orbital phase only
-        if "meanAnomaly" in body:
-            body["meanAnomaly"] = (body["meanAnomaly"] + 1) % 360
-    second[THAILE]["stations"][0]["carrierName"] = "Renamed"  # carrier only
-    second[SOL]["bodies"][0]["name"] = "Sol Prime"  # real change
-    newcomer = deepcopy(records[HD_38179])
-    newcomer["id64"] = 4242
-    for body in newcomer["bodies"]:
-        body["id64"] = body["id64"] + (4242 << 40)
-    second[4242] = newcomer
-    night2 = write_galaxy(tmp_path / "n2.json.gz", second.values())
-
-    for previous in (("--previous-index", str(index1)), ("--previous-file", str(night1))):
-        output = tmp_path / f"n2{previous[0]}.json"
-        assert _run_cli("--input", str(night2), "--output", str(output), *previous,
-                        "--previous-stats", str(stats1), "--reference-time", "2026-09-09T20:00:00Z") == 0
-        overlap = json.loads(output.read_text())["overlap"]
-        assert overlap["systems_in_both"] == 11
-        assert overlap["only_in_current"] == 1 and overlap["only_in_previous"] == 1
-        assert overlap["content_changed_in_both"] == {
-            "strict": 3, "strict_excluding_carriers": 2,
-            "stable": 2, "stable_excluding_carriers": 1}
-        assert overlap["same_source_file"] is False
-    previous_stats = json.loads(output.read_text())["previous_stats"]
-    assert previous_stats["systems"] == 12 and previous_stats["systems_change"] == 0
-
-
-def test_cli_refuses_previous_stats_without_counts(tmp_path, records):
-    path = write_galaxy(tmp_path / "n.json.gz", list(records.values())[:2])
-    not_modified = tmp_path / "prev.json"
-    not_modified.write_text(json.dumps({"schema": "ed-finder.spansh-delta-not-modified/1"}))
-    assert _run_cli("--input", str(path), "--previous-stats", str(not_modified)) == 1
-    hollow = tmp_path / "hollow.json"
-    hollow.write_text(json.dumps({"schema": CLI.STATS_SCHEMA}))
-    assert _run_cli("--input", str(path), "--previous-stats", str(hollow)) == 1
-
-
-def test_cli_index_round_trip_duplicates_and_corruption(tmp_path, records):
-    values = list(records.values())
-    path = write_galaxy(tmp_path / "dup.json.gz", values + [values[0]])
-    index = tmp_path / "dup.idx"
-    output = tmp_path / "dup.json"
-    assert _run_cli("--input", str(path), "--output", str(output), "--write-index", str(index)) == 0
-    stats = json.loads(output.read_text())
-    assert stats["counts"]["systems"] == 13
-    assert stats["counts"]["distinct_id64"] == 12 and stats["counts"]["duplicate_id64_records"] == 1
-    header, loaded = CLI.DigestIndex.read(index)
-    assert header["records"] == len(loaded) == 12 and list(loaded.ids) == sorted(records)
-
-    corrupt = tmp_path / "corrupt.idx"
-    corrupt.write_bytes(index.read_bytes()[:-5])
-    assert _run_cli("--input", str(path), "--output", str(output), "--previous-index", str(corrupt)) == 1
-    corrupt.write_bytes(b"not an index")
-    assert _run_cli("--input", str(path), "--output", str(output), "--previous-index", str(corrupt)) == 1
-
-
-def test_cli_refuses_size_mismatch_and_truncated_input(tmp_path, records, capsys):
-    path = write_galaxy(tmp_path / "galaxy_1day.json.gz", list(records.values())[:2])
-    headers = tmp_path / "headers.txt"
-    headers.write_text(f"HTTP/1.1 200 OK\ncontent-length: {path.stat().st_size + 1}\n\n")
-    assert _run_cli("--input", str(path), "--http-headers", str(headers)) == 1
-    assert "does not match Content-Length" in capsys.readouterr().err
-    path.write_bytes(path.read_bytes()[:-10])
-    assert _run_cli("--input", str(path)) == 1
