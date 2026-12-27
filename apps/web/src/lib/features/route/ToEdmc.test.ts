@@ -6,7 +6,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -133,28 +132,19 @@ describe('with two commanders', () => {
     theRoutes.commanders = [TWO, ONE];
   });
 
-  it('asks for whom with All, the one who flew last first', async () => {
+  it('has a key for each with All, whoever flew last first, with where theirs stands', async () => {
     theRoutes.has({ stops: OTHERS, commander: ONE.journal_fid });
     render(ToEdmcTestHost, { stops: STOPS });
-    const send = await button('Send to EDMC');
-    expect(send).toHaveAttribute('aria-expanded', 'false');
-    await fireEvent.click(send);
-    // Nothing has gone yet, and the keyboard is on the first of them.
-    expect(theRoutes.sent).toBe(1);
-    const choices = within(screen.getByRole('list', { name: 'For whom?' }));
-    expect(
-      choices.getAllByRole('listitem').map((one) => one.textContent!.trim()),
-    ).toEqual([
-      'Test Commander Two',
-      expect.stringMatching(
-        /^Test Commander One\s+In the place of the stops you sent before\.$/u,
-      ),
-    ]);
-    await waitFor(() =>
-      expect(
-        choices.getByRole('button', { name: 'Test Commander Two' }),
-      ).toHaveFocus(),
+    const first = await button('Send to Test Commander Two');
+    const second = await button('Send to Test Commander One');
+    expect(screen.getAllByTestId('edmc-for')).toEqual([first, second]);
+    expect(first).toHaveClass('main');
+    expect(second).toHaveClass('quiet');
+    expect(second.parentElement).toHaveTextContent(
+      'In the place of the stops you sent before.',
     );
+    expect(first.parentElement).not.toHaveTextContent('In the place of');
+    expect(screen.queryByText('For whom?')).toBeNull();
     const { violations } = await axe.run(document.body, {
       rules: {
         'color-contrast': { enabled: false },
@@ -162,7 +152,7 @@ describe('with two commanders', () => {
       },
     });
     expect(violations).toEqual([]);
-    await press('Test Commander Two');
+    await fireEvent.click(first);
     await waitFor(() =>
       expect(whole()).toMatch(/^Test Commander Two: stop 1 of 2 is next\./u),
     );
@@ -181,17 +171,22 @@ describe('with two commanders', () => {
   it('says that a list of nobody’s goes too, whoever they are sent to', async () => {
     theRoutes.has({ stops: OTHERS });
     render(ToEdmcTestHost, { stops: STOPS });
-    await press('Send to EDMC');
+    await button('Send to Test Commander One');
     expect(
       screen.getAllByText('In the place of the stops you sent before.'),
     ).toHaveLength(2);
-    await press('Test Commander One');
+    await press('Send to Test Commander One');
     await waitFor(() => expect(lists()).toEqual({ F1000061: 'Achenar' }));
   });
 
   it('closes the question with Escape, and nothing is sent', async () => {
+    commanderShown.set(ONE.journal_fid);
     render(ToEdmcTestHost, { stops: STOPS });
-    await press('Send to EDMC');
+    await press('For another commander');
+    // The keyboard is on the first of them.
+    await waitFor(async () =>
+      expect(await button('Test Commander Two')).toHaveFocus(),
+    );
     await fireEvent.keyDown(await button('Test Commander Two'), {
       key: 'Escape',
     });
