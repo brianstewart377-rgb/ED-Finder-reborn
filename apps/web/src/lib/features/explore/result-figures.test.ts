@@ -70,7 +70,7 @@ describe('the bars of a result', () => {
     expect(
       barsOf(second, page(band), true).map((bar) => [bar.label, bar.text]),
     ).toEqual([
-      ['From arrival', '122,844 ls'],
+      ['From the main star', '122,844 ls'],
       ['Landable', '31'],
       ['Bodies', '47'],
     ]);
@@ -78,7 +78,7 @@ describe('the bars of a result', () => {
     expect(withSlots[1]).toMatchObject({ label: 'Ground slots', text: '87+' });
     for (const bar of withSlots) {
       expect(bar.value).toBeLessThanOrEqual(bar.max);
-      expect(bar.cool).toBe(bar.label === 'From arrival');
+      expect(bar.cool).toBe(bar.label === 'From the main star');
     }
   });
 
@@ -117,7 +117,7 @@ describe('the ones to look at first', () => {
   it('lead the rest in one thing each, and the nearest pure one is named', () => {
     expect(leaders(band.results, band.economy, null)).toEqual([
       {
-        what: 'Nearest to arrival',
+        what: 'Nearest to the main star',
         name: 'Col 359 Sector LS-T e3-10',
         figure: '4,936 ls',
         id: expect.any(String),
@@ -135,7 +135,7 @@ describe('the ones to look at first', () => {
         id: '168288845',
       },
       expect.objectContaining({
-        what: 'Pure, nearest to arrival',
+        what: 'Pure, nearest to the main star',
         name: 'Col 359 Sector LS-T e3-10',
         figure: '4,936 ls',
       }),

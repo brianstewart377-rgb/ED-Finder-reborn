@@ -17,9 +17,6 @@ const NOT_SHOWN = /^lib\/(api\/|persistence\/|auth\/auth\.ts$)/u;
 const STILL: Readonly<Record<string, number>> = {
   // "JSON", for whoever opens the file.
   'lib/components/MyData.svelte': 1,
-
-  'lib/features/explore/ComparePanel.svelte': 6,
-  'lib/features/explore/compare-metrics.ts': 1,
 };
 
 const root = resolve(process.cwd(), 'src');

@@ -170,7 +170,8 @@
         <Term label="Their numbers are missing" help={HOW_KNOWN} />, so nobody
         can say what is in them.
         <Term label="About 1 in 12" help={WHY_THESE} /> like them has a planet where
-        Stratum can grow. After the honk, those with a K star are worth the full scan.
+        Stratum can grow. After the honk, those with a
+        <Term of="star-class" label="K star" /> are worth the full scan.
       </p>
       <p data-testid="exo-unreported-for">
         Go there to be first somewhere, or when one lies on your way. The list

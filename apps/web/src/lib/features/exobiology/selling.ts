@@ -190,7 +190,7 @@ export function measuredFrom(
   return `From ${system.name}, where you ${when}.`;
 }
 
-/** The line above the targets: what is not sold, and how far it is to sell
+/** The line above the targets: what is on board, and how far it is to sell
  * the greater part of it. Null while there is not much. */
 export function atRiskLine(
   holding: ExobiologyHolding | null,
@@ -201,7 +201,7 @@ export function atRiskLine(
   rangeLy: number | null = null,
 ): { sum: string; nearest: string | null } | null {
   if (!holding || holding.total_cr < MUCH_AT_RISK) return null;
-  const sum = `${credits(holding.total_cr)} ${old === null ? 'not sold' : `on board${old}`}`;
+  const sum = `${credits(holding.total_cr)} on board${old ?? ''}`;
   if (!where?.last_seen.system) return { sum, nearest: null };
   const mostly =
     holding.samples_cr * 2 >= holding.total_cr ? where.samples : where.scans;

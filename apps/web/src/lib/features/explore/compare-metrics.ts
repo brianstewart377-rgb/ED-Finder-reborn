@@ -429,7 +429,7 @@ function economyRows(
     const nothing = (entry: CompareEntry) =>
       answer(entry) ? '' : missing(entry);
     const far = numeric(
-      named('From arrival'),
+      named('From the main star'),
       arrival,
       (value, entry) =>
         value === null ? nothing(entry) : `${figure(Math.round(value))} ls`,
@@ -596,7 +596,7 @@ export function compareCsv(
     return `"${safe.replace(/"/g, '""')}"`;
   };
   return [
-    ['Metric', ...entries.map((entry) => entry.name)],
+    ['What', ...entries.map((entry) => entry.name)],
     ...buildCompareRows(entries, options).map((row) => [
       row.label.startsWith('Distance from ') ? `${row.label} ly` : row.label,
       ...row.cells.map((cell) => cell.csvValue),

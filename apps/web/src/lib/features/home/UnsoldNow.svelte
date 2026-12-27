@@ -55,11 +55,7 @@
   );
   const title = $derived(
     `${
-      nothing
-        ? 'Nothing on board'
-        : old === null
-          ? 'Not sold yet'
-          : `On board${old}`
+      nothing ? 'Nothing on board' : `On board${old ?? ''}`
     }${name ? `: ${name}` : ''}`,
   );
   const mine = resolve('/exobiology?view=mine' as '/exobiology');
@@ -75,7 +71,7 @@
       >
       {#if old === null}
         <Term
-          label="at risk"
+          label="lost if you die"
           help={`Lose your ship and all of it goes. The scans are a rough guess. From your journals${holding.read_to ? `, up to ${onDay(holding.read_to)}` : ''}.`}
         />
       {/if}

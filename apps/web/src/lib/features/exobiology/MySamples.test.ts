@@ -379,7 +379,7 @@ describe('what the member would lose', () => {
     );
     expect(
       screen.getByRole('heading', {
-        name: 'On board on 30 November, 12:30 12.0 M',
+        name: 'On 30 November, 12:30 12.0 M',
       }),
     ).toBeVisible();
     expect(screen.getAllByTestId('exo-sample')).toHaveLength(1);
@@ -500,7 +500,7 @@ describe('a figure that is not today’s', () => {
     await openAndRead();
     // Most of it was sampled in December: it was not there on 30 November.
     expect(said('exo-samples')).toContain('21 December 2026');
-    expect(headings()[0]).toContain('On board, as far as is known');
+    expect(headings()[0]).toContain('As far as is known');
     expect(said('exo-lose')).not.toContain('If you die now');
     expect(since()).toHaveTextContent(
       'Second Pilot’s journals end on 30 November, 12:30. Sold or lost since? Bring it up to date',
@@ -510,7 +510,7 @@ describe('a figure that is not today’s', () => {
         name: 'Samples on board, as far as is known',
       }),
     ).toBeVisible();
-    expect(said('exo-lose')).not.toContain('On board on');
+    expect(said('exo-lose')).not.toContain('On 2');
     expect(said('exo-income-said')).toMatch(
       / months, up to 21 December 2026$/u,
     );
@@ -528,7 +528,7 @@ describe('a figure that is not today’s', () => {
     const heard = { ...only({}), plugin_heard_at: '2026-12-21T20:58:00Z' };
     asked.mockResolvedValue(heard);
     await openAndRead();
-    expect(headings()[0]).toContain('On board on 21 December, 20:00');
+    expect(headings()[0]).toContain('On 21 December, 20:00');
     // It is known, so it is said outright.
     expect(since()).toHaveTextContent(
       /^EDMC runs, but does not send your samples and sales, so this figure stands still\. Turn it on$/u,
@@ -602,7 +602,7 @@ describe('a figure that is not today’s', () => {
         /^The laptop sends no exploration\. Turn it on$/u,
       ),
     );
-    expect(headings()[0]).toContain('On board on 21 December, 20:00');
+    expect(headings()[0]).toContain('On 21 December, 20:00');
     await fireEvent.click(
       within(since()).getByRole('button', { name: 'Turn it on' }),
     );
@@ -730,7 +730,7 @@ describe('a figure that is not today’s', () => {
     expect(headings()[0]).toContain('If you die now');
     await vi.advanceTimersByTimeAsync(3 * 3_600_000);
     await waitFor(() =>
-      expect(headings()[0]).toContain('On board on 21 December, 20:00'),
+      expect(headings()[0]).toContain('On 21 December, 20:00'),
     );
   });
 });

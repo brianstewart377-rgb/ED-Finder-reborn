@@ -450,7 +450,7 @@ describe('What a member does on the Exobiology page', () => {
     );
     cy.get('[data-testid=exo-lose]').should(
       'contain.text',
-      'On board, as far as is known',
+      'As far as is known',
     );
     // What this very member has to do. Two commanders: the one who carries the
     // most of it.
@@ -903,7 +903,7 @@ describe('What a member does on the Exobiology page', () => {
       .should(
         'have.attr',
         'title',
-        'Off the list for all your commanders, until you put it back',
+        'Takes it off the list for all your commanders, until you put it back.',
       )
       .click();
     cy.wait('@marked');

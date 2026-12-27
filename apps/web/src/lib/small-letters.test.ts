@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Nothing on the site is written smaller than 12 px, the size from which
-// letters are read on a second screen beside the game, and on a phone.
+// letters are read on a second screen beside the game, and on a phone. (Sizes in
+// `em` are not seen here. The one that is smaller is a sign and no letter: the
+// "?" after an explained word on a phone, Term.svelte.)
 const LEAST_REM = 0.75;
 const LEAST_PX = 12;
 
@@ -13,8 +15,6 @@ const MAY: Readonly<Record<string, string>> = {
     'a drawing of the marks on the map, 1.15 rem wide, with its words beside it',
   'lib/system-map/SystemMap.svelte':
     'names in a drawing, which grows and shrinks with its window',
-  'lib/features/explore/ComparePanel.svelte':
-    'being worked on: its turn comes with the next piece',
 };
 
 const root = resolve(process.cwd(), 'src');

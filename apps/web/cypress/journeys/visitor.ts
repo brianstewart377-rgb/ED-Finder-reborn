@@ -560,7 +560,10 @@ describe('What a visitor does', () => {
         'Refinery up to 9.8 at HD 52057 16 i',
       );
       cy.get('.kit-gauge').should('contain.text', '9.8');
-      cy.contains('dl div', 'From arrival').should('contain.text', '5,921 ls');
+      cy.contains('dl div', 'From the main star').should(
+        'contain.text',
+        '5,921 ls',
+      );
       cy.contains('dl div', 'Landable').should('contain.text', '33');
       cy.contains('dl div', 'Bodies').should('contain.text', '51');
       // Not one to claim today, and the line says so.
@@ -652,7 +655,7 @@ describe('What a visitor does', () => {
       );
       cy.contains('For the whole system, orbital slots probably 58 to 77');
       cy.contains('summary', 'More about this body and port').click();
-      cy.contains('Body 16 i: Rocky body · 5,921 ls from the arrival star')
+      cy.contains('Body 16 i: Rocky body · 5,921 ls from the main star')
         .scrollIntoView()
         .should('be.visible');
       cy.contains('Nothing else at that port.').should('be.visible');

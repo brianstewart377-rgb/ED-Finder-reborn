@@ -13,6 +13,7 @@
   // With two commanders a list belongs to the one it was found for, whoever
   // else is seen meanwhile. When it goes over to the other one is one rule, in
   // last-seen.ts (`goneBy`).
+  import { GLOSSARY } from '$lib/words/glossary';
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import {
     getExobiologyTargets,
@@ -444,8 +445,8 @@
   const forAll = $derived(($auth.user?.commander_names?.length ?? 0) > 1);
   const skipMeans = $derived(
     forAll
-      ? 'Off the list for all your commanders, until you put it back'
-      : 'Off the list until you put it back',
+      ? GLOSSARY.skip.says
+      : 'Takes it off the list until you put it back.',
   );
   const suggested = $derived(longestJump ? String(longestJump.ly) : null);
   const whoseJump = $derived(here?.commander ? `${here.commander}'s` : 'Your');
@@ -855,9 +856,6 @@
     );
   }
 
-  /** What the chip of each planet says of the first-time bonus. */
-  const UNTOUCHED =
-    'Of ten planets like this one, how many nobody has walked on yet. On those the first-time bonus is still to be had. Where somebody has walked it is there about 1 time in 4.';
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 </script>
 
@@ -1112,7 +1110,7 @@
         </p>
         {#if same}
           <p data-testid="exo-same-bonus">
-            <Term label={`${same}, each of these`} help={UNTOUCHED} />
+            <Term of="not-walked-on" label={`${same}, each of these`} />
           </p>
         {/if}
         {#if sampledUpTo && answer.total > 0}
@@ -1156,14 +1154,8 @@
                 : 'The big figure is for the one named first.'}
             />
             <Term of="on-average" />
-            {#if !same}<Term
-                label="Untouched"
-                help={`${UNTOUCHED}${
-                  answer.walks_recorded
-                    ? ' "Walked on" and "Untouched 2 days ago" are what players saw.'
-                    : ''
-                }`}
-              />{/if}
+            {#if !same}<Term of="not-walked-on" />
+              {#if answer.walks_recorded}<Term of="walked-on" />{/if}{/if}
           </div>
           {#if waiting.length > 0 && (canOrder || account)}
             <div class="route">
@@ -1596,6 +1588,12 @@
     text-decoration: underline;
     text-underline-offset: 0.2rem;
     cursor: pointer;
+  }
+  @media (pointer: coarse) {
+    .exo-open {
+      padding-block: 0.4rem;
+      margin-block: -0.4rem;
+    }
   }
   .exo-open:hover {
     color: var(--text);

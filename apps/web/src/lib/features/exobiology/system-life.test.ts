@@ -101,7 +101,7 @@ describe('the panel', () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('A 4');
     expect(rows[0]).toHaveTextContent('Stratum Tectonicas and 6 more');
-    expect(rows[0]).toHaveTextContent('Untouched: 1 in 10');
+    expect(rows[0]).toHaveTextContent('Not walked on: 1 in 10');
     await fireEvent.click(within(rows[1]).getByRole('button', { name: 'A 7' }));
     expect(onbody).toHaveBeenCalledExactlyOnceWith(THREE.body_id);
     expect(screen.queryByTestId('system-life-open')).toBeNull();
@@ -127,7 +127,7 @@ describe('the panel', () => {
     expect(await panel()).toHaveTextContent(
       'People live or build here, so the first-time bonus is gone.',
     );
-    expect(await panel()).not.toHaveTextContent('Untouched');
+    expect(await panel()).not.toHaveTextContent('Not walked on');
     expect(await panel()).not.toHaveTextContent('with the bonus');
   });
 

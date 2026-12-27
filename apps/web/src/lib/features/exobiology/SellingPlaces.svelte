@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Under "At risk": where to sell the samples and the scans, with all it takes
+  // Under "On board": where to sell the samples and the scans, with all it takes
   // to go there. Their own fleet carrier, where it buys them; the nearest
   // station; and the nearest in a system of theirs. Where the carrier is the
   // nearest of all, the stations are one line that opens.

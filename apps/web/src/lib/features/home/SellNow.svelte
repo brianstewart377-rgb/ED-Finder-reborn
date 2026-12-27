@@ -1,5 +1,5 @@
 <script lang="ts">
-  // On Home's "Not sold yet": the nearest place to sell it, and behind that
+  // On Home's "On board": the nearest place to sell it, and behind that
   // line the member's own carrier and port too, each the next stop in EDMC in
   // one press.
   import type { Snippet } from 'svelte';

@@ -616,7 +616,7 @@
   }
   .best-word {
     color: var(--badge-good-text);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
   }
   .note {
