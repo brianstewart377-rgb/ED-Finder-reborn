@@ -57,6 +57,14 @@ class Due:
     kind: str
 
 
+def moment(one: Due) -> dict[str, int]:
+    """What the phone needs to say it rightly where the message comes late: since when the
+    carrier can jump, or when the claim ends. It is packed with the rest."""
+    if one.kind == CARRIER:
+        return {"since": int(one.at.timestamp())}
+    return {"ends": int((one.at + BEFORE_THE_END).timestamp())}
+
+
 async def carriers(conn: asyncpg.Connection, account_id: uuid.UUID, fids: Collection[str], since: datetime,
                    now: datetime) -> list[Due]:
     """The member's carriers that can jump again since then."""

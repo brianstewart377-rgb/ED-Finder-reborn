@@ -123,12 +123,14 @@ def database(route_database, monkeypatch, site_key):  # noqa: F811
     async def who(request):
         account = {"mine": MINE, "theirs": THEIRS}.get(request.headers.get("X-Test-Account", ""))
         return account and AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
-                                             recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
+                                             recent_auth_at=datetime.now(timezone.utc),
+                                             session_id=uuid.UUID(request.headers.get("X-Test-Session", str(uuid.uuid4()))))
     monkeypatch.setattr(route, "get_request_user", who)
     limiter.reset()
     route_database.execute(MIGRATION.read_text(encoding="utf-8"))
     for table in ("v3_private.haul_carrier", "v3_private.haul_system_claim", "v3_private.haul_site_reading",
-                  "v3_identity.account_commander_access", "v3_identity.commander_external_identity", "v3_identity.commander"):
+                  "v3_identity.session", "v3_identity.account_commander_access", "v3_identity.commander_external_identity",
+                  "v3_identity.commander"):
         route_database.execute(f"DELETE FROM {table}")
     route_database.execute("DELETE FROM v3_identity.account WHERE account_id = ANY(%s)", ([MINE, THEIRS],))
     for account in (MINE, THEIRS):
@@ -236,8 +238,15 @@ def test_a_message_has_the_page_it_opens_and_a_mark_of_its_own(database, compani
     # The older first; and one that comes twice by mistake takes the place of the first.
     ended, left = (int((NOW - ago).timestamp()) for ago in (MINUTE, MINUTE))
     assert sorted((one for _, one in companies.got), key=lambda one: one["mark"]) == [
-        {"says": CAN_JUMP, "opens": "/build/haul", "mark": f"carrier-{left}"},
-        {"says": RUNS_OUT, "opens": "/build", "mark": f"claim-{ended}"}]
+        {"says": CAN_JUMP, "opens": "/build/haul", "mark": f"carrier-{left}", "since": left},
+        {"says": RUNS_OUT, "opens": "/build", "mark": f"claim-{ended}", "ends": ended + 2 * 24 * 3600}]
+
+
+def test_a_phone_that_says_little_is_told_nothing_more(database, companies):
+    a_phone(database, MINE, CHROME, little=True)
+    a_jump(database, MINE, ONE, NOW - 6 * MINUTE)
+    passes(database, NOW)
+    assert companies.got == [(CHROME, {"says": NEWS, "opens": "/build/haul", "mark": f"carrier-{int((NOW - MINUTE).timestamp())}"})]
 
 
 @pytest.mark.parametrize("what", ["called off", "no longer theirs", "an unknown commander's", "too long ago", "still to leave"])
@@ -421,9 +430,10 @@ WANTED = {"name": "My phone", "carrier": True, "claim": True, "says_little": Fal
 
 
 class Page:
-    def __init__(self, client: httpx.AsyncClient, who: str, origin: str | None = THE_SITE):
+    def __init__(self, client: httpx.AsyncClient, who: str, origin: str | None = THE_SITE, session: uuid.UUID | None = None):
         self.client = client
-        self.headers = {"X-Test-Account": who, **({"Origin": origin} if origin else {})}
+        self.headers = {"X-Test-Account": who, **({"Origin": origin} if origin else {}),
+                        **({"X-Test-Session": str(session)} if session else {})}
 
     async def ask(self, method: str, where: str = "", **body) -> httpx.Response:
         return await self.client.request(method, "/api/v1/phones" + where, headers=self.headers, **({"json": body} if body else {}))
@@ -542,8 +552,8 @@ def test_before_the_table_or_the_key_the_page_is_told_and_nothing_fails(database
         nobody = uuid.uuid4()
         return ((await me.ask("GET")).json(), (await me.on(FIREFOX)).status_code, (await me.ask("PUT", f"/{nobody}", **WANTED)).status_code,
                 (await me.ask("POST", f"/{nobody}/test")).status_code, (await me.ask("POST", "/off", push_address=CHROME)).status_code,
-                (await me.ask("DELETE", f"/{nobody}")).status_code)
-    assert through(database, scenario) == ({"ready": False, "site_key": None, "phones": []}, 503, 503, 503, 204, 404)
+                (await me.ask("POST", "/here", push_address=FIREFOX)).status_code, (await me.ask("DELETE", f"/{nobody}")).status_code)
+    assert through(database, scenario) == ({"ready": False, "site_key": None, "phones": []}, 503, 503, 503, 204, 204, 404)
 
 
 def test_only_from_the_sites_own_pages(database):
@@ -555,12 +565,78 @@ def test_only_from_the_sites_own_pages(database):
             page = Page(me.client, "mine", origin)
             found += [(await one).status_code for one in (
                 page.on(FIREFOX), page.ask("PUT", f"/{phone}", **WANTED), page.ask("DELETE", f"/{phone}"),
-                page.ask("POST", f"/{phone}/test"), page.ask("POST", "/off", push_address=CHROME))]
+                page.ask("POST", f"/{phone}/test"), page.ask("POST", "/off", push_address=CHROME),
+                page.ask("POST", "/here", push_address=CHROME))]
         return found, len(await me.there())
-    assert through(database, scenario) == ([403] * 10, 1)
+    assert through(database, scenario) == ([403] * 12, 1)
 
 
 # -- who is told nothing any more ------------------------------------------------------------
+
+
+def a_session(connection, account: uuid.UUID, began: datetime) -> uuid.UUID:
+    """One key of a sign-in that began then: the key is changed each hour, and that moment stays."""
+    session = uuid.uuid4()
+    connection.execute(
+        "INSERT INTO v3_identity.session (session_id, account_id, session_token_sha256, created_at, token_issued_at, last_seen_at, "
+        "last_authenticated_at, recent_auth_expires_at, idle_expires_at, absolute_expires_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (session, account, hashlib.sha256(session.bytes).digest(), began, NOW, NOW, began, NOW + HOUR, NOW + DAY, NOW + 90 * DAY))
+    return session
+
+
+def test_a_phone_goes_with_the_sign_in_it_has(database):
+    first, later = NOW - 9 * DAY, NOW - DAY
+    was, changed, again = (a_session(database, MINE, began) for began in (first, first, later))
+    # The other member signed in at the same moment, on another phone.
+    other = a_session(database, THEIRS, later)
+
+    def moments():
+        return dict(database.execute(f"SELECT push_address, signed_in_at FROM {TABLE}").fetchall())
+
+    async def scenario(me, them):
+        found = []
+        on = Page(me.client, "mine", session=was)
+        await on.on()
+        await on.on(FIREFOX)
+        await Page(me.client, "theirs", session=other).on(IPHONE)
+        found.append(moments())
+        # The key has been changed: the same sign-in. Then they have signed in anew, on the one phone.
+        for session in (changed, again):
+            assert (await Page(me.client, "mine", session=session).ask("POST", "/here", push_address=CHROME)).status_code == 204
+            found.append(moments())
+        # A phone without messages is only told that.
+        assert (await on.ask("POST", "/here", push_address=CHROME + "-new")).status_code == 204
+        return found
+
+    found = through(database, scenario)
+    assert found[0] == found[1] == {CHROME: first, FIREFOX: first, IPHONE: later}
+    assert found[2] == moments() == {CHROME: later, FIREFOX: first, IPHONE: later}
+
+    async def end(account, moment):
+        pool = await the_apis_own_pool(database)
+        try:
+            async with pool.acquire() as conn:
+                await phones.forget_sign_in(conn, account, moment)
+        finally:
+            await pool.close()
+    asyncio.run(end(MINE, later))
+    assert moments() == {FIREFOX: first, IPHONE: later}
+    asyncio.run(end(MINE, first))
+    assert moments() == {IPHONE: later}
+
+
+def test_somebody_else_on_the_phone_ends_the_messages_of_who_was_there_before(database, companies):
+    a_phone(database, MINE, CHROME)
+    a_phone(database, MINE, FIREFOX)
+
+    async def scenario(me, them):
+        await them.ask("POST", "/here", push_address=CHROME)
+        return await them.there(), len(await me.there())
+    # They have none for it: they have not pressed On.
+    assert through(database, scenario) == ([], 1)
+    a_jump(database, MINE, ONE, NOW - 5 * MINUTE)
+    assert passes(database, NOW, each=companies.said) == [[(FIREFOX, CAN_JUMP)]]
 
 
 @pytest.mark.parametrize("table_there", [True, False])

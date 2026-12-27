@@ -162,7 +162,7 @@ PARTS: Final[tuple[Part, ...]] = (
          "v3_private.member_mark", ("t.kind", "t.thing", "t.mark", "t.changed_at"), ("t.kind", "t.thing")),
     Part("phones", "The phones you have messages on, which messages, and the company they go through.", "v3_private.member_phone",
          ("t.name", "t.carrier", "t.claim", "t.says_little", "split_part(t.push_address, '/', 3) AS goes_through", "t.added_at",
-          "t.told_until", "t.reached_at"), ("t.phone_id",),
+          "t.signed_in_at", "t.told_until", "t.reached_at"), ("t.phone_id",),
          without={"phone_id": _SITE, "phone_key": "a key of your phone", "phone_secret": "a key of your phone"}),
     Part("factions_watched", "The systems whose factions and people are kept count of for you. The counts are the game's, in no member's name.",
          "v3_private.faction_watch", (SYSTEM, ID64, "t.since"), ("t.system_id64",)),

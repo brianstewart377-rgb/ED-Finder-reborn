@@ -177,7 +177,7 @@ def test_what_the_company_is_given_has_nothing_readable_and_is_signed_for_it_alo
     assert handed_in(address, company, key) == ("taken", 201)
     assert handed_in(address, company, key, says="Your claim runs out in 2 days") == ("taken", 201)
     (headers, body), (other, other_body) = seen
-    assert headers["content-encoding"] == "aes128gcm" and (headers["ttl"], headers["urgency"]) == ("43200", "high")
+    assert headers["content-encoding"] == "aes128gcm" and (headers["ttl"], headers["urgency"]) == ("172800", "high")
     # The two kinds cannot be told apart by anything that goes with them.
     assert {**headers, "authorization": ""} == {**other, "authorization": ""} and len(body) == len(other_body)
     assert len(headers["authorization"]) == len(other["authorization"])

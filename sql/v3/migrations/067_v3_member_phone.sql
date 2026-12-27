@@ -10,8 +10,9 @@
 -- with, so that only that phone can read it.
 --
 -- A few rows: one or two a member, and none for most. A row goes when the messages are
--- switched off, when the member signs out on that phone or everywhere, when the company
--- says that the phone is gone, and with the account. It is no history: what was sent is
+-- switched off, when the member signs out on that phone or everywhere, when that sign-in
+-- is ended from another device, when the company says that the phone is gone, and with the
+-- account. It is no history: what was sent is
 -- not kept.
 --
 -- The file creates one empty table and nothing else: no statement in it reads or
@@ -43,6 +44,10 @@ CREATE TABLE IF NOT EXISTS v3_private.member_phone (
     phone_key bytea NOT NULL CHECK (octet_length(phone_key) = 65),
     phone_secret bytea NOT NULL CHECK (octet_length(phone_secret) = 16),
     added_at timestamptz NOT NULL DEFAULT transaction_timestamp(),
+    -- When the member signed in on this phone. With whose it is that is the sign-in itself
+    -- (v3_identity.session, created_at: it stays while the key of a sign-in is changed), so
+    -- a sign-in that is ended takes its phone with it. Empty: not known.
+    signed_in_at timestamptz,
     -- What fell due up to this moment is behind this phone, sent or not. Written before a
     -- message is sent, so that none comes twice.
     told_until timestamptz NOT NULL DEFAULT transaction_timestamp(),

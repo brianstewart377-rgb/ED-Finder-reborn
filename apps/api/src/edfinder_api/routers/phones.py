@@ -6,6 +6,8 @@ and how is in edfinder_api/phones.
 - ``POST``: messages on this phone. The browser gives its address with the company behind
   it, and its two keys. An address that is not one of the three companies' is refused.
 - ``PUT /{phone_id}``: other messages, or another name, from any device.
+- ``POST /here``: the site is open on this phone. From then on the phone belongs to that
+  sign-in, and goes with it.
 - ``DELETE /{phone_id}``: off, from any device. ``POST /off``: off, from the phone itself.
 - ``POST /{phone_id}/test``: one message at once, to see whether it arrives.
 
@@ -159,9 +161,23 @@ async def add_member_phone(request: Request, response: Response, body: NewPhone,
         await _there(conn)
         try:
             async with conn.transaction():
-                return _shown(await phones.switch_on(conn, user.account_id, body.push_address, phone_key, phone_secret, wanted))
+                return _shown(await phones.switch_on(conn, user.session_id, user.account_id, body.push_address, phone_key,
+                                                     phone_secret, wanted))
         except phones.TooMany:
             raise HTTPException(409, "You have messages on %d phones. Switch one of them off first." % phones.MOST) from None
+
+
+@router.post("/here", status_code=204, operation_id="openedOnMemberPhone")
+@limiter.limit("60/minute")
+async def opened_on_member_phone(request: Request, body: PhoneAddress, pool: asyncpg.Pool = Depends(get_pool)) -> Response:
+    """Says that the site is open on this phone. Also where it has no messages."""
+    require_same_origin(request)
+    user = await _member(request)
+    async with pool.acquire() as conn:
+        if await phones.ready(conn):
+            async with conn.transaction():
+                await phones.opened_here(conn, user.session_id, user.account_id, body.push_address)
+    return Response(status_code=204)
 
 
 @router.post("/off", status_code=204, operation_id="leaveMemberPhone")
