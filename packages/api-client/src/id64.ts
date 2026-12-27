@@ -22,17 +22,6 @@ export function parseId64(value: string | bigint): Id64 {
   return integer.toString(10) as Id64;
 }
 
-export const formatId64 = (value: string | bigint): Id64 => parseId64(value);
-
-export function compareId64(
-  left: string | bigint,
-  right: string | bigint,
-): -1 | 0 | 1 {
-  const a = BigInt(parseId64(left));
-  const b = BigInt(parseId64(right));
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
 export function isId64(value: unknown): value is Id64 {
   if (typeof value !== 'string') return false;
   try {

@@ -9,7 +9,6 @@ import {
   realSites,
 } from '$lib/features/haul/__fixtures__/real-sites';
 import {
-  countsText,
   followsTheGame,
   linkPatch,
   planStep,
@@ -64,8 +63,6 @@ describe("Plan's view of Haul's sites", () => {
       [TWO_SITE_SYSTEM, 1, 1, 0],
       [SHIP_SYSTEM, 1, 0, 0],
     ]);
-    expect(countsText(systems[0])).toBe('1 being built, 1 finished');
-    expect(countsText(systems[1])).toBe('1 being built');
     // A site read with no docking seen has no system, and is left out.
     const unplaced = { ...ship, system_id64: null, system_name: null };
     expect(sitesBySystem([unplaced])).toEqual([]);

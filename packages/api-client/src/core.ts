@@ -1,7 +1,6 @@
 /** Canonical same-origin browser transport shared by the V3 application facade. */
 import { parseLosslessJson } from './lossless-json';
 
-export const DEFAULT_API_BASE = '/api';
 export const ADMIN_TOKEN_SESSION_KEY = 'ed_admin_token';
 
 export function canonicalApiPath(path: string): string {
@@ -27,8 +26,6 @@ export function canonicalApiPath(path: string): string {
     throw new TypeError('API paths must stay under /api');
   return `${normalised.pathname}${normalised.search}${normalised.hash}`;
 }
-
-export const resolveApiUrl = canonicalApiPath;
 
 export class ApiError extends Error {
   constructor(
@@ -135,7 +132,3 @@ export async function apiRequest<T>(
     );
   return body as T;
 }
-
-
-/** Compatibility name retained while React remains migration evidence. */
-export const jsonFetch = apiRequest;

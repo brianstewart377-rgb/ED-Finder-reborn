@@ -87,7 +87,7 @@ which has a mark that says so.
 The side panel (`components/SidePanel.svelte`) and the explained word
 (`explore/Term.svelte`) are part of the kit too. The shared classes
 (`primary-button`, `secondary-button`, `quiet-button`, `kit-pill`, `panel`,
-`panel-heading`, `plan-pane`) wear the same paint.
+`plan-pane`) wear the same paint.
 
 What a word means is written once, in `lib/words/glossary.ts`: `<Term of="t2" />`
 puts it on the word, and "What the words mean" at the foot of every page lists

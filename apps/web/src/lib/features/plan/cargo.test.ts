@@ -5,7 +5,6 @@ import {
   allTonnes,
   cargoStep,
   hasCargo,
-  tripsAt,
   tripsPhrase,
   tripsShort,
 } from './cargo';
@@ -38,16 +37,6 @@ describe("a plan's cargo", () => {
     expect(beforeBuilding.first_port?.tonnes).toBe(21_835);
     expect(allTonnes(beforeBuilding)).toBe(566_707);
     expect(allTonnes(allBuilt)).toBe(0);
-  });
-
-  it('counts trips at a hold size, a part load being one more trip', () => {
-    expect(tripsAt(353_544, 257)).toBe(1_376);
-    expect(tripsAt(257, 257)).toBe(1);
-    expect(tripsAt(258, 257)).toBe(2);
-    expect(tripsAt(0, 257)).toBe(0);
-    // Without a hold size there is nothing to count trips at.
-    expect(tripsAt(353_544, null)).toBeNull();
-    expect(tripsAt(353_544, 0)).toBeNull();
   });
 
   describe('trips in words', () => {

@@ -7,7 +7,6 @@ import {
   MAX_BODIES_PARAMETER_LENGTH,
   REACH_OPTIONS,
   SEARCH_RADIUS_OPTIONS,
-  effectiveSearchRadius,
   normalizeReach,
   normalizeSearchRadius,
   parseExploreSearchParams,
@@ -179,10 +178,9 @@ describe('Explore search URL', () => {
     ).toBe('selected=42');
   });
 
-  it('retains the chosen radius while count filters cap the applied radius', () => {
+  it('retains the chosen radius while count filters are on', () => {
     const result = parse('near=42&radius=2000&bodies=elw_count:1-');
     expect(result.radius).toBe(2000);
-    expect(effectiveSearchRadius(result.radius, result.bodyFilters)).toBe(500);
     expect(result.canonical.get('radius')).toBe('2000');
     const cleared = serializeExploreSearchParams(
       { ...result, bodyFilters: {} },
@@ -190,9 +188,7 @@ describe('Explore search URL', () => {
     );
     const resumed = parse(cleared.toString());
     expect(resumed.bodyFilters).toEqual({});
-    expect(effectiveSearchRadius(resumed.radius, resumed.bodyFilters)).toBe(
-      2000,
-    );
+    expect(resumed.radius).toBe(2000);
     expect(resumed.near).toBe('42');
   });
 

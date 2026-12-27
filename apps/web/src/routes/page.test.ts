@@ -14,7 +14,6 @@ import {
   getExobiologyMySamples,
   getHaul,
   getHaulCarriers,
-  getHealth,
 } from '$lib/api/client';
 import { auth } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
@@ -34,10 +33,8 @@ vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
-  getHealth: vi.fn(),
 }));
 
-const mockedGetHealth = vi.mocked(getHealth);
 const mockedGetAuthSession = vi.mocked(getAuthSession);
 const mockedAutocomplete = vi.mocked(autocompleteSystems);
 const system = {
@@ -66,12 +63,6 @@ describe('ED-Finder V3 home and shell', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockedGoto.mockResolvedValue(undefined);
-    mockedGetHealth.mockResolvedValue({
-      status: 'ok',
-      database: 'connected',
-      version: 'test',
-      build_sha: 'abc',
-    });
     mockedGetAuthSession.mockResolvedValue({
       authenticated: false,
       user: null,
@@ -108,7 +99,6 @@ describe('ED-Finder V3 home and shell', () => {
     expect(
       screen.getByText('You can look around without signing in.'),
     ).toBeVisible();
-    expect(mockedGetHealth).not.toHaveBeenCalled();
     expect(mockedAutocomplete).not.toHaveBeenCalled();
   });
 
@@ -344,8 +334,6 @@ describe('ED-Finder V3 home and shell', () => {
     expect(
       await screen.findByRole('button', { name: 'Retry' }),
     ).toBeInTheDocument();
-    // The developer panel that showed the catalogue connection is gone.
-    expect(mockedGetHealth).not.toHaveBeenCalled();
     expect(
       screen.getByRole('navigation', { name: 'Product journey' }),
     ).toBeInTheDocument();
