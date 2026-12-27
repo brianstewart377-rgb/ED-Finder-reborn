@@ -38,6 +38,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getFlightDays: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
   getTrips: vi.fn(),
 }));
 
@@ -130,6 +131,7 @@ beforeEach(async () => {
     planned: [],
   });
   known();
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({});
   fakeChanges.begin('account-a');
   vi.mocked(api.getChanges).mockImplementation(fakeChanges.answer);
   vi.mocked(api.getAuthSession).mockResolvedValue({

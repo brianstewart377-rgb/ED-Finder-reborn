@@ -34,6 +34,7 @@ const [NEAREST, SECOND, THIRD] = STARS;
 const NOTHING: MapData = {
   results: null,
   showing: null,
+  me: null,
   journeys: null,
   colonies: null,
   carriers: null,
