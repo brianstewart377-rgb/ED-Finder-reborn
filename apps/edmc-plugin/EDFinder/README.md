@@ -276,7 +276,8 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
   While there is something to do in the system this has the screen, and the tracker's waits: there
   is only ever one of the two. With stops to buy at it is the other way round: the next stop stays,
-  with the best planet of the system in one line below it, until you map or sample a planet. It is
+  with the best planet of the system in one line below it, until you explore: until you use the full
+  spectrum scanner, map a planet or take a sample. It is
   not there while you are docked. The older EDMCOverlay has
   the first of these in plain lines, low on the right.
   - **The planet you are at**, or have just mapped: whether anyone has walked there, each kind of
@@ -404,7 +405,10 @@ Then in EDMC's main window:
 - **While a trip has stops left** (a list you sent from ED-Finder's Map page, or one
   place to sell at), **or stops to buy at**, EDMC shows only the **Next stop**, so that there are
   never two different systems to go to. **Next target** is back after the last stop,
-  or when you press **Take it off** on the page. The line **Here** stays.
+  or when you press **Take it off** on the page. The line **Here** stays. A list to buy at that you left
+  unfinished hides it only until you explore: use the full spectrum scanner, map a planet or take a
+  sample, and both are there. Dock at a stop of the list, or press **Next** or **Back**, and the list
+  leads again.
 - **At a stop of a trip** it says **Here** too, with the life to look for: `Here: Stratum
   Tectonicas on D 4 and D 6`. An older trip names the planets alone.
 - When you arrive, the line **Here** says which planets to look at, until you have

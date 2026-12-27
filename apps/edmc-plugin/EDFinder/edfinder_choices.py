@@ -128,7 +128,7 @@ SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you for the life you choose beside it, from ED-Finder's own list. Needs "
     "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
     "the distance below, what you look for and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it. "
-    "While a trip you sent has stops left, or stops to buy at, only the next stop is shown and nothing is asked. "
+    "While a trip you sent has stops left, only the next stop is shown and nothing is asked. The same with stops to buy at, until you explore. "
     "When you press Skip it sends that system and its planets, and they are skipped on ED-Finder's Exobiology page too, "
     "for all your commanders, until you put them back there.")
 
@@ -167,7 +167,7 @@ DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
     "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
     "when something happens. What your build needs waits meanwhile: only one of the two is there. With stops to buy at, "
-    "those stay instead.")
+    "those stay instead, until you explore.")
 NO_OVERLAY = (
     "What to do here can be drawn over the game too, once EDMC has an overlay plugin: EDMCModernOverlay or EDMCOverlay.")
 

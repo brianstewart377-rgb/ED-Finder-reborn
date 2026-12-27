@@ -75,6 +75,9 @@ FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
 # For how many lists it is kept what was bought: one for each commander, and some.
 LISTS_KEPT = 8
 NEXT, BACK = "Next", "Back"
+# What nobody does in passing: a planet's map, and a sample. (And a scan with the full spectrum
+# scanner, which the game calls "Detailed"; what the ship scans by itself has another word.)
+EXPLORES = ("SAAScanComplete", "SAASignalsFound", "ScanOrganic")
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -289,6 +292,8 @@ class Route:
         self.loads = 0
         # A trip is back that had waited while they shopped: said until they are at its next stop.
         self.back_on_trip = False
+        # They have looked for life since they were last at a stop of the list, or moved it.
+        self.exploring = False
         # The last stop was left since EDMC was started: said once, until the next docking.
         self.finished = False
         self.not_before = 0.0
@@ -308,6 +313,8 @@ class Route:
         state = state if isinstance(state, dict) else {}
         with self.lock:
             self._in_the_game(kind)
+            if kind in EXPLORES or (kind == "Scan" and entry.get("ScanType") == "Detailed"):
+                self._explores(True)
             if entry.get("Taxi") is True or entry.get("Multicrew") is True:
                 return  # their own ship stays where it is
             self._flown_by(state.get("FID") or (entry.get("FID") if kind == "LoadGame" else None))
@@ -334,6 +341,14 @@ class Route:
             elif kind in ("MarketBuy", "MarketSell") and self.here and whole(entry.get("MarketID")) in (None, self.dock):
                 count = whole(entry.get("Count")) or 0
                 self._buys(str(entry.get("Type") or "").strip().lower(), count if kind == "MarketBuy" else -count)
+
+    def _explores(self, yes: bool) -> None:
+        """A list of stops to buy at can be left for days with something still to buy. While they
+        explore it says no longer where to go next; a stop of it, or a press of Next or Back, does
+        that again."""
+        if yes != self.exploring:
+            self.exploring = yes
+            self._changed()
 
     def _in_the_game(self, kind: Any) -> None:
         """ED-Finder is told at once when that has changed. EDMC says "ShutDown" of a game
@@ -366,6 +381,7 @@ class Route:
             self.whose = ""
             self._changed()
         self.pilot = pilot
+        self._explores(False)
         route = self.route
         if route is not None and route.commander not in (None, pilot):
             if route.done != self.known:
@@ -403,6 +419,8 @@ class Route:
             # The game was closed at the stop and it is somewhere else now.
             self._left()
         self.dock = market
+        if self.route is not None and any(stop.market == market for stop in self.route.stops):
+            self._explores(False)
         if self.carrying and self._where_it_is_for() is not None:
             self.carrying = False
             self._changed()
@@ -539,6 +557,7 @@ class Route:
         if route is None or not 0 <= done <= len(route.stops) or done == route.done:
             return
         self._turn_to(route, done)
+        self._explores(False)
         self.carrying = self.back_on_trip = False
         self.finished = done == len(route.stops)
         self.here = False
@@ -704,6 +723,7 @@ class Route:
             if before is not None and before.id == found.id and (before.done == found.done or before.done != asked):
                 # Nothing new; or it moved on here while ED-Finder was answering, which goes with the next round.
                 return
+            self._explores(False)
             self.finished = self.here = self.carrying = False
             self.back_on_trip = (before is not None and not before.stops[0].trip and found.stops[0].trip
                                  and 0 < found.done < len(found.stops))
@@ -807,15 +827,16 @@ class Route:
             return (route.id, place, self.loads, to.market), to.system
 
     def shopping(self) -> bool:
-        """Whether a stop to buy at is next, or the place that it is for."""
+        """Whether a stop to buy at is next, or the place that it is for, and they are on it."""
         with self.lock:
             stop = self._stop()
-            return stop is not None and not stop.trip
+            return stop is not None and not stop.trip and not self.exploring
 
     def leads(self) -> bool:
         """Whether a stop of either kind says where to go next."""
         with self.lock:
-            return self._stop() is not None
+            stop = self._stop()
+            return stop is not None and (stop.trip or not self.exploring)
 
     def on_trip(self) -> bool:
         """Whether a system of a trip is next."""

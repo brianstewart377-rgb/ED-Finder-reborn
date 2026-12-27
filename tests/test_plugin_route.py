@@ -1137,6 +1137,39 @@ def test_only_a_system_of_a_trip_still_to_go_to_is_being_on_a_trip(tripper, pilo
     assert tripper.route.on_trip() is True
 
 
+@pytest.mark.parametrize("explores", [
+    ("Scan", {"ScanType": "Detailed"}), ("SAAScanComplete", {}), ("SAASignalsFound", {}), ("ScanOrganic", {"ScanType": "Log"})], ids=str)
+def test_a_list_left_unfinished_says_where_to_go_until_they_explore(pilot, explores):
+    """It can be left for a week: then the next target is what they want to see."""
+    kind, more = explores
+    # What the ship does by itself on the way to a shop is no exploring.
+    for passing in ({"ScanType": "AutoScan"}, {"ScanType": "Basic"}, {}):
+        pilot.line("Scan", **passing)
+    pilot.line("FSSDiscoveryScan", BodyCount=9)
+    assert pilot.route.leads() and pilot.route.shopping()
+    said, seen = pilot.lines(), pilot.route.seen()
+    pilot.line(kind, **more)
+    assert not pilot.route.leads() and not pilot.route.shopping() and pilot.route.seen() != seen
+    # The stop stays in the window, and another place they dock at brings nothing back.
+    assert pilot.lines() == said
+    pilot.later()
+    pilot.dock(ELSEWHERE)
+    pilot.line("Undocked")
+    assert not pilot.route.leads()
+    pilot.dock(THIRD)
+    assert pilot.route.leads() and pilot.route.shopping()
+    for again in (pilot.route.next, pilot.route.back, lambda: (pilot.site.send(), pilot.later())):
+        pilot.line(kind, **more)
+        assert not pilot.route.leads()
+        again()
+        assert pilot.route.leads(), again
+
+
+def test_a_trip_says_where_to_go_also_while_they_explore(tripper):
+    tripper.line("ScanOrganic", ScanType="Log")
+    assert tripper.route.leads() and not tripper.route.shopping()
+
+
 def test_the_next_target_goes_with_a_trip_and_comes_back_after_it(screen, tripper, monkeypatch):  # noqa: F811
     config, seen = FakeConfig(**{plugin.PLACE_SETTING: plugin.YES, plugin.TARGET_SETTING: plugin.YES}), []
     monkeypatch.setattr(plugin, "_target", plugin.NextTarget(
