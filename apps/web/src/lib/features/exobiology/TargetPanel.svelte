@@ -9,7 +9,6 @@
   import FigureRow from '$lib/features/explore/FigureRow.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import StarBall from '$lib/features/explore/StarBall.svelte';
-  import { lightYears } from '$lib/features/haul/haul';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
@@ -21,7 +20,6 @@
     chanceReasons,
     chanceText,
     goodSignals,
-    jumpsText,
     millions,
     onDay,
     percent,
@@ -35,7 +33,7 @@
   let {
     target,
     stop,
-    start,
+    way,
     now,
     mark,
     onmark,
@@ -45,8 +43,8 @@
   }: {
     target: ExobiologyTarget;
     stop: ExobiologyStop;
-    /** The system searched around. */
-    start: string;
+    /** How far it is, and from where. */
+    way: string;
     now: Date;
     mark: ExobiologyMark | null;
     onmark: (as: ExobiologyMark | null) => void;
@@ -99,7 +97,7 @@
 <SidePanel
   id="exo-panel"
   heading={target.body_name}
-  subtitle={`${jumpsText(stop.jumps)}, ${lightYears(stop.distance_ly)} from ${start}`}
+  subtitle={way}
   label={`Why ${target.body_name}`}
   open
   {onclose}

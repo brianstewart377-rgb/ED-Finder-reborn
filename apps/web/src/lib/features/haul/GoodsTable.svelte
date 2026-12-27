@@ -120,6 +120,7 @@
     <th
       scope="row"
       title={`${tonnes(good.provided)} of ${tonnes(good.required)} delivered`}
+      data-hint="over"
       style:--share={good.required > 0 ? good.provided / good.required : 0}
       ><span class="haul-good"
         ><span class="haul-good-name"

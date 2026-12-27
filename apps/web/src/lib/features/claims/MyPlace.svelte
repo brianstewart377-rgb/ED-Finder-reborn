@@ -9,14 +9,11 @@
   import { clockOf } from '$lib/features/build/first-port';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import { thisMinute } from '$lib/words/this-minute';
-  import { beaconBy } from './beacon';
-  import BeaconBy from './BeaconBy.svelte';
   import type { MyPlace } from './my-place.svelte';
 
   let { id64, mine }: { id64: Id64; mine: MyPlace } = $props();
   const now = $derived(thisMinute());
   const due = $derived(clockOf(mine.claim, $claimMarks.value, now));
-  const beacon = $derived(beaconBy(mine.claim, $claimMarks.value, now));
   const haul = $derived(resolve(`/build/haul?system=${id64}`));
   const lines = $derived([
     ...(mine.plan === null
@@ -42,7 +39,7 @@
   ]);
 </script>
 
-{#if lines.length > 0 || due || beacon}
+{#if lines.length > 0 || due}
   <ul class="my-place" aria-label="Yours here" data-my-place>
     {#each lines as { what, words, href, icon: Icon } (what)}
       <li>
@@ -55,7 +52,6 @@
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       </li>
     {/each}
-    {#if beacon}<li><BeaconBy claim={mine.claim} {now} /></li>{/if}
     {#if due}
       <li class="due">
         <FirstPortClock claim={mine.claim} {now} />

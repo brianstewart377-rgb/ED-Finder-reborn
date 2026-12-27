@@ -11,8 +11,8 @@
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import {
+    wayWords,
     IF_ALL_THERE,
-    jumpsText,
     listed,
     millions,
     percent,
@@ -195,9 +195,9 @@
 >
   {#snippet under()}
     {#if target}<p class="way" data-testid="now-target-way">
-        Next target: {isHere
-          ? 'here'
-          : `${jumpsText((way ?? target).jumps)}, ${lightYears(way?.ly ?? target.distance_ly)}`}
+        {isHere
+          ? 'You are at your next target'
+          : `Next target: ${wayWords(way ?? { jumps: target.jumps, ly: target.distance_ly }, false, { between: ', ' })}`}
       </p>{/if}
   {/snippet}
   {#snippet acts()}

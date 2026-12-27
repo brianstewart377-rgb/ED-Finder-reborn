@@ -666,6 +666,23 @@ describe('choosing the system to plan', () => {
       expect((await axe.run(document.body)).violations).toEqual([]);
     });
 
+    it('says by when its beacon is to be placed, for the first day', async () => {
+      const claimedAgo = (days: number) =>
+        vi.mocked(api.getHaulSites).mockResolvedValue({
+          sites: [],
+          claims: [claim(days)],
+        });
+      claimedAgo(0.5);
+      render(PlanChooser);
+      expect(await cardOf(REAL_SYSTEM)).toHaveTextContent(
+        /Place the beacon by \d\d:\d\d (today|tomorrow), if you have not yet\. .*First port due by/u,
+      );
+      cleanup();
+      claimedAgo(2);
+      render(PlanChooser);
+      expect(await cardOf(REAL_SYSTEM)).not.toHaveTextContent('beacon');
+    });
+
     it('turns amber in the last week, and takes the day the game shows', async () => {
       vi.mocked(api.getHaulSites).mockResolvedValue({
         sites: [],

@@ -234,7 +234,7 @@ it('keeps the list they fly along, measures from where they are, and looks from 
   // There: the first one is no way at all, and it is done.
   lastSeen.mockResolvedValue(seen(FIRST.system));
   await lookAgain(5);
-  await waitFor(() => expect(card()).toHaveTextContent('Here · 0 ly'));
+  await waitFor(() => expect(card()).toHaveTextContent('You are at it'));
   await fireEvent.click(screen.getByTestId('exo-go'));
   await screen.findByText(
     `Done with ${FIRST.system.name}. Copied ${SECOND.system.name}.`,
@@ -261,7 +261,7 @@ it('takes flying to one of the targets for using the list, though nothing was pr
   await open();
   lastSeen.mockResolvedValue(seen(FIRST.system));
   await lookAgain(5);
-  await waitFor(() => expect(card()).toHaveTextContent('Here · 0 ly'));
+  await waitFor(() => expect(card()).toHaveTextContent('You are at it'));
   lastSeen.mockResolvedValue(seen(BETWEEN));
   await lookAgain(5);
   await waitFor(() => expect(line()).toHaveTextContent('Between Stars'));

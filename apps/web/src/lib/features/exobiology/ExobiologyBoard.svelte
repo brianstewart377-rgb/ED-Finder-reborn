@@ -53,7 +53,6 @@
     LATELY_MS,
     createLastSeen,
   } from '$lib/features/last-seen/last-seen.svelte';
-  import { lightYears } from '$lib/features/haul/haul';
   import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
@@ -79,7 +78,7 @@
     JUMP_RANGE_MAX,
     JUMP_RANGE_MIN,
     jumpRange,
-    jumpsText,
+    wayWords,
     lastSeenLine,
     leading,
     leadingStops,
@@ -458,12 +457,17 @@
   /** How far it is: from the stop before on a trip and in a good order, else from
    * the start. */
   function wayTo(stop: ExobiologyStop): string {
-    const leg = legs?.get(stop.system.id64);
-    const first = legs?.keys().next().value === stop.system.id64;
+    const { id64 } = stop.system;
+    const leg = legs?.get(id64);
+    const atIt = own?.system.id64 === id64;
+    const start = measured!.start.name;
+    const first = legs?.keys().next().value === id64;
     // The first of a trip is flown from where they are: that goes without saying.
     if (!leg || (onTrip && first))
-      return `${jumpsText(stop.jumps)} · ${lightYears(stop.distance_ly)}${legs && !first && stop.jumps ? ` from ${measured!.start.name}` : ''}`;
-    return `${jumpsText(leg.jumps)} · ${lightYears(leg.ly)} from ${first ? measured!.start.name : 'the stop before'}`;
+      return wayWords({ jumps: stop.jumps, ly: stop.distance_ly }, atIt, {
+        from: legs && !first ? start : '',
+      });
+    return wayWords(leg, atIt, { from: first ? start : 'the stop before' });
   }
 
   function putInOrder(): void {
@@ -1352,7 +1356,11 @@
       {target}
       {stop}
       {now}
-      start={measured.start.name}
+      way={wayWords(
+        { jumps: stop.jumps, ly: stop.distance_ly },
+        own?.system.id64 === stop.system.id64,
+        { between: ', ', from: measured.start.name },
+      )}
       mark={marks[target.body_id] ?? null}
       {skipMeans}
       whose={listCodex}

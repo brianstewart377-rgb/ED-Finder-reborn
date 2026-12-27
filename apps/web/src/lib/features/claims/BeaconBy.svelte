@@ -11,7 +11,8 @@
   import { beaconBy, beaconWords, isSoon } from './beacon';
   import { beaconStop } from './go-and-claim';
 
-  let { claim, now }: { claim: HaulClaim | null; now: Date } = $props();
+  let { claim, now }: { claim: HaulClaim | null | undefined; now: Date } =
+    $props();
   const by = $derived(beaconBy(claim, $claimMarks.value, now));
 </script>
 
