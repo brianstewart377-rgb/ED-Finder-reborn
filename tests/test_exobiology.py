@@ -1242,7 +1242,8 @@ def site(monkeypatch, found):
     async def the_galaxy(_):
         return "v3_gen_test"
 
-    async def start_system(_, schema, id64):
+    async def start_system(_, schema, id64, account_id=None):
+        assert account_id in (None, MEMBER)
         record = real.records().get(id64)
         return record and {"id64": id64, "name": record["name"], "x_ly": 1.0, "y_ly": 2.0, "z_ly": 3.0}
 
@@ -1365,6 +1366,10 @@ def places(site, monkeypatch):
         # Their own that buys samples.
         carrier: own_carrier.OwnCarrier | None = None
 
+        def at(self, id64: int) -> tuple[float, float, float] | None:
+            x, y, z = self.where.get(id64, (0.0, 0.0, 0.0))
+            return targets.placed({"id64": id64, "x_ly": x, "y_ly": y, "z_ly": z})
+
     placed = Placed()
     placed.looked_from = []
 
@@ -1373,7 +1378,7 @@ def places(site, monkeypatch):
 
     async def last_seen(*asked):
         placed.whose = asked[-1]
-        return placed.seen and targets.LastSeen(placed.seen, "Somewhere", SEEN_AT, "journal")
+        return placed.seen and targets.LastSeen(placed.seen, "Somewhere", SEEN_AT, "journal", placed.at(placed.seen))
 
     async def where(_, schema, systems):
         return {id64: placed.where[id64] for id64 in systems if id64 in placed.where}
@@ -1427,8 +1432,8 @@ def test_each_of_two_commanders_comes_with_a_place_and_a_jump_of_their_own(site,
     """The first hauls, the second explores and was seen last, and a third has never been seen."""
     ids = {fid: uuid.uuid4() for fid in ("F1", "F2", "F3")}
     names = {"F1": "Test Commander One", "F2": "Test Commander Two", "F3": "Test Commander Three"}
-    where = {ids["F1"]: targets.LastSeen(SOL, "Sol", SEEN_AT - timedelta(minutes=17), "plugin"),
-             ids["F2"]: targets.LastSeen(5, "Far Out", SEEN_AT, "plugin")}
+    where = {ids["F1"]: targets.LastSeen(SOL, "Sol", SEEN_AT - timedelta(minutes=17), "plugin", places.at(SOL)),
+             ids["F2"]: targets.LastSeen(5, "Far Out", SEEN_AT, "plugin", places.at(5))}
     jumps = {ids["F1"]: 14.2, ids["F2"]: 71.5, None: 99.0}
     asked = []
 
@@ -1578,8 +1583,8 @@ def test_life_flown_past_is_measured_from_the_commander_who_is_named(site, place
 
     async def last_seen(_, schema, account_id, whose=None):
         asked.append(account_id)
-        return targets.LastSeen(5, "Far Out", SEEN_AT, "plugin") if whose == one else (
-            targets.LastSeen(SOL, "Sol", SEEN_AT, "plugin"))
+        return targets.LastSeen(5, "Far Out", SEEN_AT, "plugin", places.at(5)) if whose == one else (
+            targets.LastSeen(SOL, "Sol", SEEN_AT, "plugin", places.at(SOL)))
 
     measured = []
 
