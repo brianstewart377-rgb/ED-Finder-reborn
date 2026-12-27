@@ -179,10 +179,9 @@
             <BigNumber
               label={old === null
                 ? `If you die now you lose ${more ? 'at least' : 'about'}`
-                : asItWas(old)}
+                : `${asItWas(old)}${more ? ', at least' : ''}`}
               value={holding.total_cr}
-              format={(sum) =>
-                `${more && old !== null ? 'at least ' : ''}${credits(sum)}`}
+              format={credits}
               quiet={old !== null}
             />
           </div>

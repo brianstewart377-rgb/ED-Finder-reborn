@@ -448,7 +448,7 @@ describe('what the member would lose', () => {
     await openAndRead();
     expect(
       screen.getByRole('heading', {
-        name: 'On 30 November, 12:30 at least 12.0 M',
+        name: 'On 30 November, 12:30, at least 12.0 M',
       }),
     ).toBeVisible();
   });
