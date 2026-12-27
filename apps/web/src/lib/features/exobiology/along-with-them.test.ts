@@ -191,7 +191,7 @@ it('measures from another place as the site does', () => {
 it('looks again by itself while nothing on the list has been pressed, but not all the time', async () => {
   await open();
   expect(targets()).toEqual([real.start.id64]);
-  expect(line()).toHaveTextContent('You were seen there 9 minutes ago.');
+  expect(line()).toHaveTextContent('You were in Eta Carinae 9 minutes ago.');
   // The same place again asks nothing.
   await lookAgain();
   expect(targets()).toHaveLength(1);
@@ -218,7 +218,7 @@ it('looks again by itself while nothing on the list has been pressed, but not al
   expect(screen.queryByTestId('exo-loading')).toBeNull();
   reply({ ...elsewhere, start: BETWEEN });
   await waitFor(() => expect(names()[0]).toBe(elsewhere.stops[0].system.name));
-  expect(line()).toHaveTextContent('You were seen there');
+  expect(line()).not.toHaveTextContent('Distances are from there');
 });
 
 it('keeps the list they fly along, measures from where they are, and looks from there when asked', async () => {
@@ -319,7 +319,7 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
     ['Test Commander Two, 17 minutes ago', 'false'],
   ]);
   expect(line()).toHaveTextContent(
-    'Test Commander One was seen there 9 minutes ago.',
+    'Test Commander One was in Eta Carinae 9 minutes ago.',
   );
   // How far they jump is their own.
   expect(screen.getByLabelText('Jump range, ly')).toHaveValue('71.5');

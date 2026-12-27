@@ -7,7 +7,7 @@
   import CodexMark from './CodexMark.svelte';
   import type { Whose } from './codex-mark';
   import {
-    bonusChip,
+    bonusBadge,
     bonusReason,
     chanceReason,
     chanceText,
@@ -45,7 +45,7 @@
 
 <ul class="planets">
   {#each planets as planet (planet.body_id)}
-    {@const badge = bonusChip(planet, now)}
+    {@const badge = bonusBadge(planet, now)}
     {@const first = leading(planet)}
     {@const flownPast = passed[planet.body_id]}
     <li>

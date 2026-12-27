@@ -38,7 +38,6 @@
     anotherOne,
     isLately,
     placeIsOld,
-    seenThere,
     whereNow,
     whyOld,
     type Seen,
@@ -60,7 +59,7 @@
   import { pickedOne } from './codex-mark';
   import {
     betterFurtherOut,
-    bonusChip,
+    bonusBadge,
     chanceText,
     eachWithItsChance,
     DISTANCES,
@@ -84,6 +83,7 @@
     payRange,
     perHour,
     planetPay,
+    sameForAll,
     searchedLine,
     shortBody,
     showLeftOut,
@@ -310,6 +310,13 @@
   );
   const oneSpecies = $derived(answer?.looking_for.species.length === 1);
   const pays = $derived(answer ? payRange(answer) : null);
+  /** The bonus's odds, where they are the same for all of them. */
+  const same = $derived(
+    sameForAll(
+      waiting.flatMap(({ open }) => open),
+      now,
+    ),
+  );
   const lead = $derived(leadingStops(waiting));
   let list = $state<HTMLUListElement>();
   const account = $derived($auth.user?.account_id);
@@ -667,6 +674,9 @@
     );
   }
 
+  /** What the chip of each planet says of the first-time bonus. */
+  const UNTOUCHED =
+    'Of ten planets like this one, how many nobody has walked on yet: by its weight, its signals of life, how old its record is and how near people live. Nobody has said so of this one. Where nobody has walked, the first-time bonus is there. Where somebody has, it still is about 1 time in 4.';
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 </script>
 
@@ -811,32 +821,26 @@
       </Panel>
     {:else}
       <MarksUnreachable marks={planetMarks} what="Done and Skip" />
-      <div class="summary">
-        <h2 data-testid="exo-total">
-          {answer.total === 0
-            ? `You have sampled every likely planet within ${lookedTo(answer)} ly of ${answer.start.name}`
-            : totalLine(answer)}
-        </h2>
-        {#if own && follows}
-          <p class="whose" data-testid="exo-last-place">
-            {#if moved}
-              {@const [who, place, when] = whereNow(moved, where.now)}
+      <!-- Above the next target, and as high whatever is said: nothing moves
+           under a finger when they have jumped. -->
+      {#if (own && follows) || (aside && where.of(aside.begun.fid)?.commander)}
+        <div class="summary">
+          {#if own && follows}
+            {@const [who, place, when] = whereNow(own, where.now)}
+            <p class="whose" data-testid="exo-last-place">
               <span role="status"
-                >{who} <strong>{place}</strong>{when}.{moved.place
+                >{who} <strong>{place}</strong>{when}.{moved?.place
                   ? ' Distances are from there.'
                   : ''}</span
               >
-              <Key onclick={() => lookFrom(moved)}>Look from there</Key>
-            {:else}
-              {@const old = placeIsOld(own, where.now)}
-              <span
-                >{`${seenThere(own, where.now)}.${old ? ' ' : ''}`}{#if old}<Term
-                    label="Why so old?"
-                    help={whyOld(own)}
-                  />{/if}</span
-              >
-            {/if}
-          </p>
+              {#if moved}<Key onclick={() => lookFrom(moved)}
+                  >Look from there</Key
+                >{:else if placeIsOld(own, where.now)}<Term
+                  label="Why so old?"
+                  help={whyOld(own)}
+                />{/if}
+            </p>
+          {/if}
           {#if other}
             {@const [who, place, when] = whereNow(other, where.now)}
             <p class="whose" data-testid="exo-other-place">
@@ -847,18 +851,44 @@
               >
             </p>
           {/if}
-        {/if}
-        {#if aside && where.of(aside.begun.fid)?.commander}
-          {@const list = aside}
-          <p class="whose" data-testid="exo-aside">
-            {#if own?.commander}<span role="status"
-                >This list is for {own.commander}.</span
-              >{/if}
-            <Key onclick={() => takeBack(list)}
-              >Back to {where.of(list.begun.fid)?.commander}'s list</Key
-            >
-          </p>
-        {/if}
+          {#if aside && where.of(aside.begun.fid)?.commander}
+            {@const list = aside}
+            <p class="whose" data-testid="exo-aside">
+              {#if own?.commander}<span role="status"
+                  >This list is for {own.commander}.</span
+                >{/if}
+              <Key onclick={() => takeBack(list)}
+                >Back to {where.of(list.begun.fid)?.commander}'s list</Key
+              >
+            </p>
+          {/if}
+        </div>
+      {/if}
+
+      <div class="list" {@attach noticeUse}>
+        {#key answer}
+          {#if answer.total > 0}<NextStop
+              stop={waiting[0]?.stop ?? null}
+              way={waiting[0] ? wayTo(waiting[0].stop) : ''}
+              planets={waiting[0]?.open ?? []}
+              named={!oneSpecies}
+              {whose}
+              after={waiting[1]?.stop ?? null}
+              note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
+              onmark={markPlanets}
+              onundo={(planets) => markPlanets(planets, null)}
+              {skipMeans}
+              onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
+            />{/if}
+        {/key}
+      </div>
+
+      <div class="summary">
+        <h2 data-testid="exo-total">
+          {answer.total === 0
+            ? `You have sampled every likely planet within ${lookedTo(answer)} ly of ${answer.start.name}`
+            : totalLine(answer)}
+        </h2>
         <p>
           {oneSpecies
             ? `${answer.looking_for.name} pays`
@@ -869,6 +899,11 @@
             help="Paid to the first commander to sell a species from that planet. It is gone in systems people live in, so those are left out."
           />.
         </p>
+        {#if same}
+          <p data-testid="exo-same-bonus">
+            <Term label={`${same}, each of these`} help={UNTOUCHED} />
+          </p>
+        {/if}
         {#if sampledUpTo && answer.total > 0}
           <p data-testid="exo-sampled-up-to">
             <Term
@@ -892,20 +927,6 @@
       </div>
 
       <div class="list" {@attach noticeUse}>
-        {#key answer}
-          {#if answer.total > 0}<NextStop
-              stop={waiting[0]?.stop ?? null}
-              way={waiting[0] ? wayTo(waiting[0].stop) : ''}
-              planets={waiting[0]?.open ?? []}
-              after={waiting[1]?.stop ?? null}
-              note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
-              onmark={markPlanets}
-              onundo={(planets) => markPlanets(planets, null)}
-              {skipMeans}
-              onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
-            />{/if}
-        {/key}
-
         {#if rows.length > 0}
           <div class="legend">
             <h2>{order ? 'In a good order' : 'Best first'}</h2>
@@ -923,12 +944,14 @@
                   : 'All that is likely to live on a planet is in it, each species by its own chance, and the time for each too. Systems where something only can grow come last.'
               }`}
             />
-            <Term
-              label="Bonus"
-              help={answer.walks_recorded
-                ? 'Whether the first-time bonus is probably still there. "Walked on" and "Seen free" come from what players reported. The others are odds: nobody has said who has walked there.'
-                : 'Whether the first-time bonus is probably still there. These are odds: ED-Finder has no record yet of who has walked where.'}
-            />
+            {#if !same}<Term
+                label="Untouched"
+                help={`${UNTOUCHED}${
+                  answer.walks_recorded
+                    ? ' "Walked on" and "Not walked on" come from what players reported.'
+                    : ' ED-Finder has no record yet of who has walked where.'
+                }`}
+              />{/if}
           </div>
           {#if waiting.length > 0 && (canOrder || account)}
             <div class="route">
@@ -1141,10 +1164,12 @@
 
 {#snippet bonus(target: ExobiologyTarget)}
   {#if !target.sampled_at}
-    {@const badge = bonusChip(target, now)}
-    <span class="bonus"
-      ><Badge tone={TONES[badge.tone]}>{badge.text}</Badge></span
-    >
+    {#if !same}
+      {@const badge = bonusBadge(target, now)}
+      <span class="bonus"
+        ><Badge tone={TONES[badge.tone]}>{badge.text}</Badge></span
+      >
+    {/if}
     <CodexMark {target} {whose} />
   {/if}
 {/snippet}

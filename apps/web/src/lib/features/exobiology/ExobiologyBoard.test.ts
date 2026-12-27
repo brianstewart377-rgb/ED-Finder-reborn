@@ -35,7 +35,6 @@ import { withOnly } from './what-is-left';
 import {
   betterFurtherOut,
   bonusBadge,
-  bonusChip,
   bestChance,
   bonusReason,
   chanceReason,
@@ -52,12 +51,15 @@ import {
   payInWords,
   percent,
   planetPay,
+  sameForAll,
   searchedLine,
   shortBody,
   starReason,
   surest,
   totalLine,
+  untouched,
   whatToCheck,
+  whatToDo,
 } from './exobiology';
 
 vi.mock('$lib/api/client', async () => ({
@@ -510,8 +512,8 @@ describe('the list', () => {
     expect(planets).toHaveLength(3);
     expect(planets[0]).toHaveTextContent('Planet A 4');
     expect(planets[0]).toHaveTextContent('69%');
-    // The word is about the bonus, and it says so.
-    expect(planets[0]).toHaveTextContent('Bonus: likely');
+    // How sure it is that nobody has walked there.
+    expect(planets[0]).toHaveTextContent('Untouched: 9 in 10');
     expect(planets[0]).toHaveTextContent('89 M if it is there');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
@@ -864,6 +866,27 @@ describe('the next stop', () => {
     );
   });
 
+  it('names the life to look for, where the list is about more than one species', async () => {
+    asked.mockResolvedValue(all);
+    await openAndSearch();
+    const [{ targets }] = all.stops;
+    expect(whatToDo(targets[0], true)).toBe(
+      'Fumerola Extremus 99%, Osseus Discus 45%. Land. It has 4 life signals.',
+    );
+    expect(card()).toHaveTextContent(
+      'Planet 1 c a: Fumerola Extremus 99%, Osseus Discus 45%. Land. It has 4 life signals.',
+    );
+    expect(whatToDo(targets[0], false)).toBe(whatToCheck(targets[0]));
+  });
+
+  it('comes before how much was found', async () => {
+    await openAndSearch();
+    const total = screen.getByTestId('exo-total');
+    expect(
+      card().compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('takes the second half of a double click for what it is', async () => {
     await openAndSearch();
     await fireEvent.click(go(), { detail: 1 });
@@ -1017,19 +1040,22 @@ describe('the words', () => {
       'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there: about 1 time in 4.',
     );
     expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
-      text: 'Seen free 2 days ago',
+      text: 'Not walked on 2 days ago',
       tone: 'good',
     });
     expect(bonusReason(free(seen_at, 0.999))).toContain(
       'Nobody had walked here on 20 December 2026. That counts for a little less each day',
     );
     expect(bonusBadge(free('2026-03-01T10:00:00Z', 0.86), NOW)).toEqual({
-      text: 'Seen free in March 2026',
+      text: 'Not walked on in March 2026',
       tone: 'fair',
     });
-    // Someone mapped it since: no longer called free.
+    // Someone mapped it since: no longer said, but reckoned.
     const since = free(seen_at, 0.692, true);
-    expect(bonusBadge(since, NOW)).toEqual({ text: 'Maybe', tone: 'fair' });
+    expect(bonusBadge(since, NOW)).toEqual({
+      text: 'Untouched: 6 in 10',
+      tone: 'fair',
+    });
     expect(bonusReason(since)).toContain('logged life here since');
   });
 
@@ -1075,18 +1101,47 @@ describe('the words', () => {
     );
   });
 
-  const withOdds = (chance: number) =>
-    as({ bonus: { ...MAPPED.bonus, chance } });
+  it('says of ten planets like it how many nobody has walked on', () => {
+    const share = (walked_share: number | undefined, chance = 0.5) =>
+      as({ bonus: { basis: 'signals', chance, walked_share } });
+    // The two halves of one sentence never come to more than ten.
+    for (const walked of [0.1, 0.15, 0.35, 0.5, 0.65, 0.95]) {
+      const said = bonusReason(share(walked));
+      const [, more, ten] = /(more than|about) (\d) in 10/u.exec(said)!;
+      expect(untouched(share(walked)) + Number(ten)).toBe(10);
+      expect(more === 'more than').toBe(walked > 0.9);
+    }
+    // Where only its sign was counted, by the odds of the bonus.
+    expect(untouched(share(undefined, 0.25))).toBe(1);
+    expect(untouched(share(undefined, 0.625))).toBe(5);
+    expect(untouched(share(undefined, 1))).toBe(9);
+    const tone = (walked: number) => bonusBadge(share(walked), NOW).tone;
+    expect([0.1, 0.2, 0.3, 0.6, 0.7].map(tone)).toEqual([
+      'good',
+      'good',
+      'fair',
+      'fair',
+      'poor',
+    ]);
+    // It tells the planets of a list apart.
+    expect(
+      new Set(PLANETS.map((one) => bonusBadge(one, NOW).text)).size,
+    ).toBeGreaterThan(4);
+  });
 
-  it('says on a planet’s line that the word is about the bonus', () => {
-    const chip = (one: ExobiologyTarget) => bonusChip(one, NOW).text;
-    expect(new Set(PLANETS.map(chip))).toEqual(
-      new Set(['Bonus: maybe', 'Bonus: likely']),
+  it('says it once where it is the same for all of them', async () => {
+    const [stop] = real.stops;
+    expect(sameForAll(stop.targets, NOW)).toBe('Untouched: 9 in 10');
+    expect(sameForAll(stop.targets.slice(0, 2), NOW)).toBeNull();
+    expect(sameForAll(PLANETS, NOW)).toBeNull();
+    const walked = as({ walked: { state: 'yes', seen_at } });
+    expect(sameForAll([walked, walked, walked], NOW)).toBeNull();
+    asked.mockResolvedValue({ ...real, stops: [stop], total_stops: 1 });
+    await openAndSearch();
+    expect(screen.getByTestId('exo-same-bonus')).toHaveTextContent(
+      'Untouched: 9 in 10, each of these',
     );
-    expect(chip(withOdds(0.93))).toBe('Bonus: likely');
-    expect(chip(free(seen_at, 0.999))).toBe('Bonus: seen free 2 days ago');
-    // Only a planet is walked on.
-    expect(chip(as({ walked: { state: 'yes', seen_at } }))).toBe('Walked on');
+    expect(rowsShown()[0]).not.toHaveTextContent('Untouched');
   });
 
   it('says where to look for Fumerola: at the vents, if the planet has any', async () => {
@@ -1137,21 +1192,10 @@ describe('the words', () => {
     ] as const) {
       asked.mockResolvedValue({ ...real, walks_recorded });
       await openAndSearch();
-      await fireEvent.click(screen.getByRole('button', { name: 'Bonus' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Untouched' }));
       expect(screen.getByRole('tooltip')).toHaveTextContent(said);
       cleanup();
     }
-  });
-
-  it('calls the odds of the bonus likely only when they are', () => {
-    // With no record of a walk: a heavier planet far from people, with no life told.
-    for (const one of PLANETS)
-      expect(bonusBadge(one, NOW).text).toBe(
-        one.bonus.walked_share! <= 0.1 ? 'Likely' : 'Maybe',
-      );
-    const [first] = PLANETS;
-    const likely = { ...first, bonus: { ...first.bonus, chance: 0.9 } };
-    expect(bonusBadge(likely, NOW).text).toBe('Likely');
   });
 
   it('says how often a Stratum on a map is the one that is looked for', () => {

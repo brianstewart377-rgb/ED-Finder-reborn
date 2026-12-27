@@ -36,12 +36,11 @@
 {#if line}
   <div class="at-risk" data-testid="exo-at-risk">
     <strong class:old={old !== null}>{line.sum}</strong>
-    {#if old !== null && asOf}<SoldSince
-        {asOf}
-        {now}
-        short
-        {onbring}
-      />{:else if holding?.read_to}<span
+    <!-- On a phone it is with My samples: here it would push the next target
+         off the first screen. -->
+    {#if old !== null && asOf}<div class="more">
+        <SoldSince {asOf} {now} short {onbring} />
+      </div>{:else if holding?.read_to}<span class="more"
         >by your journals up to {onDay(holding.read_to)}.</span
       >{/if}
     {#if line.nearest}<span>{line.nearest}</span>{/if}
@@ -69,6 +68,11 @@
   }
   .old {
     color: var(--text-muted);
+  }
+  @media (max-width: 37.5rem) {
+    .more {
+      display: none;
+    }
   }
   button {
     padding: 0;

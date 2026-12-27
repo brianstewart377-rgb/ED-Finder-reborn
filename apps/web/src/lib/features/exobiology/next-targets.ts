@@ -12,7 +12,7 @@ import {
   farOut,
   shortBody,
   unsampled,
-  whatToCheck,
+  whatToDo,
   worthTogether,
   type Marks,
 } from './exobiology';
@@ -55,7 +55,7 @@ export function keepNextTargets(
             id: planet.body_id,
             name: shortBody(planet, stop.system.name),
             check: [
-              whatToCheck(planet),
+              whatToDo(planet, found.looking_for.species.length > 1),
               ...(farOut(planet) ? [`It is ${farOut(planet)}.`] : []),
             ].join(' '),
             worth_cr: worthTogether(stop, [planet]),

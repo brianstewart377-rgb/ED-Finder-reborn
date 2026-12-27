@@ -127,7 +127,7 @@
       {/each}
       <dt>First-time bonus</dt>
       <dd>
-        <strong>{bonusBadge(target, now).text}</strong>
+        <strong>{bonusBadge(target, now).text}.</strong>
         {bonusReason(target)}
       </dd>
       {#if target.star}
