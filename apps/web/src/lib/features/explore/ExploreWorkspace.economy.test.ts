@@ -418,6 +418,8 @@ describe('Find by economy on the Explore page', () => {
       expect(
         within(row)
           .getAllByRole('button')
+          // A word that says what it means is no key.
+          .filter((button) => !button.matches('.term-word'))
           .map((button) => button.getAttribute('aria-label')),
       ).toEqual([`Copy ${name}`, `${name}: Why here?`]);
       expect(row.querySelector('.result-select')).toHaveAttribute(
@@ -519,8 +521,8 @@ describe('Find by economy on the Explore page', () => {
 
     it('offers the last search on the empty page, for who made it, and the claims switch as it was', async () => {
       vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
-      open('by=economy&economy=Refinery&claimable=now&selected=1');
-      await screen.findAllByRole('listitem');
+      open('page_size=10&by=economy&economy=Refinery&claimable=now&selected=1');
+      await waitFor(() => expect(rows()).toHaveLength(10));
       await waitFor(() =>
         expect(localStorage.getItem('ed-finder:find-last:v1')).not.toBeNull(),
       );
@@ -533,7 +535,7 @@ describe('Find by economy on the Explore page', () => {
         'Your last search: Up to 250 ly from inhabited space, Refinery, only what I can claim now',
       );
       expect(again.getAttribute('href')).toBe(
-        '/find?by=economy&economy=Refinery&claimable=now',
+        '/find?page_size=10&by=economy&economy=Refinery&claimable=now',
       );
       await waitFor(() =>
         expect(mockedGoto).toHaveBeenLastCalledWith(
