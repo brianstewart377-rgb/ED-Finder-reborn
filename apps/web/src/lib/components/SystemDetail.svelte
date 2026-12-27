@@ -4,6 +4,8 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import {
     ApiError,
+    getHaulSites,
+    getPopulationSince,
     getSystem,
     getSystemFactions,
     getSystemFirsts,
@@ -25,12 +27,18 @@
     percent as inPercent,
     standing,
   } from '$lib/features/factions/factions';
+  import { peopleSince } from '$lib/features/factions/people';
   import PopulationSince from '$lib/features/factions/PopulationSince.svelte';
   import SystemFactions from '$lib/features/factions/SystemFactions.svelte';
   import NotesPanel from '$lib/features/notes/NotesPanel.svelte';
   import StationSeen from '$lib/features/ports/StationSeen.svelte';
   import SystemPeople from '$lib/features/ports/SystemPeople.svelte';
+  import { createMyColoniesAnswer } from '$lib/features/claims/can-claim.svelte';
+  import { percentDone } from '$lib/features/haul/haul';
   import { countedSlots } from '$lib/features/plan/counted-slots';
+  import { HAUL_SITES_KEY } from '$lib/features/plan/haul-sites';
+  import { findPlannerProject } from '$lib/features/plan/model';
+  import { systemOverviews } from '$lib/features/plan/overview';
   import { colonyProjects } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
   import { windowRem } from '$lib/look/window-width';
@@ -45,6 +53,7 @@
     stationInWords,
   } from '$lib/system-map/words';
   import CopyText from './CopyText.svelte';
+  import { livedIn } from './system-lived';
   import SystemGlance from './SystemGlance.svelte';
   import YourHistory from './YourHistory.svelte';
   import {
@@ -291,6 +300,114 @@
       ? null
       : new Intl.DateTimeFormat(LANGUAGE, { dateStyle: 'medium' }).format(date);
   });
+  /** Whose journals, colonies and plans are asked for; null: signed out. */
+  const accountId = $derived(
+    $auth.authenticated ? ($auth.user?.account_id ?? null) : null,
+  );
+  // Busy systems can hold dozens of fleet carriers, and the catalogue only has
+  // a snapshot of where they were, so they sit behind a toggle.
+  const ports = $derived(
+    (detail.data?.stations ?? []).filter(
+      (station) => !isFleetCarrier(station.stationType),
+    ),
+  );
+  const carriers = $derived(
+    (detail.data?.stations ?? []).filter((station) =>
+      isFleetCarrier(station.stationType),
+    ),
+  );
+
+  // Whether it is the member's own colony: their colonies are asked for by the
+  // line under its name too.
+  const colonies = createMyColoniesAnswer();
+  const colony = $derived(
+    colonies.data?.claims_known === true &&
+      colonies.data.colonies.some((one) => one.system_id64 === String(id64)),
+  );
+  /** Somebody may live there: it has a station, or the member claimed it. */
+  const mayBeLived = $derived(colony || ports.length > 0);
+  // What the ports really are, as players last saw them: asked for once the
+  // Stations tab is opened, and for the Overview where somebody may live there.
+  // Until it comes, and without it if it fails, the tab has what the catalogue
+  // says.
+  const seenPorts = createQuery(() => ({
+    queryKey: queryKeys.systemPorts(id64),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getSystemPorts(id64, signal),
+    enabled: tab === 'stations' || (tab === 'overview' && mayBeLived),
+    retry: false,
+  }));
+  const seen = $derived(
+    seenPorts.data?.system_id64 === String(id64) ? seenPorts.data : null,
+  );
+  /** Ports players have docked at that the catalogue does not have yet. */
+  const newPorts = $derived(
+    (seen?.ports ?? []).filter(
+      (port) =>
+        port.market_id &&
+        !detail.data?.stations.some(
+          (station) => station.stationKey === port.market_id,
+        ),
+    ),
+  );
+  /** Every station of the tab, those being built last: nothing can be bought or
+   * sold there yet. */
+  const rows = $derived(
+    [
+      ...ports.map((station) => ({
+        station,
+        port: seen?.ports.find((one) => one.market_id === station.stationKey),
+        name: station.name,
+        key: station.stationKey,
+      })),
+      ...newPorts.map((port) => ({
+        station: null,
+        port,
+        name: port.name,
+        key: port.market_id!,
+      })),
+    ].toSorted(
+      (one, other) =>
+        Number(one.port?.building ?? false) -
+        Number(other.port?.building ?? false),
+    ),
+  );
+  const lived = $derived(livedIn(seen, colony));
+  // How many people live there, and since when: for who has the system.
+  const people = createQuery(() => ({
+    queryKey: queryKeys.populationSince(accountId ?? '', id64),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getPopulationSince(id64, signal),
+    enabled: tab === 'overview' && accountId !== null && lived !== null,
+    ...whileOpen({}),
+    retry: false,
+  }));
+  const grown = $derived(accountId ? peopleSince(people.data) : null);
+  // How far each site of theirs is, where one is being built.
+  const sites = createQuery(() => ({
+    queryKey: HAUL_SITES_KEY,
+    queryFn: ({ signal }: { signal: AbortSignal }) => getHaulSites(signal),
+    enabled: accountId !== null && colony,
+    ...whileOpen({ haul: 30 }),
+    retry: false,
+  }));
+  const progressOf = (marketId: string | null | undefined): number | null => {
+    const site = colony
+      ? sites.data?.sites.find((one) => String(one.market_id) === marketId)
+      : undefined;
+    return site?.state === 'building' ? percentDone(site.progress) : null;
+  };
+  /** How much of the member's plan stands, by the plan itself. */
+  const built = $derived.by(() => {
+    const plan = findPlannerProject($colonyProjects.value.state.projects, id64);
+    const counts = plan && systemOverviews({ [plan.id]: plan }, [])[0]?.counts;
+    return counts
+      ? {
+          complete: counts.complete,
+          all: counts.complete + counts.building + counts.planned,
+        }
+      : null;
+  });
   // Who runs it, for the Overview. The Factions tab asks; this only watches the
   // same answer.
   const factions = createQuery(() => ({
@@ -309,35 +426,9 @@
     enabled: tab === 'bodies',
     retry: false,
   }));
-  // What the ports really are, as players last saw them: asked for once the
-  // Stations tab is opened. Until it comes, and without it if it fails, the
-  // tab has what the catalogue says.
-  const seenPorts = createQuery(() => ({
-    queryKey: queryKeys.systemPorts(id64),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getSystemPorts(id64, signal),
-    enabled: tab === 'stations',
-    retry: false,
-  }));
-  const seen = $derived(
-    seenPorts.data?.system_id64 === String(id64) ? seenPorts.data : null,
-  );
-  /** Ports players have docked at that the catalogue does not have yet. */
-  const newPorts = $derived(
-    (seen?.ports ?? []).filter(
-      (port) =>
-        port.market_id &&
-        !detail.data?.stations.some(
-          (station) => station.stationKey === port.market_id,
-        ),
-    ),
-  );
   // What the signed-in member's own journals say of the system: their visits,
   // what they did at each body, and who was there first. Signed out, or if it
   // fails, nothing is said.
-  const accountId = $derived(
-    $auth.authenticated ? ($auth.user?.account_id ?? null) : null,
-  );
   const journalFirsts = createQuery(() => ({
     queryKey: queryKeys.journalFirsts(accountId ?? '', id64),
     queryFn: ({ signal }) => getSystemFirsts(String(id64), signal),
@@ -398,19 +489,6 @@
       (detail.data?.bodies ?? []).map((body) => [body.bodyKey, body.name]),
     ),
   );
-  // Busy systems can hold dozens of fleet carriers, and the catalogue only has
-  // a snapshot of where they were, so they sit behind a toggle.
-  const ports = $derived(
-    (detail.data?.stations ?? []).filter(
-      (station) => !isFleetCarrier(station.stationType),
-    ),
-  );
-  const carriers = $derived(
-    (detail.data?.stations ?? []).filter((station) =>
-      isFleetCarrier(station.stationType),
-    ),
-  );
-
   $effect.pre(() => {
     // Leaving a system ends the visit; returning must not restore its pick.
     // Refetches of the same system leave the selection intact.
@@ -600,7 +678,17 @@
       hidden={tab !== 'overview'}
       inert={tab !== 'overview'}
     >
-      <SystemGlance detail={detail.data} tree={mapTree} onbody={showBody} />
+      <SystemGlance
+        detail={detail.data}
+        tree={mapTree}
+        {lived}
+        waiting={mayBeLived && seenPorts.isPending}
+        since={grown?.since ?? null}
+        ruler={ruler && `${ruler.name}, ${inPercent(ruler.influence)}`}
+        {built}
+        onbody={showBody}
+        ontab={activateTab}
+      />
       <!-- At a desk, a column at the side. On a phone the member's own notes
            come here, and what is known of the system last. -->
       <div class="beside">
@@ -663,10 +751,13 @@
             </div>
             <div>
               <dt>Stations</dt>
-              <dd>{integer(detail.data.stations.length)}</dd>
+              <dd>{integer(ports.length + newPorts.length)}</dd>
             </div>
-            <PopulationSince {id64} active={tab === 'overview'} />
-            {#if ruler}
+            {#if !lived}<PopulationSince
+                {id64}
+                active={tab === 'overview'}
+              />{/if}
+            {#if ruler && !lived}
               <div data-run-by>
                 <dt>Run by</dt>
                 <dd>
@@ -711,6 +802,7 @@
         </section>
       </div>
       <SystemEconomies
+        lived={lived !== null}
         active={tab === 'overview'}
         {id64}
         {headingId}
@@ -993,21 +1085,28 @@
           {#if seen}<SystemPeople system={seen} />{/if}
           {#if ports.length > 0 || newPorts.length > 0}
             <ul>
-              {#each ports as station (station.stationKey)}
-                {@const economies = stationEconomies(station)}
-                {@const port = seen?.ports.find(
-                  (one) => one.market_id === station.stationKey,
-                )}
-                <li data-station-key={station.stationKey}>
-                  <p class="station-name">{station.name}</p>
-                  <p>{stationFacts(station)}</p>
+              {#each rows as { station, port, name, key } (key)}
+                {@const progress = progressOf(port?.market_id ?? key)}
+                <li data-station-key={key}>
+                  <p class="station-name">
+                    {name}
+                    {#if !station}<small
+                        ><Term
+                          label="New"
+                          help="Players have docked there. The nightly galaxy file does not have it yet."
+                        /></small
+                      >{/if}
+                  </p>
+                  {#if station}<p>{stationFacts(station)}</p>{/if}
                   {#if port}
                     <StationSeen
                       {port}
+                      {progress}
                       of={seen?.building_goods ?? 0}
-                      placed={station.bodyKey != null}
+                      placed={station?.bodyKey != null}
                     />
-                  {:else}
+                  {:else if station}
+                    {@const economies = stationEconomies(station)}
                     <p
                       data-unavailable-fields={economies === null
                         ? ''
@@ -1023,20 +1122,6 @@
                       {/if}
                     </p>
                   {/if}
-                </li>
-              {/each}
-              {#each newPorts as port (port.market_id)}
-                <li data-station-key={port.market_id}>
-                  <p class="station-name">
-                    {port.name}
-                    <small
-                      ><Term
-                        label="New"
-                        help="Players have docked there. The nightly galaxy file does not have it yet."
-                      /></small
-                    >
-                  </p>
-                  <StationSeen {port} of={seen?.building_goods ?? 0} />
                 </li>
               {/each}
             </ul>

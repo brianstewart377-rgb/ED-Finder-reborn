@@ -23,11 +23,14 @@
     port,
     of,
     placed = false,
+    progress = null,
   }: {
     port: SeenPort;
     of: number;
     /** The page says which planet it is on already. */
     placed?: boolean;
+    /** How far it is, in per cent, where it is one of the member's own sites. */
+    progress?: number | null;
   } = $props();
 
   const services = $derived(serviceWords(port));
@@ -40,7 +43,7 @@
       <Badge tone="bad">Damaged, seen {seenWords(port.docked_at)}</Badge>
     </p>{/if}
   {#if port.building}
-    <p>Being built</p>
+    <p>Being built{progress === null ? '' : `: ${progress}% done`}</p>
   {:else}
     {#if port.finished_at}<p>
         <Term

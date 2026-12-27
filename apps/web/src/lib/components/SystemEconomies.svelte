@@ -39,11 +39,14 @@
     id64,
     headingId,
     active = true,
+    lived = false,
     onSourceChange,
   }: {
     id64: Id64;
     headingId: string;
     active?: boolean;
+    /** People live there: it is what could be, and not what is. */
+    lived?: boolean;
     /** Where the answer came from, for the page's sources pop-out. */
     onSourceChange?: (source: FactsSourceState) => void;
   } = $props();
@@ -140,8 +143,8 @@
 >
   <h2 id={`${headingId}-economies`}>
     {#if picks.length}<Term
-        label="Economies"
-        help="Strongest first, each at the body that suits it best."
+        label={lived ? 'What each economy could reach' : 'Economies'}
+        help={`Strongest first, each at the body that suits it best${lived ? ', as if nothing stood there yet' : ''}.`}
       />{:else}Economies{/if}
   </h2>
   {#if economies.isPending}

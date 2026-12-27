@@ -1,7 +1,9 @@
 <script lang="ts">
   // The top of a system's Overview: the few facts that decide whether to
   // colonise it (what it is best for and how far that goes, how much there is
-  // to build on), over its bodies in the order they stand from the star.
+  // to build on), over its bodies in the order they stand from the star. Where
+  // people live already, or the member has a colony, it says what stands there
+  // instead.
   import { createQuery } from '@tanstack/svelte-query';
   import {
     getSystemEconomies,
@@ -28,17 +30,36 @@
   import type { MapNode, MapTree } from '$lib/system-map/tree';
   import Badge from './kit/Badge.svelte';
   import Gauge from './kit/Gauge.svelte';
+  import type { Lived } from './system-lived';
 
   let {
     detail,
     tree,
+    lived = null,
+    waiting = false,
+    since = null,
+    ruler = null,
+    built = null,
     onbody,
+    ontab,
   }: {
     detail: SystemDetailData;
     /** Its bodies as the System map hangs them. */
     tree: MapTree | null;
+    /** What stands there, where people live or the member has a colony. */
+    lived?: Lived | null;
+    /** Whether anybody lives there is on its way. */
+    waiting?: boolean;
+    /** How its people have grown: "up 1.2 million since 21 December". */
+    since?: string | null;
+    /** Who runs it, with their share. */
+    ruler?: string | null;
+    /** How much of the member's plan stands. */
+    built?: Readonly<{ complete: number; all: number }> | null;
     /** A body was pressed: the Bodies tab shows it. */
     onbody: (bodyKey: string) => void;
+    /** A port or the faction was pressed: the tab about them. */
+    ontab: (tab: 'stations' | 'factions') => void;
   } = $props();
 
   // SystemEconomies asks; this only watches the same answer.
@@ -51,6 +72,8 @@
   const card = $derived(economies.data?.card ?? null);
   const best = $derived(card?.picks[0] ?? null);
   const upTo = $derived(best?.numbers[0]?.ground_part ?? null);
+  /** Between words, for who hears them. */
+  const SPACE = ' ';
   /** A gauge runs to 10, which is about as far as one body goes. */
   const FULL = 10;
 
@@ -136,7 +159,24 @@
           ? (stellarClassification(star) ?? 'Star (class not recorded)')
           : 'Main star not known'}
       </p>
-      {#if best}
+      {#if lived}
+        <p class="best">
+          <strong class="people">{lived.people ?? 'A colony'}</strong>
+          {#if since}<span class="since" data-people-since>{since}</span>{/if}
+        </p>
+        {#if lived.security || ruler}
+          <p>
+            {lived.security ?? ''}{lived.security && ruler ? ', run by ' : ''}
+            {#if ruler}{lived.security ? '' : 'Run by '}<button
+                type="button"
+                class="ruler"
+                onclick={() => ontab('factions')}>{ruler}</button
+              >{/if}
+          </p>
+        {/if}
+      {:else if waiting}
+        <p class="best" role="status">Reading who lives here…</p>
+      {:else if best}
         <p class="best">
           <span
             class="economy"
@@ -152,41 +192,104 @@
         <p class="best">No body here suits an economy</p>
       {/if}
     </div>
-    <ul class="figures">
-      <li>
-        <strong>{detail.bodies.length}</strong>
-        {detail.bodies.length === 1 ? 'body' : 'bodies'}
-      </li>
-      <li><strong>{landable}</strong> landable</li>
-      {#if counted && mine.ground}
-        <li data-counted="ground">
-          <strong>{counted.ground.slots}</strong> ground slots, you counted
-        </li>
-      {:else if room}
+    {#if lived}
+      <ul class="figures">
         <li>
-          <strong
-            >{room.ground_slots}{room.ground_slots_at_limit ? '+' : ''}</strong
-          >
-          <Term label="ground slots" help={HELP.room} />
+          <strong>{lived.finished}</strong>
+          {lived.finished === 1 ? 'port' : 'ports'}
         </li>
-      {/if}
-      {#if counted && mine.orbital}
-        <li data-counted="orbital">
-          <strong>{counted.orbital.slots}</strong> orbital slots, you counted
-        </li>
-      {:else if room?.orbital_slots}
+        {#if lived.building > 0}
+          <li><strong>{lived.building}</strong> being built</li>
+        {/if}
+        {#if lived.sells}
+          <li>
+            <strong>{lived.sells.goods}</strong> of {lived.sells.of} building goods
+            sold here
+          </li>
+        {/if}
         <li>
-          <strong>{room.orbital_slots.low} to {room.orbital_slots.high}</strong>
-          <span title="Probably: check each body in the game"
-            >orbital slots</span
-          >
+          <strong>{landable}</strong> landable of {detail.bodies.length}
+          {detail.bodies.length === 1 ? 'body' : 'bodies'}
         </li>
+      </ul>
+      {#if lived.ports.length > 0}
+        <ul class="ports" aria-label="Its ports">
+          {#each lived.ports as port (port.id)}
+            <li>
+              <button type="button" onclick={() => ontab('stations')}>
+                <strong>{port.name}</strong>
+                {#each port.economies as one (one.name)}
+                  {SPACE}<span style:--economy-colour={economyColour(one.name)}
+                    ><i aria-hidden="true"
+                    ></i>{one.words}{#if one.share}{SPACE}<b>{one.share}</b
+                      >{/if}</span
+                  >
+                {/each}
+              </button>
+            </li>
+          {/each}
+          {#if lived.finished > lived.ports.length}
+            <li>
+              <button
+                type="button"
+                class="more"
+                onclick={() => ontab('stations')}
+                >and {lived.finished - lived.ports.length} more</button
+              >
+            </li>
+          {/if}
+        </ul>
       {/if}
-      {#if countedWords}
-        <li class="counted"><YouCounted words={countedWords} /></li>
+    {:else}
+      <ul class="figures">
+        <li>
+          <strong>{detail.bodies.length}</strong>
+          {detail.bodies.length === 1 ? 'body' : 'bodies'}
+        </li>
+        <li><strong>{landable}</strong> landable</li>
+        {#if counted && mine.ground}
+          <li data-counted="ground">
+            <strong>{counted.ground.slots}</strong> ground slots, you counted
+          </li>
+        {:else if room}
+          <li>
+            <strong
+              >{room.ground_slots}{room.ground_slots_at_limit
+                ? '+'
+                : ''}</strong
+            >
+            <Term label="ground slots" help={HELP.room} />
+          </li>
+        {/if}
+        {#if counted && mine.orbital}
+          <li data-counted="orbital">
+            <strong>{counted.orbital.slots}</strong> orbital slots, you counted
+          </li>
+        {:else if room?.orbital_slots}
+          <li>
+            <strong
+              >{room.orbital_slots.low} to {room.orbital_slots.high}</strong
+            >
+            <span title="Probably: check each body in the game"
+              >orbital slots</span
+            >
+          </li>
+        {/if}
+        {#if countedWords}
+          <li class="counted"><YouCounted words={countedWords} /></li>
+        {/if}
+      </ul>
+    {/if}
+    {#if lived || waiting}
+      {#if built && built.all > 0}
+        <Gauge
+          value={built.complete}
+          max={built.all}
+          text={`${built.complete}`}
+          label={`of ${built.all} in your plan built`}
+        />
       {/if}
-    </ul>
-    {#if best && upTo !== null}
+    {:else if best && upTo !== null}
       <Gauge
         value={upTo}
         max={Math.max(FULL, upTo)}
@@ -237,8 +340,8 @@
     --gauge-size: 11rem;
     display: grid;
     grid-template:
-      'ball words gauge' auto 'ball figures gauge' auto / auto minmax(0, 1fr)
-      auto;
+      'ball words gauge' auto 'ball figures gauge' auto 'ball ports gauge' auto /
+      auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.6rem 2rem;
   }
@@ -264,6 +367,69 @@
     margin-top: 0.15rem;
     font-size: 1.05rem;
     line-height: 1.35;
+  }
+  .people {
+    color: var(--name);
+    font-family: var(--font-hud);
+    font-size: 1.9rem;
+    line-height: 1.1;
+  }
+  .since {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+  .ruler {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .ports {
+    display: grid;
+    grid-area: ports;
+    gap: 0.1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ports button {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.9rem;
+    width: 100%;
+    min-height: 2.1rem;
+    padding: 0.25rem 0.4rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.92rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .ports button:is(:hover, :focus-visible) {
+    background: var(--neon-soft);
+  }
+  .ports strong {
+    min-width: 12rem;
+  }
+  .ports i {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-right: 0.35rem;
+    background: var(--economy-colour);
+  }
+  .ports .more {
+    color: var(--text-muted);
   }
   .economy {
     color: var(--economy-colour);
@@ -433,13 +599,13 @@
     .decide {
       --gauge-size: 6.6rem;
       grid-template:
-        'words gauge' auto 'figures figures' auto / minmax(0, 1fr)
-        auto;
+        'words gauge' auto 'figures figures' auto 'ports ports' auto /
+        minmax(0, 1fr) auto;
     }
     .decide > .ball {
       display: none;
     }
-    .economy {
+    :is(.economy, .people) {
       font-size: 1.5rem;
     }
     .figures {
