@@ -37,17 +37,24 @@ FACTS = ("body_class", "spectral_class", "volcanism", "terraformable", "tidally_
 def test_the_galaxy_tables_give_every_fact_ratings_v4_gave(pi):  # noqa: F811
     # Every body on the Pi has its class (the copy filled them in).
     fill_classes(pi.connection, pi.schema, pi.records.values())
-    compared = 0
+    compared = none_there = 0
     for system_id in sorted(pi.records):
         rows = speed_trial.read(pi.connection, pi.schema, [system_id])[system_id]
         ours = galaxy_body_facts(rows.bodies, rows.rings)
         ratings_v4 = {body_pk: {fact: kept[fact] for fact in FACTS}
                       for body_pk, kept in pi.ratings_v4[system_id].items()}
+        # But one: Ratings V4 called the volcanism of a scanned planet "not
+        # known" where the file has no word for it. The game said it has none.
+        planets = {body["body_pk"] for body in rows.bodies if body["body_type"] == "planet"}
+        for body_pk, facts in ratings_v4.items():
+            if facts["volcanism"] is None and body_pk in planets:
+                facts["volcanism"] = False
+                none_there += 1
         assert ours == ratings_v4, system_id
         compared += len(ours)
     # Every body of the twelve systems that is still there, but for the
     # barycentres and belt clusters, which have no facts.
-    assert compared == 360
+    assert (compared, none_there) == (360, 143)
 
 
 def test_the_plan_page_has_its_facts_with_ratings_v4_gone(pi):  # noqa: F811

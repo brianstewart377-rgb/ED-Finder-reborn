@@ -12,6 +12,7 @@ import {
   facilityWords,
   inWords,
   mainWay,
+  noSlotWords,
 } from '$lib/features/explore/economy-words';
 import { FACILITY_NAMES } from '$lib/words/facilities';
 import type { CountedSlots } from './counted-slots';
@@ -23,8 +24,9 @@ export interface AdvisedBuilds {
   readonly economy: (typeof ECONOMY_NAMES)[number];
   /** A facility of the catalogue; '' for a small port of the economy. */
   readonly facility: string;
-  /** How many on the ground; 0 for as many as fit in orbit. */
-  readonly count: number;
+  /** How many on the ground; 0 for as many as fit in orbit; null for none, as
+   * it stands on the ground and gets no slot there. */
+  readonly count: number | null;
 }
 export interface FindAdvice {
   readonly body: string;
@@ -49,6 +51,7 @@ export function planHereQuery(
       const way = mainWay(numbers);
       const count =
         way?.where === 'surface' ? (mine ?? numbers.ground_slots_used) : 0;
+      if (way?.where === 'surface' && count === 0) return numbers.economy;
       return [numbers.economy, way?.facility_ids[0] ?? '', count].join('*');
     });
     params.set(PARAM, [pick.body.id, ...builds].join('.'));
@@ -63,6 +66,8 @@ export function readFindAdvice(params: URLSearchParams): FindAdvice | null {
     return null;
   const builds = rest.flatMap((one): AdvisedBuilds[] => {
     const [economy, facility, count, ...more] = one.split('*');
+    if (isEconomyName(economy) && facility === undefined)
+      return [{ economy, facility: '', count: null }];
     return isEconomyName(economy) &&
       (facility === '' || Object.hasOwn(FACILITY_NAMES, facility)) &&
       /^\d{1,2}$/u.test(count) &&
@@ -81,7 +86,8 @@ export function withoutFindAdvice(source: URL): URL {
 
 /** "Refinery at body 2, a port and 7 Refinery hubs". */
 export function adviceWords(advice: FindAdvice, where: string): string {
-  const things = advice.builds.map(({ economy, facility, count }) => {
+  const things = advice.builds.flatMap(({ economy, facility, count }) => {
+    if (count === null) return [];
     const name = facility
       ? facilityWords([facility])
       : `small ${economyLabel(economy)} port`;
@@ -89,7 +95,12 @@ export function adviceWords(advice: FindAdvice, where: string): string {
     return `${count} ${name}${count === 1 ? '' : 's'}`;
   });
   const economies = economiesLabel(advice.builds.map((one) => one.economy));
-  return `${economies} at ${where}, ${inWords(['a port', ...things], 'and')}`;
+  return [
+    `${economies} at ${where}, ${inWords(['a port', ...things], 'and')}`,
+    ...advice.builds
+      .filter(({ count }) => count === null)
+      .map(({ economy }) => noSlotWords(economy)),
+  ].join('. ');
 }
 
 /** The same as a request to the solver: that port, with its economies. */

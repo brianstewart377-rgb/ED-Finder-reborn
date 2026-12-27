@@ -1,6 +1,7 @@
 <script lang="ts">
   // How many people live in the system, and how safe it is, with the day.
   import type { SystemPorts } from '$lib/api/client';
+  import { securityWords } from '$lib/domain/game-words';
   import { dayWords, peopleWords } from './ports';
 
   let { system }: { system: SystemPorts } = $props();
@@ -12,7 +13,10 @@
       >{system.population > 0
         ? `Population ${peopleWords(system.population)}`
         : 'Nobody lives here yet'}</strong
-    >{#if system.security}, {system.security.toLowerCase()} security{/if}
+    >{#if system.security}, {securityWords(
+        system.security,
+        system.population > 0,
+      ).toLowerCase()}{/if}
     {#if system.state_at}<small>{dayWords(system.state_at)}</small>{/if}
   </p>
 {/if}
