@@ -1,5 +1,7 @@
 // "I want it to sell" on a port's card. The answers are Plan's own for a real
 // 50-site plan, recorded (each fixture's own "source" says how).
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   cleanup,
   fireEvent,
@@ -21,7 +23,7 @@ import sellFile from './__fixtures__/plan-sell-real.json';
 import { goodsTable, readWords } from './goods';
 import { resolvePlanLocations } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
-import type { WantToSell } from './sell-ways';
+import { cannotWords, MOST_TRIED, type WantToSell } from './sell-ways';
 import SiteCardTestHost from './SiteCardTestHost.svelte';
 
 const bodies = real.bodies as PlanBodiesV1;
@@ -224,6 +226,36 @@ describe('I want it to sell', () => {
     expect(
       screen.getByText('On other bodies: not enough free slots.'),
     ).toBeVisible();
+  });
+
+  it('does not blame the slots where more builds than it tries would be needed', async () => {
+    // Plan's own answer for a Coriolis alone at an icy body, with 64 free
+    // slots at the other bodies (tests/test_plan_sell.py).
+    const answer: PlanSellV1 = {
+      ...answers['site-01:steel'],
+      cannot_here: 'no_room',
+      cannot_elsewhere: 'too_many_builds',
+    };
+    show('site-01', { want: { ask: () => Promise.resolve(answer) } });
+    await choose('steel');
+    expect(await screen.findByText('No way with a few builds.')).toBeVisible();
+    expect(
+      screen.getByText('On other bodies: it would take more than 8 builds.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/not enough free slots/)).toBeNull();
+    expect(cannotWords({ ...answer, cannot_here: 'too_many_builds' })[0]).toBe(
+      'On this body: it would take more than 6 builds.',
+    );
+  });
+
+  it('tries as many builds as Plan does', () => {
+    const plans = readFileSync(
+      resolve(process.cwd(), '../api/src/edfinder_api/cpe/sell.py'),
+      'utf8',
+    );
+    expect(plans).toContain(
+      `MOST_HERE, MOST_ELSEWHERE, MOST_WAYS = ${MOST_TRIED.here}, ${MOST_TRIED.elsewhere}, 3`,
+    );
   });
 
   it('never promises a good that only some governments allow', async () => {

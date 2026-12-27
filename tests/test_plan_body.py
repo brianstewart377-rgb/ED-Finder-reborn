@@ -136,7 +136,7 @@ def test_no_economy_the_body_could_have_is_left_out():
         ports = evaluate_economies(
             problem.sites + new, problem.economy_bodies, problem.system, "after_plan").ports
         if "new-port" in closed_markets(
-                [site for site in problem.sites + new if site.status != "demolished"], ports):
+                [site for site in problem.sites + new if site.status != "demolished"], ports, problem.sites[0].site_id):
             continue
         (port,) = [port for port in ports if port.site_id == "new-port"]
         third = port.economies[2].strength if len(port.economies) > 2 else 0
@@ -169,13 +169,18 @@ def test_where_there_is_nothing_it_says_why():
 
 
 def test_a_port_with_no_market_sells_nothing_and_goes_last():
-    """The system's first port here is a scientific outpost, which opens with
-    no market; a relay station among the builds opens it. Elsewhere such a
+    """The system's second port here is a scientific outpost, which may open
+    with no market; a relay station among the builds opens it. Elsewhere such a
     port is only founded with what opens it."""
     asking, ref = real(HR_W)
-    first = asking["plan"]["sites"][0]
-    assert first["facility_id"] in CLOSED_AT_FIRST and first["body_ref"] == ref["15 b"]
-    asking["plan"]["sites"] = [first]
+    outpost = asking["plan"]["sites"][0]
+    assert outpost["facility_id"] in CLOSED_AT_FIRST and outpost["body_ref"] == ref["15 b"]
+    # As the first port it has its market from the start.
+    asking["plan"]["sites"] = [outpost]
+    alone = session(lambda client: client.post(BODY, json=about(asking, ref["15 b"]))).json()["choices"]
+    assert alone and all(choice["market"] and choice["sells"] for choice in alone)
+    asking["plan"]["sites"] = [
+        {**outpost, "site_id": "before", "facility_id": "orbital_outpost_civilian", "body_ref": ref["16 b"]}, outpost]
     choices, elsewhere = (session(lambda client, at=at: client.post(BODY, json=about(asking, ref[at]))).json()["choices"]
                           for at in ("15 b", "3"))
     assert len(elsewhere) >= 5 and all(choice["founds"] and choice["market"] for choice in elsewhere)

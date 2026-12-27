@@ -93,7 +93,8 @@ def must_stay(problem: Problem, sites: Sequence[Site], removable: Sequence[Site]
         everywhere = [site.site_id for site in counted if site.facility_id in openers["system"]]
         for port in ports:
             here = facility[port.site_id]
-            if here.facility_id in CLOSED_AT_FIRST:
+            # The system's first port has its market from the start.
+            if here.facility_id in CLOSED_AT_FIRST and here.site_id != problem.sites[0].site_id:
                 linked = [site.site_id for site in counted if site.facility_id in openers["linked"]
                           and site.body_ref == here.body_ref] if port.role == "main" else []
                 yield from group(sorted({*everywhere, *linked}), None)

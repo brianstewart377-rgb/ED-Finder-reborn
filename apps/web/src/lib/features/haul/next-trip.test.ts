@@ -209,6 +209,32 @@ describe('two commanders, each with a carrier', () => {
       expect(one.tonnes).toBeLessThanOrEqual(one.hold_t!);
   });
 
+  it('gives each no more of a good on both carriers than their ship holds', () => {
+    // 1,500 t, more than one ship holds, and either carrier has more than that.
+    const next = trip([good('Titanium', 1_500, 2_100, 1_300)], two(784, 784));
+    expect(next?.trips.map(({ whose, tonnes }) => [whose, tonnes])).toEqual([
+      [ONE, 716],
+      [TWO, 784],
+    ]);
+    expect(tripWords(next)).toEqual({
+      what: 'One trip each finishes it.',
+      where: 'All of it is on your carriers.',
+    });
+    // A tonne more than both ships hold, and both are full.
+    const more = trip([good('Titanium', 1_569, 2_100, 1_300)], two(784, 784));
+    expect(more?.last).toBe(false);
+    expect(more?.trips.map((one) => one.tonnes)).toEqual([784, 784]);
+  });
+
+  it('keeps room for the good that only one of them can bring the rest of', () => {
+    // Two has 100 t of the Steel and so has to leave 600 t of it to One, whose
+    // ship then takes no more than 184 t of the Water.
+    const goods = [good('Water', 900, 900, 900), good('Steel', 700, 700, 100)];
+    const next = trip(goods, two(784, 832));
+    expect(next?.last).toBe(true);
+    expect(next?.trips.reduce((all, one) => all + one.tonnes, 0)).toBe(1_600);
+  });
+
   it('promises nothing of a commander whose cargo ship was not seen', () => {
     const goods = [good('Steel', 300, 300)];
     const known = { ...two(784, 1_232), commanders: [hold(TWO, 1_232)] };

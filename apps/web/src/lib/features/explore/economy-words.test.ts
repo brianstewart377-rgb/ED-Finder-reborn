@@ -885,7 +885,7 @@ describe('the search, in words', () => {
 
   it('says which ports "port starts with" is true of', () => {
     expect(SPECIALISED_PORT_WORDS).toBe(
-      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',
+      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with its own economy alone. The body can still add to it or take from it.',
     );
   });
 

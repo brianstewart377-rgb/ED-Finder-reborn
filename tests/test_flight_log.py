@@ -123,6 +123,30 @@ def test_a_day_with_no_jump_is_the_place_the_member_was_in():
     assert (stop["samples"], found["earned_cr"], found["jumps"]) == (["Stratum Tectonicas"], 3_229_186, 0)
 
 
+def test_a_sample_whose_last_line_comes_in_the_next_system_is_of_the_stop_it_was_taken_at():
+    """The game writes it when the tool is next in the hand, and it names the system of the plant."""
+    first = f.jump(f.ETA, f.YU_P, f"{LONG}T10:00:00Z"), f.jump(f.YU_P, f.WU_F, f"{LONG}T11:00:00Z")
+    late = j.sampled("Stratum Tectonicas", j.YU_P_D4, f"{LONG}T11:20:00Z")
+    after = f.scan(f.WU_F, 2, f"{LONG}T11:21:00Z")
+    found = day(*first, late, after)["stops"]
+    assert [(stop["system_name"], stop["samples"], stop["bodies_scanned"]) for stop in found] == [
+        (f.YU_P, ["Stratum Tectonicas"], 0), (f.WU_F, [], 1)]
+    # They were there before midnight: it is the first stop of the day, with the sample.
+    before = f.jump(f.ETA, f.YU_P, "2026-12-19T23:50:00Z")
+    assert [(stop["system_name"], stop["samples"]) for stop in day(before, first[1], late, after)["stops"]] == [
+        (f.YU_P, ["Stratum Tectonicas"]), (f.WU_F, [])]
+    # Both jumps were before midnight, and that line is the first of the day.
+    second = f.jump(f.YU_P, f.WU_F, "2026-12-19T23:55:00Z")
+    for more in ([], [after], [f.jump(f.WU_F, f.YR_U, f"{LONG}T12:00:00Z")]):
+        found = day(before, second, late, *more)["stops"]
+        assert [(stop["system_name"], stop["samples"], stop["at"]) for stop in found[:2]] == [
+            (f.YU_P, ["Stratum Tectonicas"], f"{LONG}T11:20:00+00:00"), (f.WU_F, [], f"{LONG}T11:20:00+00:00")]
+        assert len(found) == (3 if more and more[0]["event"] == "FSDJump" else 2)
+    # Nothing says that they were there: it was before they came to the next one all the same.
+    assert [(stop["system_name"], stop["samples"]) for stop in day(first[1], late, after)["stops"]] == [
+        (f.YU_P, ["Stratum Tectonicas"]), (f.WU_F, [])]
+
+
 def test_a_place_with_no_jump_to_it_is_found_in_the_galaxy():
     (stop,) = day(j.sampled("Stratum Tectonicas", j.YU_P_D4, f"{LONG}T10:00:00Z"))["stops"]
     assert (stop["system_name"], stop["star_class"]) == (f.YU_P, "F1")
