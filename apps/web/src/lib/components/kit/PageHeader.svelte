@@ -47,8 +47,11 @@
     gap: 0.75rem 1.1rem;
     padding: 0.9rem 0.35rem;
   }
+  /* The name stands at the same height on every page, with or without a line
+     under it: it does not jump as one goes from tab to tab. */
   .about {
     flex: 1 1 20rem;
+    align-self: flex-start;
     min-width: 0;
   }
   h1 {

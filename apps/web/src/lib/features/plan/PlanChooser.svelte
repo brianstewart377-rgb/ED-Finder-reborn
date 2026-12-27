@@ -433,6 +433,23 @@
       flex: 1 1 100%;
     }
   }
+  /* What it is for stands before the box, where there is room: the box is in
+     line with Plan and Haul. */
+  @media (width > 62.5rem) {
+    .plan-choose-search {
+      flex-basis: 25rem;
+      width: 25rem;
+    }
+    .plan-choose-search > :global(.reference-system) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .plan-choose-search :global(label) {
+      margin: 0;
+    }
+  }
   .plan-choose-lines {
     margin: 1.5rem 0.35rem 0.6rem;
     font-size: 1.1rem;

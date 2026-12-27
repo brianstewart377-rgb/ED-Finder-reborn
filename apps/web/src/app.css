@@ -1064,6 +1064,8 @@ h2 {
 @media (max-width: 40rem) {
   .workspace-header {
     --header-inset: var(--header-inset-phone);
+    /* One row: the menu is at the foot of the screen. */
+    min-height: 0;
     gap: 0.5rem 0.4rem;
     padding: 0.85rem 1rem 0.95rem;
   }
