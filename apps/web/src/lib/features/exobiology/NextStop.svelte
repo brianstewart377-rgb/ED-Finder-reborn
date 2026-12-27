@@ -157,6 +157,23 @@
   }
 </script>
 
+{#snippet goKey()}
+  <Key
+    kind="main"
+    class="exo-go"
+    onclick={(event) => void press(event)}
+    data-testid="exo-go"
+  >
+    {#if !isCopied}
+      <Copy size={18} aria-hidden="true" /> Copy next target
+    {:else if after}
+      Done, copy the next
+    {:else}
+      Done
+    {/if}
+  </Key>
+{/snippet}
+
 <section aria-label="Next target" data-testid="exo-next">
   {#if stop}
     <SystemTile
@@ -185,22 +202,6 @@
         {/if}
       </ul>
       <FigureRow {figures} />
-      {#snippet goKey()}
-        <Key
-          kind="main"
-          class="exo-go"
-          onclick={(event) => void press(event)}
-          data-testid="exo-go"
-        >
-          {#if !isCopied}
-            <Copy size={18} aria-hidden="true" /> Copy next target
-          {:else if after}
-            Done, copy the next
-          {:else}
-            Done
-          {/if}
-        </Key>
-      {/snippet}
       {#snippet actions()}
         {#if phone && toSend?.length}
           <NextOnPhone
