@@ -3,6 +3,7 @@
 // Nothing is kept past a reload: where they are will have changed.
 import type { AutocompleteSystem, ExobiologyTargets } from '$lib/api/client';
 import type { Chosen } from '$lib/features/last-seen/whose-place';
+import type { Whose } from './codex-mark';
 import type { GoodOrder } from './good-order';
 
 /** Whose the list is. */
@@ -27,6 +28,8 @@ export type LastSearch = Readonly<{
   species: string;
   /** Only what would be new in their codex was asked for. */
   onlyNew?: boolean;
+  /** Whose codex it was asked with; null for all of theirs together. */
+  codexOf?: Whose | null;
   order: GoodOrder | null;
 }>;
 

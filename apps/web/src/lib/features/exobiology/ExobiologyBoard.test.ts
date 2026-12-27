@@ -898,7 +898,7 @@ describe('only what is new for their codex', () => {
     await search();
     const said = await screen.findByTestId('exo-nothing-new');
     expect(said).toHaveTextContent(
-      'Of what is looked for, nothing within 50 ly of Eta Carinae would be new in your codex.',
+      'Of what is looked for, nothing within 50 ly of Eta Carinae is sure to be new in your codex.',
     );
     // On a phone that is what they came for, and not the search.
     expect(

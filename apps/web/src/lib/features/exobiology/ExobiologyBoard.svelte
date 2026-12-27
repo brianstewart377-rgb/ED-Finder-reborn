@@ -58,7 +58,7 @@
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import ChanceDial from './ChanceDial.svelte';
   import CodexMark from './CodexMark.svelte';
-  import { pickedOne } from './codex-mark';
+  import { pickedOne, type Whose } from './codex-mark';
   import {
     betterFurtherOut,
     bonusBadge,
@@ -146,8 +146,14 @@
   const used = $derived(begun?.pressed ?? false);
   /** Where the one was last seen whose place is gone by now. */
   const here = $derived(where.goneBy(begun));
-  /** Whose codex the marks go by. */
-  const whoseCodex = $derived(pickedOne(where));
+  /** Whose codex the list was asked with, null for all of theirs together. Its
+   * figure and its marks are of that one, whoever is picked since. */
+  let listCodex = $state.raw<Whose | null>(null);
+  /** The one whose codex they came from; undefined where the pick says it. */
+  let codexChosen = $state.raw<Whose | null | undefined>(undefined);
+  /** Whose codex the next list goes by. */
+  const codexNow = (): Whose | null =>
+    codexChosen === undefined ? pickedOne(where) : codexChosen;
 
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
@@ -373,6 +379,7 @@
           begun: begun ?? NOBODYS,
           species,
           onlyNew,
+          codexOf: listCodex,
           order,
         }
       : null;
@@ -380,6 +387,13 @@
   function remember(): void {
     const list = theList();
     rememberSearch(list && { ...list, aside });
+  }
+
+  /** A list that is there again: with whose codex it was asked. */
+  function goByCodexOf(list: LastSearch): void {
+    onlyNew = list.onlyNew ?? false;
+    listCodex = list.codexOf ?? null;
+    codexChosen = onlyNew ? listCodex : undefined;
   }
 
   /** The list that was laid aside, as it was. The one it takes the place of is
@@ -391,7 +405,7 @@
     failed = null;
     aside = inUse ? theList() : null;
     ({ answer, now, start, filled, follows, species, order } = list);
-    onlyNew = list.onlyNew ?? false;
+    goByCodexOf(list);
     const whose = list.begun.fid;
     begun = { ...where.choose(whose), pressed: true };
     if (where.picked && where.picked !== whose) where.pick(whose);
@@ -451,7 +465,9 @@
       begun = null;
       aside = null;
       lastFill = '';
-      asks = follows = false;
+      asks = follows = onlyNew = false;
+      listCodex = null;
+      codexChosen = undefined;
       forgetSearch();
       return;
     }
@@ -462,7 +478,7 @@
       ({ answer, now, start, filled, follows, begun, species, order, aside } =
         before);
       searchFolded = answer !== null && saysSomething(answer);
-      onlyNew = before.onlyNew ?? false;
+      goByCodexOf(before);
       ready = true;
       forFrontPage = thisList();
     }
@@ -554,7 +570,10 @@
       answer &&
       follows &&
       to.fid === begun?.fid &&
-      to.system.id64 === answer.start.id64
+      to.system.id64 === answer.start.id64 &&
+      // What is counted in it is for the codex of the one they picked.
+      (typeof answer.new_for_codex !== 'number' ||
+        codexNow()?.fid === listCodex?.fid)
     )
       return;
     if (answer || failed || isLately(to, Date.now())) void findTargets(to.fid);
@@ -562,7 +581,10 @@
   }
   /** A pick of one of them gives way to the other one's key. */
   function lookFromOther(to: Seen): void {
-    if (where.picked) where.pick(to.fid);
+    if (where.picked) {
+      where.pick(to.fid);
+      codexChosen = undefined;
+    }
     lookFrom(to);
   }
 
@@ -577,6 +599,7 @@
   async function findTargets(
     whose: string | null,
     byItself = false,
+    codex = codexNow(),
   ): Promise<void> {
     const range = jumpRange(typedRange);
     problems = {
@@ -625,7 +648,7 @@
           jumpRangeLy: range,
           species,
           ...(onlyNew ? { onlyNew } : {}),
-          codexOf: whoseCodex?.fid,
+          codexOf: codex?.fid,
         },
         asking.signal,
       );
@@ -639,6 +662,7 @@
       if (theirs) aside = theirs;
       else if (aside?.begun.fid === whose) aside = null;
       answer = found;
+      listCodex = codex;
       follows = fromTheirPlace;
       if (!quietly) searchFolded = saysSomething(found);
       now = new Date();
@@ -669,12 +693,19 @@
   function showOnlyNew(only: boolean): void {
     if (onlyNew === only && answer?.only_new === only) return;
     onlyNew = only;
-    void findTargets(begun?.fid ?? here?.fid ?? null);
+    // For the one whom the key names.
+    void findTargets(
+      begun?.fid ?? here?.fid ?? null,
+      false,
+      answer ? listCodex : codexNow(),
+    );
   }
 
-  /** From My codex: what would be new in it, from where they are now. */
-  export function newNearMe(): void {
+  /** From My codex: what would be new in the one it shows, from where they are
+   * now; null for all of theirs together. */
+  export function newNearMe(whose: Whose | null): void {
     onlyNew = true;
+    codexChosen = whose;
     if (here) {
       startFrom(here);
       fillRange(here.longest_jump);
@@ -764,7 +795,10 @@
             <WhosePlace
               {where}
               here={start?.id64 ?? null}
-              onpick={() => lookFrom(where.chosen)}
+              onpick={() => {
+                codexChosen = undefined;
+                lookFrom(where.chosen);
+              }}
             />
           </div>
           <div>
@@ -853,13 +887,13 @@
     {:else if answer.only_new && answer.total === 0}
       <Panel
         class="exo-says"
-        title="Nothing new for your codex here"
+        title="Nothing sure to be new here"
         data-testid="exo-nothing-new"
       >
         <p>
           Of what is looked for, nothing within {lookedTo(answer)} ly of {answer
-            .start.name} would be new in {whoseCodex
-            ? `${whoseCodex.commander}’s`
+            .start.name} is sure to be new in {listCodex
+            ? `${listCodex.commander}’s`
             : 'your'} codex.
         </p>
         <Key onclick={() => showOnlyNew(false)}>Show all targets</Key>
@@ -926,7 +960,7 @@
               way={waiting[0] ? wayTo(waiting[0].stop) : ''}
               planets={waiting[0]?.open ?? []}
               named={!oneSpecies}
-              whose={whoseCodex}
+              whose={listCodex}
               after={waiting[1]?.stop ?? null}
               note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
               onmark={markPlanets}
@@ -1038,7 +1072,7 @@
                   { value: 'all', text: 'All targets' },
                   {
                     value: 'new',
-                    text: `New for ${whoseCodex ? `${whoseCodex.commander}’s` : 'my'} codex: ${answer.new_for_codex}`,
+                    text: `New for ${listCodex ? `${listCodex.commander}’s` : 'my'} codex: ${answer.new_for_codex}`,
                   },
                 ]}
                 onchange={(next) => showOnlyNew(next === 'new')}
@@ -1180,7 +1214,7 @@
       start={measured.start.name}
       mark={marks[target.body_id] ?? null}
       {skipMeans}
-      whose={whoseCodex}
+      whose={listCodex}
       onmark={(as) => {
         if (as === 'skip') nextStop?.skipped(target.body_name, [target]);
         markPlanets([target], as);
@@ -1235,7 +1269,7 @@
         ><Badge tone={TONES[badge.tone]}>{badge.text}</Badge></span
       >
     {/if}
-    <CodexMark {target} whose={whoseCodex} />
+    <CodexMark {target} whose={listCodex} />
   {/if}
 {/snippet}
 

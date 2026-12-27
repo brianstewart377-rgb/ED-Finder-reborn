@@ -328,6 +328,19 @@ describe('the page', () => {
       'aria-selected',
       'true',
     );
+    expect(targets.mock.lastCall![0].codexOf).toBeUndefined();
+    // With the codex of one of theirs on the page it is what is new in that one,
+    // whoever's place it is.
+    cleanup();
+    commanderShown.set('F1000003');
+    await open();
+    await fireEvent.click(await screen.findByTestId('codex-near-me'));
+    await waitFor(() =>
+      expect(targets.mock.lastCall![0]).toMatchObject({
+        onlyNew: true,
+        codexOf: 'F1000003',
+      }),
+    );
   });
 
   it('shows one region when it is pressed on the map, or in the list', async () => {
