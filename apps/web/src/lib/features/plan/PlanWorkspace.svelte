@@ -29,6 +29,8 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import { ask } from '$lib/components/kit/ask';
   import PlanClaim from '$lib/features/claims/PlanClaim.svelte';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
+  import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import {
     ChartBarStacked,
     ExternalLink,
@@ -111,7 +113,7 @@
   import { bodyCardHeading } from './body-card';
   import { goodsTable } from './goods';
   import FromFind from './FromFind.svelte';
-  import { askOf, type FindAdvice } from './find-advice';
+  import { askOf, canWorkOut, type FindAdvice } from './find-advice';
   import type { CouldHave } from './body-could-have';
   import { keepFreeOf, setKeptFree, type KeptFree } from './kept-free';
   import PlanIcon from './PlanIcon.svelte';
@@ -171,6 +173,7 @@
     gcTime: Infinity,
     retry: false,
   }));
+  const myNotes = createMyNotes();
   const bodies = createQuery(() => ({
     queryKey: queryKeys.planBodies(systemId),
     queryFn: ({ signal }) => listV3PlanBodies(systemId, signal),
@@ -571,6 +574,21 @@
   async function improveStat(stat: StatName): Promise<void> {
     if (await openPropose()) proposePane?.improve(stat);
   }
+  /** What Find advised, of a body this system has. */
+  const adviceHere = $derived(
+    advice && locations.some((one) => one.body_ref === advice.body)
+      ? advice
+      : null,
+  );
+  /** The same, where the solver can work with it: on an empty plan the one
+   * orange key then asks for that, and not for nothing in particular. */
+  const solvable = $derived(
+    adviceHere &&
+      bodies.data &&
+      canWorkOut(adviceHere, model, bodies.data, locations)
+      ? adviceHere
+      : null,
+  );
   /** What Find advised, as a request to work out. */
   async function solveFromFind(from: FindAdvice): Promise<void> {
     if (await openPropose()) proposePane?.market(askOf(from));
@@ -2018,6 +2036,7 @@
             >
             <PlanKept />
             <PlanClaim id64={systemId} name={systemName} />
+            <NoteMark note={myNotes.of(systemId)} />
             <a class="plan-change-system" href={resolve('/build')}
               >Choose another system</a
             >
@@ -2327,7 +2346,7 @@
         >{/snippet}
     </Nothing>
   {:else if bodies.data}
-    {#if advice}
+    {#snippet fromFind(advice: FindAdvice)}
       <FromFind
         {advice}
         {model}
@@ -2337,8 +2356,12 @@
         onbody={(ref) => void goToBody(ref)}
         onsolve={() => void solveFromFind(advice)}
         onclose={() => onadviceaway?.()}
+        inside={model.sites.length === 0}
       />
-    {/if}
+    {/snippet}
+    {#if adviceHere && model.sites.length > 0}{@render fromFind(
+        adviceHere,
+      )}{/if}
     {#if ownColony && parts}
       <parts.WhatStands
         {systemId}
@@ -2358,18 +2381,24 @@
         data-testid="plan-start"
       >
         <h2 id="plan-start-heading">No plan for this system yet</h2>
-        <p>
-          Say what the system should be good at and have a plan worked out,
-          bring in the one you have on Raven Colonial, or add builds to the
-          bodies below yourself.
-        </p>
+        {#if adviceHere}{@render fromFind(adviceHere)}
+        {:else}
+          <p>
+            Say what the system should be good at and have a plan worked out,
+            bring in the one you have on Raven Colonial, or add builds to the
+            bodies below yourself.
+          </p>
+        {/if}
         <div class="plan-start-actions">
           <button
             type="button"
             class="plan-start-main"
             aria-expanded={panel === 'propose'}
             aria-controls="plan-panel-propose"
-            onclick={() => togglePanel('propose')}
+            onclick={() =>
+              solvable && panel !== 'propose'
+                ? void solveFromFind(solvable)
+                : togglePanel('propose')}
             data-testid="plan-start-propose">{PROPOSE_NAME}</button
           >
           <button

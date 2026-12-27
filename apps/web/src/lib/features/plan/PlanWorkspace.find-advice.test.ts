@@ -164,6 +164,53 @@ it(
 );
 
 it(
+  'begins an empty plan with it: one box, and its orange key asks for what Find advised',
+  async () => {
+    const bare = plannerToRecord({ ...model, sites: [] });
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [bare.id]: bare } },
+    });
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM, advice });
+    const start = await screen.findByTestId('plan-start');
+    expect(
+      within(start).getByRole('region', { name: 'From Find' }),
+    ).toHaveTextContent('Refinery at body 2, a port and 3 Refinery hubs.');
+    expect(start).not.toHaveTextContent(
+      'Say what the system should be good at',
+    );
+    // The bar has the key too; in the box it stands once.
+    expect(
+      within(start).getAllByRole('button', { name: 'Work it out for me' }),
+    ).toHaveLength(1);
+    await fireEvent.click(screen.getByTestId('plan-start-propose'));
+    const panel = document.querySelector<HTMLElement>('#plan-panel-propose')!;
+    const star = (real.bodies as PlanBodiesV1).bodies.find(
+      (body) => body.is_main_star,
+    )!;
+    await fireEvent.change(
+      await within(panel).findByLabelText('Where is it?'),
+      {
+        target: { value: star.body_id },
+      },
+    );
+    await fireEvent.change(within(panel).getByLabelText('What kind of port?'), {
+      target: { value: 'coriolis_station' },
+    });
+    await fireEvent.click(within(panel).getByRole('button', { name: 'Next' }));
+    // After the first port Find's advice is still what is asked for.
+    await vi.waitFor(() =>
+      expect(
+        [...panel.querySelectorAll('select')]
+          .slice(0, 2)
+          .map((select) => select.value),
+      ).toEqual([BODY_2, 'Refinery']),
+    );
+  },
+  HEAVY,
+);
+
+it(
   'asks for the one count the solver needs, where the body has no ground',
   async () => {
     // Body 9 cannot be landed on, and nobody counted its orbital slots.
@@ -181,6 +228,9 @@ it(
     expect(
       within(said).queryByRole('button', { name: 'Work it out for me' }),
     ).toBeNull();
+    // The key of the box still opens the panel, with nothing filled in.
+    await fireEvent.click(screen.getByTestId('plan-start-propose'));
+    expect(await screen.findByTestId('plan-propose-first')).toBeVisible();
   },
   HEAVY,
 );
@@ -192,7 +242,7 @@ it(
       systemId: SYSTEM,
       advice: { ...advice, body: '1' },
     });
-    await screen.findByRole('button', { name: 'Work it out for me' });
+    await screen.findAllByRole('button', { name: 'Work it out for me' });
     expect(screen.queryByRole('region', { name: 'From Find' })).toBeNull();
   },
   HEAVY,
