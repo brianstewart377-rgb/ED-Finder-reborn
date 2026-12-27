@@ -135,12 +135,12 @@ def test_what_is_saved_beside_the_dockings_fails_the_run_once_it_has_gone_wrong_
 
     code, said = look()
     assert code == 0 and "About stations, it says: 0 dockings read and 0 refused since the start." in said
-    metrics.markets_failed()
+    metrics.markets_failed(dropped=False)
     clock[0] += 870
-    metrics.markets_failed()
+    metrics.markets_failed(dropped=False)
     assert look()[0] == 0
     clock[0] += 60
-    metrics.markets_failed()
+    metrics.markets_failed(dropped=False)
     code, said = look()
     assert code == 1 and "The dockings themselves are still saved, and it was not started afresh." in said
     assert ("About stations, it says: FAILING: what each has in stock has not been saved for 16 minutes "

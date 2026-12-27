@@ -190,12 +190,20 @@ class NoSuchTable(Exception):
     sqlstate = '42P01'
 
 
-@pytest.mark.parametrize('saver, what', [
-    (StationSeen, 'when each was last seen'), (MarketSeen, 'what each has in stock'),
-    (SystemSeen, "who runs members' systems")])
-def test_a_saver_that_goes_wrong_every_time_is_said_after_a_quarter_of_an_hour(saver, what):
+class Refused(Exception):
+    sqlstate = '23514'
+
+
+# Each saver, its words, and what its write answers where nothing was news.
+SAVERS = pytest.mark.parametrize('saver, what, nothing', [
+    (StationSeen, 'when each was last seen', 0), (MarketSeen, 'what each has in stock', (0, 0)),
+    (SystemSeen, "who runs members' systems", 0)])
+
+
+@SAVERS
+def test_a_saver_that_goes_wrong_every_time_is_said_after_a_quarter_of_an_hour(saver, what, nothing):
     """Each of them only put a counter up that nobody reads. The savers themselves, on a
-    database that refuses them; the dockings are saved before they are asked."""
+    database that refuses the first question; the dockings are saved before they are asked."""
     clock = [1000.0]
     metrics = Metrics(clock=lambda: clock[0])
     works = [False]
@@ -224,19 +232,67 @@ def test_a_saver_that_goes_wrong_every_time_is_said_after_a_quarter_of_an_hour(s
     assert metrics.health(300) == (True, 'ok')
     works[0] = True
     assert 'FAILING' not in said_after(30)
-    # One failure in every hour, and good in between, is never it.
-    for _ in range(3):
-        works[0] = False
-        assert 'FAILING' not in said_after(1800)
-        works[0] = True
-        assert 'FAILING' not in said_after(1800)
+
+
+@SAVERS
+def test_a_saver_whose_every_row_is_refused_is_said_though_the_writes_between_have_nothing_in_them(
+        saver, what, nothing, monkeypatch):
+    """The rows that are refused are dropped, so the next write goes well with nothing in it.
+    That counted as saved, and a day of refusals was never said."""
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    one = saver(metrics)
+    accepts = [False]
+
+    def write(conn, *lists):
+        if not any(lists):
+            return nothing
+        if not accepts[0]:
+            raise Refused
+        return (1, 0) if saver is MarketSeen else 1
+
+    monkeypatch.setattr(one, '_write', write)
+
+    def twenty_minutes() -> bool:
+        """A row to write, and then nothing of the kind until the next one is due."""
+        batch = [object()] if saver is StationSeen else []
+        if not batch:
+            one._waiting[1] = object()
+        said = []
+        for at in range(40):
+            one.record(None, batch if at == 0 else [])
+            said.append('FAILING' in metrics.stations())
+            clock[0] += 30
+        assert len(set(said)) == 1
+        return said[0]
+
+    # Two odd rows in a day are no alarm; the third that is refused, with none written since, is.
+    assert [twenty_minutes() for _ in range(4)] == [False, False, True, True]
+    assert f'FAILING: {what} has not been saved for 60 minutes (4 tries in a row). ' in metrics.stations()
+    accepts[0] = True
+    assert not twenty_minutes()
+    accepts[0] = False
+    assert [twenty_minutes() for _ in range(2)] == [False, False]
+
+
+def test_what_waits_is_tried_again_so_a_write_that_then_goes_well_ends_it():
+    """A database that was away for a while: nothing was dropped, and with nothing new to write
+    there may be no row for hours. It is not said to fail all that time."""
+    clock = [1000.0]
+    metrics = Metrics(clock=lambda: clock[0])
+    for _ in range(40):
+        metrics.arrivals_failed(dropped=False)
+        clock[0] += 30
+    assert "FAILING: who runs members' systems" in metrics.stations()
+    metrics.arrivals_saved(0)
+    assert 'FAILING' not in metrics.stations()
 
 
 def test_a_failure_alone_is_no_news_however_long_the_feed_is_silent_after_it():
     clock = [1000.0]
     metrics = Metrics(clock=lambda: clock[0])
-    metrics.seen_failed()
-    metrics.arrivals_failed()
+    metrics.seen_failed(dropped=True)
+    metrics.arrivals_failed(dropped=False)
     clock[0] += 90_000
     assert 'FAILING' not in metrics.stations()
 

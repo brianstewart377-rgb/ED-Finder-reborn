@@ -39,7 +39,8 @@ save them makes this run count as failed, so an email follows, but it is not
 started afresh: that would interrupt the station sightings, and the listener
 tries again by itself. It is the same for what it saves beside the dockings: when a
 station was last seen, what it has in stock and who runs members' systems. The
-line about stations says so once that has gone wrong for a quarter of an hour.
+line about stations says so once one of them has gone wrong three times and for a
+quarter of an hour, with nothing saved in between.
 
 Being the one look that runs all day, it also asks systemd whether any of
 ED-Finder's timers has stopped. A timer that cannot start its job ("Failed to

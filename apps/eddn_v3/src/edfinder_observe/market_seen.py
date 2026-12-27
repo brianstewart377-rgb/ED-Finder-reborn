@@ -231,10 +231,11 @@ class MarketSeen:
             rows, unknown = self._write(conn, list(self._waiting.values()))
         except Exception as exc:
             log.warning('saving what stations have in stock failed (%s)', type(exc).__name__)
-            self._metrics.markets_failed()
             # What waits is tried again with the next batch, unless the database
             # refused a row of it: that one would hold the others up for ever.
-            if str(getattr(exc, 'sqlstate', None) or '')[:2] in ('22', '23'):
+            refused = str(getattr(exc, 'sqlstate', None) or '')[:2] in ('22', '23')
+            self._metrics.markets_failed(dropped=refused)
+            if refused:
                 self._waiting.clear()
             return
         self._metrics.markets_saved(rows, unknown)

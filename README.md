@@ -572,7 +572,8 @@ restart would interrupt the station sightings. The half-hourly check below
 reads that line, fails its run if it says `FAILING`, and does not restart it.
 The line about stations says `FAILING` too, when what is saved beside the
 dockings (when a station was last seen, what it has in stock, who runs members'
-systems) has gone wrong every time for a quarter of an hour.
+systems) has gone wrong three times and for a quarter of an hour, with nothing
+saved in between.
 
 Docker starts the listener again when it stops, but does nothing about one
 that is still running and no longer working. So `deploy/eddn_check.py` asks

@@ -147,9 +147,9 @@ class StationSeen:
         try:
             rows = self._write(conn, batch, list(self._waiting.values()))
         except Exception as exc:
-            # The approaches wait for the next batch.
+            # The approaches wait for the next batch; the dockings do not.
             log.warning('saving when stations were last seen failed (%s)', type(exc).__name__)
-            self._metrics.seen_failed()
+            self._metrics.seen_failed(dropped=bool(batch))
             return
         self._metrics.seen_saved(rows)
         if rows is not None:

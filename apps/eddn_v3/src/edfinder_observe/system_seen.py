@@ -217,9 +217,10 @@ class SystemSeen:
             rows = self._write(conn, list(self._waiting.values()))
         except Exception as exc:
             log.warning("saving who runs members' systems failed (%s)", type(exc).__name__)
-            self._metrics.arrivals_failed()
             # As in market_seen: a row the database refused is not tried for ever.
-            if str(getattr(exc, 'sqlstate', None) or '')[:2] in ('22', '23'):
+            refused = str(getattr(exc, 'sqlstate', None) or '')[:2] in ('22', '23')
+            self._metrics.arrivals_failed(dropped=refused)
+            if refused:
                 self._waiting.clear()
             return
         self._metrics.arrivals_saved(rows)

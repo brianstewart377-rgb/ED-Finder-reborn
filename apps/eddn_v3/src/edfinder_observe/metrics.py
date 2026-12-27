@@ -55,9 +55,10 @@ BODY_TABLES = ('body_flag_sighting', 'body_signal_sighting', 'codex_sighting')
 BODY_STUCK_SECONDS = 900.0
 # What is saved beside the dockings (station_seen, market_seen, system_seen), as the third
 # line names it. Each may fail with the dockings saved and well, and is tried again with the
-# next ones, some seconds later. Tried in vain for this long it does not mend by itself.
+# next ones, some seconds later. Tried in vain so often, and for this long, it does not mend
+# by itself.
 WHEN_SEEN, IN_STOCK, WHO_RUNS = 'when each was last seen', 'what each has in stock', "who runs members' systems"
-NOT_SAVED_SECONDS = 900.0
+NOT_SAVED_SECONDS, NOT_SAVED_TRIES = 900.0, 3
 
 
 class Metrics:
@@ -102,8 +103,8 @@ class Metrics:
         self.system_failures_total = 0
         self.systems_no_table = False
         # What of those three has failed since it was last saved: its first and its last
-        # failure, and how many in a row.
-        self.in_vain: dict[str, tuple[float, float, int]] = {}
+        # failure, how many in a row, and whether the last one's rows are gone.
+        self.in_vain: dict[str, tuple[float, float, int, bool]] = {}
         self.reconnects_total = 0
         self.last_message_received_at = 0.0
         self.last_flush_attempt_at = 0.0
@@ -187,14 +188,21 @@ class Metrics:
             self.consecutive_flush_failures += 1
             return self.consecutive_flush_failures
 
-    def _not_saved(self, what: str) -> None:
+    def _not_saved(self, what: str, dropped: bool) -> None:
         now = self._clock()
-        first, _, tries = self.in_vain.get(what, (now, now, 0))
-        self.in_vain[what] = first, now, tries + 1
+        first, _, tries, _ = self.in_vain.get(what, (now, now, 0, False))
+        self.in_vain[what] = first, now, tries + 1, dropped
+
+    def _saved(self, what: str, rows: int | None) -> None:
+        """A write that went well is the end of it, and so is a table that is not there yet. But
+        where the rows that failed were dropped the next write has nothing in it, and that it went
+        well shows nothing: then only a row that is written ends it."""
+        if rows != 0 or not self.in_vain.get(what, (0.0, 0.0, 0, False))[3]:
+            self.in_vain.pop(what, None)
 
     def seen_saved(self, rows: int | None) -> None:
         with self._lock:
-            self.in_vain.pop(WHEN_SEEN, None)
+            self._saved(WHEN_SEEN, rows)
             self.seen_no_table = rows is None
             self.seen_rows_written_total += rows or 0
 
@@ -202,10 +210,10 @@ class Metrics:
         with self._lock:
             self.approaches_total[result if result in self.approaches_total else 'rejected'] += 1
 
-    def seen_failed(self) -> None:
+    def seen_failed(self, dropped: bool) -> None:
         with self._lock:
             self.seen_failures_total += 1
-            self._not_saved(WHEN_SEEN)
+            self._not_saved(WHEN_SEEN, dropped)
 
     def market(self, result: str) -> None:
         with self._lock:
@@ -213,15 +221,15 @@ class Metrics:
 
     def markets_saved(self, rows: int | None, unknown: int) -> None:
         with self._lock:
-            self.in_vain.pop(IN_STOCK, None)
+            self._saved(IN_STOCK, rows)
             self.markets_no_table = rows is None
             self.market_rows_written_total += rows or 0
             self.markets_unknown_total += unknown
 
-    def markets_failed(self) -> None:
+    def markets_failed(self, dropped: bool) -> None:
         with self._lock:
             self.market_failures_total += 1
-            self._not_saved(IN_STOCK)
+            self._not_saved(IN_STOCK, dropped)
 
     def arrival(self, result: str) -> None:
         with self._lock:
@@ -229,14 +237,14 @@ class Metrics:
 
     def arrivals_saved(self, rows: int | None) -> None:
         with self._lock:
-            self.in_vain.pop(WHO_RUNS, None)
+            self._saved(WHO_RUNS, rows)
             self.systems_no_table = rows is None
             self.system_rows_written_total += rows or 0
 
-    def arrivals_failed(self) -> None:
+    def arrivals_failed(self, dropped: bool) -> None:
         with self._lock:
             self.system_failures_total += 1
-            self._not_saved(WHO_RUNS)
+            self._not_saved(WHO_RUNS, dropped)
 
     # -- recording what is said about planets ------------------------------
 
@@ -322,7 +330,8 @@ class Metrics:
         beside them and has failed for long comes first: deploy/eddn_check.py goes by it."""
         with self._lock:
             failing = [f'{what} has not been saved for {(last - first) / 60:.0f} minutes ({tries} tries in a row)'
-                       for what, (first, last, tries) in self.in_vain.items() if last - first >= NOT_SAVED_SECONDS]
+                       for what, (first, last, tries, _) in self.in_vain.items()
+                       if tries >= NOT_SAVED_TRIES and last - first >= NOT_SAVED_SECONDS]
             line = 'stations: ' + (f'FAILING: {"; ".join(failing)}. ' if failing else '')
             line += (f'{self.sightings_accepted_total} dockings read and '
                     f'{sum(self.rejected_total.values())} refused since the start.')
