@@ -10,17 +10,17 @@ import {
   candidates,
   claimableNow,
   nextToLast,
-  whoMayClaim,
   type Candidate,
 } from './next-colony';
+import { mayClaim } from './who-may-claim';
 
 export interface NextColonySays {
   /** What a claim can be bought for now; none: how to look for one. */
   readonly now: readonly (Candidate & { readonly line: ClaimLine })[];
   /** Find, for what can be claimed near the last one. */
   readonly look: `/find?${string}`;
-  /** Who may claim, where another of the member's commanders may not. */
-  readonly who: string | null;
+  /** Another of the member's commanders may not: their line says who may. */
+  readonly other: boolean;
 }
 
 export function createNextColony(
@@ -41,13 +41,14 @@ export function createNextColony(
   // it is only for one who may.
   const may = $derived.by(() => {
     const one = mine();
-    return one ? whoMayClaim(one.due, one.commanders) : null;
+    return one ? mayClaim(one.due, one.commanders) : null;
   });
-  const idle = $derived(may === 'all' && mine()?.building === false);
-  const answer = createMyColoniesAnswer(() => may !== null);
+  const idle = $derived(may?.who === 'all' && mine()?.building === false);
+  const somebody = $derived(may !== null && may.who !== null);
+  const answer = createMyColoniesAnswer(() => somebody);
   /** Null while it is not known what is theirs. */
   const colonies = $derived(
-    may !== null && answer.data?.claims_known ? answer.data.colonies : null,
+    somebody && answer.data?.claims_known ? answer.data.colonies : null,
   );
   const notes = createMyNotes(() => idle);
   const all = $derived(
@@ -59,7 +60,9 @@ export function createNextColony(
         )
       : [],
   );
-  const claims = createCanClaim(() => all.map((one) => one.id64).toSorted());
+  const claims = createCanClaim(() => all.map((one) => one.id64).toSorted(), {
+    may: () => may,
+  });
   const now = $derived(
     claimableNow(all, (id64) => claims.line(id64)).flatMap((one) => {
       const line = claims.line(one.id64);
@@ -80,7 +83,7 @@ export function createNextColony(
       return {
         now,
         look: nextToLast(colonies),
-        who: may === null || may === 'all' ? null : may.commander_name,
+        other: may?.who !== 'all',
       };
     },
   };

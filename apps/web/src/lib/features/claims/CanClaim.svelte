@@ -137,12 +137,18 @@
             <span class="quiet">{said.seen}</span>
             {#if line.inReach}
               {#if line.tone === 'yes'}
-                <GoAndClaim system={line.inReach} {name} {seller} />
+                <GoAndClaim
+                  system={line.inReach}
+                  {name}
+                  {seller}
+                  commander={line.commander}
+                />
               {/if}
               <ClaimPlaces
                 system={line.inReach}
                 name={line.tone === 'yes' ? name : null}
                 {seller}
+                commander={line.commander}
                 {now}
               />
             {/if}

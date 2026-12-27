@@ -45,7 +45,7 @@
             economies.data?.card.picks ?? [],
             lookedFor(page.url.searchParams.get('from')),
           ),
-          claim: claims.line(id64),
+          claim: claims.mine(id64) ? null : claims.ofIt(id64),
           page: `${location.origin}${resolve(`/system?system=${id64}`)}`,
         }),
       );

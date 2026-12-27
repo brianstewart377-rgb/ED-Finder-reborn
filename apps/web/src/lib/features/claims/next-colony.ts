@@ -1,11 +1,6 @@
 // Where the member's next colony could be: the systems they have planned and not
 // claimed yet, the ones they saved, and where a search for another one begins.
-import type {
-  HaulClaim,
-  HaulColoniesAnswer,
-  HaulCommander,
-  SystemNote,
-} from '$lib/api/client';
+import type { HaulColoniesAnswer, SystemNote } from '$lib/api/client';
 import { isId64, type Id64 } from '$lib/domain/id64';
 import { findClaimable } from '$lib/features/explore/find-link';
 import { systemOverviews } from '$lib/features/plan/overview';
@@ -23,25 +18,6 @@ export interface Candidate {
 
 /** The newest ones only: a long list of bookmarks is Find's to go through. */
 const SAVED_AT_MOST = 50;
-
-/**
- * Who may claim: the game gives a commander one claim at a time, and the next
- * once its first port is finished. Everybody (`all`), nobody (null), or the
- * first of them with none that is due.
- */
-export function whoMayClaim(
-  due: readonly Pick<HaulClaim, 'journal_fid'>[],
-  commanders: readonly HaulCommander[],
-): 'all' | HaulCommander | null {
-  if (due.length === 0) return 'all';
-  // Whose one of them is may not be known: then it could be anybody's.
-  if (due.some((one) => !one.journal_fid)) return null;
-  return (
-    commanders.find(
-      (one) => !due.some((claim) => claim.journal_fid === one.journal_fid),
-    ) ?? null
-  );
-}
 
 /** Planned first, then saved; not what is theirs, or has anything built. */
 export function candidates(

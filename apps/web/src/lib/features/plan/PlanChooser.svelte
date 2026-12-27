@@ -32,7 +32,8 @@
   } from '$lib/features/build/commanders';
   import { claimName, clocksOf } from '$lib/features/build/first-port';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
-  import { nextToLast, whoMayClaim } from '$lib/features/claims/next-colony';
+  import { nextToLast } from '$lib/features/claims/next-colony';
+  import { mayClaim } from '$lib/features/claims/who-may-claim';
   import { findHome } from '$lib/features/explore/find-link';
   import { peopleOnCard } from '$lib/features/factions/people';
   import Key from '$lib/components/kit/Key.svelte';
@@ -146,15 +147,17 @@
   // A system that is planned and that no claim or site of theirs is known in:
   // whether they can claim it now is what comes next there. Not while they may
   // claim nothing, with a first port to finish.
+  const may = $derived(haul ? mayClaim(due, haul.my_commanders ?? []) : null);
   const noClaim = $derived(
-    haul && whoMayClaim(due, haul.my_commanders ?? []) !== null
+    may?.who
       ? listed.filter(
           ({ id64, counts }) => counts.planned > 0 && !whose.has(id64),
         )
       : [],
   );
-  const canClaim = createCanClaim(() =>
-    noClaim.map(({ id64 }) => id64 as Id64).toSorted(),
+  const canClaim = createCanClaim(
+    () => noClaim.map(({ id64 }) => id64 as Id64).toSorted(),
+    { may: () => may },
   );
   const totals = $derived(totalCounts(shown));
   // A card for each where something goes on, and for each favourite; the others

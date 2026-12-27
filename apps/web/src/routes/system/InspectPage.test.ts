@@ -178,6 +178,7 @@ beforeEach(() => {
   vi.mocked(api.getCanClaim).mockImplementation(async ([id64]) => [
     { ...CLAIM_STATES[0], system_id64: id64 },
   ]);
+  vi.mocked(api.getHaulSites).mockResolvedValue({ sites: [] });
   session.set({ loading: false, user: null });
   colonyProjects.set({ version: 3, state: { projects: {} } });
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
@@ -444,6 +445,79 @@ describe('the line under the name', () => {
     expect(api.getHaulSites).not.toHaveBeenCalled();
     expect(document.querySelector('[data-my-place]')).toBeNull();
     expect(links()).not.toContain('Haul');
+  });
+
+  it('does not say that a member with a first port to finish can claim it now', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    const written = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: written },
+    });
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: true,
+      colonies: [],
+      planned: [],
+      my_commanders: [],
+    });
+    const one = {
+      journal_fid: 'F1000001',
+      commander_name: 'Test Commander One',
+    };
+    const due = (claims: object[], my_commanders: object[]) =>
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites: [],
+        claims,
+        my_commanders,
+      } as Awaited<ReturnType<typeof api.getHaulSites>>);
+    const claim = {
+      system_id64: '164098653',
+      system_name: 'Achenar',
+      journal_fid: one.journal_fid,
+      claimed_at: new Date(Date.now() - 86_400_000).toISOString(),
+      due_at: new Date(Date.now() + 27 * 86_400_000).toISOString(),
+      first_port: 'waiting',
+    };
+    due([claim], [one]);
+    renderInspect();
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent(
+        'You can claim it after your first port: 4.8 ly from Wregoe ZN-X c28-28',
+      ),
+    );
+    expect(stands()).not.toHaveTextContent('You can claim it now');
+    await fireEvent.click(
+      screen.getByRole('button', { name: /^You can claim it/u }),
+    );
+    expect(stands()).toHaveTextContent(
+      'You have a first port to finish in Achenar. A commander has one claim at a time.',
+    );
+    expect(
+      screen.queryByRole('button', { name: /^Go and claim it/u }),
+    ).toBeNull();
+    // A friend is told of the system, and nothing of who has what to finish.
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Copy for a friend' }),
+    );
+    await waitFor(() => expect(written).toHaveBeenCalled());
+    expect(written.mock.lastCall![0]).toContain('You can claim it now: 4.8 ly');
+    cleanup();
+    queryClient.clear();
+    // Their other commander has none: it is theirs to claim.
+    due(
+      [claim],
+      [one, { journal_fid: 'F1000002', commander_name: 'Test Commander Two' }],
+    );
+    renderInspect();
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent(
+        'Test Commander Two can claim it now: 4.8 ly',
+      ),
+    );
   });
 
   it('knows a member’s own colony, their builds, their carrier and their plan', async () => {

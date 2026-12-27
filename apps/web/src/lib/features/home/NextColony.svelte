@@ -44,9 +44,7 @@
       >
     </div>
   {/each}
-  {#if says.who}<p>
-      {says.who} can claim it: your other commander has a first port to finish.
-    </p>{/if}
+  {#if says.other}<p>Your other commander has a first port to finish.</p>{/if}
   {#if says.now.length > NAMED}<p>
       and {says.now.length - NAMED} more you can claim now
     </p>{/if}

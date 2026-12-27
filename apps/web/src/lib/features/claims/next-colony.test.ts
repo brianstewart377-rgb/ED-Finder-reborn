@@ -9,12 +9,7 @@ import {
 } from '$lib/features/haul/__fixtures__/plans';
 import { claimLine } from './can-claim';
 import { CLAIM_STATES } from './fixtures';
-import {
-  candidates,
-  claimableNow,
-  nextToLast,
-  whoMayClaim,
-} from './next-colony';
+import { candidates, claimableNow, nextToLast } from './next-colony';
 
 /** The second has signals the game refuses: no claim to count on. */
 const [IN_REACH, REFUSED, FAR] = CLAIM_STATES.map((one) => one.system_id64);
@@ -82,28 +77,6 @@ describe('where the next colony could be', () => {
       saved,
     ]);
     expect(claimableNow([saved], () => null)).toEqual([]);
-  });
-
-  it('is for the commander who has no first port to finish', () => {
-    const one = {
-      journal_fid: 'F1000001',
-      commander_name: 'Test Commander One',
-    };
-    const two = {
-      journal_fid: 'F1000002',
-      commander_name: 'Test Commander Two',
-    };
-    expect(whoMayClaim([], [one, two])).toBe('all');
-    expect(whoMayClaim([{ journal_fid: 'F1000001' }], [one, two])).toBe(two);
-    expect(
-      whoMayClaim(
-        [{ journal_fid: 'F1000001' }, { journal_fid: 'F1000002' }],
-        [one, two],
-      ),
-    ).toBeNull();
-    expect(whoMayClaim([{ journal_fid: 'F1000001' }], [one])).toBeNull();
-    // Whose it is is not known: it may be anybody's.
-    expect(whoMayClaim([{}], [one, two])).toBeNull();
   });
 
   it('looks for another near the colony that was claimed last', () => {

@@ -554,7 +554,7 @@
   const noneNow = $derived.by(() => {
     if (viewState.claimable || !currentResponse || !systems.length)
       return false;
-    const lines = systems.map((one) => claims.line(one.id64));
+    const lines = systems.map((one) => claims.ofIt(one.id64));
     return (
       lines.every((line) => line !== null && line.tone !== 'yes') &&
       lines.some((line) => line?.tone === 'not-yet')
