@@ -1,15 +1,19 @@
 <script lang="ts">
   // What the game has just moved on in the plan that is open, with the way
-  // back: the plan is often on a second screen while the member builds.
+  // back: the plan is often on a second screen while the member builds. The
+  // first line of the box with the news from the game.
   import Key from '$lib/components/kit/Key.svelte';
   import ShopLink from './ShopLink.svelte';
 
   let {
+    lead,
     moved,
     next = null,
     onundo,
     onclose,
   }: {
+    /** What the box begins with. */
+    lead: string;
     /** "Step 4, Refinery hub, is now finished", for each. */
     moved: readonly string[];
     /** What comes next in the plan, once something is finished: "step 5, Refinery hub
@@ -26,13 +30,9 @@
   } = $props();
 </script>
 
-<section
-  class="kit-panel moved"
-  aria-label="From the game"
-  data-testid="plan-moved"
->
+<section class="news-line" aria-label="Moved on" data-testid="plan-moved">
   <p role="status">
-    <strong>From the game:</strong>
+    <strong class="lead">{lead}</strong>
     {moved.join('. ')}.{next
       ? ` Next in your plan: ${[next.words, next.once].filter(Boolean).join(', ')}.`
       : ''}
@@ -51,13 +51,15 @@
 </section>
 
 <style>
-  .moved {
+  .news-line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem 1.25rem;
-    margin-bottom: 1rem;
-    padding: 0.8rem 1.1rem;
+    gap: 0.4rem 1.25rem;
+    padding-block: 0.5rem;
+  }
+  .lead {
+    color: var(--heading);
   }
   p {
     flex: 1 1 20rem;

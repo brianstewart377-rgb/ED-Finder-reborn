@@ -82,7 +82,6 @@
   box-shadow: var(--shadow-pick-on);
   color: var(--pick-on-text);
 }
-.plan-crumbs,
 .plan-header-actions,
 .plan-view,
 .pane-heading,
@@ -91,10 +90,6 @@
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-}
-.plan-crumbs {
-  color: var(--text-muted);
-  font-size: 0.8rem;
 }
 .build-order-blocked {
   color: var(--danger-text);
@@ -111,6 +106,14 @@
 }
 .plan-facts p {
   margin: 0;
+}
+/* The news from the game: a line for each, with a rule between two. */
+.plan-news.kit-panel {
+  margin-bottom: 0.75rem;
+  padding: 0.3rem 1.1rem;
+}
+.plan-news > :is(.news-line, .new-site) + :is(.news-line, .new-site) {
+  border-top: 1px solid var(--line);
 }
 /* An empty plan says how to start one, with the Raven import in plain view. */
 .plan-start {
@@ -179,9 +182,7 @@
   min-height: 24px;
   color: var(--neon-hi);
 }
-/* Beside the name: the points balance (for the view the Summary shows) and
-   the system's slots added up. A balance below nothing is in the danger
-   colour with a dashed outline, and says "short" to a screen reader. */
+/* Under the name: the system's slots added up. */
 .plan-title-figures {
   display: flex;
   flex-wrap: wrap;
@@ -190,16 +191,18 @@
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
+/* The points in the Summary in short. A balance below nothing is in the danger
+   colour with a dashed outline, and says "short" to a screen reader. */
 .plan-balance {
   display: inline-flex;
   gap: 0.3rem;
 }
-:is(.plan-title-figures, .plan-summary-strip) .plan-balance-tier {
+.plan-summary-strip .plan-balance-tier {
   padding: 0.1rem 0.45rem;
   font-size: 0.8rem;
   white-space: nowrap;
 }
-:is(.plan-title-figures, .plan-summary-strip) .plan-balance-tier.short {
+.plan-summary-strip .plan-balance-tier.short {
   border: 1px dashed var(--danger);
   background: color-mix(in srgb, var(--danger) 12%, var(--panel));
   color: var(--danger);
@@ -415,7 +418,17 @@
   min-height: 0;
   font-family: inherit;
 }
-/* The links to the system on other sites look like the menu's buttons. */
+/* The system's number, to be copied. */
+.plan-more-panel .plan-more-id {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.3rem 0.65rem;
+  white-space: nowrap;
+}
+/* The links to the system on other pages look like the menu's buttons. */
 .plan-more-panel .plan-more-link {
   display: flex;
   align-items: center;

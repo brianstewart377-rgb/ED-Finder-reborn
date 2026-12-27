@@ -127,10 +127,16 @@ const undo = () => inBar('Undo');
 const redo = () => inBar('Redo');
 const said = () =>
   document.querySelector('main > p.plan-sr-only[aria-live="polite"]')!;
-const balance = (tier: 2 | 3) =>
-  document.querySelector<HTMLElement>(`[data-plan-balance="${tier}"]`);
 const slotTotal = (kind: 'orbital' | 'surface') =>
   document.querySelector<HTMLElement>(`[data-plan-slot-total="${kind}"]`)!;
+/** What the word says when the hand is on it. */
+async function meaning(kind: 'orbital' | 'surface'): Promise<string> {
+  const word = within(slotTotal(kind)).getByRole('button');
+  await fireEvent.click(word);
+  const said = screen.getByRole('tooltip').textContent!;
+  await fireEvent.click(word);
+  return said;
+}
 
 function signIn(authenticated: boolean): void {
   (auth as typeof auth & { set: (value: AuthState) => void }).set({
@@ -230,75 +236,49 @@ afterEach(() => {
 });
 
 it(
-  'copies the system’s name and its ID64 from buttons beside them',
+  'copies the system’s name from beside it, and its ID64 from More, which stays open to say so',
   async () => {
     await openPage();
     const name = await screen.findByRole('button', { name: `Copy ${NAME}` });
     expect(name).toHaveAttribute('title', 'Copy the system name');
     await fireEvent.click(name);
     await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(NAME));
-    const id = screen.getByRole('button', { name: `Copy ${SYSTEM}` });
+    const menu = await openMore();
+    const id = within(menu).getByRole('button', { name: `Copy ${SYSTEM}` });
     expect(id).toHaveAttribute('title', 'Copy the ID64');
+    expect(id.parentElement).toHaveTextContent(`ID64 ${SYSTEM}`);
     await fireEvent.click(id);
     await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(SYSTEM));
+    await waitFor(() => expect(id).toHaveAttribute('title', 'Copied'));
+    expect(menu.open).toBe(true);
   },
   HEAVY,
 );
 
 it(
-  'shows the points balance for the view chosen in the command bar, and a balance below nothing as short',
+  'has the system’s slots in its title row and the points only in the Summary, and leads to its System page from More',
   async () => {
     await openPage();
-    // Whole plan built (the Summary's first view): 5 Tier 2 and 6 Tier 3.
-    await waitFor(() => expect(balance(2)).toHaveTextContent('T2 +5'));
-    expect(balance(3)).toHaveTextContent('T3 +6');
-    for (const tier of [2, 3] as const) {
-      expect(balance(tier)).not.toHaveClass('short');
-      expect(balance(tier)).not.toHaveTextContent('short');
-    }
-    expect(balance(2)).toHaveAttribute(
-      'title',
-      'Tier 2 points with the whole plan built: +5',
+    const title = document.querySelector<HTMLElement>('.plan-header')!;
+    expect(title).toHaveTextContent('Orbital 34 / 64');
+    expect(title).not.toHaveTextContent(/T2|T3|ID64/u);
+    expect(within(title).queryByRole('link', { name: 'Find' })).toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('[data-summary-tier="2"]')).not.toBeNull(),
     );
-    expect(balance(2)!.parentElement).toHaveTextContent(
-      'Points with the whole plan built:',
-    );
-
-    // Now: 1 Tier 2, and Tier 3 is 12 short. (Built so far / Whole plan built is in
-    // the command bar, no longer beside the Summary's heading.)
-    const bar = document.querySelector<HTMLElement>('[data-plan-command-bar]')!;
-    await fireEvent.click(
-      within(bar).getByRole('button', { name: 'Built so far' }),
-    );
-    expect(balance(2)).toHaveTextContent('T2 +1');
-    expect(balance(2)).not.toHaveClass('short');
-    expect(balance(3)).toHaveTextContent('T3 −12 short');
-    expect(balance(3)).toHaveClass('short');
-    expect(balance(3)!.querySelector('.plan-sr-only')).toHaveTextContent(
-      'short',
-    );
-    expect(balance(3)).toHaveAttribute(
-      'title',
-      'Tier 3 points built so far: −12, short by 12',
-    );
-    expect(balance(2)!.parentElement).toHaveTextContent('Points built so far:');
-
-    await fireEvent.click(
-      within(bar).getByRole('button', { name: 'Whole plan built' }),
-    );
-    expect(balance(3)).toHaveTextContent('T3 +6');
-    expect(balance(3)).not.toHaveClass('short');
+    const menu = await openMore();
+    expect(
+      within(menu).getByRole('link', { name: 'Open its System page' }),
+    ).toHaveAttribute('href', `/system?system=${SYSTEM}`);
   },
   HEAVY,
 );
 
 it(
-  'has no points balance before there is a plan',
+  'adds up the slots before there is a plan: none are used',
   async () => {
     seed({ ...model, sites: [] });
     await openPage();
-    expect(balance(2)).toBeNull();
-    // The slots are still added up: none are used.
     expect(slotTotal('orbital')).toHaveTextContent('Orbital 0 / 64');
   },
   HEAVY,
@@ -309,14 +289,13 @@ it(
   async () => {
     await openPage();
     expect(slotTotal('orbital')).toHaveTextContent('Orbital 34 / 64');
-    expect(slotTotal('orbital')).toHaveAttribute(
-      'title',
-      'Orbital slots: 64, free: 30',
+    // Each is a word with its meaning, and what is free here.
+    expect(await meaning('orbital')).toMatch(
+      /^Places to build in space .+ Of 64 here, 30 are free\.$/u,
     );
     expect(slotTotal('surface')).toHaveTextContent('Surface 15 / 42');
-    expect(slotTotal('surface')).toHaveAttribute(
-      'title',
-      'Surface slots: 42, free: 27',
+    expect(await meaning('surface')).toMatch(
+      /^Places to build on the ground\. .+ Of 42 here, 27 are free\.$/u,
     );
     // The same sums from the slot editors in the body list (a belt has one).
     for (const [kind, label] of [
@@ -349,8 +328,8 @@ it(
     seed(setSlotCount(model, '396321843994895897', 'orbital', null));
     await openPage();
     expect(slotTotal('orbital')).toHaveTextContent('Orbital 34 / 62?');
-    expect(slotTotal('orbital').title).toMatch(
-      /^Orbital slots: 62, free: 30\. 1 body with builds has no orbital slot count yet/,
+    expect(await meaning('orbital')).toMatch(
+      /Of 62 here, 30 are free\. 1 body with builds has no orbital slot count yet/u,
     );
     expect(slotTotal('surface')).toHaveTextContent('Surface 15 / 42');
   },
@@ -770,7 +749,6 @@ it(
   'has a header with no accessibility faults, with Undo and Redo of use and More open',
   async () => {
     await openPage();
-    await waitFor(() => expect(balance(3)).toHaveTextContent('T3 +6'));
     await removeLast();
     await fireEvent.click(undo());
     await openMore();

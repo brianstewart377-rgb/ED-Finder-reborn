@@ -221,7 +221,12 @@ describe('What a member does on the Plan page', () => {
       // Plan the port: an outpost in orbit of the first body.
       planInOrbit('orbital_outpost_civilian');
 
-      // At the top it asks whether the new site is that port: its goods are.
+      // In the box under the bar it asks whether the new site is that port:
+      // its goods are.
+      cy.get('[data-testid=plan-news]').should(
+        'contain.text',
+        'From the game:',
+      );
       cy.get('[data-testid=new-site]')
         .should('contain.text', `New site: ${build.site_name}.`)
         .and('contain.text', 'Is it step 1, Civilian outpost in orbit at ');
@@ -805,13 +810,17 @@ describe('What a member does on the Plan page', () => {
         );
       });
     theBoxIsUnder(PLANET_2);
-    // Every control of System layout is on the screen: what does not fit
-    // beside the Bodies / Table switch goes onto the next line, rather than
-    // off the side in a row that scrolls.
+    // System layout's controls are one line, and all that View holds is on the
+    // screen, over the bodies.
+    cy.get('.system-heading').should(([line]) =>
+      expect(line.offsetHeight, 'one line').to.be.lessThan(60),
+    );
+    cy.get('[data-plan-view-key]').click();
     for (const name of ['Show names', 'Charts:', 'Filter bodies'])
-      cy.get('.system-heading')
+      cy.get('[data-plan-view-menu]')
         .contains(name)
-        .should(([control]) => {
+        .should('be.visible')
+        .and(([control]) => {
           const at = control.getBoundingClientRect();
           expect(at.width, `${name}: width`).to.be.greaterThan(0);
           expect(at.left, `${name}: left edge`).to.be.at.least(0);
@@ -819,10 +828,15 @@ describe('What a member does on the Plan page', () => {
             control.ownerDocument.documentElement.clientWidth,
           );
         });
-    // With a filter on, the page still does not slide sideways.
-    cy.contains('button', 'Filter bodies').click();
-    cy.contains('label', 'Hide empty bodies').find('input').check();
-    cy.contains('button', 'Filter bodies').should('contain.text', '1 on');
+    cy.checkA11y();
+    // With all of it said on the key, the page still does not slide sideways.
+    cy.get('[data-plan-view-menu] select').select('All ports');
+    cy.contains('[data-plan-view-menu] button', 'Filter bodies').click();
+    cy.focused().parent().should('contain.text', 'Hide empty bodies');
+    cy.focused().check();
+    cy.get('[data-plan-view-key]')
+      .should('contain.text', '1 filter')
+      .and('contain.text', 'Charts: All ports');
     nothingScrollsSideways();
     // The controls stay just under the command bar while the bodies scroll
     // (this small plan is too short to scroll far), never under it.
@@ -840,10 +854,9 @@ describe('What a member does on the Plan page', () => {
       ).to.be.at.least(bar.getBoundingClientRect().bottom - 1);
     });
     cy.contains('label', 'Hide empty bodies').find('input').uncheck();
-    cy.contains('button', 'Filter bodies').click();
-    cy.get(
-      '[data-system-controls] [role=group][aria-label="Filter bodies"]',
-    ).should('not.exist');
+    cy.contains('.body-filter button', 'Close').click();
+    cy.get('.body-filter').should('not.exist');
+    cy.focused().should('have.attr', 'data-plan-view-key');
     cy.get(`[data-plan-tile="${ADDED}"]`).should('be.visible').click();
     cy.get('[data-testid=plan-panel-site]')
       .should('be.visible')

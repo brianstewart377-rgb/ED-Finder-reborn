@@ -32,6 +32,8 @@
     facilities,
     locations,
     systemName,
+    lead,
+    asking = $bindable(false),
     onlink,
   }: {
     /** The member's real sites in this system. */
@@ -41,6 +43,10 @@
     facilities: readonly PlanFacilityV1[];
     locations: readonly PlannerLocation[];
     systemName: string;
+    /** What the box begins with, where this is its first line. */
+    lead: string | null;
+    /** Whether there is a question, for the box it is a line of. */
+    asking?: boolean;
     /** The member said the site is that step; `patch` is what changes on it. */
     onlink: (
       stepId: string,
@@ -86,6 +92,9 @@
     retry: false,
   }));
   const settled = $derived(!haul.isPending && !figures.isPending);
+  $effect.pre(() => {
+    asking = asked !== null && settled;
+  });
   const likely = $derived.by(() => {
     const build = haul.data?.builds.find(
       (one) => one.market_id === asked?.site.market_id,
@@ -107,6 +116,7 @@
   {@const { site, could } = asked}
   {#key site.market_id}
     <NewSite
+      {lead}
       site={site.site_name ?? 'not named yet'}
       steps={could.map((index) => ({
         id: steps[index].site_id,

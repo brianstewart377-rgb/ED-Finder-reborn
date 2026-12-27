@@ -11,6 +11,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import MarksKey from './MarksKey.svelte';
+import { openView } from './__fixtures__/view-menu';
 import SystemPane from './SystemPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
 import real from './__fixtures__/plan-propose-real.json';
@@ -361,6 +362,7 @@ describe('System pane site groups', () => {
     const fixture = siteGroupsFixture();
     renderSystem(fixture);
     // A tick box whose words do not change: ticked, the names show.
+    await openView();
     const toggle = screen.getByRole('checkbox', { name: 'Show names' });
     expect(toggle).toBeChecked();
     expect(screen.queryByRole('button', { name: /^Names and types$/ })).toBe(
@@ -971,7 +973,8 @@ describe('economies on the system layout', () => {
       .map((port) => port.site_id)
       .sort();
   }
-  function chooseCharts(label: string) {
+  async function chooseCharts(label: string) {
+    await openView();
     const select = screen.getByRole('combobox', { name: /^Charts:/ });
     const option = within(select).getByRole<HTMLOptionElement>('option', {
       name: label,
@@ -1043,8 +1046,9 @@ describe('economies on the system layout', () => {
     expect(document.querySelector('[data-economy-chart]')).toBeNull();
   });
 
-  it('draws a bar under the main port of each body by default, with each economy at its share', () => {
+  it('draws a bar under the main port of each body by default, with each economy at its share', async () => {
     const { container } = render(SystemPane, realProps());
+    await openView();
     expect(
       screen.getByRole('combobox', { name: /^Charts:/ }),
     ).toHaveDisplayValue('Main ports');
@@ -1179,6 +1183,7 @@ describe('economies on the system layout', () => {
     cleanup();
 
     const { container } = render(SystemPane, realProps());
+    await openView();
     expect(
       screen.getByRole('combobox', { name: /^Charts:/ }),
     ).toHaveDisplayValue('Market links');
@@ -1191,6 +1196,7 @@ describe('economies on the system layout', () => {
     // Anything else kept under the name is set aside for the default.
     localStorage.setItem(STORED, 'pie');
     const again = render(SystemPane, realProps());
+    await openView();
     expect(
       screen.getByRole('combobox', { name: /^Charts:/ }),
     ).toHaveDisplayValue('Main ports');

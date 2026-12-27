@@ -70,6 +70,8 @@ describe('persistence compatibility', () => {
       'ed-finder:plan-system-view:v1',
       'ed-finder:plan-tiling:v1',
       'ed-finder:plan-hide-empty-bodies:v1',
+      'ed-finder:plan-body-filter:v1',
+      'ed-finder:plan-show-names:v1',
       'ed-finder:plan-schematic:v1',
       'ed-finder:exobiology:v1',
       'ed-finder:plan-stats-weighting:v1',

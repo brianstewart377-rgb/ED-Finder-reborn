@@ -43,6 +43,8 @@
     joined,
     facilities,
     locations,
+    lead,
+    here = $bindable(false),
     onraven,
     onput,
   }: {
@@ -52,6 +54,11 @@
     joined: JoinedSites;
     facilities: readonly PlanFacilityV1[];
     locations: readonly PlannerLocation[];
+    /** What the box with the news from the game begins with, where this is its
+     * first line. */
+    lead: string | null;
+    /** Whether there is a line, for the box it is in. */
+    here?: boolean;
     /** Brings in the system as it is on Raven Colonial. */
     onraven: () => void;
     /** Puts the builds in the plan, as one change. False when it could not. */
@@ -68,7 +75,8 @@
   let became = $state.raw<Became>({});
   /** What was just put in, until the member has read it or undone it. */
   let done = $state.raw<{ words: string; ids: string[] } | null>(null);
-  let offer = $state<HTMLElement>();
+  /** What was just left out, until the member has read it or undone it. */
+  let leftNow = $state.raw<{ words: string; markets: number[] } | null>(null);
 
   // The same question "Your sites" asks, so it is asked once.
   const sites = createQuery(() => ({
@@ -159,6 +167,20 @@
   const said = $derived(
     done && !rows.some(({ id }) => done?.ids.includes(id)) ? done.words : '',
   );
+  /** One line of the box at a time: what was just put in, what was just left
+   * out, or what is offered. */
+  const line = $derived(
+    said
+      ? 'done'
+      : leftNow && offered.length === 0 && !empty
+        ? 'left'
+        : offered.length > 0
+          ? 'offer'
+          : null,
+  );
+  $effect.pre(() => {
+    here = line !== null;
+  });
   const missing = $derived(countWords(offered.map(({ build }) => build)));
   const offerWords = $derived(
     [
@@ -183,8 +205,6 @@
     };
     open = false;
   }
-  /** What was just left out, until the member has read it or undone it. */
-  let leftNow = $state.raw<{ words: string; markets: number[] } | null>(null);
   function notThese(): void {
     const markets = offered.map(
       ({ build }) => build.site_id ?? build.port_id ?? 0,
@@ -198,55 +218,74 @@
   }
 </script>
 
-<div bind:this={offer}>
-  {#if said}
-    <p class="kit-panel done" role="status" data-testid="plan-standing-done">
-      <span>{said}</span>
-      <Key onclick={() => (done = null)}>Got it</Key>
-    </p>
-  {:else if leftNow && offered.length === 0 && !empty}
-    <p class="kit-panel done" role="status" data-testid="plan-standing-left">
-      <span>{leftNow.words}</span>
+{#if line === 'done'}
+  <section
+    class="news-line"
+    aria-label="Put in the plan"
+    data-plan-stands
+    data-testid="plan-standing-done"
+  >
+    <p role="status">{@render first()} {said}</p>
+    <div class="keys"><Key onclick={() => (done = null)}>Got it</Key></div>
+  </section>
+{:else if line === 'left'}
+  <section
+    class="news-line"
+    aria-label="Left out of the plan"
+    data-plan-stands
+    data-testid="plan-standing-left"
+  >
+    <p role="status">{@render first()} {leftNow?.words}</p>
+    <div class="keys">
       <Key onclick={askAgain}>Undo</Key>
       <Key onclick={() => (leftNow = null)}>Got it</Key>
-    </p>
-  {:else if offered.length > 0}
-    <section
-      class="kit-panel stands"
-      aria-labelledby="plan-standing-offer"
-      data-testid="plan-standing"
-    >
-      <div>
-        <h2 id="plan-standing-offer">
-          {empty ? 'Your colony already stands here' : 'From the game'}
-        </h2>
-        <p>{offerWords}</p>
-      </div>
-      <div class="keys">
-        <Key
-          kind={empty ? 'main' : 'quiet'}
-          aria-expanded={open}
-          aria-controls="plan-panel-standing"
-          onclick={openOrShut}
-          data-testid="plan-standing-open"
-          >{empty
-            ? 'Start from what stands here'
-            : offered.length === 1
-              ? 'Add it'
-              : 'Add them'}</Key
-        >
-        {#if !empty}<Key onclick={notThese}>Leave out</Key>{/if}
-      </div>
-    </section>
-  {/if}
-</div>
+    </div>
+  </section>
+{:else if line === 'offer'}
+  <section
+    class="news-line stands"
+    aria-label={empty
+      ? 'Your colony already stands here'
+      : 'Not in the plan yet'}
+    data-plan-stands
+    data-testid="plan-standing"
+  >
+    <div class="words">
+      {#if empty}<h2>Your colony already stands here</h2>{/if}
+      <p>
+        {#if !empty}{@render first()}{/if}
+        {offerWords}
+      </p>
+    </div>
+    <div class="keys">
+      <Key
+        kind={empty ? 'main' : 'quiet'}
+        aria-expanded={open}
+        aria-controls="plan-panel-standing"
+        onclick={openOrShut}
+        data-testid="plan-standing-open"
+        >{empty
+          ? 'Start from what stands here'
+          : offered.length === 1
+            ? 'Add it'
+            : 'Add them'}</Key
+      >
+      {#if !empty}<Key onclick={notThese}>Leave out</Key>{/if}
+    </div>
+  </section>
+{/if}
+
+{#snippet first()}{#if lead}<strong class="lead">{lead}</strong>{/if}{/snippet}
 
 <SidePanel
   id="plan-panel-standing"
   heading="What stands here"
   subtitle={systemName}
   {open}
-  trigger={() => offer?.querySelector('button')}
+  trigger={() =>
+    // The line that is there now: another may have taken the place of the one
+    // that opened it.
+    document.querySelector<HTMLElement>('[data-plan-stands] button')}
   onclose={() => (open = false)}
 >
   {#if since.length > 0}
@@ -273,24 +312,25 @@
 </SidePanel>
 
 <style>
-  .stands,
-  .since,
-  .done {
+  .news-line,
+  .since {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: 0.4rem 1.25rem;
+  }
+  .news-line {
+    padding-block: 0.5rem;
+  }
+  .since {
     justify-content: space-between;
-    gap: 0.75rem 1.25rem;
     margin: 0 0 1rem;
     padding: 0.9rem 1.1rem;
   }
-  .stands > div:first-child {
-    flex: 1 1 18rem;
+  .news-line > :first-child,
+  .since > span {
+    flex: 1 1 20rem;
     min-width: 0;
-  }
-  .since > span,
-  .done > span {
-    flex: 1 1 18rem;
   }
   h2,
   p {
@@ -298,6 +338,9 @@
   }
   h2 {
     font-size: 1.1rem;
+  }
+  .lead {
+    color: var(--heading);
   }
   .keys {
     display: flex;

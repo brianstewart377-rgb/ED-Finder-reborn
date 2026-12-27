@@ -26,6 +26,7 @@ import {
 } from '$lib/api';
 import { queryClient } from '$lib/api/query';
 import { colonyProjects } from '$lib/persistence/stores';
+import { openFilter } from './__fixtures__/view-menu';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
@@ -330,7 +331,7 @@ describe('where the card and the Summary go', () => {
   );
 
   it(
-    'shows how short the plan is in the strip, as the title row does',
+    'shows how short the plan is in the strip',
     async () => {
       windowWidth(390);
       await open();
@@ -406,9 +407,7 @@ describe('going to a site or a body from the Summary', () => {
       windowWidth(1568);
       await open();
       // Only the bodies with rings: step 26's body, world 11, has none.
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Filter bodies' }),
-      );
+      await openFilter();
       await fireEvent.click(screen.getByRole('checkbox', { name: 'Rings' }));
       expect(document.querySelector('[data-plan-tile="site-26"]')).toBeNull();
       const scrolled = watchScrolling();

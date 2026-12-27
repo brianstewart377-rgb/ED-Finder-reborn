@@ -28,6 +28,8 @@ export const PERSISTENCE_KEYS = {
   planSystemView: 'ed-finder:plan-system-view:v1',
   planTiling: 'ed-finder:plan-tiling:v1',
   planHideEmptyBodies: 'ed-finder:plan-hide-empty-bodies:v1',
+  planBodyFilter: 'ed-finder:plan-body-filter:v1',
+  planShowNames: 'ed-finder:plan-show-names:v1',
   planSchematic: 'ed-finder:plan-schematic:v1',
   exobiology: 'ed-finder:exobiology:v1',
   planStatsWeighting: 'ed-finder:plan-stats-weighting:v1',
@@ -74,6 +76,8 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planSystemView,
   PERSISTENCE_KEYS.planTiling,
   PERSISTENCE_KEYS.planHideEmptyBodies,
+  PERSISTENCE_KEYS.planBodyFilter,
+  PERSISTENCE_KEYS.planShowNames,
   PERSISTENCE_KEYS.planSchematic,
   PERSISTENCE_KEYS.exobiology,
   PERSISTENCE_KEYS.planStatsWeighting,
@@ -1636,6 +1640,15 @@ export const planTilingCodec = rawStringCodec(
 );
 /** Whether Plan's body tree hides the bodies with no builds on them. */
 export const planHideEmptyBodiesCodec = rawStringCodec(
+  (value) => value === 'yes' || value === 'no',
+);
+/** The features ticked in Plan's "Filter bodies", and whether they pick the
+ * bodies to show or the ones to leave out: "including:landable,rings". */
+export const planBodyFilterCodec = rawStringCodec((value) =>
+  /^(?:including|excluding):(?:[a-z_]+(?:,[a-z_]+)*)?$/u.test(value),
+);
+/** Whether the builds in Plan's System layout have their names on them. */
+export const planShowNamesCodec = rawStringCodec(
   (value) => value === 'yes' || value === 'no',
 );
 /** Whether the drawing of the system in Plan's System layout is shown. */

@@ -252,9 +252,9 @@
       </dt>
       <dd>
         Its economies side by side, each as wide as its share; or, with Charts:
-        Market links, its strong and weak links for each economy (one strong
-        link as wide as eight weak ones). Point at a part, or press it, for its
-        figures; Port economies has them all.
+        Market links in View, its strong and weak links for each economy (one
+        strong link as wide as eight weak ones). Point at a part, or press it,
+        for its figures; Port economies has them all.
       </dd>
     </div>
   </dl>
