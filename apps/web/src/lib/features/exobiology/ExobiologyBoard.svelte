@@ -399,9 +399,10 @@
    * the start. */
   function wayTo(stop: ExobiologyStop): string {
     const leg = legs?.get(stop.system.id64);
-    if (!leg || (onTrip && leg.jumps === 0))
-      return `${jumpsText(stop.jumps)} · ${lightYears(stop.distance_ly)}${legs && stop.jumps ? ` from ${measured!.start.name}` : ''}`;
-    const first = legs!.keys().next().value === stop.system.id64;
+    const first = legs?.keys().next().value === stop.system.id64;
+    // The first of a trip is flown from where they are: that goes without saying.
+    if (!leg || (onTrip && first))
+      return `${jumpsText(stop.jumps)} · ${lightYears(stop.distance_ly)}${legs && !first && stop.jumps ? ` from ${measured!.start.name}` : ''}`;
     return `${jumpsText(leg.jumps)} · ${lightYears(leg.ly)} from ${first ? measured!.start.name : 'the stop before'}`;
   }
 
