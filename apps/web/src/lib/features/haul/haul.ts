@@ -938,6 +938,38 @@ export function shorterFlightsText(answer: HaulSellersAnswer): string | null {
   return `${how} would avoid ${flights}, and ${where}.`;
 }
 
+/** Why fewer stops are not the ones given: for one of them, and for more. */
+const WHY_NOT = {
+  further: ['further away', 'further away'],
+  flight: ['with a longer flight in', 'with longer flights in'],
+  old: ['with an older market', 'with older markets'],
+} as const;
+
+/** What the member could do in fewer stops, when the site found some and did
+ * not give those: "One stop would do, but further away: Port (37 ly)." or
+ * "2 stops would do, but further away: Port (17 ly) and Base (37 ly)." Null
+ * when it found none. */
+export function fewerStopsText(
+  answer: Pick<HaulSellersAnswer, 'fewer_stops'>,
+): string | null {
+  const fewer = answer.fewer_stops;
+  if (!fewer?.stations.length) return null;
+  const names = fewer.stations.map((station) => {
+    const about = [
+      lightYears(station.distance_ly),
+      ...(isLongFlight(station.distance_to_arrival_ls)
+        ? [fromArrival(station.distance_to_arrival_ls)]
+        : []),
+      ...(station.old ? ['market may be out of date'] : []),
+    ];
+    return `${station.station_name} (${about.join(', ')})`;
+  });
+  const [why, whyMore] = WHY_NOT[fewer.but];
+  return names.length === 1
+    ? `One stop would do, but ${why}: ${names[0]}.`
+    : `${names.length} stops would do, but ${whyMore}: ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.`;
+}
+
 /** "within 1,000 ls of the star", or empty for no limit. */
 export function arrivalText(limit: number | null): string {
   return limit === null ? '' : `within ${figure(limit)} ls of the star`;

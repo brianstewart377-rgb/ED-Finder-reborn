@@ -57,6 +57,7 @@ import {
   togetherTable,
   tonnes,
   tripsText,
+  fewerStopsText,
   shareDelivered,
   shorterFlightsText,
 } from './haul';
@@ -93,6 +94,49 @@ describe('a long flight in from the star', () => {
     expect(
       shorterFlightsText(told.within_150 as unknown as HaulSellersAnswer),
     ).toBeNull();
+  });
+});
+
+describe('fewer stops than the ones given', () => {
+  // The site's own answer: two stops, and one station 84 ly away that has both goods.
+  const one = told.one_stop_would_do as unknown as HaulSellersAnswer;
+  const { fewer_stops: fewer } = one;
+  const [far] = fewer!.stations;
+  const near = { ...far, distance_to_arrival_ls: 500, old: false };
+
+  it('names the one that would do, with what is worse about it', () => {
+    expect(one.stops).toHaveLength(2);
+    expect(fewerStopsText(one)).toBe(
+      'One stop would do, but further away: Stillman Settlement (83.6 ly, 124,809 ls from the star, market may be out of date).',
+    );
+    expect(
+      fewerStopsText({ fewer_stops: { but: 'flight', stations: [near] } }),
+    ).toBe(
+      'One stop would do, but with a longer flight in: Stillman Settlement (83.6 ly).',
+    );
+  });
+
+  it('names more than one, and says nothing where there are none', () => {
+    const three = [
+      { ...near, station_name: 'A', distance_ly: 4 },
+      { ...near, station_name: 'B', distance_ly: 17.04 },
+      { ...near, station_name: 'C', old: true },
+    ];
+    expect(
+      fewerStopsText({ fewer_stops: { but: 'further', stations: three } }),
+    ).toBe(
+      '3 stops would do, but further away: A (4 ly), B (17 ly) and C (83.6 ly, market may be out of date).',
+    );
+    expect(
+      fewerStopsText({
+        fewer_stops: { but: 'old', stations: three.slice(1) },
+      }),
+    ).toMatch(/^2 stops would do, but with older markets: B \(17 ly\) and C /u);
+    expect(
+      fewerStopsText(told.within_150 as unknown as HaulSellersAnswer),
+    ).toBeNull();
+    // An answer kept on a browser from before.
+    expect(fewerStopsText({})).toBeNull();
   });
 });
 
