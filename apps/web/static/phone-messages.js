@@ -3,6 +3,36 @@
 // switched messages on (src/lib/phone-messages), and it does nothing else: it
 // takes no page and no file on its way, so nothing of the site is ever kept old by it.
 
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const midnight = (date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const inWordsOf = (how) => new Intl.DateTimeFormat('en-GB', how);
+
+/** What a message says by now. A phone that was off gets it up to two days late: the
+ * time in it is when the carrier could jump (`since`), or when the claim runs out
+ * (`ends`). One without a time says what it says. */
+function byNow({ says = 'ED-Finder has news', since, ends }) {
+  const now = new Date();
+  const at = new Date((ends ?? since) * 1000);
+  const days = Math.round((midnight(at) - midnight(now)) / DAY);
+  if (ends && days < 2) {
+    if (days === 1) return 'Your claim runs out tomorrow';
+    return days === 0 ? 'Your claim runs out today' : 'Your claim has run out';
+  }
+  if (since && now - at > 10 * MINUTE) {
+    const time = inWordsOf({ hour: '2-digit', minute: '2-digit' }).format(at);
+    const day =
+      days === 0
+        ? ''
+        : days === -1
+          ? ' yesterday'
+          : ` on ${inWordsOf({ weekday: 'long' }).format(at)}`;
+    return `Your carrier could jump again from ${time}${day}`;
+  }
+  return says;
+}
+
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('push', (event) => {
@@ -12,8 +42,8 @@ self.addEventListener('push', (event) => {
   } catch {
     // The phone wants something shown for each one that comes.
   }
-  const { says = 'ED-Finder has news', opens = '/', mark } = said;
-  const shown = self.registration.showNotification(says, {
+  const { opens = '/', mark } = said;
+  const shown = self.registration.showNotification(byNow(said), {
     // One that comes a second time takes the place of the first, without a sound.
     tag: mark,
     icon: '/assets/app/icon-192.png',

@@ -16,15 +16,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type { MemberPhone, NewPhone } from '$lib/api/client';
+import { auth, type AuthState } from '$lib/auth/auth';
 import PhoneMessages from './PhoneMessages.svelte';
+import { sayStillHere } from './still-here';
 import { knownBy, leaveThisPhone, switchOffHere } from './this-phone';
 
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: writable({ user: null }) };
+});
 vi.mock('$lib/api/client', () => ({
   getMemberPhones: vi.fn(),
   addMemberPhone: vi.fn(),
   changeMemberPhone: vi.fn(),
   removeMemberPhone: vi.fn(),
   leaveMemberPhone: vi.fn(),
+  openedOnMemberPhone: vi.fn(async () => {}),
   testMemberPhone: vi.fn(),
 }));
 
@@ -474,6 +481,48 @@ describe('elsewhere', () => {
   });
 });
 
+describe('the site opened again', () => {
+  const session = auth as unknown as {
+    set: (state: Partial<AuthState>) => void;
+  };
+  const signIn = (account_id: string | null) =>
+    session.set({
+      user: account_id
+        ? { account_id, commander_name: null, is_owner: false }
+        : null,
+    });
+
+  it('tells it whose phone this is, where there are messages, and once', async () => {
+    const heard = vi.mocked(api.openedOnMemberPhone);
+    heard.mockClear();
+    signIn(null);
+    let stop = sayStillHere();
+    signIn('me');
+    await new Promise((done) => setTimeout(done));
+    // No messages here: nothing is asked.
+    expect(heard).not.toHaveBeenCalled();
+    stop();
+    phone.registered = true;
+    phone.has = { endpoint: `${ADDRESS}-0`, key: new ArrayBuffer(65) };
+    signIn(null);
+    stop = sayStillHere();
+    await new Promise((done) => setTimeout(done));
+    expect(heard).not.toHaveBeenCalled();
+    signIn('me');
+    signIn('me');
+    await waitFor(() =>
+      expect(heard).toHaveBeenCalledExactlyOnceWith(`${ADDRESS}-0`),
+    );
+    // Somebody else on this phone, and a site that is away.
+    heard.mockRejectedValueOnce(new Error('away'));
+    signIn('other');
+    await waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+    stop();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    sayStillHere()();
+  });
+});
+
 describe('signing out', () => {
   it('tells the site and gives the address back, and is never held up', async () => {
     await openAndOn();
@@ -508,7 +557,11 @@ describe('the worker', () => {
         on[name] = does;
       },
       skipWaiting: vi.fn(),
-      registration: { showNotification: vi.fn(async () => undefined) },
+      registration: {
+        showNotification: vi.fn<
+          (says: string, how: object) => Promise<undefined>
+        >(async () => undefined),
+      },
       clients: {
         matchAll: vi.fn(async () => pages),
         openWindow: vi.fn(async () => undefined),
@@ -568,6 +621,49 @@ describe('the worker', () => {
     expect(at.pages[0].postMessage).toHaveBeenCalledWith({
       phoneMessage: 'carrier-1',
     });
+  });
+
+  it('says it rightly when it comes late', async () => {
+    const carrier = {
+      says: 'Your carrier can jump again',
+      since: Date.parse('2026-12-27T14:05:00') / 1000,
+    };
+    const claim = {
+      says: 'Your claim runs out in 2 days',
+      ends: Date.parse('2026-12-29T14:05:00') / 1000,
+    };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const said = async (at: string, what: object) => {
+      vi.setSystemTime(new Date(at));
+      const { self, comes } = worker();
+      await comes(what);
+      return self.registration.showNotification.mock.lastCall!.at(0);
+    };
+    expect(await said('2026-12-27T14:06:00', carrier)).toBe(carrier.says);
+    expect(await said('2026-12-27T22:00:00', carrier)).toBe(
+      'Your carrier could jump again from 14:05',
+    );
+    expect(await said('2026-12-28T07:30:00', carrier)).toBe(
+      'Your carrier could jump again from 14:05 yesterday',
+    );
+    expect(await said('2026-12-29T07:30:00', carrier)).toBe(
+      'Your carrier could jump again from 14:05 on Sunday',
+    );
+    expect(await said('2026-12-27T14:06:00', claim)).toBe(claim.says);
+    expect(await said('2026-12-27T23:59:00', claim)).toBe(claim.says);
+    expect(await said('2026-12-28T00:01:00', claim)).toBe(
+      'Your claim runs out tomorrow',
+    );
+    expect(await said('2026-12-29T09:00:00', claim)).toBe(
+      'Your claim runs out today',
+    );
+    expect(await said('2026-12-30T00:30:00', claim)).toBe(
+      'Your claim has run out',
+    );
+    // One that has no time in it says what it says.
+    expect(await said('2026-12-30T00:30:00', { says: 'A test' })).toBe(
+      'A test',
+    );
   });
 
   it('shows something for one that cannot be read', async () => {
