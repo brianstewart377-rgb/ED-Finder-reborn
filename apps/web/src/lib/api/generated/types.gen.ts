@@ -2022,6 +2022,31 @@ export type EconomyV1 = {
 };
 
 /**
+ * ExobiologyAllLife
+ *
+ * What all the life on a planet pays, as the plugin says it: from and to, the same twice
+ * where it can be no other sum.
+ */
+export type ExobiologyAllLife = {
+    /**
+     * Least Cr
+     */
+    least_cr: number;
+    /**
+     * Most Cr
+     */
+    most_cr: number;
+    /**
+     * Least With Bonus Cr
+     */
+    least_with_bonus_cr: number;
+    /**
+     * Most With Bonus Cr
+     */
+    most_with_bonus_cr: number;
+};
+
+/**
  * ExobiologyBonus
  */
 export type ExobiologyBonus = {
@@ -2947,6 +2972,7 @@ export type ExobiologyTarget = {
      * Pay If There Cr
      */
     pay_if_there_cr: number;
+    all_life?: ExobiologyAllLife | null;
     /**
      * Minutes
      */
@@ -8200,6 +8226,14 @@ export type PluginTargetStop = {
      * Pay If There Cr
      */
     pay_if_there_cr: number;
+    /**
+     * All Life Least Cr
+     */
+    all_life_least_cr?: number | null;
+    /**
+     * All Life Most Cr
+     */
+    all_life_most_cr?: number | null;
     /**
      * Planets
      */

@@ -523,15 +523,45 @@ export function payInWords(
     .join(', ');
 }
 
-/** What one planet pays, to stand beside its chance: what a find brings, and
- * where that is as good as certain the average, of which the stop's is the sum. */
-export function planetPay(planet: ExobiologyTarget): string {
-  const sure =
-    planet.evidence === 'known' &&
-    planet.pay_cr >= planet.pay_if_there_cr * NEAR_CERTAIN;
-  return sure
-    ? millions(planet.pay_cr, 0)
-    : `${millions(planet.pay_if_there_cr, 0)} if ${planet.kinds.length > 1 ? 'all of it' : 'it'} is there`;
+/** A sum in millions as EDMC has it: "104", "7.9", "4". */
+function inMillions(credits: number): string {
+  return figure(credits / 1_000_000, credits >= 9_950_000 ? 0 : 1);
+}
+
+/** Two sums no further apart than this are one figure. */
+const ALIKE = 1.15;
+
+/** What a planet pays, to stand beside its chance: all the life on it, without the
+ * first-time bonus and with it. "21 M, or 104 M with the bonus", and "26 to 30 M, or
+ * 130 to 150 M with the bonus" where it can be several sums. EDMC says it in the same
+ * words (edfinder_life.py). Where nobody has counted its life it is what is looked
+ * for: from the surest kind of it alone, to all of it. */
+export function planetPay({
+  all_life: all,
+  finds,
+  kinds,
+}: ExobiologyTarget): string {
+  const lookedFor = kinds
+    .toSorted((one, other) => other.chance - one.chance)
+    .map(({ genus }) =>
+      finds
+        .filter((find) => find.counted && find.genus === genus)
+        .reduce((one, other) => (other.value_cr > one.value_cr ? other : one)),
+    );
+  const pay = (what: 'value_cr' | 'value_with_bonus_cr', all?: number[]) => {
+    const each = lookedFor.map((find) => find[what]);
+    const [least, most] = all ?? [each[0], 0];
+    // What is looked for may be there, however few planets like it had it.
+    const top = Math.max(
+      most,
+      each.reduce((sum, one) => sum + one, 0),
+    );
+    return `${top > least * ALIKE ? `${inMillions(least)} to ` : ''}${inMillions(top)} M`;
+  };
+  return `${pay('value_cr', all ? [all.least_cr, all.most_cr] : undefined)}, or ${pay(
+    'value_with_bonus_cr',
+    all ? [all.least_with_bonus_cr, all.most_with_bonus_cr] : undefined,
+  )} with the bonus`;
 }
 
 /** "37,885 ls from the star", for a planet that is far out; else null. */
@@ -619,7 +649,7 @@ export function leadingStops(
       'Nearest',
       stops.filter(({ stop }) => stop.jumps > 0),
       ({ stop }) => -stop.distance_ly,
-      ({ stop }) => `${stop.distance_ly} ly`,
+      ({ stop }) => `${figure(stop.distance_ly, 1)} ly`,
     ),
   ];
 }

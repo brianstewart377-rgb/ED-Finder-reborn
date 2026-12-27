@@ -70,6 +70,12 @@
         },
         "pay_cr": 87563745,
         "pay_if_there_cr": 89350760,
+        "all_life": {
+          "least_cr": 20700000,
+          "most_cr": 20700000,
+          "least_with_bonus_cr": 103500000,
+          "most_with_bonus_cr": 103500000
+        },
         "minutes": 36.75,
         "far_minutes": null,
         "gravity_g": 0.38972988681554,
@@ -142,6 +148,7 @@
         },
         "pay_cr": 76385394,
         "pay_if_there_cr": 77944280,
+        "all_life": null,
         "minutes": 36.75,
         "far_minutes": null,
         "gravity_g": 0.152534210257979,
@@ -214,6 +221,12 @@
         },
         "pay_cr": 76385394,
         "pay_if_there_cr": 77944280,
+        "all_life": {
+          "least_cr": 21300000,
+          "most_cr": 23500000,
+          "least_with_bonus_cr": 106500000,
+          "most_with_bonus_cr": 117500000
+        },
         "minutes": 36.75,
         "far_minutes": 5.0,
         "gravity_g": 0.197940246762517,
@@ -286,6 +299,12 @@
         },
         "pay_cr": 46576460,
         "pay_if_there_cr": 46576460,
+        "all_life": {
+          "least_cr": 19010800,
+          "most_cr": 19010800,
+          "least_with_bonus_cr": 95054000,
+          "most_with_bonus_cr": 95054000
+        },
         "minutes": 37.5,
         "far_minutes": null,
         "gravity_g": 0.193616090547568,
