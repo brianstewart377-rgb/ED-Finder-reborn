@@ -10,6 +10,7 @@ Needs RATINGS_V4_VALIDATION_DATABASE_URL, as those do.
 """
 from __future__ import annotations
 
+from edfinder_api.config import settings
 from tests.test_invites import (  # noqa: F401
     ALL_BUT_THE_END, AUTH, ONE, a_member, account_of, database, frontier, invites_database, let_time_pass, pg, the_owner,
     through,
@@ -26,9 +27,9 @@ def row(connection) -> tuple:
 
 def times(connection) -> tuple:
     return connection.execute(
-        "SELECT now() - last_seen_at < interval '1 minute', idle_expires_at - last_seen_at = interval '1 day' "
+        "SELECT now() - last_seen_at < interval '1 minute', idle_expires_at - last_seen_at = %s * interval '24 hours' "
         "FROM v3_identity.session WHERE account_id = %s AND session_state = 'ACTIVE'",
-        (account_of(connection, ONE),)).fetchone()
+        (settings.sign_in_unused_days, account_of(connection, ONE))).fetchone()
 
 
 @pg
@@ -43,7 +44,7 @@ def test_requests_close_together_write_nothing_and_a_later_one_does(database, fr
         answers = [await ask() for _ in range(5)]
         same = row(database) == before
         # Four minutes on, still nothing; six minutes on, it is noted, and the
-        # day a session may go unused starts again.
+        # time a session may go unused starts again.
         let_time_pass(database, ONE, "4 minutes", *ALL_BUT_THE_END)
         before = row(database)
         answers.append(await ask())

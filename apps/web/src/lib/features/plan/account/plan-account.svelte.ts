@@ -8,7 +8,7 @@
 //   - signed in with plans of nobody's here: those, as before, until the
 //     member has said whether they are theirs, so that nothing they were
 //     working on seems to have gone;
-//   - the sign-in has run out (it does after a day), or the site does not
+//   - the sign-in has run out (it does after a month without a visit), or the site does not
 //     answer: still the member's, as this browser last had them. What they
 //     change is saved when they sign in again;
 //   - signed out with the button, or somebody else signed in: the member's

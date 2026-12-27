@@ -791,12 +791,18 @@ ALL_BUT_THE_END = ("created_at", "token_issued_at", "last_seen_at", "idle_expire
                    "recent_auth_expires_at")
 
 
+IN_USE_ALL_ALONG = ("created_at", "token_issued_at", "last_authenticated_at", "recent_auth_expires_at")
+
+
 @pg
 @pytest.mark.parametrize("by, columns, still_in", [
-    ("23 hours", ALL_BUT_THE_END, True),
-    # A day with no use, and seven days whatever the use.
-    ("25 hours", ALL_BUT_THE_END, False),
-    ("169 hours", (*ALL_BUT_THE_END, "absolute_expires_at"), False),
+    # Thirty days with no visit, and ninety whatever the use.
+    ("29 days", ALL_BUT_THE_END, True),
+    ("31 days", ALL_BUT_THE_END, False),
+    ("89 days", IN_USE_ALL_ALONG, True),
+    ("91 days", (*ALL_BUT_THE_END, "absolute_expires_at"), False),
+    # It goes by when they signed in, whatever end was written down.
+    ("91 days", IN_USE_ALL_ALONG, False),
 ])
 def test_a_sign_in_runs_out_and_the_member_signs_in_again(database, frontier, by, columns, still_in):  # noqa: F811
     async def scenario(open_browser):
@@ -949,6 +955,151 @@ def test_a_stopped_member_has_no_minute(database, frontier, minute):  # noqa: F8
         return stopped.status_code < 300, await old.who()
 
     assert through(database, frontier, scenario) == (True, None)
+
+
+def the_sign_ins(connection, number: str) -> list[tuple]:
+    """Each of the member's: how it stands, and for how many days yet, unused and at the most."""
+    return connection.execute(
+        """SELECT session_state, revocation_reason, round(extract(epoch FROM idle_expires_at - now()) / 86400)::int,
+                  round(extract(epoch FROM absolute_expires_at - now()) / 86400)::int
+             FROM v3_identity.session WHERE account_id = %s ORDER BY token_issued_at""",
+        (account_of(connection, number),)).fetchall()
+
+
+def days_of_the_cookie(answer) -> list[int]:
+    return [round(int(re.search(r"max-age=(\d+)", line.lower())[1]) / 86400)
+            for line in answer.headers.get_list("set-cookie") if line.startswith(KEY + "=")]
+
+
+@pg
+def test_a_sign_in_from_before_grows_with_the_next_visit(database, frontier, minute):  # noqa: F811
+    """Made by the build before: one day without a visit, seven in all. Three days old, last used two hours ago."""
+    async def scenario(open_browser):
+        member = await a_member(await the_owner(open_browser), open_browser, ONE)
+        database.execute(
+            """UPDATE v3_identity.session SET created_at = now() - interval '3 days', last_authenticated_at = now() - interval '3 days',
+                      recent_auth_expires_at = now() - interval '2 days', token_issued_at = now() - interval '10 minutes',
+                      last_seen_at = now() - interval '10 minutes', idle_expires_at = now() + interval '1 day',
+                      absolute_expires_at = now() + interval '4 days' WHERE account_id = %s""", (account_of(database, ONE),))
+        # Before the hour is over the key stays, and with it the end it had; it lasts for that long now.
+        soon = days_of_the_cookie(await member.ask("GET", AUTH + "/session")), the_sign_ins(database, ONE)
+        let_time_pass(database, ONE, "61 minutes", "token_issued_at", "last_seen_at")
+        then = days_of_the_cookie(await member.ask("GET", AUTH + "/session")), the_sign_ins(database, ONE)
+        return soon, then, await member.who() is not None
+
+    assert through(database, frontier, scenario) == (
+        ([], [("ACTIVE", None, 4, 4)]), ([87], [("ROTATED", "rotated", 4, 4), ("ACTIVE", None, 30, 87)]), True)
+
+
+@pg
+def test_a_new_sign_in_ends_the_one_the_browser_had(database, frontier, minute):  # noqa: F811
+    async def scenario(open_browser):
+        member = await a_member(await the_owner(open_browser), open_browser, ONE)
+        phone = open_browser()
+        await phone.sign_in(ONE)
+        before = with_the_cookies_of(member, open_browser)
+        cookie = days_of_the_cookie(await member.come_back(await member.begin("/find"), ONE))
+        return cookie, await before.who(), await member.who() is not None, await phone.who() is not None
+
+    assert through(database, frontier, scenario) == ([90], None, True, True)
+    assert [one[:2] for one in the_sign_ins(database, ONE)] == [
+        ("REVOKED", "signed_in_again"), ("ACTIVE", None), ("ACTIVE", None)]
+
+
+@pg
+@pytest.mark.parametrize("address", ["/logout", "/logout/everywhere"])
+def test_signing_out_ends_a_key_that_is_being_changed_at_that_moment(database, frontier, minute, monkeypatch, address):  # noqa: F811
+    """A phone somebody has found opens the page as its member presses "Sign out everywhere"."""
+    async def scenario(open_browser):
+        member = await an_hour_in(database, open_browser)
+        phone = with_the_cookies_of(member, open_browser)
+        written, go_on, write = asyncio.Event(), asyncio.Event(), auth.write_security_audit_event
+
+        async def held(conn, *, event_type, **more):
+            if event_type == "session.rotated":
+                written.set()
+                await go_on.wait()
+            await write(conn, event_type=event_type, **more)
+        monkeypatch.setattr(auth, "write_security_audit_event", held)
+        opens = asyncio.create_task(phone.who())
+        await written.wait()
+        signs_out = asyncio.create_task(member.ask("POST", AUTH + address))
+        # It has to wait for the change: both are of the same row.
+        waits = not (await asyncio.wait({signs_out}, timeout=1))[0]
+        go_on.set()
+        said = (await signs_out).status_code
+        await opens
+        return waits, said, KEY in phone.cookies, await phone.who()
+
+    assert through(database, frontier, scenario, pool_size=4) == (True, 200, True, None)
+    assert {one[0] for one in the_sign_ins(database, ONE)} == {"ROTATED", "REVOKED"}
+
+
+@pg
+def test_sign_ins_that_ended_long_ago_are_cleared_away_a_few_at_each_visit(database, frontier, minute):  # noqa: F811
+    async def scenario(open_browser):
+        owner = await the_owner(open_browser)
+        member = await a_member(owner, open_browser, ONE)
+        # Of both: thirty keys in a row, an hour apart, each in the place of the one before, and the last of them never
+        # used; and two that ended lately.
+        for who in (ONE, OWNER):
+            for ago, many in (("40 days", 30), ("20 days", 1)):
+                database.execute(
+                    """WITH made AS (SELECT n, gen_random_uuid() AS id, now() - %(ago)s::interval + n * interval '1 hour' AS at,
+                                            now() - %(ago)s::interval + least(n + 1, %(many)s + 1) * interval '1 hour' AS seen
+                                       FROM generate_series(1, %(many)s + 1) AS n)
+                       INSERT INTO v3_identity.session (session_id, account_id, session_token_sha256, session_state, created_at,
+                           token_issued_at, last_seen_at, idle_expires_at, absolute_expires_at, last_authenticated_at,
+                           recent_auth_expires_at, rotated_to_session_id, rotated_at, revoked_at)
+                       SELECT one.id, %(who)s, sha256(one.id::text::bytea), CASE WHEN next.id IS NULL THEN 'REVOKED' ELSE 'ROTATED' END,
+                              one.at, one.at, one.seen, one.seen + interval '1 day', one.at + interval '7 days', one.at,
+                              one.at + interval '15 minutes', next.id, CASE WHEN next.id IS NOT NULL THEN one.seen END,
+                              CASE WHEN next.id IS NULL THEN one.seen END
+                         FROM made one LEFT JOIN made next ON next.n = one.n + 1""",
+                    {"who": account_of(database, who), "many": many, "ago": ago})
+        left = [len(the_sign_ins(database, ONE))]
+        for _ in range(3):
+            let_time_pass(database, ONE, "61 minutes", "created_at", "token_issued_at", "last_authenticated_at", "recent_auth_expires_at")
+            assert await member.who() is not None
+            left.append(len(the_sign_ins(database, ONE)))
+        members = (await owner.ask("GET", MEMBERS)).json()["members"]
+        return left, len(the_sign_ins(database, OWNER)), {one["last_here"] for one in members}
+
+    left, owners, last_here = through(database, frontier, scenario)
+    # 31 old ones, two of lately and the one in use; each visit adds a key and takes away twenty at most.
+    assert left == [34, 15, 5, 6]
+    assert owners == 34 and len(last_here) == 1
+
+
+@pg
+def test_old_sign_ins_that_cannot_be_cleared_away_keep_nobody_out(database, frontier, minute, caplog):  # noqa: F811
+    async def scenario(open_browser):
+        member = await an_hour_in(database, open_browser)
+        # As it never is: one of lately that points at one from long ago.
+        database.execute(
+            """INSERT INTO v3_identity.session (session_id, account_id, session_token_sha256, session_state, created_at, token_issued_at,
+                   last_seen_at, idle_expires_at, absolute_expires_at, last_authenticated_at, recent_auth_expires_at,
+                   rotated_to_session_id, rotated_at, revoked_at)
+               SELECT id, %(who)s, sha256(id::text::bytea), state, at, at, at, at + interval '1 day', at + interval '7 days', at,
+                      at + interval '15 minutes', other, CASE WHEN state = 'ROTATED' THEN at END, CASE WHEN state = 'REVOKED' THEN at END
+                 FROM (VALUES (%(old)s::uuid, 'REVOKED', NULL::uuid, now() - interval '40 days'),
+                              (%(new)s::uuid, 'ROTATED', %(old)s::uuid, now() - interval '2 days')) AS made(id, state, other, at)""",
+            {"who": account_of(database, ONE), "old": uuid.uuid4(), "new": uuid.uuid4()})
+        first = member.cookies[KEY]
+        return await member.who() is not None, member.cookies[KEY] != first, await member.who() is not None
+
+    assert through(database, frontier, scenario) == (True, True, True)
+    assert len(the_sign_ins(database, ONE)) == 4 and "were not cleared away: ForeignKeyViolationError" in caplog.text
+
+
+def test_the_lengths_need_nothing_on_the_machine_and_the_page_names_the_one_that_counts(monkeypatch):
+    # The settings file on the Pi came from the old server and may still name these.
+    monkeypatch.setenv("AUTH_SESSION_IDLE_TTL_SECONDS", "86400")
+    monkeypatch.setenv("AUTH_SESSION_ABSOLUTE_TTL_SECONDS", "604800")
+    fresh = type(settings)()
+    assert (fresh.sign_in_unused_days, fresh.sign_in_most_days) == (30, 90)
+    page = (ROOT / "apps/web/src/lib/components/AccountIdentityPanel.svelte").read_text(encoding="utf-8")
+    assert "stays signed in for %d days after your last visit" % fresh.sign_in_unused_days in " ".join(page.split())
 
 
 @pg

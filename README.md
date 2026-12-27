@@ -803,6 +803,9 @@ sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
 docker start edfinder-api edfinder-eddn
 ```
 
+Sign-ins come back as they were when the backup was made. Anybody who has pressed
+"Sign out everywhere" since then presses it once more.
+
 #### Backups made before 23 December 2026
 
 They can all be brought back, with the same commands.
