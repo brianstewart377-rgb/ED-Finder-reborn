@@ -960,7 +960,6 @@ describe('the search, in words', () => {
       'each_facility_adds',
       'port_starts_with',
       'room',
-      'up_to',
     ]);
     for (const words of [
       ...Object.values(HELP),

@@ -6,6 +6,7 @@ import {
   codexPictures,
   canSetText,
   LP_634_1,
+  nobodySeenYet,
   noPaceYet,
   noStopsSent,
   lastSeenIn,
@@ -155,6 +156,7 @@ describe('What a member sees in a window between a phone and a desk', () => {
         cy.intercept('GET', '/api/v1/auth/session', session);
       });
       plansStayInTheBrowser();
+      nobodySeenYet();
       aMembersNotes();
       cy.visit('/system', { onBeforeLoad: withoutGraphics });
       cy.get('.commander-link').should('exist');

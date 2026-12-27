@@ -37,13 +37,7 @@ const session = auth as typeof auth & {
 const id64 = parseId64('42');
 /** Whose each is, where each is, and where the system is: made up. */
 const PLACE = { x: 3, y: 4, z: 12 };
-const seen = (
-  commander: string | null,
-  journal_fid: string | null,
-  place: { x: number; y: number; z: number },
-) => ({
-  commander,
-  journal_fid,
+const seen = (place: typeof PLACE) => ({
   system: { id64: '1', name: 'Achenar' },
   place,
   seen_at: '2026-12-15T00:00:00Z',
@@ -67,7 +61,12 @@ describe('how far a system is from the member', () => {
     vi.clearAllMocks();
     queryClient.clear();
     vi.mocked(getSystem).mockResolvedValue(
-      referenceSystemDetail({ id64, ...PLACE }),
+      referenceSystemDetail({
+        id64,
+        x_ly: PLACE.x,
+        y_ly: PLACE.y,
+        z_ly: PLACE.z,
+      }),
     );
     for (const ask of [
       getSystemEconomies,
@@ -90,11 +89,19 @@ describe('how far a system is from the member', () => {
 
   it('is from each commander, from each carrier whose place is known, and from Sol', async () => {
     const commanders = [
-      seen('Test Commander One', 'F1', PLACE),
-      seen('Test Commander Two', 'F2', { x: 3, y: 4, z: 2 }),
+      {
+        ...seen(PLACE),
+        commander: 'Test Commander One',
+        journal_fid: 'F1',
+      },
+      {
+        ...seen({ x: 3, y: 4, z: 2 }),
+        commander: 'Test Commander Two',
+        journal_fid: 'F2',
+      },
     ];
     vi.mocked(getExobiologyLastSeen).mockResolvedValue({
-      ...commanders[0],
+      ...seen(PLACE),
       commanders,
     });
     vi.mocked(getHaulCarriers).mockResolvedValue({
@@ -117,7 +124,7 @@ describe('how far a system is from the member', () => {
 
   it('is from "you" with one commander, and from Sol alone for a visitor', async () => {
     vi.mocked(getExobiologyLastSeen).mockResolvedValue(
-      seen(null, null, { x: 3, y: 4, z: 0 }),
+      seen({ x: 3, y: 4, z: 0 }),
     );
     render(SystemDetailTestHost, { props: { id64 } });
     await waitFor(() =>
