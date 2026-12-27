@@ -174,6 +174,14 @@ export function createHaulAsking({
     return trouble === null;
   }
   onMount(() => whenChanged({ haul: 0, pcs: 300 }, askAgain));
+  // The very first question was not answered: again each minute until it is.
+  onMount(() => {
+    const timer = setInterval(() => {
+      if (answer === null && (problem || notReady) && !document.hidden)
+        void refresh(true);
+    }, 60_000);
+    return () => clearInterval(timer);
+  });
 
   /** Ticks or unticks builds (one, or all of a system's), keeps the choice,
    * and adds up again once. */

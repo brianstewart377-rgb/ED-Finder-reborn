@@ -156,9 +156,9 @@ describe('spinning', () => {
   });
 
   it('rests after 20 seconds without the mouse, the wheel or a key, and carries on from where it stopped', () => {
-    const { clock, generator, asked, tick } = bench(0.1);
+    const { clock, generator, asked, tick, running } = bench(0.1);
     let stirred = 0;
-    startSpinning(
+    const { stop, wake } = startSpinning(
       generator,
       {
         targets: () => targetsOf(['Earth']),
@@ -173,10 +173,19 @@ describe('spinning', () => {
     tick(SPIN_RESTS_AFTER_MS + 1000);
     tick(SPIN_RESTS_AFTER_MS + 2000);
     expect(asked).toHaveLength(1);
+    // No frame is asked for meanwhile: beside the game it cost 4% of a core.
+    expect(running()).toBe(false);
     stirred = SPIN_RESTS_AFTER_MS + 2500;
+    wake();
     tick(SPIN_RESTS_AFTER_MS + 3000);
     expect(asked).toHaveLength(2);
     expect(asked[1]!.time).toBeCloseTo(1 / 12);
+    // A stir while they turn asks for no second frame, and none wakes them once
+    // they are stopped.
+    expect(running()).toBe(true);
+    stop();
+    wake();
+    expect(running()).toBe(false);
   });
 
   const EIGHT = [

@@ -545,17 +545,18 @@
   $effect(() => {
     if (!spinning) return;
     let lastStir = performance.now();
+    let spin: ReturnType<typeof startSpinning> | null = null;
     const stirred = () => {
       lastStir = performance.now();
+      spin?.wake();
     };
     const kinds = ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const;
     for (const kind of kinds)
       window.addEventListener(kind, stirred, { passive: true });
-    let stop: (() => void) | null = null;
     let ended = false;
     void cosmos().then((generator) => {
       if (ended || !generator) return;
-      stop = startSpinning(generator, {
+      spin = startSpinning(generator, {
         targets: () => {
           const onView = view;
           const found: SpinTarget[] = [];
@@ -589,7 +590,7 @@
     });
     return () => {
       ended = true;
-      stop?.();
+      spin?.stop();
       for (const kind of kinds) window.removeEventListener(kind, stirred);
       turned.clear();
     };

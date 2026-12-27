@@ -3517,6 +3517,51 @@ describe('the Haul page', () => {
     });
   });
 
+  it('is there by itself once the site answers, when the very first question was not', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(api.getHaul).mockRejectedValueOnce(new Error('network down'));
+    vi.mocked(api.getHaul).mockRejectedValueOnce(new ApiError(503, '', {}));
+    vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    render(HaulBoard);
+    await screen.findByTestId('haul-problem');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(screen.getByTestId('haul-problem')).toHaveTextContent(
+      'network down',
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(screen.getByTestId('haul-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('haul-problem')).toBeNull();
+    const asked = vi.mocked(api.getHaul).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(api.getHaul).toHaveBeenCalledTimes(asked);
+  });
+
+  it('is there at a press of Try again too', async () => {
+    vi.mocked(api.getHaul).mockRejectedValueOnce(new Error('network down'));
+    vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    render(HaulBoard);
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    );
+    expect(await screen.findByTestId('haul-table')).toBeInTheDocument();
+  });
+
+  it('asks nobody to sign in while the site does not say who is there', () => {
+    (auth as typeof auth & { set: (value: AuthState) => void }).set({
+      authenticated: false,
+      loading: false,
+      user: null,
+      ownerClaimAvailable: false,
+      error: 'HTTP 502',
+    });
+    render(HaulBoard);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'ED-Finder does not answer just now.',
+    );
+    expect(screen.queryByText(/sign in/iu)).toBeNull();
+  });
+
   it('asks a visitor to sign in, and asks the site nothing', async () => {
     (auth as typeof auth & { set: (value: AuthState) => void }).set({
       authenticated: false,

@@ -1,7 +1,7 @@
 // Whose plans the pages show, and when they are saved: signing in and out,
 // a second member in the same browser, the question about plans that are
 // there already, a site that cannot keep plans yet, and few requests.
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import type { AuthState } from '$lib/auth/auth';
@@ -65,6 +65,11 @@ function aSession() {
     ...store,
     bootstrap: vi.fn(async () => {
       store.set(site === 'silent' ? state(null, 'no answer') : state(cookie));
+    }),
+    // As the real one (auth.ts): nothing is changed by no answer.
+    lookAgain: vi.fn(async () => {
+      if (site !== 'silent' && (cookie || get(store).error))
+        store.set(state(cookie));
     }),
   };
 }
@@ -541,6 +546,54 @@ describe('one browser, two members', () => {
     expect(names()).toEqual(['one', 'two']);
     expect(onAccount(A)).toEqual(['one', 'two']);
     expect(accounts[B].written).toEqual([]);
+  });
+
+  it('takes up a new sign-in from another tab when the member comes back to this one', async () => {
+    const page = await open(A);
+    add('one');
+    await vi.advanceTimersByTimeAsync(SAVE_AFTER_MS);
+    cookie = null;
+    add('two');
+    await vi.advanceTimersByTimeAsync(SAVE_AFTER_MS);
+    expect(page.signedOut).toBe(true);
+    const back = () => window.dispatchEvent(new Event('focus'));
+    // Not signed in anywhere yet: the page stays as it is.
+    await vi.advanceTimersByTimeAsync(10_000);
+    back();
+    back();
+    await settle();
+    expect(session.lookAgain).toHaveBeenCalledOnce();
+    expect(page.signedOut).toBe(true);
+    // In another tab, which tells nobody.
+    cookie = A;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(page.signedOut).toBe(true);
+    back();
+    await settle();
+    expect(page.signedOut).toBe(false);
+    expect(get(session).user?.account_id).toBe(A);
+    expect(onAccount(A)).toEqual(['one', 'two']);
+  });
+
+  it('asks a visitor nothing when they come back', async () => {
+    await open(null);
+    await vi.advanceTimersByTimeAsync(10_000);
+    window.dispatchEvent(new Event('focus'));
+    expect(session.lookAgain).not.toHaveBeenCalled();
+  });
+
+  it('finds out by itself who is there once the site answers, also with no member before', async () => {
+    site = 'silent';
+    const page = await open(null);
+    expect(get(session).error).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_MS[0] + TRY_AGAIN_MS[1]);
+    expect(session.lookAgain).toHaveBeenCalledTimes(2);
+    site = 'answers';
+    cookie = A;
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_MS[2]);
+    expect(page.shown).toBe(A);
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_MS[4]);
+    expect(session.lookAgain).toHaveBeenCalledTimes(3);
   });
 
   it("takes them off the browser when somebody else signs in and they are all on A's account", async () => {

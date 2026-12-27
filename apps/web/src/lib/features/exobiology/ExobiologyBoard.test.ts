@@ -241,6 +241,15 @@ describe('who may look, and where the search starts', () => {
     expect(lastSeen).not.toHaveBeenCalled();
   });
 
+  it('asks nobody to sign in while the site does not say who is there', () => {
+    session.set({ loading: false, authenticated: false, error: 'HTTP 502' });
+    render(ExobiologyBoard);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'ED-Finder does not answer just now.',
+    );
+    expect(screen.queryByTestId('exo-signed-out')).toBeNull();
+  });
+
   it('starts from where the member was last seen, and says how it knows', async () => {
     await open();
     expect(screen.getByLabelText('Where you are')).toHaveValue('Eta Carinae');

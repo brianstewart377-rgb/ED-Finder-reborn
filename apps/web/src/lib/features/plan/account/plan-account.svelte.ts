@@ -76,7 +76,8 @@ export const theSite = (account: string): PlanSite => ({
   star: (system, on) => starPlan(account, system, on),
 });
 
-type Session = Readable<AuthState> & { bootstrap: () => Promise<void> };
+type Session = Readable<AuthState> &
+  Pick<typeof auth, 'bootstrap' | 'lookAgain'>;
 
 export class PlanAccount {
   /** Whose plans the pages show (PlansOf). A page starts afresh when it
@@ -167,6 +168,7 @@ export class PlanAccount {
 
   #heard(state: AuthState): void {
     if (state.loading) return;
+    clearTimeout(this.#again);
     const account = state.authenticated ? state.user?.account_id : null;
     if (account) void this.#arrived(account);
     else this.#nobody(state.error !== null);
@@ -183,7 +185,17 @@ export class PlanAccount {
       this.trouble = siteAway
         ? { words: 'The site did not answer.', next: 'again' }
         : SIGN_IN;
-    if (last && siteAway) this.#tryAgain(() => this.#session.bootstrap());
+    if (siteAway) this.#tryAgain(() => this.#whoIsThere());
+  }
+
+  /** The site was away, or the sign-in has ended here: a new one, made in another
+   * tab, is for this one too. */
+  async #whoIsThere(): Promise<void> {
+    const turn = this.#turn;
+    this.#askedWhoAt = Date.now();
+    await this.#session.lookAgain();
+    if (turn === this.#turn && get(this.#session).error)
+      this.#tryAgain(() => this.#whoIsThere());
   }
 
   #tryAgain(what: () => Promise<void>): void {
@@ -422,13 +434,16 @@ export class PlanAccount {
 
   #cameBack(): void {
     if (document.visibilityState === 'hidden') return;
-    if (get(this.#session).error) {
-      if (Date.now() - this.#askedWhoAt < LOOK_AGAIN_MS) return;
-      this.#askedWhoAt = Date.now();
-      void this.#session.bootstrap();
+    if (!this.#signedIn) {
+      const { loading, error } = get(this.#session);
+      if (
+        !loading &&
+        (error || this.onAccount) &&
+        Date.now() - this.#askedWhoAt >= LOOK_AGAIN_MS
+      )
+        void this.#whoIsThere();
       return;
     }
-    if (!this.#signedIn) return;
     const since = Date.now() - this.#lookedAt;
     if (this.#engine) {
       if (since >= LOOK_AGAIN_MS) void this.#run(true);

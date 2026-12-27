@@ -2,7 +2,7 @@ import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_TOKEN_SESSION_KEY, apiRequest } from '$lib/api/client';
 import { adminToken } from '$lib/persistence/stores';
-import { createAuthStore } from './auth';
+import { createAuthStore, type AuthState } from './auth';
 
 const guest = {
   authenticated: false,
@@ -298,6 +298,35 @@ describe('auth store', () => {
 
     expect(api.logout).toHaveBeenCalledOnce();
     expect(tokenStore.value()).toBe('session-token');
+  });
+
+  it('looks again without a word: only somebody, or an answer after none, changes the page', async () => {
+    const somebody = {
+      authenticated: true,
+      user: { account_id: 'one', commander_name: 'One', is_owner: false },
+    };
+    const session = vi.fn().mockResolvedValue(guest);
+    const store = createAuthStore(
+      { session, logout: vi.fn(), claimOwner: vi.fn() },
+      createTokenStore().store,
+    );
+    await store.bootstrap();
+    const seen: AuthState[] = [];
+    const stop = store.subscribe((state) => seen.push(state));
+    await store.lookAgain();
+    session.mockRejectedValueOnce(new Error('offline'));
+    await store.lookAgain();
+    expect(seen).toHaveLength(1);
+    session.mockResolvedValueOnce(somebody);
+    await store.lookAgain();
+    expect(seen).toHaveLength(2);
+    expect(get(store).user?.account_id).toBe('one');
+    stop();
+    session.mockRejectedValueOnce(new Error('offline'));
+    await store.bootstrap();
+    expect(get(store).error).toBe('offline');
+    await store.lookAgain();
+    expect(get(store)).toMatchObject({ authenticated: false, error: null });
   });
 
   it('fails closed when session bootstrap fails', async () => {

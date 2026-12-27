@@ -22,6 +22,7 @@
     type ExobiologyTargets,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import SiteAway from '$lib/components/SiteAway.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
@@ -672,6 +673,8 @@
 
 {#if $auth.loading}
   <p role="status">Loading your account…</p>
+{:else if !$auth.authenticated && $auth.error}
+  <SiteAway />
 {:else if !$auth.authenticated}
   <section class="identity-panel" data-testid="exo-signed-out">
     <h2>Sign in to find targets</h2>

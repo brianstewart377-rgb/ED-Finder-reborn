@@ -3,6 +3,7 @@
   // going on now (HomeNow).
   import { asset, resolve } from '$app/paths';
   import { auth } from '$lib/auth/auth';
+  import SiteAway from '$lib/components/SiteAway.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { findHome } from '$lib/features/explore/find-link';
   import HomeFind from '$lib/features/home/HomeFind.svelte';
@@ -48,6 +49,7 @@
   {#if member}
     <HomeNow />
   {:else}
+    {#if $auth.error}<SiteAway />{/if}
     <section class="kit-panel home-hero" aria-labelledby="home-heading">
       <picture class="hero-art cut-frame" aria-hidden="true">
         <source

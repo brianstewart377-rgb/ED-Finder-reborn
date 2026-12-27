@@ -95,6 +95,15 @@ export function createAuthStore(
         if (generation === operationGeneration) fail(error);
       }
     },
+    /** The same without a word on the page, for one that says already that
+     * nobody is there or that the site does not answer: it stays until there is
+     * somebody, or an answer. */
+    async lookAgain() {
+      const generation = operationGeneration;
+      const session = await api.session().catch(() => null);
+      if (generation !== operationGeneration || !session) return;
+      if (session.user || get(state).error) accept(session);
+    },
     /** Goes to Frontier, and comes back to `returnTo`: this page, if not said. */
     signIn(returnTo?: string) {
       if (!browser) return;

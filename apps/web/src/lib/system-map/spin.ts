@@ -92,14 +92,16 @@ const browserClock: SpinClock = {
   cancel: (handle) => cancelAnimationFrame(handle),
 };
 
-/** Starts the bodies turning. Returns what stops them. */
+/** Starts the bodies turning. Returns what stops them, and what is to be called
+ * at each stir: at rest no frame is asked for, so nothing goes on at all. */
 export function startSpinning(
   generator: Pick<CelestialGenerator, 'render'>,
   hooks: SpinHooks,
   clock: SpinClock = browserClock,
-): () => void {
+): { stop: () => void; wake: () => void } {
   let handle = 0;
   let stopped = false;
+  let resting = false;
   let last = -Infinity;
   let frames = 0;
   const seen = new Set<string>();
@@ -118,10 +120,11 @@ export function startSpinning(
 
   const turn = (time: number) => {
     if (stopped) return;
+    resting =
+      frames > 0 && clock.now() - hooks.lastStir() > SPIN_RESTS_AFTER_MS;
+    if (resting) return;
     handle = clock.frame(turn);
     if (time - last < SPIN_EVERY_MS) return;
-    if (frames > 0 && clock.now() - hooks.lastStir() > SPIN_RESTS_AFTER_MS)
-      return;
     last = time;
     const started = clock.now();
     // Each frame is one step on, so the bodies do not jump after a rest.
@@ -185,6 +188,12 @@ export function startSpinning(
     }
   };
 
+  const wake = () => {
+    if (stopped || !resting) return;
+    resting = false;
+    handle = clock.frame(turn);
+  };
+
   handle = clock.frame(turn);
-  return stop;
+  return { stop, wake };
 }
