@@ -271,8 +271,10 @@ def test_the_newest_reading_of_each_site_is_found_without_reading_the_others(bot
 
 @pytest.mark.parametrize("mode", ["force_custom_plan", "force_generic_plan"])
 def test_where_one_docked_last_is_asked_only_of_the_readings_since_they_were_seen(both, mode):
-    """The plugin asks each minute (exobiology/targets.py ``last_seen``). Sizes only: 1,200 readings of 40 sites,
-    every third one the other commander's, a minute apart."""
+    """The plugin asks each minute (exobiology/targets.py ``last_seen``). Sizes only: five members with 1,200
+    readings of 40 sites each, a minute apart, as long as a real one; every third is the other commander's."""
+    needs = json.dumps([{"symbol": good["Name"], "required": good["RequiredAmount"], "provided": good["ProvidedAmount"],
+                         "payment": good["Payment"]} for good in depot_lists()[1]["ResourcesRequired"]])
     plainly = """SELECT system_id64::text, read_at FROM {} WHERE owner_account_id = $1 AND journal_fid = $2
                   ORDER BY read_at DESC LIMIT 1""".format(READINGS)
     with both.transaction(force_rollback=True):
@@ -280,9 +282,10 @@ def test_where_one_docked_last_is_asked_only_of_the_readings_since_they_were_see
         both.execute("SET LOCAL plan_cache_mode = " + mode)
         both.execute("DELETE FROM " + READINGS)
         both.execute("INSERT INTO " + READINGS + " (owner_account_id, market_id, read_at, system_id64, progress, complete, failed, needs, journal_fid) "
-                     "SELECT account, 9007199254740000 + n %% 40, now() - n * interval '1 minute', n, 0, false, false, '[]', "
-                     "CASE WHEN n %% 3 = 1 THEN %s ELSE %s END FROM (VALUES (%s::uuid), (gen_random_uuid())) AS whose(account) "
-                     "CROSS JOIN generate_series(1, 1200) AS n", (SECOND_FID, MY_FID, MINE))
+                     "SELECT account, 9007199254740000 + n %% 40, now() - n * interval '1 minute', n, 0, false, false, %s::jsonb, "
+                     "CASE WHEN n %% 3 = 1 THEN %s ELSE %s END FROM (SELECT %s::uuid AS account UNION ALL "
+                     "SELECT gen_random_uuid() FROM generate_series(1, 4)) AS whose CROSS JOIN generate_series(1, 1200) AS n",
+                     (needs, SECOND_FID, MY_FID, MINE))
         both.execute("ANALYZE " + READINGS)
         ago = {n: both.execute("SELECT now() - %s * interval '1 minute'", (n,)).fetchone()[0] for n in (1, 2, 5)}
         for fid, newest in ((MY_FID, 2), (SECOND_FID, 1)):
