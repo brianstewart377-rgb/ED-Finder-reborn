@@ -522,7 +522,7 @@ describe('What a visitor does', () => {
     // The list is 20,000 systems deep, and the page says so: these are not
     // "the best in the galaxy".
     cy.contains(
-      'Up to 250 ly from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+      'Up to 250 ly from where people live · the best 20,000 for Refinery · strongest Refinery body first',
     );
     cy.contains('Showing 1 to 10 of 1,000+, the first 1,000 listed');
     cy.get('[data-system-result]').should('have.length', 10);

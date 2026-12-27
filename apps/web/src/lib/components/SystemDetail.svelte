@@ -285,7 +285,13 @@
       ...places.awayFrom(place),
       ...(id64 === SNAPSHOT_SOL_ID64
         ? []
-        : [{ from: 'Sol', ly: apart(place, { x: 0, y: 0, z: 0 }) }]),
+        : [
+            {
+              from: 'Sol',
+              ly: apart(place, { x: 0, y: 0, z: 0 }),
+              where: `Its place on the galaxy map: ${coordinates}`,
+            },
+          ]),
     ];
   });
   /** Only where some are missing: how many there are is said above. The source's
@@ -730,13 +736,10 @@
         >
           <h2 id={`${headingId}-about`}>About the system</h2>
           <dl class="detail-grid">
-            {#each away as { from, ly } (from)}
+            {#each away as { from, ly, where }, at (`${at} ${from}`)}
               <div data-away-from={from}>
                 <dt>
-                  {#if from === 'Sol'}<Term
-                      label="From Sol"
-                      help={`Its place on the galaxy map: ${coordinates}.`}
-                    />{:else}From {from}{/if}
+                  <Term label={`From ${from}`} help={`${where}.`} />
                 </dt>
                 <dd>{awayText(ly)}</dd>
               </div>
@@ -831,6 +834,7 @@
       <SystemEconomies
         name={detail.data.name}
         lived={lived !== null}
+        portsStand={(lived?.finished ?? 0) > 0}
         active={tab === 'overview'}
         {id64}
         {headingId}

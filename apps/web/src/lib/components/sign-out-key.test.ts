@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auth } from '$lib/auth/auth';
 import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
+import { keepLastSearch, lastSearch } from '$lib/features/explore/last-search';
+import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import SignOutKey from './SignOutKey.svelte';
 
 vi.mock('$lib/auth/auth', () => ({ auth: { signOut: vi.fn() } }));
@@ -33,6 +35,19 @@ describe('Sign out, on Account', () => {
     expect(
       vi.mocked(planAccount.beforeSignOut).mock.invocationCallOrder[0],
     ).toBeLessThan(vi.mocked(auth.signOut).mock.invocationCallOrder[0]);
+  });
+
+  it('takes the last search on Find along, and only when it worked', async () => {
+    const search = 'near=1&by=economy';
+    keepLastSearch('one', { search, words: 'Near Sol', claimable: false });
+    vi.mocked(auth.signOut).mockRejectedValueOnce(new Error('offline'));
+    render(SignOutKey);
+    await fireEvent.click(key());
+    await vi.waitFor(() => expect(key()).toBeEnabled());
+    expect(lastSearch('one')?.search).toBe(search);
+    await fireEvent.click(key());
+    await vi.waitFor(() => expect(lastSearch('one')).toBeNull());
+    expect(localStorage.getItem(PERSISTENCE_KEYS.lastSearch)).toBeNull();
   });
 
   it('can be pressed again when it did not work, and keeps the plans', async () => {

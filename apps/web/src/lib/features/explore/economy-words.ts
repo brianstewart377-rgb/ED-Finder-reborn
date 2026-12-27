@@ -596,7 +596,7 @@ export function scopeWords(asked: {
   const only = asked.claimable ? ' · only what can be claimed now' : '';
   if (asked.near)
     return `Within ${figure(asked.near.radius)} ly of ${asked.near.name}${only} · ${order}`;
-  const reach = `Up to ${figure(asked.reach)} ly from inhabited space${only}`;
+  const reach = `Up to ${figure(asked.reach)} ly from where people live${only}`;
   if (asked.depth === null) return `${reach} · ${order}`;
   const filters = asked.filtered ? ', then your body filters' : '';
   return asked.economies.length
@@ -683,7 +683,7 @@ export function emptyWords(asked: {
       : 'See what can be claimed later.';
     return `${where} ${inWords(all, 'and')}. ${advice}`;
   }
-  return `${where} ${found}. Find lists only systems that are free to claim and within ${figure(asked.reach)} ly of inhabited space.`;
+  return `${where} ${found}. Find lists only systems that are free to claim and within ${figure(asked.reach)} ly of where people live.`;
 }
 
 /**

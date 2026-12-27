@@ -19,7 +19,7 @@ export function searchedFor(asked: {
   return [
     ...(near ? [`Near ${near.name}`, `${figure(near.radius)} ly`] : []),
     ...(!near && reach !== undefined
-      ? [`Up to ${figure(reach)} ly from inhabited space`]
+      ? [`Up to ${figure(reach)} ly from where people live`]
       : []),
     what,
     ...(claimable ? ['only what I can claim now'] : []),

@@ -1230,7 +1230,7 @@ describe('Explore shareable body search', () => {
   it('describes the scope across the band and disables radius without an anchor', async () => {
     renderEnabled('page_size=1');
     await screen.findByRole('heading', { name: FIRST });
-    const scope = `Up to 250 ly from inhabited space · the ${RECORDED_BAND.economy.lists!.depth.toLocaleString('en-US')} systems with the most ground slots`;
+    const scope = `Up to 250 ly from where people live · the ${RECORDED_BAND.economy.lists!.depth.toLocaleString('en-US')} systems with the most ground slots`;
     expect(document.getElementById('results-scope')).toHaveTextContent(scope);
     expect(
       screen.getByRole('list', { name: 'System results' }),
@@ -1296,7 +1296,7 @@ describe('Explore shareable body search', () => {
     });
     await screen.findByRole('heading', { name: SECOND });
     const reach = screen.getByRole('combobox', {
-      name: 'Distance from inhabited space',
+      name: 'How near to where people live',
     });
     expect(reach).toBeEnabled();
     expect(reach).toHaveValue('250');
@@ -1334,7 +1334,7 @@ describe('Explore shareable body search', () => {
     await screen.findByRole('heading', { name: FIRST });
     expect(mockedGoto).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
+      screen.getByRole('combobox', { name: 'How near to where people live' }),
     ).toHaveValue('500');
     expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].reach_ly).toBe(500);
   });

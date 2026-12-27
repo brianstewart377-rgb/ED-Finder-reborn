@@ -70,6 +70,7 @@
     system,
     context,
     inList = true,
+    portsStand = false,
   }: {
     system: Pick<EconomySystem, 'id64' | 'level_with_previous' | 'card'> &
       Partial<Pick<EconomySystem, 'name'>>;
@@ -77,6 +78,8 @@
     /** False on a system's own page, where there is no list to have a
      *  place in: what is said of its place is left out. */
     inList?: boolean;
+    /** Its first port has long been built. */
+    portsStand?: boolean;
   } = $props();
 
   // The page or the panel is about this one system: its bodies are "body 16 i".
@@ -271,7 +274,7 @@
     {buildWords(pick)}
     {reasonWords(pick)}
   </p>
-  {#if position === 0}
+  {#if position === 0 && !portsStand}
     <p class="why-first" data-why-first-port>
       Your first port goes where the game's flag stands: see the system map. If
       that is not {pick.body.name}, build this one second.

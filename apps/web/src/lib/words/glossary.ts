@@ -172,7 +172,7 @@ export const GLOSSARY = {
     'find',
   ),
   'near-people': entry(
-    'From inhabited space',
+    'Near people',
     'How far a system may be from the nearest one where people live. The nearer it is, the fewer claims you need to get there.',
     'find',
   ),

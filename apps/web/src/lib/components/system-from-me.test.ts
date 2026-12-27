@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getExobiologyLastSeen,
@@ -35,12 +41,14 @@ const session = auth as typeof auth & {
 };
 
 const id64 = parseId64('42');
+const ago = (hours: number) =>
+  new Date(Date.now() - hours * 3_600_000).toISOString();
 /** Whose each is, where each is, and where the system is: made up. */
 const PLACE = { x: 3, y: 4, z: 12 };
 const seen = (place: typeof PLACE) => ({
   system: { id64: '1', name: 'Achenar' },
   place,
-  seen_at: '2026-12-15T00:00:00Z',
+  seen_at: ago(21 * 24),
   source: 'plugin' as const,
 });
 const carrier = (callsign: string, place: typeof PLACE | null) => ({
@@ -49,6 +57,7 @@ const carrier = (callsign: string, place: typeof PLACE | null) => ({
   commander_name: null,
   system_id64: '1',
   system_name: 'Achenar',
+  seen_at: ago(2),
   place,
 });
 const away = () =>
@@ -119,6 +128,20 @@ describe('how far a system is from the member', () => {
         'From carrier ABC-011 5 ly',
         'From Sol 13 ly',
       ]),
+    );
+    // How old each place is stands behind its name.
+    const behind = async (name: string) => {
+      const word = screen.getByRole('button', { name });
+      await fireEvent.click(word);
+      const said = screen.getByRole('tooltip').textContent;
+      await fireEvent.click(word);
+      return said;
+    };
+    expect(await behind('From Test Commander One')).toBe(
+      'Achenar, 21 days ago.',
+    );
+    expect(await behind('From carrier ABC-011')).toBe(
+      'Achenar, seen 2 hours ago.',
     );
   });
 

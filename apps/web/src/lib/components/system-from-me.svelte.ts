@@ -7,7 +7,9 @@ import { getHaulCarriers } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
+import { carrierSystem, seenWhen } from '$lib/features/haul/carrier-where';
 import { lightYears } from '$lib/features/haul/haul';
+import { lastHeard } from '$lib/features/last-seen/last-seen';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
 
 export type Place = Readonly<{ x: number; y: number; z: number }>;
@@ -15,6 +17,9 @@ export interface Away {
   /** "you", "Test Commander One", "carrier AAA-000", "Sol". */
   from: string;
   ly: number;
+  /** Where that is, and how long ago they were seen there: "Achenar, 21 days
+   * ago". */
+  where: string;
 }
 
 export const apart = (one: Place, other: Place): number =>
@@ -57,7 +62,13 @@ export function createMyPlaces(wanted: () => boolean = () => true) {
       return [
         ...seen.each.flatMap((one) =>
           one.place
-            ? [{ from: one.commander ?? 'you', ly: apart(one.place, place) }]
+            ? [
+                {
+                  from: one.commander ?? 'you',
+                  ly: apart(one.place, place),
+                  where: `${one.system.name}, ${lastHeard(one, seen.now)}`,
+                },
+              ]
             : [],
         ),
         ...carriers.flatMap((one) =>
@@ -66,6 +77,9 @@ export function createMyPlaces(wanted: () => boolean = () => true) {
                 {
                   from: `carrier ${one.callsign}`,
                   ly: apart(one.place, place),
+                  where: [carrierSystem(one), seenWhen(one, seen.now)]
+                    .filter(Boolean)
+                    .join(', '),
                 },
               ]
             : [],

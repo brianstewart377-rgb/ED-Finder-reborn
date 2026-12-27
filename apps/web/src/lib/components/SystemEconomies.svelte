@@ -42,6 +42,7 @@
     name = '',
     active = true,
     lived = false,
+    portsStand = false,
     onSourceChange,
   }: {
     id64: Id64;
@@ -51,6 +52,8 @@
     active?: boolean;
     /** People live there: it is what could be, and not what is. */
     lived?: boolean;
+    /** Its first port has long been built. */
+    portsStand?: boolean;
     /** Where the answer came from, for the page's sources pop-out. */
     onSourceChange?: (source: FactsSourceState) => void;
   } = $props();
@@ -294,9 +297,10 @@
       <details class="how" data-economies-how>
         <summary>How each number is made up</summary>
         <EconomyWhy
-          system={{ id64, level_with_previous: null, card }}
+          system={{ id64, name, level_with_previous: null, card }}
           context={answer!.context}
           inList={false}
+          {portsStand}
         />
       </details>
     {/if}

@@ -314,6 +314,20 @@ describe('"Why here?"', () => {
     ).toContain('−0.4 icy body');
   });
 
+  it('says where the first port goes only while none stands', () => {
+    const [answer] = answers;
+    const [system] = answer.results;
+    const first = (portsStand?: boolean) => {
+      const { container } = render(EconomyWhy, {
+        props: { system, context: answer.economy, portsStand },
+      });
+      const found = container.querySelector('[data-why-first-port]');
+      cleanup();
+      return found !== null;
+    };
+    expect([first(), first(false), first(true)]).toEqual([true, true, false]);
+  });
+
   it('lists each rule the card cites once, in words, with its guide pages', () => {
     for (const answer of answers)
       for (const system of answer.results) {
