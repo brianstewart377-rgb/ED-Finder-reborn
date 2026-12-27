@@ -313,7 +313,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     // far as body 6 does, with what it has beside it.
     const [strongest] = hd52057().card.picks;
     expect(strongest.numbers[0].ground_part).toBe(11.4);
-    const best = (third_economies: number) =>
+    const best = (third_economies: number, starts = true) =>
       buildCompareRows([hd, solEntry], {
         looking,
         economies: {
@@ -322,7 +322,16 @@ describe("Compare with Find by economy: each system's economies side by side", (
             ...SOL_ECONOMIES,
             asked: {
               ...SOL_ECONOMIES.card,
-              picks: [{ ...strongest, third_economies }],
+              picks: [
+                {
+                  ...strongest,
+                  third_economies,
+                  numbers: strongest.numbers.map((numbers) => ({
+                    ...numbers,
+                    port_start: starts ? numbers.port_start : null,
+                  })),
+                },
+              ],
             },
           }),
         },
@@ -330,6 +339,8 @@ describe("Compare with Find by economy: each system's economies side by side", (
     expect(strongest.third_economies).toBeGreaterThan(0);
     expect(best(strongest.third_economies)).toEqual([false, false]);
     expect(best(0)).toEqual([false, true]);
+    // Then a port that starts with it, before one that has to be given it.
+    expect(best(0, false)).toEqual([false, false]);
   });
 
   it('says nothing of what an answer does not hold, and that no body suits a pair', () => {

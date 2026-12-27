@@ -268,5 +268,6 @@ export function countedAtHd52057(surface_slots: number): void {
     state: { projects: { [record.id]: record } },
   });
 }
-export const countedNothing = (): void =>
+export function countedNothing(): void {
   colonyProjects.set({ version: 3, state: { projects: {} } });
+}

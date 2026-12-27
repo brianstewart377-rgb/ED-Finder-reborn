@@ -471,17 +471,21 @@ function economyRows(
       },
     );
     if (!byItsCard) return row;
-    // For a pair and for Purest Find goes by the fewest other economies first:
-    // the most is not the best where another system has fewer of those.
-    const others = entries.map(
-      (entry) => pickOf(entry, economy)?.third_economies ?? Infinity,
-    );
-    const fewest = Math.min(...others);
+    // Find goes by something else before how far it goes: the fewest economies
+    // in third place, and for Purest whether a port starts with it. The most is
+    // not the best where another system is ahead by that.
+    const behind = entries.map((entry) => {
+      const pick = pickOf(entry, economy);
+      if (!pick) return Infinity;
+      const brought = !pair && !pick.numbers[0].port_start;
+      return pick.third_economies * 2 + (brought ? 1 : 0);
+    });
+    const ahead = Math.min(...behind);
     return {
       ...row,
       cells: row.cells.map((cell, at) => ({
         ...cell,
-        best: cell.best && others[at] === fewest,
+        best: cell.best && behind[at] === ahead,
       })),
     };
   };

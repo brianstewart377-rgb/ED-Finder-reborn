@@ -162,8 +162,9 @@ Step 7 is built in parts:
   the seven the card that search has of the system (`asked`), by the same code
   (`find_card.build_card`). Compare, "Plan here" and the System page opened
   from a search say what that card says. Compare calls a figure for a pair or
-  for Purest the best only where no other system has fewer economies in third
-  place, which Find goes by first.
+  for Purest the best only where no other system is ahead by what Find goes by
+  first: the fewest economies in third place, and for Purest a port that starts
+  with the economy.
 - **The slots a member counted** (27 December): what is typed in Plan is sent
   with the question (`POST`, `ground_slots`), and all numbers are worked out
   with it: another body can then be the best one. Compare, "Why here?" and the
