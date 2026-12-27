@@ -7,7 +7,8 @@ well, so that no other site can make the owner's browser do it.
 
 Giving access (an invite, letting a member back in) needs a recent sign-in, as
 making a plugin key does: a cookie somebody got hold of is not enough to let
-people in. Taking access away does not.
+people in. Taking access away does not: it protects the site and can be undone, and
+it has to work at once, also while nobody can sign in because Frontier is down.
 
 The answers hold what the owner needs to know who is who: commanders' names,
 days, and the note on the invite. Nothing a member keeps on the site is in them.

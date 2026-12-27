@@ -254,4 +254,39 @@ describe('Who gets in', () => {
     cy.contains('.kit-badge', 'Stopped').should('not.exist');
     cy.contains('button', 'Stop access');
   });
+
+  it('all that is theirs is downloaded by itself once a member has signed in again', () => {
+    cy.viewport(390, 844);
+    // Frontier, and straight back to where they were, signed in a moment ago.
+    const now = { fresh: false };
+    cy.intercept('GET', '/api/v1/auth/frontier/login*', (request) => {
+      now.fresh = true;
+      const from = new URL(request.url).searchParams.get('return_to');
+      request.redirect(from ?? '/');
+    }).as('again');
+    signedInAs('Test Commander Two', false);
+    theAccountPageAnswers('Test Commander Two');
+    cy.intercept('GET', '/api/v1/my-data', (request) =>
+      now.fresh
+        ? request.reply({
+            headers: { 'content-type': 'application/octet-stream' },
+            body: '{"notes": [],\n"complete": true}\n',
+          })
+        : request.reply({
+            statusCode: 403,
+            body: { detail: 'Sign in again to download what is yours' },
+          }),
+    ).as('file');
+    visit('/account');
+    cy.contains('button', 'Download everything').click();
+    cy.contains('section', 'Download all that’s yours').within(() => {
+      cy.contains('[role=alert]', 'needs a sign-in from the last 15 minutes');
+      cy.contains('button', 'Sign in again').click();
+    });
+    cy.wait('@again');
+    cy.location('pathname').should('eq', '/account');
+    cy.contains('[role=status]', 'is ready').should('be.visible');
+    cy.get('@file.all').should('have.length', 2);
+    nothingScrollsSideways();
+  });
 });

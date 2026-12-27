@@ -99,6 +99,7 @@ describe('persistence compatibility', () => {
     expect(SESSION_STORAGE_KEYS).toEqual([
       'ed_admin_token',
       'ed-finder:invite:v1',
+      'ed-finder:go-on:v1',
     ]);
   });
 
