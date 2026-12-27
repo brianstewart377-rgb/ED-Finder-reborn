@@ -101,6 +101,23 @@ The table made from 3,114 ports, tried on the 3,696 of the later searches:
   every one was scientific, military or criminal. None of 150 Coriolis was
   without. That bears out the catalogue; what opens the market is the
   catalogue's word, not measured here.
+- **A system's first port always has its market** (27 December 2026). The three
+  kinds of outpost again, first or only port of their colony by the game's own
+  market numbers, which rise with time, against those built later:
+
+  | Outpost | First port: market | none | Later port: market | none |
+  |---|---|---|---|---|
+  | Criminal | 3,111 | 22 | 691 | 274 |
+  | Scientific | 961 | 26 | 246 | 333 |
+  | Military | 216 | 5 | 83 | 153 |
+
+  40 of the 53 first ports without one stood in a system whose state shuts
+  every port's market, and most others in a system where another port is
+  missing from the record. So Plan never says it of a first port.
+- **A later one may have a market without any of the builds that open it**: 24
+  of 36 did, in systems whose builds are all on record, and all 45 that had such
+  a build did. So Plan says "Perhaps no market yet", and that those builds open
+  it for certain.
 - **New ports** have their goods at once, and little of them. Eleven big ports
   with Refinery on top that Spansh first saw within the week had 55,790 to
   439,836 t of aluminium (the middle half), against 712,844 to 1,890,928 t at an

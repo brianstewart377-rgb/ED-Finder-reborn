@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'apps' / 'api' / 'src'))
 
 from edfinder_api.config import limiter  # noqa: E402
-from edfinder_api.cpe import evaluate_economies  # noqa: E402
+from edfinder_api.cpe import Body, EconomyBody, EconomySystem, Plan, Site, evaluate_economies  # noqa: E402
 from edfinder_api.cpe.cargo import facility_cargo  # noqa: E402
 from edfinder_api.cpe.goods import all_goods  # noqa: E402
 from edfinder_api.cpe.sell import MOST_WAYS, ways_to_sell  # noqa: E402
@@ -131,8 +131,8 @@ def test_one_settlement_here_sells_power_generators_and_what_it_takes_away_is_sa
     here = next(port for port in way.ports if port.site_id == 'site-01')
     # Industrial uses copper and the like, which a little Refinery gave.
     assert set(here.losses) == {'copper', 'liquidoxygen', 'semiconductors'} and 'powergenerators' in here.gains
-    # Weak links alone would take more builds than there is room for.
-    assert found.cannot == {'elsewhere': 'not_enough_room'}
+    # Weak links alone would take more builds than are tried.
+    assert found.cannot == {'elsewhere': 'too_many_builds'}
 
 
 def test_one_weak_link_is_enough_for_a_good_nothing_there_uses() -> None:
@@ -171,10 +171,31 @@ def test_no_way_says_why() -> None:
     assert cannot('site-07', 'insulatingmembrane')[0] == {'here': 'only_in_orbit'}
     # A second outpost at a body gives its economy to the first.
     assert cannot('site-08', 'steel')[0] == {'here': 'passes_its_goods_on'}
-    assert cannot('site-05', 'steel')[0] == {'here': 'no_room', 'elsewhere': 'not_enough_room'}
+    assert cannot('site-05', 'steel')[0] == {'here': 'no_room', 'elsewhere': 'too_many_builds'}
     unplaced = replace(plan, sites=tuple(
         replace(site, body_ref=None) if site.site_id == 'site-06' else site for site in plan.sites))
     assert ways_to_sell(unplaced, bodies, system, 'site-06', 'robotics').cannot == {'here': 'not_placed'}
+
+
+def test_with_room_for_more_than_is_tried_it_is_not_the_slots_that_are_short() -> None:
+    """A port with two economies of its own: weak links for a third would have
+    to outgrow one of them, and only eight builds are tried."""
+    port = Site('port', 'coriolis_station', '1', 'orbital', 'complete')
+    bodies = tuple(Body(str(number), 1 if number == 1 else 0, 0 if number == 1 else 8, True, False)
+                   for number in range(1, 10))
+    system = [EconomyBody(body.body_ref, kind='icy_body', geological_signals=1) for body in bodies]
+
+    def cannot(plan: Plan) -> dict:
+        found = ways_to_sell(plan, system, EconomySystem(), 'port', 'grain')
+        assert found.ways == ()
+        return dict(found.cannot)
+
+    plan = Plan(1, bodies, (port,))
+    # 64 free slots on the other bodies, none here.
+    assert cannot(plan) == {'here': 'no_room', 'elsewhere': 'too_many_builds'}
+    # With two they are what is short.
+    few = tuple(replace(body, surface_slots=2 if body.body_ref == '2' else 0) for body in bodies)
+    assert cannot(replace(plan, bodies=few)) == {'here': 'no_room', 'elsewhere': 'not_enough_room'}
 
 
 def test_a_good_no_port_is_sure_to_sell_is_given_its_best_chance() -> None:

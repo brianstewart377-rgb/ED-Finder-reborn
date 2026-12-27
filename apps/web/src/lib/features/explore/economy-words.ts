@@ -628,7 +628,7 @@ export function alternativesWords(
 
 /** "Why here?": which ports "port starts with" is true of. */
 export const SPECIALISED_PORT_WORDS =
-  '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.';
+  '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with its own economy alone. The body can still add to it or take from it.';
 
 /**
  * Why a search found nothing, as far as the page can tell. With body

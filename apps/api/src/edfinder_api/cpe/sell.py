@@ -27,7 +27,9 @@ BODIES_TRIED = 6
 
 Where = Literal['here', 'elsewhere']
 Reason = Literal[
-    'only_on_ground', 'only_in_orbit', 'passes_its_goods_on', 'not_placed', 'no_room', 'not_enough_room']
+    'only_on_ground', 'only_in_orbit', 'passes_its_goods_on', 'not_placed', 'no_room', 'not_enough_room',
+    # As many builds as are tried do not do it, and there is room for more.
+    'too_many_builds']
 
 
 @dataclass(frozen=True)
@@ -121,7 +123,7 @@ class _Asked:
     def all_ports(self, result: EconomyResult, builds: Sequence[Build]) -> dict[str, frozenset[str]]:
         """What each port of the plan sells, once its market is open."""
         counted = [site for site in self.sites(builds) if site.status != 'demolished']
-        closed = closed_markets(counted, result.ports)
+        closed = closed_markets(counted, result.ports, self.plan.sites[0].site_id)
         return {port.site_id: frozenset() if port.site_id in closed
                 else frozenset(goods_of(port, self.places[port.site_id]).having('sells'))
                 for port in result.ports}
@@ -221,11 +223,11 @@ def ways_to_sell(
     ways: list[SellWay] = []
 
     here: list[SellWay] = []
-    room = False
+    room = more = False
     for (_, _, kind), facilities in kinds.items():
         free = asked.free[port.body_ref, kind]
         most = MOST_HERE if free is None else min(free, MOST_HERE)
-        room = room or most > 0
+        room, more = room or most > 0, more or free is None or free > most
         for number in range(1, most + 1):
             builds = [Build(facilities[0], port.body_ref, kind)] * number
             if asked.done(asked.here(asked.economies(builds))):
@@ -239,19 +241,20 @@ def ways_to_sell(
         if lighter.tonnes < first.tonnes and lighter.blocked <= first.blocked:
             ways.append(lighter)
     else:
-        cannot['here'] = 'not_enough_room' if room else 'no_room'
+        cannot['here'] = 'too_many_builds' if more else 'not_enough_room' if room else 'no_room'
 
     elsewhere = _elsewhere(asked, kinds)
-    if elsewhere is None:
-        cannot['elsewhere'] = 'not_enough_room'
+    if isinstance(elsewhere, str):
+        cannot['elsewhere'] = elsewhere
     else:
         ways.append(elsewhere)
     ways.sort(key=_order)
     return SellAnswer(now.goods[symbol], False, sold_at, tuple(ways[:MOST_WAYS]), cannot)
 
 
-def _elsewhere(asked: _Asked, kinds: Mapping[tuple[str, int, str], Sequence[str]]) -> SellWay | None:
-    """The fewest weak links that do it: 5 points each, whatever is built."""
+def _elsewhere(asked: _Asked, kinds: Mapping[tuple[str, int, str], Sequence[str]]) -> SellWay | Reason:
+    """The fewest weak links that do it: 5 points each, whatever is built.
+    Where there is no such way, why."""
     ports_at = {site.body_ref for site in asked.plan.sites
                 if site.status != 'demolished' and planner_facilities()[site.facility_id].is_port}
 
@@ -264,6 +267,7 @@ def _elsewhere(asked: _Asked, kinds: Mapping[tuple[str, int, str], Sequence[str]
                       key=lambda item: (item[0].body_ref in ports_at, -item[1]))
 
     best: SellWay | None = None
+    more = False
     tried: set[tuple[str, str]] = set()
     for (economy, _, kind), facilities in sorted(kinds.items(), key=lambda item: min(map(_tonnes, item[1]))):
         # Any tier gives the same weak link, so the lightest does.
@@ -273,6 +277,7 @@ def _elsewhere(asked: _Asked, kinds: Mapping[tuple[str, int, str], Sequence[str]
         facility_id = min(facilities, key=_tonnes)
         there = slots(kind)
         spots = [body.body_ref for body, free in there for _ in range(free)]
+        more = more or len(spots) > MOST_ELSEWHERE
         for number in range(1, min(len(spots), MOST_ELSEWHERE) + 1):
             if not asked.done(asked.here(asked.economies(
                     [Build(facility_id, body_ref, kind) for body_ref in spots[:number]]))):
@@ -283,4 +288,4 @@ def _elsewhere(asked: _Asked, kinds: Mapping[tuple[str, int, str], Sequence[str]
                 if best is None or _order(way) < _order(best):
                     best = way
             break
-    return best
+    return best or ('too_many_builds' if more else 'not_enough_room')

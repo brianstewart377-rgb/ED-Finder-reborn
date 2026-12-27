@@ -206,8 +206,8 @@ export function notSold(
   ].filter((line) => line.goods.length);
 }
 
-/** "A Comm station or Relay station at this body opens it, or a Space bar,
- * Outpost hub or Tourist installation anywhere in the system." */
+/** "A Comm station or Relay station at this body opens it for certain, or a
+ * Space bar, Outpost hub or Tourist installation anywhere in the system." */
 export function opensWords(
   openers: PlanMarketOpenersV1,
   facilities: readonly PlanFacilityV1[],
@@ -220,7 +220,7 @@ export function opensWords(
       }),
       'or',
     );
-  return `A ${words(openers.linked)} at this body opens it, or a ${words(openers.system)} anywhere in the system.`;
+  return `A ${words(openers.linked)} at this body opens it for certain, or a ${words(openers.system)} anywhere in the system.`;
 }
 
 export interface ShopLine {
@@ -239,7 +239,7 @@ export interface SystemShop {
 }
 
 /** The whole system as one shop: which goods some port sells, and which none
- * does. A port with no market sells nothing. */
+ * does. A port that may have no market yet sells nothing. */
 export function systemShop(
   ports: readonly PlanPortGoodsV1[],
   table: GoodsTable,
