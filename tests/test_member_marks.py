@@ -45,6 +45,8 @@ ONE, TWO, THREE = (str(one.body_pk) for one in real.found_near(
 BUILD, STEP = "3960000001", "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 HAUL = ("build", "planned", "finished")
 DAY = 24 * 60
+# A claim: the system's number, and the second it was claimed in.
+CLAIM = "10477373803.1766232000"
 
 
 def who_is_asking_from_a_header(monkeypatch) -> None:
@@ -128,6 +130,9 @@ def test_another_site_cannot_mark_anything(monkeypatch, origin):
     said("faction", "Mother Gaia", "done"), said("planet", ONE, "follow"), said("faction", " Mother Gaia", "follow"),
     said("faction", "Mother\nGaia", "follow"), said("faction", "x" * 101, "follow"), said("faction", "", "follow"),
     said("news", "trip.1", "seen"), said("news", f"trip.{uuid.UUID(int=7)}", "done"),
+    said("claim", f"gone.{CLAIM}", "2027-01-17"), said("claim", f"due.{CLAIM}", "gone"), said("claim", f"due.{CLAIM}", "2027-02-30"),
+    said("claim", f"due.{CLAIM}", "17 January"), said("claim", CLAIM, "gone"), said("claim", "gone.10477373803", "gone"),
+    said("claim", f"gone.{2 ** 63}.1766232000", "gone"), said("planet", ONE, "2027-01-17"),
     {**said("planet", ONE, "done"), "owner_account_id": str(THEIRS)}], ids=lambda one: repr(one)[:60])
 def test_only_what_can_be_said_of_such_a_thing_is_taken(monkeypatch, change):
     async def scenario(client):
@@ -261,6 +266,24 @@ def test_a_page_gets_the_kinds_it_asks_for(database):
 
 
 @pg
+def test_what_was_said_of_a_claim_goes_with_that_claim_and_the_first_browser_to_bring_its_own_is_right(database):
+    gone, due, later = f"gone.{CLAIM}", f"due.{CLAIM}", "due.10477373803.1766900000"
+
+    async def scenario(me, them):
+        # Two browsers that each kept their own bring it over, one after the other.
+        await me.mark(said("claim", due, "2027-01-14"), from_before=True)
+        await me.mark(said("claim", due, "2027-01-15"), said("claim", gone, "gone"), from_before=True)
+        brought = await me.marks("claim")
+        # What is said after that counts, whichever browser says it.
+        await me.mark(said("claim", due, "2027-01-16"), said("claim", gone, None), said("claim", later, "2027-01-20"))
+        return brought, await me.marks("claim"), await them.marks("claim")
+
+    brought, after, theirs = through(database, scenario)
+    assert brought == {"claim": {due: "2027-01-14", gone: "gone"}}
+    assert after == {"claim": {due: "2027-01-16", later: "2027-01-20"}} and theirs == {"claim": {}}
+
+
+@pg
 def test_of_two_devices_the_one_that_marked_it_last_is_right(database):
     async def scenario(me, them):
         await me.mark(said("planet", ONE, "done", 10), said("planet", TWO, "done", 10), said("planet", THREE, "done", 10))
@@ -349,11 +372,12 @@ def test_the_window_is_told_of_the_planets_alone(database):
 
 @pg
 def test_a_mark_of_a_later_build_is_not_an_error(database):
-    database.execute("INSERT INTO v3_private.member_mark VALUES (%s, 'planet', %s, 'later', now())", (MINE, ONE))
+    database.execute("INSERT INTO v3_private.member_mark VALUES (%s, 'planet', %s, 'later', now()), (%s, 'claim', %s, 'later', now())",
+                     (MINE, ONE, MINE, f"due.{CLAIM}"))
 
     async def scenario(me, them):
-        return (await me.look()).json()
-    assert through(database, scenario) == {"ready": True, "marks": {"planet": {}}}
+        return (await me.look("planet", "claim")).json()
+    assert through(database, scenario) == {"ready": True, "marks": {"planet": {}, "claim": {}}}
 
 
 @pg

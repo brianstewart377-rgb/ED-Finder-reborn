@@ -88,8 +88,9 @@ export function createAccountMarks({
   kinds: readonly MarkKind[];
   key: MarksBookKey;
   /** What this browser held by itself before the account did. It is still the
-   * place for marks while nobody's account is known. */
-  before: { read(): Marks; write(marks: Marks): void };
+   * place for marks while nobody's account is known. ``apart``: it was kept for
+   * each account apart, so what is there is nobody else's. */
+  before: { read(): Marks; write(marks: Marks): void; apart?: boolean };
 }): AccountMarks {
   const account = () => get(auth).user?.account_id ?? undefined;
   const book = createMarksBook(key, account);
@@ -156,8 +157,9 @@ export function createAccountMarks({
     const same = account() === whose;
     const rest = old.filter((one) => !taken.includes(one));
     if (same) wait(rest);
-    // They are that member's now, and nobody else's who signs in here.
-    before.write(same ? {} : withMarks({}, rest));
+    // They are that member's now, and nobody else's who signs in here. Where they
+    // were kept apart, what would be written over now is somebody else's.
+    if (same || !before.apart) before.write(same ? {} : withMarks({}, rest));
     show();
     return same;
   }

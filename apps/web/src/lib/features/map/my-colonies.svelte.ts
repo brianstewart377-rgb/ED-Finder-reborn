@@ -15,7 +15,11 @@ import {
 import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
-import { claimMarks, isGone } from '$lib/features/build/claim-marks';
+import {
+  claimMarks,
+  claimsMarked,
+  isGone,
+} from '$lib/features/build/claim-marks';
 import {
   isShown,
   pickedCommander,
@@ -24,6 +28,7 @@ import {
 import { systemOverviews } from '$lib/features/plan/overview';
 import { chosenFromFind } from '$lib/galaxy-map/map-content';
 import type { Colony, PlannedSystem } from '$lib/galaxy-map/my-systems';
+import { lookWhileOpen } from '$lib/marks/account-marks';
 import { colonyProjects, commanderShown } from '$lib/persistence/stores';
 
 /** The most plans whose place is asked for at once: the API's own limit. */
@@ -37,6 +42,7 @@ export function createMyColonies(
   colonyProjects.hydrate();
   commanderShown.hydrate();
   const kept = fromStore(commanderShown);
+  lookWhileOpen(claimsMarked);
   const marks = fromStore(claimMarks);
   const accountId = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),

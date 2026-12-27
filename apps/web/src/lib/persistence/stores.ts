@@ -336,7 +336,8 @@ export type MarksBookKey =
   | typeof PERSISTENCE_KEYS.systemMarks
   | typeof PERSISTENCE_KEYS.buildMarks
   | typeof PERSISTENCE_KEYS.followedFactions
-  | typeof PERSISTENCE_KEYS.newsMarks;
+  | typeof PERSISTENCE_KEYS.newsMarks
+  | typeof PERSISTENCE_KEYS.claimsMarked;
 export const createMarksBook = (
   key: MarksBookKey,
   of: () => string | undefined,

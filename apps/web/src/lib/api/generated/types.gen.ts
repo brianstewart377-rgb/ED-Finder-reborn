@@ -5534,7 +5534,7 @@ export type MemberMarkChange = {
     /**
      * Kind
      */
-    kind: 'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news';
+    kind: 'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news' | 'claim';
     /**
      * Thing
      */
@@ -5542,7 +5542,7 @@ export type MemberMarkChange = {
     /**
      * Mark
      */
-    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | 'seen' | null;
+    mark?: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | 'seen' | 'gone' | string | null;
     /**
      * Minutes Ago
      */
@@ -5576,7 +5576,7 @@ export type MemberMarks = {
      */
     marks: {
         [key: string]: {
-            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | 'seen';
+            [key: string]: 'done' | 'skip' | 'on' | 'off' | 'put_back' | 'follow' | 'seen' | 'gone' | string;
         };
     };
 };
@@ -13399,7 +13399,7 @@ export type GetMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
+        kinds: Array<'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news' | 'claim'>;
     };
     url: '/api/v1/marks';
 };
@@ -13431,7 +13431,7 @@ export type ChangeMemberMarksData = {
          *
          * The kinds of things to give the marks of.
          */
-        kinds: Array<'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news'>;
+        kinds: Array<'planet' | 'system' | 'build' | 'planned' | 'finished' | 'faction' | 'news' | 'claim'>;
     };
     url: '/api/v1/marks';
 };

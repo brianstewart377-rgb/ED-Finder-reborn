@@ -1,6 +1,6 @@
 """What a member marks on the site (``/api/v1/marks``): Exobiology's Done and
-Skip, which builds Haul adds up, the factions they follow, and the news they
-have put away.
+Skip, which builds Haul adds up, the factions they follow, the news they have put
+away, and what they said of the systems they claimed.
 
 - ``GET``: the marks of the kinds a page needs.
 - ``POST``: mark things or take their marks off, many at once, and the marks as
@@ -34,10 +34,14 @@ AN_ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
 # A finished build by its market number, the front page's box, or a trip of the
 # flight log by its number.
 A_PIECE_OF_NEWS = re.compile(r"(finished|home)\.[1-9][0-9]{0,17}|trip\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+# What is said of a claim, the system's number, and the second it was claimed in.
+A_CLAIM = re.compile(r"(gone|due)\.([1-9][0-9]{0,18})\.[1-9][0-9]{8,10}")
 
-Kind = Literal["planet", "system", "build", "planned", "finished", "faction", "news"]
-Mark = Literal["done", "skip", "on", "off", "put_back", "follow", "seen"]
-Kinds = Annotated[list[Kind], Query(min_length=1, max_length=7, description="The kinds of things to give the marks of.")]
+Kind = Literal["planet", "system", "build", "planned", "finished", "faction", "news", "claim"]
+# The last one is a day, "2027-01-17": the last for a claim's first port.
+Mark = (Literal["done", "skip", "on", "off", "put_back", "follow", "seen", "gone"]
+        | Annotated[str, Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")])
+Kinds = Annotated[list[Kind], Query(min_length=1, max_length=8, description="The kinds of things to give the marks of.")]
 
 
 class MemberMarks(BaseModel):
@@ -65,7 +69,7 @@ class MemberMarkChange(BaseModel):
 
     @model_validator(mode="after")
     def of_its_kind(self) -> MemberMarkChange:
-        if self.mark is not None and self.mark not in member_marks.MARKS[self.kind]:
+        if self.mark is not None and not member_marks.can_be_said(self.kind, self.thing, self.mark):
             raise ValueError("This cannot be said of such a thing")
         if self.kind == member_marks.FACTION:
             if not self.thing.isprintable() or self.thing != self.thing.strip():
@@ -74,6 +78,11 @@ class MemberMarkChange(BaseModel):
         if self.kind == member_marks.NEWS:
             if A_PIECE_OF_NEWS.fullmatch(self.thing) is None:
                 raise ValueError("There is no such piece of news")
+            return self
+        if self.kind == member_marks.CLAIM:
+            claim = A_CLAIM.fullmatch(self.thing)
+            if claim is None or int(claim[2]) > BIGGEST_NUMBER:
+                raise ValueError("There is no such claim")
             return self
         if AN_ID.fullmatch(self.thing) is None:
             raise ValueError("Nothing of this kind has such an id")

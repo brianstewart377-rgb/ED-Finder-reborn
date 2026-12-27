@@ -22,7 +22,7 @@
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
-  import { claimMarks } from '$lib/features/build/claim-marks';
+  import { claimMarks, claimsMarked } from '$lib/features/build/claim-marks';
   import { clocksOf } from '$lib/features/build/first-port';
   import { createNextColony } from '$lib/features/claims/next-colony.svelte';
   import { ABOARD } from '$lib/features/exobiology/aboard';
@@ -106,7 +106,7 @@
   }));
 
   // What was marked or ticked, here or on another device.
-  lookWhileOpen(planetMarks, buildMarks);
+  lookWhileOpen(planetMarks, buildMarks, claimsMarked);
   const choices = $derived($buildChoices);
   let now = $state.raw(new Date());
   onMount(() => {
