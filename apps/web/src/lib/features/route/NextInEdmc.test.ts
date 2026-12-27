@@ -77,6 +77,23 @@ it('makes it the next stop with one press, and says when it is there', async () 
   expect(violations).toEqual([]);
 });
 
+it('says it as short as the key was where the row is full, and the rest in its hint', async () => {
+  theRoutes.commanders = [ONE, TWO];
+  render(NextInEdmcTestHost, {
+    stop: STOP,
+    commander: TWO.journal_fid,
+    brief: true,
+  });
+  await fireEvent.click(await key());
+  const more = 'For Test Commander Two. It is there within a minute.';
+  const said = await screen.findByTitle(more);
+  expect(said).toHaveRole('status');
+  // What a screen reader says of it.
+  expect(words()).toBe(`Next in EDMC ${more}`);
+  expect(screen.getByText('Next in EDMC')).toHaveTextContent(/^Next in EDMC$/u);
+  expect(screen.getByText(more)).toHaveClass('unseen');
+});
+
 it('says of one that is next already only that, and for whom where there are two', async () => {
   theRoutes.commanders = [ONE, TWO];
   theRoutes.has({ kind: 'trip', stops: [STOP], commander: TWO.journal_fid });

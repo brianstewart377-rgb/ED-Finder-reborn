@@ -1,6 +1,7 @@
 <script lang="ts">
   // Which faction of the game the member follows: picked from the ones in their
   // own systems, never typed, so that its name is the game's own. Two at most.
+  import Field from '$lib/components/kit/Field.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import type { MyFactions } from '$lib/api/client';
@@ -25,7 +26,6 @@
     onfollowed: (name: string | null) => Promise<void> | void;
     onclose: () => void;
   } = $props();
-  const id = $props.id();
 
   /** More than this, and there is a box to find one in. */
   const EASILY_READ = 12;
@@ -70,8 +70,9 @@
       {#if full}To follow another, stop following one.{/if}
     </p>
     {#if all.length > EASILY_READ}
-      <label for={`${id}-find`}>Find one of these {figure(all.length)}</label>
-      <input id={`${id}-find`} type="search" bind:value={find} />
+      <Field label={`Find one of these ${figure(all.length)}`}
+        ><input type="search" bind:value={find} /></Field
+      >
     {/if}
     <ul aria-label="Factions in your systems">
       {#each shown as { name, here, runs } (name)}
@@ -106,10 +107,6 @@
   }
   p {
     margin: 0;
-  }
-  label {
-    color: var(--text-muted);
-    font-size: 0.85rem;
   }
   ul {
     margin: 0;
