@@ -17,6 +17,8 @@ import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
 import { thisMinute } from '$lib/words/this-minute';
 import { claimLine, type ClaimLine } from './can-claim';
+import type { MayClaim } from './who-may-claim';
+import { createMayClaim } from './who-may-claim.svelte';
 
 /** The member's colonies: every system they have claimed. Undefined while it
  *  is not known, or signed out. The Map page asks the same, once for both. */
@@ -55,10 +57,13 @@ export function createCanClaim(
   systems: () => readonly Id64[],
   {
     mine = false,
+    may,
     now = () => thisMinute().valueOf(),
   }: {
     /** Whether the member's own colonies can be among them. */
     mine?: boolean;
+    /** Who of theirs may claim, where the page knows it; else it is asked for. */
+    may?: () => MayClaim | null;
     now?: () => number;
   } = {},
 ) {
@@ -104,6 +109,15 @@ export function createCanClaim(
     ),
   );
 
+  // Who may claim is only asked for where something can be claimed.
+  const some = $derived(
+    [...states].some(
+      ([id, state]) =>
+        state !== null && !own.has(id) && claimLine(state, 0).tone === 'yes',
+    ),
+  );
+  const asked = may ? null : createMayClaim(() => some);
+
   return {
     /** The site's answer; null when it has none, undefined on its way. */
     state: (id64: string): SystemClaimState | null | undefined =>
@@ -113,9 +127,16 @@ export function createCanClaim(
     line(id64: string, freeOn: string | null = null): ClaimLine | null {
       if (own.has(id64)) return claimLine(null, now(), { mine: true });
       const state = states.get(id64);
-      return state === undefined || colonies?.pending
-        ? null
-        : claimLine(state, now(), { freeOn });
+      if (state === undefined || colonies?.pending) return null;
+      const said = claimLine(state, now(), { freeOn });
+      if (said.tone !== 'yes') return said;
+      const theirs = may ? may() : asked!.now;
+      return theirs && claimLine(state, now(), { freeOn, may: theirs });
+    },
+    /** The same of the system alone, whoever asks: nothing of the member. */
+    ofIt(id64: string): ClaimLine | null {
+      const state = states.get(id64);
+      return state === undefined ? null : claimLine(state, now());
     },
   };
 }

@@ -230,20 +230,20 @@ describe('Explore load and interaction work budget', () => {
       auth: 0,
     };
     expect(loaded).toEqual({
-      // Watched but not asked: nothing is chosen. Two of them are the
-      // member's own history and notes, never asked for a visitor.
-      activeQueries: 6,
+      // Watched but not asked: nothing is chosen. Three of them are the
+      // member's own history, notes and claims, never asked for a visitor.
+      activeQueries: 7,
       api: { ...quiet, finder: 0, claims: 0, autocomplete: 0 },
     });
     // Choosing a star to search near: one search, and one question for all of
     // its results together, whether they can be claimed.
     expect(anchored).toEqual({
-      activeQueries: 7,
+      activeQueries: 8,
       api: { ...quiet, finder: 1, claims: 1, autocomplete: 1 },
     });
     // Selecting a result: no new search. Its panel opens.
     expect(selected).toEqual({
-      activeQueries: 7,
+      activeQueries: 8,
       api: { ...quiet, finder: 1, claims: 1, autocomplete: 1 },
     });
     expect(refreshed).toEqual({

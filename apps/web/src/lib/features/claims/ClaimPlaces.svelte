@@ -21,6 +21,7 @@
     system,
     name: claimed,
     seller,
+    commander,
     now,
   }: {
     /** The system to be claimed. */
@@ -30,6 +31,8 @@
     name: string | null;
     /** The place the box names already. */
     seller: ClaimSeller;
+    /** Who claims it, where only one of theirs may. */
+    commander?: string;
     now: number;
   } = $props();
 
@@ -123,6 +126,7 @@
               {system}
               name={claimed}
               seller={other}
+              {commander}
               there
             />{/if}
         {:else}
@@ -140,6 +144,7 @@
               {system}
               name={claimed}
               seller={other}
+              {commander}
               brief
             />{/if}
         {/if}

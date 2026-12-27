@@ -11,6 +11,7 @@
     system,
     name,
     seller,
+    commander,
     there = false,
     brief = false,
   }: {
@@ -18,6 +19,8 @@
     system: Id64;
     name: string;
     seller: ClaimSeller;
+    /** Who claims it, where only one of theirs may. */
+    commander?: string;
     /** It is one of several places to buy it: said on the key. */
     there?: boolean;
     /** One of the many. */
@@ -33,6 +36,7 @@
   what={there || brief
     ? `${seller.station_name}, then this system`
     : 'the station, then this system'}
+  {commander}
   goes={buysClaimOn(system)}
   many={there || brief}
   {brief}

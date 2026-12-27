@@ -11,6 +11,7 @@ import type {
 import type { Id64 } from '$lib/domain/id64';
 import { ago } from '$lib/words/ago';
 import { inARow } from '$lib/words/in-a-row';
+import { ANYBODY, type MayClaim } from './who-may-claim';
 
 /** How far a claim reaches from the place that sells it, for the words that
  *  come before any answer: an answer brings its own. */
@@ -30,6 +31,9 @@ export interface ClaimLine {
   /** "at least 9 claims in a row", where one does not reach: said with what
    *  that means before the rest that is behind it. */
   inARow?: string;
+  /** Why not, where that is theirs and not the system's: said before the rest
+   *  that is behind it. */
+  why?: string;
   /** Behind it, one press away; nothing for a line that says it all. */
   behind: readonly string[];
   /** Where the claim is sold, shown with the rest that is behind it. */
@@ -37,6 +41,9 @@ export interface ClaimLine {
   /** The system, where that is in reach: who runs the stations a claim on it
    *  can be bought at is worth asking (ClaimPlaces.svelte). */
   inReach: Id64 | null;
+  /** Whose claim it would be, by their Frontier ID, where only one of the
+   *  member's commanders may: the way there is theirs. */
+  commander?: string;
 }
 
 const DAY: Intl.DateTimeFormatOptions = {
@@ -69,7 +76,7 @@ const several = (claims: number): string =>
 const CHECK = 'Check it in the game before you fly.';
 
 /** The line for a system that is not taken, as far as anybody has reported. */
-function open(state: SystemClaimState): ClaimLine {
+function open(state: SystemClaimState, may: MayClaim): ClaimLine {
   const { claims, reach_ly: reach } = state;
   const seller = state.seller ?? null;
   const inhabited = state.inhabited_ly ?? null;
@@ -87,11 +94,23 @@ function open(state: SystemClaimState): ClaimLine {
         seller,
         inReach: state.system_id64,
       };
+    const one = may.who === 'all' ? null : may.who;
+    const words = one
+      ? `${one.commander_name} can claim it now`
+      : may.who
+        ? 'You can claim it now'
+        : 'You can claim it after your first port';
+    const waits = may.waits.length
+      ? `${may.waits.join(' ')} A commander has one claim at a time.`
+      : null;
     return {
-      tone: 'yes',
-      words: 'You can claim it now',
-      whole: `You can claim it now: ${ly} from ${seller.system_name ?? seller.station_name}`,
+      tone: may.who ? 'yes' : 'not-yet',
+      words,
+      whole: `${words}: ${ly} from ${seller.system_name ?? seller.station_name}`,
+      ...(one ? { commander: one.journal_fid } : {}),
+      ...(waits && !may.who ? { why: waits } : {}),
       behind: [
+        ...(waits && may.who ? [waits] : []),
         `A claim reaches ${reach} ly. The game can still refuse one, for a permit say. ${CHECK}`,
       ],
       seller,
@@ -150,7 +169,8 @@ const plain = (tone: ClaimTone, words: string): ClaimLine => ({
 /**
  * The line for one system. `state` is the site's answer, null when there is
  * none; `mine` when the member has claimed it; `freeOn` the day it was last
- * seen free, for a system that was saved.
+ * seen free, for a system that was saved; `may` who of their commanders can
+ * claim anything now.
  */
 export function claimLine(
   state: SystemClaimState | null,
@@ -158,7 +178,8 @@ export function claimLine(
   {
     mine = false,
     freeOn = null,
-  }: { mine?: boolean; freeOn?: string | null } = {},
+    may = ANYBODY,
+  }: { mine?: boolean; freeOn?: string | null; may?: MayClaim } = {},
 ): ClaimLine {
   if (mine) return plain('mine', 'Your colony');
   if (!state) return NOT_KNOWN;
@@ -182,7 +203,7 @@ export function claimLine(
             .join(', '),
     );
   }
-  const line = open(state);
+  const line = open(state, may);
   if (state.status !== 'claim_ended_unknown') return line;
   // Claimed once. The data cannot tell a finished colony from a lapsed claim.
   const last = dayOf(state.station_seen_at, nowMs);

@@ -862,7 +862,7 @@ describe('the front page of a member', () => {
       });
       render(HomeNow);
       expect(await tile()).toHaveTextContent(
-        'Test Commander Two can claim it: your other commander has a first port to finish.',
+        /Test Commander Two can claim it now: .+Your other commander has a first port to finish\./u,
       );
     });
 

@@ -117,6 +117,7 @@
         {@attach floatBy(() => word)}
       >
         <span class="box cut-main">
+          {#if line.why}<span class="why">{line.why}</span>{/if}
           {#if line.seller}
             {@const { seller } = line}
             {@const said = sellerWords(seller, now)}
@@ -137,12 +138,18 @@
             <span class="quiet">{said.seen}</span>
             {#if line.inReach}
               {#if line.tone === 'yes'}
-                <GoAndClaim system={line.inReach} {name} {seller} />
+                <GoAndClaim
+                  system={line.inReach}
+                  {name}
+                  {seller}
+                  commander={line.commander}
+                />
               {/if}
               <ClaimPlaces
                 system={line.inReach}
                 name={line.tone === 'yes' ? name : null}
                 {seller}
+                commander={line.commander}
                 {now}
               />
             {/if}
@@ -268,6 +275,9 @@
   .quiet {
     color: var(--text-muted);
     font-size: 0.8rem;
+  }
+  .why {
+    margin-bottom: 0.5rem;
   }
   .system {
     font-weight: 600;

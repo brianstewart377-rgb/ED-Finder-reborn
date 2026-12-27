@@ -105,11 +105,13 @@
     () => entries.map((entry) => entry.id64).toSorted(),
     { mine: true },
   );
+  // For the file, which can go to others: of the system, not of who may claim.
   const claimWords = $derived(
     Object.fromEntries(
-      entries.map((entry) => [
-        entry.id64,
-        claims.line(entry.id64)?.whole ?? 'Loading…',
+      entries.map(({ id64 }) => [
+        id64,
+        (claims.mine(id64) ? claims.line(id64) : claims.ofIt(id64))?.whole ??
+          'Loading…',
       ]),
     ),
   );
