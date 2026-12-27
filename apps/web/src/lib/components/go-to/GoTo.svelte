@@ -4,6 +4,7 @@
   import LateNotice from '$lib/components/LateNotice.svelte';
   import { asksToGo, goTo } from './go-to.svelte';
 
+  goTo.comesFrom(() => import('./GoToBox.svelte').then((part) => part.default));
   $effect(() => goTo.inAdvance());
 
   function key(event: KeyboardEvent): void {

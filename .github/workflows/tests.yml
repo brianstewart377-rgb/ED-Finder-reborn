@@ -145,6 +145,8 @@ jobs:
         run: pnpm format:check
       - name: Build the web app
         run: pnpm build
+      - name: What a page needs is named in its address, so that it comes in one round
+        run: node scripts/announced.mjs
       - name: Test the map recorder's own logic (no browser needed)
         working-directory: scripts/map-recorder
         run: node --test
