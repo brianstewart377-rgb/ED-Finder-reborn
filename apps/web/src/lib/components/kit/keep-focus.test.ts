@@ -13,6 +13,8 @@ function press(one: HTMLElement): void {
   one.focus();
   one.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
 }
+const board = (type: 'keydown' | 'keyup', key: string, repeat = false) =>
+  window.dispatchEvent(new KeyboardEvent(type, { key, repeat }));
 const rest = (ms = 200) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => {
@@ -66,6 +68,44 @@ describe('a key that goes when it is pressed', () => {
     key('Done', 1).closest('li')!.remove();
     await rest();
     expect(key('Done')).toHaveFocus();
+  });
+
+  it('waits until the key is up: one long Enter does one of them', async () => {
+    const row = (name: string) => `<li>${name}<button>Done</button></li>`;
+    page(`<ul>${['One', 'Two', 'Three'].map(row).join('')}</ul>`);
+    key('Done').focus();
+    board('keydown', 'Enter');
+    press(key('Done'));
+    // What the key itself loses is not the window's.
+    key('Done').blur();
+    key('Done').closest('li')!.remove();
+    await rest(700);
+    board('keydown', 'Enter', true);
+    await rest(700);
+    expect(document.body).toHaveFocus();
+    board('keyup', 'Enter');
+    await rest();
+    expect(key('Done')).toHaveFocus();
+    // It went up in another window.
+    board('keydown', 'Enter');
+    press(key('Done'));
+    key('Done').closest('li')!.remove();
+    await rest();
+    expect(document.body).toHaveFocus();
+    window.dispatchEvent(new FocusEvent('blur'));
+    await rest();
+    expect(key('Done').closest('li')).toHaveTextContent('Three');
+    expect(key('Done')).toHaveFocus();
+  });
+
+  it('passes over what cannot be pressed, and what Tab does not stop at', async () => {
+    page(
+      '<p><button>Go</button><button disabled>Off</button><button tabindex="-1">Tab two</button><button>Next</button></p>',
+    );
+    press(key('Go'));
+    key('Go').remove();
+    await rest();
+    expect(key('Next')).toHaveFocus();
   });
 
   it('waits at the name of the page while all of it is another, and goes to the same key once that is there', async () => {
@@ -139,10 +179,13 @@ describe('it keeps out of the way', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('of a member who has gone on', async () => {
+  it.each([
+    ['another key', () => void board('keydown', 'Tab')],
+    ['a mouse', () => void window.dispatchEvent(new Event('pointerdown'))],
+  ])('of a member who has gone on with %s', async (_, goOn) => {
     page(PAGE);
     press(key('Go'));
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    goOn();
     key('Go').remove();
     await rest();
     expect(document.body).toHaveFocus();

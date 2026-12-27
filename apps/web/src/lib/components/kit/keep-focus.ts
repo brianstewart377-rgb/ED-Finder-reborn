@@ -14,6 +14,9 @@
 //    the smallest part of the page that is left of where it stood;
 // 4. to the name of the page, where all of the page is another.
 //
+// Not while the key of the keyboard is still down: the browser repeats the press,
+// and one long Enter on "Done" would do the next ones as well.
+//
 // Only after a press with the keyboard: a mouse needs no focus, and on a phone a
 // box that gets it opens the keys to type with. Never on another page: there the
 // focus begins at the top, as the browser has it.
@@ -113,6 +116,9 @@ function goesTo({ key, words, within, before }: Pressed): Place | null {
 /** Listens until what it gives back is called. */
 export function keepFocus(): () => void {
   let forget: (() => void) | null = null;
+  /** Enter or Space is down; and what waits until it is up again. */
+  let down = false;
+  let whenUp: (() => void) | null = null;
 
   function pressed(event: MouseEvent): void {
     forget?.();
@@ -132,6 +138,7 @@ export function keepFocus(): () => void {
     let rest: ReturnType<typeof setTimeout> | undefined;
     const look = (): void => {
       if (location.pathname !== one.path) return forget?.();
+      if (down) return;
       const has = document.activeElement;
       // Somebody has it: the page has seen to it, or the member has gone on.
       if (!isLost() && has !== meanwhile?.to) {
@@ -165,7 +172,9 @@ export function keepFocus(): () => void {
       attributeFilter: ['disabled', 'hidden', 'open'],
     });
     const over = setTimeout(() => forget?.(), WAITS_MS);
+    whenUp = soon;
     forget = () => {
+      whenUp = null;
       watch.disconnect();
       clearTimeout(rest);
       clearTimeout(over);
@@ -173,18 +182,34 @@ export function keepFocus(): () => void {
     };
     soon();
   }
-  // The member goes on by themselves.
-  const goesOn = (event: Event): void => {
-    if (!(event instanceof KeyboardEvent && event.repeat)) forget?.();
-  };
+  const presses = ({ key }: KeyboardEvent): boolean =>
+    key === 'Enter' || key === ' ';
+  function keyDown(event: KeyboardEvent): void {
+    if (presses(event)) down = true;
+    // The member goes on by themselves.
+    if (!event.repeat) forget?.();
+  }
+  function keyUp(event: KeyboardEvent): void {
+    if (presses(event)) up();
+  }
+  function up(): void {
+    down = false;
+    whenUp?.();
+  }
+  const goesOn = (): void => forget?.();
 
-  window.addEventListener('click', pressed, true);
-  window.addEventListener('pointerdown', goesOn, true);
-  window.addEventListener('keydown', goesOn, true);
+  const heard = [
+    ['click', pressed as (event: Event) => void],
+    ['pointerdown', goesOn],
+    ['keydown', keyDown as (event: Event) => void],
+    ['keyup', keyUp as (event: Event) => void],
+    // The whole window's, and not a key's that has lost the focus: it goes up in
+    // another window, and nobody hears of it.
+    ['blur', (event: Event) => event.target === event.currentTarget && up()],
+  ] as const;
+  for (const [name, on] of heard) window.addEventListener(name, on, true);
   return () => {
-    window.removeEventListener('click', pressed, true);
-    window.removeEventListener('pointerdown', goesOn, true);
-    window.removeEventListener('keydown', goesOn, true);
+    for (const [name, on] of heard) window.removeEventListener(name, on, true);
     forget?.();
   };
 }
