@@ -25,10 +25,12 @@ export const ofTheShopping = (route: Before | null): string | null =>
 
 /** Whether a stop in the list is this one, and says what is to be done there at
  *  least as well: the page of a system knows of nothing to do in it, and the
- *  member may have written a note beside theirs. */
+ *  member may have written a note behind theirs (wordsForAStop). */
 const saysIt = (there: RouteStop | undefined, one: RouteStop): boolean =>
   there?.system_id64 === one.system_id64 &&
-  (there.words ?? '').includes(one.words ?? '');
+  (!one.words ||
+    there.words === one.words ||
+    !!there.words?.startsWith(`${one.words} · `));
 
 /** `one` as the next stop: put into a trip that is on its way, before what is
  *  left of it, and else a list of its own. One that is there already comes

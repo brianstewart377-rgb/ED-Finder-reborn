@@ -40,13 +40,15 @@ describe('of a trip that has it already', () => {
       expect(isNextStop(now, one)).toBe(true);
       expect(sameStops(tripPart(now, trip), trip)).toBe(true);
     }
-    // Something else is to be done there.
-    const sell = { ...LP, words: 'Sell samples at Test Port' };
-    expect(asNextStop(list, sell).stops).toEqual([
-      SOL,
-      { ...sell, put_in: true },
-      HR,
-    ]);
+    // Something else is to be done there, or something that only begins so.
+    for (const words of ['Sell samples at Test Port', 'Planet 3: Stratum']) {
+      const other = { ...LP, words };
+      expect(asNextStop(list, other).stops).toEqual([
+        SOL,
+        { ...other, put_in: true },
+        HR,
+      ]);
+    }
   });
 
   it('is next where nothing more is said of it, also to buy at', () => {
