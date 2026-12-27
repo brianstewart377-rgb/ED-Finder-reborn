@@ -20,23 +20,10 @@ import { withBrought, type Brought } from './brought';
 import { addsUpWanted, countedIds, type CountChoices } from './haul';
 import { isEveryBuild, withPutBack } from './put-back';
 import { tickedIds } from './sharing';
+import { siteSaid } from './site-said';
 
 /** Always made anew, and never changed. */
 const atThisMoment = (): Date => new Date(Date.now());
-
-function explain(cause: unknown): string {
-  if (cause instanceof ApiError) {
-    const detail =
-      cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-        ? (cause.body as { detail: unknown }).detail
-        : null;
-    if (typeof detail === 'string') return detail;
-    // A page in place of an answer (Cloudflare's, when the site is down):
-    // say so plainly rather than show the page's text.
-    return 'The site could not be reached. Try again in a minute.';
-  }
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 export type HaulAsking = ReturnType<typeof createHaulAsking>;
 
@@ -161,7 +148,7 @@ export function createHaulAsking({
         troubleAt = Date.now();
       } else if (cause instanceof ApiError && cause.status === 503)
         notReady = true;
-      else problem = explain(cause);
+      else problem = siteSaid(cause);
     } finally {
       if (mine === generation) {
         // The newest question has been answered, whatever it was: an older
@@ -196,7 +183,7 @@ export function createHaulAsking({
       answered();
     } catch (cause) {
       if (mine !== generation) return;
-      problem = explain(cause);
+      problem = siteSaid(cause);
     } finally {
       if (mine === generation) {
         adding = false;

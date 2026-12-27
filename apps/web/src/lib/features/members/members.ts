@@ -2,6 +2,7 @@
 import { LANGUAGE } from '$lib/words/figures';
 import { ApiError } from '@ed-finder/api-client/core';
 import type { Member } from '$lib/api/client';
+import { inItsWords } from '$lib/api/in-its-words';
 
 const DAY = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
@@ -42,15 +43,8 @@ export function nameOf(member: Member): string {
 /** The API's own sentence for a refusal, or a plain one of ours. */
 export function refusal(cause: unknown): string {
   if (cause instanceof ApiError) {
-    const { body } = cause;
-    if (
-      body &&
-      typeof body === 'object' &&
-      'detail' in body &&
-      typeof body.detail === 'string' &&
-      cause.status !== 500
-    )
-      return body.detail;
+    const said = inItsWords(cause);
+    if (said !== null && cause.status !== 500) return said;
     if (cause.status === 429) return 'Too many at once. Wait a while.';
   }
   return 'That did not work just now. Try again in a minute.';

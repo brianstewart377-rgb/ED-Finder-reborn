@@ -15,6 +15,7 @@ import { ago as agoToTheMinute } from '$lib/words/ago';
 import { fromArrival, isLongFlight } from '$lib/features/haul/haul';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import type { ExobiologyMark } from '$lib/persistence/storage';
+import { inItsWords } from '$lib/api/in-its-words';
 
 export { millions, onDay };
 
@@ -347,16 +348,11 @@ export function lastSeenLine(
 
 /** Why a search has no answer. */
 export function whyNoAnswer(cause: unknown): string {
-  if (cause instanceof ApiError) {
-    if (cause.status === 429)
-      return 'That is a lot of searches in one minute. Wait a moment, then try again.';
-    const detail =
-      cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-        ? (cause.body as { detail: unknown }).detail
-        : null;
-    if (typeof detail === 'string') return detail;
-  }
-  return 'The site could not be reached. Try again in a minute.';
+  if (cause instanceof ApiError && cause.status === 429)
+    return 'That is a lot of searches in one minute. Wait a moment, then try again.';
+  return (
+    inItsWords(cause) ?? 'The site could not be reached. Try again in a minute.'
+  );
 }
 
 /** Why the member's journals could not be read. Trying again does not help once
