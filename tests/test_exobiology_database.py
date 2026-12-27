@@ -1206,7 +1206,7 @@ def test_what_is_new_for_the_members_codex_is_read_for_them_alone_or_not_at_all(
 
 def test_my_codex_takes_a_systems_name_and_place_from_the_galaxy(galaxy):
     async def work(connection):
-        return await codex._systems(connection, galaxy.schema, MINE, {str(real.ETA_CARINAE), "not a number", "7"})
+        return await codex.systems_known(connection, galaxy.schema, MINE, {str(real.ETA_CARINAE), "not a number", "7"})
     found = on_the_database(galaxy, work)
     assert set(found) == {str(real.ETA_CARINAE)}
     at = real.records()[real.ETA_CARINAE]["coords"]
