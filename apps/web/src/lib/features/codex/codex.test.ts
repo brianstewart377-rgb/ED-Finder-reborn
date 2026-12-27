@@ -310,12 +310,11 @@ describe('the page', () => {
     expect(screen.queryByTestId('codex-near-me')).toBeNull();
     cleanup();
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
-      last_seen: {
-        system: near,
-        since: '2026-12-22T20:00:00Z',
-        jump_range_ly: 62.5,
-      },
-    } as unknown as Awaited<ReturnType<typeof api.getExobiologyLastSeen>>);
+      system: near,
+      seen_at: new Date().toISOString(),
+      source: 'plugin',
+      longest_jump: { ly: 62.5, at: new Date().toISOString() },
+    });
     asked.mockClear();
     await open();
     await fireEvent.click(await screen.findByTestId('codex-near-me'));

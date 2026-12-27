@@ -358,7 +358,7 @@
             {/if}
           </p>
         </div>
-        {#if kind === LIFE && here !== null && onnearme}
+        {#if kind === LIFE && where.chosen !== null && onnearme}
           <Key
             title="Targets near you with a well paid species or colour that you have not found in their region"
             onclick={onnearme}
