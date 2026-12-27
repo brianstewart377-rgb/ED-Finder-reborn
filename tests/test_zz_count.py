@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import pkgutil
 import re
 from datetime import timedelta
@@ -11,8 +12,10 @@ from datetime import timedelta
 import asyncpg
 import pytest
 
-from tests.helpers import evening as told
-from tests.test_an_evening import clock, evening_database, site, the_evening  # noqa: F401
+os.environ.setdefault("CORS_ORIGINS", "https://count-test.invalid")
+
+from tests.helpers import evening as told  # noqa: E402
+from tests.test_an_evening import clock, evening_database, site, the_evening  # noqa: E402,F401
 
 SMALL = re.compile(r"^\s*(BEGIN|COMMIT|ROLLBACK|SET |SAVEPOINT|RELEASE|START|SELECT set_config|SELECT to_regclass|SELECT EXISTS \(\s*SELECT 1 FROM information_schema)", re.I)
 HOME, FAR = told.SYSTEMS["home"], told.SYSTEMS["far"]
