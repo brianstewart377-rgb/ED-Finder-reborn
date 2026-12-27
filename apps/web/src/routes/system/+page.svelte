@@ -204,7 +204,11 @@
   .inspect-page {
     max-width: 100rem;
   }
+  /* On a line of its own (somebody who comes from Find has six keys) it stands
+     at the right, where the main key of every page is. */
   .system-actions {
+    justify-content: flex-end;
+    margin-left: auto;
     gap: 0.5rem;
   }
   @media (max-width: 40rem) {
