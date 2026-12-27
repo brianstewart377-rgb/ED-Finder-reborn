@@ -11,6 +11,7 @@ import {
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import {
   evaluateV3Plan,
   getHaul,
@@ -38,6 +39,8 @@ import {
   type PlannerSite,
 } from './model';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
@@ -247,7 +250,7 @@ it(
 it(
   'removes a build from the card, and puts focus on its body',
   async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     await fireEvent.click(await tile('site-49'));
     await fireEvent.click(

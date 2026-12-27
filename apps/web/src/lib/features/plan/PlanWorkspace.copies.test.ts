@@ -12,6 +12,7 @@ import {
 import axe from 'axe-core';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import {
   evaluateV3Plan,
   getPlanSystem,
@@ -38,6 +39,8 @@ import {
   type PlannerSite,
 } from './model';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
@@ -175,7 +178,7 @@ it(
   'opens a copy only once it is confirmed, as one change that one Undo takes back',
   async () => {
     saveCopy('v3', shorter);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     await openPage();
     await choose('Open a copy…');
     expect(panel()).toBeVisible();
@@ -183,13 +186,13 @@ it(
     expect(openedLine()).toBeNull();
 
     await press('Open v3');
-    expect(confirm.mock.lastCall![0]).toMatch(
+    expect(confirm.mock.lastCall![0].words).toMatch(
       /replaces the current plan \(50 builds\).*49 builds.*Undo brings the current plan back/,
     );
     expect(planKey(kept())).toBe(planKey(model));
     expect(undo()).toBeDisabled();
 
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     await press('Open v3');
     expect(planKey(kept())).toBe(planKey(shorter));
     expect(names()).toEqual(['v3']);
@@ -223,7 +226,7 @@ it(
   'says why a copy with another Primary Port cannot be opened, before asking',
   async () => {
     saveCopy('other', { ...model, sites: model.sites.slice(1) });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     await openPage();
     await choose('Open a copy…');
     await press('Open other');
@@ -241,7 +244,7 @@ it(
   async () => {
     saveCopy('v3', model, '2026-12-20T10:00:00.000Z');
     saveCopy('v4', shorter, '2026-12-21T10:00:00.000Z');
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     await openPage();
     await choose('Open a copy…');
     expect(
@@ -278,7 +281,7 @@ it(
     await press('Delete v4');
     expect(confirm).toHaveBeenCalledOnce();
     expect(names()).toEqual(['v4', 'Two ports']);
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     await press('Delete v4');
     expect(names()).toEqual(['Two ports']);
     expect(planKey(kept())).toBe(planKey(model));
@@ -330,7 +333,7 @@ it(
     expect(saveCopy('v3', model)).toBe('');
     planLinks.set({ '3700000002': 'of another plan' });
     seed(shorter);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     await openPage();
     await choose('Open a copy…');
     await press('Open v3');

@@ -12,6 +12,7 @@ import {
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import {
   evaluateV3Plan,
   getHaul,
@@ -36,6 +37,8 @@ import {
   type PlannerSite,
 } from './model';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
@@ -124,7 +127,7 @@ afterEach(() => {
 it(
   'keeps what is changed in the table in the plan, and never removes the Primary Port',
   async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     const table = await showTable();
     await fireEvent.change(

@@ -7,6 +7,7 @@
 // change, so that Undo takes it back.
 import { tick } from 'svelte';
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
+import { ask } from '$lib/components/kit/ask';
 import type { Id64 } from '$lib/domain/id64';
 import {
   exportPlan,
@@ -18,6 +19,9 @@ import {
   type PlannerModel,
 } from './model';
 import { lateParts } from './late-parts';
+
+/** The way back from a question about the whole plan. */
+const KEEP = 'Keep my plan';
 
 /** The plan page, as far as its files need it. Everything is read when it is
  * asked for, so the page gives these as getters. */
@@ -150,22 +154,24 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
           "This plan's first site is not a port, so it cannot be the Primary Port.",
         );
       if (source !== page.systemId) {
-        if (
-          !window.confirm(
-            `This file belongs to system ${source}. Import its sites and slot counts into ${page.systemName} (${page.systemId})? Missing or non-current locations will become Unplaced. A completed Primary Port without a location here will stay editable until you give it one.`,
-          )
-        )
-          return;
+        const agreed = await ask({
+          title: `Import its sites and slot counts into ${page.systemName}?`,
+          words: `This file belongs to system ${source}. Sites on a body that is not here become Unplaced. A finished Primary Port without a body here can be changed until you give it one.`,
+          yes: 'Import it',
+          no: KEEP,
+        });
+        if (!agreed || !page.open || !page.bodies) return;
         candidate = unplaceMissingLocations(candidate, page.bodies);
       }
       rejectInvalidLocations(candidate, page.bodies);
       replacePlan(page.model, candidate);
-      if (
-        !window.confirm(
-          `Replace this system's planner sites and slot counts with ${candidate.sites.length} imported sites? Older plan items will be kept.`,
-        )
-      )
-        return;
+      const agreed = await ask({
+        title: `Replace this plan with ${candidate.sites.length} imported sites?`,
+        words: 'Its slot counts are replaced too. Older plan items are kept.',
+        yes: 'Replace it',
+        no: KEEP,
+      });
+      if (!agreed || !page.open) return;
       page.change(
         (current) => replacePlan(current, candidate),
         'Plan imported from a file',
@@ -290,12 +296,13 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
     const unplaced = candidate.sites.filter(
       (site) => site.body_ref === null,
     ).length;
-    if (
-      !window.confirm(
-        `Replace this system's planner sites and slot counts with ${count} sites from Raven Colonial? ${unplaced} will be Unplaced and ${warnings.length} ${warnings.length === 1 ? 'item needs' : 'items need'} checking. The first site becomes the Primary Port.`,
-      )
-    )
-      return;
+    const agreed = await ask({
+      title: `Replace this plan with ${count} sites from Raven Colonial?`,
+      words: `Its slot counts are replaced too. ${unplaced} will be Unplaced and ${warnings.length} ${warnings.length === 1 ? 'item needs' : 'items need'} checking. The first site becomes the Primary Port.`,
+      yes: 'Replace it',
+      no: KEEP,
+    });
+    if (!agreed || !page.open) return;
     if (
       !page.change((current) => replacePlan(current, candidate), RAVEN_IMPORTED)
     )

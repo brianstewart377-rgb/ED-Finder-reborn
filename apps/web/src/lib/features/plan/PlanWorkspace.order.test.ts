@@ -14,6 +14,7 @@ import {
 import axe from 'axe-core';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import { fits } from '$lib/look/__fixtures__/a-window';
 import {
   TWO_SITE_MARKETS,
@@ -39,6 +40,8 @@ import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { plannerToRecord, type PlannerModel, type PlannerSite } from './model';
 import type { PlanTab } from './tabs';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
@@ -300,7 +303,7 @@ describe('a step’s card on a narrow screen', () => {
   it(
     'brings the order back when the build is removed from its card',
     async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      vi.mocked(ask).mockResolvedValue(true);
       windowWidth(390);
       await open('build-order');
       await fireEvent.click(step('site-49'));
@@ -310,7 +313,9 @@ describe('a step’s card on a narrow screen', () => {
       );
       await waitFor(() => expect(panel()).toBeVisible());
       expect(document.getElementById('plan-step-site-49')).toBeNull();
-      expect(document.getElementById('plan-panel-order-title')).toHaveFocus();
+      await waitFor(() =>
+        expect(document.getElementById('plan-panel-order-title')).toHaveFocus(),
+      );
     },
     HEAVY,
   );

@@ -14,6 +14,7 @@
   import type { HaulSite } from '$lib/api/client';
   import { asOf, tonnes } from '$lib/features/haul/haul';
   import Badge from '$lib/components/kit/Badge.svelte';
+  import { ask as askThem } from '$lib/components/kit/ask';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import { bodyLook } from './body-colours';
   import DockedBuildIt from './DockedBuildIt.svelte';
@@ -577,14 +578,16 @@
     }
   }
 
-  function remove(): void {
-    if (
-      !window.confirm(
-        `Remove step ${index + 1}, ${title}, from the plan? It goes from the build order too.`,
-      )
-    )
-      return;
-    onremove(site.site_id);
+  async function remove(): Promise<void> {
+    // The card can be another one's by the time of the answer.
+    const { site_id } = site;
+    const agreed = await askThem({
+      title: `Remove step ${index + 1}, ${title}, from the plan?`,
+      words: 'It goes from the build order too.',
+      yes: 'Remove it',
+    });
+    if (!agreed) return;
+    onremove(site_id);
   }
 
   // Escape closes the card only while focus is inside it, so it never takes

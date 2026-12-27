@@ -15,6 +15,7 @@ import {
   vi,
   type Mock,
 } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import { tick } from 'svelte';
 import * as api from '$lib/api/client';
 import type {
@@ -50,6 +51,8 @@ import {
 } from './propose';
 import type { PlanStats } from './stats-presentation';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async () => {
   const { ApiError } = await import('@ed-finder/api-client/core');
   return { ApiError, getHaul: vi.fn(), proposeV3Plan: vi.fn() };
@@ -740,7 +743,7 @@ describe('the layouts', () => {
       'Not reached: Agriculture over Tourism, short by 155%.',
     );
     // Nothing of the member's is set aside, so taking it asks nothing first.
-    const confirm = vi.spyOn(window, 'confirm');
+    const confirm = vi.mocked(ask);
     await fireEvent.click(screen.getByTestId('plan-propose-take'));
     expect(confirm).not.toHaveBeenCalled();
     expect(screen.queryByTestId('plan-propose-incomplete')).toBeNull();
@@ -843,17 +846,21 @@ describe('taking a layout', () => {
   beforeEach(() => asked());
 
   it('asks first, because the planned builds are replaced, then hands the layout over', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     const ontake = show();
     await proposed();
     await fireEvent.click(screen.getByTestId('plan-propose-take'));
     expect(confirm).toHaveBeenCalledWith(
-      'Add these 79 builds to the plan? They will replace your 24 planned builds. Builds that are finished or being built stay.',
+      expect.objectContaining({
+        title: 'Add these 79 builds to the plan?',
+        words:
+          'They will replace your 24 planned builds. Builds that are finished or being built stay.',
+      }),
     );
     expect(ontake).not.toHaveBeenCalled();
     expect(screen.queryByTestId('plan-propose-taken')).toBeNull();
 
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     await fireEvent.click(screen.getByTestId('plan-propose-take'));
     expect(ontake).toHaveBeenCalledTimes(1);
     expect(ontake).toHaveBeenCalledWith(answer.set_aside, answer.stops[4]);
@@ -863,7 +870,7 @@ describe('taking a layout', () => {
   });
 
   it('hands over the layout the slider is on', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     const ontake = show();
     await proposed();
     await fireEvent.input(slider(), { target: { value: '2' } });
@@ -872,7 +879,7 @@ describe('taking a layout', () => {
   });
 
   it('does not ask where nothing is replaced, and says nothing was taken if the plan could not be changed', async () => {
-    const confirm = vi.spyOn(window, 'confirm');
+    const confirm = vi.mocked(ask);
     vi.mocked(api.proposeV3Plan).mockResolvedValue({
       ...answer,
       set_aside: [],
@@ -1095,17 +1102,17 @@ describe('may demolish', () => {
   });
 
   it('asks once more by name, and marks it as demolished with the new build', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const confirm = vi.mocked(ask).mockResolvedValueOnce(false);
     const ontake = await worked();
     const button = screen.getByRole('button', {
       name: 'Demolish 1 and add this build to my plan',
     });
     await fireEvent.click(button);
     expect(ontake).not.toHaveBeenCalled();
-    expect(confirm.mock.calls[0][0]).toContain(
+    expect(confirm.mock.calls[0][0].words).toContain(
       'Marked as demolished: Refinery hub at 14 b.',
     );
-    confirm.mockReturnValueOnce(true);
+    confirm.mockResolvedValueOnce(true);
     await fireEvent.click(button);
     const [setAside, stop] = ontake.mock.lastCall!;
     const after = takeProposal(model, setAside, stop, () => 'new');
@@ -1122,6 +1129,5 @@ describe('may demolish', () => {
     expect(screen.getByTestId('plan-propose-taken')).toHaveTextContent(
       'The build is in your plan, and 1 is marked as demolished. Undo puts it all back.',
     );
-    confirm.mockRestore();
   });
 });

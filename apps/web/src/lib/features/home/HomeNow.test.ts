@@ -1372,10 +1372,11 @@ describe('the front page of a member', () => {
   });
 
   it('leads to the year behind them from 27 December to 15 January, and on no other day', async () => {
-    const on = async (day: string) => {
+    const on = async (day: string, answered = 'now-unsold') => {
       vi.setSystemTime(new Date(day));
       render(HomeNow);
       await screen.findByRole('heading', { name: 'Now' });
+      await screen.findByTestId(answered);
       const link = screen.queryByTestId('now-year');
       const said = link && [
         link.textContent?.replace(/\s+/gu, ' ').trim(),
@@ -1393,6 +1394,9 @@ describe('the front page of a member', () => {
     expect(await on('2027-01-15T20:00:00')).toEqual(said('2026'));
     expect(await on('2027-01-16T08:00:00')).toBeNull();
     expect(await on('2027-12-31T20:00:00')).toEqual(said('2027'));
+    // Who has sent no journal has no year behind them here.
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue(NO_JOURNALS);
+    expect(await on('2026-12-28T08:00:00', 'now-carriers')).toBeNull();
   });
 
   describe('the next stop', () => {

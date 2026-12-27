@@ -21,6 +21,7 @@
   import { goesWith } from '$lib/api/pulse';
   import { auth } from '$lib/auth/auth';
   import SiteAway from '$lib/components/SiteAway.svelte';
+  import { ask } from '$lib/components/kit/ask';
   import { ratingEconomyLabel } from '$lib/components/system-detail-format';
   import { HAUL_HOLD_KEY } from './cargo';
   import { facilityShortName as nameOf } from './facility-names';
@@ -375,20 +376,18 @@
     error = '';
   }
 
-  function take(): void {
+  async function take(): Promise<void> {
     const stop = result?.stops[Math.min(chosen, result.stops.length - 1)];
     if (!result || !stop || outOfDate) return;
     const count = stop.new_sites.length;
     const replaced = result.set_aside.length;
-    const these = count === 1 ? 'this build' : `these ${count} builds`;
     const down = (stop.taken_down ?? []).flatMap((gone) => {
       const site = model.sites.find((one) => one.site_id === gone.site_id);
       return site
         ? [`${siteName(site)} at ${midPlace(bodyName(site.body_ref))}`]
         : [];
     });
-    const asks = [
-      ...(count ? [`Add ${these} to the plan?`] : []),
+    const says = [
       ...(replaced > 0
         ? [
             `${count === 1 ? 'It' : 'They'} will replace your ${replaced} planned build${replaced === 1 ? '' : 's'}.`,
@@ -398,8 +397,18 @@
         ? `Marked as demolished: ${down.join(', ')}. The rest that is finished or being built stays.`
         : 'Builds that are finished or being built stay.',
     ];
-    if ((replaced > 0 || down.length > 0) && !window.confirm(asks.join(' ')))
-      return;
+    if (replaced > 0 || down.length > 0) {
+      const asked = result;
+      const agreed = await ask({
+        title: count
+          ? `Add ${count === 1 ? 'this build' : `these ${count} builds`} to the plan?`
+          : `Mark ${down.length === 1 ? 'this build' : `these ${down.length} builds`} as demolished?`,
+        words: says.join(' '),
+        yes: count === 1 ? 'Add it' : count ? 'Add them' : 'Mark as demolished',
+        no: 'Keep my plan',
+      });
+      if (!agreed || result !== asked || outOfDate) return;
+    }
     if (ontake(result.set_aside, stop)) {
       taken = down.length
         ? `Done. ${count ? `${count === 1 ? 'The build is' : `The ${count} builds are`} in your plan, and ` : ''}${down.length} ${down.length === 1 ? 'is' : 'are'} marked as demolished. Undo puts it all back.`

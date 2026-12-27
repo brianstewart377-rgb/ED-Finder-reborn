@@ -10,6 +10,7 @@ import {
 } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import {
   evaluateV3Plan,
   getHaul,
@@ -41,6 +42,8 @@ import {
 } from './model';
 import { remember, type Ask } from './propose';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
@@ -142,7 +145,7 @@ const HEAVY = 20_000;
 it(
   'asks the route with the plan the page keeps, and takes a proposed layout into it',
   async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     await fireEvent.click(
       await screen.findByRole('button', { name: 'Work it out for me' }),

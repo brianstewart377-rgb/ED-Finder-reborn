@@ -9,6 +9,7 @@ import {
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import {
   ApiError,
   evaluateV3Plan,
@@ -39,6 +40,8 @@ import ravenLayout from './__fixtures__/raven-workspace-layout.json';
 import { RAVEN_API, RAVEN_NO_PLAN, RAVEN_UNREACHABLE } from './raven-fetch';
 import preP5bExport from './__fixtures__/pre-p5b-plan-export.json';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   // Who runs the system is another matter (security-note.test.ts).
@@ -395,7 +398,7 @@ describe('Raven layout import', () => {
   });
 
   it('imports sites in order, leaves unknown locations Unplaced, and announces dismissible notes', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     const input = screen.getByLabelText('Import Raven Colonial layout file');
     const click = vi.spyOn(input, 'click');
@@ -409,7 +412,11 @@ describe('Raven layout import', () => {
     await uploadRaven(JSON.stringify(ravenLayout));
 
     expect(confirm).toHaveBeenCalledExactlyOnceWith(
-      "Replace this system's planner sites and slot counts with 3 sites from Raven Colonial? 1 will be Unplaced and 1 item needs checking. The first site becomes the Primary Port.",
+      expect.objectContaining({
+        title: 'Replace this plan with 3 sites from Raven Colonial?',
+        words:
+          'Its slot counts are replaced too. 1 will be Unplaced and 1 item needs checking. The first site becomes the Primary Port.',
+      }),
     );
     expect(
       screen.getByText('3 sites imported from Raven Colonial.'),
@@ -459,7 +466,7 @@ describe('Raven layout import', () => {
   });
 
   it('takes the import notes away when the import is undone', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(JSON.stringify(ravenLayout));
     expect(screen.getByText('Import notes (1)')).toBeInTheDocument();
@@ -470,7 +477,7 @@ describe('Raven layout import', () => {
 
   it('refuses a different system before confirmation and preserves the current plan', async () => {
     const record = seedPrimary();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(
       JSON.stringify({ ...ravenLayout, id64: '43', name: 'Other Lantern' }),
@@ -485,7 +492,7 @@ describe('Raven layout import', () => {
   it('preserves sites and slot counts when replacement is cancelled', async () => {
     const record = seedPrimary();
     const before = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     render(PlanWorkspaceTestHost);
     await uploadRaven(JSON.stringify(ravenLayout));
     expect(confirm).toHaveBeenCalledOnce();
@@ -500,7 +507,7 @@ describe('Raven layout import', () => {
   it('says that a finished Primary Port stays before it asks anything (RB-0008)', async () => {
     const record = seedPrimary({ status: 'complete' });
     const before = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(JSON.stringify(ravenLayout));
     expect(confirm).not.toHaveBeenCalled();
@@ -516,7 +523,7 @@ describe('Raven layout import', () => {
   });
 
   it('rejects a non-port first site before confirmation', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(
       JSON.stringify({ ...ravenLayout, sites: ravenLayout.sites.slice(1) }),
@@ -529,7 +536,7 @@ describe('Raven layout import', () => {
   });
 
   it('keeps every digit of a large system id written as a number, as Raven Colonial writes it', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(
       '{"v":6,"id64":9007199254740993,"name":"Far Lantern","sites":[]}',
@@ -545,7 +552,7 @@ describe('Raven layout import', () => {
   ])(
     'rejects unsafe numeric ids from raw file text without rounding or importing: %s',
     async (text) => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirm = vi.mocked(ask).mockResolvedValue(true);
       render(PlanWorkspaceTestHost);
       await uploadRaven(text);
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -557,7 +564,7 @@ describe('Raven layout import', () => {
   );
 
   it('preserves a quoted large system id exactly in the refusal', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(
       '{"v":6,"id64":"9007199254740993","name":"Far Lantern","sites":[]}',
@@ -577,7 +584,7 @@ describe('Raven layout import', () => {
   ])(
     'reports invalid file data before confirmation: %s',
     async (text, message) => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirm = vi.mocked(ask).mockResolvedValue(true);
       render(PlanWorkspaceTestHost);
       await uploadRaven(text);
       expect(screen.getByRole('alert')).toHaveTextContent(message);
@@ -599,7 +606,7 @@ describe('Raven layout import', () => {
   }
 
   it('shows an empty plan how to bring one from Raven, and stops once it has sites', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     const start = screen.getByTestId('plan-start');
     expect(start).toHaveTextContent('No plan for this system yet');
@@ -620,7 +627,7 @@ describe('Raven layout import', () => {
   });
 
   it('Import from Raven asks Raven Colonial for this system once and imports its answer', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     const fetcher = ravenSite(200, ravenAnswer);
     render(PlanWorkspaceTestHost);
     await fireEvent.click(screen.getByTestId('plan-start-raven'));
@@ -634,7 +641,11 @@ describe('Raven layout import', () => {
     // Nothing of the member's goes to Raven Colonial with the question.
     expect(options.credentials).toBe('omit');
     expect(confirm).toHaveBeenCalledExactlyOnceWith(
-      "Replace this system's planner sites and slot counts with 3 sites from Raven Colonial? 1 will be Unplaced and 1 item needs checking. The first site becomes the Primary Port.",
+      expect.objectContaining({
+        title: 'Replace this plan with 3 sites from Raven Colonial?',
+        words:
+          'Its slot counts are replaced too. 1 will be Unplaced and 1 item needs checking. The first site becomes the Primary Port.',
+      }),
     );
     expect(
       screen.getByText('3 sites imported from Raven Colonial.'),
@@ -650,7 +661,7 @@ describe('Raven layout import', () => {
   });
 
   it('Import from Raven is in the More menu too, and changes nothing when the answer is declined', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     const fetcher = ravenSite(200, ravenAnswer);
     render(PlanWorkspaceTestHost);
     const menu = document.querySelector<HTMLDetailsElement>('.plan-more')!;
@@ -683,7 +694,7 @@ describe('Raven layout import', () => {
   ])(
     'says so plainly when Raven Colonial answers %s',
     async (status, text, message) => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirm = vi.mocked(ask).mockResolvedValue(true);
       ravenSite(status, text);
       render(PlanWorkspaceTestHost);
       await fireEvent.click(screen.getByTestId('plan-start-raven'));
@@ -710,7 +721,7 @@ describe('Raven layout import', () => {
   });
 
   it('rejects files larger than the import limit', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(JSON.stringify(ravenLayout), MAX_IMPORT_BYTES + 1);
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -724,7 +735,7 @@ describe('Raven layout import', () => {
     vi.mocked(listV3PlanBodies).mockReturnValue(
       deferred<PlanBodiesV1>().promise,
     );
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await uploadRaven(JSON.stringify(ravenLayout));
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -1209,7 +1220,7 @@ describe('More, and the DRAFT export', () => {
     seedBlockedPlan();
     // Nothing is abandoned, no file is picked, nothing is downloaded and Raven
     // has no plan: only what the menu does with itself is looked at.
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.mocked(ask).mockResolvedValue(false);
     vi.stubGlobal(
       'URL',
       class extends URL {
@@ -1422,7 +1433,7 @@ describe('More, and the DRAFT export', () => {
   });
 
   it('imports a pre-P5b export without changing its model', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await upload(JSON.stringify(preP5bExport));
     const records = Object.values(get(colonyProjects).value.state.projects);
@@ -1487,7 +1498,7 @@ describe('More, and the DRAFT export', () => {
       downloads.push(this.download);
       expect(this.href).toBe('blob:plan-draft');
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await openMore();
     const action = screen.getByRole('button', { name: 'Export plan (draft)' });
@@ -1895,7 +1906,7 @@ describe('planner workspace evaluation and browser state', () => {
   it('shows the blocked count only for a current evaluation of a non-empty plan', async () => {
     seedPrimary();
     vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await advance(250);
     expect(orderButton()).toHaveAccessibleName('Build order (1) · 1 blocked');
@@ -2057,7 +2068,7 @@ describe('planner workspace evaluation and browser state', () => {
 
   it('says nothing more of the plan that was, once it is abandoned', async () => {
     seedPrimary();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await advance(250);
     expect(evaluateV3Plan).toHaveBeenCalledOnce();
@@ -2100,7 +2111,7 @@ describe('planner workspace evaluation and browser state', () => {
         version: 3,
         state: { projects: { [record.id]: record } },
       });
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirm = vi.mocked(ask).mockResolvedValue(true);
       render(PlanWorkspaceTestHost);
       await openBuildOrder();
       await openMore();
@@ -2109,7 +2120,11 @@ describe('planner workspace evaluation and browser state', () => {
       await fireEvent.click(abandon);
       await advance(1000);
       expect(confirm).toHaveBeenCalledExactlyOnceWith(
-        'Abandon this plan? All 2 sites for Test System will be removed, as if the claim were cancelled. Slot counts are kept.',
+        expect.objectContaining({
+          title: 'Abandon this plan?',
+          words:
+            'All 2 sites for Test System will be removed, as if the claim were cancelled. Slot counts are kept.',
+        }),
       );
       const updated = get(colonyProjects).value.state.projects[record.id];
       expect(recordToPlanner(updated)).toEqual({
@@ -2138,12 +2153,16 @@ describe('planner workspace evaluation and browser state', () => {
   it('keeps the plan and storage unchanged when abandonment is cancelled', async () => {
     const record = seedPrimary();
     const stored = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     render(PlanWorkspaceTestHost);
     await openMore();
     await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));
     expect(confirm).toHaveBeenCalledExactlyOnceWith(
-      'Abandon this plan? All 1 sites for Test System will be removed, as if the claim were cancelled. Slot counts are kept.',
+      expect.objectContaining({
+        title: 'Abandon this plan?',
+        words:
+          'All 1 sites for Test System will be removed, as if the claim were cancelled. Slot counts are kept.',
+      }),
     );
     expect(get(colonyProjects).value.state.projects[record.id]).toEqual(record);
     expect(localStorage.getItem(PERSISTENCE_KEYS.colonyProjects)).toBe(stored);
@@ -2152,7 +2171,7 @@ describe('planner workspace evaluation and browser state', () => {
 
   it('disables abandonment for a complete and placed primary with its protection title', async () => {
     const record = seedPrimary({ status: 'complete' });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await openMore();
     const abandon = screen.getByRole('button', { name: 'Abandon plan' });
@@ -2167,7 +2186,7 @@ describe('planner workspace evaluation and browser state', () => {
   });
 
   it('disables abandonment when the plan has no sites', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await openMore();
     const abandon = screen.getByRole('button', { name: 'Abandon plan' });
@@ -2181,7 +2200,7 @@ describe('planner workspace evaluation and browser state', () => {
     seedPrimary();
     const pendingEvaluation = deferred<PlanEvaluationV1>();
     vi.mocked(evaluateV3Plan).mockReturnValue(pendingEvaluation.promise);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await advance(250);
     await openMore();
@@ -2371,7 +2390,7 @@ describe('planner workspace evaluation and browser state', () => {
       version: 3,
       state: { projects: { [record.id]: record } },
     });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     render(PlanWorkspaceTestHost);
     const text = exportPlan({
       ...emptyPlan('42'),
@@ -2384,7 +2403,7 @@ describe('planner workspace evaluation and browser state', () => {
       get(colonyProjects).value.state.projects[record.id].build_plan_placements,
     ).toHaveLength(1);
 
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     await upload(text);
     const updated = get(colonyProjects).value.state.projects[record.id];
     expect(updated.build_plan_placements).toEqual([
@@ -2398,21 +2417,16 @@ describe('planner workspace evaluation and browser state', () => {
   });
 
   it('requires separate cross-system and replacement confirmations', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const confirm = vi.mocked(ask).mockResolvedValueOnce(false);
     render(PlanWorkspaceTestHost);
     const text = exportPlan({ ...emptyPlan('43'), sites: [importedSite()] });
     await upload(text);
     expect(confirm).toHaveBeenCalledOnce();
-    expect(confirm).toHaveBeenLastCalledWith(
-      expect.stringContaining('system 43'),
-    );
-    expect(confirm).toHaveBeenLastCalledWith(
-      expect.stringContaining(
-        'A completed Primary Port without a location here will stay editable until you give it one.',
-      ),
+    expect(confirm.mock.lastCall![0].words).toBe(
+      'This file belongs to system 43. Sites on a body that is not here become Unplaced. A finished Primary Port without a body here can be changed until you give it one.',
     );
     expect(Object.keys(get(colonyProjects).value.state.projects)).toEqual([]);
-    confirm.mockReturnValueOnce(true).mockReturnValueOnce(true);
+    confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
     await upload(text);
     expect(confirm).toHaveBeenCalledTimes(3);
     expect(
@@ -2425,7 +2439,7 @@ describe('planner workspace evaluation and browser state', () => {
     async (systemId) => {
       const record = seedPrimary();
       const stored = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirm = vi.mocked(ask).mockResolvedValue(true);
       render(PlanWorkspaceTestHost);
       await upload(
         exportPlan({
@@ -2453,7 +2467,7 @@ describe('planner workspace evaluation and browser state', () => {
   );
 
   it('lets an imported completed primary gain a missing location, then protects it', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     render(PlanWorkspaceTestHost);
     await upload(
       exportPlan({

@@ -27,6 +27,7 @@
   import type { Id64 } from '$lib/domain/id64';
   import { colonyProjects, planStatsWeighting } from '$lib/persistence/stores';
   import CopyText from '$lib/components/CopyText.svelte';
+  import { ask } from '$lib/components/kit/ask';
   import PlanClaim from '$lib/features/claims/PlanClaim.svelte';
   import {
     ChartBarStacked,
@@ -1555,12 +1556,13 @@
   }
   async function abandon(): Promise<void> {
     if (!model.sites.length || primaryProtected) return;
-    if (
-      !window.confirm(
-        `Abandon this plan? All ${model.sites.length} sites for ${systemName} will be removed${planAccount.onAccount ? ', on every device you sign in on' : ''}, as if the claim were cancelled. Slot counts are kept.`,
-      )
-    )
-      return;
+    const agreed = await ask({
+      title: 'Abandon this plan?',
+      words: `All ${model.sites.length} sites for ${systemName} will be removed${planAccount.onAccount ? ', on every device you sign in on' : ''}, as if the claim were cancelled. Slot counts are kept.`,
+      yes: 'Abandon it',
+      danger: true,
+    });
+    if (!agreed || !active || !model.sites.length || primaryProtected) return;
     if (!change(abandonPlan, 'Plan abandoned')) return;
     await tick();
     if (active) announcement = 'Plan abandoned.';
@@ -1712,8 +1714,7 @@
     closeMore();
     files.download();
   }
-  /** "Abandon plan" from the More menu: the menu closes as the question is
-   * answered (the page cannot redraw while the browser's question is up). */
+  /** "Abandon plan" from the More menu: the menu closes first. */
   async function abandonFromMenu(): Promise<void> {
     closeMore();
     await abandon();

@@ -4,6 +4,7 @@
   // plan's own rules (updateSite, removeSite and the Primary Port locks in
   // model.ts), as the site's card does; the table adds none.
   import { tick } from 'svelte';
+  import { ask } from '$lib/components/kit/ask';
   import { Trash2 } from '@lucide/svelte';
   import type {
     PlanBodiesV1,
@@ -235,12 +236,12 @@
 
   async function remove(site: PlannerSite, index: number): Promise<void> {
     const title = siteName(site);
-    if (
-      !window.confirm(
-        `Remove step ${index + 1}, ${title}, from the plan? It goes from the build order too.`,
-      )
-    )
-      return;
+    const agreed = await ask({
+      title: `Remove step ${index + 1}, ${title}, from the plan?`,
+      words: 'It goes from the build order too.',
+      yes: 'Remove it',
+    });
+    if (!agreed) return;
     // Focus goes to the row that takes this one's place, or the one above.
     const at = rows.findIndex((row) => row.site.site_id === site.site_id);
     const next = rows[at + 1] ?? rows[at - 1];

@@ -11,6 +11,7 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
@@ -18,6 +19,8 @@ import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 import SystemPane from './SystemPane.svelte';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('./preview', () => ({
   // The choices' cost previews are not what is tested here.
   evaluatePlanPreview: vi.fn(() => new Promise(() => {})),
@@ -155,7 +158,7 @@ describe('Bodies or Table', () => {
     "passes the table's changes and its card button to the page",
     async () => {
       localStorage.setItem(VIEW, 'table');
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      vi.mocked(ask).mockResolvedValue(true);
       const given = props();
       render(SystemPane, given);
       await fireEvent.change(
