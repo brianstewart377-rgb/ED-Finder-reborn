@@ -600,7 +600,9 @@ class Planets:
         if kind in ARRIVED:
             # A session that starts where the last one ended keeps its planets.
             came = self._now_in(entry.get("SystemAddress"), kind != "Location", entry.get("StarSystem"))
-            if a_body(entry.get("Population")) and entry["Population"] > 0:
+            # A session that starts aboard a station has no line of docking there: this one says it.
+            aboard = entry.get("Docked") is True and isinstance(entry.get("StationType"), str) and entry["StationType"] not in COME_AND_GO
+            if aboard or (a_body(entry.get("Population")) and entry["Population"] > 0):
                 came = came or not self.people
                 self.people = True
             return self._at(entry.get("BodyID") if entry.get("BodyType") == "Planet" and
