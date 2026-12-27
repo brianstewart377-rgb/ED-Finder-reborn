@@ -380,11 +380,14 @@ describe('What a member does on the Haul page', () => {
           for (const cell of table.querySelectorAll(
             'tr:not(.haul-row-delivered) > td:is(.haul-cell-buy, .haul-cell-needed)',
           )) {
-            // On a phone a good that no carrier holds shows one of the two:
-            // they are the same.
+            // On a phone a good that no carrier holds shows one of the two, as
+            // they are the same, and one that is all on a carrier has no
+            // "Still to buy: 0 t".
             if (
               width <= 640 &&
-              cell.matches('.haul-row-one > .haul-cell-needed')
+              cell.matches(
+                '.haul-row-one > .haul-cell-needed, .haul-cell-buy.haul-cell-none',
+              )
             )
               continue;
             const box = cell.getBoundingClientRect();
