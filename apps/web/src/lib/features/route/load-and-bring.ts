@@ -17,14 +17,13 @@ export type Site = Readonly<{
   site_name?: string | null;
 }>;
 
-/** "Load 500 t at ABC-011: Steel 300 t, Titanium 200 t", and with no room for
- *  all of them "and 4 more goods" at the end. */
-function loadWords(
-  callsign: string,
+/** "Buy at Daedalus: Steel 300 t, Titanium 200 t", and with no room for all of
+ *  them "and 4 more goods" at the end. */
+export function withGoods(
+  all: string,
   goods: ToLoad['goods'],
-  room: number,
+  room = WORDS_MAX,
 ): string {
-  const all = `Load ${tonnes(goods.reduce((sum, one) => sum + one.tonnes, 0))} at ${callsign}`;
   for (let named = goods.length; named; named -= 1) {
     const list = goods
       .slice(0, named)
@@ -46,7 +45,10 @@ type Loading = { callsign: string; goods: ToLoad['goods'] };
 const loadsWords = (loads: readonly Loading[], room: number): string => {
   const each = Math.floor((room - 2 * (loads.length - 1)) / loads.length);
   return loads
-    .map((one) => loadWords(one.callsign, one.goods, each))
+    .map(({ callsign, goods }) => {
+      const sum = goods.reduce((all, one) => all + one.tonnes, 0);
+      return withGoods(`Load ${tonnes(sum)} at ${callsign}`, goods, each);
+    })
     .join('. ');
 };
 

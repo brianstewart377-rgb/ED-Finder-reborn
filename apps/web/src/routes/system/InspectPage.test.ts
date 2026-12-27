@@ -25,6 +25,7 @@ import {
   type ExploreAnchor,
 } from '$lib/features/explore/navigation';
 import { addSite, emptyPlan, plannerToRecord } from '$lib/features/plan/model';
+import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 import { colonyProjects } from '$lib/persistence/stores';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
@@ -59,6 +60,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getHaulSites: vi.fn(),
   ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
     .tripsApi,
+  ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
 }));
 const session = vi.hoisted(() => ({
   set: (() => {}) as (state: Partial<AuthState>) => void,
@@ -591,11 +593,13 @@ describe('the line under the name', () => {
     ).toHaveAttribute('href', `/build/haul?system=${inspectedId}`);
   });
 
-  it('puts the system in a member’s planned trip, and offers it to nobody else', async () => {
+  it('puts the system in a member’s planned trip or next in EDMC, and offers it to nobody else', async () => {
     theTrips.clear();
+    theRoutes.clear();
     const mounted = renderInspect();
     await screen.findByRole('tab', { name: 'Overview' });
     expect(screen.queryByRole('button', { name: 'Add to trip' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /in EDMC/u })).toBeNull();
     mounted.unmount();
     session.set({
       loading: false,
@@ -619,6 +623,35 @@ describe('the line under the name', () => {
         system: referenceSystemDetail({ id64: inspectedId }).name,
       },
     ]);
+    const { name } = referenceSystemDetail({ id64: inspectedId });
+    await fireEvent.click(
+      screen.getByRole('button', { name: `Next stop in EDMC: ${name}` }),
+    );
+    await waitFor(() =>
+      expect(theRoutes.routes[0]?.stops).toEqual([
+        { system_id64: inspectedId, system: name, put_in: true },
+      ]),
+    );
+  });
+
+  it('knows a system that EDMC has as the next one of a trip, with what is to be done there', async () => {
+    theTrips.clear();
+    theRoutes.clear();
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    vi.mocked(api.getHaulColonies).mockRejectedValue(new Error('away'));
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
+    const { name } = referenceSystemDetail({ id64: inspectedId });
+    const stop = { system_id64: inspectedId, system: name, words: 'Planet 3' };
+    theRoutes.has({ kind: 'trip', stops: [stop] });
+    renderInspect();
+    expect(await screen.findByText('Next in EDMC')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /^Next stop in EDMC/u }),
+    ).toBeNull();
   });
 
   it('does not call it theirs while no claim of theirs is known', async () => {

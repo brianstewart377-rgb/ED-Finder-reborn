@@ -32,6 +32,7 @@ import {
   everyMonth,
   lastMonths,
   placeOf,
+  restOf,
   worthOf,
   worthSelling,
 } from './my-samples';
@@ -1002,6 +1003,13 @@ describe('the samples', () => {
     // The unfinished one is last, and worth nothing yet.
     expect(lines[4]).toContain('Tussock Cultro');
     expect(lines[4]).toContain('2 of 3 Nothing yet 8.8 M once finished');
+    // What is left of it to do, as EDMC says it there.
+    expect(restOf(FIRST.unfinished[0])).toMatch(
+      /^Planet .+: 1 more sample of Tussock Cultro$/u,
+    );
+    expect(restOf({ ...FIRST.unfinished[0], scans: 1, body_name: null })).toBe(
+      '2 more samples of Tussock Cultro',
+    );
   });
 
   it('opens with the best paid and shows the rest when asked', async () => {

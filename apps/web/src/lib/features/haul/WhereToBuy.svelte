@@ -18,6 +18,7 @@
     type AutocompleteSystem,
     type HaulBuild,
     type HaulCarrierPlace,
+    type HaulOffer,
     type HaulPad,
     type HaulSellersAnswer,
     type HaulTable,
@@ -37,6 +38,8 @@
     sameStops,
     stopsOf,
   } from '$lib/features/route/my-route.svelte';
+  import { withGoods } from '$lib/features/route/load-and-bring';
+  import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
   import Term from '$lib/features/explore/Term.svelte';
@@ -286,6 +289,20 @@
   // others must not take their place while they are being flown. Where the
   // goods go is left out: a carrier may have jumped since.
   const route = createMyRoute();
+  /** One station of the many, for whoever would rather buy there. */
+  const buyAt = (
+    station: HaulOffer,
+    goods: readonly { symbol: string; name?: string | null; tonnes: number }[],
+  ): RouteStop => ({
+    system_id64: station.system_id64,
+    system: station.system_name ?? `System ${station.system_id64}`,
+    words: withGoods(
+      `Buy at ${station.station_name}`,
+      goods
+        .filter((good) => good.tonnes > 0)
+        .map((good) => ({ ...good, name: good.name ?? good.symbol })),
+    ),
+  });
   const underWay = $derived.by(() => {
     const found = answer;
     if (!found?.stops) return false;
@@ -648,6 +665,16 @@
                       <small class:careful={seller.station.old}
                         >{stationAge(seller.station)}</small
                       >
+                      <NextInEdmc
+                        {route}
+                        small
+                        stop={buyAt(seller.station, [
+                          {
+                            ...one,
+                            tonnes: Math.min(one.tonnes, seller.supply),
+                          },
+                        ])}
+                      />
                     </li>
                   {/each}
                 </ul>
@@ -774,6 +801,11 @@
                           </li>
                         {/each}
                       </ul>
+                      <NextInEdmc
+                        {route}
+                        small
+                        stop={buyAt(row.station, row.goods)}
+                      />
                     </td>
                   </tr>
                 {/if}

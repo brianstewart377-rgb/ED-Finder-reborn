@@ -143,6 +143,25 @@ it('asks nothing where the shopping waits, and asks first where it would go for 
   expect(theRoutes.routes[0].stops).toEqual([{ ...STOP, put_in: true }]);
 });
 
+it('is a few words in a sentence or a long table, and does the same', async () => {
+  render(NextInEdmcTestHost, { stop: STOP, small: true });
+  const words_ = await key();
+  expect(words_).not.toHaveClass('kit-key');
+  expect(words_).toHaveAccessibleName('Next stop in EDMC: LP 634-1');
+  await fireEvent.click(words_);
+  await waitFor(() => expect(words()).toMatch(/^Next in EDMC/u));
+  expect(theRoutes.routes[0].stops).toEqual([{ ...STOP, put_in: true }]);
+  cleanup();
+  // For whom, where there are two of them.
+  theRoutes.clear();
+  theRoutes.commanders = [ONE, TWO];
+  render(NextInEdmcTestHost, { stop: STOP, small: true });
+  expect(await key()).toHaveAttribute(
+    'title',
+    'Stratum Tectonicas on B 4. For Test Commander One',
+  );
+});
+
 it('says so where it could not be sent, and is not there where nothing can', async () => {
   render(NextInEdmcTestHost, { stop: STOP });
   vi.spyOn(theRoutes, 'has').mockImplementation(() => {

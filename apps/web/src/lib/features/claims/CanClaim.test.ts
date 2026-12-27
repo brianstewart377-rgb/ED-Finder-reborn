@@ -428,6 +428,10 @@ describe('going to claim it', () => {
       ...then,
     ]);
     await screen.findByText('Next in EDMC');
+    // Of their trip it is said, and not of the station that gives way.
+    expect(box()).toHaveTextContent(
+      'the station, then this system. Your trip goes on after them.',
+    );
     // Another one instead: the claim is bought once.
     await fireEvent.click(
       screen.getByRole('button', {
@@ -452,18 +456,27 @@ describe('going to claim it', () => {
 
   it('offers no way to the other stations once the claim is bought, nor where the game may refuse', async () => {
     const elsewhere = () =>
-      screen.queryByRole('button', { name: /^Buy it there|^Go and/u });
+      screen.queryAllByRole('button', { name: /^Buy it there|^Go and/u });
+    follow("Aisling's Angels");
+    // Nothing but the two of them is in EDMC: no trip that goes on after that.
+    await open(there([trip([put(buy), put(beacon)])]));
+    await screen.findByText('Next in EDMC');
+    expect(elsewhere()).toHaveLength(2);
+    expect(box()).not.toHaveTextContent('Your trip');
+    cleanup();
+    queryClient.clear();
     await open(there([trip([put(buy), put(beacon)], { done: 1 })]));
     await screen.findByRole('list');
+    // Said once, and not beside their own faction's station.
     await screen.findByText('Next in EDMC');
-    expect(elsewhere()).toBeNull();
+    expect(elsewhere()).toEqual([]);
     cleanup();
     queryClient.clear();
     await open(there(), RUINS);
     await screen.findByRole('list');
     // Long enough for what may be sent to be known, and nothing comes of it.
     await new Promise((done) => setTimeout(done, 30));
-    expect(elsewhere()).toBeNull();
+    expect(elsewhere()).toEqual([]);
   });
 
   it('says what becomes of what they sent before, and for whom it is', async () => {

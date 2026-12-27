@@ -7,13 +7,19 @@
   let {
     stop,
     main,
+    small,
     commander,
-  }: { stop: RouteStop; main?: boolean; commander?: string } = $props();
+  }: {
+    stop: RouteStop;
+    main?: boolean;
+    small?: boolean;
+    commander?: string;
+  } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 </script>
 
 <QueryClientProvider {client}
-  ><NextInEdmc {stop} {main} {commander} /></QueryClientProvider
+  ><NextInEdmc {stop} {main} {small} {commander} /></QueryClientProvider
 >

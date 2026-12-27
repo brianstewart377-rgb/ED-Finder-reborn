@@ -7,6 +7,7 @@ import {
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
+  noStopsSent,
 } from './shared';
 
 // ---------------------------------------------------------------------------
@@ -53,6 +54,7 @@ describe('What a member sees of the factions of their systems', () => {
       plansStayInTheBrowser();
       nobodySeenYet();
       nothingLivesIn(LYNCIS, '32 Lyncis');
+      noStopsSent();
       aMembersNotes();
       cy.intercept('GET', '/api/v1/my-factions', {
         fixture: 'journeys/factions/my-factions.json',
@@ -197,6 +199,7 @@ describe('What a member sees of the factions of their systems', () => {
       });
       plansStayInTheBrowser();
       nobodySeenYet();
+      noStopsSent();
       aMembersNotes();
       const marks = aMembersMarks();
       cy.fixture('journeys/factions/my-factions-followed.json').then(

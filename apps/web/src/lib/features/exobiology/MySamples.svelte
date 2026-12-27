@@ -15,6 +15,7 @@
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import { auth } from '$lib/auth/auth';
   import { asOf as asOfWhen, onBoard } from './as-of';
@@ -31,6 +32,7 @@
     moreThanTheSum,
     olderLine,
     placeOf,
+    restOf,
     unseenLine,
     worthOf,
     worthSelling,
@@ -396,6 +398,20 @@
           >{/each}</span
       >
       <small>{place.planet}</small>
+      {#if sample.scans < 3 && sample.system_name}
+        <!-- It is worth nothing before the rest of it is taken. -->
+        <NextInEdmc
+          small
+          stop={{
+            system_id64: sample.system_id64,
+            system: sample.system_name,
+            words: restOf(sample),
+          }}
+          commander={answer?.holdings.find(
+            (one) => one.commander && one.commander === sample.commander,
+          )?.journal_fid}
+        />
+      {/if}
     </td>
     <td class="done">
       <span class="pips" aria-hidden="true"

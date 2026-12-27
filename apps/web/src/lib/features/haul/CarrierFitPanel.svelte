@@ -298,6 +298,7 @@
           <CarrierFuelLine
             carrier={place}
             way={`To ${systemName}: ${jumps}`}
+            to={systemName}
             loadT={fit.loadT}
           />
         {/if}

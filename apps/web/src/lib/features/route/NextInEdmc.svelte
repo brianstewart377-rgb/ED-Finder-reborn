@@ -7,7 +7,7 @@
   //   <NextInEdmc {stop} main />     what the page is for: on a phone, where a
   //                                  copied name is no use, it is the large key
   import { Check, Route } from '@lucide/svelte';
-  import { onMount, tick } from 'svelte';
+  import { tick } from 'svelte';
   import type { RouteStop } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import { createMyRoute, type MyRouteState } from './my-route.svelte';
@@ -18,6 +18,7 @@
     stop,
     commander,
     main = false,
+    small = false,
   }: {
     /** The page's own, where it shows the stops, or has several of these and
      *  says itself what went wrong. */
@@ -28,6 +29,10 @@
      *  member's commanders have together. */
     commander?: string | null;
     main?: boolean;
+    /** Words that are pressed, and no key: in a sentence, or on each row of a
+     *  long table. What went wrong is said beside them, wherever the page says
+     *  it. */
+    small?: boolean;
   } = $props();
 
   const own = createMyRoute();
@@ -42,14 +47,17 @@
   );
   const forWhom = $derived(name ? ` for ${name}` : '');
   const which = $derived(`${stop.system_id64} ${stop.words ?? ''}`);
-  /** What was pressed here just now. */
+  /** What was pressed here just now, and what of it did not work. */
   let pressed = $state<string | null>(null);
+  let failed = $state<string | null>(null);
   /** A shopping list would go for good: that is asked first. */
   let asking = $state<string | null>(null);
   let box = $state<HTMLElement>();
 
   let phone = $state(false);
-  onMount(() => {
+  // It matters only where it is what the page is for.
+  $effect(() => {
+    if (!main) return;
     const query = window.matchMedia?.('(max-width: 40rem)');
     if (!query) return;
     const look = () => (phone = query.matches);
@@ -62,7 +70,7 @@
     // On a card that opens something else when it is pressed.
     event.stopPropagation();
     if (!asNextStop(now, stop).replaces) {
-      send();
+      void send();
       return;
     }
     asking = which;
@@ -70,11 +78,12 @@
     // The safe answer is the one under the member's hand.
     box?.querySelector<HTMLElement>('[data-leave]')?.focus();
   }
-  function send(event?: MouseEvent): void {
+  async function send(event?: MouseEvent): Promise<void> {
     event?.stopPropagation();
     asking = null;
     pressed = which;
-    void putNext(route, whom, stop);
+    await putNext(route, whom, stop);
+    failed = route.problem ? pressed : null;
   }
   async function leave(event: MouseEvent): Promise<void> {
     event.stopPropagation();
@@ -105,6 +114,17 @@
         <Key disabled={route.busy} onclick={send}>Send it</Key>
         <Key onclick={leave} data-leave>Leave it</Key>
       </span>
+    {:else if small}
+      <button
+        type="button"
+        class="small"
+        disabled={route.busy}
+        aria-label={`Next stop in EDMC${forWhom}: ${stop.system}`}
+        title={[stop.words, name && `For ${name}`, ofTheShopping(now)]
+          .filter(Boolean)
+          .join('. ')}
+        onclick={press}>Next stop in EDMC</button
+      >
     {:else}
       <Key
         kind={main && phone ? 'main' : 'quiet'}
@@ -118,7 +138,7 @@
           />{/snippet}Next stop in EDMC</Key
       >
     {/if}
-    {#if !given && pressed === which && route.problem}
+    {#if (small || !given) && failed === which && route.problem}
       <span class="problem" role="alert">{route.problem}</span>
     {/if}
   </span>
@@ -159,6 +179,22 @@
   }
   .is-next > :global(svg) {
     flex: none;
+  }
+  .small {
+    min-height: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    cursor: pointer;
+  }
+  .small:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .ask,
   .problem {

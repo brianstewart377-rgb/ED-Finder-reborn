@@ -305,12 +305,13 @@ describe('the member’s own carrier', () => {
     );
     expect(line.closest('details')).not.toHaveAttribute('open');
     expect((await axe.run(document.body)).violations).toEqual([]);
+    const part = within(block.closest<HTMLElement>('[data-testid=exo-sell]')!);
     await fireEvent.click(
-      screen.getByRole('button', {
+      part.getByRole('button', {
         name: `Next stop in EDMC: ${CARRIER.system.name}`,
       }),
     );
-    expect(await screen.findByText('Next in EDMC')).toBeVisible();
+    expect(await part.findByText('Next in EDMC')).toBeVisible();
     expect(theRoutes.routes[0].stops).toMatchObject([
       {
         system_id64: CARRIER.system.id64,
