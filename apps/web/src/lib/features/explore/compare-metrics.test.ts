@@ -76,7 +76,7 @@ describe('comparison snapshots', () => {
     );
     expect(row({ '1': 0, '2': 0, '3': 0 }).out.alike).toContainEqual({
       label: 'A claim opens',
-      words: 'Nothing new',
+      words: 'Nothing new known',
     });
     expect(
       row({ '1': undefined, '2': undefined, '3': undefined }).out.alike,

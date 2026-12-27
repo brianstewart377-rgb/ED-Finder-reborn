@@ -315,7 +315,7 @@ describe('comparison panel', () => {
     expect(document.querySelector('[data-opens-more]')).toHaveTextContent(
       'Extraction 9.8',
     );
-    await waitFor(() => expect(row).toHaveTextContent('Nothing new'));
+    await waitFor(() => expect(row).toHaveTextContent('Nothing new known'));
     // More is not called better.
     expect(row.querySelector('.best')).toBeNull();
     expect(vi.mocked(getClaimOpens).mock.calls.map(([id64]) => id64)).toEqual([
@@ -323,7 +323,7 @@ describe('comparison panel', () => {
       lp,
     ]);
     expect((await readCsv()).split('\r\n')[2]).toBe(
-      '"A claim opens","","4 systems","Nothing new"',
+      '"A claim opens","","4 systems","Nothing new known"',
     );
   });
 

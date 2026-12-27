@@ -41,6 +41,8 @@ export interface ClaimLine {
   /** The system, where that is in reach: who runs the stations a claim on it
    *  can be bought at is worth asking (ClaimPlaces.svelte). */
   inReach: Id64 | null;
+  /** It has signals players report the game refuses a claim for. */
+  mayBeRefused?: true;
   /** Whose claim it would be, by their Frontier ID, where only one of the
    *  member's commanders may: the way there is theirs. */
   commander?: string;
@@ -93,6 +95,7 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
         ],
         seller,
         inReach: state.system_id64,
+        mayBeRefused: true,
       };
     const one = may.who === 'all' ? null : may.who;
     const words = one
@@ -218,6 +221,7 @@ export function claimLine(
     ],
     seller: line.seller,
     inReach: line.inReach,
+    ...(line.mayBeRefused ? { mayBeRefused: true } : {}),
   };
 }
 
