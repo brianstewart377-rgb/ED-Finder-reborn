@@ -7,14 +7,12 @@
   import type { HaulSellersAnswer, RouteStop } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import {
-    isBringTo,
     placeOf,
-    sameStops,
     stopsOf,
     type MyRouteState,
   } from '$lib/features/route/my-route.svelte';
   import { tonnes } from './haul';
-  import type { Share } from './share-out';
+  import { isTheirs, type Share } from './share-out';
   import StopsToSend from './StopsToSend.svelte';
 
   let {
@@ -40,17 +38,7 @@
   });
   /** Who does not have theirs in EDMC. */
   const missing = $derived(
-    shares.filter(
-      (share) =>
-        !route.routes.some(
-          (one) =>
-            one.commander === share.who.fid &&
-            sameStops(
-              { stops: one.stops.filter((stop) => !isBringTo(stop)) },
-              stopsOf(own(share)),
-            ),
-        ),
-    ),
+    shares.filter((share) => !route.routes.some((one) => isTheirs(one, share))),
   );
   /** What of theirs a new list takes the place of, by name. */
   const instead = $derived(
@@ -63,6 +51,14 @@
         waits && before ? route.waitsBehind(before) : null,
       );
       return words ? [`${who.name}: ${words}`] : [];
+    }),
+  );
+  /** One of them still flies for the stops from before: the site knows of what
+   * they bought only once it has been brought. */
+  const onBoard = $derived(
+    missing.some(({ who }) => {
+      const before = route.before(who.fid);
+      return before?.kind === 'buying' && before.done < before.stops.length;
     }),
   );
   const tripsText = (count: number): string =>
@@ -119,6 +115,9 @@
           .join(', ')}
       </p>{/if}
     {#each instead as words (words)}<p class="quiet">{words}</p>{/each}
+    {#if onBoard}<p class="quiet" data-testid="haul-share-on-board">
+        What is on board now is in the new stops again.
+      </p>{/if}
   {/if}
   {#if route.problem && missing.length > 0}<p role="alert">
       {halfSent ? `${halfSent} ` : ''}{route.problem}

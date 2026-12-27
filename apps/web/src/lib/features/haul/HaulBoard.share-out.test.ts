@@ -246,6 +246,36 @@ describe('the shopping shared out between two commanders', () => {
     expect(screen.getByTestId('haul-share-out')).toHaveTextContent(
       'Test Commander Two: In the place of the stops you sent before.',
     );
+    // What was bought from those is not known until it is brought.
+    expect(screen.getByTestId('haul-share-on-board')).toBeVisible();
+  });
+
+  it('knows that one still flies their part when the other has taken theirs off', async () => {
+    await openWhere();
+    await fireEvent.click(await screen.findByTestId('haul-share-it'));
+    expect(screen.queryByTestId('haul-share-on-board')).toBeNull();
+    await press('haul-share-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
+    // One is through, and has brought all of theirs.
+    const brought = Object.fromEntries(inEdmc('F1000061'));
+    theRoutes.routes = theRoutes.routes.filter(
+      (one) => one.commander !== 'F1000061',
+    );
+    vi.mocked(api.getHaul).mockResolvedValue(haul(brought));
+    const asked = vi.mocked(api.getHaulSellersTogether).mock.calls.length;
+    // Also where the site is on that one, who would else have the whole list.
+    for (const picked of ['all', ONE.journal_fid]) {
+      cleanup();
+      commanderShown.set(picked);
+      await openWhere();
+      expect(screen.getByTestId('haul-where-stale')).toHaveTextContent(
+        'Look again for new ones once what is on board has been brought',
+      );
+      expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(asked);
+      expect(cards()).toHaveLength(2);
+      expect(screen.queryByTestId('edmc-send')).toBeNull();
+      expect(screen.queryByTestId('haul-share-send')).toBeNull();
+    }
   });
 
   it('says who has their part when the second was not taken, and sends only that one again', async () => {
