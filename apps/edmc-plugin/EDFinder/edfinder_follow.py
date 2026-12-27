@@ -112,7 +112,8 @@ class Followed:
         # Whether the reader has read the file from its start, and so knows whose
         # it is and where he is docked.
         self.from_start = offset == 0
-        self.said_nobody = False
+        # Whether that it names nobody was said of it, and whether it has named somebody since.
+        self.said_nobody = self.named = False
 
 
 def measure(path: Path) -> tuple[int, float]:
@@ -149,6 +150,8 @@ class Follower:
         self.clock = clock
         self.started = clock()
         self.files: dict[str, Followed] = {}
+        # What was last said: that a journal names nobody.
+        self.said_nobody = False
         self.looked_back = False
         self.thread: Optional[threading.Thread] = None
         self.stopping = threading.Event()
@@ -234,17 +237,22 @@ class Follower:
         return True
 
     def _see_whose(self, followed: Followed) -> None:
-        """Said once for a file, until it names somebody."""
+        """Said once for a file, until it names somebody, or another one does after it: when the
+        game is started again it begins a new one."""
         if followed.reader.nobodys and not followed.said_nobody:
-            followed.said_nobody = True
+            followed.said_nobody, followed.named = True, False
+            self.said_nobody = True
             if self.sender.unread is not None:
                 self.sender.unread.say("nobody", NOBODY)
             self.sender.tell("Not sending: the journal names no commander")
-        elif followed.said_nobody and followed.reader.fid is not None:
-            followed.said_nobody = False
+        elif followed.reader.fid is not None and not followed.named:
+            followed.said_nobody, followed.named = False, True
+            # It may have been said before EDMC was started, and is kept until it is read.
             if self.sender.unread is not None:
                 self.sender.unread.take_back("nobody")
-            self.sender.tell("Sending again: the journal names the commander")
+            if self.said_nobody:
+                self.said_nobody = False
+                self.sender.tell("Sending again: the journal names the commander")
 
     @staticmethod
     def _read_new(path: Path, followed: Followed) -> int:

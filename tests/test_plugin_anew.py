@@ -129,6 +129,28 @@ def test_a_file_that_names_nobody_says_so_once_until_it_does(tmp_path, pc):
     assert not pc.unread.text() and "Sending again: the journal names the commander" in pc.told
 
 
+@pytest.mark.parametrize("edmc_was_closed", [False, True])
+def test_the_next_journal_that_names_somebody_ends_it_too(tmp_path, pc, edmc_was_closed):
+    """The game is closed and started again: a new file, which says whose it is from its first lines."""
+    pc.path.write_bytes(lines(HEAD, REST[0]))
+    pc.follower.look()
+    assert "does not say which commander is playing" in pc.unread.text()
+    if edmc_was_closed:
+        pc.start(0.8)
+        pc.unread.say("nobody", "x")
+        pc.path.unlink()
+    told = pc.told.count("Sending again: the journal names the commander")
+    pc.path = tmp_path / pc.path.name.replace("190000", "210000")
+    assert goes_on(pc, lines(HEAD, WHO, *REST[:4]))
+    assert not pc.unread.text()
+    # What nobody was told since EDMC was started is not said to be over.
+    assert pc.told.count("Sending again: the journal names the commander") == told + (not edmc_was_closed)
+    # A file that named somebody long ago says nothing of one that names nobody now.
+    pc.unread.say("nobody", "x")
+    goes_on(pc, lines(REST[4]))
+    assert pc.unread.text() == "x"
+
+
 # -- names from before March 2022 ------------------------------------------------------------------
 
 OLD = "Journal.220301120000.01.log"
