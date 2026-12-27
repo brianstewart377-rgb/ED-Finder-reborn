@@ -10,6 +10,7 @@
     type AutocompleteSystem,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { leavesFocus } from '$lib/components/kit/leaves-focus';
   import MySystems from '$lib/features/my-systems/MySystems.svelte';
 
   let {
@@ -171,6 +172,7 @@
       class="suggestions"
       role="listbox"
       aria-label="System suggestions"
+      {@attach leavesFocus}
     >
       {#if suggestions.isPending}
         <p role="status">Looking for it…</p>
@@ -191,7 +193,6 @@
             role="option"
             aria-selected={index === activeSuggestion}
             class:active={index === activeSuggestion}
-            onmousedown={(event) => event.preventDefault()}
             onclick={() => chooseSuggestion(hit)}
           >
             <span>{hit.name}</span>

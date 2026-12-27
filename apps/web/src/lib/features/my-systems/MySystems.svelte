@@ -5,6 +5,7 @@
   // It is made only then, and asks for them itself: a box that nobody presses
   // asks nothing.
   import type { AutocompleteSystem } from '$lib/api/client';
+  import { leavesFocus } from '$lib/components/kit/leaves-focus';
   import { createMySystems } from './my-systems.svelte';
 
   let {
@@ -49,11 +50,11 @@
 </script>
 
 {#if mine.waiting}
-  <div class="suggestions">
+  <div class="suggestions" {@attach leavesFocus}>
     <p role="status">Looking up your systems…</p>
   </div>
 {:else if groups.length}
-  <div class="suggestions">
+  <div class="suggestions" {@attach leavesFocus}>
     <div {id} role="listbox" aria-label="Your systems" data-my-systems>
       {#each listed as group (group.title)}
         <div role="group" aria-label={group.title}>
@@ -67,7 +68,6 @@
               tabindex="-1"
               aria-selected={index === active}
               class:active={index === active}
-              onmousedown={(event) => event.preventDefault()}
               onclick={() => onchoose(system)}
             >
               <span>{system.name}</span>

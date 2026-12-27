@@ -174,6 +174,16 @@ describe.each(['reference', 'search'] as const)('the %s box', (which) => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('stays while its scroll bar is dragged, or its words are pressed', async () => {
+    render(NameBoxesTestHost, { which, onchoose: vi.fn(), onsubmit: vi.fn() });
+    await fireEvent.click(box());
+    const mine = await list();
+    // The press is not to take the focus out of the box: the list goes with it.
+    // (A press on the scroll bar is one on what scrolls.)
+    for (const pressed of [mine, within(mine).getByText('Your carriers')])
+      expect(await fireEvent.mouseDown(pressed)).toBe(false);
+  });
+
   it('names both of two commanders, the one who is picked first', async () => {
     const one = {
       system: { id64: SOL, name: 'Sol' },
