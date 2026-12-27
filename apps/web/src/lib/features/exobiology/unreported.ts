@@ -5,6 +5,7 @@
 import type {
   ExobiologyUnreported,
   ExobiologyUnreportedBox,
+  RouteStop,
 } from '$lib/api/client';
 import { figure } from '$lib/words/figures';
 import { howFar, type Marks } from './exobiology';
@@ -32,6 +33,20 @@ export const stillToDo = (
       systems: box.systems.filter(({ id64 }) => withMarked || !marks[id64]),
     }))
     .filter(({ systems }) => systems.length > 0);
+
+/** The systems of a box as stops for EDMC, which shows the words with each: those
+ * that are not marked. Where they are is not known, so EDMC says no distance. */
+export const asStops = (
+  systems: ExobiologyUnreportedBox['systems'],
+  marks: Marks,
+): RouteStop[] =>
+  systems
+    .filter(({ id64 }) => !marks[id64])
+    .map(({ id64, name }) => ({
+      system_id64: id64,
+      system: name,
+      words: 'Nobody has reported it',
+    }));
 
 /** To a system of it, as well as that is known. */
 export function aboutHowFar(
