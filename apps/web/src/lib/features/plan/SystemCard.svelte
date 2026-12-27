@@ -17,6 +17,8 @@
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import StatBar from '$lib/components/kit/StatBar.svelte';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
+  import type { ClaimLine } from '$lib/features/claims/can-claim';
+  import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { dayWords } from '$lib/features/ports/ports';
   import { planStatsWeighting } from '$lib/persistence/stores';
@@ -42,6 +44,7 @@
     onfavourite,
     whose = null,
     people = null,
+    claimable = null,
     ready = true,
   }: {
     system: SystemOverview;
@@ -51,6 +54,8 @@
     whose?: string | null;
     /** How many people live there, and how that has changed. */
     people?: string | null;
+    /** Whether it can be claimed, where it is planned and not theirs yet. */
+    claimable?: ClaimLine | null;
     /** False while Haul may still move the plan's steps on: the figures are
      * asked for after that, once. */
     ready?: boolean;
@@ -322,6 +327,9 @@
   {#if people}<p class="card-muted card-people" data-card-people>
       {people}
     </p>{/if}
+  {#if claimable}<div class="card-claim">
+      <CanClaim line={claimable} name={label} />
+    </div>{/if}
   <FirstPortClock claim={system.claim} canLeave />
   {#if plan}
     <div class="card-top">
@@ -486,6 +494,7 @@
     outline: 3px solid var(--focus);
   }
   .card-name > :global(.copy-text),
+  .card-claim,
   .card-star,
   .card-again,
   .card-building a,

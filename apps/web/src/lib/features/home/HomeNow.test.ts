@@ -15,11 +15,13 @@ import type {
   ExobiologyTargets,
   HaulAnswer,
   HaulClaim,
+  HaulColoniesAnswer,
   HaulSellersAnswer,
   HaulSharedBuild,
 } from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { claimAnswer, CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
 import {
   keepNextTargets,
@@ -62,6 +64,9 @@ vi.mock('$lib/api/client', async (original) => ({
   getChanges: vi.fn(),
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
+  getHaulColonies: vi.fn(),
+  getCanClaim: vi.fn(),
+  getSystemNotes: vi.fn(),
   getHaulPace: vi.fn(),
   visitHome: vi.fn(),
   endTrip: vi.fn(),
@@ -103,6 +108,12 @@ const CLAIM: HaulClaim = {
 const NO_BUILDS: HaulAnswer = {
   builds: [],
   together: { goods: [], left_t: 0, to_buy_t: 0 },
+};
+const NO_COLONIES: HaulColoniesAnswer = {
+  claims_known: true,
+  colonies: [],
+  planned: [],
+  my_commanders: [],
 };
 const NO_JOURNALS: ExobiologyMySamples = {
   holdings: [{ ...SAMPLES.holdings[1], read_to: null, total_cr: 0 }],
@@ -149,6 +160,9 @@ describe('the front page of a member', () => {
       market_id: SITE.market_id,
       deliveries: [],
     });
+    vi.mocked(api.getHaulColonies).mockResolvedValue(NO_COLONIES);
+    vi.mocked(api.getCanClaim).mockImplementation(claimAnswer);
+    vi.mocked(api.getSystemNotes).mockResolvedValue([]);
     vi.mocked(api.getExobiologyMySamples).mockResolvedValue(SAMPLES);
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({ system: null });
     vi.mocked(api.getFlightDays).mockResolvedValue({
@@ -731,6 +745,164 @@ describe('the front page of a member', () => {
       render(HomeNow);
       await screen.findByTestId('now-claims');
       expect(shop()).toBeNull();
+    });
+  });
+
+  describe('and the next colony', () => {
+    const FREE = CLAIM_STATES[0].system_id64;
+    const COLONY = {
+      system_id64: SITE.system_id64!,
+      system_name: SITE.system_name,
+      place: null,
+      claimed_at: '2026-10-01T12:00:00Z',
+      building: 0,
+      complete: 3,
+      left_t: 0,
+      journal_fids: ['F1000001'],
+    };
+    const plan = () =>
+      colonyProjects.set({
+        version: 3,
+        state: {
+          projects: { one: planRecord(untouched(), FREE, 'LHS 1047') },
+        },
+      });
+    beforeEach(() =>
+      vi
+        .mocked(api.getHaulColonies)
+        .mockResolvedValue({ ...NO_COLONIES, colonies: [COLONY] }),
+    );
+    afterEach(() =>
+      colonyProjects.set({ version: 3, state: { projects: {} } }),
+    );
+    const tile = () => screen.findByTestId('now-next-colony');
+
+    it('is the one that is planned and can be claimed now, with where to buy it', async () => {
+      plan();
+      render(HomeNow);
+      const next = await tile();
+      expect(next).toHaveTextContent('LHS 1047');
+      expect(
+        within(next).getByRole('link', {
+          name: `Your plan: ${STEPS.length} builds`,
+        }),
+      ).toHaveAttribute('href', `/build/plan?system=${FREE}`);
+      await fireEvent.click(
+        within(next).getByRole('button', { name: /^You can claim it now: /u }),
+      );
+      expect(next).toHaveTextContent('Soundproof Hidden Basement Dungeon');
+      expect(
+        within(next).getByRole('button', { name: /^Go and claim it/u }),
+      ).toBeInTheDocument();
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      // While something is being built their bookmarks are not looked through.
+      expect(api.getSystemNotes).not.toHaveBeenCalled();
+    });
+
+    it('is not spoken of while a first port is due: nothing else can be claimed then', async () => {
+      plan();
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...HAUL,
+        first_ports: [CLAIM],
+      });
+      render(HomeNow);
+      await screen.findByTestId('now-build');
+      await screen.findByTestId('now-carriers');
+      expect(screen.queryByTestId('now-next-colony')).toBeNull();
+      expect(api.getHaulColonies).not.toHaveBeenCalled();
+      cleanup();
+      // Another of their commanders may, and is named.
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...HAUL,
+        first_ports: [{ ...CLAIM, journal_fid: 'F1000001' }],
+        my_commanders: [
+          { journal_fid: 'F1000001', commander_name: 'Test Commander One' },
+          { journal_fid: 'F1000002', commander_name: 'Test Commander Two' },
+        ],
+      });
+      setAuth({
+        loading: false,
+        authenticated: true,
+        user: { account_id: 'two', commander_name: null, is_owner: false },
+      });
+      render(HomeNow);
+      expect(await tile()).toHaveTextContent(
+        'Test Commander Two can claim it: your other commander has a first port to finish.',
+      );
+    });
+
+    it('with nothing being built is one they saved, or the way to look for one near the last', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(NO_BUILDS);
+      vi.mocked(api.getSystemNotes).mockResolvedValue([
+        {
+          system_id64: FREE,
+          system_name: 'LHS 1047',
+          place: null,
+          bookmarked: true,
+          note: '',
+          changed_at: '2026-12-01T12:00:00Z',
+        },
+      ]);
+      render(HomeNow);
+      expect(await tile()).toHaveTextContent('LHS 1047');
+      expect(
+        within(await tile()).getByRole('link', {
+          name: 'You saved it: its page',
+        }),
+      ).toHaveAttribute('href', `/system?system=${FREE}`);
+      cleanup();
+      vi.mocked(api.getSystemNotes).mockResolvedValue([]);
+      setAuth({
+        loading: false,
+        authenticated: true,
+        user: { account_id: 'two', commander_name: null, is_owner: false },
+      });
+      render(HomeNow);
+      expect(await tile()).toHaveTextContent(
+        'Nothing of yours is being built.',
+      );
+      expect(
+        within(await tile()).getByRole('link', {
+          name: 'Find one you can claim now',
+        }),
+      ).toHaveAttribute(
+        'href',
+        `/find?by=economy&claimable=now&near=${COLONY.system_id64}`,
+      );
+    });
+
+    it('takes no room beside the build while it has nothing to say', async () => {
+      // One colony, a build in hand, and nothing planned, carried or flown to.
+      vi.mocked(api.getHaulCarriers).mockResolvedValue({
+        ready: true,
+        carriers: [],
+      });
+      vi.mocked(api.getExobiologyMySamples).mockResolvedValue(NO_JOURNALS);
+      render(HomeNow);
+      await screen.findByTestId('now-build');
+      await waitFor(() => expect(api.getHaulColonies).toHaveBeenCalled());
+      await waitFor(() => expect(document.querySelector('.side')).toBeNull());
+      expect(document.querySelector('.now')).not.toHaveClass('beside');
+      cleanup();
+      // With one that is planned it has its place.
+      plan();
+      setAuth({
+        loading: false,
+        authenticated: true,
+        user: { account_id: 'two', commander_name: null, is_owner: false },
+      });
+      render(HomeNow);
+      await tile();
+      expect(document.querySelector('.now')).toHaveClass('beside');
+    });
+
+    it('is no business of who has no colony', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(NO_BUILDS);
+      vi.mocked(api.getHaulColonies).mockResolvedValue(NO_COLONIES);
+      render(HomeNow);
+      await screen.findByTestId('now-carriers');
+      await waitFor(() => expect(api.getSystemNotes).toHaveBeenCalled());
+      expect(screen.queryByTestId('now-next-colony')).toBeNull();
     });
   });
 
