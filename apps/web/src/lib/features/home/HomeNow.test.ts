@@ -22,7 +22,7 @@ import type {
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { claimAnswer, CLAIM_STATES } from '$lib/features/claims/fixtures';
-import { claimMarks, markClaim } from '$lib/features/build/claim-marks';
+import { claimsMarked, markClaim } from '$lib/features/build/claim-marks';
 import {
   isOver,
   keepNextTargets,
@@ -910,7 +910,7 @@ describe('the front page of a member', () => {
 
   it('drops the clock of a claim that is no longer the member’s', async () => {
     vi.mocked(api.getHaul).mockResolvedValue({ ...HAUL, first_ports: [CLAIM] });
-    claimMarks.hydrate();
+    claimsMarked.show();
     markClaim(CLAIM, { gone: true });
     render(HomeNow);
     await screen.findByTestId('now-build');

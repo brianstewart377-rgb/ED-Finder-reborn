@@ -19,6 +19,7 @@
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import {
     claimMarks,
+    claimsMarked,
     isGone,
     markClaim,
   } from '$lib/features/build/claim-marks';
@@ -47,6 +48,7 @@
     planFavourites,
     planLinks,
   } from '$lib/persistence/stores';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
   import { thisMinute } from '$lib/words/this-minute';
   import { HAUL_SITES_KEY, followsTheGame } from './haul-sites';
   import {
@@ -107,6 +109,7 @@
   // member has said are no longer theirs are gone with their sites; a plan for
   // one stays.
   const claims = $derived(haul?.claims ?? []);
+  lookWhileOpen(claimsMarked);
   const marks = $derived($claimMarks.value);
   const given = $derived(claims.filter((claim) => isGone(marks, claim)));
   const due = $derived(

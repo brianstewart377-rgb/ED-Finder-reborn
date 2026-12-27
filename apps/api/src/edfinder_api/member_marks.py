@@ -16,6 +16,10 @@ migration 057).
   page), ``home.`` and the box of that name on the front page, ``trip.`` and
   the number of a trip in the flight log: "End it here?" was answered with not
   yet.
+- ``claim``: what the game does not tell the site of a system they claimed. ``gone.``
+  with the system's id64 and the second it was claimed in: "No longer mine", "gone".
+  ``due.`` with the same: the last day for the first port as the game shows it,
+  "2027-01-17". The system claimed again is another claim, and starts afresh.
 
 A kind the member does not make themselves, and no page is given: ``visit``,
 when they were last on the front page and what it had told them by then
@@ -43,7 +47,7 @@ and the migration can come in either order.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any, Final, NamedTuple, Optional
 import uuid
 
@@ -53,6 +57,8 @@ FACTION: Final = "faction"
 FOLLOW: Final = "follow"
 NEWS: Final = "news"
 SEEN: Final = "seen"
+CLAIM: Final = "claim"
+GONE: Final = "gone"
 VISIT: Final = "visit"
 LISTED: Final = "listed"
 ON_BOARD: Final = "on_board"
@@ -66,10 +72,24 @@ MARKS: Final[dict[str, frozenset[str]]] = {
     "finished": frozenset({"put_back"}),
     FACTION: frozenset({FOLLOW}),
     NEWS: frozenset({SEEN}),
+    # And a day: ``can_be_said``.
+    CLAIM: frozenset({GONE}),
 }
 MAX_AGE: Final = timedelta(days=365)
 MAX_OF_A_KIND: Final = 5000
 MAX_FACTIONS: Final = 2
+
+
+def can_be_said(kind: str, thing: str, mark: str) -> bool:
+    """Whether a thing of this kind can be marked so."""
+    if kind != CLAIM:
+        return mark in MARKS[kind]
+    if not thing.startswith("due."):
+        return mark == GONE
+    try:
+        return date.fromisoformat(mark).isoformat() == mark
+    except ValueError:
+        return False
 
 
 class Change(NamedTuple):
@@ -92,7 +112,7 @@ async def load(conn: Any, account_id: uuid.UUID, kinds: Iterable[str]) -> dict[s
             "SELECT kind, thing, mark FROM v3_private.member_mark WHERE owner_account_id = $1 AND kind = ANY($2::text[])",
             account_id, list(found)):
         # One that a later build of the site has written is not known to this one.
-        if row["mark"] in MARKS[row["kind"]]:
+        if can_be_said(row["kind"], row["thing"], row["mark"]):
             found[row["kind"]][row["thing"]] = row["mark"]
     return found
 

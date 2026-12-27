@@ -12,7 +12,7 @@ import { ApiError } from '@ed-finder/api-client/core';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
-import { claimMarks } from '$lib/features/build/claim-marks';
+import { claimsMarked } from '$lib/features/build/claim-marks';
 import { claimAnswer, CLAIM_STATES } from '$lib/features/claims/fixtures';
 import { dayText } from '$lib/features/build/first-port';
 import {
@@ -27,6 +27,7 @@ import {
   planStatsWeighting,
 } from '$lib/persistence/stores';
 import PlanChooser from './PlanChooserTestHost.svelte';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import axe from 'axe-core';
 import type { PlanBodiesV1, PlanEvaluationV1 } from '$lib/api';
 import { plannerToRecord, toPlanRequest } from './model';
@@ -42,6 +43,7 @@ const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$lib/api/client', async (original) => ({
   ...(await original<typeof import('$lib/api/client')>()),
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getHaulSites: vi.fn(),
   getMyPopulation: vi.fn(),
   autocompleteSystems: vi.fn(),
@@ -98,7 +100,8 @@ describe('choosing the system to plan', () => {
     planFavourites.hydrate();
     commanderShown.hydrate();
     planStatsWeighting.hydrate();
-    claimMarks.hydrate();
+    theAccount.clear();
+    claimsMarked.show();
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
     vi.mocked(api.getMyPopulation).mockResolvedValue({ systems: [] });
     vi.mocked(api.listV3PlanBodies).mockResolvedValue(bodies);

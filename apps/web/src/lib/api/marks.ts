@@ -1,5 +1,5 @@
-// What the signed-in member has marked: Exobiology's Done and Skip, and which
-// builds Haul adds up. Offered to the app through ./client, like everything in
+// What the signed-in member has marked: Exobiology's Done and Skip, which builds
+// Haul adds up, and what they said of a claim. Offered to the app through ./client, like everything in
 // this folder.
 import type { MemberMarkChange } from './generated/types.gen';
 import {
@@ -9,8 +9,22 @@ import {
 import { SHOWN_FOR } from './shown-for';
 
 export type MarkKind = MemberMarkChange['kind'];
-export type Mark = NonNullable<MemberMarkChange['mark']>;
-export type MarkChange = Required<MemberMarkChange>;
+/** A day a member set, "2027-01-17". */
+export type MarkedDay = `${number}-${number}-${number}`;
+/** In words, or a day. (To the API's own description every mark is a text.) */
+export type Mark =
+  | 'done'
+  | 'skip'
+  | 'on'
+  | 'off'
+  | 'put_back'
+  | 'follow'
+  | 'seen'
+  | 'gone'
+  | MarkedDay;
+export type MarkChange = Required<Omit<MemberMarkChange, 'mark'>> & {
+  mark: Mark | null;
+};
 /** For each kind of thing, what each one is marked. */
 export type Marks = Partial<Record<MarkKind, Readonly<Record<string, Mark>>>>;
 
@@ -27,7 +41,7 @@ export const getMemberMarks = async (
     headers: { [SHOWN_FOR]: account },
     throwOnError: true,
   });
-  return data.ready ? data.marks : null;
+  return data.ready ? (data.marks as Marks) : null;
 };
 
 /** Marks things, or takes their marks off, on the account of the member who
@@ -48,5 +62,5 @@ export const sendMemberMarks = async (
     // A browser takes no more than 64 KB for a page that is closing.
     keepalive: changes.length <= 100,
   });
-  return data.ready ? data.marks : null;
+  return data.ready ? (data.marks as Marks) : null;
 };

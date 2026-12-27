@@ -1,7 +1,7 @@
 import { get, writable, type Readable } from 'svelte/store';
 import { ADMIN_TOKEN_SESSION_KEY as SHARED_ADMIN_TOKEN_SESSION_KEY } from '@ed-finder/api-client/core';
 
-import type { Mark, MarkKind, Marks } from '../api/marks';
+import type { Mark, MarkedDay, MarkKind, Marks } from '../api/marks';
 import { parseId64, type Id64 } from '../domain/id64';
 
 /**
@@ -49,6 +49,7 @@ export const PERSISTENCE_KEYS = {
   buildMarks: 'ed-finder:build-marks:v1',
   followedFactions: 'ed-finder:followed-factions:v1',
   newsMarks: 'ed-finder:news-marks:v1',
+  claimsMarked: 'ed-finder:claims-marked:v1',
   lastSearch: 'ed-finder:find-last:v1',
   invite: 'ed-finder:invite:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
@@ -95,6 +96,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.buildMarks,
   PERSISTENCE_KEYS.followedFactions,
   PERSISTENCE_KEYS.newsMarks,
+  PERSISTENCE_KEYS.claimsMarked,
   PERSISTENCE_KEYS.lastSearch,
 ] as const;
 
@@ -1399,14 +1401,21 @@ const MARKS_OF: Readonly<Record<MarkKind, readonly Mark[]>> = {
   finished: ['put_back'],
   faction: ['follow'],
   news: ['seen'],
+  claim: ['gone'],
 };
+/** "2027-01-17". */
+export const isDay = (text: unknown): text is MarkedDay =>
+  typeof text === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/u.test(text) &&
+  !Number.isNaN(Date.parse(text));
 
 export const marksBookCodec = jsonCodec<MarksBook>((value) => {
   if (!isRecord(value)) return null;
   const known = (kind: unknown, mark: unknown): mark is Mark =>
     typeof kind === 'string' &&
     Object.hasOwn(MARKS_OF, kind) &&
-    MARKS_OF[kind as MarkKind].includes(mark as Mark);
+    (MARKS_OF[kind as MarkKind].includes(mark as Mark) ||
+      (kind === 'claim' && isDay(mark)));
   const kept = isRecord(value.kept) ? value.kept : {};
   return {
     kept: Object.fromEntries(
@@ -1469,11 +1478,7 @@ export const claimMarksCodec = jsonCodec<ClaimMarks>((value) => {
     )
       marks[id64] = {
         claimed_at: mark.claimed_at,
-        ...(typeof mark.due === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/u.test(mark.due) &&
-        !Number.isNaN(Date.parse(mark.due))
-          ? { due: mark.due }
-          : {}),
+        ...(isDay(mark.due) ? { due: mark.due } : {}),
         ...(mark.gone === true ? { gone: true as const } : {}),
       };
   return marks;

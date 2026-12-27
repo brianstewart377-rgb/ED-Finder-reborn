@@ -5,15 +5,17 @@
   import { resolve } from '$app/paths';
   import { ChevronRight, ListOrdered, Package } from '@lucide/svelte';
   import type { Id64 } from '$lib/domain/id64';
-  import { claimMarks } from '$lib/features/build/claim-marks';
+  import { claimMarks, claimsMarked } from '$lib/features/build/claim-marks';
   import { clockOf } from '$lib/features/build/first-port';
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
   import { thisMinute } from '$lib/words/this-minute';
   import { beaconBy } from './beacon';
   import BeaconBy from './BeaconBy.svelte';
   import type { MyPlace } from './my-place.svelte';
 
   let { id64, mine }: { id64: Id64; mine: MyPlace } = $props();
+  lookWhileOpen(claimsMarked);
   const now = $derived(thisMinute());
   const due = $derived(clockOf(mine.claim, $claimMarks.value, now));
   const beacon = $derived(beaconBy(mine.claim, $claimMarks.value, now));

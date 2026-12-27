@@ -95,7 +95,7 @@
               type="button"
               class="as-link"
               aria-label={`No longer mine: ${claimName(claim)}`}
-              title="For a claim you gave up or lost. It is taken off your lists in this browser."
+              title="For a claim you gave up or lost. It is taken off your lists."
               onclick={() => markClaim(claim, { gone: true })}
               >No longer mine</button
             >{/if}

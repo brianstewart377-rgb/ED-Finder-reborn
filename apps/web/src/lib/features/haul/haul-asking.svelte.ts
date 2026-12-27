@@ -7,6 +7,7 @@ import { ApiError } from '@ed-finder/api-client/core';
 import { getHaul, type HaulAnswer } from '$lib/api/client';
 import { whenChanged } from '$lib/api/pulse';
 import { isTyping } from '$lib/api/while-open';
+import { claimsMarked } from '$lib/features/build/claim-marks';
 import { lookWhileOpen } from '$lib/marks/account-marks';
 import {
   buildChoices,
@@ -59,7 +60,7 @@ export function createHaulAsking({
   let generation = 0;
   // What the member has ticked or unticked, kept on their account. The last
   // total was asked for with these.
-  lookWhileOpen(buildMarks);
+  lookWhileOpen(buildMarks, claimsMarked);
   const kept = fromStore(buildChoices);
   const choices = $derived<CountChoices>(kept.current);
   let addedWith = '';
