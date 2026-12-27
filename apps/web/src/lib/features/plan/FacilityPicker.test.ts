@@ -600,6 +600,27 @@ describe('explicit facility addition', () => {
     );
   });
 
+  it('adds a build from its own line in one press, and only what can be added', async () => {
+    const props = pickerProps();
+    const { unmount } = render(FacilityPicker, props);
+    // The first build of a plan is a port: nothing else can be added yet.
+    for (const facility of props.facilities) {
+      const add = document.querySelector<HTMLButtonElement>(
+        `[data-picker-add="${facility.id}"]`,
+      );
+      if (add) expect(add.disabled).toBe(!facility.is_port);
+    }
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Coriolis' }));
+    expect(props.onadd).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'coriolis_station' }),
+    );
+    // Its name still opens the preview, and adds nothing.
+    await fireEvent.click(screen.getByRole('button', { name: 'Ocellus' }));
+    expect(screen.getByText(/^Preview: Ocellus/u)).toBeVisible();
+    expect(props.onadd).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
   it('shows returned economy strengths and links without inventing a total or using catalogue costs', async () => {
     const props = pickerProps(true);
     props.bodies.economy_facts_generation_id = 'published-facts';
