@@ -51,11 +51,6 @@ export function readWords(read: PlanGoodsReadV1): string {
   return `From ${figure(read.ports)} real ports, read ${day(read.first, false)} to ${day(read.last, true)}.`;
 }
 
-/** Why the list is as it is, wherever goods are shown. */
-export function decidesHelp(read: PlanGoodsReadV1): string {
-  return `A port sells what its two strongest economies make, however weak they are. A weaker one's goods are sold too, unless another economy there uses them up. ${readWords(read)}`;
-}
-
 /** What nobody may take the list for. */
 export const LITTLE_AT_FIRST = 'A new port has little of each at first.';
 
