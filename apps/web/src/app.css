@@ -911,6 +911,10 @@ h2 {
   padding-inline: 1.25rem;
   font-size: 1rem;
 }
+/* A second line in one (Fill a carrier) can still be read. */
+.secondary-button small {
+  font-size: 0.75rem;
+}
 /* In the header they are as tall as "Go to". */
 .account-controls :is(.quiet-button, .primary-button) {
   min-height: 2.75rem;
