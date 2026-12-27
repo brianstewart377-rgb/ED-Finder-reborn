@@ -7,7 +7,9 @@ is opened (``CarrierStats``), and what is in it after money was put in or taken 
 (``CarrierBankTransfer``). What each costs a week is the game's own price list, as the wiki has it:
 https://elite-dangerous.fandom.com/wiki/Drake-Class_Carrier and, for those it knows, the same at
 https://roguey.co.uk/elite-dangerous/fleet-carriers/cost/ (read 27 December 2026). It is taken on
-Thursdays. What a jump costs and what the carrier earns is not in it, so it says "about".
+Thursdays. Each jump puts 100,000 credits on top of the next payment. It is said beside the weekly cost and
+not counted: this PC does not hear of the jumps asked for on another one. Nor is what the carrier earns, so it
+says "about".
 
 ED-Finder's own code. MIT licence: see LICENSE.
 """
@@ -61,7 +63,8 @@ class Bank(NamedTuple):
     def until(self) -> float:
         """The first Thursday whose payment it cannot make."""
         first = self.at + (THURSDAY - self.at) % WEEK
-        return first + int(max(0.0, self.held) / self.weekly) * WEEK
+        # The little on top: 78.3 divided by 26.1 is 2.9999999999999996 here.
+        return first + int(max(0.0, self.held) / self.weekly + 1e-6) * WEEK
 
 
 def bank_of(entry: dict) -> Optional[Bank]:
@@ -151,7 +154,7 @@ class Banks:
             if abs(left) >= SAID_WITHIN_WEEKS * WEEK:
                 continue
             who = "Carrier %s's bank" % sign if len(each) > 1 and sign else "Your carrier's bank"
-            out.append("%s %s about %s%s. It held %.0f M on %s, and the carrier costs %.0f M a week" % (
+            out.append("%s %s about %s%s. It held %.0f M on %s, and the carrier costs %.0f M a week, and 0.1 M for each jump" % (
                 who, "lasts until" if left > 0 else "ran out", day(bank.until()), "" if left > 0 else ", unless you paid in since",
                 bank.held, day(bank.at), bank.weekly))
         return out

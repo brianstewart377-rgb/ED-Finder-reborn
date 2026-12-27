@@ -495,7 +495,7 @@ def test_unsold_is_said_from_a_hundred_million_with_what_this_game_wrote_since(f
     flying.unsold.told(MY_FID, told(99_000_000))
     flying.look()
     assert "Samples on board" not in words(flying.screen)
-    flying.say(mapped(2, "Stratum"), sampled(2, "Stratum", "Analyse"))
+    flying.say(mapped(2, "Stratum"), {**sampled(2, "Stratum", "Analyse"), "WasLogged": False})
     flying.look()
     said = words(flying.screen)
     more = plugin.PRICES["stratum_07"] * 5

@@ -248,8 +248,9 @@ jump. If you die before you sell, what you had sampled there is to be done again
 All of it comes from the lines the game writes on this PC, but for one word: at one of
 ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology
 target**, below). The rest needs no key and no
-ED-Finder account, and nothing is sent for it. What you sampled on another PC, or before
-the last two hours when EDMC was started again, is not known to it.
+ED-Finder account, and nothing is sent for it. What you sampled on another PC is not known to it. When
+EDMC is started again it looks through the journals of the last three times you played, so what you sampled
+the evening before is still done. What is older than those is not known to it.
 
 ### Samples on board, and where to sell them
 
@@ -519,13 +520,13 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 
 A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
 
-- `Your carrier's bank lasts until about 12 March. It held 40 M on 20 February, and the carrier costs 15 M a week`
+- `Your carrier's bank lasts until about 12 March. It held 40 M on 20 February, and the carrier costs 15 M a week, and 0.1 M for each jump`
 
 It is there only while that is less than eight weeks away. The money is what the game last said on this PC,
 when you had Carrier Management open or paid in, and the line gives that day. It is kept in EDMC's settings
 here, so that the line is there weeks later too. The weekly cost is the sum for the services your carrier
-has. What its jumps cost and what it earns is not in it. Once the day has passed it says `ran out about`,
-for another eight weeks.
+has. Each jump adds 0.1 M to the next payment. That, and what the carrier earns, the plugin leaves out when it works
+out the day. Once the day has passed it says `ran out about`, for another eight weeks.
 
 ## The system's page, one click from EDMC
 
