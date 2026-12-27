@@ -318,7 +318,8 @@
 {/if}
 <TripWaits {route} />
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
-<YearNow {now} />
+<!-- There is no year behind who has sent no journal yet. -->
+{#if hasJournals(journals.data)}<YearNow {now} />{/if}
 <div
   class="now"
   class:with-build={leading !== null || flying !== null || deciding}

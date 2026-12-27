@@ -13,6 +13,7 @@ import {
 } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import {
   evaluateV3Plan,
   getHaul,
@@ -40,6 +41,8 @@ import {
 import { RAVEN_API } from './raven-fetch';
 import { RAVEN_EXPORT_NO_SYSTEM } from './raven-export';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   // Who runs the system is another matter (security-note.test.ts).
@@ -270,7 +273,7 @@ it(
   'Import from Raven goes over a plan made here whose first port is finished, and keeps that port',
   async () => {
     ravenSite(200, JSON.stringify(ravenReal));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     expect(model.sites[0].status).toBe('complete');
     await openPage();
     const menu = await openMore();

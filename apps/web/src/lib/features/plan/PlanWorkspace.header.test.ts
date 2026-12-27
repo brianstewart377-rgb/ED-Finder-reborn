@@ -15,6 +15,7 @@ import { FACILITY_NAMES } from '$lib/words/facilities';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import {
   evaluateV3Plan,
   getHaul,
@@ -52,6 +53,8 @@ import {
   type PlannerSite,
 } from './model';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
@@ -168,7 +171,7 @@ async function openCard(id: string): Promise<HTMLElement> {
 
 /** Takes a step out of the plan from its card, after the page's question. */
 async function removeStep(id: string): Promise<void> {
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.mocked(ask).mockResolvedValue(true);
   const card = await openCard(id);
   await fireEvent.click(
     within(card).getByRole('button', { name: 'Remove build' }),
@@ -534,7 +537,7 @@ it(
       ],
     };
     seed(early);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(ask).mockResolvedValue(true);
     await openPage();
     await openMore();
     await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));

@@ -9,7 +9,8 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import { tonnes } from '$lib/features/haul/haul';
 import real from './__fixtures__/plan-propose-real.json';
@@ -22,6 +23,9 @@ import {
 } from './model';
 import { reasonLabels } from './presentation';
 import SiteCardTestHost from './SiteCardTestHost.svelte';
+
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 
 const bodies = real.bodies as PlanBodiesV1;
 const facilities = real.facilities as PlanFacilityV1[];
@@ -281,15 +285,18 @@ describe('editing the site in place', () => {
   });
 
   it('removes a build after the page’s usual question, and not when it is refused', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const confirm = vi.mocked(ask).mockResolvedValueOnce(false);
     const { changes } = show('site-49');
     const remove = within(card()).getByRole('button', { name: 'Remove build' });
     await fireEvent.click(remove);
     expect(confirm).toHaveBeenCalledWith(
-      'Remove step 49, Mining installation, from the plan? It goes from the build order too.',
+      expect.objectContaining({
+        title: 'Remove step 49, Mining installation, from the plan?',
+        words: 'It goes from the build order too.',
+      }),
     );
     expect(changes).toHaveLength(0);
-    confirm.mockReturnValueOnce(true);
+    confirm.mockResolvedValueOnce(true);
     await fireEvent.click(remove);
     expect(changes.at(-1)?.sites.map((item) => item.site_id)).not.toContain(
       'site-49',

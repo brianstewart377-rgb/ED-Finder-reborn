@@ -79,7 +79,9 @@ describe('a question of our own', () => {
   it('is not answered by the double click that opened it', async () => {
     const answer = ask(question);
     const box = await screen.findByRole('dialog');
-    await fireEvent.click(box, { detail: 2 });
+    // The second half can come down on any of its keys, or beside it.
+    for (const on of [box, key('Delete it'), key('Keep it')])
+      await fireEvent.click(on, { detail: 2 });
     expect(box).toBeInTheDocument();
     await fireEvent.click(box, { detail: 1 });
     expect(await answer).toBe(false);

@@ -10,7 +10,8 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { tick, type ComponentProps } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
@@ -28,6 +29,9 @@ import {
 import { facilityOptionLabel, facilityShortName } from './facility-names';
 import { STATUS_LABELS } from './site-card';
 import SitesTableTestHost from './SitesTableTestHost.svelte';
+
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 
 const bodies = real.bodies as PlanBodiesV1;
 const facilities = real.facilities as PlanFacilityV1[];
@@ -734,7 +738,7 @@ describe('removing a site from the table', () => {
   it(
     'asks first, as the card does, and keeps the site when the answer is no',
     async () => {
-      const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      vi.mocked(ask).mockResolvedValue(false);
       const { changes } = show();
       await fireEvent.click(
         screen.getByRole('button', {
@@ -742,7 +746,10 @@ describe('removing a site from the table', () => {
         }),
       );
       expect(ask).toHaveBeenCalledWith(
-        'Remove step 24, Space bar, from the plan? It goes from the build order too.',
+        expect.objectContaining({
+          title: 'Remove step 24, Space bar, from the plan?',
+          words: 'It goes from the build order too.',
+        }),
       );
       expect(changes).toHaveLength(0);
       expect(bodyRows()).toHaveLength(real.sites.length);
@@ -753,7 +760,7 @@ describe('removing a site from the table', () => {
   it(
     'removes it when the answer is yes, says so, and puts focus on the next row',
     async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      vi.mocked(ask).mockResolvedValue(true);
       const { changes } = show();
       const order = bodyRows().map((row) => row.dataset.planRow);
       const next = order[order.indexOf('site-24') + 1]!;

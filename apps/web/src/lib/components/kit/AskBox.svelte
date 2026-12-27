@@ -54,9 +54,11 @@
     agreed = said;
     box.close();
   }
-  /** A press on one of its keys, or beside it: a second one at the same spot is
+  /** A press on one of its keys, or beside it. The second half of the double
+   * click that opened it is no answer; and a second press at the same spot is
    * not for what comes out from under it. */
   function pressed(event: MouseEvent, said: boolean): void {
+    if (event.detail > 1) return;
     takeSecondPress(event);
     answer(said);
   }
@@ -78,8 +80,7 @@
     answer(false);
   }}
   onclick={(event) => {
-    // The second half of the double click that opened it is no answer.
-    if (event.target === box && event.detail < 2) pressed(event, false);
+    if (event.target === box) pressed(event, false);
   }}
 >
   <div>

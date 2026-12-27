@@ -6,6 +6,7 @@
   import { ApiError, getSystemEconomies } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
   import Key from '$lib/components/kit/Key.svelte';
+  import { ask } from '$lib/components/kit/ask';
   import type { Id64 } from '$lib/domain/id64';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
@@ -118,12 +119,13 @@
     compare.set(entries.filter((entry) => entry.id64 !== id64));
   }
 
-  function clear(): void {
-    if (
-      window.confirm(`Clear all ${entries.length} systems from comparison?`)
-    ) {
-      compare.set([]);
-    }
+  async function clear(): Promise<void> {
+    const agreed = await ask({
+      title: `Clear all ${entries.length} systems from comparison?`,
+      yes: 'Clear them',
+      no: 'Keep them',
+    });
+    if (agreed) compare.set([]);
   }
 
   function exportCsv(): void {

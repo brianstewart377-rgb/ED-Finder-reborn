@@ -9,6 +9,7 @@ import {
 import { get } from 'svelte/store';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ask } from '$lib/components/kit/ask';
 import { parseId64 } from '$lib/domain/id64';
 import { ApiError, getCanClaim, getSystemEconomies } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
@@ -26,6 +27,8 @@ const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: { url: new URL('http://localhost/find'), state: {} },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
+beforeEach(() => void vi.mocked(ask).mockReset());
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
 // A visitor, whom the site has already found not to be signed in.
@@ -244,7 +247,7 @@ describe('comparison panel', () => {
 
   it('confirms clearing all snapshots and exports CSV', async () => {
     compare.set([{ id64: parseId64('42'), name: 'Candidate', population: 0 }]);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.mocked(ask).mockResolvedValue(false);
     const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:compare');
     const revokeObjectURL = vi.fn();
     vi.stubGlobal(
@@ -266,7 +269,7 @@ describe('comparison panel', () => {
       screen.getByRole('button', { name: 'Clear comparison' }),
     );
     expect(get(compare).value).toHaveLength(1);
-    confirm.mockReturnValue(true);
+    confirm.mockResolvedValue(true);
     await fireEvent.click(
       screen.getByRole('button', { name: 'Clear comparison' }),
     );
