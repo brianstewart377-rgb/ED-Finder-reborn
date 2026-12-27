@@ -705,6 +705,22 @@ describe('the front page of a member', () => {
       expect(await screen.findByTestId('now-claims')).toHaveTextContent(
         /LP 634-1: \d+ days left Place the beacon by/u,
       );
+      // Also with more claims than are named: it is the last to run out.
+      cleanup();
+      claimed(
+        bought,
+        ...['2026-12-20', '2026-12-22', '2026-12-24', '2026-12-26'].map(
+          (day, at) => ({
+            ...CLAIM,
+            system_id64: String(at + 1),
+            due_at: `${day}T12:00:00Z`,
+          }),
+        ),
+      );
+      render(HomeNow);
+      const all = await screen.findByTestId('now-claims');
+      expect(all).toHaveTextContent('Place the beacon by');
+      expect(all).toHaveTextContent('and 1 more');
       cleanup();
       // Building has begun: it is placed.
       claimed({ ...bought, first_port: 'building' });

@@ -3,7 +3,7 @@
 // for every page that says a claim can be bought: Now, Build, Find, Compare,
 // the Map and a system's own page.
 import type { HaulClaim, HaulCommander } from '$lib/api/client';
-import { claimName } from '$lib/features/build/first-port';
+import { claimName, type Clock } from '$lib/features/build/first-port';
 
 export interface MayClaim {
   /** Everybody (`all`), nobody (null), or the first of them with no first port
@@ -16,10 +16,15 @@ export interface MayClaim {
 export const ANYBODY: MayClaim = { who: 'all', waits: [] };
 
 export function mayClaim(
-  /** The claims whose first port is due. */
-  due: readonly HaulClaim[],
+  /** Their claims with a clock (`clocksOf`). */
+  clocks: readonly { claim: HaulClaim; clock: Clock }[],
   commanders: readonly HaulCommander[],
 ): MayClaim {
+  // Once its day has passed the port is finished or the claim is lost: either way
+  // they may claim again, though the site has not heard which it was.
+  const due = clocks
+    .filter(({ clock }) => clock.daysLeft >= 0)
+    .map(({ claim }) => claim);
   if (due.length === 0) return ANYBODY;
   const waits = due.map((claim) => {
     const theirs =

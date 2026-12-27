@@ -27,6 +27,7 @@ import {
 import { addSite, emptyPlan, plannerToRecord } from '$lib/features/plan/model';
 import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { colonyProjects, compare } from '$lib/persistence/stores';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
 
@@ -61,6 +62,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
     .tripsApi,
   ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
 }));
 const session = vi.hoisted(() => ({
   set: (() => {}) as (state: Partial<AuthState>) => void,
@@ -509,6 +511,28 @@ describe('the line under the name', () => {
     expect(written.mock.lastCall![0]).toContain('You can claim it now: 4.8 ly');
     cleanup();
     queryClient.clear();
+    // On another device they have said that it is no longer theirs.
+    const second = Math.floor(Date.parse(claim.claimed_at) / 1000);
+    theAccount.has.other = {
+      claim: { [`gone.${claim.system_id64}.${second}`]: 'gone' },
+    };
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'other', commander_name: null, is_owner: false },
+    });
+    renderInspect();
+    await waitFor(() =>
+      expect(stands()).toHaveTextContent('You can claim it now: 4.8 ly'),
+    );
+    cleanup();
+    queryClient.clear();
+    theAccount.clear();
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
     // Their other commander has none: it is theirs to claim.
     due(
       [claim],
