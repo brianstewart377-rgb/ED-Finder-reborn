@@ -58,7 +58,7 @@ vi.mock('$lib/auth/auth', async () => {
   return { auth: { ...writable({}), signIn: vi.fn() } };
 });
 
-function sign(authenticated: boolean): void {
+function sign(authenticated: boolean, error: string | null = null): void {
   (auth as typeof auth & { set: (value: AuthState) => void }).set({
     authenticated,
     loading: false,
@@ -66,7 +66,7 @@ function sign(authenticated: boolean): void {
       ? { account_id: 'account-one', commander_name: null, is_owner: false }
       : null,
     ownerClaimAvailable: false,
-    error: null,
+    error,
   });
 }
 
@@ -393,6 +393,12 @@ describe('choosing the system to plan', () => {
     cleanup();
 
     vi.mocked(api.getHaulSites).mockClear();
+    // While the site does not say who is there, no button is pointed at.
+    sign(false, 'HTTP 502');
+    render(PlanChooser);
+    expect(screen.queryByTestId('plan-choose-sign-in')).toBeNull();
+    expect(screen.getByText(/does not answer just now/u)).toBeTruthy();
+    cleanup();
     sign(false);
     render(PlanChooser);
     expect(screen.getByTestId('plan-choose-sign-in')).toBeTruthy();

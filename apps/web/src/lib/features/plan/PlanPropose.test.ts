@@ -15,6 +15,7 @@ import {
   vi,
   type Mock,
 } from 'vitest';
+import { tick } from 'svelte';
 import * as api from '$lib/api/client';
 import type {
   HaulAnswer,
@@ -57,7 +58,7 @@ vi.mock('$lib/auth/auth', async () => {
   return { auth: { ...writable({}), signIn: vi.fn() } };
 });
 
-function sign(authenticated: boolean): void {
+function sign(authenticated: boolean, error: string | null = null): void {
   (auth as typeof auth & { set: (value: AuthState) => void }).set({
     authenticated,
     loading: false,
@@ -65,7 +66,7 @@ function sign(authenticated: boolean): void {
       ? { account_id: 'account-one', commander_name: null, is_owner: false }
       : null,
     ownerClaimAvailable: false,
-    error: null,
+    error,
   });
 }
 
@@ -193,6 +194,12 @@ describe('asking', () => {
     await fireEvent.click(go());
     expect(api.proposeV3Plan).not.toHaveBeenCalled();
     expect(api.getHaul).not.toHaveBeenCalled();
+    // While the site does not say who is there, no button is pointed at.
+    sign(false, 'HTTP 502');
+    await tick();
+    expect(screen.queryByTestId('plan-propose-sign-in')).toBeNull();
+    expect(screen.getByText(/does not answer just now/u)).toBeVisible();
+    expect(go()).toBeDisabled();
   });
 
   it('waits for a market before it can be pressed', async () => {

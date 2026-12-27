@@ -20,6 +20,7 @@
   } from '$lib/api/client';
   import { goesWith } from '$lib/api/pulse';
   import { auth } from '$lib/auth/auth';
+  import SiteAway from '$lib/components/SiteAway.svelte';
   import { ratingEconomyLabel } from '$lib/components/system-detail-format';
   import { HAUL_HOLD_KEY } from './cargo';
   import { facilityShortName as nameOf } from './facility-names';
@@ -495,7 +496,9 @@
         {error}
       </p>
     {/if}
-    {#if !$auth.authenticated}
+    {#if !$auth.authenticated && $auth.error}
+      <SiteAway />
+    {:else if !$auth.authenticated}
       <p class="plan-muted" data-testid="plan-propose-sign-in">{SIGN_IN}</p>
     {/if}
     <div class="go">

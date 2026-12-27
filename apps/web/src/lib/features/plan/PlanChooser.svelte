@@ -33,6 +33,7 @@
   import { peopleOnCard } from '$lib/features/factions/people';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import SiteAway from '$lib/components/SiteAway.svelte';
   import {
     colonyProjects,
     commanderShown,
@@ -234,6 +235,8 @@
       <p role="status">Reading your plans…</p>
     {:else if $auth.loading}
       <p role="status">Loading your account…</p>
+    {:else if !$auth.authenticated && $auth.error}
+      <SiteAway />
     {:else if !$auth.authenticated}
       <p class="state-copy" data-testid="plan-choose-sign-in">
         Sign in, with the button above, to see the plans on your account and the

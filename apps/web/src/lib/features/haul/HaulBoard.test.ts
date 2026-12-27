@@ -3522,7 +3522,8 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockRejectedValueOnce(new Error('network down'));
     vi.mocked(api.getHaul).mockRejectedValueOnce(new ApiError(503, '', {}));
     vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
-    render(HaulBoard);
+    // They came for Where to buy, and that is what it opens on.
+    render(HaulBoard, { buy: 'together' });
     await screen.findByTestId('haul-problem');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
     await vi.advanceTimersByTimeAsync(61_000);
@@ -3532,9 +3533,29 @@ describe('the Haul page', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(screen.getByTestId('haul-table')).toBeInTheDocument();
     expect(screen.queryByTestId('haul-problem')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-where-panel')).toBeVisible(),
+    );
     const asked = vi.mocked(api.getHaul).mock.calls.length;
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(api.getHaul).toHaveBeenCalledTimes(asked);
+  });
+
+  it('asks no more once they have signed out with the first question unanswered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+    render(HaulBoard);
+    await screen.findByTestId('haul-problem');
+    (auth as typeof auth & { set: (value: AuthState) => void }).set({
+      authenticated: false,
+      loading: false,
+      user: null,
+      ownerClaimAvailable: false,
+      error: null,
+    });
+    vi.mocked(api.getHaul).mockClear();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(api.getHaul).not.toHaveBeenCalled();
   });
 
   it('is there at a press of Try again too', async () => {
