@@ -39,8 +39,8 @@
     {#key $auth.user?.account_id}
       <JournalAccountPanel>
         {#snippet first()}<PluginKeysPanel />{/snippet}
-        {#snippet beside()}<PhoneMessages /><AsAnApp /><AccountIdentityPanel /><WhereSignedIn
-          /><MyData />{/snippet}
+        {#snippet beside()}<PhoneMessages /><AsAnApp /><AccountIdentityPanel
+          /><WhereSignedIn /><MyData />{/snippet}
       </JournalAccountPanel>
     {/key}
   {:else if $auth.error}
