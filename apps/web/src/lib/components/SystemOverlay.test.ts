@@ -149,21 +149,21 @@ describe('SystemOverlay', () => {
     opener.remove();
   });
 
-  it('closes only Where it is from on the first Escape inside Inspect', async () => {
+  it('closes only How old is this? on the first Escape inside Inspect', async () => {
     render(SystemOverlayTestHost, { props: { id64: '42' as Id64 } });
     const overlay = screen.getByRole('dialog', { name: 'System Detail' });
     const trigger = await screen.findByRole('button', {
-      name: 'Where it is from',
+      name: 'How old is this?',
     });
     trigger.focus();
     await fireEvent.click(trigger);
-    const sources = screen.getByRole('dialog', { name: 'Where it is from' });
+    const sources = screen.getByRole('dialog', { name: 'How old is this?' });
     expect(sources).toHaveFocus();
 
     await fireEvent.keyDown(sources, { key: 'Escape' });
 
     expect(
-      screen.queryByRole('dialog', { name: 'Where it is from' }),
+      screen.queryByRole('dialog', { name: 'How old is this?' }),
     ).toBeNull();
     expect(overlay).toBeInTheDocument();
     expect(trigger).toHaveFocus();

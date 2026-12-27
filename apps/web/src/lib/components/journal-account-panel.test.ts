@@ -65,7 +65,7 @@ function mockUpload(res: UploadResult, batches: CommittedBatch[] = []) {
 
 async function selectFile() {
   await screen.findByText(/F123/);
-  await fireEvent.change(screen.getByLabelText('Select journal logs'), {
+  await fireEvent.change(screen.getByLabelText('Choose journal files'), {
     target: { files: [new File(['journal'], 'mine.log')] },
   });
 }
@@ -110,9 +110,11 @@ describe('private journal import', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Import journals' }),
     );
-    await screen.findByText(/2 events saved/);
+    await screen.findByText(/2 new entries\./);
     expect(
-      screen.getByText(/another.log: commander not linked/),
+      screen.getByText(
+        'another.log: it is from a commander you have not linked',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -147,11 +149,9 @@ describe('private journal import', () => {
     );
     render(JournalAccountPanel);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Some account data',
+      'Your commanders could not be looked up just now.',
     );
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Refresh account' }),
-    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByText(/F123/);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -167,7 +167,7 @@ describe('private journal import', () => {
     );
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Import could not finish. Saved progress is safe; please try again.',
+        'It broke off. What was sent is kept. Try again in a minute.',
       ),
     );
   });
@@ -215,7 +215,7 @@ describe('private journal import', () => {
         expect(importSignal?.aborted).toBe(true);
         expect(
           screen.getByText(
-            'Import stopped. Saved events remain; re-import to continue.',
+            'Stopped. What was sent is kept. To go on, press Import journals again.',
           ),
         ).toBeInTheDocument();
       }
@@ -244,7 +244,7 @@ describe('private journal import', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Import journals' }),
     );
-    await screen.findByText(/90 older events filled in/);
+    await screen.findByText(/90 older entries have more in them now/);
     await waitFor(() =>
       expect(screen.queryByText(/once more/)).not.toBeInTheDocument(),
     );
@@ -328,7 +328,7 @@ describe('private journal import', () => {
     expect(api.getFilesToSendAgain).toHaveBeenCalledOnce();
     expect(screen.queryByText(/once more/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText(/filled in/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/more in them/)).not.toBeInTheDocument();
   });
 
   it('reports a batch that needs a retry without losing saved work', async () => {
@@ -336,7 +336,7 @@ describe('private journal import', () => {
       result({
         committedShas: [hash],
         failed: [{ files: ['bad.log'], reason: 'API 413' }],
-        held: [{ name: 'bad.log', reason: 'Upload failed: API 413' }],
+        held: [{ name: 'bad.log', reason: 'not_arrived' }],
       }),
     );
     render(JournalAccountPanel);
@@ -344,8 +344,8 @@ describe('private journal import', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Import journals' }),
     );
-    await screen.findByText(/need a retry/i);
-    expect(screen.getByText(/bad.log: Upload failed/)).toBeInTheDocument();
+    await screen.findByText(/^Not all of it arrived/);
+    expect(screen.getByText(/bad.log: it did not arrive/)).toBeInTheDocument();
   });
 
   it('explains why nothing was imported when every file is held', async () => {
@@ -364,16 +364,15 @@ describe('private journal import', () => {
         held: [
           {
             name: 'huge.log',
-            reason: 'File exceeds this importer’s per-file size limit',
+            reason: 'too_big',
           },
           {
             name: 'nocmdr.log',
-            reason:
-              'Commander identity record has an invalid timestamp; file held for review',
+            reason: 'unclear_commander',
           },
           {
             name: 'empty.log',
-            reason: 'No supported events with valid timestamps',
+            reason: 'nothing_to_keep',
           },
         ],
       }),
@@ -385,9 +384,29 @@ describe('private journal import', () => {
     );
     await waitFor(() => {
       const alert = screen.getByRole('alert');
-      expect(alert).toHaveTextContent('3');
-      expect(alert).toHaveTextContent(/per-file size limit/);
-      expect(alert).toHaveTextContent(/Commander/i);
+      expect(alert).toHaveTextContent(
+        '1 file: it is too big. 1 file: it does not say which commander it is from. 1 file: there is nothing in it that ED-Finder keeps.',
+      );
     });
+    expect(screen.queryByText(/new entries/)).not.toBeInTheDocument();
+  });
+
+  it('says once why the only file was left out', async () => {
+    mockUpload(
+      result({
+        committedShas: [],
+        held: [{ name: 'notes.log', reason: 'nothing_to_keep' }],
+      }),
+    );
+    render(JournalAccountPanel);
+    await selectFile();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Import journals' }),
+    );
+    await screen.findByText('Nothing was imported');
+    expect(screen.getAllByText(/nothing in it that ED-Finder keeps/)).toEqual([
+      screen.getByText(/^notes\.log: /),
+    ]);
+    expect(screen.queryByText(/new entries/)).not.toBeInTheDocument();
   });
 });

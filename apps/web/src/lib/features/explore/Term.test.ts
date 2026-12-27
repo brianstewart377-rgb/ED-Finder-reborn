@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GLOSSARY } from '$lib/words/glossary';
@@ -133,5 +135,34 @@ describe('a word with its meaning', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       `${GLOSSARY['still-to-buy'].says} As of 21:40.`,
     );
+  });
+
+  // It is a button, and a label without `for` belongs to the first button or
+  // box inside it. The box beside it would then have no name.
+  const taken = (source: string): string[] =>
+    (source.match(/<label\b.*?<\/label>/gsu) ?? []).filter(
+      (label) => /<Term\b/u.test(label) && !/^<label\b[^<]*\sfor=/u.test(label),
+    );
+  it('is in no label on the site, which would be its own and not the box’s', () => {
+    const root = resolve(process.cwd(), 'src');
+    const pages = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.svelte'))
+      .map((name) => [name, readFileSync(resolve(root, name), 'utf8')]);
+    expect(
+      pages.filter(([, source]) => source.includes('<Term')).length,
+    ).toBeGreaterThan(30);
+    expect(
+      pages
+        .filter(([, source]) => taken(source).length > 0)
+        .map(([name]) => name),
+    ).toEqual([]);
+
+    expect(
+      taken('<label><Term of="t2" /><select></select></label>'),
+    ).toHaveLength(1);
+    expect(taken('<label for="hold"><Term of="t2" /></label>')).toEqual([]);
+    expect(
+      taken('<label>Hold</label><Term of="t2" /><label>Pad</label>'),
+    ).toEqual([]);
   });
 });

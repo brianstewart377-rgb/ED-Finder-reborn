@@ -39,7 +39,7 @@
   let layer = $state(30);
   let context: Element | null = null;
 
-  // Retain the Sources & freshness positioning contract for zoom, mobile and
+  // Keep the way it is placed for zoom, mobile and
   // visual viewports. This is a non-modal tool: it never traps focus.
   function positionPanel() {
     if (!panel || !trigger || !active) return;
