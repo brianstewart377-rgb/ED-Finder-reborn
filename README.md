@@ -811,7 +811,10 @@ on their phone.
 
 What was taken away since that night is back too, and has to be done once more. For
 example a member you stopped or an invite you took back (both on Account, "Members
-and invites"), or a plugin key that was cancelled (each member, on Account).
+and invites"), or a plugin key that was cancelled (each member, on Account). Tell the
+members too, as only they can see it: a build that somebody stopped sharing since is
+shared again, and a carrier link ("From Frontier") that somebody removed since is there
+again. Whoever did that does it once more, in Haul.
 
 #### Backups made before 23 December 2026
 

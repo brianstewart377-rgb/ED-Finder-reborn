@@ -533,6 +533,8 @@ def members(settings: Settings, name: str, replace: bool) -> int:
         say("Messages on phones are off as well. Whoever wants them switches them on again on their phone.")
     say("What was taken away since that backup is back too, for example a member you stopped, an invite you took back or a "
         "plugin key that was cancelled. Do that once more.")
+    say("Tell the members: a build that somebody stopped sharing since is shared again, and a carrier link that somebody "
+        "removed since is there again. Whoever did that does it once more, in Haul.")
     return 0
 
 
