@@ -118,16 +118,17 @@ def follow_the_readme(pi, lost, heading: str, directory: Path | None = None) -> 
     return said
 
 
-# What is not as it was: nobody is signed in with a backup, and no phone gets messages by it.
-SIGN_INS, PHONES = "v3_identity.session", "v3_private.member_phone"
+# What is not as it was: nobody is signed in with a backup, and nothing works on by it that its member may have taken
+# back since.
+SIGN_INS, TAKEN_BACK = "v3_identity.session", restore.TAKEN_BACK
 
 
 def members_are_back(pi, lost) -> None:
     counts = pi.counts()
     assert {table: counts[table] for table in lost.members} == {
-        table: 0 if table == PHONES else lost.counts[table] for table in lost.members}
+        table: 0 if table in TAKEN_BACK else lost.counts[table] for table in lost.members}
     nobody_is_in(pi)
-    same = [table for table in lost.members if table not in (SIGN_INS, PHONES)]
+    same = [table for table in lost.members if table not in (SIGN_INS, *TAKEN_BACK)]
     assert pi.contents(same) == {table: lost.contents[table] for table in same}
     assert min(lost.counts[table] for table in lost.members) > 0
 
@@ -161,7 +162,8 @@ def test_after_a_loss_the_full_backup_and_the_small_one_over_it_bring_everything
     pi.empty()
     said = follow_the_readme(pi, lost, AFTER_A_LOSS)
     assert said[0].strip() == "0", "the look first says that the new database is empty"
-    for words in ("Everybody signs in once more", "Messages on phones are off as well", "Tell the members"):
+    for words in ("Everybody signs in once more", "Messages on phones are off as well", "The carrier links with Frontier are gone",
+                  "Where each commander was last is not known", "Tell the members"):
         assert words in said[-2]
     # Which of the small backups to go on with, as another may be made by then; and the nights are back.
     assert "Now bring back %s over it" % lost.small in said[2]
@@ -174,7 +176,7 @@ def test_after_a_loss_the_full_backup_and_the_small_one_over_it_bring_everything
     differs = {table: (counts.get(table), rows) for table, rows in lost.counts.items() if counts.get(table) != rows}
     assert differs == {"v3_source.source_artifact": (lost.counts["v3_source.source_artifact"] - 1,
                                                      lost.counts["v3_source.source_artifact"]),
-                       PHONES: (0, lost.counts[PHONES])}
+                       **{table: (0, lost.counts[table]) for table in TAKEN_BACK}}
     assert readers(pi) == {the_reader(): 3}
 
 
@@ -302,7 +304,7 @@ def test_a_small_backup_from_before_the_newest_tables_comes_back(pi, lost, tmp_p
     there = pi.counts()
     newer = ("v3_private.trip", "v3_private.colony_plan")
     for table in lost.members:
-        expected = 0 if table in (*newer, PHONES) or table.startswith(("v3_observe.", "v3_state.")) else lost.counts[table]
+        expected = 0 if table in (*newer, *TAKEN_BACK) or table.startswith(("v3_observe.", "v3_state.")) else lost.counts[table]
         assert there[table] == expected, table
     assert pi.sql("SELECT count(*) FROM v3_private.haul_site_reading WHERE journal_fid IS NULL") == "1"
 

@@ -277,18 +277,28 @@ SELECT line FROM pg_temp.edf_said;
 
 # A sign-in lasts for weeks (config.py of the site), and the backup has the ones of
 # its night: with them somebody would be in again who has signed out since, or was
-# signed out, a lost phone say. The same goes for the phones that get messages. So
-# neither is brought back to use. The table of phones came with migration 067.
+# signed out, a lost phone say. So they are all ended.
+#
+# The same goes for what a member can take back at any moment, and which works on by
+# itself until they do: the phones that get messages, the carrier links, and the
+# system a commander was seen in last. Nobody can tell from a backup who has taken
+# what back since, so none of it comes back (personal_data_registry.json). Each is
+# made again by whoever still wants it. The table of phones came with migration 067.
+TAKEN_BACK = ("v3_private.member_phone", "v3_private.haul_frontier_link", "v3_private.commander_position")
 NOBODY_IN_SQL = """
 DO $nobody_in$
+DECLARE
+    one text;
 BEGIN
     UPDATE v3_identity.session SET session_state = 'REVOKED', revoked_at = GREATEST(now(), created_at),
            revocation_reason = 'backup_brought_back' WHERE session_state = 'ACTIVE';
-    IF to_regclass('v3_private.member_phone') IS NOT NULL THEN
-        DELETE FROM v3_private.member_phone;
-    END IF;
+    FOREACH one IN ARRAY ARRAY[%s] LOOP
+        IF to_regclass(one) IS NOT NULL THEN
+            EXECUTE 'DELETE FROM ' || one;
+        END IF;
+    END LOOP;
 END $nobody_in$;
-"""
+""" % ", ".join("'%s'" % table for table in TAKEN_BACK)
 
 
 def say(message: str) -> None:
@@ -531,10 +541,14 @@ def members(settings: Settings, name: str, replace: bool) -> int:
         "that was lost since.")
     if rows.get("v3_private.member_phone"):
         say("Messages on phones are off as well. Whoever wants them switches them on again on their phone.")
+    if rows.get("v3_private.haul_frontier_link"):
+        say("The carrier links with Frontier are gone as well. Whoever wants theirs links their carrier again, in Haul.")
+    if rows.get("v3_private.commander_position"):
+        say("Where each commander was last is not known now. It is again as soon as their plugin says it.")
     say("What was taken away since that backup is back too, for example a member you stopped, an invite you took back or a "
         "plugin key that was cancelled. Do that once more.")
-    say("Tell the members: a build that somebody stopped sharing since is shared again, and a carrier link that somebody "
-        "removed since is there again. Whoever did that does it once more, in Haul.")
+    say("Tell the members: a build that somebody stopped sharing since is shared again. Whoever did that does it once more, "
+        "in Haul.")
     return 0
 
 
