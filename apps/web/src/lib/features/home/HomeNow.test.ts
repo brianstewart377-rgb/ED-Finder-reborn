@@ -681,6 +681,39 @@ describe('the front page of a member', () => {
       colonyProjects.set({ version: 3, state: { projects: {} } }),
     );
 
+    it('says by when the beacon is to be placed, for the first day, whichever claim runs out first', async () => {
+      const bought = {
+        ...claim,
+        claimed_at: '2026-12-14T20:00:00Z',
+        due_at: '2027-01-11T20:00:00Z',
+      };
+      claimed(bought);
+      render(HomeNow);
+      const tile = await screen.findByTestId('now-claims');
+      expect(tile).toHaveTextContent(
+        /LP 634-1.* Place the beacon by \d\d:\d\d (today|tomorrow), if you have not yet\..*By about/u,
+      );
+      expect(
+        await within(tile).findByRole('button', {
+          name: /^Next stop in EDMC.*: LP 634-1$/u,
+        }),
+      ).toBeVisible();
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      cleanup();
+      claimed(bought, { ...CLAIM, due_at: '2026-12-20T12:00:00Z' });
+      render(HomeNow);
+      expect(await screen.findByTestId('now-claims')).toHaveTextContent(
+        /LP 634-1: \d+ days left Place the beacon by/u,
+      );
+      cleanup();
+      // Building has begun: it is placed.
+      claimed({ ...bought, first_port: 'building' });
+      render(HomeNow);
+      expect(await screen.findByTestId('now-claims')).not.toHaveTextContent(
+        'beacon',
+      );
+    });
+
     it('one press shops for the first port that is planned, and it counts', async () => {
       plan();
       claimed(claim, {
@@ -1250,7 +1283,7 @@ describe('the front page of a member', () => {
       render(HomeNow);
       await waitFor(() =>
         expect(screen.getByTestId('now-flight')).toHaveTextContent(
-          `Next target: here Where ${first.commander} is now`,
+          `You are at your next target Where ${first.commander} is now`,
         ),
       );
       cleanup();

@@ -401,7 +401,7 @@
       {#if flying && build && haul}
         <BuildTile {build} answer={haul} {others} {now} />
       {/if}
-      {#if clocks.length > 0}<ClaimsNow {clocks} />{/if}
+      {#if clocks.length > 0}<ClaimsNow {clocks} {now} />{/if}
       {#if placed.length > 0}
         <CarriersNow
           carriers={placed}

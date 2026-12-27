@@ -1,9 +1,11 @@
 <script lang="ts">
   // "First port due by about 17 January: 26 days left", wherever a claimed
   // system is shown: its card on Build, Haul and the front page. Amber in the
-  // last week. The member can set the day the game shows.
+  // last week. The member can set the day the game shows. For the first day
+  // after the claim, by when its beacon is to be placed stands above it.
   import { Timer } from '@lucide/svelte';
   import type { HaulClaim } from '$lib/api/client';
+  import BeaconBy from '$lib/features/claims/BeaconBy.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { thisMinute } from '$lib/words/this-minute';
   import { claimMarks, markClaim } from './claim-marks';
@@ -59,6 +61,7 @@
   >
     <Timer size={17} aria-hidden="true" />
     <div>
+      <BeaconBy {claim} {now} />
       <p>
         {clock.daysLeft < 0 ? 'First port was due' : 'First port due by'}
         <span class="day"
@@ -124,6 +127,9 @@
     flex: none;
     margin-top: 0.1rem;
     color: var(--accent-hi);
+  }
+  .first-port-clock :global(.beacon) {
+    margin-bottom: 0.4rem;
   }
   .late {
     border-color: var(--warn);

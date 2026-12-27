@@ -5,14 +5,13 @@
   import { resolve } from '$app/paths';
   import Key from '$lib/components/kit/Key.svelte';
   import {
+    wayWords,
     IF_ALL_THERE,
-    jumpsText,
     millions,
   } from '$lib/features/exobiology/exobiology';
   import { leg } from '$lib/features/exobiology/good-order';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import { ago } from '$lib/words/ago';
-  import { lightYears } from '$lib/features/haul/haul';
   import { seenThere } from '$lib/features/last-seen/last-seen';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import type { NextTargetStop } from '$lib/persistence/storage';
@@ -57,8 +56,9 @@
 <section aria-label="Next exobiology target" data-testid="now-target">
   <SystemTile name={stop.name} star={stop.star}>
     {#snippet above()}<h2>Next target</h2>{/snippet}
-    {#snippet under()}{jumpsText((way ?? stop).jumps)} · {lightYears(
-        way?.ly ?? stop.distance_ly,
+    {#snippet under()}{wayWords(
+        way ?? { jumps: stop.jumps, ly: stop.distance_ly },
+        here?.system.id64 === stop.id64,
       )}{/snippet}
     {#snippet dial()}{#if worth > 0}<p class="worth">
           <strong>{millions(worth, 0)}</strong>

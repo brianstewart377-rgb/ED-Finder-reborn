@@ -799,7 +799,10 @@ describe('What a member does on the Exobiology page', () => {
         cy.contains('[data-testid=exo-go]', 'Done, copy the next');
         cy.then(() => (flies = first));
         lookAgain(9);
-        cy.get('[data-testid=exo-next]').should('contain.text', 'Here · 0 ly');
+        cy.get('[data-testid=exo-next]').should(
+          'contain.text',
+          'You are at it',
+        );
         cy.get('[data-testid=exo-last-place]').should(
           'contain.text',
           `Test Commander One is playing on the gaming PC, in ${first.system.name}. Distances are from there.`,

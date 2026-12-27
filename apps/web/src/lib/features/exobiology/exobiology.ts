@@ -12,7 +12,7 @@ import type {
   ExobiologyTargets,
 } from '$lib/api/client';
 import { ago as agoToTheMinute } from '$lib/words/ago';
-import { fromArrival, isLongFlight } from '$lib/features/haul/haul';
+import { fromArrival, isLongFlight, lightYears } from '$lib/features/haul/haul';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 import { inItsWords } from '$lib/api/in-its-words';
@@ -47,9 +47,19 @@ export function jumpRange(typed: string): number | null {
   return value >= JUMP_RANGE_MIN && value <= JUMP_RANGE_MAX ? value : null;
 }
 
-export function jumpsText(jumps: number): string {
-  if (jumps === 0) return 'Here';
-  return jumps === 1 ? '1 jump' : `${jumps} jumps`;
+export const jumpsText = (jumps: number): string =>
+  jumps === 1 ? '1 jump' : `${jumps} jumps`;
+
+/** How far a target is: "3 jumps · 79 ly". `atIt`: the member is in its
+ * system. `from` is said behind the way, where there is one. */
+export function wayWords(
+  { jumps, ly }: { jumps: number; ly: number },
+  atIt: boolean,
+  { between = ' · ', from = '' }: { between?: string; from?: string } = {},
+): string {
+  if (atIt) return 'You are at it';
+  if (jumps === 0) return 'The system you searched from';
+  return `${jumpsText(jumps)}${between}${lightYears(ly)}${from && ` from ${from}`}`;
 }
 
 /** The planet's own part of its name: "A 5" of "Some System A 5". */

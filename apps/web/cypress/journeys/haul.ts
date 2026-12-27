@@ -441,6 +441,28 @@ describe('What a member does on the Haul page', () => {
             ).to.equal(headings[width]);
         });
       }
+      // How much of a good is delivered stands on its own row: over the next one
+      // it would hide that one's name.
+      cy.get('[data-testid=haul-table] tbody th[title]')
+        .eq(1)
+        .scrollIntoView()
+        .trigger('pointerover', { pointerType: 'mouse' });
+      cy.get('.kit-hint > span')
+        .should('contain.text', 't delivered')
+        .should(($hint) => {
+          const { top, bottom } = $hint[0].getBoundingClientRect();
+          const row = Cypress.$('[data-testid=haul-table] tbody th[data-hint]')
+            .eq(1)[0]
+            .getBoundingClientRect();
+          expect(top, `top of the hint at ${width}`).to.be.at.least(
+            row.top - 2,
+          );
+          expect(bottom, `foot of the hint at ${width}`).to.be.at.most(
+            row.bottom + 2,
+          );
+        });
+      cy.get('h1').first().trigger('pointerover', { pointerType: 'mouse' });
+      cy.get('.kit-hint').should('not.exist');
     }
   });
 
