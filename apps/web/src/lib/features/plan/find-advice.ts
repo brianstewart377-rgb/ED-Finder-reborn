@@ -15,7 +15,6 @@ import {
   noSlotWords,
 } from '$lib/features/explore/economy-words';
 import { FACILITY_NAMES } from '$lib/words/facilities';
-import type { CountedSlots } from './counted-slots';
 import type { PlannerLocation } from './locations';
 import { locationSlots, type PlannerModel } from './model';
 import type { Ask } from './propose';
@@ -36,21 +35,18 @@ export interface FindAdvice {
 
 const PARAM = 'find';
 
-/** Plan's address for a system, with what Find says of it first. The member's
- * own count of the body's ground slots stands in for the predicted one. */
-export function planHereQuery(
-  system: { id64: string; card: { picks: EconomyCardPick[] } | null },
-  counted: CountedSlots | null = null,
-): string {
+/** Plan's address for a system, with what Find says of it first. Where the
+ * member counted ground slots, that is the card that goes by their count. */
+export function planHereQuery(system: {
+  id64: string;
+  card: { picks: EconomyCardPick[] } | null;
+}): string {
   const params = new URLSearchParams({ system: system.id64 });
   const pick = system.card?.picks[0];
   if (pick) {
-    const mine =
-      pick.numbers.length === 1 ? counted?.at(pick.body.id).ground : null;
     const builds = pick.numbers.map((numbers) => {
       const way = mainWay(numbers);
-      const count =
-        way?.where === 'surface' ? (mine ?? numbers.ground_slots_used) : 0;
+      const count = way?.where === 'surface' ? numbers.ground_slots_used : 0;
       if (way?.where === 'surface' && count === 0) return numbers.economy;
       return [numbers.economy, way?.facility_ids[0] ?? '', count].join('*');
     });

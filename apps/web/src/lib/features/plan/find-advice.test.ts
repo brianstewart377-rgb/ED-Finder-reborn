@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hd52057,
   RECORDED_NAMES,
   recorded,
 } from '$lib/features/explore/economy-fixtures';
@@ -41,26 +42,18 @@ describe('what Find advised, in Plan’s address', () => {
     expect(adviceWords(read(planHereQuery(refinery))!, 'body 2')).toBe(
       'Refinery at body 2, a port and 7 Refinery hubs',
     );
-    const mine = {
-      ground: { slots: 1, bodies: 1 },
-      orbital: { slots: 0, bodies: 0 },
-      at: () => ({ ground: 1, orbital: null }),
-    };
-    expect(adviceWords(read(planHereQuery(refinery, mine))!, 'body 2')).toBe(
-      'Refinery at body 2, a port and 1 Refinery hub',
+    // Two slots at body 16 i of HD 52057: body 6 is then the one to go to.
+    const [pick] = hd52057('counted').card.picks.filter(
+      ({ economies }) => economies[0] === 'Refinery',
+    );
+    const mine = read(planHereQuery({ id64: '1', card: { picks: [pick] } }))!;
+    expect(mine.body).toBe(pick.body.id);
+    expect(adviceWords(mine, 'body 6')).toBe(
+      'Refinery at body 6, a port and 6 Refinery hubs',
     );
   });
 
   it('puts nothing in orbit that stands on the ground and gets no slot', () => {
-    const none = {
-      ground: { slots: 0, bodies: 1 },
-      orbital: { slots: 0, bodies: 0 },
-      at: () => ({ ground: 0, orbital: null }),
-    };
-    const counted = read(planHereQuery(refinery, none))!;
-    expect(adviceWords(counted, 'body 2')).toBe(
-      'Refinery at body 2, a port. No ground slot goes to Refinery',
-    );
     // A pair where one gets them all, as at LP 634-1 1 a. No recorded pair has
     // it: this one is given such a share.
     const pair = recorded('industrial-refinery-near-sol').results[0];
