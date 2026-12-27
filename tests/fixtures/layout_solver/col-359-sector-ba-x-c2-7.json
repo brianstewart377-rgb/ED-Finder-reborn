@@ -1,0 +1,31 @@
+{
+ "plan": {
+  "system_id64": "2007259747074",
+  "system_economy": {"reserve": null, "has_black_hole": false, "has_white_dwarf": false, "has_neutron_star": false},
+  "bodies": [
+   {"body_ref": "1", "orbital_slots": null, "surface_slots": null, "is_landable": null, "is_ringed": null, "is_belt": false, "economy": {"kind": null, "parent_ref": null, "has_rings": false}},
+   {"body_ref": "2", "orbital_slots": 2, "surface_slots": null, "is_landable": null, "is_ringed": false, "is_belt": false, "economy": {"kind": "other_star", "parent_ref": null, "in_binary_pair": true, "tidally_locked": false, "volcanism": false, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "3", "orbital_slots": 2, "surface_slots": null, "is_landable": null, "is_ringed": false, "is_belt": false, "economy": {"kind": "other_star", "parent_ref": null, "in_binary_pair": true, "tidally_locked": false, "volcanism": false, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "4", "orbital_slots": 1, "surface_slots": null, "is_landable": null, "is_ringed": false, "is_belt": false, "economy": {"kind": "other_star", "parent_ref": null, "in_binary_pair": false, "tidally_locked": false, "volcanism": false, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "5", "orbital_slots": 2, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "high_metal_content_world", "parent_ref": "4", "in_binary_pair": false, "tidally_locked": true, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "6", "orbital_slots": 3, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "4", "in_binary_pair": false, "tidally_locked": false, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "7", "orbital_slots": 1, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "4", "in_binary_pair": false, "tidally_locked": false, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "8", "orbital_slots": 3, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "4", "in_binary_pair": false, "tidally_locked": false, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "9", "orbital_slots": 2, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "4", "in_binary_pair": false, "tidally_locked": false, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "10", "orbital_slots": 2, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "4", "in_binary_pair": false, "tidally_locked": false, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "11", "orbital_slots": 1, "surface_slots": 3, "is_landable": true, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "10", "in_binary_pair": false, "tidally_locked": false, "volcanism": false, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "12", "orbital_slots": null, "surface_slots": null, "is_landable": null, "is_ringed": null, "is_belt": false, "economy": {"kind": null, "parent_ref": null, "has_rings": false}},
+   {"body_ref": "13", "orbital_slots": 1, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "4", "in_binary_pair": true, "tidally_locked": false, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}},
+   {"body_ref": "14", "orbital_slots": 1, "surface_slots": null, "is_landable": false, "is_ringed": false, "is_belt": false, "economy": {"kind": "icy_body", "parent_ref": "4", "in_binary_pair": true, "tidally_locked": false, "volcanism": true, "terraformable": false, "has_rings": false, "geological_signals": 0, "biological_signals": 0}}
+  ],
+  "sites": [
+   {"site_id": "site-01", "facility_id": "orbital_outpost_industrial", "body_ref": "10", "slot_kind": "orbital", "status": "complete", "name": null},
+   {"site_id": "site-02", "facility_id": "coriolis_station", "body_ref": "2", "slot_kind": "orbital", "status": "complete", "name": null},
+   {"site_id": "site-03", "facility_id": "surface_settlement_extraction_t1_s", "body_ref": "11", "slot_kind": "surface", "status": "complete", "name": null},
+   {"site_id": "site-04", "facility_id": "surface_settlement_agriculture_t1_m", "body_ref": "11", "slot_kind": "surface", "status": "complete", "name": null},
+   {"site_id": "site-05", "facility_id": "surface_settlement_military_t1_m", "body_ref": "11", "slot_kind": "surface", "status": "complete", "name": null}
+  ]
+ },
+ "predicted_surface_slots": [],
+ "body_names": {"1": "barycentre 1", "2": "A", "3": "B", "4": "C", "5": "C 1", "6": "C 2", "7": "C 3", "8": "C 4", "9": "C 5", "10": "C 6", "11": "C 6 a", "12": "barycentre 12", "13": "C 7", "14": "C 8"}
+}
