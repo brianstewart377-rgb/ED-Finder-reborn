@@ -96,14 +96,17 @@ export const byKeyboard = ($key: JQuery<HTMLElement>): void => {
  * the site has (apps/api/src/edfinder_api/can_claim.py). A system that is not among them is
  * left out of the answer, as the site leaves out one it does not have.
  */
-export function claimsAnswer(): void {
+export function claimsAnswer(delay = 0): void {
   cy.intercept('POST', '/api/v1/can-claim', (request) => {
     const { systems } = request.body as { systems: string[] };
     request.reply({
-      reach_ly: canClaim.reach_ly,
-      systems: systems.flatMap(
-        (id) => canClaim.systems.find((one) => one.system_id64 === id) ?? [],
-      ),
+      delay,
+      body: {
+        reach_ly: canClaim.reach_ly,
+        systems: systems.flatMap(
+          (id) => canClaim.systems.find((one) => one.system_id64 === id) ?? [],
+        ),
+      },
     });
   }).as('claims');
   // Who runs the stations in reach of LP 634-1, from Spansh's records of the
