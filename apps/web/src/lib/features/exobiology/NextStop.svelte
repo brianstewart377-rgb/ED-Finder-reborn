@@ -3,7 +3,7 @@
   // to look for on each planet, and one large button that stays where it is. It
   // copies the system's name; once that is done it marks the stop done and
   // copies the one after.
-  import { onMount, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import { Copy } from '@lucide/svelte';
   import type {
     ExobiologyStop,
@@ -12,6 +12,7 @@
     SystemNote,
   } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import FigureRow from '$lib/features/explore/FigureRow.svelte';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
@@ -84,15 +85,7 @@
   } = $props();
 
   const LINES = 3;
-  let phone = $state(false);
-  onMount(() => {
-    const query = window.matchMedia?.('(max-width: 40rem)');
-    if (!query) return;
-    const look = () => (phone = query.matches);
-    look();
-    query.addEventListener('change', look);
-    return () => query.removeEventListener('change', look);
-  });
+  const phone = createOnPhone();
   let copiedId = $state<string | null>(null);
   let said = $state('');
   let last = $state.raw<readonly ExobiologyTarget[]>([]);
@@ -106,7 +99,7 @@
           // phone they have one row, so that the large key is on the first screen.
           ...payFigures(stop, planets).map(({ text, label }) => ({
             text,
-            label: label === IF_ALL_THERE ? 'with the bonus' : label,
+            label: label === IF_ALL_THERE ? 'all of it, with the bonus' : label,
           })),
           ...(perHour(stop, planets)
             ? [{ label: 'an hour', text: millions(stop.cr_per_hour, 0) }]
@@ -224,7 +217,7 @@
       </ul>
       <FigureRow {figures} />
       {#snippet actions()}
-        {#if phone && toSend?.length}
+        {#if phone.current && toSend?.length}
           <NextOnPhone
             stop={toSend[0]}
             after={toSend[1] ?? null}

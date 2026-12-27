@@ -8,6 +8,7 @@
   import { signInEnded } from '$lib/api/while-open';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
   import Key from '$lib/components/kit/Key.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
@@ -52,6 +53,7 @@
     VIEWS.find((one) => one.id === first)?.id;
   const asked = untrack(() => named() ?? 'targets');
 
+  const phone = createOnPhone();
   let view = $state<View>(asked);
   let board = $state<ExobiologyBoard>();
   let opened = $state<readonly View[]>([asked]);
@@ -192,11 +194,28 @@
     </Key>
   {/if}
 {/snippet}
+{#snippet aboard()}
+  <AtRiskLine
+    holding={carried.answer?.holdings[0] ?? null}
+    where={whereToSell === 'not read' ? null : whereToSell}
+    asOf={together}
+    now={carried.now}
+    rangeLy={(seller ? where.of(seller) : where.chosen)?.longest_jump?.ly}
+    onshow={() => void go('mine')}
+    onbring={() => bring(null)}
+  />
+{/snippet}
+{#snippet underNext()}
+  {@render aboard()}
+  {@render toTheTrip()}
+{/snippet}
 <PageHeader
   title="Exobiology"
   facts={member ? undefined : 'The best planets to sample near you.'}
   switches={member ? views : undefined}
-  actions={trip ? toTheTrip : undefined}
+  actions={trip && !(phone.current && view === 'targets')
+    ? toTheTrip
+    : undefined}
 />
 {#if member}
   <NotAnswered
@@ -212,19 +231,10 @@
   aria-labelledby={member ? 'exo-tab-targets' : undefined}
   hidden={view !== 'targets'}
 >
-  {#if member}
-    <AtRiskLine
-      holding={carried.answer?.holdings[0] ?? null}
-      where={whereToSell === 'not read' ? null : whereToSell}
-      asOf={together}
-      now={carried.now}
-      rangeLy={(seller ? where.of(seller) : where.chosen)?.longest_jump?.ly}
-      onshow={() => void go('mine')}
-      onbring={() => bring(null)}
-    />
-  {/if}
+  {#if member && !phone.current}{@render aboard()}{/if}
   <ExobiologyBoard
     bind:this={board}
+    under={member && phone.current ? underNext : undefined}
     shown={view === 'targets'}
     sampledUpTo={upTo && atTime(upTo.at, carried.now)}
     sampledBy={upTo?.whose ?? null}

@@ -21,6 +21,7 @@ import type {
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import mine from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
+import targets from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import {
@@ -234,6 +235,39 @@ describe('above the target list', () => {
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: 'My samples' })).toHaveFocus(),
     );
+  });
+
+  it('stands under the next target on a phone, whose large key comes first', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 40rem)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    samples.mockResolvedValue({ holdings: [FIRST] });
+    vi.mocked(api.getExobiologyTargets).mockResolvedValue(
+      targets as api.ExobiologyTargets,
+    );
+    const seen_at = new Date().toISOString();
+    const { start } = targets;
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      system: start,
+      place: targets.places[start.id64 as keyof typeof targets.places],
+      seen_at,
+      source: 'plugin',
+      longest_jump: { ly: 30, at: seen_at },
+    });
+    render(ExobiologyViews);
+    const risk = await screen.findByTestId('exo-at-risk');
+    const next = await screen.findByTestId('exo-next');
+    await waitFor(() =>
+      expect(
+        next.compareDocumentPosition(screen.getByTestId('exo-at-risk')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy(),
+    );
+    expect(screen.getAllByTestId('exo-at-risk')).toHaveLength(1);
+    expect(risk).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it('says when it was so, when that is not now', async () => {
