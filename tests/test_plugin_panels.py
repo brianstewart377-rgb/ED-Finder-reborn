@@ -538,6 +538,14 @@ def test_it_is_asked_for_only_where_the_exploration_is_sent_and_the_panel_says_w
     flying.look()
     said = words(flying.screen)
     assert said[said.index("Sell them in Sol") + 1] == "14 ly"
+    # A jump later it is not known how far it is. And in its system the game says so.
+    flying.unsold.told(MY_FID, {**told(312_000_000), "sell_from": "164098653", "sell_at": {
+        "station": "Abraham Lincoln", "system": "Sol", "distance_ly": 0, "distance_to_arrival_ls": 496.0, "largest_pad": "L"}})
+    for name, number, there in (("Colonia", 3238296097059, False), ("Sol", 10477373803, True)):
+        monkeypatch.setattr(plugin.wiring, "_where", {"name": name, "number": number})
+        flying.look()
+        assert "Sell them in Sol" in words(flying.screen) and ("in this system" in words(flying.screen)) is there
+    monkeypatch.setattr(plugin.wiring, "_where", {})
     # On a trip whose next stop is to sell at one of the two places, no other is named beside it.
     trip = types.SimpleNamespace(on_trip=lambda: True, said=lambda: plugin.route.Said("Next stop 3 of 3: Sol", buy="Sell samples at Abraham Lincoln", system="Sol"),
                                  copy_next=lambda: None, just_came=lambda: None, done_here=lambda: None, trips_next=lambda: None)

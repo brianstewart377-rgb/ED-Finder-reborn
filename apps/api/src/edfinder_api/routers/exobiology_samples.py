@@ -341,8 +341,10 @@ async def exobiology_where_to_sell(request: Request, response: Response,
         async with pool.acquire() as connection:
             seen = await targets.last_seen(connection, schema, user.account_id,
                                            await _whose(connection, user.account_id, commander))
-            start = int(near) if near is not None else seen and seen.id64
-            here = await _place(connection, schema, start) if start and start < 1 << 63 else None
+            if near is None:
+                here = seen and seen.at
+            else:
+                here = await _place(connection, schema, int(near)) if 0 < int(near) < 1 << 63 else None
             if here:
                 own = await claims.claimed(connection, user.account_id)
                 found = to_sell.with_carriers(

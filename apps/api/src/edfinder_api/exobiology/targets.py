@@ -53,6 +53,8 @@ import asyncpg
 from edfinder_api.exobiology import (
     all_life, cells, my_samples, own_visits, people, position, ranking, regions, rules, sightings)
 from edfinder_api.fake_systems import not_fake_sql
+from edfinder_api.helpers import SOL_ID64
+from edfinder_api.journal.holes import position_of
 from shared_contracts.surface_pressure import true_atmospheres
 
 RADIUS_DEFAULT_LY: Final = 50
@@ -431,8 +433,42 @@ SELECT body.*
 PLACES_SQL = "SELECT id64, x_ly, y_ly, z_ly FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
 
 
-async def start_system(connection: asyncpg.Connection, schema: str, id64: int) -> Mapping[str, Any] | None:
-    return await connection.fetchrow(START_SQL.format(schema=schema), id64)
+# Where the member's own jumps say a system is, for one that is not in the
+# galaxy: one look for each, by journal_event_system_idx.
+STAR_POS_SQL = """
+SELECT asked.id AS system_id64, been.star_pos, been.system_name
+  FROM unnest($2::text[]) AS asked(id)
+ CROSS JOIN LATERAL (
+    SELECT e.event_payload->'StarPos' AS star_pos, e.event_payload->>'StarSystem' AS system_name
+      FROM v3_private.journal_event e
+     WHERE e.owner_account_id = $1
+       AND e.event_type IN ('FSDJump', 'CarrierJump', 'Location')
+       AND e.event_key->>'SystemAddress' = asked.id
+       AND jsonb_typeof(e.event_payload->'StarPos') = 'array'
+     LIMIT 1
+ ) been
+"""
+
+
+def placed(row: Mapping[str, Any]) -> tuple[float, float, float] | None:
+    """Where the galaxy has a system. One whose place is not known is kept there as Sol's."""
+    at = (row["x_ly"], row["y_ly"], row["z_ly"])
+    return at if any(at) or row["id64"] == SOL_ID64 else None
+
+
+async def start_system(connection: asyncpg.Connection, schema: str, id64: int,
+                       account_id: uuid.UUID | None = None) -> Mapping[str, Any] | None:
+    """A system's name and place. For ``account_id`` also of one that the galaxy does not have:
+    the first to fly there finds it before anybody has reported it, and their own jump says
+    what it is called and where it is."""
+    row = await connection.fetchrow(START_SQL.format(schema=schema), id64)
+    if account_id is None or row is not None and placed(row) is not None:
+        return row
+    for own in await connection.fetch(STAR_POS_SQL, account_id, [str(id64)]):
+        at, name = position_of(own["star_pos"]), own["system_name"] if row is None else row["name"]
+        if at is not None and name:
+            return {"id64": id64, "name": name, "x_ly": at[0], "y_ly": at[1], "z_ly": at[2]}
+    return row
 
 
 async def places(connection: asyncpg.Connection, schema: str,
@@ -795,7 +831,11 @@ SELECT max(event_timestamp)
    AND event_type IN ('ScanOrganic', 'SAAScanComplete', 'FSSAllBodiesFound')
 """
 EXPLORED_LATELY: Final = timedelta(hours=12)
-NAME_SQL = "SELECT name FROM {schema}.systems WHERE id64 = $1"
+# A jump into a system that nobody has reported is told at once by its number alone, and
+# its name and place come with the next lines, some two minutes later. Until then it is
+# where they were before, if that was no longer ago than this. An older place is not where
+# they are, and then it is not known.
+LINE_BEHIND: Final = timedelta(hours=1)
 BIGGEST_ID: Final = (1 << 63) - 1
 
 
@@ -823,6 +863,8 @@ class LastSeen:
     name: str
     seen_at: datetime
     source: str
+    # Where it is; None where nobody has said it.
+    at: tuple[float, float, float] | None = None
 
 
 async def explored(connection: asyncpg.Connection, account_id: uuid.UUID, whose: Whose) -> datetime | None:
@@ -845,21 +887,26 @@ async def last_seen(connection: asyncpg.Connection, schema: str, account_id: uui
         else:
             journal = await connection.fetchrow(JOURNAL_OF_ONE_SQL, account_id, list(_TRAVELLED), whose.commander_id)
             plugin = await connection.fetchrow(PLUGIN_OF_ONE_SQL, account_id, whose.journal_fid) if told else None
-        here = None
-        for row, source in sorted(((row, source) for row, source in ((plugin, "plugin"), (journal, "journal")) if row),
-                                  key=lambda one: one[0]["seen_at"], reverse=True):
-            here = here or await _place(connection, schema, row, source)
-        since = here and here.seen_at
+        rows = sorted(((row, source) for row, source in ((plugin, "plugin"), (journal, "journal")) if row),
+                      key=lambda one: one[0]["seen_at"], reverse=True)
+        since = rows[0][0]["seen_at"] if rows else None
         docked = await (connection.fetchrow(DOCKED_SQL, account_id, since) if whose is None
                         else connection.fetchrow(DOCKED_OF_ONE_SQL, account_id, since, whose.journal_fid))
-        newer = docked and await _place(connection, schema, docked, "construction_site")
-        return newer or here
+        if docked:
+            rows.insert(0, (docked, "construction_site"))
+        for row, source in rows:
+            if rows[0][0]["seen_at"] - row["seen_at"] > LINE_BEHIND:
+                break
+            if here := await _place(connection, schema, account_id, row, source):
+                return here
+        return None
 
 
-async def _place(connection: asyncpg.Connection, schema: str, row: asyncpg.Record, source: str) -> LastSeen | None:
-    """None for a system the galaxy does not have, or a number that is none."""
+async def _place(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID, row: asyncpg.Record,
+                 source: str) -> LastSeen | None:
+    """None for a system that neither the galaxy nor the member's own lines name, or a number that is none."""
     text = row["system_id64"] or ""
     if not (text.isascii() and text.isdigit()) or int(text) > BIGGEST_ID:
         return None
-    name = await connection.fetchval(NAME_SQL.format(schema=schema), int(text))
-    return None if name is None else LastSeen(int(text), name, row["seen_at"], source)
+    system = await start_system(connection, schema, int(text), account_id)
+    return None if system is None else LastSeen(int(text), system["name"], row["seen_at"], source, placed(system))

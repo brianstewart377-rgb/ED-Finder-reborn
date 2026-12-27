@@ -91,7 +91,7 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
     seen = await targets.last_seen(connection, schema, account_id, whose)
     async with connection.transaction(readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(targets.STATEMENT_TIMEOUT_MS))
-        here = seen and _placed(seen.id64, (await targets.places(connection, schema, [seen.id64])).get(seen.id64))
+        here = seen and seen.at
         near = seen.name if seen and here else None
         if await codex.REPORTED.read(connection) is None:
             raise NotRead

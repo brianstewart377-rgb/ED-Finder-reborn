@@ -42,6 +42,7 @@ AROUND = json.loads((ROOT / "tests/fixtures/exobiology/spansh-known-by-name.json
 ADDRESS = "/api/v1/exobiology/unreported"
 MEMBER = uuid.UUID(int=7)
 START = NAMES["near"]["start"]
+COLONIA = "3238296097059"
 # Two of the numbers missing near it, and one that is there.
 MISSING, ANOTHER, KNOWN = "Hypou Aim YF-W c15-0", "Hypou Aim YF-W c15-1", "Hypou Aim YF-W c15-14"
 
@@ -208,6 +209,9 @@ class Galaxy:
         self.bare = list(bare)
         self.asked: dict[str, list] = {}
         self.inhabited = True
+        # The members whose own jump into Colonia, or the start, names it, where the galaxy does not have it.
+        self.jumped: tuple = ()
+        self.has_start = True
         self.settings: list[tuple] = []
 
     @asynccontextmanager
@@ -234,7 +238,7 @@ class Galaxy:
 
     async def fetchrow(self, _, id64):
         return {"id64": id64, "name": START["name"], **dict(zip(("x_ly", "y_ly", "z_ly"), START["at"], strict=True))} \
-            if id64 == START["id64"] else None
+            if id64 == START["id64"] and self.has_start else None
 
     async def fetch(self, statement, *values):
         if statement == unreported.BEEN_SQL:
@@ -250,12 +254,18 @@ class Galaxy:
             if self.slow == "by name":
                 raise asyncpg.exceptions.QueryCanceledError("canceling statement due to statement timeout")
             cells, *place, reach, account, most = values
-            assert account == MEMBER and place == START["at"]
+            assert account == MEMBER
             self.asked["cells"] = cells
-            near = sorted((one for one in self.bare if one.distance_ly ** 2 <= reach), key=lambda one: one.distance_ly)
-            assert all(targets.grid_key(*(math.floor(value / 10) for value in one.at)) in cells for one in near)
-            return [{"id64": one.id64, "name": one.name, "distance": one.distance_ly,
-                     **dict(zip(("x_ly", "y_ly", "z_ly"), one.at, strict=True))} for one in near[:most]]
+            near = sorted(((ly, one) for one in self.bare if (ly := math.dist(one.at, place)) ** 2 <= reach),
+                          key=lambda pair: pair[0])
+            assert all(targets.grid_key(*(math.floor(value / 10) for value in one.at)) in cells for _, one in near)
+            return [{"id64": one.id64, "name": one.name, "distance": ly,
+                     **dict(zip(("x_ly", "y_ly", "z_ly"), one.at, strict=True))} for ly, one in near[:most]]
+        if statement == targets.STAR_POS_SQL:
+            account, (one,) = values
+            theirs = {COLONIA: ("Colonia", [-9530.5, -910.28125, 19808.125]), str(START["id64"]): (START["name"], START["at"])}
+            return [{"system_id64": one, "system_name": theirs[one][0], "star_pos": theirs[one][1]}] \
+                if one in theirs and account in self.jumped else []
         (ids,) = values
         if statement == unreported.HEARD_SQL:
             self.named("heard", ids)
@@ -455,6 +465,19 @@ def test_what_cannot_be_answered(site):
     assert site(galaxy, system="10477373803").status_code == 404 and galaxy.asked == {}
     slow = site(Galaxy({}, slow="all"))
     assert slow.status_code == 503 and slow.headers["retry-after"] == "30"
+
+
+def test_it_begins_where_they_are_the_first_and_only_for_them(site):
+    galaxy = Galaxy({})
+    galaxy.jumped = (uuid.uuid4(),)
+    assert site(galaxy, system=COLONIA).status_code == 404
+    galaxy.jumped = (MEMBER,)
+    answer = site(galaxy, system=COLONIA)
+    assert answer.status_code == 200 and answer.json()["start"] == {"id64": COLONIA, "name": "Colonia"}
+    # There it is of most use: the same answer as if the galaxy had the system.
+    galaxy = Galaxy(names("near"), bare=around())
+    galaxy.has_start, galaxy.jumped = False, (MEMBER,)
+    assert site(galaxy).json() == json.loads(FIXTURE.read_text(encoding="utf-8"))
 
 
 def test_it_is_limited_as_a_search_is(site):

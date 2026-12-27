@@ -256,7 +256,7 @@ async def ask_plugin_targets(
     async with _searching:
         try:
             async with pool.acquire() as conn:
-                start = await targets.start_system(conn, schema, body.system)
+                start = await targets.start_system(conn, schema, body.system, account)
                 if start is None:
                     return PluginTargets(known=False, stops=[])
                 found = await targets.read(conn, schema, species, (start["x_ly"], start["y_ly"], start["z_ly"]),

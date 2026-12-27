@@ -207,6 +207,22 @@ def test_a_place_to_sell_in_words(told, words):
     assert (found and found.words()) == words
 
 
+def test_only_the_game_says_whether_they_are_in_its_system_and_a_jump_ends_how_far_it_was():
+    """ED-Finder can be a jump behind, or not have the system they are in."""
+    achenar, sol, beyond = ({"name": name, "number": number} for name, number in (("Achenar", 164098653), ("Sol", 10477373803), ("Colonia", 3238296097059)))
+    flight = "25,940 ls from the star · no large pad"
+    small = plugin.buyer(SMALL, "10477373803")
+    # EDMC has not said where they are yet; they are where ED-Finder has them; and they are there.
+    assert small.seen_from({}).words() == small.seen_from(sol).words() == "Test Outpost, Achenar · 3.3 ly, " + flight
+    assert small.seen_from(achenar).words() == "Test Outpost, Achenar · in this system, " + flight
+    # They have jumped on: not a word of how far it is, until it is known from there.
+    assert small.seen_from(beyond).words() == "Test Outpost, Achenar · " + flight
+    # It was in the system they have left. An older ED-Finder does not say which one it means.
+    for left in (plugin.buyer({**NEAR, "distance_ly": 0}, "10477373803"), plugin.buyer({**NEAR, "distance_ly": 0})):
+        assert left.seen_from(sol).far == "in this system" and left.seen_from(beyond).words() == "Abraham Lincoln, Sol"
+    assert plugin.buyer(NEAR).seen_from(beyond).far == "14 ly"
+
+
 def test_it_is_named_only_while_the_samples_are():
     unsold = plugin.Unsold()
     unsold.told(MY_FID, {**WORTH, "worth_cr": 99_000_000, "sell_at": NEAR})
