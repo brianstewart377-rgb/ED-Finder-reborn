@@ -782,13 +782,10 @@ describe('What a member does on the Haul page', () => {
         cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
         cy.get('[data-testid=haul-where-open]').click();
         cy.get('[data-testid=haul-find]').click();
-        cy.get('[data-testid=edmc-send]').click();
-        cy.contains('For whom?').should('be.visible');
         cy.get('[data-testid=edmc-for]')
           .should('have.length', 2)
           .first()
-          .should('have.text', 'Test Commander Two')
-          .and('have.focus');
+          .should('contain.text', 'Send to Test Commander Two');
         cy.injectAxe();
         cy.checkA11y('#haul-where-panel');
         nothingScrollsSideways();

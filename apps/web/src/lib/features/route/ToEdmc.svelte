@@ -2,7 +2,8 @@
   // "Send to EDMC", for stops to buy at and for a trip: the key while they have
   // not been sent, and the place in the list once they have. With two
   // commanders each has a list of their own: they go to the one who is picked
-  // for the whole site, and with All it is asked for whom.
+  // for the whole site, and with All each has a key, whoever plays now or
+  // played last first.
   import { tick, type Snippet } from 'svelte';
   import { Route as RouteIcon } from '@lucide/svelte';
   import type { HaulCommander, MyRoute, RouteStop } from '$lib/api/client';
@@ -142,7 +143,7 @@
           <Key
             disabled={route.busy}
             onclick={() => void send(one.journal_fid)}
-            data-testid="edmc-for">{one.commander_name}</Key
+            data-testid="edmc-another">{one.commander_name}</Key
           >
           {#if instead}<small>{instead}</small>{/if}
         </li>
@@ -186,13 +187,31 @@
         </div>
       {/each}
       {#if others.length}{@render also?.(others)}{/if}
+    {:else if two && !chosen}
+      {#each others as one, at (one.journal_fid)}
+        <div class="line">
+          <Key
+            kind={at === 0 ? 'main' : 'quiet'}
+            disabled={route.busy}
+            onclick={() => void send(one.journal_fid)}
+            data-testid="edmc-for"
+          >
+            {#snippet icon()}<RouteIcon
+                size={18}
+                aria-hidden="true"
+              />{/snippet}
+            Send to {one.commander_name}
+          </Key>
+          <small>{place(one.journal_fid) ?? (at === 0 ? note : '')}</small>
+        </div>
+      {/each}
+      {@render also?.(route.commanders)}
     {:else}
       <div class="line">
         <Key
           kind="main"
           disabled={route.busy}
-          aria-expanded={two && !chosen ? asking : undefined}
-          onclick={() => void (two && !chosen ? ask() : send(chosen))}
+          onclick={() => void send(chosen)}
           data-testid="edmc-send"
         >
           {#snippet icon()}<RouteIcon size={18} aria-hidden="true" />{/snippet}
@@ -204,7 +223,7 @@
               <button type="button" onclick={() => void ask()}
                 >For another commander</button
               >{/if}
-            {two && !chosen ? note : (place(chosen ?? null) ?? note)}</small
+            {place(chosen ?? null) ?? note}</small
           >
         {/if}
       </div>

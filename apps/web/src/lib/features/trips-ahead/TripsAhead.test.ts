@@ -1027,8 +1027,7 @@ describe('one trip, planned and flown', () => {
     const ones =
       'Test Commander One: “All winter” is still going in the flight log, so this one is not started there.';
     expect(others()).toEqual([ones]);
-    await press('Send to EDMC');
-    await press('Test Commander One');
+    await press('Send to Test Commander One');
     await waitFor(() => expect(log()).toHaveTextContent('stop 1 of 6 is next'));
     expect(others()).toEqual([ones]);
     expect(await tickBox()).toBeChecked();
@@ -1043,8 +1042,7 @@ describe('one trip, planned and flown', () => {
     theRoutes.commanders = [ONE, TWO];
     await theTrip();
     await tickBox();
-    await press('Send to EDMC');
-    await press('Test Commander Two');
+    await press('Send to Test Commander Two');
     await waitFor(() =>
       expect(inTheLog()[0]).toContain('Test Commander Two: in the flight log'),
     );
