@@ -3,18 +3,22 @@
 import type {
   AuthSessionResponse,
   ExternalIdentityResponse,
+  SignIn,
 } from './generated/types.gen';
 import {
   authLogoutApiV1AuthLogoutPost,
   authSessionApiV1AuthSessionGet,
   claimOwnerApiV1AuthOwnerClaimPost,
+  endSignIn as endSignInCall,
   frontierLinkApiV1AuthFrontierLinkPost,
   listIdentitiesApiV1AuthIdentitiesGet,
+  listSignIns as listSignInsCall,
   signOutEverywhere as signOutEverywhereCall,
   unlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDelete,
 } from './generated/sdk.gen';
 
 export type AuthIdentity = ExternalIdentityResponse;
+export type { SignIn };
 
 export const getAuthSession = async (
   signal?: AbortSignal,
@@ -48,6 +52,16 @@ export const unlinkAuthIdentity = async (
 export const authLogout = async <T = AuthSessionResponse>(): Promise<T> =>
   (await authLogoutApiV1AuthLogoutPost({ throwOnError: true }))
     .data as unknown as T;
+
+/** Each browser the member is signed in with, this one first. */
+export const getSignIns = async (
+  signal?: AbortSignal,
+): Promise<readonly SignIn[]> =>
+  (await listSignInsCall({ throwOnError: true, signal })).data;
+
+export const endSignIn = async (signInId: string): Promise<void> => {
+  await endSignInCall({ throwOnError: true, path: { sign_in_id: signInId } });
+};
 
 /** Ends every session of the account, in every browser. */
 export const signOutEverywhere = async (): Promise<void> => {

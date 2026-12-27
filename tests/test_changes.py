@@ -60,6 +60,7 @@ NOTHING = {
     "POST /api/v1/auth/frontier/carrier": "goes to Frontier; the way back says it",
     "POST /api/v1/auth/logout": "ends the asker's own session",
     "POST /api/v1/auth/logout/everywhere": "ends their sessions, which each page is told by the 401",
+    "DELETE /api/v1/auth/sign-ins/{sign_in_id}": "ends one of their sessions, which its pages are told by the 401",
     "POST /api/v1/auth/owner/claim": "once in the life of a site",
     # Seen on the owner's own page of members alone, which reads itself again.
     "POST /api/v1/members/invites": "an invite",

@@ -136,6 +136,69 @@ describe('Signing out', () => {
       cy.contains('.workspace-header button', 'Sign in').should('be.visible');
     });
 
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const)
+    it(`is done for a phone that is gone, from Account, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/auth/identities', { body: [] });
+      cy.intercept('GET', '/api/v1/auth/commanders', { body: [] });
+      cy.intercept('GET', '/api/v1/journal/send-again', { files: 0 });
+      const [here, desk, phone] = [
+        ['2026-12-24T09:00:00Z', '2026-12-26T19:00:00Z'],
+        ['2026-12-01T20:15:00Z', '2026-12-25T12:30:00Z'],
+        ['2026-11-30T08:40:00Z', '2026-12-20T21:04:00Z'],
+      ].map(([signed_in_at, last_visit_at], at) => ({
+        sign_in_id: `00000000-0000-4000-8000-00000000000${at + 1}`,
+        signed_in_at,
+        last_visit_at,
+        this_browser: at === 0,
+      }));
+      let there = [here, desk, phone];
+      cy.intercept('GET', '/api/v1/auth/sign-ins', (request) =>
+        request.reply(there),
+      );
+      cy.intercept('DELETE', '/api/v1/auth/sign-ins/*', (request) => {
+        there = there.filter((one) => !request.url.endsWith(one.sign_in_id));
+        request.reply({ statusCode: 204 });
+      }).as('end');
+      visit('/account');
+      cy.document().then((page) => {
+        page.documentElement.dataset.look = look;
+      });
+      cy.get('[data-testid=sign-in]').should('have.length', 3);
+      cy.get('[data-testid=sign-in]')
+        .first()
+        .should('contain.text', 'This browser')
+        .find('button')
+        .should('not.exist');
+      cy.contains('[data-testid=sign-in]', 'Last visit 20 Dec 2026')
+        .should('contain.text', 'Signed in since 30 Nov 2026')
+        .contains('button', 'Sign out')
+        .click();
+      cy.get('[data-testid=ask]')
+        .should('contain.text', 'with the last visit 20 Dec 2026')
+        .contains('button', 'Sign it out')
+        .click();
+      cy.wait('@end')
+        .its('request.url')
+        .should('match', /000000000003$/u);
+      cy.contains('[role=status]', 'That browser is signed out.').should(
+        'have.focus',
+      );
+      cy.get('[data-testid=sign-in]').should('have.length', 2);
+      // Still in, here.
+      cy.get('[data-testid=sign-out]').should('be.visible');
+      nothingScrollsSideways();
+    });
+
   it('asks before a Frontier account is unlinked, and Back on a phone is no', () => {
     cy.viewport(390, 844);
     aSignedOutVisitor();
