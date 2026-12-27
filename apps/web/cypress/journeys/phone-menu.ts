@@ -3,6 +3,7 @@ import {
   aMembersNotes,
   aSignedOutVisitor,
   LP_634_1,
+  nobodySeenYet,
   noPaceYet,
   noStopsSent,
   nothingScrollsSideways,
@@ -68,6 +69,7 @@ describe('The menu on a phone', () => {
       placesToSell();
       aMembersNotes();
       theSystemsPageAnswers();
+      nobodySeenYet();
       cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
         system_id64: LP_634_1,
         bodies_known: 0,
