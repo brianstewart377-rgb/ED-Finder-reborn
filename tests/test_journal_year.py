@@ -99,7 +99,7 @@ def test_a_year_says_what_a_trip_over_the_same_days_says(lines, zone):
     found, trip = read(lines, "2026", zone), f.read_trip(lines, "2026-01-01", "2026-12-31", zone)
     assert (found.jumps, len(found.systems)) == (trip["jumps"], trip["systems"])
     assert round(found.light_years, 1) == trip["light_years"]
-    assert (found.bodies, found.first_discoveries) == (trip["bodies_scanned"], trip["first_discoveries"])
+    assert (found.bodies, len(found.first_discoveries)) == (trip["bodies_scanned"], trip["first_discoveries"])
     assert (len(found.samples), sum(one[3] for one in found.samples)) == (trip["samples"], trip["sampled_cr"])
     assert found.sold_samples_cr + found.sold_scans_cr == trip["earned_cr"] > 0
 
@@ -132,8 +132,9 @@ def test_the_farthest_place_is_from_sol_and_one_they_flew_to():
 
 def test_a_scan_from_the_year_before_is_no_first_discovery_of_this_one():
     again = [j.changed(one, one["timestamp"].replace("2026-12", "2027-01")) for one in MINE if one["event"] in ("Scan", "FSDJump")]
-    assert read(again, "2027").first_discoveries == read(MINE, "2026").first_discoveries == 9
-    assert read([*MINE, *again], "2027").first_discoveries == 0
+    assert read(again, "2027").first_discoveries == read(MINE, "2026").first_discoveries
+    assert len(read(MINE, "2026").first_discoveries) == 9
+    assert read([*MINE, *again], "2027").first_discoveries == set()
 
 
 def test_who_was_first_to_walk_there_is_what_their_own_first_scan_says():
@@ -161,6 +162,14 @@ def test_two_commanders_are_one_member_and_a_place_both_were_at_is_one():
     assert whole.days[date(2026, 12, 20)].jumps == sum(one.days[date(2026, 12, 20)].jumps for one in each)
     assert whole.read_to == max(one.read_to for one in each)
     assert year.together(each[:1]) is each[0]
+
+
+def test_two_who_fly_side_by_side_find_a_star_once():
+    # The game says to each of them that nobody had found it.
+    mine, theirs = (year.Part(first_discoveries=set(found)) for found in (
+        [("1", "0"), ("1", "4")], [("1", "4"), ("2", "0")]))
+    assert year.together([mine, theirs]).first_discoveries == {("1", "0"), ("1", "4"), ("2", "0")}
+    assert mine.first_discoveries == {("1", "0"), ("1", "4")}
 
 
 def stops(*steps: tuple[float, float, bool]) -> list[flight_log.Stop]:
@@ -209,8 +218,8 @@ def test_it_is_kept_for_the_day_and_an_hour_while_they_fly(monkeypatch):
     monkeypatch.setattr(year, "_kept", year.OrderedDict())
     who, one = uuid.uuid4(), uuid.uuid4()
 
-    async def now(period="2026"):
-        return (await year._part(None, who, one, period, "UTC")).jumps
+    async def now(period="2026", flown=("2026-12-20", "2026-12-19")):
+        return (await year._part(None, who, one, period, "UTC", flown)).jumps
 
     async def run():
         assert await asyncio.gather(now(), now()) == [1, 1]
@@ -227,6 +236,12 @@ def test_it_is_kept_for_the_day_and_an_hour_while_they_fly(monkeypatch):
         clock[0] += 25 * 3_600
         assert await now() == 4
         assert await now("2025") == 5 and await now() == 4
+        # Five minutes later they have uploaded what was missing: that is read at once.
+        clock[0] += 300
+        changes.tell(who, changes.FLOWN)
+        more = ("2026-12-20", "2026-12-19", "2026-01-03")
+        assert await now() == 4
+        assert await now(flown=more) == 6 and await now(flown=more) == 6
     asyncio.run(run())
 
 
@@ -311,6 +326,16 @@ def test_the_site_reads_what_the_same_lines_give_without_a_database(flown, zone)
             assert told[name] == want[name], name
         # Nothing was built, and Haul is there to say so.
         assert told["built"] == {"builds": 0, "ports": 0, "tonnes": 0, "people": 0, "systems": []}
+
+
+@pytest.mark.db
+def test_what_is_uploaded_after_the_first_look_is_there_at_the_next(flown):
+    before, = asked(flown, ("2026", {}))
+    earlier = [j.changed(one, one["timestamp"].replace("2026-12", "2026-03")) for one in MINE if one["event"] == "FSDJump"]
+    send(flown, {j.FIRST: earlier})
+    after, = asked(flown, ("2026", {}))
+    assert (before.json()["first_day"], before.json()["jumps"]) == ("2026-11-30", 11)
+    assert after.json()["first_day"].startswith("2026-03") and after.json()["jumps"] == 11 + len(earlier) > 11
 
 
 @pytest.mark.db

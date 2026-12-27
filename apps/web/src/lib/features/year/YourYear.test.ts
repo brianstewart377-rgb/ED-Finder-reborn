@@ -7,6 +7,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import { ApiError } from '@ed-finder/api-client/core';
+import { QueryClient } from '@tanstack/svelte-query';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
@@ -96,6 +98,28 @@ describe('a year', () => {
     );
   });
 
+  it('is asked again when they come back from an upload', async () => {
+    const client = new QueryClient();
+    const { unmount } = render(Host, { asked: '2026', client });
+    await screen.findByTestId('year-figures');
+    unmount();
+    asked.mockResolvedValue({ ...everybody, light_years: 12_345 });
+    render(Host, { asked: '2026', client });
+    await waitFor(() =>
+      expect(text(screen.getByTestId('year-figures'))).toContain('12,345'),
+    );
+    expect(asked).toHaveBeenCalledTimes(2);
+    // The next time the site is away: what there was stays.
+    asked.mockRejectedValue(new Error('away'));
+    await client.refetchQueries();
+    expect(text(screen.getByTestId('year-figures'))).toContain('12,345');
+    expect(screen.queryByText('Try again')).toBeNull();
+    asked.mockRejectedValue(new ApiError(401, '/journal/year/2026', {}));
+    await client.refetchQueries();
+    expect(await screen.findByText('Sign in again to see it.')).toBeTruthy();
+    expect(screen.queryByTestId('year-figures')).toBeNull();
+  });
+
   it('is asked for one commander once they are chosen', async () => {
     await open();
     await fireEvent.click(
@@ -153,5 +177,26 @@ describe('without a year to show', () => {
     render(Host, { asked: null });
     await fireEvent.click(await screen.findByText('Try again'));
     await screen.findByTestId('year-figures');
+  });
+  it('asks nobody to sign in while the site does not answer', async () => {
+    session.set({
+      loading: false,
+      authenticated: false,
+      user: null,
+      error: 'away',
+    });
+    render(Host, { asked: null });
+    expect(
+      await screen.findByText(/ED-Finder does not answer just now/u),
+    ).toBeTruthy();
+    expect(screen.queryByText('Sign in to see your year')).toBeNull();
+  });
+  it('offers no other try where there is too much to add up', async () => {
+    asked.mockRejectedValue(new ApiError(422, '/journal/year/2026', {}));
+    render(Host, { asked: '2026' });
+    expect(text(await screen.findByRole('alert'))).toBe(
+      'One of its months has more lines than ED-Finder adds up at once.',
+    );
+    expect(screen.queryByText('Try again')).toBeNull();
   });
 });

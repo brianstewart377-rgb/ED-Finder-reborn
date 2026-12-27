@@ -16,8 +16,9 @@ the bodies of the first month that seemed new.
 
 **It is kept for the day**, in memory alone, for each commander and each year or
 month. Where the member's journals have grown since it is read again, once an hour
-at most: while they fly there are new lines every two minutes. One is read at a
-time, for the whole site.
+at most: while they fly there are new lines every two minutes. Where they have a day
+in it that they had not, it is read again at once: so what they upload is there when
+they come back. One is read at a time, for the whole site.
 
 - A body scanned twice is one, and a first discovery when the game said that nobody
   had found it. One of the first month that this commander had scanned before is
@@ -154,7 +155,7 @@ class Part:
     systems: set[str] = field(default_factory=set)
     bodies: int = 0
     mapped: int = 0
-    first_discoveries: int = 0
+    first_discoveries: set[Place] = field(default_factory=set)
     # The planets they stood on, by system and body: those nobody had walked on
     # before, and those of which the game did not say.
     walked: set[Place] = field(default_factory=set)
@@ -269,7 +270,7 @@ def part_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Iter
     flight_log.join(stops)
     day_at = {row["event_timestamp"]: row["day"] for row in (*lines.jumps, *lines.organic)}
     found = Part(bodies=len(lines.scanned), mapped=len(lines.mapped),
-                 first_discoveries=len(lines.new.difference(known_before)),
+                 first_discoveries=lines.new.difference(known_before),
                  sold_samples_cr=lines.sold_samples_cr, sold_scans_cr=lines.sold_scans_cr, read_to=lines.read_to)
     for stop in stops:
         day = _day_of(day_at, stop.at) if stop.came_by else None
@@ -304,14 +305,15 @@ def part_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Iter
 
 def together(parts: Sequence[Part]) -> Part:
     """Several commanders as one. A system both were at is one, and so is a planet both
-    stood on; what they scanned and mapped is added up."""
+    stood on and a star that was new to both: side by side the game says so to each. What
+    they scanned and mapped is added up."""
     if len(parts) == 1:
         return parts[0]
     whole = Part()
     for part in parts:
-        for name in ("jumps", "light_years", "bodies", "mapped", "first_discoveries", "sold_samples_cr", "sold_scans_cr"):
+        for name in ("jumps", "light_years", "bodies", "mapped", "sold_samples_cr", "sold_scans_cr"):
             setattr(whole, name, getattr(whole, name) + getattr(part, name))
-        for name in ("systems", "walked", "walked_first", "walked_unknown"):
+        for name in ("systems", "first_discoveries", "walked", "walked_first", "walked_unknown"):
             getattr(whole, name).update(getattr(part, name))
         whole.samples.extend(part.samples)
         for day, came_to in part.days.items():
@@ -361,31 +363,40 @@ def _picture(pictures: Mapping[str, codex_pictures.Picture], species: str,
 # -- reading ------------------------------------------------------------------------------------
 
 
-# (when it was read, the member's count of new journal lines then, what it came to)
-_kept: OrderedDict[tuple[uuid.UUID, uuid.UUID, str, str], tuple[float, int, Part]] = OrderedDict()
+class Held(NamedTuple):
+    at: float
+    # The member's count of new journal lines then, and the days they had in it.
+    count: int
+    flown: tuple[str, ...]
+    part: Part
+
+
+_kept: OrderedDict[tuple[uuid.UUID, uuid.UUID, str, str], Held] = OrderedDict()
 _reading = asyncio.Lock()
 
 
-def _still_good(key: tuple[uuid.UUID, uuid.UUID, str, str]) -> Part | None:
-    if (held := _kept.get(key)) is None:
+def _still_good(key: tuple[uuid.UUID, uuid.UUID, str, str], flown: tuple[str, ...]) -> Part | None:
+    held = _kept.get(key)
+    if held is None or held.flown != flown:
         return None
-    age = time.monotonic() - held[0]
-    unchanged = changes.count(key[0], changes.FLOWN) == held[1]
-    return held[2] if age < (KEPT_FOR if unchanged else KEPT_WHILE_FLYING) else None
+    unchanged = changes.count(key[0], changes.FLOWN) == held.count
+    return held.part if time.monotonic() - held.at < (KEPT_FOR if unchanged else KEPT_WHILE_FLYING) else None
 
 
-async def _part(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UUID, period: str, zone: str) -> Part:
-    """What one commander's lines come to, kept or read now."""
+async def _part(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UUID, period: str, zone: str,
+                flown: tuple[str, ...]) -> Part:
+    """What one commander's lines come to, kept or read now. ``flown``: the days they
+    have in it, as the flight log says them now."""
     key = (account_id, commander_id, period, zone)
-    if (good := _still_good(key)) is not None:
+    if (good := _still_good(key, flown)) is not None:
         return good
     async with _reading:
         # Two tabs ask at once: the second finds it here.
-        if (good := _still_good(key)) is not None:
+        if (good := _still_good(key, flown)) is not None:
             return good
         count = changes.count(account_id, changes.FLOWN)
         part = await _read(pool, account_id, commander_id, days_of(period), zone)
-        _kept[key] = (time.monotonic(), count, part)
+        _kept[key] = Held(time.monotonic(), count, flown, part)
         _kept.move_to_end(key)
         while len(_kept) > KEPT_MOST:
             _kept.popitem(last=False)
@@ -498,7 +509,7 @@ def answer(period: str, zone: str, commanders: Sequence[Mapping[str, Any]], comm
         "systems": len(whole.systems),
         "bodies": whole.bodies,
         "mapped": whole.mapped,
-        "first_discoveries": whole.first_discoveries,
+        "first_discoveries": len(whole.first_discoveries),
         "walked": len(whole.walked),
         "walked_first": len(whole.walked_first),
         "walked_unknown": len(whole.walked_unknown - whole.walked_first),
@@ -527,8 +538,11 @@ async def year(pool: asyncpg.Pool, account_id: uuid.UUID, period: str, commander
     if commander_id is not None and not whose:
         raise NotTheirs
     days = days_of(period)
-    parts = {one["commander_id"]: await _part(pool, account_id, uuid.UUID(one["commander_id"]), period, zone)
-             for one in whose if any(days.first.isoformat() <= day <= days.last.isoformat() for day in one["days"])}
+    parts = {}
+    for one in whose:
+        if flown := tuple(day for day in one["days"] if days.first.isoformat() <= day <= days.last.isoformat()):
+            parts[one["commander_id"]] = await _part(
+                pool, account_id, uuid.UUID(one["commander_id"]), period, zone, flown)
     async with pool.acquire() as conn:
         pictures = await codex_pictures.listed(conn) if any(part.samples for part in parts.values()) else {}
         made = await built(conn, account_id, galaxy_schema, days, whose[0]["journal_fid"] if commander_id else None)

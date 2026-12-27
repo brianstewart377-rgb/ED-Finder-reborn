@@ -5,8 +5,10 @@
   // (apps/api/src/edfinder_api/journal/year.py) and keeps it for the day.
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { ApiError } from '@ed-finder/api-client/core';
   import { createQuery } from '@tanstack/svelte-query';
   import { getYear } from '$lib/api/client';
+  import { goesWith } from '$lib/api/pulse';
   import { queryKeys } from '$lib/api/query';
   import { signInEnded } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
@@ -16,6 +18,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Select from '$lib/components/kit/Select.svelte';
+  import SiteAway from '$lib/components/SiteAway.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { pickedCommander } from '$lib/features/build/commanders';
   import { counted, credits } from '$lib/features/exobiology/my-samples';
@@ -62,13 +65,22 @@
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getYear(of, one, timeZone(), signal),
       enabled: account !== null,
-      // The site keeps it for the day; so does the page.
-      staleTime: 30 * 60_000,
+      // The site has it in memory, and knows when it has to be read again: so it
+      // is asked at every visit, as after an upload on the Account page.
+      staleTime: 0,
+      ...goesWith({ flown: 120, haul: 600 }),
       refetchOnWindowFocus: false,
       retry: 0,
     };
   });
-  const told = $derived(account ? answer.data : undefined);
+  /** After any trouble but a sign-in that ended, what there was stays. */
+  const told = $derived(
+    account && !signInEnded(answer.error) ? answer.data : undefined,
+  );
+  /** More lines than the site adds up: another try would not help. */
+  const tooMuch = $derived(
+    answer.error instanceof ApiError && answer.error.status === 422,
+  );
   $effect(() => {
     if (told)
       commanders = told.commanders.flatMap(({ journal_fid: fid, ...one }) =>
@@ -136,20 +148,24 @@
   {/snippet}
 </PageHeader>
 
-{#if !$auth.loading && !account}
+{#if !account && $auth.error}
+  <SiteAway />
+{:else if !$auth.loading && !account}
   <Panel title="Sign in to see your year">
     <p>
       It is made from your own journals and your builds, and only you see it.
     </p>
   </Panel>
-{:else if answer.isError}
+{:else if answer.isError && !told}
   <Panel title="Your year could not be read">
     <p role="alert">
       {signInEnded(answer.error)
         ? 'Sign in again to see it.'
-        : 'ED-Finder could not add it up right now.'}
+        : tooMuch
+          ? 'One of its months has more lines than ED-Finder adds up at once.'
+          : 'ED-Finder could not add it up right now.'}
     </p>
-    {#if !signInEnded(answer.error)}
+    {#if !signInEnded(answer.error) && !tooMuch}
       <Key onclick={() => void answer.refetch()}>Try again</Key>
     {/if}
   </Panel>

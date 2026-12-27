@@ -3,10 +3,12 @@
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import YourYear from './YourYear.svelte';
 
-  let { asked = null }: { asked?: string | null } = $props();
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  let {
+    asked = null,
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    }),
+  }: { asked?: string | null; client?: QueryClient } = $props();
 </script>
 
 <QueryClientProvider {client}>
