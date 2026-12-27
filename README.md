@@ -806,12 +806,21 @@ docker start edfinder-api edfinder-eddn
 **Everybody signs in once more after a backup was brought back**, the full one or
 the small one. A sign-in lasts for weeks, and the backup has the ones of its night:
 one of them could be on a phone that was lost since. So `restore.py` ends them all.
-It also switches messages on phones off: whoever wants them switches them on again
-on their phone.
+
+Three things more do not come back, because a member can take them back at any moment
+and nobody can tell from a backup who has done so since. The script says so at its end,
+where the backup had any:
+
+- Messages on phones are off. Whoever wants them switches them on again on their phone.
+- The carrier links with Frontier are gone. Whoever wants theirs links their carrier
+  again, in Haul.
+- Where each commander was last is not known, until their plugin says it again.
 
 What was taken away since that night is back too, and has to be done once more. For
 example a member you stopped or an invite you took back (both on Account, "Members
-and invites"), or a plugin key that was cancelled (each member, on Account).
+and invites"), or a plugin key that was cancelled (each member, on Account). Tell the
+members too, as only they can see it: a build that somebody stopped sharing since is
+shared again. Whoever did that does it once more, in Haul.
 
 #### Backups made before 23 December 2026
 
