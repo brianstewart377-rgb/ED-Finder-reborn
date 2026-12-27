@@ -167,6 +167,189 @@ describe('What a member meets first', () => {
     });
   }
 
+  // The systems are those of the Exobiology journeys, as the page keeps what its
+  // last search found. Who plays, and whose the build is, is made up.
+  for (const [width, height, look] of [
+    [390, 844, 'hud'],
+    [1568, 1000, 'steel'],
+  ] as const) {
+    it(`sees where to go next while one of two explores, the other’s build beside it, ${width} wide, ${look}`, () => {
+      const ONE = 'F1000001';
+      const TWO = 'F1000002';
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      noPaceYet();
+      aMembersMarks();
+      placesToSell();
+      const kept = aMembersStops([
+        { journal_fid: ONE, commander_name: 'Test Commander One' },
+        { journal_fid: TWO, commander_name: 'Test Commander Two' },
+      ]);
+      cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
+        const [stop] = found.stops;
+        // What the day has brought: made up, in the shape of the flight log's.
+        cy.intercept('GET', '/api/v1/journal/flight-log/days?*', {
+          commanders: [
+            {
+              commander_id: 'one',
+              journal_fid: ONE,
+              name: 'Test Commander One',
+              days: ['2026-12-15'],
+            },
+          ],
+          time_zone: 'UTC',
+        });
+        cy.intercept('GET', '/api/v1/journal/flight-log/days/2026-12-15?*', {
+          commander_id: 'one',
+          time_zone: 'UTC',
+          day: '2026-12-15',
+          jumps: 16,
+          light_years: 714,
+          bodies_scanned: 20,
+          earned_cr: 1_153_000_000,
+          stops: [],
+        });
+        cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) => {
+          const [one, two] = lastSeenIn(
+            AN_HOUR_AFTER,
+            {
+              system: found.start,
+              place: found.places[found.start.id64],
+              who: 'One',
+              ago: 1,
+              ly: 30,
+              pc: 'Gaming PC',
+            },
+            { ...SOL, who: 'Two', ago: 2900, ly: 30, pc: null },
+          ).commanders;
+          const exploring = {
+            ...one,
+            explored_at: new Date(AN_HOUR_AFTER).toISOString(),
+          };
+          request.reply({ ...exploring, commanders: [exploring, two] });
+        });
+        cy.fixture('journeys/exobiology-my-samples.json').then((samples) => {
+          const [, one] = samples.holdings;
+          cy.intercept('GET', '/api/v1/exobiology/my-samples', {
+            ...samples,
+            holdings: [
+              one,
+              {
+                ...one,
+                commander: 'Test Commander One',
+                journal_fid: ONE,
+                read_to: new Date(AN_HOUR_AFTER).toISOString(),
+              },
+              {
+                ...one,
+                commander: 'Test Commander Two',
+                journal_fid: TWO,
+                samples: [],
+                samples_total: 0,
+                samples_cr: 0,
+                scans: null,
+                total_cr: 0,
+              },
+            ].map((each, at) =>
+              at === 0 ? { ...each, commander: null, journal_fid: null } : each,
+            ),
+          });
+        });
+        cy.fixture('journeys/haul/haul.json').then((haul) =>
+          cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+            ...haul,
+            claims_known: true,
+            my_commanders: [
+              { journal_fid: ONE, commander_name: 'Test Commander One' },
+              { journal_fid: TWO, commander_name: 'Test Commander Two' },
+            ],
+            builds: [
+              {
+                ...haul.builds[0],
+                journal_fid: TWO,
+                read_at: new Date(AN_HOUR_AFTER - 6 * 86_400_000).toISOString(),
+              },
+            ],
+          }),
+        );
+        cy.fixture('journeys/haul/session-member.json').then((session) => {
+          cy.clock(AN_HOUR_AFTER, ['Date']);
+          cy.visit('/', {
+            onBeforeLoad(page) {
+              withoutGraphics(page);
+              page.localStorage.setItem('ed-finder:look:v1', look);
+              page.localStorage.setItem(
+                `ed-finder:next-targets:v1:${session.user.account_id}`,
+                JSON.stringify({
+                  whose: ONE,
+                  found_at: new Date(AN_HOUR_AFTER - 9 * 3_600_000),
+                  start: found.start.name,
+                  range_ly: 30,
+                  stops: [
+                    {
+                      id64: stop.system.id64,
+                      name: stop.system.name,
+                      jumps: stop.jumps,
+                      distance_ly: stop.distance_ly,
+                      place: found.places[stop.system.id64],
+                      star: 'K',
+                      known: true,
+                      planets: stop.targets.map(
+                        (planet: {
+                          body_id: string;
+                          body_name: string;
+                          pay_cr: number;
+                          pay_if_there_cr: number;
+                        }) => ({
+                          id: planet.body_id,
+                          name: planet.body_name.slice(
+                            stop.system.name.length + 1,
+                          ),
+                          check: 'land.',
+                          worth_cr: planet.pay_cr,
+                          there_cr: planet.pay_if_there_cr,
+                          chance: 0.69,
+                        }),
+                      ),
+                    },
+                  ],
+                }),
+              );
+            },
+          });
+        });
+        cy.get('[data-testid=now-flight]').within(() => {
+          cy.contains('Exploring now · Test Commander One').should(
+            'be.visible',
+          );
+          cy.contains('h2', stop.system.name).should('be.visible');
+          cy.contains('69%').should('be.visible');
+          cy.contains('Not sold yet').should('exist');
+          cy.contains('Sold today').should('exist');
+          cy.contains('16 jumps, 714 ly').should('exist');
+          cy.contains('button', 'Next stop in EDMC').click();
+          cy.contains('Next in EDMC').should('be.visible');
+        });
+        cy.then(() => {
+          expect(kept[0].commander).to.equal(ONE);
+          expect(kept[0].stops[0]).to.include({ system: stop.system.name });
+        });
+      });
+      cy.get('[data-testid=now-build-tile]').should(
+        'contain.text',
+        'Building: Test Commander Two',
+      );
+      cy.get('[data-testid=now-build]').should('not.exist');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y();
+    });
+  }
+
   // The port is one of a real system's, with the figures of a docking there
   // (tests/test_ports_seen.py), as if it were the member's. The rest is made
   // up: what a member is told is tests/test_last_visit.py's.

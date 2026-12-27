@@ -9,7 +9,10 @@ import type {
   HaulClaim,
   HaulGood,
 } from '$lib/api/client';
+import type { Marks } from '$lib/features/exobiology/exobiology';
+import { leg } from '$lib/features/exobiology/good-order';
 import { credits } from '$lib/features/exobiology/my-samples';
+import { nextTarget } from '$lib/features/exobiology/next-targets';
 import {
   countedIds,
   isForgotten,
@@ -20,7 +23,11 @@ import {
   type CountChoices,
 } from '$lib/features/haul/haul';
 import { findPlannerProject, recordToPlanner } from '$lib/features/plan/model';
-import type { ColonyProjectRecord } from '$lib/persistence/storage';
+import type {
+  ColonyProjectRecord,
+  NextTargets,
+  NextTargetStop,
+} from '$lib/persistence/storage';
 
 /** The build the member docked at last, of those that count in Haul: what
  * they unticked there, or an installation they have not been at for a
@@ -40,6 +47,27 @@ export function buildInHand(
           : best,
       null,
     );
+}
+
+/** The furthest any search looks. From further away another one is the next. */
+const NEAR_LY = 100;
+/** The next target of the last search, for one who is here by now. */
+export function nextFrom(
+  kept: NextTargets | null,
+  marks: Marks,
+  now: Date,
+  here: NextTargetStop['place'],
+): NextTargetStop | null {
+  const near =
+    kept && here
+      ? {
+          ...kept,
+          stops: kept.stops.filter(
+            ({ place }) => !place || leg(here, place, 1).ly <= NEAR_LY,
+          ),
+        }
+      : kept;
+  return nextTarget(near, marks, now);
 }
 
 /** What was being built when the member went away, and no longer counts by
@@ -99,21 +127,23 @@ export function plannedFirstPort(
   return first?.status === 'planned' ? first.site_id : null;
 }
 
-/** The three goods to see to first: what is still to buy, or, once the
- * carriers hold all of it, what is still to deliver. */
+/** The three goods to see to first, and how many more there are: what is still
+ * to buy, or, once the carriers hold all of it, what is still to deliver. */
 export function mostNeeded(build: HaulBuild): {
   what: 'Still to buy' | 'Still to deliver';
   goods: { good: HaulGood; tonnes: number }[];
+  more: number;
 } {
   const buying = build.needs.goods.some((good) => good.to_buy > 0);
   const tonnes = (good: HaulGood) => (buying ? good.to_buy : good.left);
+  const all = build.needs.goods
+    .map((good) => ({ good, tonnes: tonnes(good) }))
+    .filter((one) => one.tonnes > 0)
+    .sort((a, b) => b.tonnes - a.tonnes);
   return {
     what: buying ? 'Still to buy' : 'Still to deliver',
-    goods: build.needs.goods
-      .map((good) => ({ good, tonnes: tonnes(good) }))
-      .filter((one) => one.tonnes > 0)
-      .sort((a, b) => b.tonnes - a.tonnes)
-      .slice(0, 3),
+    goods: all.slice(0, 3),
+    more: Math.max(0, all.length - 3),
   };
 }
 
@@ -146,12 +176,42 @@ export function tripsLeft(
     : null;
 }
 
-/** All of the member's commanders together, when they carry anything unsold. */
+/** Under this it is not worth a place on the front page. */
+const WORTH_A_WORD_CR = 1_000_000;
+/** With what may be sold or lost already. */
+const cargo = (one: ExobiologyHolding): number =>
+  (one.older ?? []).reduce((sum, { worth_cr }) => sum + worth_cr, one.total_cr);
+
+/** Whose: all of the member's commanders together, this one alone, or the one of
+ * the others who carries most. */
+export type Whose =
+  'all' | Readonly<{ only: string | null }> | Readonly<{ not: string | null }>;
+export function holdingOf(
+  answer: ExobiologyMySamples | undefined,
+  whose: Whose,
+): ExobiologyHolding | null {
+  const all = answer?.holdings ?? [];
+  if (whose === 'all') return all[0] ?? null;
+  // One commander is all of them, and is not named anywhere.
+  if (all.length < 2) return 'only' in whose ? (all[0] ?? null) : null;
+  const each = all.filter((one) => one.journal_fid);
+  return (
+    ('only' in whose
+      ? each.find((one) => one.journal_fid === whose.only)
+      : each
+          .filter((one) => one.journal_fid !== whose.not)
+          .toSorted((one, other) => cargo(other) - cargo(one))[0]) ?? null
+  );
+}
+/** What is carried unsold, where that is worth a word. */
 export function unsoldOf(
   answer: ExobiologyMySamples | undefined,
+  whose: Whose = 'all',
 ): ExobiologyHolding | null {
-  const holding = answer?.holdings[0];
-  return holding && holding.total_cr > 0 ? holding : null;
+  const holding = holdingOf(answer, whose);
+  return holding && holding.total_cr > 0 && cargo(holding) >= WORTH_A_WORD_CR
+    ? holding
+    : null;
 }
 
 /** "117 M in samples, 3.0 M in scans". */

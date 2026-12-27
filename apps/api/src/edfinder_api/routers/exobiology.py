@@ -349,6 +349,9 @@ class ExobiologyLastSeenThere(ExobiologyLastSeen):
     place: Optional[ExobiologyCoords] = None
     # None while it is not known: the site has only just started.
     plays: Optional[ExobiologyPlays] = None
+    # When they last mapped, sampled or found all of a system, if that was in the
+    # last twelve hours: a page is then about that, and not about hauling.
+    explored_at: Optional[datetime] = None
 
 
 class ExobiologyCommanderSeen(ExobiologyLastSeenThere):
@@ -358,9 +361,6 @@ class ExobiologyCommanderSeen(ExobiologyLastSeenThere):
     commander: str
     # Their Frontier ID, as the choice of a commander is kept by.
     journal_fid: str
-    # When they last mapped, sampled or found all of a system. Only while more than
-    # one of the member's commanders plays, for a page that nobody has begun yet.
-    explored_at: Optional[datetime] = None
 
 
 class ExobiologyWhereSeen(ExobiologyLastSeenThere):
@@ -863,15 +863,17 @@ async def exobiology_last_seen(request: Request, response: Response,
         if len(theirs) < 2:
             mine = theirs[0]["journal_fid"] if theirs else ""
             newest = _still(newest, lines, mine)
-            return ExobiologyWhereSeen(**await _there(connection, schema, user.account_id, newest), plays=plays.get(mine))
-        both = sum(one is not None and one.now for one in plays.values()) > 1
+            whose = targets.Whose(theirs[0]["commander_id"], mine) if theirs else None
+            return ExobiologyWhereSeen(
+                **await _there(connection, schema, user.account_id, newest), plays=plays.get(mine),
+                explored_at=await targets.explored(connection, user.account_id, whose) if whose else None)
         found = []
         for one in theirs:
             whose = targets.Whose(one["commander_id"], one["journal_fid"])
             seen = _still(await targets.last_seen(connection, schema, user.account_id, whose), lines, whose.journal_fid)
             found.append((seen, ExobiologyCommanderSeen(
                 commander=one["commander_name"], journal_fid=whose.journal_fid, plays=plays[whose.journal_fid],
-                explored_at=await targets.explored(connection, user.account_id, whose) if both else None,
+                explored_at=await targets.explored(connection, user.account_id, whose),
                 **await _there(connection, schema, user.account_id, seen, whose))))
         found.sort(key=lambda one: one[0].seen_at.timestamp() if one[0] else 0, reverse=True)
         # Whoever was seen last: the jump beside it is theirs too. Where it is not

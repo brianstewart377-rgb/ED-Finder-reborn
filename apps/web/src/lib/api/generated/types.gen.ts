@@ -2131,6 +2131,10 @@ export type ExobiologyCommanderSeen = {
     place?: ExobiologyCoords | null;
     plays?: ExobiologyPlays | null;
     /**
+     * Explored At
+     */
+    explored_at?: string | null;
+    /**
      * Commander
      */
     commander: string;
@@ -2138,10 +2142,6 @@ export type ExobiologyCommanderSeen = {
      * Journal Fid
      */
     journal_fid: string;
-    /**
-     * Explored At
-     */
-    explored_at?: string | null;
 };
 
 /**
@@ -3172,6 +3172,10 @@ export type ExobiologyWhereSeen = {
     longest_jump?: ExobiologyLongestJump | null;
     place?: ExobiologyCoords | null;
     plays?: ExobiologyPlays | null;
+    /**
+     * Explored At
+     */
+    explored_at?: string | null;
     /**
      * Commanders
      */

@@ -1394,7 +1394,11 @@ def places(site, monkeypatch):
     async def one_commander(*_):
         return [{"commander_id": uuid.uuid4(), "journal_fid": "F1", "commander_name": "Test Commander One"}]
 
+    async def never_explored(*_):
+        return None
+
     monkeypatch.setattr(route, "verified_commanders", one_commander)
+    monkeypatch.setattr(targets, "explored", never_explored)
     monkeypatch.setattr(targets, "last_seen", last_seen)
     monkeypatch.setattr(targets, "places", where)
     monkeypatch.setattr(to_sell, "nearest", nearest)
@@ -1498,18 +1502,33 @@ def test_it_says_up_to_when_they_were_there_and_who_is_playing(site, places, mon
                  one["plays"] and (one["plays"]["now"], one["plays"]["pc"]), one["explored_at"] is not None)
                 for one in answer["commanders"]]
 
-    assert told() == [("F2", 20, None, False), ("F1", 36, None, False)]
+    assert told() == [("F2", 20, None, False), ("F1", 36, None, True)]
     lines = [(pc, "F1", ago(3)), (pc, "F2", ago(20))]
     plays = {"F1": playing.Plays(True, ago(50), pc), "F2": playing.Plays(False, ago(51))}
-    assert told() == [("F1", 3, (True, "gaming PC"), False), ("F2", 20, (False, None), False)] and looked == []
-    # Each on a PC of their own: then it is asked who explores.
+    # Who explored lately is asked of each: a page is about what they do.
+    assert told() == [("F1", 3, (True, "gaming PC"), True), ("F2", 20, (False, None), False)]
+    assert looked == ["F1", "F2"] * 2
     lines = [(pc, "F1", ago(3)), (laptop, "F2", ago(2))]
     plays["F2"] = playing.Plays(True, ago(9), laptop)
     assert told() == [("F2", 2, (True, "laptop"), False), ("F1", 3, (True, "gaming PC"), True)]
 
 
-def test_one_commander_is_not_listed_apart(site, places):
+def test_one_commander_is_not_listed_apart(site, places, monkeypatch):
     assert site("/api/v1/exobiology/last-seen").json()["commanders"] == []
+    mine, asked = targets.Whose(uuid.uuid4(), "F1"), []
+
+    async def commanders(*_):
+        return [{**mine._asdict(), "commander_name": "Test Commander One"}]
+
+    async def explored(_, account_id, whose):
+        asked.append((account_id, whose))
+        return SEEN_AT
+
+    monkeypatch.setattr(route, "verified_commanders", commanders)
+    monkeypatch.setattr(targets, "explored", explored)
+    answer = site("/api/v1/exobiology/last-seen").json()
+    assert answer["commanders"] == [] and datetime.fromisoformat(answer["explored_at"]) == SEEN_AT
+    assert asked == [(MEMBER, mine)]
 
 
 def test_a_members_own_ports_are_looked_for_in_the_systems_they_claimed(site, places):
