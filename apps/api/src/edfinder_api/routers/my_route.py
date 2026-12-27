@@ -132,6 +132,8 @@ class PluginUnsold(BaseModel):
     # the nearest of all, and else the large pad when it is nearer than that one.
     sell_at: Optional[PluginSellAt] = None
     sell_at_large_pad: Optional[PluginSellAt] = None
+    # The number of the system that ``distance_ly`` is from. The plugin may be one jump further.
+    sell_from: Optional[str] = None
 
 
 class RouteMoved(BaseModel):
@@ -360,9 +362,10 @@ async def ask_plugin_route(
         if flying is not None and (found := await unsold_now.of(conn, account, flying["commander_id"])) is not None:
             unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to)
             if body.sell and found.worth_cr >= sell_now.WORTH_SAYING:
-                places = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))
-                if places is not None:
-                    unsold.sell_at, unsold.sell_at_large_pad = _where_to_sell(places, datetime.now(timezone.utc))
+                buys = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))
+                if buys is not None:
+                    unsold.sell_at, unsold.sell_at_large_pad = _where_to_sell(buys.places, datetime.now(timezone.utc))
+                    unsold.sell_from = str(buys.from_id64)
         elsewhere = await sent_elsewhere.of(conn, account, key.plugin_key_id) if body.elsewhere else None
         if shown is None:
             return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked, carrier_jumps=jumps, unsold=unsold,

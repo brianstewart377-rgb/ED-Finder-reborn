@@ -39,6 +39,7 @@ FIXTURE = ROOT / "apps/web/cypress/fixtures/journeys/exobiology-unreported.json"
 ADDRESS = "/api/v1/exobiology/unreported"
 MEMBER = uuid.UUID(int=7)
 START = NAMES["near"]["start"]
+COLONIA = "3238296097059"
 # Two of the numbers missing near it, and one that is there.
 MISSING, ANOTHER, KNOWN = "Hypou Aim YF-W c15-0", "Hypou Aim YF-W c15-1", "Hypou Aim YF-W c15-14"
 
@@ -197,6 +198,8 @@ class Galaxy:
         self.systems, self.heard, self.been, self.slow = systems, set(heard), set(been), slow
         self.asked: dict[str, list] = {}
         self.inhabited = True
+        # The members whose own jump into Colonia names it, where the galaxy does not have it.
+        self.jumped: tuple = ()
         self.settings: list[tuple] = []
 
     @asynccontextmanager
@@ -231,6 +234,10 @@ class Galaxy:
             self.asked["people"], *places = values
             return [{"id": one, "ly": from_people(place)}
                     for one, place in zip(values[0], zip(*places, strict=True), strict=True)]
+        if statement == targets.STAR_POS_SQL:
+            account, (one,) = values
+            return [{"system_id64": one, "system_name": "Colonia", "star_pos": [-9530.5, -910.28125, 19808.125]}] \
+                if one == COLONIA and account in self.jumped else []
         (ids,) = values
         if statement == unreported.HEARD_SQL:
             self.asked["heard"] = ids
@@ -346,6 +353,15 @@ def test_what_cannot_be_answered(site):
     assert site(galaxy, system="10477373803").status_code == 404 and galaxy.asked == {}
     slow = site(Galaxy({}, slow=True))
     assert slow.status_code == 503 and slow.headers["retry-after"] == "30"
+
+
+def test_it_begins_where_they_are_the_first_and_only_for_them(site):
+    galaxy = Galaxy({})
+    galaxy.jumped = (uuid.uuid4(),)
+    assert site(galaxy, system=COLONIA).status_code == 404
+    galaxy.jumped = (MEMBER,)
+    answer = site(galaxy, system=COLONIA)
+    assert answer.status_code == 200 and answer.json()["start"] == {"id64": COLONIA, "name": "Colonia"}
 
 
 def test_it_is_limited_as_a_search_is(site):

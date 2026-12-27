@@ -17,13 +17,12 @@ import asyncio
 from dataclasses import replace
 import logging
 import time
-from typing import Any, Final, Optional
+from typing import Any, Final, NamedTuple, Optional
 import uuid
 
 import asyncpg
 
 from edfinder_api.exobiology import own_carrier, targets, to_sell
-from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.v3_schema import current_generation_schema
 
 log = logging.getLogger("ed_finder")
@@ -41,15 +40,18 @@ _found: dict[int, tuple[float, to_sell.Places]] = {}
 _not_before: dict[uuid.UUID, float] = {}
 
 
-async def _look(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Optional[to_sell.Places]:
+class Found(NamedTuple):
+    places: to_sell.Places
+    # The system it was looked from: how far they are, is from there.
+    from_id64: int
+
+
+async def _look(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Optional[Found]:
     schema = await current_generation_schema(connection)
     seen = await targets.last_seen(connection, schema, account_id, whose) if schema is not None else None
-    if schema is None or seen is None:
+    if schema is None or seen is None or seen.at is None:
         return None
-    # A place that is not known is kept as Sol's.
-    here = (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
-    if here is None or not (any(here) or seen.id64 == SOL_ID64):
-        return None
+    here = seen.at
     now = time.monotonic()
     until, places = _found.get(seen.id64, (0.0, to_sell.Places()))
     if now >= until:
@@ -58,10 +60,11 @@ async def _look(connection: Any, account_id: uuid.UUID, whose: targets.Whose) ->
         _found[seen.id64] = (now + LASTS, places)
         while len(_found) > KEPT_MAX:
             del _found[next(iter(_found))]
-    return replace(places, carrier=(await own_carrier.nearest(connection, schema, account_id, here)).samples)
+    carrier = (await own_carrier.nearest(connection, schema, account_id, here)).samples
+    return Found(replace(places, carrier=carrier), seen.id64)
 
 
-async def of(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Optional[to_sell.Places]:
+async def of(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Optional[Found]:
     """For one of the member's own commanders; the caller knows that. None where it is not known
     where they are, or it could not be found in a moment. Call it outside a transaction."""
     if time.monotonic() < _not_before.get(account_id, 0.0):

@@ -8634,6 +8634,10 @@ export type PluginUnsold = {
     as_of?: string | null;
     sell_at?: PluginSellAt | null;
     sell_at_large_pad?: PluginSellAt | null;
+    /**
+     * Sell From
+     */
+    sell_from?: string | null;
 };
 
 /**

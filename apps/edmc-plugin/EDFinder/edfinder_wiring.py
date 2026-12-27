@@ -135,7 +135,7 @@ def _on_board() -> "tuple[str, tuple[Buyer, ...]]":
     if _unsold is None or _life is None or not _explore_choice().deaths():
         return "", ()
     fid = _life.shown_fid()
-    return _unsold.words(fid), _unsold.where(fid)
+    return _unsold.words(fid), tuple(one.seen_from(_where) for one in _unsold.where(fid))
 
 
 def _over_here() -> "tuple[list[str], bool]":

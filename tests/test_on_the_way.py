@@ -232,6 +232,17 @@ def test_a_system_whose_place_nobody_knows_is_passed_over(way):
     assert len(way.asked) == 1
 
 
+def test_a_way_from_a_system_that_only_their_own_jump_names(way, monkeypatch):
+    async def start_system(_, schema, id64, account_id):
+        assert (schema, id64, account_id) == ("v3_gen_test", 7, MEMBER)
+        x, y, z = place(real.ETA_CARINAE)
+        return {"id64": 7, "name": "Colonia", "x_ly": x, "y_ly": y, "z_ly": z}
+    monkeypatch.setattr(targets, "start_system", start_system)
+    assert way(7, CORNER, SELLING).status_code == 200 and way.asked[0][2] == along.piece(WAY, 0)
+    # One stop left is a way too.
+    assert way(7, CORNER).status_code == 200
+
+
 @pytest.mark.parametrize("systems, params", [
     ((), {}), ((real.ETA_CARINAE,), {}), ((real.ETA_CARINAE, "Sol"), {}), ((1,) * 102, {}),
     (TRIP, {"from_ly": -1}), (TRIP, {"from_ly": "nan"}), (TRIP, {"from_ly": "inf"})])

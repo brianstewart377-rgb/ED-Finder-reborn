@@ -706,7 +706,7 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
         (codex.FINDS_SQL, [account, commanders, codex.LINES_MAX + 1], ""),
         (codex.SCANNED_SQL, [account, commanders, ["M", "K"], ["High metal content body"], codex.SCANNED_MAX + 1], ""),
-        (codex.STAR_POS_SQL, [account, systems], "SystemAddress"),
+        (targets.STAR_POS_SQL, [account, systems], "SystemAddress"),
         (before_them.WALKED_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (own_visits.OWN_SQL, [account, list(own_visits._EVENTS), systems], "SystemAddress"),
     ]

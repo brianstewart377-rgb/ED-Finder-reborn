@@ -201,21 +201,6 @@ SELECT e.owner_commander_id AS commander_id, e.event_key->>'SystemAddress' AS sy
  LIMIT $5
 """
 SYSTEMS_SQL = "SELECT id64, name, x_ly, y_ly, z_ly FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
-# Where the member's own jumps say a system is, for one that is not in the
-# galaxy: one look for each, by journal_event_system_idx.
-STAR_POS_SQL = """
-SELECT asked.id AS system_id64, been.star_pos, been.system_name
-  FROM unnest($2::text[]) AS asked(id)
- CROSS JOIN LATERAL (
-    SELECT e.event_payload->'StarPos' AS star_pos, e.event_payload->>'StarSystem' AS system_name
-      FROM v3_private.journal_event e
-     WHERE e.owner_account_id = $1
-       AND e.event_type IN ('FSDJump', 'CarrierJump', 'Location')
-       AND e.event_key->>'SystemAddress' = asked.id
-       AND jsonb_typeof(e.event_payload->'StarPos') = 'array'
-     LIMIT 1
- ) been
-"""
 
 Rows = Sequence[Mapping[str, Any]]
 
@@ -532,7 +517,7 @@ async def systems_known(connection: asyncpg.Connection, schema: str | None, acco
     found = {str(row["id64"]): System(row["name"], where if any(where) or row["id64"] == SOL_ID64 else None)
              for row in rows for where in [(row["x_ly"], row["y_ly"], row["z_ly"])]}
     if missing := [str(one) for one in asked if found.get(str(one), System()).at is None]:
-        for row in await connection.fetch(STAR_POS_SQL, account_id, missing):
+        for row in await connection.fetch(targets.STAR_POS_SQL, account_id, missing):
             known = found.get(row["system_id64"], System())
             found[row["system_id64"]] = System(known.name or row["system_name"], position_of(row["star_pos"]))
     return found
@@ -601,10 +586,7 @@ async def _here(connection: asyncpg.Connection, schema: str | None, account_id: 
         seen = await targets.last_seen(connection, schema, account_id) if schema else None
     except asyncpg.QueryCanceledError:
         return None
-    if seen is None:
-        return None
-    where = (await targets.places(connection, schema or "", [seen.id64])).get(seen.id64)
-    return region_number(regions.at(where)) if where and (any(where) or seen.id64 == SOL_ID64) else None
+    return region_number(regions.at(seen.at)) if seen and seen.at else None
 
 
 async def _reported(connection: asyncpg.Connection) -> frozenset[tuple[str, str | None, int]]:

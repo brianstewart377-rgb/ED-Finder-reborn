@@ -195,7 +195,7 @@ class Plugin:
         assert answer.status_code == 200, answer.text
         assert "unsold" in answer.json() and answer.json()["route"] is None and answer.json()["moved"] is False
         found = answer.json()["unsold"]
-        return found and {name: value for name, value in found.items() if value is not None or not name.startswith("sell_at")}
+        return found and {name: value for name, value in found.items() if value is not None or not name.startswith("sell_")}
 
     async def sends(self, *lines, fid=upload.MY_FID) -> None:
         self.files += 1
@@ -298,7 +298,7 @@ def test_where_to_sell_comes_with_it_only_where_it_is_asked_for_and_worth_a_word
     seen_at = datetime(2026, 12, 20, tzinfo=timezone.utc)
     near = to_sell.Station("Test Outpost", "Outpost", 1, "Achenar", 3.2614, 25_940.2, "M", seen_at)
     large = to_sell.Station("Abraham Lincoln", "Orbis Starport", 2, "Sol", 14.4, None, "L", seen_at)
-    asked, places = [], [to_sell.Places(near, large), None]
+    asked, places = [], [sell_now.Found(to_sell.Places(near, large), 3932277478106), None]
 
     async def of(_, account_id, whose):
         asked.append((account_id, whose.journal_fid))
@@ -321,7 +321,8 @@ def test_where_to_sell_comes_with_it_only_where_it_is_asked_for_and_worth_a_word
     assert whole == {**plain, "sell_at": {"station": "Test Outpost", "system": "Achenar", "distance_ly": 3.3,
                                           "distance_to_arrival_ls": 25_940.2, "largest_pad": "M"},
                      "sell_at_large_pad": {"station": "Abraham Lincoln", "system": "Sol", "distance_ly": 14.4,
-                                           "distance_to_arrival_ls": None, "largest_pad": "L"}}
+                                           "distance_to_arrival_ls": None, "largest_pad": "L"},
+                     "sell_from": "3932277478106"}
     assert asked == [(upload.MINE, upload.MY_FID)] * 2
 
 

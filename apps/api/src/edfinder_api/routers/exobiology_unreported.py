@@ -85,7 +85,7 @@ async def exobiology_unreported(
     started = time.monotonic()
     try:
         async with pool.acquire() as connection:
-            start = await targets.start_system(connection, schema, id64)
+            start = await targets.start_system(connection, schema, id64, user.account_id)
             if start is None:
                 raise HTTPException(404, "ED-Finder does not have that system.", headers=PRIVATE)
             found = await unreported.read(connection, schema, (start["x_ly"], start["y_ly"], start["z_ly"]),

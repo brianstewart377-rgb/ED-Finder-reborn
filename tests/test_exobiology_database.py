@@ -20,6 +20,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import json
 import os
+import types
 import uuid
 
 import asyncpg
@@ -388,6 +389,7 @@ def test_a_statement_is_ended_after_its_time(galaxy, monkeypatch):
 def last_seen(galaxy: Galaxy, account: uuid.UUID = MINE,
               whose: targets.Whose | None = None) -> targets.LastSeen | None:
     async def work(connection):
+        await as_the_sites_own(connection)
         return await targets.last_seen(connection, galaxy.schema, account, whose)
     return on_the_database(galaxy, work)
 
@@ -423,11 +425,78 @@ def test_the_newest_place_a_member_was_seen(galaxy):
     seen = last_seen(galaxy)
     assert (seen.id64, seen.name, seen.source) == (LOGGED, real.records()[LOGGED]["name"], "journal")
     assert seen.seen_at == day + timedelta(days=1)
-    # A system the galaxy does not have, or a number that is none, is passed over.
+    # A number that is none: it is not known where they are now, and not said to be where they were days ago.
     jumped(galaxy, "FSDJump", "18446744073709551615", day + timedelta(days=3))
-    assert last_seen(galaxy).id64 == MAPPED
+    assert last_seen(galaxy) is None
     # Nobody else's.
     assert last_seen(galaxy, THEIRS) is None
+
+
+# A real system that is not in this galaxy.
+UNREPORTED, ITS_NAME, ITS_PLACE = 3238296097059, "Colonia", (-9530.5, -910.28125, 19808.125)
+ITS_JUMP = {"StarSystem": ITS_NAME, "StarPos": list(ITS_PLACE)}
+
+
+@pytest.fixture
+def pioneer(galaxy):
+    """They docked at a building site at home a week ago, and explore now, 20 minutes ago in a system
+    that the galaxy has. ``then``: they have jumped on into one that nobody has reported."""
+    def clear():
+        for table in ("journal_event", "haul_site_reading", "commander_position"):
+            galaxy.connection.execute(f"DELETE FROM v3_private.{table} WHERE owner_account_id = %s", (MINE,))
+    clear()
+    now, whose = datetime(2026, 12, 20, 15, tzinfo=timezone.utc), targets.Whose(j.FIRST, "F1")
+    docked(galaxy, MAPPED, now - timedelta(days=8), whose.journal_fid)
+    jumped(galaxy, "FSDJump", str(LOGGED), now - timedelta(minutes=20), commander=whose.commander_id)
+
+    def then(minutes: int, line: bool) -> None:
+        at = now + timedelta(minutes=minutes)
+        galaxy.connection.execute(
+            "INSERT INTO v3_private.commander_position (owner_account_id, journal_fid, system_id64, seen_at) VALUES (%s, 'F1', %s, %s) "
+            "ON CONFLICT (owner_account_id, journal_fid) DO UPDATE SET system_id64 = excluded.system_id64, seen_at = excluded.seen_at",
+            (MINE, UNREPORTED, at))
+        if line:
+            jumped(galaxy, "FSDJump", str(UNREPORTED), at, ITS_JUMP, whose.commander_id)
+    yield types.SimpleNamespace(now=now, whose=whose, then=then)
+    clear()
+
+
+def test_the_first_in_a_system_is_there_and_not_where_they_docked_a_week_ago(galaxy, pioneer):
+    for whose in (None, pioneer.whose):
+        assert last_seen(galaxy, whose=whose).id64 == LOGGED
+    # The plugin says the number at once. Until the line comes they are where they were 20 minutes ago.
+    pioneer.then(0, line=False)
+    for whose in (None, pioneer.whose):
+        seen = last_seen(galaxy, whose=whose)
+        assert (seen.id64, seen.seen_at) == (LOGGED, pioneer.now - timedelta(minutes=20))
+    pioneer.then(1, line=True)
+    for whose in (None, pioneer.whose):
+        seen = last_seen(galaxy, whose=whose)
+        assert (seen.id64, seen.name, seen.at) == (UNREPORTED, ITS_NAME, ITS_PLACE)
+        assert seen.seen_at == pioneer.now + timedelta(minutes=1)
+
+
+def test_where_no_line_says_which_system_it_is_nobody_is_said_to_be_home(galaxy, pioneer):
+    # An hour after the last line, and a minute more.
+    pioneer.then(40, line=False)
+    assert last_seen(galaxy).id64 == LOGGED
+    pioneer.then(41, line=False)
+    assert last_seen(galaxy) is None and last_seen(galaxy, whose=pioneer.whose) is None
+    # Home again, and docked.
+    docked(galaxy, MAPPED, pioneer.now + timedelta(hours=5), pioneer.whose.journal_fid)
+    assert last_seen(galaxy).id64 == MAPPED and last_seen(galaxy).at is not None
+
+
+def test_a_search_begins_in_a_system_that_only_their_own_jump_names(galaxy, pioneer):
+    async def start(connection, account):
+        await as_the_sites_own(connection)
+        return await targets.start_system(connection, galaxy.schema, UNREPORTED, account)
+    pioneer.then(0, line=True)
+    assert on_the_database(galaxy, lambda connection: start(connection, MINE)) == {
+        "id64": UNREPORTED, "name": ITS_NAME, "x_ly": ITS_PLACE[0], "y_ly": ITS_PLACE[1], "z_ly": ITS_PLACE[2]}
+    # Nobody else is told, nor where it is not asked for a member.
+    assert on_the_database(galaxy, lambda connection: start(connection, THEIRS)) is None
+    assert on_the_database(galaxy, lambda connection: start(connection, None)) is None
 
 
 def test_half_an_hour_on_foot_is_half_an_hour_there(galaxy):
@@ -877,7 +946,10 @@ def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_syste
     whose = targets.Whose(j.FIRST, "F1")
 
     def told(account=MINE):
-        return on_the_database(lived_in, lambda connection: sell_now.of(connection, account, whose))
+        async def work(connection):
+            await as_the_sites_own(connection)
+            return await sell_now.of(connection, account, whose)
+        return on_the_database(lived_in, work)
 
     # Nobody has seen them anywhere yet.
     assert told() is None and looked == []
@@ -887,11 +959,16 @@ def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_syste
         lived_in.connection.execute(put, (MINE, real.ETA_CARINAE, datetime(2026, 12, 20, tzinfo=timezone.utc)))
         page = nearest(lived_in).samples
         looked.clear()
-        assert told() == told() == page and page.nearest.name == "The Pipework" and looked == [(to_sell.SAMPLES,)]
+        assert told() == told() == (page, real.ETA_CARINAE) and page.nearest.name == "The Pipework" and looked == [(to_sell.SAMPLES,)]
         assert told(THEIRS) is None
         # In the station's own system.
         lived_in.connection.execute(put, (MINE, page.nearest.system_id64, datetime(2026, 12, 21, tzinfo=timezone.utc)))
-        assert told().nearest.distance_ly == 0 and len(looked) == 2
+        assert told().places.nearest.distance_ly == 0 and len(looked) == 2
+        # In one that nobody has reported, by their own jump: thousands of light years from the nearest.
+        jumped(lived_in, "FSDJump", str(UNREPORTED), datetime(2026, 12, 22, tzinfo=timezone.utc), ITS_JUMP, j.FIRST)
+        found = told()
+        assert found.from_id64 == UNREPORTED and found.places.nearest.distance_ly > 10_000 and len(looked) == 3
+        lived_in.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
         # Too slow: nothing is said, and it is left alone for a while.
         monkeypatch.setattr(sell_now, "_found", {})
         monkeypatch.setattr(sell_now, "LONGEST_SECONDS", 0.0)
@@ -899,7 +976,7 @@ def test_the_plugin_is_told_the_same_and_the_galaxy_is_asked_once_for_each_syste
         monkeypatch.setattr(sell_now, "LONGEST_SECONDS", 2.0)
         assert told() is None
         monkeypatch.setattr(sell_now, "_not_before", {})
-        assert told().nearest == nearest(lived_in, page.nearest.system_id64).samples.nearest
+        assert told().places.nearest == nearest(lived_in, page.nearest.system_id64).samples.nearest
     finally:
         lived_in.connection.execute("DELETE FROM v3_private.commander_position WHERE owner_account_id = %s", (MINE,))
 
@@ -1009,8 +1086,8 @@ def test_the_plugin_is_told_of_the_members_own_carrier_and_it_is_kept_for_nobody
         for _ in range(2):
             mine, theirs = (on_the_database(lived_in, lambda connection, who=who: sell_now.of(connection, who, whose))
                             for who in (MINE, THEIRS))
-            assert mine.carrier.carrier_id == CARRIER and theirs.carrier is None
-            assert mine.nearest == theirs.nearest and mine.nearest.name == "The Pipework"
+            assert mine.places.carrier.carrier_id == CARRIER and theirs.places.carrier is None
+            assert mine.places.nearest == theirs.places.nearest and mine.places.nearest.name == "The Pipework"
     finally:
         lived_in.connection.execute("DELETE FROM v3_private.commander_position WHERE owner_account_id = ANY(%s)",
                                     ([MINE, THEIRS],))
