@@ -161,7 +161,8 @@ def test_after_a_loss_the_full_backup_and_the_small_one_over_it_bring_everything
     pi.empty()
     said = follow_the_readme(pi, lost, AFTER_A_LOSS)
     assert said[0].strip() == "0", "the look first says that the new database is empty"
-    assert "Everybody signs in once more" in said[-2] and "Messages on phones are off as well" in said[-2]
+    for words in ("Everybody signs in once more", "Messages on phones are off as well", "Tell the members"):
+        assert words in said[-2]
     # Which of the small backups to go on with, as another may be made by then; and the nights are back.
     assert "Now bring back %s over it" % lost.small in said[2]
     assert pi.timers_off() == set()
