@@ -332,15 +332,9 @@ class V3TravelHeatmapResponse(V1Model):
     commanders: list[str | None]
 
 
-Offset = Annotated[int, Query(ge=0)]
 Coordinate = Annotated[float, Query(ge=-200_000, le=200_000)]
-Limit = Annotated[int, Query(ge=1, le=1_000)]
-StationOffset = Annotated[int, Query(ge=0, le=100_000)]
-StationLimit = Annotated[int, Query(ge=1, le=100)]
-StationObservationLimit = Annotated[int, Query(ge=1, le=200)]
 # "Europe/London". Which ones there are is PostgreSQL's to say.
 TimeZone = Annotated[str, Query(pattern=r"^[A-Za-z][A-Za-z0-9_+/-]{0,63}$")]
-MarketIdFilter = Annotated[str | None, Query(pattern=r"^[0-9]{1,20}$")]
 
 
 def _store() -> Any:

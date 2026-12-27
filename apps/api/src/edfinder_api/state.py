@@ -2,7 +2,7 @@
 
 FastAPI's dependency-injection is stateless; this module is the place we
 hang the long-lived singletons that the lifespan initialises (DB pool,
-Redis, SSE queues, counters, active jobs).
+Redis, SSE queues, counters).
 
 Routers should NOT import these symbols directly for DB/Redis access —
 use `deps.get_pool` / `deps.get_redis` so FastAPI's Depends() wiring
@@ -11,7 +11,6 @@ and for diagnostic handlers like /api/metrics and /api/events.
 """
 from __future__ import annotations
 
-import asyncio
 import time
 from typing import Any, Optional
 
@@ -83,8 +82,3 @@ def observe_request_duration(duration_seconds: float) -> None:
     for upper_bound in metrics['request_duration_seconds_buckets']:
         if duration_seconds <= upper_bound:
             metrics['request_duration_seconds_buckets'][upper_bound] += 1
-
-
-# ── Background job tracking (e.g. cluster rebuild). ─────────────────────
-active_jobs:       dict[str, Any] = {}
-active_jobs_lock:  asyncio.Lock   = asyncio.Lock()

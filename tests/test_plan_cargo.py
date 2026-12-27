@@ -105,7 +105,7 @@ def test_a_first_port_takes_more_and_only_ports_in_orbit_have_that_figure():
     planner = planner_facilities()
     found = figures()
     orbital_ports = {facility_id for facility_id, template in planner.items()
-                     if template.is_port and template.needs_orbital}
+                     if template.is_port and not template.can_go_surface}
     assert {facility_id for facility_id, entry in found.items() if 'first_port' in entry} == orbital_ports
     assert len(orbital_ports) == 11
     for facility_id in orbital_ports:
