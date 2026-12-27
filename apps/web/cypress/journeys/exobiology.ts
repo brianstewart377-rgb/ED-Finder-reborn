@@ -329,10 +329,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.contains('h2', 'Your trip first').should('be.visible');
     const isNext = (at: number) =>
       cy.then(() => {
-        const [{ done, stops }] = sent as {
-          done: number;
-          stops: { system: string }[];
-        }[];
+        const [{ done, stops }] = sent;
         expect(done, 'the stop that is next').to.equal(at);
         cy.get('[data-testid=exo-next]')
           .should('contain.text', stops[at].system)
