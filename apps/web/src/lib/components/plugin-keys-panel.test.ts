@@ -12,6 +12,7 @@ import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { ask } from '$lib/components/kit/ask';
 import {
   BOXES,
   NEVER_SENT,
@@ -22,6 +23,7 @@ import {
 } from './plugin-sent';
 import PluginKeysPanel from './PluginKeysPanel.svelte';
 
+vi.mock('$lib/components/kit/ask', () => ({ ask: vi.fn() }));
 vi.mock('$lib/api/client', () => ({
   getPluginKeys: vi.fn(),
   makePluginKey: vi.fn(),
@@ -288,16 +290,19 @@ describe('keys for the EDMC plugin on the Account page', () => {
       .mockResolvedValueOnce([made])
       .mockResolvedValueOnce([]);
     vi.mocked(api.cancelPluginKey).mockResolvedValue();
-    const confirm = vi
-      .spyOn(window, 'confirm')
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
+    vi.mocked(ask).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     render(PluginKeysPanel);
     const button = await screen.findByTestId(
       `cancel-plugin-key-${made.plugin_key_id}`,
     );
 
     await fireEvent.click(button);
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: `Cancel the key “${made.label}”?`,
+        yes: 'Cancel the key',
+      }),
+    );
     expect(api.cancelPluginKey).not.toHaveBeenCalled();
 
     await fireEvent.click(button);
@@ -305,7 +310,6 @@ describe('keys for the EDMC plugin on the Account page', () => {
       expect(api.cancelPluginKey).toHaveBeenCalledWith(made.plugin_key_id),
     );
     expect(await screen.findByText('You have no keys yet.')).toBeTruthy();
-    confirm.mockRestore();
   });
 
   it('asks again when a PC of theirs has been heard, and keeps what it has', async () => {
