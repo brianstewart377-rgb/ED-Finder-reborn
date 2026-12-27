@@ -43,8 +43,11 @@ def test_the_days_stops_are_in_the_order_they_were_flown():
 
 def test_the_totals_are_the_sums_of_the_day():
     found = day(*MINE)
-    flown = sum(stop["distance_ly"] or 0 for stop in found["stops"])
+    flown, carried = (sum(stop["distance_ly"] for stop in found["stops"] if stop["came_by"] == by)
+                      for by in ("jump", "carrier"))
+    # The game counts a carrier's jump with the others, and none of its light years.
     assert (found["jumps"], found["light_years"]) == (6, round(flown, 1))
+    assert (found["carrier_jumps"], found["carried_ly"]) == (1, round(carried, 1)) and carried > 10
     # The carrier's line gives no length: it is how far apart the two are.
     assert abs(found["stops"][-1]["distance_ly"] - f.math.dist(f.place(f.YR_U), f.place(f.ETA))) < 0.01
     assert found["bodies_scanned"] == sum(stop["bodies_scanned"] for stop in found["stops"]) == 13
@@ -81,6 +84,9 @@ def test_the_second_visit_of_a_day_discovers_nothing_twice():
 def test_a_body_mapped_before_it_was_found_is_old_ground():
     old = f.scan(f.YU_P, 35, f"{LONG}T10:01:00Z", WasDiscovered=False, WasMapped=True)
     assert [stop["first_discoveries"] for stop in day(old)["stops"]] == [0]
+    # Nor is anything else there: a star is not mapped, and the beacon calls it new.
+    (*_, stop) = day(*f.an_old_system(LONG))["stops"]
+    assert (stop["bodies_scanned"], stop["first_discoveries"]) == (3, 0)
 
 
 def test_a_belt_is_no_body():
@@ -103,7 +109,8 @@ def test_a_carrier_too_far_away_was_not_jumped_from_there():
         "StarSystem": "Sol", "SystemAddress": flight_log.SOL_ID64}}
     found = day(far, f.carrier_jump(f.ETA, f"{LONG}T12:00:00Z"))
     assert [(stop["joined"], stop["distance_ly"]) for stop in found["stops"]] == [(False, None)] * 2
-    assert found["light_years"] == 0
+    # Two jumps that the game counts, and how far they went is not known.
+    assert (found["jumps"], found["carrier_jumps"], found["light_years"], found["carried_ly"]) == (2, 2, 0, 0)
 
 
 def test_a_day_with_no_jump_is_the_place_the_member_was_in():
@@ -245,9 +252,10 @@ def test_who_did_it_is_never_read():
 def test_two_commanders_day_is_the_sum_of_both_in_the_order_of_the_clock():
     found = f.read_everybodys_day(f.BOTH, LONG)
     each = {str(one): f.read_day(lines, LONG, commander=one) for one, lines in f.BOTH.items()}
-    for key in ("jumps", "bodies_scanned", "earned_cr"):
+    for key in ("jumps", "carrier_jumps", "bodies_scanned", "earned_cr"):
         assert found[key] == sum(day[key] for day in each.values()) > 0, key
-    assert found["light_years"] == round(sum(day["light_years"] for day in each.values()), 1)
+    for key in ("light_years", "carried_ly"):
+        assert found[key] == round(sum(day[key] for day in each.values()), 1) > 0, key
     assert found["commander_id"] is None and len(found["stops"]) == 7 + 2
     # Each one's own stops as they were, and whether the route joins them.
     for one, day in each.items():
