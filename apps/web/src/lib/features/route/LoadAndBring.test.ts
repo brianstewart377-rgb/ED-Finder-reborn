@@ -87,7 +87,7 @@ it('stops once in a system, also in that of the site', () => {
     ['HR 3635', 'Load 1,279 t at ABC-011: Steel 1,200 t, Titanium 79 t'],
     [
       'LP 634-1',
-      'Load 300 t at ABC-012: Aluminium 300 t. Deliver at Test Site',
+      'Deliver at Test Site. Before that: Load 300 t at ABC-012: Aluminium 300 t',
     ],
   ]);
 });
@@ -105,16 +105,33 @@ it('is no way at all where a part of it is not known, or there is nowhere to fly
   expect(loadAndBring([], SITE, [CARRIER])).toEqual([]);
 });
 
-it('keeps all it names within what a stop can hold', () => {
-  const many = load(
+it('names as many goods as a stop can hold, how many more there are, and always the site', () => {
+  const many = (of: HaulCarrierPlace) =>
+    load(
+      of,
+      ...Array.from({ length: 20 }, (_, at): [string, number] => [
+        `Material ${at + 1}`,
+        20 - at,
+      ]),
+    );
+  const [first, last] = loadAndBring([many(CARRIER), many(OTHER)], SITE, [
     CARRIER,
-    ...Array.from({ length: 20 }, (_, at): [string, number] => [
-      `Material ${at}`,
-      at + 1,
-    ]),
+    { ...OTHER, ...LP },
+  ]);
+  expect(first.words).toMatch(
+    /^Load 210 t at ABC-011: Material 1 20 t, .+ and \d+ more goods$/u,
   );
-  const [first] = loadAndBring([many], SITE, [CARRIER]);
-  expect([...first.words!].length).toBeLessThanOrEqual(200);
+  expect(last.words).toMatch(
+    /^Deliver at Test Site\. Before that: Load 210 t at ABC-012: .+ and \d+ more goods$/u,
+  );
+  for (const { words: said } of [first, last]) {
+    const named = said!.match(/Material/gu)!.length;
+    const more = Number(said!.match(/and (\d+) more/u)![1]);
+    expect(named + more).toBe(20);
+    expect([...said!].length).toBeLessThanOrEqual(200);
+    // As many as there is room for.
+    expect([...said!].length).toBeGreaterThan(170);
+  }
 });
 
 it('is one press, for the commander whose ship it is', async () => {
