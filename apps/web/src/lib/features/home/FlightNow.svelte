@@ -39,7 +39,7 @@
     over = 0,
     looking = false,
     nothing = false,
-    onuse,
+    oncopied,
     route,
     day,
     onBoard,
@@ -57,8 +57,8 @@
     looking?: boolean;
     /** It was looked for from here already: with no target there is none. */
     nothing?: boolean;
-    /** Its name or its key was pressed: they fly there. */
-    onuse?: () => void;
+    /** The next target's name was copied: they fly there. (In EDMC it is a trip.) */
+    oncopied?: () => void;
     route: MyRouteState;
     /** The day they flew last. */
     day: JournalFlightDay | null;
@@ -108,7 +108,7 @@
   );
   /** How far it is, or that they are there. */
   const wayThere = $derived.by((): string | null => {
-    if (!target) return null;
+    if (!target) return afterThis && 'Next on your trip';
     if (!isHere)
       return `Next target: ${wayWords(way ?? { jumps: target.jumps, ly: target.distance_ly }, false, { between: ', ' })}`;
     if (isOnTrip) return 'You are at your next target';
@@ -117,13 +117,30 @@
       ? `1 planet here is worth ${what}`
       : `${planets.length} planets here are worth ${what}`;
   });
+  /** All of the stop they are at is sampled, and the one after it is on no list of this
+   * browser: it is said as the trip has it. */
+  const afterThis = $derived(!target && onTrip && over > 0 ? onTrip : null);
   const said = $derived(
     looking
       ? 'Looking for targets from here…'
-      : nothing && !onTrip
-        ? 'There is no target left near here.'
-        : undefined,
+      : afterThis
+        ? (afterThis.words ?? undefined)
+        : nothing && !onTrip
+          ? 'There is no target left near here.'
+          : undefined,
   );
+  /** With its key, or by hand. */
+  function noticeCopies(name: HTMLElement): () => void {
+    const kinds = ['click', 'copy'] as const;
+    const notice = ({ type, target: on }: Event) => {
+      const copied = type === 'copy' || (on as Element).closest('button');
+      if (copied && target && !isHere) oncopied?.();
+    };
+    for (const kind of kinds) name.addEventListener(kind, notice, true);
+    return () => {
+      for (const kind of kinds) name.removeEventListener(kind, notice, true);
+    };
+  }
   const paid = $derived(target?.known ? 'on average' : IF_ALL_THERE);
   const worth = $derived(planets.reduce((sum, one) => sum + one.worth_cr, 0));
   const withBonus = $derived(
@@ -154,22 +171,20 @@
   );
   /** As it is in the trip already; else to go into EDMC with these words. They need
    * no way to where they are. */
-  const stop = $derived(
-    target &&
-      !(isHere && !isOnTrip) &&
-      (isOnTrip
-        ? onTrip
-        : {
-            system_id64: target.id64,
-            system: target.name,
-            words: wordsForAStop(
-              `Planet ${listed(
-                planets.map((one) => one.name),
-                'and',
-              )}: ${millions(worth, 0)} ${paid}`,
-            ),
-          }),
-  );
+  const stop = $derived.by((): RouteStop | null => {
+    if (!target || isOnTrip) return target ? onTrip : afterThis;
+    if (isHere) return null;
+    return {
+      system_id64: target.id64,
+      system: target.name,
+      words: wordsForAStop(
+        `Planet ${listed(
+          planets.map((one) => one.name),
+          'and',
+        )}: ${millions(worth, 0)} ${paid}`,
+      ),
+    };
+  });
 </script>
 
 {#snippet numbers()}
@@ -204,9 +219,9 @@
 <LeadCard
   data-testid="now-flight"
   {eyebrow}
-  name={target?.name ?? who.system.name}
+  name={target?.name ?? afterThis?.system ?? who.system.name}
   system
-  read={target && !isHere
+  read={(target && !isHere) || afterThis
     ? `From ${who.system.name}, ${where}.${found}`
     : where.charAt(0).toUpperCase() + where.slice(1)}
   list={target
@@ -224,10 +239,7 @@
       }
     : undefined}
   {said}
-  onclickcapture={({ target: pressed }: MouseEvent) => {
-    // A link leads to another page, and says nothing of where they fly.
-    if (target && !isHere && !(pressed as Element).closest('a')) onuse?.();
-  }}
+  onName={noticeCopies}
   dial={chance === null ? undefined : dial}
   numbers={onBoard || day ? numbers : undefined}
 >
