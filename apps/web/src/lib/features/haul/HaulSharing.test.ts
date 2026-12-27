@@ -146,6 +146,74 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
+it('says what to load next, for each from their own carrier, and sends that way to EDMC in one press', async () => {
+  const two = [
+    { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
+    { journal_fid: 'F1000062', commander_name: 'Test Commander Two' },
+  ];
+  theRoutes.commanders = two;
+  // The recorded carriers, with all of two of the build's goods aboard.
+  const [composite, steel, ...rest] = mine.needs.goods;
+  const [ofOne, ofTwo] = (journey as unknown as HaulAnswer).carriers!;
+  const aboard = (good: typeof steel, on: string) => ({
+    ...good,
+    carrier: good.left,
+    to_buy: 0,
+    by_carrier: {
+      [ofOne.carrier_id]: 0,
+      [ofTwo.carrier_id]: 0,
+      [on]: good.left,
+    },
+  });
+  const goods = [
+    aboard(composite, ofOne.carrier_id),
+    aboard(steel, ofTwo.carrier_id),
+    ...rest,
+  ];
+  const build = { ...mine, needs: { ...mine.needs, goods } };
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [ofOne, ofTwo].map((one) => ({
+      carrier_id: one.carrier_id,
+      callsign: one.callsign,
+      commander_name: one.commander_name,
+      system_id64: '3932277478106',
+      system_name: 'Shinrarta Dezhra',
+      seen_at: lately,
+    })),
+  } as Awaited<ReturnType<typeof api.getHaulCarriers>>);
+  await open(
+    answerOf([build], [], {
+      my_commanders: two,
+      commanders: two.map((one, at) => ({
+        ...one,
+        hold_size_t: [784, 1_232][at],
+        hold_size_at: lately,
+      })),
+    }),
+  );
+  const lines = within(
+    await screen.findByRole('list', { name: 'To load for the next trip' }),
+  );
+  const [first, second] = lines.getAllByRole('listitem');
+  expect(first).toHaveTextContent(
+    `Load next, Test Commander One: ${composite.name} 784 t`,
+  );
+  expect(second).toHaveTextContent(
+    `Load next, Test Commander Two: ${steel.name} 1,232 t`,
+  );
+  await fireEvent.click(
+    await within(second).findByRole('button', { name: /^Load there/u }),
+  );
+  await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+  const [sent] = theRoutes.routes;
+  expect(sent.commander).toBe('F1000062');
+  expect(sent.stops.map((stop) => stop.system)).toEqual([
+    'Shinrarta Dezhra',
+    build.system_name,
+  ]);
+});
+
 it('opens on the build the address asks for, a friend’s or the member’s own', async () => {
   vi.mocked(api.getHaul).mockResolvedValue(answerOf([mine], [theirs]));
   for (const [build, testid] of [
