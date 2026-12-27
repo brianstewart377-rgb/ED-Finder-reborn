@@ -229,7 +229,9 @@ describe('the front page of a member', () => {
     render(HomeNow);
     const carrier = await screen.findByTestId('now-carriers');
     expect(carrier).toHaveTextContent('HR 3635');
-    expect(carrier).toHaveTextContent(/Jumping to Shinrarta Dezhra at \d\d:35/);
+    expect(carrier).toHaveTextContent(
+      /Leaves for Shinrarta Dezhra in \d+ min, at \d\d:35/,
+    );
     expect(carrier).toHaveTextContent(
       'ABC-011, Test Commander One, seen 2 hours ago',
     );

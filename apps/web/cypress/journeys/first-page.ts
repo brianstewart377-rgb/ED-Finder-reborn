@@ -128,7 +128,7 @@ describe('What a member meets first', () => {
         cy.get('[data-testid=now-claims]').should('contain.text', '5');
         cy.get('[data-testid=now-carriers]').should(
           'contain.text',
-          'Jumping to Shinrarta Dezhra',
+          'Leaves for Shinrarta Dezhra in 15 min',
         );
         cy.get('[data-testid=now-unsold]').should('contain.text', '120 M');
         // Their own port is one press from being next in EDMC; the press

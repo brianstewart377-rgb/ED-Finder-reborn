@@ -3565,6 +3565,10 @@ export type HaulCarrierPlace = {
     distance_ly?: number | null;
     jump?: HaulCarrierJump | null;
     /**
+     * Left At
+     */
+    left_at?: string | null;
+    /**
      * Fuel T
      */
     fuel_t?: number | null;

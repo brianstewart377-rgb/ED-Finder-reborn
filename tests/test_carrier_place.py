@@ -107,6 +107,8 @@ def test_a_jump_is_told_until_a_line_places_the_carrier_after_it():
     for seen_at, system in ((15, 8), (20, 7), (14, 8)):
         after = jump(row(seen_at=NOON + timedelta(minutes=seen_at), system_id64=system))
         assert (after.jump_system_id64, after.jump_leaves_at, after.system_id64) == (None, None, system)
+        # When it left is known only of a jump that was made: seen where it was to go, since.
+        assert after.left_at == (NOON + timedelta(minutes=15) if (seen_at, system) == (15, 8) else None)
     # A jump back to where it was last seen, from somewhere no line told of:
     # being seen there before the jump was asked for does not make it made.
     back = jump(row(system_id64=8, system_name="There"))
