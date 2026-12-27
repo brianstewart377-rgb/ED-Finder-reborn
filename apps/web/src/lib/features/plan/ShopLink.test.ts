@@ -54,10 +54,10 @@ function showCard(
 afterEach(cleanup);
 
 describe('"Shop for this" on a build\'s card', () => {
-  it('opens Haul on that step', () => {
+  it('opens Haul on that step, with where to buy its goods', () => {
     expect(showCard(planned, [])).toHaveAttribute(
       'href',
-      `/build/haul?system=${PLAN_SYSTEM}&step=${planned.site_id}`,
+      `/build/haul?system=${PLAN_SYSTEM}&buy=plan%3A${planned.site_id}`,
     );
   });
 

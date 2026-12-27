@@ -165,13 +165,13 @@ describe("what a plan's planned builds take to build", () => {
     cleanup();
     sign(true);
     show(checked(beforeBuilding));
-    const haul = `/build/haul?system=${model.system_id64}&step=`;
+    const haul = `/build/haul?system=${model.system_id64}&buy=plan`;
     expect(
       screen.getByRole('link', { name: 'Shop for this: the first port' }),
-    ).toHaveAttribute('href', haul + sites[0].site_id);
+    ).toHaveAttribute('href', `${haul}%3A${sites[0].site_id}`);
     expect(
       screen.getByRole('link', { name: 'Shop for all of these' }),
-    ).toHaveAttribute('href', `${haul}all`);
+    ).toHaveAttribute('href', `${haul}ned`);
   });
 
   it('counts no trips for a visitor, and does not ask Haul for them', () => {

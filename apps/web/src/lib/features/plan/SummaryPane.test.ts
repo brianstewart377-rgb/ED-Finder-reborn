@@ -947,7 +947,7 @@ describe('system unlocks and the haul', () => {
       screen.getByRole('link', { name: /^Shop for this: /u }),
     ).toHaveAttribute(
       'href',
-      `/build/haul?system=${realModel.system_id64}&step=${next.site_id}`,
+      `/build/haul?system=${realModel.system_id64}&buy=plan%3A${next.site_id}`,
     );
     // The game lets it be placed only once its points are there.
     const costs = (cost_t2: number) => ({
