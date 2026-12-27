@@ -300,8 +300,9 @@ def test_big_ports_are_paid_for_in_order_at_their_rising_cost():
     assert [(steps[site.site_id].counted_port_number, steps[site.site_id].cost_t2) for site in big] == [(4, 7), (5, 9)]
     # They come last, after everything that earns the points they cost.
     assert [step.site for step in solution.new_sites[-2:]] == big
-    # Every free slot whose count is known is used: 44 in orbit, 37 on the ground.
-    assert len(solution.new_sites) == 81 and solution.proven
+    # Every free slot whose count is known is used, 45 in orbit and 37 on the
+    # ground, but the other belt's.
+    assert len(solution.new_sites) == 82 and solution.proven
 
 
 def test_with_big_ports_off_none_is_built():
