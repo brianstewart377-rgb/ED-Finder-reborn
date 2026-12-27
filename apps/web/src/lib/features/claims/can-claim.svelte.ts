@@ -32,7 +32,8 @@ export function createMyColoniesAnswer(wanted: () => boolean = () => true) {
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getHaulColonies([], signal),
     enabled: accountId !== null && wanted(),
-    ...whileOpen({ haul: 60 }),
+    // Which builds count goes with the member's ticks in Haul.
+    ...whileOpen({ haul: 60, marks: 0 }),
     retry: 0,
   }));
   return {
