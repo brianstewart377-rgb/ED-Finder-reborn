@@ -128,7 +128,7 @@ it('goes to EDMC in one press, and the one after it with Done', async () => {
   expect(Object.values(theAccount.has.me.planet!)).toEqual(
     FIRST.targets.map(() => 'done'),
   );
-  expect(key('Done, send the next')).not.toBeNull();
+  await waitFor(() => expect(key('Done, send the next')).not.toBeNull());
 });
 
 it('goes before what is left of a trip, and so does the one after it', async () => {
