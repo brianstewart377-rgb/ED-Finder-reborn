@@ -543,7 +543,11 @@ describe('the list', () => {
       [...screen.getByTestId('exo-next').querySelectorAll('dl > div')].map(
         (one) => one.textContent!.replace(/\s+/gu, ' ').trim(),
       ),
-    ).toEqual(['on average 103 M', 'with the bonus 285 M', 'an hour 128 M']);
+    ).toEqual([
+      'on average 103 M',
+      'all of it, with the bonus 285 M',
+      'an hour 128 M',
+    ]);
     expect(rowsShown()[0]).toHaveTextContent('128 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');

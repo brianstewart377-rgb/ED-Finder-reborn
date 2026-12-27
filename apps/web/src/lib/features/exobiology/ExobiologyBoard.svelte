@@ -13,7 +13,7 @@
   // With two commanders a list belongs to the one it was found for, whoever
   // else is seen meanwhile. When it goes over to the other one is one rule, in
   // last-seen.ts (`goneBy`).
-  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import {
     getExobiologyTargets,
     type AutocompleteSystem,
@@ -135,6 +135,7 @@
     sampledUpTo = null,
     sampledBy = null,
     samples = [],
+    under,
   }: {
     /** The view is open: nothing is asked for a member who looks elsewhere. */
     shown?: boolean;
@@ -144,6 +145,9 @@
     sampledBy?: string | null;
     /** What they have on board, read since the list came too. */
     samples?: readonly ExobiologySample[];
+    /** What stands under the next target on a phone: beside the game its large key
+     * comes first. */
+    under?: Snippet;
   } = $props();
 
   const myNotes = createMyNotes();
@@ -425,6 +429,13 @@
     ),
   );
   const lead = $derived(leadingStops(waiting));
+  /** There is a list on the page, and not in its place what else there is to say. */
+  const lists = $derived(
+    answer !== null &&
+      !loading &&
+      !failed &&
+      (answer.total > 0 || (!answer.only_new && sampledHere > 0)),
+  );
   let list = $state<HTMLUListElement>();
   let nextStop = $state<NextStop>();
   const account = $derived($auth.user?.account_id);
@@ -1078,6 +1089,7 @@
             />{/if}
         {/key}
       </div>
+      {@render below()}
 
       <div class="summary">
         <h2 data-testid="exo-total">
@@ -1334,6 +1346,7 @@
         </div>
       </div>
     {/if}
+    {#if !lists}{@render below()}{/if}
   </SearchStage>
 {/if}
 
@@ -1360,6 +1373,10 @@
     />
   {/key}
 {/if}
+
+{#snippet below()}
+  {#if under}<div class="below">{@render under()}</div>{/if}
+{/snippet}
 
 {#snippet planetName(stop: ExobiologyStop, target: ExobiologyTarget)}
   <span class="which">
@@ -1474,6 +1491,20 @@
   /* Its parts stand under one another as if it were not there. */
   .list {
     display: contents;
+  }
+  .below {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+  .below:empty {
+    display: none;
+  }
+  .below > :global(.at-risk) {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
   }
   /* As high with its key as without, so that nothing moves when that comes. */
   .summary .whose {
