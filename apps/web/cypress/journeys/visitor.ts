@@ -339,7 +339,8 @@ describe('What a visitor does', () => {
     cy.location('search').should('contain', `system=${LP_634_1}`);
     cy.get('h1').should('contain.text', 'LP 634-1');
     cy.contains('div', 'ID64').should('contain.text', LP_634_1);
-    cy.contains('-23.34, -9.78, 28.19 ly');
+    // Where it is, for one who has not signed in: how far from Sol.
+    cy.get('[data-away-from=Sol]').should('contain.text', '37.9 ly');
     cy.contains('DA6 VII');
 
     // Overview: the seven economies, strongest first, all at its icy moon:
