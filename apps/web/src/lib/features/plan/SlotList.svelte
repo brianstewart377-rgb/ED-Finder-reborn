@@ -125,7 +125,7 @@
       {#if row.ground}{@render box(row, 'surface')}{/if}
       {#each KINDS as kind (kind)}{#if wrong.has(`${row.ref} ${kind}`)}<p
             id={`${id}-${row.ref}-${kind}`}
-            class="plan-error"
+            class="not-kept"
             role="alert"
           >
             A number from 0 to {MOST}, or nothing.
@@ -154,9 +154,11 @@
     color: var(--text-muted);
     font-size: 0.78rem;
   }
-  .row p {
+  .not-kept {
     grid-column: 1 / -1;
     margin: 0;
+    color: var(--danger);
+    font-size: 0.82rem;
     text-align: right;
   }
   .name {

@@ -823,12 +823,10 @@
       <!-- No label element: the word in it can be pressed, and would take the
            label from the list. -->
       <div class="site-card-field">
-        <span class="site-card-label" id={`${id}-layout`}
-          ><Term of="layout" /></span
-        >
+        <span class="site-card-label"><Term of="layout" /></span>
         <select
           value={site.layout ?? ''}
-          aria-labelledby={`${id}-layout`}
+          aria-label="Layout"
           data-plan-site-layout
           onchange={(event) =>
             onupdate(site.site_id, {
