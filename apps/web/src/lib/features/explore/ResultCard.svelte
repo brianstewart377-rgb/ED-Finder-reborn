@@ -262,7 +262,7 @@
     }
   }
   .screen {
-    --stat-bar-name: 5.6rem;
+    --stat-bar-name: 7.2rem;
     display: grid;
     align-content: start;
     gap: 0.35rem;

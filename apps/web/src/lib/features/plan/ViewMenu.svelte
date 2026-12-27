@@ -5,6 +5,7 @@
   // is this browser's own choice.
   import { tick } from 'svelte';
   import { Columns3, Rows3 } from '@lucide/svelte';
+  import { shutsElsewhere } from '$lib/components/kit/shuts-elsewhere';
   import {
     planCharts,
     planShowNames,
@@ -70,25 +71,11 @@
     if (!open) return;
     // Low on the screen the page scrolls just enough to show all of it.
     void tick().then(() => menu?.scrollIntoView?.({ block: 'nearest' }));
-    const elsewhere = (event: Event): void => {
-      if (!(event.target instanceof Node) || !whole?.contains(event.target))
-        open = false;
-    };
-    const escape = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
-      // Only the menu shuts, not a side panel that is open beside it.
-      event.stopPropagation();
-      open = false;
-      key?.focus();
-    };
-    window.addEventListener('pointerdown', elsewhere, true);
-    window.addEventListener('focusin', elsewhere, true);
-    window.addEventListener('keydown', escape, true);
-    return () => {
-      window.removeEventListener('pointerdown', elsewhere, true);
-      window.removeEventListener('focusin', elsewhere, true);
-      window.removeEventListener('keydown', escape, true);
-    };
+    return shutsElsewhere({
+      inside: () => whole,
+      by: () => key,
+      onclose: () => (open = false),
+    });
   });
 </script>
 

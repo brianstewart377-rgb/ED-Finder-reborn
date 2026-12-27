@@ -111,6 +111,8 @@ describe('What a member is told about claiming a system', () => {
       cy.injectAxe();
       cy.checkA11y();
       nothingScrollsSideways();
+      // A press on what it says leaves it open.
+      cy.contains('[data-can-claim-more] strong', 'Cook Terminal').click();
       // The station and then the system, next in EDMC.
       cy.contains('[data-can-claim-more] button', 'Go and claim it').click();
       cy.wait('@send')

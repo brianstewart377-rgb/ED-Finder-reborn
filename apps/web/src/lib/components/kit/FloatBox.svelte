@@ -4,9 +4,10 @@
   // it. It is there for as long as the page renders it:
   //
   //   {#if open}<FloatBox by={() => key} inside={() => all} onclose={...}>
-  import { untrack, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { floatBy } from '$lib/features/explore/term-place';
+  import { shutsElsewhere } from './shuts-elsewhere';
 
   let {
     by,
@@ -23,31 +24,7 @@
     children: Snippet;
   } & HTMLAttributes<HTMLSpanElement> = $props();
 
-  $effect(() => {
-    const elsewhere = (event: Event): void => {
-      if (!(event.target instanceof Node) || !inside()?.contains(event.target))
-        onclose();
-    };
-    const escape = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
-      // Only this goes, not the panel it may be in.
-      event.stopPropagation();
-      onclose();
-      by()?.focus();
-    };
-    const heard = [
-      ['pointerdown', elsewhere],
-      ['focusin', elsewhere],
-      ['keydown', escape as (event: Event) => void],
-    ] as const;
-    return untrack(() => {
-      for (const [name, on] of heard) window.addEventListener(name, on, true);
-      return () => {
-        for (const [name, on] of heard)
-          window.removeEventListener(name, on, true);
-      };
-    });
-  });
+  $effect(() => shutsElsewhere({ inside, by, onclose: () => onclose() }));
 </script>
 
 <span class="float" role="group" {...rest} {@attach floatBy(by)}>

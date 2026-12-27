@@ -829,6 +829,12 @@ describe('What a member does on the Plan page', () => {
           );
         });
     cy.checkA11y();
+    // A press on the words is one on their box, and the menu stays open for it.
+    cy.contains('[data-plan-view-menu] label', 'Show names').click('right');
+    cy.get('[data-plan-view-key]').should('contain.text', 'No names');
+    cy.contains('[data-plan-view-menu] label', 'Show names').click('right');
+    cy.get('[data-plan-view-key]').should('not.contain.text', 'No names');
+    cy.get('[data-plan-view-menu]').click(8, 60);
     // With all of it said on the key, the page still does not slide sideways.
     cy.get('[data-plan-view-menu] select').select('All ports');
     cy.contains('[data-plan-view-menu] button', 'Filter bodies').click();
