@@ -175,6 +175,7 @@
     {#if detail.data?.id64 === systemId}
       <NextInEdmc
         stop={{ system_id64: systemId!, system: detail.data!.name }}
+        brief
       />
       <AddToTrip
         stops={[{ system_id64: systemId!, system: detail.data!.name }]}

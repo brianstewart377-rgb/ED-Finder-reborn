@@ -8,11 +8,13 @@
     stop,
     main,
     small,
+    brief,
     commander,
   }: {
     stop: RouteStop;
     main?: boolean;
     small?: boolean;
+    brief?: boolean;
     commander?: string;
   } = $props();
   const client = new QueryClient({
@@ -21,5 +23,5 @@
 </script>
 
 <QueryClientProvider {client}
-  ><NextInEdmc {stop} {main} {small} {commander} /></QueryClientProvider
+  ><NextInEdmc {stop} {main} {small} {brief} {commander} /></QueryClientProvider
 >
