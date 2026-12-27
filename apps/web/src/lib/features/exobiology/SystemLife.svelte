@@ -132,6 +132,9 @@
     flex: 1 1 14rem;
     min-width: 0;
   }
+  .what::first-letter {
+    text-transform: uppercase;
+  }
   small {
     display: block;
     color: var(--text-muted);
