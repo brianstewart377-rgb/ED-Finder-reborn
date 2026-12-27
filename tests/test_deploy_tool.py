@@ -175,9 +175,88 @@ def test_the_empty_keys_folder_is_made_for_the_test_copy_only_and_stays_closed_a
     tool.compose_up(value, value.trial_project, release("a"), value.trial_bind, "no")
     assert value.empty_keys_dir.is_dir() and list(value.empty_keys_dir.iterdir()) == []
     assert (value.empty_keys_dir.stat().st_mode & 0o777) == 0o700
-    # Again changes nothing, and the real folder is never touched.
+    # Again changes nothing, and the test copy never touches the real folder.
+    before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in keys.iterdir()}
     tool.compose_up(value, value.trial_project, release("a"), value.trial_bind, "no")
-    assert list(value.empty_keys_dir.iterdir()) == [] and [p.name for p in keys.iterdir()] == ["frontier_token.key"]
+    assert list(value.empty_keys_dir.iterdir()) == []
+    assert {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in keys.iterdir()} == before
+    assert before["frontier_token.key"][0] == b"secret\n"
+
+
+@pytest.fixture
+def a_pi(tmp_path, monkeypatch):
+    """The settings of a machine with an empty keys folder, and all that Docker is asked."""
+    asked = []
+    monkeypatch.setattr(tool, "run", lambda *args, **kwargs: asked.append((args, kwargs)))
+    monkeypatch.setattr(tool, "docker", lambda *args, **kwargs: asked.append((args, kwargs)) or "")
+    keys = tmp_path / "keys"
+    keys.mkdir(mode=0o700)
+    return settings(EDFINDER_KEYS_DIR=str(keys), EDFINDER_STATE_DIR=str(tmp_path / "state")), asked
+
+
+def start(value, live=True):
+    project, bind = (value.project, value.live_bind) if live else (value.trial_project, value.trial_bind)
+    tool.compose_up(value, project, release("a"), bind, "unless-stopped" if live else "no")
+
+
+def test_the_key_for_messages_on_phones_is_made_once_for_the_live_site_and_closed_to_all_but_root(a_pi):
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    value, _ = a_pi
+    key = value.keys_dir / "phone_messages.key"
+    start(value, live=False)
+    assert not key.exists(), "a test copy made a key"
+    umask = os.umask(0)  # however open this machine makes its files
+    try:
+        start(value)
+    finally:
+        os.umask(umask)
+    # The tool runs as root on the Pi, so what it makes is root's; here it is whoever runs the test.
+    about = key.lstat()
+    assert (about.st_mode, about.st_uid, about.st_nlink) == (0o100600, os.geteuid(), 1)
+    assert re.fullmatch(r"[0-9a-f]{64}\n", key.read_text())
+    ec.derive_private_key(int(key.read_text(), 16), ec.SECP256R1())
+    # The phones know the site by it: nothing makes another while it is there.
+    first = key.read_text()
+    start(value)
+    assert key.read_text() == first and [p.name for p in value.keys_dir.iterdir()] == ["phone_messages.key"]
+    key.unlink()
+    start(value)
+    assert key.read_text() != first
+
+
+def test_the_key_never_reaches_what_is_printed_the_log_docker_or_the_test_copy(a_pi, capfd):
+    value, asked = a_pi
+    start(value)
+    start(value, live=False)
+    tool.State(value.state_dir).log("LIVE main")
+    key = (value.keys_dir / "phone_messages.key").read_text().strip()
+    printed = "".join(capfd.readouterr())
+    # What the tool prints is what the journal of the Pi and update.py's own record have.
+    assert "Made the key for messages on phones: %s." % (value.keys_dir / "phone_messages.key") in printed
+    elsewhere = [path for path in value.state_dir.rglob("*") if path.is_file()]
+    assert elsewhere and list(value.empty_keys_dir.iterdir()) == []
+    for said in (printed, repr(asked), *(path.read_text() for path in elsewhere)):
+        for form in (key, key.upper(), str(int(key, 16)), repr(bytes.fromhex(key))[2:-1]):
+            assert form not in said
+
+
+def test_a_key_that_was_cut_off_is_made_again_and_one_that_cannot_be_made_stops_nothing(a_pi, monkeypatch, capsys):
+    value, asked = a_pi
+    # A power cut while it was written: only half a key, under a name that nothing reads.
+    (value.keys_dir / "phone_messages.key.new").write_text("0123")
+    start(value)
+    assert [p.name for p in value.keys_dir.iterdir()] == ["phone_messages.key"]
+    assert len((value.keys_dir / "phone_messages.key").read_text()) == 65
+    (value.keys_dir / "phone_messages.key").unlink()
+
+    def full(*_args, **_kwargs):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(tool.os, "link", full)
+    asked.clear()
+    start(value)
+    assert "could not be made (No space left on device). They stay switched off" in capsys.readouterr().out
+    assert not (value.keys_dir / "phone_messages.key").exists() and asked, "the site was not started"
 
 
 def test_only_what_compose_left_half_made_for_this_project_is_cleared_away(monkeypatch, capsys):

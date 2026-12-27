@@ -84,6 +84,16 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   possible cause.
 - The scripts in `deploy/` run on the Pi as root and use the Python standard
   library only.
+- **The site's own keys** are in `/etc/edfinder-keys`, a folder that only root
+  can open. The API is shown it read-only, the test copy of a new build is shown
+  an empty folder, and **no backup has it**, neither the small nor the full one.
+
+  | File | What it is for | Made by | If it is lost |
+  |---|---|---|---|
+  | `frontier_token.key` | locks members' Frontier keys (the carrier link) | the owner, once | each member who agreed signs in with Frontier again |
+  | `phone_messages.key` | signs messages to members' phones | `edfinder_deploy.py`, before it starts the live site, where there is none | the next update makes another, and each member switches messages on again on their phone |
+
+  Neither is ever printed, logged or sent. Nobody needs to look at them.
 
 ## Tests
 

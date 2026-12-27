@@ -208,6 +208,14 @@ ROWS: list[tuple[str, str, tuple]] = [
      "INSERT INTO v3_private.member_mark (owner_account_id, kind, thing, mark, changed_at) "
      "VALUES (%s, 'planet', '1261058275786010', 'done', %s), (%s, 'build', %s, 'off', %s), "
      "(%s, 'planned', 'site-7c1d-2', 'on', %s)", (ONE, WHEN, ONE, str(MARKET), WHEN, TWO, WHEN)),
+    # No phone has these keys, and no address of a browser's service looks like these.
+    ("v3_private.member_phone",
+     "INSERT INTO v3_private.member_phone (phone_id, owner_account_id, name, carrier, claim, says_little, push_address, "
+     "phone_key, phone_secret, added_at, told_until, reached_at) "
+     "VALUES (%s, %s, %s, true, false, true, 'https://fcm.googleapis.com/fcm/send/made-up-one', %s, %s, %s, %s, %s), "
+     "(%s, %s, 'My phone', true, true, false, 'https://updates.push.services.mozilla.com/wpush/v2/made-up-two', %s, %s, %s, %s, NULL)",
+     (UUID(int=0xD1), ONE, AWKWARD, b"\x04" + bytes(range(64)), b"\x00\t\n\\" * 4, WHEN, LATER, LATER,
+      UUID(int=0xD2), TWO, b"\x04" + bytes(range(64, 128)), bytes(range(16)), WHEN, WHEN)),
     ("v3_private.trip",
      "INSERT INTO v3_private.trip (trip_id, owner_account_id, commander_id, name, first_day, last_day) "
      "SELECT %s, account_id, commander_id, 'Out to the nebula', '2026-11-15', NULL "

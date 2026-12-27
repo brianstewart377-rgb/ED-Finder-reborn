@@ -228,8 +228,10 @@ def test_each_member_gets_all_of_theirs_and_nothing_of_anothers(members, monkeyp
     found = {who: json.loads(text) for who, text in files.items()}
     with psycopg.connect(members.conninfo) as connection:
         secrets = [one for table, column in (("v3_identity.session", "session_token_sha256"), ("v3_identity.plugin_key", "key_sha256"),
-                                             ("v3_identity.invite", "secret_sha256"), ("v3_private.haul_frontier_link", "sealed_key"))
+                                             ("v3_identity.invite", "secret_sha256"), ("v3_private.haul_frontier_link", "sealed_key"),
+                                             ("v3_private.member_phone", "phone_key"), ("v3_private.member_phone", "phone_secret"))
                    for (one,) in connection.execute(f"SELECT encode({column}, 'hex') FROM {table}")]
+        secrets += [one for (one,) in connection.execute("SELECT push_address FROM v3_private.member_phone")]
         for part in my_data.PARTS:
             for who, file in found.items():
                 many = connection.execute(f"SELECT count(*) FROM {part.table} t {part.beside} WHERE {part.owner} = %s"
@@ -252,6 +254,8 @@ def test_each_member_gets_all_of_theirs_and_nothing_of_anothers(members, monkeyp
     assert found[TWO]["builds_helped"][0]["bringing"]["titanium"]["tonnes"] == 400
     assert {one["shared_with"] for one in found[ONE]["builds_shared"]} == {"one commander", "all members"}
     assert "gaming PC, upstairs" not in files[ONE] and found[TWO]["pcs"][0]["pc"] == "gaming PC, upstairs"
+    assert [one["goes_through"] for who in (ONE, TWO) for one in found[who]["phones"]] == [
+        "fcm.googleapis.com", "updates.push.services.mozilla.com"]
     lines = [one["event_timestamp"] for one in found[ONE]["journal"]]
     assert lines == sorted(lines) and len(lines) > 5 and all(one.endswith("+00:00") for one in lines)
 

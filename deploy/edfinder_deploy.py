@@ -41,6 +41,7 @@ import fcntl
 import json
 import os
 import re
+import secrets
 import socket
 import stat
 import subprocess
@@ -65,7 +66,8 @@ DEFAULTS: Dict[str, str] = {
     # to the carrier link. Shown to the API read-only, as /run/edfinder-keys.
     # Must exist and be closed to other users: make it with
     #   sudo install -d -m 700 -o root -g root /etc/edfinder-keys
-    # It is never copied by the backup (deploy/backup.py).
+    # The key that this site signs messages to members' phones with is made in it by
+    # this tool (make_phone_key). It is never copied by the backup (deploy/backup.py).
     "EDFINDER_KEYS_DIR": "/etc/edfinder-keys",
     # Address the public web server forwards to.
     "EDFINDER_LIVE_BIND": "127.0.0.1:58080",
@@ -93,6 +95,9 @@ DEFAULTS: Dict[str, str] = {
 
 CLIENT_ADDRESS_HEADERS = ("x_real_ip", "cf_connecting_ip")
 KEYS_DIR = re.compile(r"^/[A-Za-z0-9_./-]+$")
+PHONE_KEY = "phone_messages.key"
+# A key on the curve P-256 is a number from 1 to one less than this.
+P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
 REVISION_LABEL = "org.opencontainers.image.revision"
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -473,6 +478,38 @@ def require_keys_folder(settings: Settings) -> None:
         raise Refused(problem)
 
 
+def make_phone_key(settings: Settings) -> None:
+    """Make the key that the site signs messages to members' phones with, if this
+    machine has none. It is one number, as the Frontier lock key is: a line of 64 hex
+    digits that only root can read. It is made here because the site is shown the folder
+    read-only.
+
+    Nobody has to see it. It is never read back, never printed or logged, and never
+    written over: the phones where messages are on know the site by it. If it is lost, the
+    next start makes another, and messages are switched on once more on each phone.
+    Without it the site runs as before and says that messages are not there yet, so
+    nothing here stops a release."""
+    key = settings.keys_dir / PHONE_KEY
+    if os.path.lexists(key):
+        return
+    new = settings.keys_dir / (PHONE_KEY + ".new")
+    try:
+        handle = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(handle, "w", encoding="ascii") as file:
+            os.fchmod(file.fileno(), 0o600)
+            file.write("%064x\n" % (secrets.randbelow(P256_ORDER - 1) + 1))
+            file.flush()
+            os.fsync(file.fileno())
+        # Only a whole key gets the name, and never one that is taken.
+        os.link(new, key)
+        os.unlink(new)
+    except OSError as error:
+        say("  The key for messages on phones could not be made (%s). They stay switched off; "
+            "the rest of the site is not touched by it." % error.strerror)
+        return
+    say("  Made the key for messages on phones: %s. It is not shown, and no backup has it." % key)
+
+
 def compose_env(settings: Settings, project: str, api: str, web: str, bind: str,
                 restart: str) -> Dict[str, str]:
     # Only the live project is shown the keys folder and asks Frontier for
@@ -519,6 +556,8 @@ def compose_up(settings: Settings, project: str, release: Release, bind: str,
         # The folder shown to a copy that is not the live site. Made by this
         # tool, so Docker never makes it (open to every user); it stays empty.
         settings.empty_keys_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    else:
+        make_phone_key(settings)
     remove_half_made(project)
     env = compose_env(settings, project, release.api, release.web, bind, restart)
     run(["docker", "compose", "-f", settings.compose_file, "-p", project,
