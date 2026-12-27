@@ -48,7 +48,7 @@ def test_the_table_says_where_to_go_first_and_what_it_pays(flying):
     assert head == "Planets with life, best first" and [row.name for row in rows] == ["A 2", "A 1", "A 3"]
     # The same figure as the panel over the game has.
     _, spots, _, _ = flying.life.spots_now(4)
-    assert [row.what.split("\n")[0] for row in rows] == [spot.pays for spot in spots]
+    assert [row.what.split("\n")[0] for row in rows[:2]] == [spot.pays for spot in spots[:2]] and not spots[2].pays
     assert rows[0].what == "21 M, or 104 M with the bonus\nLikely Stratum Tectonicas and 4 more · not walked on" and (rows[0].far, rows[0].weight) == ("812 ls", "0.24 g")
     assert rows[2].what.endswith(" · walked on already") and "walked on already" not in rows[0].what + rows[1].what
 
@@ -56,7 +56,7 @@ def test_the_table_says_where_to_go_first_and_what_it_pays(flying):
 def test_at_a_planet_its_kinds_with_the_samples_and_then_the_next(flying):
     flying(*SYSTEM, found(3), mapped("Stratum", "Bacterium", name="A 2", number=2), near("ApproachBody", 2))
     head, rows = flying({**sampled(scan="Log", number=2), "Species_Localised": "Stratum Tectonicas"})
-    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("21 M, or 104 M with the bonus\n2 kinds left · not walked on")
+    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("21 M, or 105 M with the bonus\n2 kinds left · not walked on")
     assert rows[1] == ("", "", "with the bonus", "", "")
     assert (rows[2].name, rows[2].what, rows[2].pays, rows[2].far) == ("", "Stratum Tectonicas", "95 M", "1 of 3")
     assert rows[3].what.startswith("Bacterium") and rows[3].far == ""

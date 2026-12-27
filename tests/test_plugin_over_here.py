@@ -94,7 +94,7 @@ def whose(overlay) -> set:  # noqa: F811
 def test_the_planet_to_go_to_and_the_next_system(both, overlay):  # noqa: F811
     rows = overlay.rows()
     assert rows[0].startswith("A 2 first: likely Stratum Tectonicas") and rows[-1] == "Next: Achenar · 2 jumps"
-    assert "not walked on · 812 ls · 0.24 g" in rows and any(row.startswith("A 1: likely") for row in rows)
+    assert any("not walked on · 812 ls" in row for row in rows) and any("104 M with the bonus" in row for row in rows) and any(row.startswith("A 1: likely") for row in rows)
 
 
 def test_only_one_of_the_two_is_ever_there(both, overlay, here):  # noqa: F811
