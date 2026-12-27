@@ -5,7 +5,7 @@
   import type { RouteStop } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import type { MyRouteState } from './my-route.svelte';
-  import { asNextStop, isNextStop } from './next-stop';
+  import { asNextStop, isNextStop, ofTheShopping } from './next-stop';
 
   let {
     route,
@@ -50,9 +50,7 @@
     <Key
       disabled={route.busy}
       aria-label={`Next stop in EDMC${name ? ` for ${name}` : ''}: ${stop.system}`}
-      title={next.replaces
-        ? 'It takes the place of the stops you sent before.'
-        : name && `For ${name}`}
+      title={ofTheShopping(now) ?? (name && `For ${name}`)}
       onclick={send}
       data-next-in-edmc="no"
       >{#snippet icon()}<Route aria-hidden="true" size={15} />{/snippet}Next

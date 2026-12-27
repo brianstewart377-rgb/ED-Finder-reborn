@@ -19,12 +19,34 @@
 
   const id = $props.id();
   const route = createMyRoute();
-  // A trip has its own place, on the Map page.
+  // A trip has its own place, on the Map page; but not the shopping that waits
+  // for the end of one.
   const lists = $derived(route.routes.filter((one) => one.kind === 'buying'));
+  const before = $derived(
+    route.routes.filter((one) => route.waitsBehind(one)?.kind === 'buying'),
+  );
 </script>
 
-{#if lists.length}
+{#if lists.length || before.length}
   <div class="routes">
+    {#each before as one (one.route_id)}
+      {@const whose = route.whose(one)}
+      {@const stop = one.stops[one.done]}
+      <section
+        class="kit-panel route"
+        aria-label={whose ? `Your stops: ${whose}` : 'Your stops'}
+        data-testid="route-waits"
+      >
+        {#if stop}
+          <div class="next">
+            <span class="place">First{whose ? `, for ${whose}` : ''}</span>
+            <strong class="station">{stop.system}</strong>
+            <span class="where">{stop.words}</span>
+          </div>
+        {/if}
+        <TripWaits {route} of={one} />
+      </section>
+    {/each}
     {#each lists as list (list.route_id)}
       {@const { done, stops } = list}
       {@const total = stops.length}

@@ -4,8 +4,8 @@
 An ordered list of stops with a kind, and how many of them are behind the
 commander. Two kinds: "buying", the stations of Haul's "Where to buy", and "trip",
 the systems of a trip that was planned (edfinder_api/trips_ahead.py). Sending one
-takes the place of the other: a commander has one next stop at a time. A planned
-trip then waits, and is back when the shopping ends (edfinder_api/trip_aside.py).
+takes the place of the other: a commander has one next stop at a time. What was
+there then waits where it can, and is back when the other ends (edfinder_api/trip_aside.py).
 
 After the stations to buy at can come those that what was bought is for: a building
 site or the member's own carrier, a stop with no goods.
@@ -25,7 +25,7 @@ table; before that one there is none. ``kept`` says which.
 """
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Container
+from collections.abc import Awaitable, Callable, Container, Mapping
 from datetime import date, datetime
 import json
 from typing import Annotated, Any, Literal, NamedTuple, Optional
@@ -185,6 +185,23 @@ def of_row(row: Any) -> Optional[MyRoute]:
                        stops=_STOPS.validate_python(json.loads(stops) if isinstance(stops, str) else stops))
     except ValidationError:
         return None
+
+
+def brings(stop: RouteStop) -> bool:
+    """Where what was bought is for: a station with nothing to buy."""
+    return stop.market_id is not None and not stop.goods
+
+
+def at_carriers(route: MyRoute, carriers: Mapping[int, Any]) -> MyRoute:
+    """The list, with each stop where goods are brought to one of these carriers in the system it
+    is in now: it may have jumped since the list was sent. ``carriers`` by their numbers, each with
+    ``system_id64`` and ``system_name``; one of which either is not known stays where it was."""
+    def now(stop: RouteStop) -> RouteStop:
+        there = carriers.get(stop.market_id or 0) if brings(stop) else None
+        if there is None or not there.system_id64 or not there.system_name:
+            return stop
+        return stop.model_copy(update={"system_id64": str(there.system_id64), "system": there.system_name})
+    return route.model_copy(update={"stops": [now(stop) for stop in route.stops]})
 
 
 async def _take_over(conn: Any, account_id: uuid.UUID) -> None:

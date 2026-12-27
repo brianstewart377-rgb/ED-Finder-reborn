@@ -81,6 +81,20 @@ export function sameStops(
   return key(route.stops) === key(now);
 }
 
+/** A list that stops for a commander would take the place of. */
+export type Before = MyRoute & {
+  /** It is back once those are done: a trip after shopping, and shopping after
+   *  a claim or a place to sell. */
+  waits?: boolean;
+};
+
+/** "Your trip “A week out”" or "Your shopping". */
+export const whatWaits = ({
+  kind,
+  name,
+}: Pick<TripWaiting, 'kind' | 'name'>): string =>
+  kind === 'buying' ? 'Your shopping' : `Your trip${name ? ` “${name}”` : ''}`;
+
 export function createMyRoute() {
   commanderShown.hydrate();
   const client = useQueryClient();
@@ -130,6 +144,9 @@ export function createMyRoute() {
     list?.find((one) => (one.commander ?? null) === (commander ?? null)) ??
     null;
 
+  const canWait = (route: MyRoute | null): boolean =>
+    route !== null && !!there?.canWait?.includes(route.route_id);
+
   /** One thing at a time, and what is there after it. */
   async function change(
     work: (account: string) => Promise<MyRoutes>,
@@ -146,7 +163,7 @@ export function createMyRoute() {
     try {
       const now = await work(account);
       if (waited && !waitingFor(now.waiting, waited.commander))
-        cameBack = `Your trip${waited.name ? ` “${waited.name}”` : ''} is back in EDMC, at stop ${waited.done + 1} of ${waited.stops}.`;
+        cameBack = `${whatWaits(waited)} is back in EDMC, at stop ${waited.done + 1} of ${waited.stops}.`;
       // An answer already on its way was asked for before this change.
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, { there: now });
@@ -197,17 +214,18 @@ export function createMyRoute() {
       )?.journal_fid ?? null,
     /** What stops for a commander would take the place of: a list of theirs, or
      *  one of which it is not said whose it is. */
-    before: (commander: string | null): MyRoute | null =>
-      there?.routes.find((one) => one.commander === commander) ??
-      there?.routes.find((one) => !one.commander) ??
-      null,
-    /** The planned trip that is back once this list is done. */
+    before: (commander: string | null): Before | null => {
+      const list =
+        there?.routes.find((one) => one.commander === commander) ??
+        there?.routes.find((one) => !one.commander);
+      return list ? { ...list, waits: canWait(list) } : null;
+    },
+    /** What is back once this list is done: a trip, or the shopping. */
     waitsBehind: (route: MyRoute): TripWaiting | null =>
       waitingFor(there?.waiting, route.commander),
     /** Whether a list would wait while others are in its place. */
-    canWait: (route: MyRoute | null): boolean =>
-      route !== null && !!there?.canWait?.includes(route.route_id),
-    /** Said once a trip is back by what was pressed here. */
+    canWait,
+    /** Said once it is back by what was pressed here. */
     get cameBack() {
       return cameBack;
     },
@@ -231,14 +249,20 @@ export function createMyRoute() {
 
 /** What a new list takes the place of, said before it is sent; null for
  *  nothing, or for one that is done. `waits`: it is a trip that is back when the
- *  new ones are done. */
-export const placeOf = (route: MyRoute | null, waits = false): string | null =>
-  !route || route.done >= route.stops.length
-    ? null
-    : waits
-      ? `Your trip waits at stop ${route.done + 1} of ${route.stops.length}, and is back when these are done.`
-      : route.kind === 'trip'
-        ? 'In the place of the trip you sent before.'
-        : 'In the place of the stops you sent before.';
+ *  new ones are done. `lost`: what waited behind it, and is not back then. */
+export function placeOf(
+  route: MyRoute | null,
+  waits = false,
+  lost: Pick<TripWaiting, 'kind'> | null = null,
+): string | null {
+  if (!route || route.done >= route.stops.length) return null;
+  if (waits)
+    return `Your trip waits at stop ${route.done + 1} of ${route.stops.length}, and is back when these are done.`;
+  const what =
+    route.kind === 'trip'
+      ? 'the trip you sent before'
+      : 'the stops you sent before';
+  return `In the place of ${what}${lost ? `, and of your ${lost.kind === 'buying' ? 'shopping' : 'trip'} that waits` : ''}.`;
+}
 
 export type MyRouteState = ReturnType<typeof createMyRoute>;

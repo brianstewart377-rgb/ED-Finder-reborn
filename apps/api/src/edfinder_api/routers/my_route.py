@@ -8,9 +8,13 @@ the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 - ``POST /move``: on to the next, or back.
 - ``DELETE``: take a list off.
 
-A trip whose place stops to buy at take waits, and is there again, as it was, after a move
-past the last of them, by the page or the plugin, and after the list is taken off. The first
-move back from there has those stops back (trip_aside.py).
+A trip whose place stops to buy at take waits, and so do stops to buy at behind a claim or a
+place to sell. It is there again, as it was, after a move past the last of the others, by the
+page or the plugin, and after those are taken off. The first move back from there has those
+stops back (trip_aside.py).
+
+Where what was bought is for one of the member's own carriers, that stop is in the system the
+carrier is in now, and not where it was when the list was sent.
 
 Each answers what is there then. The plugin signs in with the member's key and
 has one address: it says who is flying, whether the game runs (playing.py) and whether
@@ -24,7 +28,7 @@ whose that is. Only the member's own, always. Nothing is here unless they presse
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timezone
 from typing import Any, Optional
 import uuid
@@ -79,9 +83,10 @@ class RouteAnswer(BaseModel):
     commanders: list[HaulCommander] = Field(default_factory=list)
     # Of the stops still ahead, in any of the lists. Empty until migration 061.
     sold_out: list[RouteSoldOut] = Field(default_factory=list)
-    # The trips that are back once the stops in their place are done or taken off.
+    # The lists that are back once the stops in their place are done or taken off.
     waiting: list[TripWaiting] = Field(default_factory=list)
-    # The lists, by number, that would wait like that if stops to buy at took their place.
+    # The lists, by number, that would wait like that: a trip if stops to buy at took its place,
+    # and stops to buy at if a claim or a place to sell did.
     can_wait: list[uuid.UUID] = Field(default_factory=list)
 
 
@@ -212,13 +217,25 @@ async def _sold_out(conn: Any, stops: Iterable[RouteStop]) -> list[RouteSoldOut]
             for one in await markets.sold_out(conn, sorted(asked))]
 
 
+async def _carriers_now(conn: Any, account_id: uuid.UUID, routes: list[MyRoute],
+                        linked: Collection[Mapping[str, Any]]) -> list[MyRoute]:
+    """With the stops at the member's own carriers in the system each is in now. Where they are is
+    looked up only for a list that goes to one."""
+    if not any(my_route.brings(stop) for route in routes for stop in route.stops[route.done:]) \
+            or not await carrier_place.ready(conn):
+        return routes
+    there = {one.carrier_id: one for one in await carrier_place.load(conn, account_id, [one["journal_fid"] for one in linked])}
+    return [my_route.at_carriers(route, there) for route in routes]
+
+
 async def _now(conn: Any, where: Kept, account_id: uuid.UUID) -> RouteAnswer:
-    routes = await my_route.load(conn, where, account_id)
+    linked = await verified_commanders(conn, account_id)
+    routes = await _carriers_now(conn, account_id, await my_route.load(conn, where, account_id), linked)
     sold_out = await _sold_out(conn, (stop for route in routes for stop in route.stops[route.done:]))
     waiting, can_wait = await trip_aside.waiting(conn, where, account_id, routes)
     if not where.each:
         return RouteAnswer(ready=True, routes=routes, sold_out=sold_out)
-    linked, seen = await verified_commanders(conn, account_id), await my_route.seen(conn, account_id)
+    seen = await my_route.seen(conn, account_id)
     linked.sort(key=lambda one: one["commander_name"].casefold())
     linked.sort(key=lambda one: seen.get(one["journal_fid"], LONG_AGO), reverse=True)
     linked.sort(key=lambda one: playing.is_on(account_id, one["journal_fid"]), reverse=True)
@@ -310,6 +327,8 @@ async def ask_plugin_route(
         if moved:
             changes.tell(account, changes.STOPS)
         shown = await my_route.of_commander(conn, where, account, body.fid, theirs)
+        if shown is not None:
+            shown, = await _carriers_now(conn, account, [shown], linked)
         marked = await marked_lately(conn, account)
         # Last, as nothing here may wait for it.
         unsold = None

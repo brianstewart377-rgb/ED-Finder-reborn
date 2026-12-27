@@ -12,7 +12,9 @@ there is one list for a member as there was, and without either table the site
 says "not yet". A planned trip that is sent is started in that commander's
 flight log when that is asked for, and never while one of theirs is going. A trip
 waits while its commander shops and is then back exactly as it was, with a claim that
-is on its way above all, and the last move of the shopping can be taken back.
+is on its way above all, and so do the stops to buy at behind a claim or a place to sell; the
+last move of the other list can be taken back. A stop at a carrier of the member's own is where
+that carrier is now.
 
 The database tests go through the addresses themselves against real PostgreSQL 18
 with every migration applied, and need RATINGS_V4_VALIDATION_DATABASE_URL. CI sets
@@ -703,7 +705,7 @@ def test_a_trip_waits_while_its_commander_shops_and_is_back_just_as_it_was(datab
     first, shopping, kept, still, back, again, after, theirs = through(database, scenario)
     before, = first["routes"]
     assert first["can_wait"] == [before["route_id"]] and shopping["can_wait"] == []
-    assert shopping["waiting"] == [{"commander": ONE, "trip_id": trip if in_plans else None, "name": "A week out" if in_plans else None,
+    assert shopping["waiting"] == [{"commander": ONE, "kind": "trip", "trip_id": trip if in_plans else None, "name": "A week out" if in_plans else None,
                                     "done": done, "stops": len(stops),
                                     "behind": [one["system_id64"] for one in stops[:done]]}]
     assert kept == [(ONE, done, len(stops))] and still["kind"] == "buying"
@@ -769,6 +771,57 @@ def test_systems_set_nothing_aside_and_a_planned_trip_takes_the_place_of_one_tha
     trip, errand, back, other, over = through(database, scenario)
     assert [(one["name"], one["done"]) for one in errand["waiting"]] == [("A week out", 2)]
     assert as_sent(back) == as_sent(trip) and other["waiting"] == [] == over["waiting"]
+
+
+@pytest.mark.parametrize("stops", [ERRAND, ERRAND[:1]], ids=["a claim", "a place to sell"])
+def test_shopping_waits_for_a_claim_or_a_place_to_sell_and_is_back_just_as_it_was(database, stops):
+    async def scenario(me, them):
+        await them.send()
+        shopping = await me.move(await me.sent([*STOPS, SITE], commander=ONE), 1)
+        could = (await me.ask("GET")).json()["can_wait"]
+        errand = (await me.send(stops, kind="trip", commander=ONE)).json()
+        # A second one goes into the first, as the page sends it: the shopping waits for both.
+        now = (await me.send([*stops, ERRAND[1]], kind="trip", commander=ONE)).json()["routes"][0]
+        kept, last = asides(database), len(now["stops"])
+        for done in range(1, last + 1):
+            back = (await me.plugin({"fid": ONE, "move": {"route_id": now["route_id"], "was": done - 1, "done": done}})).json()
+        after = (await me.ask("GET")).json()
+        # Next by mistake at the last of them.
+        undone = await me.ask("POST", "/move", {"route_id": back["route"]["route_id"], "was": 1, "done": 0})
+        return shopping, could, errand, kept, now, back, after, undone.json(), await them.there()
+
+    shopping, could, errand, kept, now, back, after, undone, theirs = through(database, scenario)
+    assert could == [shopping["route_id"]] and errand["can_wait"] == [errand["routes"][0]["route_id"]]
+    assert errand["waiting"] == [{"commander": ONE, "kind": "buying", "trip_id": None, "name": None, "done": 1, "stops": 4,
+                                  "behind": [STOPS[0]["system_id64"]]}]
+    assert kept == [(ONE, 1, 4)]
+    # Under its own number: by that the plugin knows what was bought already.
+    assert as_sent(back["route"]) == as_sent(shopping) and said(back["route"]) == [*STOPS, SITE]
+    assert after["waiting"] == [] and after["can_wait"] == [shopping["route_id"]]
+    assert [as_sent(one) for one in undone["routes"]] == [as_sent({**now, "done": len(now["stops"]) - 1})]
+    assert [(one["kind"], one["done"]) for one in undone["waiting"]] == [("buying", 1)] and said(theirs) == STOPS
+
+
+def test_shopping_goes_for_good_where_a_trip_waits_already_and_for_a_trip_of_the_members_own(database):
+    trip = a_plan(database)
+    # By itself a planned trip of the one system that the claim is for: it is an errand all the same.
+    a_plan(database, [{name: ERRAND[1][name] for name in ("system_id64", "system")}], name="One system")
+
+    async def scenario(me, _):
+        await me.sent(NINE, kind="trip", commander=ONE, done=2)
+        shopping = (await me.send(commander=ONE)).json()
+        errand = (await me.send(ERRAND[1:], kind="trip", commander=ONE)).json()
+        await me.move(errand["routes"][0], 1)
+        back = await me.there(ONE)
+        await me.off(back)
+        await me.send(commander=ONE)
+        await me.send(ERRAND, kind="trip", commander=ONE)
+        # The shopping waits, and is no part of a trip that is sent.
+        return shopping, errand, back, (await me.send(NINE, kind="trip", commander=ONE)).json()
+
+    shopping, errand, back, own = through(database, scenario)
+    assert shopping["can_wait"] == [] and [one["trip_id"] for one in errand["waiting"]] == [trip]
+    assert (back["kind"], back["done"]) == ("trip", 2) and own["waiting"] == [] == asides(database)
 
 
 @pytest.mark.parametrize("what", ["too long ago", "before migration 066", "flown to its end", "sent again"])
@@ -861,6 +914,38 @@ def test_the_plugin_is_told_of_the_jumps_of_the_members_own_carriers(database):
     # Whoever of the two is flying; one that was to leave long ago is no news.
     assert [(one["carrier_id"], one["callsign"], one["system_name"]) for one in mine] == [("3700000001", "AA1-000", "Achenar")]
     assert [one["carrier_id"] for one in theirs] == ["3700000003"]
+
+
+def test_what_was_bought_is_brought_to_where_the_carrier_is_now(database):
+    def carrier(account, number, fid, system, name):
+        database.execute(
+            """INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, journal_fid, total_cargo_t, total_seen_at,
+                                                    system_id64, system_name, system_seen_at)
+               VALUES (%s, %s, %s, %s, 0, now(), %s, %s, now())""",
+            (account, number, "AA%d-000" % (number % 10), fid, system, name))
+    database.execute("DELETE FROM v3_private.haul_carrier")
+    mine, theirs = 3700000001, 3700000003
+    carrier(MINE, mine, TWO, 10477373803, "Sol")
+    carrier(THEIRS, theirs, OTHER, 10477373803, "Sol")
+    to = {"system_id64": "10477373803", "system": "Sol", "station": "AA1-000", "market_id": mine}
+    another = {**to, "station": "AA3-000", "market_id": theirs}
+
+    async def scenario(me, _):
+        sent = await me.sent([*STOPS[:1], to, another, SITE], commander=ONE)
+        database.execute("UPDATE v3_private.haul_carrier SET system_id64 = 164098653, system_name = 'Achenar'")
+        page, plugin = await me.there(ONE), (await me.plugin({"fid": ONE})).json()["route"]
+        database.execute("UPDATE v3_private.haul_carrier SET system_id64 = 2106438158699, system_name = NULL")
+        return sent, page, plugin, await me.there(ONE)
+
+    try:
+        sent, page, plugin, unnamed = through(database, scenario)
+    finally:
+        database.execute("DELETE FROM v3_private.haul_carrier")
+    assert said(sent) == [STOPS[0], to, another, SITE]
+    # Not another member's carrier, nor a building site, nor a shop.
+    assert said(page) == [STOPS[0], {**to, "system_id64": "164098653", "system": "Achenar"}, another, SITE]
+    # One whose system has no name could not be copied: it stays where it was.
+    assert plugin == page and unnamed == sent
 
 
 def test_only_with_a_live_key(database):

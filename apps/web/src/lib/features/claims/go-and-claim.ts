@@ -2,6 +2,7 @@
 // next two stops in EDMC.
 import type { ClaimSeller, MyRoute, RouteStop } from '$lib/api/client';
 import type { Id64 } from '$lib/domain/id64';
+import type { Before } from '$lib/features/route/my-route.svelte';
 import {
   asNextStop,
   isNextStop,
@@ -36,15 +37,12 @@ export const claimStops = (
 
 /** Both as the next two, before what is left of a trip that is on its way. */
 export function asNextStops(
-  route: MyRoute | null,
+  route: Before | null,
   { buy, beacon }: ClaimStops,
 ): NextStop {
   const { replaces, ...then } = asNextStop(route, beacon);
-  const trip: MyRoute = {
-    ...(route ?? { route_id: '', sent_at: '' }),
-    kind: 'trip',
-    ...then,
-  };
+  const { route_id, sent_at } = route ?? { route_id: '', sent_at: '' };
+  const trip: MyRoute = { route_id, sent_at, kind: 'trip', ...then };
   return { ...asNextStop(trip, buy), replaces };
 }
 
@@ -58,12 +56,10 @@ export const onTheWay = (
     isNextStop({ ...route!, done: route!.done + 1 }, beacon));
 
 /** What becomes of what they sent before, said before it is pressed. */
-export function whatOfTheRest(
-  route: MyRoute | null,
-  replaces: boolean,
-): string | null {
-  if (replaces) return 'They take the place of the stops you sent before.';
-  return route?.kind === 'trip' && route.done < route.stops.length
-    ? 'Your trip goes on after them.'
-    : null;
+export function whatOfTheRest(route: Before | null): string | null {
+  if (!route || route.done >= route.stops.length) return null;
+  if (route.kind === 'trip') return 'Your trip goes on after them.';
+  return route.waits
+    ? 'Your shopping waits, and is back after them.'
+    : 'They take the place of the stops you sent before.';
 }
