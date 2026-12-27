@@ -58,6 +58,12 @@ def test_the_tables_are_the_plugins(name):
             == Path(life.__file__).with_name(name).read_bytes()), "copy the plugin's file here"
 
 
+def test_it_goes_by_the_plugins_own_limits():
+    assert (all_life._LIKELY, all_life._SURE_SHARE, all_life._SURE_FINDS, all_life._WARMTH_ROOM, all_life._WEIGHT_ROOM) == (
+        life.LIKELY, life.SURE_SHARE, life.SURE_FINDS, life.WARMTH_ROOM, life.WEIGHT_ROOM)
+    assert all_life._VOLCANISMS == life.VOLCANISMS
+
+
 def test_it_is_the_sum_the_plugin_says_on_every_real_planet():
     said = 0
     for one in EVERY:
