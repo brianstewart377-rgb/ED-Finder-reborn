@@ -2,6 +2,7 @@
   import { tick, type Snippet } from 'svelte';
   import { backCloses } from './back-closes';
   import { isTopmostPopout, registerPopout } from './popout-stack';
+  import { takeSecondPress } from './second-press';
 
   let {
     id,
@@ -200,8 +201,13 @@
   >
     <header>
       <h2 id={`${id}-title`}>{title}</h2>
-      <button type="button" class="secondary-button" onclick={close}
-        >Close</button
+      <button
+        type="button"
+        class="secondary-button"
+        onclick={(event) => {
+          takeSecondPress(event);
+          close();
+        }}>Close</button
       >
     </header>
     {@render children()}

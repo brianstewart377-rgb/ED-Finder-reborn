@@ -1,0 +1,130 @@
+import {
+  AN_HOUR_AFTER,
+  aMembersNotes,
+  aMembersTrips,
+  aSignedOutVisitor,
+  noStopsSent,
+  nothingScrollsSideways,
+  placesToSell,
+  plansStayInTheBrowser,
+  unanswered,
+  visit,
+} from './shared';
+
+// ---------------------------------------------------------------------------
+// Signing out: from Account, and never by one press too many. A side panel's
+// Close lies over the header's right end. While Sign out was there, a second
+// press on Close signed the member out (27 December 2026).
+// ---------------------------------------------------------------------------
+
+describe('Signing out', () => {
+  beforeEach(() => {
+    unanswered.length = 0;
+  });
+  afterEach(() => {
+    cy.then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  /** Two presses at the middle of this, one soon after the other, each on
+   * whatever is there by then. */
+  function pressTwice(selector: string): void {
+    cy.get(selector).then(async ($key) => {
+      const page = $key[0].ownerDocument;
+      const { left, top, width, height } = $key[0].getBoundingClientRect();
+      const [clientX, clientY] = [left + width / 2, top + height / 2];
+      for (const detail of [1, 2]) {
+        page.elementFromPoint(clientX, clientY)!.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY,
+            detail,
+          }),
+        );
+        await new Promise((done) => setTimeout(done, 120));
+      }
+    });
+  }
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [1280, 800, 'hud'],
+    [390, 844, 'steel'],
+  ] as const)
+    it(`is done on Account, and never by pressing Close twice, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      plansStayInTheBrowser();
+      aMembersNotes();
+      aMembersTrips();
+      noStopsSent();
+      placesToSell();
+      cy.intercept('GET', '/api/v1/exobiology/last-seen', {
+        body: {
+          system: { id64: '11304103', name: 'Eta Carinae' },
+          seen_at: new Date(AN_HOUR_AFTER - 600_000).toISOString(),
+          source: 'plugin',
+        },
+      });
+      cy.intercept('GET', '/api/v1/exobiology/targets*', {
+        fixture: 'journeys/exobiology-near-eta-carinae.json',
+      });
+      cy.intercept('GET', '/api/v1/exobiology/my-samples', {
+        fixture: 'journeys/exobiology-my-samples.json',
+      });
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/auth/identities', { body: [] });
+      cy.intercept('GET', '/api/v1/auth/commanders', { body: [] });
+      cy.intercept('GET', '/api/v1/journal/send-again', { files: 0 });
+      cy.intercept('POST', '/api/v1/auth/logout', {
+        fixture: 'journeys/session-guest.json',
+      }).as('logout');
+      cy.clock(AN_HOUR_AFTER, ['Date']);
+      visit('/exobiology');
+      cy.document().then((page) => {
+        page.documentElement.dataset.look = look;
+      });
+      cy.get('#exo-start').should('have.value', 'Eta Carinae');
+      cy.get('#exo-range').type('30');
+      cy.contains('button', 'Find targets').click();
+      cy.get('[data-testid=exo-row]').should('have.length', 14);
+
+      const panel = '.side-panel:not([hidden])';
+      cy.contains('button', 'Why this one?').click();
+      // Once it has slid in: until then its Close is on its way.
+      cy.get(panel).should(($panel) => {
+        expect($panel[0].getAnimations()).to.have.length(0);
+        expect($panel[0].getBoundingClientRect().right).to.be.at.most(width);
+      });
+      cy.scrollTo('top');
+      pressTwice(`${panel} header button`);
+      cy.get(panel).should('not.exist');
+      // Still in, and still here.
+      cy.get('@logout.all').should('have.length', 0);
+      cy.location('pathname').should('eq', '/exobiology');
+      cy.get('.commander-link').should('be.visible');
+      cy.contains('.workspace-header button', 'Sign out').should('not.exist');
+
+      // Out is one page away, at its top. On a phone the way there is right
+      // under Close, so not before the half second is over.
+      cy.wait(600);
+      cy.get('.commander-link').click();
+      cy.location('pathname').should('eq', '/account');
+      cy.get('[data-testid=sign-out]').should(($key) =>
+        expect($key[0].getBoundingClientRect().bottom).to.be.lessThan(320),
+      );
+      nothingScrollsSideways();
+      cy.get('[data-testid=sign-out]').click();
+      cy.wait('@logout');
+      cy.contains('.workspace-header button', 'Sign in').should('be.visible');
+    });
+});

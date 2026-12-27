@@ -1,11 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { LogIn, LogOut, UserRound } from '@lucide/svelte';
+  import { LogIn, UserRound } from '@lucide/svelte';
   import { auth } from '$lib/auth/auth';
-  import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
-
-  let signingOut = $state(false);
 
   // Every commander the account holds, so nobody has to guess which one is
   // signed in; an older answer with only one name still shows that name.
@@ -14,19 +11,6 @@
     if (user?.commander_names?.length) return user.commander_names;
     return user?.commander_name ? [user.commander_name] : [];
   });
-
-  async function signOut() {
-    signingOut = true;
-    try {
-      await planAccount.beforeSignOut();
-      await auth.signOut();
-      planAccount.putAway();
-    } catch {
-      // The auth store exposes the failure so the account controls can retry.
-    } finally {
-      signingOut = false;
-    }
-  }
 </script>
 
 <section class="account-controls" aria-label="Commander account">
@@ -59,17 +43,6 @@
         {/each}
       </span>
     </a>
-    <button
-      class="quiet-button sign-out-button"
-      type="button"
-      onclick={() => void signOut()}
-      disabled={signingOut}
-    >
-      <LogOut size={16} aria-hidden="true" />
-      <span class="sign-out-word"
-        >{signingOut ? 'Signing out…' : 'Sign out'}</span
-      >
-    </button>
   {:else}
     <button
       class="primary-button sign-in-button"

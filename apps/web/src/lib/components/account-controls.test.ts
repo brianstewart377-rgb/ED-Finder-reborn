@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auth, type AuthState } from '$lib/auth/auth';
 import AccountControls from './AccountControls.svelte';
@@ -15,7 +9,6 @@ vi.mock('$lib/auth/auth', async () => {
     auth: {
       ...writable({}),
       signIn: vi.fn(),
-      signOut: vi.fn(),
       bootstrap: vi.fn(),
     },
   };
@@ -43,9 +36,6 @@ describe('shared account controls', () => {
       screen.getByRole('button', { name: 'Sign in with Frontier' }),
     );
     expect(auth.signIn).toHaveBeenCalledOnce();
-    expect(
-      screen.queryByRole('button', { name: 'Sign out' }),
-    ).not.toBeInTheDocument();
   });
 
   it('waits for session discovery and lets a failed check retry', async () => {
@@ -133,7 +123,7 @@ describe('shared account controls', () => {
     });
   });
 
-  it('links the commander to account management and prevents duplicate logout', async () => {
+  it('leads to Account, where Sign out is, and has no key for it here', () => {
     state.set({
       ...guest,
       authenticated: true,
@@ -143,43 +133,11 @@ describe('shared account controls', () => {
         is_owner: false,
       },
     });
-    let finish!: () => void;
-    vi.mocked(auth.signOut).mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
     render(AccountControls);
     expect(
       screen.getByRole('link', { name: 'Test Commander' }),
     ).toHaveAttribute('href', '/account');
-    await fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(screen.getByRole('button', { name: 'Signing out…' })).toBeDisabled();
-    expect(auth.signOut).toHaveBeenCalledOnce();
-    finish();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled(),
-    );
-  });
-
-  it('handles a rejected logout without an unhandled rejection', async () => {
-    state.set({
-      ...guest,
-      authenticated: true,
-      user: {
-        account_id: 'test-account',
-        commander_name: null,
-        is_owner: true,
-      },
-    });
-    vi.mocked(auth.signOut).mockImplementation(async () => {
-      state.set({ ...guest, error: 'logout unavailable' });
-      throw new Error('logout unavailable');
-    });
-    render(AccountControls);
-    await fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Account unavailable');
+    // A side panel's Close lies over this corner.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });
