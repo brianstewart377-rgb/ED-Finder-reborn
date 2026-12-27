@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+from functools import cache
 import json
 import math
 import os
@@ -56,6 +57,7 @@ HD_52057 = 168288845
 WEB = Path(__file__).resolve().parents[1] / "apps/web/src/lib/features/opens/__fixtures__/claim-opens.json"
 
 
+@cache
 def records() -> dict[int, dict]:
     found = the_sixteen()
     with zipfile.ZipFile(FIXTURES / "claim_opens" / "spansh-system-dumps.zip") as held:
@@ -218,6 +220,16 @@ def test_the_site_answers_what_the_records_hold(put_back, without):
         assert one["up_to"] == said[id64][one["economy"]] == max(page.get(one["economy"], 0) for page in said.values())
     strongest_first = [one["up_to"] for one in answer["best"]]
     assert strongest_first == sorted(strongest_first, reverse=True) and strongest_first
+
+
+@pytest.mark.db
+def test_it_is_right_for_every_real_system_there_is(around):
+    """Also for one that nobody can claim today itself: it does not open itself."""
+    answers = {one: answer for one, answer in zip(records(), ask(around, *records()), strict=True)}
+    counted = {one: answer.json()["systems"] for one, answer in answers.items() if answer.status_code == 200}
+    assert {answer.status_code for answer in answers.values()} <= {200, 404}
+    assert counted == {one: len(opened(one, selling())) for one in counted}
+    assert counted.keys() >= {JUST_OUT, ONE_BODY, SOME_BODIES, FULL, IN_REACH, HD_52057}
 
 
 @pytest.mark.db
