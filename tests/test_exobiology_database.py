@@ -484,16 +484,25 @@ def test_the_newest_place_a_member_was_seen(galaxy):
     seen = last_seen(galaxy)
     assert (seen.id64, seen.name, seen.source) == (LOGGED, real.records()[LOGGED]["name"], "journal")
     assert seen.seen_at == day + timedelta(days=1)
-    # The last line of a sample can come after the jump, and names the system they have left.
-    jumped(galaxy, "ScanOrganic", str(MAPPED), day + timedelta(days=1, minutes=5), ScanType="Analyse")
-    assert last_seen(galaxy) == seen
-    jumped(galaxy, "ScanOrganic", str(LOGGED), day + timedelta(days=1, minutes=6), ScanType="Log")
-    assert last_seen(galaxy).seen_at == day + timedelta(days=1, minutes=6)
+    # Nobody else's.
+    assert last_seen(galaxy, THEIRS) is None
     # A number that is none: it is not known where they are now, and not said to be where they were days ago.
     jumped(galaxy, "FSDJump", "18446744073709551615", day + timedelta(days=3))
     assert last_seen(galaxy) is None
-    # Nobody else's.
-    assert last_seen(galaxy, THEIRS) is None
+
+
+def test_a_samples_last_line_that_comes_in_the_next_system_moves_nobody_back(galaxy, pioneer):
+    """The game writes it when the tool is next in the hand, and it names the system of the plant."""
+    def then(minutes, system, scan):
+        jumped(galaxy, "ScanOrganic", str(system), pioneer.now + timedelta(minutes=minutes), commander=pioneer.whose.commander_id, ScanType=scan)
+        for whose in (None, pioneer.whose):
+            yield (last_seen(galaxy, whose=whose).id64, last_seen(galaxy, whose=whose).seen_at - pioneer.now)
+    came = (LOGGED, timedelta(minutes=-20))
+    assert set(then(-15, MAPPED, "Analyse")) == {came}
+    # Of the system they are in it says that they are there still.
+    assert set(then(-10, LOGGED, "Analyse")) == {(LOGGED, timedelta(minutes=-10))}
+    assert set(then(-5, LOGGED, "Log")) == {(LOGGED, timedelta(minutes=-5))}
+    assert set(then(-4, MAPPED, "Analyse")) == {(LOGGED, timedelta(minutes=-5))}
 
 
 # A real system that is not in this galaxy.
