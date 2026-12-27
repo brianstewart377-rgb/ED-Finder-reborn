@@ -335,12 +335,30 @@ it('leaves the list alone while they fly along it', async () => {
     within(await card()).getByRole('button', { name: /^Copy/u }),
   );
   vi.unstubAllGlobals();
+  expect(lastSearch('one')?.begun.pressed).toBe(true);
   // On the way there, at none of its systems.
   iAm(POOR);
   await later(4);
   await names(START.system.name);
   expect(asked()).toEqual([NEAR.system.id64]);
-  expect(lastSearch('one')?.begun.pressed).toBe(true);
+});
+
+it('takes no other press on the card for that', async () => {
+  iAm(NEAR);
+  vi.mocked(api.getExobiologyTargets).mockResolvedValue({
+    ...LIST,
+    start: NEAR.system,
+    stops: [START],
+  });
+  render(HomeNow);
+  await names(START.system.name);
+  await fireEvent.click(within(await card()).getByText(/^Exploring now/u));
+  await fireEvent.click(
+    within(await card()).getByText(START.system.name.split(' ')[0]),
+  );
+  iAm(POOR);
+  await later(4);
+  expect(asked()).toEqual([NEAR.system.id64, POOR.system.id64]);
 });
 
 it('goes by the trip they fly, and has its planets with no search made', async () => {
@@ -370,8 +388,18 @@ it('goes by the trip they fly, and has its planets with no search made', async (
   vi.mocked(api.getExobiologySystem).mockResolvedValue(sampled(LIFE));
   fakeChanges.tell('stops');
   await later(1.5);
-  await waitFor(async () =>
-    expect(await card()).not.toHaveTextContent('You are at your next target'),
+  await names(NEAR.system.name);
+  const now = await card();
+  expect(now).toHaveTextContent('Next on your trip');
+  expect(now).toHaveTextContent('To sample');
+  // EDMC goes on as they jump, or now with one press.
+  await fireEvent.click(
+    within(now).getByRole('button', {
+      name: `Next stop in EDMC: ${NEAR.system.name}`,
+    }),
+  );
+  await waitFor(() =>
+    expect(theRoutes.routes[0]).toMatchObject({ done: 1, stops }),
   );
 });
 

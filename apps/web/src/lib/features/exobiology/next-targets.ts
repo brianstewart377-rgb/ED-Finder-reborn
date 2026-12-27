@@ -142,21 +142,30 @@ export function useTargets(): void {
     nextTargets.set({ ...kept, used_at: new Date(now).toISOString() });
 }
 
-/** What the well paid species on the planets of one system are worth to who is there
- * now, the best first, as a stop of the list. `first`: it comes before any other. Null where nothing is left
- * for them, and where people live: the first-time bonus is gone there. `lookFor`: the
- * one species they look for, or that they want only what is new in a codex. */
+/** The planets of one system where something well paid is left for who is there now, the
+ * best first, as a stop of the list. Null where there are none, and where people live: the
+ * first-time bonus is gone there. */
 export function targetHere(
   { system, lived_in: livedIn, planets: all }: ExobiologySystemLife,
   marks: Marks,
   place: NextTargetStop['place'],
-  lookFor: Readonly<{
+  {
+    species,
+    newFor,
+    onlyGood = false,
+  }: Readonly<{
+    /** The one species that they look for. */
     species?: string | null;
+    /** They want only what is new in a codex. The chance of it is what they fly for. */
     newFor?: Readonly<{ whose: Whose | null }>;
+    /** Only those that are worth a landing before any other target: not where they would
+     * most likely find nothing, or nobody knows how likely it is. */
+    onlyGood?: boolean;
   }> = {},
-): (NextTargetStop & Readonly<{ first: boolean }>) | null {
+): NextTargetStop | null {
   if (livedIn) return null;
-  const { species, newFor } = lookFor;
+  const isGood = (one: ExobiologyTarget) =>
+    newFor !== undefined || (one.evidence === 'known' && !isPoor([one]));
   const planets = all
     .flatMap(({ target }) => target ?? [])
     .filter(
@@ -164,23 +173,21 @@ export function targetHere(
         !one.sampled_at &&
         marks[one.body_id] === undefined &&
         (!species || ofOneSpecies(species, one.body_id, all) === null) &&
-        (!newFor || codexMark(one, newFor.whose) !== null),
+        (!newFor || codexMark(one, newFor.whose) !== null) &&
+        (!onlyGood || isGood(one)),
     )
     .toSorted((one, other) => other.pay_cr - one.pay_cr);
-  if (planets.length === 0) return null;
   const evidence = SURE.find((sure) =>
     planets.some((planet) => planet.evidence === sure),
-  )!;
-  return {
-    ...asKept({ system, evidence }, planets, true),
-    jumps: 0,
-    distance_ly: 0,
-    place,
-    // Not where they would most likely find nothing, or nobody knows how likely it is:
-    // another one may be better then. For what is new in a codex the chance of it is
-    // what they fly for.
-    first: newFor !== undefined || (evidence === 'known' && !isPoor(planets)),
-  };
+  );
+  return evidence
+    ? {
+        ...asKept({ system, evidence }, planets, true),
+        jumps: 0,
+        distance_ly: 0,
+        place,
+      }
+    : null;
 }
 
 /** Whether there was something for them in this system, and they have sampled or
