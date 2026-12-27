@@ -684,9 +684,7 @@ describe('where to buy', () => {
     expect(
       within(screen.getByTestId('haul-where')).getByLabelText(/Search near/),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/system of the newest build you are counting/),
-    ).toBeTruthy();
+    expect(screen.getByText(/system of the newest ticked build/)).toBeTruthy();
     await findStations();
     expect(api.getHaulSellers).not.toHaveBeenCalled();
     expect(
@@ -738,7 +736,7 @@ describe('where to buy', () => {
     };
     render(WhereToBuy, { marketId: null, needs: changed, counted: [SITE] });
     expect(await screen.findByTestId('haul-where-stale')).toHaveTextContent(
-      'The builds you are counting, or what they need, have changed since',
+      'The ticked builds, or what they need, have changed since',
     );
   });
 
@@ -753,7 +751,7 @@ describe('where to buy', () => {
         unsold.length +
         sold.reduce((sum, good) => sum + good.sellers.length, 0),
     );
-    expect(within(table).getAllByText('None in reach')).toHaveLength(
+    expect(within(table).getAllByText(/^None within \d+ ly$/)).toHaveLength(
       unsold.length,
     );
     const short = sold

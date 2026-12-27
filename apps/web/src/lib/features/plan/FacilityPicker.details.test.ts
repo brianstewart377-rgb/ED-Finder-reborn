@@ -362,7 +362,7 @@ describe('the preview', () => {
       expect(fact(name)).toHaveTextContent(value);
     expect(
       within(preview).getByText(
-        'For the whole system: UC at T1 Surface or T2 orbital ports',
+        'For the whole system: Universal Cartographics at Tier 1 Surface or Tier 2 orbital ports',
       ),
     ).toBeVisible();
     expect(

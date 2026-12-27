@@ -144,15 +144,15 @@ describe('what a facility adds to the system', () => {
 });
 
 describe('what a facility unlocks', () => {
-  it('gives each unlock its kind in words and the sheet’s own text', () => {
+  it('gives each unlock its kind, and all of it in plain words', () => {
     expect(facilityUnlocks(facility('hightech_research'))).toEqual([
       {
         kind: 'For the whole system',
-        text: 'Outfitting at non-Military Outposts and non-Industrial T1 surface ports',
+        text: 'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
       },
       {
         kind: 'For ports it links to strongly',
-        text: 'Shipyard at T1 surface ports',
+        text: 'Shipyard at Tier 1 surface ports',
       },
     ]);
   });

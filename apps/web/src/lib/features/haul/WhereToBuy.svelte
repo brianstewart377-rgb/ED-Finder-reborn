@@ -441,7 +441,7 @@
             bind:selected={near}
             inputId={`haul-near-${marketId ?? 'together'}`}
             label={together
-              ? 'Search near (leave empty for the system of the newest build you are counting)'
+              ? 'Search near (leave empty for the system of the newest ticked build)'
               : "Search near (leave empty for the build's system)"}
           />
         {/key}
@@ -549,7 +549,7 @@
     {:else if stale}
       <p role="status" data-testid="haul-where-stale">
         {together
-          ? 'The builds you are counting, or what they need, have changed since.'
+          ? 'The ticked builds, or what they need, have changed since.'
           : "This build's needs have changed since."}
         {#if underWay}The stops in EDMC are as you sent them. Look again for new
           ones once what is on board has been brought: until then it counts as
@@ -588,14 +588,14 @@
     {#if answer.goods.length === 0}
       <p class="state-copy">
         {together
-          ? 'Nothing is left to buy for the builds you are counting.'
+          ? 'Nothing is left to buy for the ticked builds.'
           : 'Nothing is left to buy for this build.'}
       </p>
     {:else}
       {#if answer.stops.length === 0}
         <p class="state-copy" data-testid="haul-stops-none">
-          No station in reach sells what is still to buy. Try 150 ly, a smaller
-          pad, fewer limits, or showing old markets.
+          No station within {answer.radius_ly} ly sells what is still to buy. Try
+          150 ly, a smaller pad, fewer limits, or showing old markets.
         </p>
       {:else}
         <h3 class="result-heading" tabindex="-1" bind:this={stopsHeading}>
@@ -851,7 +851,9 @@
                         >{tonnes(good.to_buy)} to buy</small
                       ></th
                     >
-                    <td colspan="5" class="none">None in reach</td>
+                    <td colspan="5" class="none"
+                      >None within {answer.radius_ly} ly</td
+                    >
                   </tr>
                 {:else}
                   {#each good.sellers as seller, index (seller.station.market_id)}
