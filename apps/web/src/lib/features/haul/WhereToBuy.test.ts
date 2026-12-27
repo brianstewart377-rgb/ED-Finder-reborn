@@ -492,7 +492,7 @@ describe('where to buy', () => {
         ],
         commanders: [],
       });
-      vi.mocked(api.getMyRoute).mockResolvedValue(list(1));
+      vi.mocked(api.getMyRoute).mockResolvedValue(list(0));
       const { rerender, unmount } = render(
         WhereToBuy,
         opened({ shown: false }),
