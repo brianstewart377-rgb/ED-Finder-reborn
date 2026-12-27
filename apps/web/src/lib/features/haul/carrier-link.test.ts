@@ -129,7 +129,7 @@ describe('the line about each commander', () => {
     );
     expect(refusedSteps(refused)).toEqual([
       'Start the game as Test Commander.',
-      'While you are in the game, press Sign in again here.',
+      'While you are in the game, press Sign in again below.',
     ]);
     expect(refusedSteps(link({ commander_name: null }))[0]).toBe(
       'Start the game as this commander.',

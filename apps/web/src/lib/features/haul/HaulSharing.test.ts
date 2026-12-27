@@ -530,6 +530,21 @@ describe('the stops sent to EDMC for a shared build', () => {
     await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
   }
 
+  it('take the place of Where to buy as what the page is about, until the last is done', async () => {
+    const where = () => screen.getByTestId('haul-where-open');
+    vi.mocked(api.getHaul).mockResolvedValue(answerOf([own], [shared]));
+    const first = render(HaulBoard);
+    await waitFor(() => expect(where()).toHaveClass('main'));
+    first.unmount();
+    await sent(shared.market_id);
+    await waitFor(() => expect(where()).not.toHaveClass('main'));
+    cleanup();
+    const [all] = theRoutes.routes;
+    theRoutes.routes = [{ ...all, done: all.stops.length }];
+    render(HaulBoard);
+    await waitFor(() => expect(where()).toHaveClass('main'));
+  });
+
   it('are what the member is bringing, told in one press', async () => {
     await sent(shared.market_id);
     const tell = await screen.findByTestId('haul-tell-others');

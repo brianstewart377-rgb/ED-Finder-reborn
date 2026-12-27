@@ -102,7 +102,7 @@ function trouble(link: CarrierLink): string | null {
 /** What the member can do about a list that Frontier does not give, in order. */
 export const refusedSteps = (link: CarrierLink): string[] => [
   `Start the game as ${link.commander_name ?? 'this commander'}.`,
-  'While you are in the game, press Sign in again here.',
+  'While you are in the game, press Sign in again below.',
 ];
 
 /** Whether "Still to buy" may be too high because this commander's list is

@@ -235,6 +235,10 @@
                       {step}
                     </li>{/each}
                 </ol>
+                <span
+                  >ED-Finder also asks again by itself while you play with EDMC
+                  running.</span
+                >
               {/if}
               <button
                 type="button"

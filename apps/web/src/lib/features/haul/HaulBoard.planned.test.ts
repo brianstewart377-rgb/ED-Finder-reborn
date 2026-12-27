@@ -15,6 +15,7 @@ import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type { HaulAnswer, HaulSite } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import {
@@ -395,6 +396,21 @@ describe('Haul opened from the plan of a system with no builds', () => {
     expect(screen.queryByTestId('haul-none-here')).toBeNull();
     expect(screen.getByTestId('haul-system-select')).toHaveValue(BUILT_IN);
     expect(leftTotal()).toBe(tonnes(answer.together.left_t));
+  });
+
+  it('waits for the plans in a browser that is new, and opens on what the system has next', async () => {
+    keepPlans();
+    planAccount.waiting = true;
+    try {
+      render(HaulBoard, { system: PLAN_SYSTEM });
+      await screen.findByTestId('haul-all');
+      // They come from the account.
+      keepPlans(planRecord());
+      planAccount.waiting = false;
+      expect(await step(NEXT.site_id)).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      planAccount.waiting = false;
+    }
   });
 
   it('says so for one with nothing planned either, by its name', async () => {
