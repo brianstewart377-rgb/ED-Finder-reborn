@@ -260,14 +260,28 @@ describe('the shopping shared out between two commanders', () => {
     cleanup();
     await openWhere();
     await fireEvent.click(await screen.findByTestId('haul-share-it'));
+    // Not even the first is taken: then the second is not tried.
+    vi.mocked(api.sendMyRoute).mockRejectedValueOnce(new Error('away'));
+    await press('haul-share-send');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The site did not answer\. Try again\.$/u,
+    );
+    expect(api.sendMyRoute).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('haul-share-send')).toHaveTextContent(
+      'Send each their own',
+    );
+    vi.mocked(api.sendMyRoute).mockClear();
     vi.mocked(api.sendMyRoute)
       .mockImplementationOnce(routesApi.sendMyRoute as never)
       .mockRejectedValueOnce(new Error('away'));
     await press('haul-share-send');
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('One has their part'),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
       'Test Commander One has their part in EDMC. Test Commander Two does not, and still has the stops from before. The site did not answer. Try again.',
     );
-    const [first] = [inEdmc('F1000061')];
+    const first = inEdmc('F1000061');
     expect(inEdmc('F1000062').size).toBe(0);
     const again = screen.getByTestId('haul-share-send');
     expect(again).toHaveTextContent('Send to Test Commander Two');
@@ -287,23 +301,27 @@ describe('the shopping shared out between two commanders', () => {
     await press('haul-share-send');
     await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
     const before = theRoutes.now();
-    // The friend brings all that was to buy of one good.
+    // The friend brings all that was to buy of one good, in two loads.
     const { symbol, name, to_buy } = build.needs.goods.find((good) =>
       found.stops.some((stop) =>
         stop.goods.some((one) => one.symbol === good.symbol),
       ),
     )!;
-    vi.mocked(api.getHaul).mockResolvedValue(haul({ [symbol]: to_buy }));
     vi.mocked(api.getHaulSellersTogether).mockResolvedValue(without(symbol));
-    await press('haul-refresh');
-    // Nobody is said to bring it any more.
     const way = () =>
       screen
         .queryAllByTestId('haul-on-the-way')
-        .some((line) =>
+        .find((line) =>
           line.closest('tr')?.textContent?.includes(name ?? symbol),
-        );
-    await waitFor(() => expect(way()).toBe(false));
+        )?.textContent ?? '';
+    // First all but 100 t: no more than that is said to be on its way.
+    vi.mocked(api.getHaul).mockResolvedValue(haul({ [symbol]: to_buy - 100 }));
+    await press('haul-refresh');
+    await waitFor(() => expect(way()).toMatch(/is bringing 100 t/u));
+    // Then the rest, and nobody is said to bring it any more.
+    vi.mocked(api.getHaul).mockResolvedValue(haul({ [symbol]: to_buy }));
+    await press('haul-refresh');
+    await waitFor(() => expect(way()).toBe(''));
     expect(theRoutes.now()).toEqual(before);
     expect(screen.getByTestId('haul-where-stale')).toHaveTextContent(
       'The stops in EDMC are as you sent them.',

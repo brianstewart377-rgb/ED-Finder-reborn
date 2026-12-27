@@ -91,17 +91,22 @@ describe('the shopping, shared out between two who fly', () => {
     ]);
   });
 
-  it('lets nobody fly for a few tonnes', () => {
-    // By stations it would be 784 and 40 for the one, in two trips.
-    const [one, two] = shareOut(
-      [
-        stop('A', { Steel: 824 }),
-        stop('B', { Titanium: 1_232 }),
-        stop('C', { Copper: 700 }),
-      ],
+  it('flies no trip more than it takes, though a station each would be simpler', () => {
+    // A station each is two trips for both; three do.
+    const both = shareOut(
+      [stop('A', { Steel: 1_200 }), stop('B', { Titanium: 1_700 })],
       [ONE, TWO],
     )!;
-    for (const { tonnes, trips, who } of [one, two])
+    expect(both[0].trips + both[1].trips).toBe(3);
+  });
+
+  it('lets nobody fly for a few tonnes', () => {
+    // A station each is a second trip of the one for 16 t.
+    const both = shareOut(
+      [stop('A', { Steel: 800 }), stop('B', { Titanium: 1_232 })],
+      [ONE, TWO],
+    )!;
+    for (const { tonnes, trips, who } of both)
       expect(tonnes - (trips - 1) * who.hold_t).toBeGreaterThanOrEqual(
         who.hold_t / 4,
       );
