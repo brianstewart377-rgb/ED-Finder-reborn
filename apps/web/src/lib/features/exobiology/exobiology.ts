@@ -303,7 +303,7 @@ function peopleNear({
     return `${people}Of planets like this one${people && ' that far from people'}, ${inTen(share)} had been walked on.`;
   const counted = `Of ${measured} planets like this one, ${walked} had been walked on.`;
   return known
-    ? `${counted} ${people}That makes it ${inTen(share)} here.`
+    ? `${counted} ${people}That makes it ${inTen(share)} walked on here.`
     : counted;
 }
 

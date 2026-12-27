@@ -1119,7 +1119,7 @@ describe('the words', () => {
       'Of 34 planets like this one, 18 had been walked on.',
     );
     expect(said({ ...counted, people_ly: 12.4, walked_share: 0.71 })).toBe(
-      'Of 34 planets like this one, 18 had been walked on. The nearest people live 12 ly away. That makes it about 7 in 10 here.',
+      'Of 34 planets like this one, 18 had been walked on. The nearest people live 12 ly away. That makes it about 7 in 10 walked on here.',
     );
   });
 
