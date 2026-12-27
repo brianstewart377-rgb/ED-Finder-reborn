@@ -345,7 +345,7 @@ def test_at_the_pis_sizes_every_rule_is_a_look_up_for_one_system(sized, mode, cr
     if by["economy_facts"] is None:
         assert "economy_facts_cell_idx" in {step.get("Index Name") for step in steps}
     # The names of those that are left, by their number.
-    assert by["systems"] == "systems_pkey"
+    assert by["systems"] == "systems_pk"
     for table in ("claim_seller", "system_state", "bodies", "body_signal_current", "station_sighting"):
         scans = [step for step in steps if step.get("Relation Name") == table]
         assert scans and all(under_a_subplan(plan, step) for step in scans), table
