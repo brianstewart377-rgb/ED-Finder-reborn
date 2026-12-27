@@ -82,6 +82,8 @@
   $effect(() => {
     if (answer && holding && much) void carried.look(seller);
   });
+  /** Whose each sample is goes without saying for one commander's. */
+  const everybodys = $derived(commanders.length > 1 && picked === null);
   /** With all of them together: what each has, the one who plays first. */
   const each = $derived(
     everybodys
@@ -98,8 +100,6 @@
           )
       : [],
   );
-  /** Whose each sample is goes without saying for one commander's. */
-  const everybodys = $derived(commanders.length > 1 && picked === null);
   const now = $derived(carried.now);
   const asOf = $derived(
     answer && holding && asOfWhen(answer, holding, now, pcs),
@@ -259,10 +259,7 @@
             <div>
               <dt>
                 <span class="key" aria-hidden="true"></span>
-                <Term
-                  label="Samples"
-                  help="Finished samples you have not sold. The first-time bonus is in the sum only where the game said that nobody had logged the species there, and not that somebody had walked there before you. It goes to the first to sell, so it can be gone before you do."
-                />
+                <Term of="samples" />
               </dt>
               <dd>
                 {credits(holding.samples_cr)}
@@ -277,10 +274,7 @@
             <div>
               <dt>
                 <span class="key scans" aria-hidden="true"></span>
-                <Term
-                  label="Scans, a rough guess"
-                  help="Stars and planets you scanned or mapped and have not sold. Players worked out how the game pays for them; Frontier has not said. Bonuses for finding or mapping a whole system are not in it, and a planet that can be terraformed is counted at its best."
-                />
+                <Term of="scans" />
               </dt>
               <dd>
                 {#if scans}
@@ -310,8 +304,9 @@
         {/if}
         <p class="words">
           <Term
+            of="on-board"
             label="What you lose if you die"
-            help="Lose your ship and all of it goes. Die on foot, players report, and only the samples do."
+            help="Killed on foot, players report, you lose only the samples."
           />
           {#if holding.last_death}
             You last died on {onDay(holding.last_death.at)}{holding.last_death
