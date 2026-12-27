@@ -123,7 +123,7 @@ describe('I want it to sell', () => {
       screen.getByRole('button', { name: 'How sure is this?' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      `${GLOSSARY['two-strongest'].says} ${readWords(props.goods.read)}`,
+      `${GLOSSARY['two-strongest'].says} ${readWords(props.goods!.read)}`,
     );
   });
 
