@@ -201,8 +201,8 @@ def _sell_at(one: Optional[to_sell.Station]) -> Optional[PluginSellAt]:
 def _at_carrier(one: own_carrier.OwnCarrier, now: datetime) -> PluginSellAt:
     # Not at what time: the site does not know the PC's zone.
     minutes = math.ceil((one.jump.leaves_at - now).total_seconds() / 60) if one.jump else 0
-    leaves = f" (leaves in {minutes} min)" if minutes > 0 else ""
-    return PluginSellAt(station=f"your carrier {one.callsign}{leaves}", system=one.system_name,
+    besides = f" (leaves in {minutes} min)" if minutes > 0 else " (not seen there yet)" if one.seen_at is None else ""
+    return PluginSellAt(station=f"your carrier {one.callsign}{besides}", system=one.system_name,
                         distance_ly=round(one.distance_ly, 1), largest_pad="L")
 
 
