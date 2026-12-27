@@ -299,12 +299,24 @@ describe('What a member is told about claiming a system', () => {
       aSignedOutVisitor();
       plansStayInTheBrowser();
       findByEconomyAnswers();
+      // Compare asks for its economies too, and none of them is kept here.
+      cy.intercept('GET', `/api/find/economy/system/${HD_52057}`, {
+        statusCode: 503,
+        body: { detail: 'Not now.' },
+      });
       cy.visit('/find?page_size=10&by=economy&economy=Refinery', {
         onBeforeLoad(page) {
           withoutGraphics(page);
           page.localStorage.setItem('ed-finder:look:v1', look);
         },
       });
+      // Of the list nothing is asked, once it says of each whether it is free.
+      cy.get('[data-system-result] [data-can-claim=not-yet]').should(
+        'have.length',
+        10,
+      );
+      cy.get('@opens.all').should('have.length', 0);
+      cy.get('@opensElsewhere.all').should('have.length', 0);
       cy.get(
         `li[data-system-result="${HD_52057}"] [data-result-select]`,
       ).click();
@@ -350,6 +362,9 @@ describe('What a member is told about claiming a system', () => {
       );
       cy.checkA11y('.compare-panel');
       nothingScrollsSideways();
+      // One question for all of it, and none of any other.
+      cy.get('@opens.all').should('have.length', 1);
+      cy.get('@opensElsewhere.all').should('have.length', 0);
     });
   }
 });

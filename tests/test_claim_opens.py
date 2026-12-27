@@ -3,9 +3,10 @@
 
 The systems are real: the sixteen of tests/test_can_claim.py and the eighteen of
 tests/fixtures/claim_opens/README.md. The nightly work's own code puts them in the
-galaxy, gives them their facts and writes down who sells claims. What the site answers must be what the same records give when they are
-read here, the slow way; and how strong an economy can get in a system must be what
-the system's own page says of it.
+galaxy, gives them their facts and writes down who sells claims. What the site
+answers must be what the same records give when they are read here, the slow way;
+and how strong an economy can get in a system must be what the system's own page
+says of it.
 
 The web app's own tests and journeys read apps/web/src/lib/features/opens/
 __fixtures__/claim-opens.json, which is what the site answers here.
@@ -34,6 +35,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://claim-opens-test.invalid")
 from edfinder_api import claim_opens, feed_news, find_cells, find_economy, find_numbers  # noqa: E402
 from edfinder_api.claim_rule import CLAIM_REACH_LY  # noqa: E402
 from edfinder_api.cpe.body_facts import ECONOMIES  # noqa: E402
+from edfinder_api.fake_systems import not_fake_sql  # noqa: E402
 from edfinder_api.routers import can_claim as route  # noqa: E402
 from tests.helpers.finder_seed import as_if_it_held, plan_nodes  # noqa: E402
 from tests.test_can_claim import (  # noqa: E402
@@ -108,6 +110,10 @@ def test_each_economy_is_given_the_system_that_suits_it_best():
     assert [(one.economy, one.up_to, one.system_id64, one.distance_ly) for one in found.best] == [
         ("Industrial", 5.5, 2, 9.0), ("Refinery", 4.2, 2, 9.0), ("Tourism", 1.0, 1, 14.0)]
     assert claim_opens.opens_from([]) == claim_opens.Opens(0, 0, ())
+
+
+def test_a_system_that_is_not_real_is_never_counted():
+    assert not_fake_sql("c.system_id64") in claim_opens.opens_sql("v3_gen_x", False)
 
 
 def test_the_live_feed_is_asked_only_where_it_is_kept():

@@ -164,7 +164,7 @@ export function claimsAnswer(delay = 0): void {
   cy.intercept('GET', '/api/v1/can-claim/*/opens', {
     statusCode: 404,
     body: { detail: 'Nothing is kept of this system.' },
-  });
+  }).as('opensElsewhere');
   cy.intercept('GET', `/api/v1/can-claim/${LP_634_1}/opens`, {
     reach_ly: 15,
     systems: 0,
@@ -173,7 +173,7 @@ export function claimsAnswer(delay = 0): void {
   });
   cy.intercept('GET', `/api/v1/can-claim/${HD_52057}/opens`, {
     body: whatOpens[HD_52057],
-  });
+  }).as('opens');
   // Nobody lives in a member's systems, wherever a journey is not about it.
   cy.intercept('GET', '/api/v1/my-factions/population', { systems: [] });
   // A member with no colony and no carrier. A visitor's page asks neither.
