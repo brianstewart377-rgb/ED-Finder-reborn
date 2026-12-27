@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -31,14 +32,17 @@ import {
   type HaulAnswer,
   type HaulSite,
   type PlanBodiesV1,
+  type PlanEvaluationV1,
 } from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { follows } from '$lib/api/pulse';
 import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { colonyProjects, planLinks } from '$lib/persistence/stores';
+import realCheck from './__fixtures__/plan-evaluate-real.json';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import { findPlannerProject, recordToPlanner, type PlannerSite } from './model';
+import { nextStep } from './next-step';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
@@ -116,6 +120,46 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 const HEAVY = 30_000;
+
+it(
+  'says what comes next once a build is finished, with the way to its goods, and nothing while it is only begun',
+  async () => {
+    const step = STEPS.find(
+      (one) => one.status === 'building' && one.slot_kind === 'orbital',
+    )!;
+    const checked = realCheck.answer as unknown as PlanEvaluationV1;
+    vi.mocked(evaluateV3Plan).mockResolvedValue(checked);
+    keep(STEPS);
+    planLinks.set({ '7': step.site_id });
+    vi.mocked(getHaulSites).mockResolvedValue({ sites: [site('building')] });
+    render(PlanWorkspaceTestHost, { systemId: PLAN_SYSTEM });
+    await screen.findByRole('button', { name: 'Your sites (1)' });
+    // Its tile is filled as far as the game says it is built, and says so.
+    const tile = document.querySelector<HTMLElement>(
+      `[data-plan-tile="${step.site_id}"]`,
+    )!;
+    await waitFor(() => expect(tile).toHaveTextContent('20% done'));
+    expect(tile.parentElement!.style.getPropertyValue('--built')).toBe('20%');
+
+    vi.mocked(getHaulSites).mockResolvedValue({ sites: [site('complete')] });
+    fakeChanges.say('haul');
+    await vi.advanceTimersByTimeAsync(0);
+    const line = await screen.findByTestId('plan-moved');
+    const next = nextStep(STEPS, checked)!;
+    await waitFor(() =>
+      expect(line).toHaveTextContent(
+        `is now finished. Next in your plan: step ${STEPS.indexOf(next) + 1}, `,
+      ),
+    );
+    expect(
+      within(line).getByRole('link', { name: /^Shop for this: step /u }),
+    ).toHaveAttribute(
+      'href',
+      `/build/haul?system=${PLAN_SYSTEM}&step=${next.site_id}`,
+    );
+  },
+  HEAVY,
+);
 
 it(
   'says at the top what the game moved on, within a beat, and leaves it alone once it is undone',

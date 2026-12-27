@@ -75,6 +75,7 @@
     onselectbody,
     onopenbody,
     onselectsite,
+    shares,
     onslot,
     onkeep,
     onadd,
@@ -100,6 +101,8 @@
      * Without it, the name only selects the body. */
     onopenbody?: (ref: string) => void;
     onselectsite: (id: string) => void;
+    /** How far along each real site is, from 0 to 1, by its step. */
+    shares?: ReadonlyMap<string, number>;
     onslot: (
       ref: string,
       kind: 'orbital' | 'surface',
@@ -561,6 +564,7 @@
               state: lifecycleLabel(nonCurrent.lifecycle_state),
             }}
             selected={selectedSite === site.site_id}
+            share={shares?.get(site.site_id) ?? null}
             {stale}
             {chart}
             chartKind={charts}

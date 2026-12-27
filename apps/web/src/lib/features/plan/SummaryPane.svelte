@@ -18,8 +18,10 @@
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import PeopleWhenFull from './PeopleWhenFull.svelte';
+  import { nextStep, ONCE_BUILT, waitsForPoints } from './next-step';
   import PlanIcon from './PlanIcon.svelte';
   import { systemPeople } from './population';
+  import ShopLink from './ShopLink.svelte';
   import SnapshotBar from './SnapshotBar.svelte';
   import { SECURITY_NOTE } from './security-note';
   import SnapshotChange from './SnapshotChange.svelte';
@@ -164,6 +166,8 @@
       ?.querySelectorAll<HTMLElement>('.attention-pill')
       [PILLS_SHOWN]?.focus();
   }
+  /** What to build next, in either view: it is about what can be started. */
+  const next = $derived(nextStep(model.sites, evaluation));
   /** The people of the ports counted in this view, once those are full. */
   const people = $derived(systemPeople(model.sites, locations, view));
   /** What the builds counted in this view unlock for the whole system. */
@@ -510,6 +514,43 @@
           >
         </li>{/each}
     </ul>{:else}<p class="plan-muted">No builds in progress.</p>{/if}
+  {#if next}
+    <h3 id="plan-next-title">Next</h3>
+    <ul
+      class={['attention-list building-list', { stale }]}
+      aria-labelledby="plan-next-title"
+    >
+      <li>
+        <button
+          type="button"
+          class="building-row"
+          data-site-id={next.site_id}
+          onclick={() => onsite(next.site_id)}
+          ><PlanIcon kind="planned" /><span class="plan-sr-only">Step</span>
+          <span class="pill-step">{stepOf(next.site_id)}</span><span
+            class="plan-sr-only">:</span
+          >
+          <span class="building-name">{name(next.site_id)}</span><span
+            class="plan-sr-only">,</span
+          >
+          <span class="building-where">{where(next.site_id)}</span></button
+        >
+      </li>
+    </ul>
+    {#if waitsForPoints(next, evaluation)}<p
+        class="plan-muted"
+        data-testid="plan-next-waits"
+      >
+        {ONCE_BUILT.replace(/^o/u, 'O')}: until then its points are short.
+      </p>{/if}
+    {#if realSites !== null}<p class="next-shop">
+        <ShopLink
+          system={model.system_id64}
+          step={next.site_id}
+          about={name(next.site_id)}
+        />
+      </p>{/if}
+  {/if}
   {#if ports}<div class:stale>
       <SnapshotPorts
         {...ports}
@@ -926,6 +967,9 @@
   .summary-haul dd {
     margin: 0;
     font-variant-numeric: tabular-nums;
+  }
+  .next-shop {
+    margin: 0.4rem 0 0;
   }
   /* Building now: one line for each build, its number and name, then its
      body, so the list stays short. */

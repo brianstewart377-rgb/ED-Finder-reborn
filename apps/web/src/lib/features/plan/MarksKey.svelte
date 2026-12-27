@@ -31,7 +31,11 @@
   // The mark, and how the build's name looks, for each status.
   const STATUS_MARKS = [
     ['planned', 'Empty circle', 'its name in grey italics'],
-    ['building', 'Half-filled circle', 'its name in yellow'],
+    [
+      'building',
+      'Half-filled circle',
+      'its name in yellow, filled as far as it is built',
+    ],
     ['complete', 'Filled circle', null],
     ['demolished', 'Struck-out circle', 'its name struck out'],
   ] as const;

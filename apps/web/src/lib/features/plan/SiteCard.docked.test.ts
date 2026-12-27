@@ -11,12 +11,14 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlanEvaluationV1 } from '$lib/api';
 import type { HaulSite } from '$lib/api/client';
 import {
   TWO_SITE_SYSTEM,
   realSites,
 } from '$lib/features/haul/__fixtures__/real-sites';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
+import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { resolvePlanLocations } from './locations';
 import SiteCard from './SiteCard.svelte';
 
@@ -32,10 +34,12 @@ function showCard(
     joined = {},
     change = () => {},
     onlook,
+    evaluation = null,
   }: {
     joined?: Record<string, string>;
     change?: (fixture: ReturnType<typeof compactPlanFixture>) => void;
     onlook?: () => void;
+    evaluation?: PlanEvaluationV1 | null;
   } = {},
 ) {
   const fixture = compactPlanFixture(2, 3);
@@ -55,7 +59,7 @@ function showCard(
     locations: resolvePlanLocations(fixture.bodies),
     bodies: fixture.bodies,
     systemName: fixture.systemName,
-    evaluation: null,
+    evaluation,
     stale: false,
     view: 'after_plan' as const,
     onclose,
@@ -248,6 +252,31 @@ describe('"Docked? Build it" on a build’s card', () => {
       screen.queryByRole('link', { name: /^Its goods in Haul/u }),
     ).toBeNull();
     opener();
+  });
+
+  it('has no estimate of the tonnes where the real site says them', () => {
+    // A real check's own tonnes, on this step: it is linked, and still only
+    // planned here, as with "follow the game" switched off.
+    const real = evaluated.answer as unknown as PlanEvaluationV1;
+    const evaluation = {
+      ...real,
+      cargo: {
+        ...real.cargo!,
+        first_port: null,
+        sites: [{ ...real.cargo!.sites[0], site_id: 'site-2' }],
+      },
+    };
+    showCard(1, [newer, older], { evaluation });
+    expect(screen.getByText(/ to haul \(estimate\)\.$/u)).toBeVisible();
+    cleanup();
+    showCard(1, [newer, older], {
+      evaluation,
+      joined: { [String(newer.market_id)]: 'site-2' },
+    });
+    expect(screen.getByTestId('plan-card-real-site')).toHaveTextContent(
+      'still to deliver',
+    );
+    expect(screen.queryByText(/ to haul \(estimate\)/u)).toBeNull();
   });
 
   it('puts the hand on the card’s name once the build is linked, as the button has gone', async () => {
