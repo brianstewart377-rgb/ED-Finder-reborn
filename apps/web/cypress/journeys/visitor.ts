@@ -849,6 +849,8 @@ describe('What a visitor does', () => {
       });
     // On a phone it is as it was too.
     cy.viewport(390, 844);
+    // (Its top is shorter there: the place is measured once that has followed.)
+    cy.contains('a', /^\s*All on map\s*$/u).should('be.visible');
     cy.get(`li[data-system-result="${id64}"]`)
       .scrollIntoView()
       .then(($row) => {
