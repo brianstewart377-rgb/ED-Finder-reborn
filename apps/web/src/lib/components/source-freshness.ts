@@ -3,7 +3,7 @@ import type { Id64 } from '$lib/domain/id64';
 
 export const AVAILABILITY_LABELS = {
   unknown: 'Unknown',
-  unavailable: 'Temporarily unavailable',
+  unavailable: 'Not just now',
 } as const;
 
 /** Which of Find's fills Inspect's economies were read from: from the query

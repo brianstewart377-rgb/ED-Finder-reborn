@@ -1037,7 +1037,9 @@ describe('Find by economy on the Explore page', () => {
     open('by=economy&economy=Mining');
     await waitFor(() => expect(address()).toBe('?by=economy'));
     expect(
-      await screen.findByText('Unsupported link option removed.'),
+      await screen.findByText(
+        'A part of this link was not understood, and is left out.',
+      ),
     ).toBeInTheDocument();
     expect(api.findByEconomy).not.toHaveBeenCalled();
   });
@@ -1116,7 +1118,7 @@ describe('Find by economy on the Explore page', () => {
     );
     expect(
       await screen.findByText(
-        'Search anchor could not be restored; choose a system again.',
+        'The system you searched from could not be looked up. Choose it again.',
       ),
     ).toBeInTheDocument();
     await waitFor(() => expect(rows()).toHaveLength(10));

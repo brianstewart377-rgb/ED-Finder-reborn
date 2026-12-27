@@ -38,7 +38,7 @@
       type="button"
       class="quiet-button"
       onclick={() => void notes.retry()}
-      >Your bookmarks could not be read. Retry</button
+      >Your bookmarks could not be read. Try again</button
     >
   {/if}
   {#if localError || notes.error}<p role="alert">

@@ -115,7 +115,7 @@ export function parseEconomySearchParams(
   const issues: string[] = [];
   const by = params.getAll(FIND_BY_URL_PARAMETER);
   if (by.length && !(by.length === 1 && by[0] === FIND_BY_ECONOMY))
-    issues.push('The "by" link option was not understood.');
+    issues.push('by');
   // Find by economy is the only Find: an address without "by=economy" (one
   // saved before step 8 of the ratings rebuild) opens it too.
   const on = true;
@@ -135,8 +135,7 @@ export function parseEconomySearchParams(
     asked.length <= 2 &&
     asked.every(isEconomyName) &&
     new Set(asked).size === asked.length;
-  if (named.length && !understood)
-    issues.push('The economy link option was not understood.');
+  if (named.length && !understood) issues.push('economy');
   let order = DEFAULT_ECONOMY_ORDER;
   if (orders.length) {
     if (
@@ -145,7 +144,7 @@ export function parseEconomySearchParams(
       economies.length === 1
     )
       order = orders[0];
-    else issues.push('The order link option does not go with this search.');
+    else issues.push('order');
   }
   return { state: { on, economies, order }, issues };
 }

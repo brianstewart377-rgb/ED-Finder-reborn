@@ -181,7 +181,7 @@ describe('home reference-system combobox', () => {
     const input = renderCombobox();
     await fireEvent.input(input, { target: { value: 'Old' } });
     expect(await screen.findByRole('status', { name: '' })).toHaveTextContent(
-      'Searching catalogue…',
+      'Looking up names…',
     );
     await fireEvent.input(input, { target: { value: 'New' } });
     await screen.findByRole('option', { name: /Solaris/ });
@@ -246,7 +246,7 @@ describe('home reference-system combobox', () => {
     const input = renderCombobox();
     await fireEvent.input(input, { target: { value: 'So' } });
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'System suggestions are unavailable. Try again later.',
+      'No names could be looked up just now.',
     );
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
     await fireEvent.input(input, { target: { value: 'Sol' } });

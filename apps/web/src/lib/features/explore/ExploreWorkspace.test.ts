@@ -461,7 +461,9 @@ describe('ExploreWorkspace results, paging and selection', () => {
     'opens an old colony-type link with nothing chosen, and says its options were removed: %s',
     async (query) => {
       renderEnabled(query);
-      await screen.findByText('Unsupported link option removed.');
+      await screen.findByText(
+        'A part of this link was not understood, and is left out.',
+      );
       expect(mockedPage.url.search).toBe(`?${asFindWritesIt('by=economy')}`);
       expect(screen.getByText(emptyResultsPrompt)).toBeInTheDocument();
       expect(api.findByEconomy).not.toHaveBeenCalled();
@@ -1052,7 +1054,7 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
       await screen.findByRole('dialog', { name: 'Saved systems' }),
     ).toBeVisible();
     // The front page's way in is nothing Find has to put right.
-    expect(screen.queryByText(/link option removed/u)).toBeNull();
+    expect(screen.queryByText(/this link was not understood/u)).toBeNull();
   });
 
   it('opens Compare as a pop-out, leaving saved systems open', async () => {
@@ -1393,7 +1395,9 @@ describe('Explore shareable body search', () => {
     renderEnabled(`near=${anchorA.id64}&radius=3000&bodies=elw_count:1-`, {
       anchor: anchorA,
     });
-    await screen.findByText('Invalid search link option removed.');
+    await screen.findByText(
+      'A part of this link was not understood, and is left out.',
+    );
     await screen.findByRole('heading', { name: FIRST });
     expect(mockedPage.url.searchParams.has('radius')).toBe(false);
     expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
@@ -1476,7 +1480,9 @@ describe('Explore shareable body search', () => {
     'removes invalid near without reviving stale history: %s',
     async (near) => {
       renderEnabled(`${near}&bodies=elw_count:1-`, { anchor: anchorA });
-      await screen.findByText('Invalid search link option removed.');
+      await screen.findByText(
+        'A part of this link was not understood, and is left out.',
+      );
       await waitFor(() =>
         expect(mockedPage.url.searchParams.has('near')).toBe(false),
       );
@@ -1510,7 +1516,7 @@ describe('Explore shareable body search', () => {
         });
       renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`);
       await screen.findByText(
-        'Search anchor could not be restored; choose a system again.',
+        'The system you searched from could not be looked up. Choose it again.',
       );
       expect(mockedPage.url.searchParams.has('near')).toBe(false);
       expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
@@ -1523,7 +1529,9 @@ describe('Explore shareable body search', () => {
     renderEnabled(
       'near=bad&page_size=25&offset=25&bodies=elw_count:1-&selected=9007199254740993',
     );
-    await screen.findByText('Invalid search link option removed.');
+    await screen.findByText(
+      'A part of this link was not understood, and is left out.',
+    );
     await waitFor(() =>
       expect(mockedPage.url.searchParams.has('page_size')).toBe(false),
     );
@@ -1545,7 +1553,7 @@ describe('Explore shareable body search', () => {
       `near=${anchorA.id64}&page_size=25&offset=25&bodies=elw_count:1-`,
     );
     await screen.findByText(
-      'Search anchor could not be restored; choose a system again.',
+      'The system you searched from could not be looked up. Choose it again.',
     );
     await waitFor(() =>
       expect(mockedPage.url.searchParams.has('page_size')).toBe(false),

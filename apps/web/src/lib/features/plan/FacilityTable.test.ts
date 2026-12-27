@@ -218,7 +218,7 @@ describe('the table', () => {
     const table = await openTable();
     expect(
       within(table).getByRole('table', {
-        name: /^Every facility in Plan's catalogue, one row each/,
+        name: /^Every facility, one row each/,
       }),
     ).toBeInTheDocument();
     expect(

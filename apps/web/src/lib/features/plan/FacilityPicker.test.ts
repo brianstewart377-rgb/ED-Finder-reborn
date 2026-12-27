@@ -361,7 +361,7 @@ describe('Facility picker tabs and list', () => {
 describe('Facility picker server previews', () => {
   it('falls back to only the first six rows without IntersectionObserver and displays server costs', async () => {
     render(FacilityPicker, pickerProps(true));
-    expect(screen.getAllByText('Evaluating CP…')).toHaveLength(12);
+    expect(screen.getAllByText('Working out the points…')).toHaveLength(12);
     await advance(249);
     expect(evaluatePlanPreview).not.toHaveBeenCalled();
     await advance(1);
@@ -486,7 +486,7 @@ describe('Facility picker server previews', () => {
     render(FacilityPicker, pickerProps());
     await advance();
     expect(
-      screen.getAllByText('CP preview unavailable').length,
+      screen.getAllByText('Points not known just now').length,
     ).toBeGreaterThan(0);
     expect(screen.getByRole('status')).toHaveTextContent(
       'Costs not shown. You can still add builds.',
@@ -592,7 +592,9 @@ describe('explicit facility addition', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Coriolis' }));
     await advance();
     const preview = screen.getByRole('region', { name: 'Preview: Coriolis' });
-    expect(within(preview).getByText('CP preview unavailable')).toBeVisible();
+    expect(
+      within(preview).getByText('Points not known just now'),
+    ).toBeVisible();
     expect(props.onadd).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
     // With no layout chosen in the preview.
@@ -724,9 +726,11 @@ describe('explicit facility addition', () => {
     ).not.toBeInTheDocument();
     await advance();
     expect(evaluatePlanPreview).toHaveBeenCalledTimes(1);
-    expect(within(preview).getByText('CP preview unavailable')).toBeVisible();
     expect(
-      within(preview).getByText('Economy preview unavailable.'),
+      within(preview).getByText('Points not known just now'),
+    ).toBeVisible();
+    expect(
+      within(preview).getByText('Economy not known just now.'),
     ).toBeVisible();
     expect(
       within(preview).queryByText(

@@ -569,7 +569,7 @@ describe('Raven layout import', () => {
   });
 
   it.each([
-    ['{', 'This file is not a Raven Colonial layout (it is not valid JSON).'],
+    ['{', 'This file is not a Raven Colonial layout.'],
     [
       JSON.stringify({ ...ravenLayout, v: 5 }),
       'Only Raven layout version 6 is supported.',
@@ -670,11 +670,7 @@ describe('Raven layout import', () => {
   it.each([
     [404, '', RAVEN_NO_PLAN],
     [500, '', RAVEN_UNREACHABLE],
-    [
-      200,
-      '<html>',
-      "Raven Colonial's answer is not a Raven Colonial layout (it is not valid JSON).",
-    ],
+    [200, '<html>', "Raven Colonial's answer is not a Raven Colonial layout."],
     [
       200,
       JSON.stringify({ ...ravenLayout, sites: [] }),
@@ -756,9 +752,10 @@ describe('Build order’s side panel', () => {
       expect(orderButton()).toBeNull();
       // (The header's copy buttons have a status of their own, said when a
       // copy is made, so the loading one is found by its words.)
-      expect(
-        screen.getByText(/Loading planner catalogue and system bodies/),
-      ).toHaveAttribute('role', 'status');
+      expect(screen.getByText(/Reading the system's bodies/)).toHaveAttribute(
+        'role',
+        'status',
+      );
       expect(screen.queryByTestId('plan-panel-order')).toBeNull();
       expect(
         screen.queryByRole('region', { name: 'System layout' }),
@@ -793,7 +790,7 @@ describe('Build order’s side panel', () => {
       render(PlanWorkspaceTestHost);
       await advance(0);
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'The catalogue or system bodies could not be loaded.',
+        "The system's bodies, or the list of facilities, could not be read just now.",
       );
       expect(orderButton()).toBeNull();
       expect(screen.queryByTestId('plan-panel-order')).toBeNull();
@@ -1776,7 +1773,7 @@ describe('planner workspace evaluation and browser state', () => {
       await advance(250);
       const summary = screen.getByRole('complementary', { name: 'Summary' });
       expect(within(summary).getByRole('alert')).toHaveTextContent(
-        'The plan could not be evaluated. Try again shortly.',
+        'Plan could not check this just now. Try again in a minute.',
       );
       const payload = vi.mocked(evaluateV3Plan).mock.calls[0][0];
       await advance(10000);

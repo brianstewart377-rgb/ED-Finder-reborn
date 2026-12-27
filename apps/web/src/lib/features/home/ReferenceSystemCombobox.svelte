@@ -161,9 +161,9 @@
   {:else if expanded}
     <div class="suggestions">
       {#if suggestions.isPending}
-        <p role="status">Searching catalogue…</p>
+        <p role="status">Looking up names…</p>
       {:else if suggestions.isError}
-        <p role="alert">System suggestions are unavailable. Try again later.</p>
+        <p role="alert">No names could be looked up just now.</p>
       {:else if rows.length === 0}
         <p role="status">No matching systems.</p>
       {/if}

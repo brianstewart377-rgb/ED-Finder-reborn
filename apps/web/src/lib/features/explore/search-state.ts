@@ -97,8 +97,7 @@ export function parseExploreSearchParams(
   const issues: string[] = [];
   const nearValues = params.getAll(NEAR_URL_PARAMETER);
   const near = nearValues.length === 1 ? boundedNear(nearValues[0]) : null;
-  if (nearValues.length && near === null)
-    issues.push('The search-near link was invalid and has been cleared.');
+  if (nearValues.length && near === null) issues.push('near');
 
   const radiusValues = params.getAll(RADIUS_URL_PARAMETER);
   const parsedRadius =
@@ -108,8 +107,7 @@ export function parseExploreSearchParams(
         )
       : undefined;
   const radius = parsedRadius ?? DEFAULT_SEARCH_RADIUS;
-  if (radiusValues.length && parsedRadius === undefined)
-    issues.push('Invalid search radius in this link has been cleared.');
+  if (radiusValues.length && parsedRadius === undefined) issues.push('radius');
 
   let bodyFilters: BodyFilterValues = {};
   const bodyValues = params.getAll(BODIES_URL_PARAMETER);
@@ -150,8 +148,7 @@ export function parseExploreSearchParams(
       bodyFilters = normalizeBodyFilters(bodyFilters);
     }
   }
-  if (invalidBodies)
-    issues.push('Invalid body filters in this link have been cleared.');
+  if (invalidBodies) issues.push('bodies');
 
   const reachValues = params.getAll(REACH_URL_PARAMETER);
   const parsedReach =
@@ -159,14 +156,12 @@ export function parseExploreSearchParams(
       ? REACH_OPTIONS.find((reach) => String(reach) === reachValues[0])
       : undefined;
   const reach = parsedReach ?? DEFAULT_REACH;
-  if (reachValues.length && parsedReach === undefined)
-    issues.push('Invalid reach in this link has been cleared.');
+  if (reachValues.length && parsedReach === undefined) issues.push('reach');
 
   const claimableValues = params.getAll(CLAIMABLE_URL_PARAMETER);
   const claimable =
     claimableValues.length === 1 && claimableValues[0] === CLAIMABLE_ON;
-  if (claimableValues.length && !claimable)
-    issues.push('Invalid claim option in this link has been cleared.');
+  if (claimableValues.length && !claimable) issues.push('claimable');
 
   const state = { near, radius, bodyFilters, reach, claimable };
   return {

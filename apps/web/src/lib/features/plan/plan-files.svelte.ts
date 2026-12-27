@@ -249,9 +249,7 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
       });
     } catch (error) {
       if (error instanceof SyntaxError)
-        throw new Error(
-          `${what} is not a Raven Colonial layout (it is not valid JSON).`,
-        );
+        throw new Error(`${what} is not a Raven Colonial layout.`);
       throw error;
     }
     const result = code.parseRavenLayout(raw);
@@ -269,7 +267,7 @@ export function createPlanFiles(page: PlanPage): PlanFiles {
       );
     if (!page.facilities)
       throw new Error(
-        'Wait for the planner catalogue to load before importing a Raven layout.',
+        'Plan is still loading. Import the Raven layout again in a moment.',
       );
     const { model: candidate, warnings } = code.ravenToPlannerModel(
       result,

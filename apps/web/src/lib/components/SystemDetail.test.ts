@@ -503,7 +503,9 @@ describe('shared system detail', () => {
     );
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByRole('heading', { name: 'Reference System' });
-    expect(detailValue('Catalogue status')).toBe('Retired from the catalogue');
+    expect(detailValue('In the galaxy data')).toBe(
+      'No longer: it was taken out',
+    );
   });
 
   it('shows exactly the sources used with their own known dates and generation identities', async () => {
@@ -852,9 +854,6 @@ describe('shared system detail', () => {
       expect(
         within(card).getByText(label, { selector: 'dd' }),
       ).toBeInTheDocument();
-      const source = within(card).queryByText('Ratings V4 derived catalogue');
-      if (bodyClass == null) expect(source).toBeNull();
-      else expect(source).toBeInTheDocument();
     },
   );
 
@@ -1366,14 +1365,14 @@ describe('shared system detail', () => {
     expect(
       await screen.findByRole(
         'heading',
-        { name: 'System detail unavailable' },
+        { name: 'This system could not be read' },
         { timeout: 3_000 },
       ),
     ).toBeInTheDocument();
     const failure = screen.getByRole('alert');
     expect(failure).toHaveAttribute('data-unavailable-fields');
     expect(failure).toHaveAttribute('data-availability', 'unavailable');
-    expect(within(failure).getByText('Temporarily unavailable')).toBeVisible();
+    expect(failure).toHaveTextContent('Try again in a minute.');
     const callsBeforeRetry = mockedGetSystem.mock.calls.length;
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() =>

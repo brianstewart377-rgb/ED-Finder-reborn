@@ -1133,7 +1133,7 @@
             ? [...new Set(evaluationIssues.map((issue) => issue.message))].join(
                 ' ',
               )
-            : 'The plan could not be evaluated. Try again shortly.';
+            : 'Plan could not check this just now. Try again in a minute.';
           const status = error instanceof ApiError ? error.status : 0;
           canRetry =
             status === 0 || status === 429 || (status >= 500 && status < 600);
@@ -2303,16 +2303,23 @@
       />
     {/if}
   {/key}
-  {#if $colonyProjects.diagnostic}<p class="plan-error" role="alert">
-      Browser storage: {$colonyProjects.diagnostic.detail}. Export your plan to
-      keep a copy.
+  {#if $colonyProjects.diagnostic}<p
+      class="plan-error"
+      role="alert"
+      data-why={$colonyProjects.diagnostic.detail}
+    >
+      This browser cannot keep your plan just now. Export plan, in More, makes a
+      file to keep.
     </p>{/if}
   {#if bodies.isPending || catalogue.isPending}<p role="status">
-      Loading planner catalogue and system bodies…
+      Reading the system's bodies…
     </p>
   {:else if bodies.isError || catalogue.isError}<section class="plan-pane">
-      <h2>Planner data unavailable</h2>
-      <p role="alert">The catalogue or system bodies could not be loaded.</p>
+      <h2>Plan could not open</h2>
+      <p role="alert">
+        The system's bodies, or the list of facilities, could not be read just
+        now.
+      </p>
       <button
         type="button"
         onclick={() => {

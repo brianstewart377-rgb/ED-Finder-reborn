@@ -120,7 +120,7 @@
     return {
       queryKey: [...queryKeys.all, 'explore', 'selected-point', id64],
       queryFn: ({ signal }: { signal: AbortSignal }) => {
-        if (!id64) throw new Error('No search anchor');
+        if (!id64) throw new Error('No system chosen');
         return getSystemPlace(id64, signal);
       },
       enabled: id64 !== null && viewState.historyAnchor?.id64 !== id64,
@@ -282,9 +282,8 @@
         viewState.parsedRanking?.issues.length ||
         viewState.parsedEconomy?.issues.length
       )
-        viewState.rankingNotice = viewState.parsedSearch.issues.length
-          ? 'Invalid search link option removed.'
-          : 'Unsupported link option removed.';
+        viewState.rankingNotice =
+          'A part of this link was not understood, and is left out.';
       void navigateWithAnchor(
         `${current.pathname}${viewState.canonicalSearch}${current.hash}`,
         {
@@ -318,7 +317,7 @@
     )
       return;
     viewState.rankingNotice =
-      'Search anchor could not be restored; choose a system again.';
+      'The system you searched from could not be looked up. Choose it again.';
     // A link's pagination belonged to the nearby search; dropping the anchor
     // must leave no results intent behind, or the page would run a search
     // across the band the user never asked for. A named economy is a search
