@@ -148,7 +148,7 @@ it(
     const next = nextStep(STEPS, checked)!;
     await waitFor(() =>
       expect(line).toHaveTextContent(
-        `Next in your plan: step ${STEPS.indexOf(next) + 1}, `,
+        `is now finished. Next in your plan: step ${STEPS.indexOf(next) + 1}, `,
       ),
     );
     expect(

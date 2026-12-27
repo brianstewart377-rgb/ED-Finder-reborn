@@ -27,8 +27,7 @@
 >
   <p role="status">
     <strong>From the game:</strong>
-    {moved.join('. ')}.{#if next}
-      Next in your plan: {next.words}.{/if}
+    {moved.join('. ')}.{next ? ` Next in your plan: ${next.words}.` : ''}
   </p>
   <div class="keys">
     {#if next}
