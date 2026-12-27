@@ -21,7 +21,7 @@
   let wasAuthenticated = false;
   let refreshGeneration = 0;
 
-  /** Whose it is: the commander it signed in as last. */
+  /** Whose it is: the commander it signed in as last, and its first one. */
   const whose = (identity: AuthIdentity): string =>
     identity.commander_names?.join(' and ') || 'Commander not known yet';
 

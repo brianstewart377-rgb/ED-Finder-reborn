@@ -1,7 +1,18 @@
 import { fireEvent, screen } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { beforeNavigate } from '$app/navigation';
 import { ask } from './ask';
+
+vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn() }));
 
 const question = {
   title: 'Delete the trip “Round Carina”?',
@@ -63,6 +74,24 @@ describe('a question of our own', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await fireEvent.click(key('Delete it'));
     expect(await answer).toBe(true);
+  });
+
+  it('is not answered by the double click that opened it', async () => {
+    const answer = ask(question);
+    const box = await screen.findByRole('dialog');
+    await fireEvent.click(box, { detail: 2 });
+    expect(box).toBeInTheDocument();
+    await fireEvent.click(box, { detail: 1 });
+    expect(await answer).toBe(false);
+  });
+
+  it('means no when the page is left', async () => {
+    const answer = ask(question);
+    await screen.findByRole('dialog');
+    const [leaves] = vi.mocked(beforeNavigate).mock.calls.at(-1)!;
+    leaves({} as Parameters<typeof leaves>[0]);
+    expect(await answer).toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('lets no key of the page be heard while it asks', async () => {

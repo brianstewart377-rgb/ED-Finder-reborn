@@ -122,11 +122,11 @@ export const listVerifiedCommanders = <ThrowOnError extends boolean = false>(opt
  * List the active login identities owned by the current account.
  *
  * Provider subjects and other Frontier identifiers stay server-side. The
- * browser gets an opaque row id to unlink one by, and the name of the
- * commander it signed in as last, so that a member with two knows which is
- * which. A sign-in writes the same moment on the account and on the commander
- * it proved, which is how one is found by the other; the first commander of an
- * account has the account's own number too.
+ * browser gets an opaque row id to unlink one by, and the names of the
+ * commander it signed in as last and of its first one, so that a member with
+ * two knows which is which. A sign-in writes the same moment on the account
+ * and on the commander it proved, which is how one is found by the other; the
+ * first commander of an account has the account's own number.
  */
 export const listIdentitiesApiV1AuthIdentitiesGet = <ThrowOnError extends boolean = false>(options?: Options<ListIdentitiesApiV1AuthIdentitiesGetData, ThrowOnError>): RequestResult<ListIdentitiesApiV1AuthIdentitiesGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListIdentitiesApiV1AuthIdentitiesGetResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/identities', ...options });
 

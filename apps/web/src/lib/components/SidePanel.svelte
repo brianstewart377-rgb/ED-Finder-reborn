@@ -195,6 +195,8 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
+    /* On an iPhone: clear of its bar, and of its camera on its side. */
+    padding-right: env(safe-area-inset-right, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     /* A page whose own columns stand beside the panel sets the width. */
     width: min(var(--side-panel-width, 34rem), 100%);

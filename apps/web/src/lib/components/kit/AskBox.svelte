@@ -15,9 +15,12 @@
 
 <script lang="ts">
   // A question that has to be answered before anything else, in the site's own
-  // look. Opened by ask() (ask.ts), which waits for the answer. Escape, and a
-  // press beside it, are "no", and the keyboard starts on that key.
+  // look. Opened by ask() (ask.ts), which waits for the answer. Escape, a press
+  // beside it and Back are "no", and the keyboard starts on that key.
+  import { beforeNavigate } from '$app/navigation';
+  import { backCloses } from '$lib/components/back-closes';
   import { registerPopout } from '$lib/components/popout-stack';
+  import { takeSecondPress } from '$lib/components/second-press';
   import Key from './Key.svelte';
 
   let {
@@ -37,11 +40,25 @@
     if (!dialog) return;
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[data-ask="no"]')?.focus();
-    return registerPopout(dialog);
+    const unregister = registerPopout(dialog);
+    const uncover = backCloses(dialog, () => answer(false));
+    return () => {
+      uncover();
+      unregister();
+    };
   });
+  // It stands in no page, and is not left over another one.
+  beforeNavigate(() => answer(false));
   function answer(said: boolean): void {
+    if (!box?.open) return;
     agreed = said;
-    box?.close();
+    box.close();
+  }
+  /** A press on one of its keys, or beside it: a second one at the same spot is
+   * not for what comes out from under it. */
+  function pressed(event: MouseEvent, said: boolean): void {
+    takeSecondPress(event);
+    answer(said);
   }
 </script>
 
@@ -61,18 +78,19 @@
     answer(false);
   }}
   onclick={(event) => {
-    if (event.target === box) answer(false);
+    // The second half of the double click that opened it is no answer.
+    if (event.target === box && event.detail < 2) pressed(event, false);
   }}
 >
   <div>
     <h2 id={`${uid}-title`}>{title}</h2>
     {#if words}<p id={`${uid}-words`}>{words}</p>{/if}
     <div class="keys">
-      <Key data-ask="no" onclick={() => answer(false)}>{no}</Key>
+      <Key data-ask="no" onclick={(event) => pressed(event, false)}>{no}</Key>
       <Key
         kind={danger ? 'danger' : 'main'}
         data-ask="yes"
-        onclick={() => answer(true)}>{yes}</Key
+        onclick={(event) => pressed(event, true)}>{yes}</Key
       >
     </div>
   </div>

@@ -135,4 +135,51 @@ describe('Signing out', () => {
       cy.wait('@logout');
       cy.contains('.workspace-header button', 'Sign in').should('be.visible');
     });
+
+  it('asks before a Frontier account is unlinked, and Back on a phone is no', () => {
+    cy.viewport(390, 844);
+    aSignedOutVisitor();
+    cy.intercept('GET', '/api/v1/auth/session', {
+      fixture: 'journeys/haul/session-member.json',
+    });
+    plansStayInTheBrowser();
+    const linked = ['One', 'Two'].map((name, at) => ({
+      external_identity_id: `00000000-0000-4000-8000-00000000000${at + 1}`,
+      provider: 'frontier',
+      linked_at: `2026-12-1${at}T10:00:00Z`,
+      commander_names: [`Test Commander ${name}`],
+    }));
+    cy.intercept('GET', '/api/v1/auth/identities', linked);
+    cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+    cy.intercept('GET', '/api/v1/auth/commanders', { body: [] });
+    cy.intercept('GET', '/api/v1/journal/send-again', { files: 0 });
+    cy.intercept('DELETE', '/api/v1/auth/identities/*', { statusCode: 204 }).as(
+      'unlink',
+    );
+    visit('/account');
+    for (const answer of ['back', 'Keep it', 'Unlink it']) {
+      cy.contains('li', 'Test Commander Two')
+        .contains('button', 'Unlink')
+        .click();
+      cy.get('[data-testid=ask]')
+        .should('be.visible')
+        .and(
+          'contain.text',
+          'Unlink the Frontier account of Test Commander Two?',
+        );
+      nothingScrollsSideways();
+      cy.get('@unlink.all').should('have.length', 0);
+      if (answer === 'back') {
+        cy.window()
+          .its('history.state')
+          .should('have.property', 'ed-finder:over', 1);
+        cy.go('back');
+      } else cy.get('[data-testid=ask]').contains('button', answer).click();
+      cy.get('[data-testid=ask]').should('not.exist');
+      cy.location('pathname').should('eq', '/account');
+    }
+    cy.wait('@unlink')
+      .its('request.url')
+      .should('match', /000000000002$/u);
+  });
 });
