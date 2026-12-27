@@ -84,6 +84,47 @@ export function nothingHasChanged(): void {
 export const somethingChanged = (kind: string): void =>
   void (written = { ...written, [kind]: (written[kind] ?? 0) + 1 });
 
+/** A system of a recorded target list. */
+interface ListedStop {
+  system: { id64: string; name: string };
+  targets: Record<string, unknown>[];
+}
+/** What the site says of the one system they are in: the same planets as the target
+ * list has there (tests/test_in_system.py). `sampledAt`: when they had sampled all of
+ * it, once they have. */
+export function whatLivesIn(
+  stop: ListedStop | ((id: string) => ListedStop),
+  sampledAt: (id: string) => string | null = () => null,
+): void {
+  cy.intercept('GET', '/api/v1/exobiology/system/*', (request) => {
+    const id = new URL(request.url).pathname.split('/').pop()!;
+    const { system, targets } = typeof stop === 'function' ? stop(id) : stop;
+    const at = sampledAt(id);
+    request.reply({
+      system,
+      lived_in: false,
+      planets: targets.map((target) => ({
+        body_id: target.body_id,
+        body_name: target.body_name,
+        biological_signals: target.biological_signals,
+        kinds: [],
+        walked: target.walked,
+        bonus: target.bonus,
+        target: {
+          ...target,
+          sampled_at: at,
+          finds: (target.finds as object[]).map((find) => ({
+            ...find,
+            sampled_at: at,
+          })),
+        },
+        sampled: at ? 1 : 0,
+        done: false,
+      })),
+    });
+  }).as('here');
+}
+
 /** A press with the keyboard: no mouse has made the click. */
 export const byKeyboard = ($key: JQuery<HTMLElement>): void => {
   $key[0].focus();

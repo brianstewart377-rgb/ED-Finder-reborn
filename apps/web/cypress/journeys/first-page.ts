@@ -12,9 +12,11 @@ import {
   aMembersStops,
   placesToSell,
   SOL,
+  somethingChanged,
   plansStayInTheBrowser,
   theCargoFigures,
   unanswered,
+  whatLivesIn,
   withoutGraphics,
 } from './shared';
 
@@ -202,6 +204,17 @@ describe('What a member meets first', () => {
       ]);
       cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
         const [stop] = found.stops;
+        // They are at the one with four planets, and sample all of it.
+        const here = found.stops.find(
+          ({ targets }: { targets: unknown[] }) => targets.length === 4,
+        );
+        const poor = found.stops.at(-1);
+        let sampled: string | null = null;
+        whatLivesIn(here, () => sampled);
+        cy.intercept('GET', '/api/v1/exobiology/targets*', {
+          ...found,
+          start: here.system,
+        }).as('targets');
         // What the day has brought: made up, in the shape of the flight log's.
         cy.intercept('GET', '/api/v1/journal/flight-log/days?*', {
           commanders: [
@@ -228,8 +241,8 @@ describe('What a member meets first', () => {
           const [one, two] = lastSeenIn(
             AN_HOUR_AFTER,
             {
-              system: found.start,
-              place: found.places[found.start.id64],
+              system: here.system,
+              place: found.places[here.system.id64],
               who: 'One',
               ago: 1,
               ly: 30,
@@ -297,35 +310,28 @@ describe('What a member meets first', () => {
                 `ed-finder:next-targets:v1:${session.user.account_id}`,
                 JSON.stringify({
                   whose: ONE,
-                  found_at: new Date(AN_HOUR_AFTER - 9 * 3_600_000),
-                  start: found.start.name,
+                  // A search of last night, from another place.
+                  found_at: new Date(AN_HOUR_AFTER - 13 * 3_600_000),
+                  start: SOL.system.name,
                   range_ly: 30,
                   stops: [
                     {
-                      id64: stop.system.id64,
-                      name: stop.system.name,
-                      jumps: stop.jumps,
-                      distance_ly: stop.distance_ly,
-                      place: found.places[stop.system.id64],
+                      id64: poor.system.id64,
+                      name: poor.system.name,
+                      jumps: poor.jumps,
+                      distance_ly: poor.distance_ly,
+                      place: found.places[poor.system.id64],
                       star: 'K',
                       known: true,
-                      planets: stop.targets.map(
-                        (planet: {
-                          body_id: string;
-                          body_name: string;
-                          pay_cr: number;
-                          all_life: { most_with_bonus_cr: number } | null;
-                        }) => ({
-                          id: planet.body_id,
-                          name: planet.body_name.slice(
-                            stop.system.name.length + 1,
-                          ),
+                      planets: [
+                        {
+                          id: poor.targets[0].body_id,
+                          name: 'A 3',
                           check: 'land.',
-                          worth_cr: planet.pay_cr,
-                          with_bonus_cr: planet.all_life?.most_with_bonus_cr,
-                          chance: 0.69,
-                        }),
-                      ),
+                          worth_cr: poor.targets[0].pay_cr,
+                          chance: 0.09,
+                        },
+                      ],
                     },
                   ],
                 }),
@@ -333,11 +339,42 @@ describe('What a member meets first', () => {
             },
           });
         });
+        // What is right there comes first, whatever was searched for last night.
         cy.get('[data-testid=now-flight]').within(() => {
           cy.contains('Exploring now · Test Commander One').should(
             'be.visible',
           );
-          cy.contains('h2', stop.system.name).should('be.visible');
+          cy.contains('h2', here.system.name).should('be.visible');
+          cy.contains('4 planets here are worth a landing').should(
+            'be.visible',
+          );
+          cy.contains('Next stop in EDMC').should('not.exist');
+        });
+        // And the next one is by a search from there, that nobody has pressed for.
+        cy.wait('@targets').then(({ request }) =>
+          expect(new URL(request.url).searchParams.get('system')).to.equal(
+            here.system.id64,
+          ),
+        );
+        nothingScrollsSideways();
+        cy.injectAxe();
+        cy.checkA11y();
+        cy.then(() => {
+          sampled = new Date(AN_HOUR_AFTER).toISOString();
+          somethingChanged('flown');
+        });
+        cy.tick(90_000);
+        cy.window().then((page) =>
+          page.document.dispatchEvent(
+            new page.Event('visibilitychange', { bubbles: true }),
+          ),
+        );
+        cy.get('[data-testid=now-flight]').within(() => {
+          // With the next beat of the page, a quarter of a minute at most.
+          cy.contains('h2', stop.system.name, { timeout: 20_000 }).should(
+            'be.visible',
+          );
+          cy.contains('Next target: ').should('be.visible');
           cy.contains('69%').should('be.visible');
           cy.contains('On board').should('exist');
           cy.contains('Sold today').should('exist');

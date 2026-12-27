@@ -1,8 +1,9 @@
 <script lang="ts">
   // The front page's large card while the member flies, and not for a build: the
   // next target, its planets with what they pay, what is on board and what the
-  // day has brought. With no target near enough it is about where they are, and
-  // leads to a new search. With nobody in the game it is about the last flight.
+  // day has brought. What is worth a landing in the system they are in comes before
+  // any other. With no target near enough it is about where they are, and leads to a
+  // new search. With nobody in the game it is about the last flight.
   import type { Snippet } from 'svelte';
   import { Search } from '@lucide/svelte';
   import { resolve } from '$app/paths';
@@ -36,6 +37,9 @@
     kept,
     onTrip,
     over = 0,
+    looking = false,
+    nothing = false,
+    onuse,
     route,
     day,
     onBoard,
@@ -49,6 +53,12 @@
     onTrip: RouteStop | null;
     /** How many before that one are done with, and still next in EDMC. */
     over?: number;
+    /** What is here, and the targets from here, are being asked for. */
+    looking?: boolean;
+    /** It was looked for from here already: with no target there is none. */
+    nothing?: boolean;
+    /** Its name or its key was pressed: they fly there. */
+    onuse?: () => void;
     route: MyRouteState;
     /** The day they flew last. */
     day: JournalFlightDay | null;
@@ -93,6 +103,27 @@
       : '',
   );
   const planets = $derived(target?.planets ?? []);
+  const isOnTrip = $derived(
+    target !== null && onTrip?.system_id64 === target.id64,
+  );
+  /** How far it is, or that they are there. */
+  const wayThere = $derived.by((): string | null => {
+    if (!target) return null;
+    if (!isHere)
+      return `Next target: ${wayWords(way ?? { jumps: target.jumps, ly: target.distance_ly }, false, { between: ', ' })}`;
+    if (isOnTrip) return 'You are at your next target';
+    const what = target.known ? 'a landing' : 'a look';
+    return planets.length === 1
+      ? `1 planet here is worth ${what}`
+      : `${planets.length} planets here are worth ${what}`;
+  });
+  const said = $derived(
+    looking
+      ? 'Looking for targets from here…'
+      : nothing && !onTrip
+        ? 'There is no target left near here.'
+        : undefined,
+  );
   const paid = $derived(target?.known ? 'on average' : IF_ALL_THERE);
   const worth = $derived(planets.reduce((sum, one) => sum + one.worth_cr, 0));
   const withBonus = $derived(
@@ -121,10 +152,12 @@
         : []),
     ].join(', '),
   );
-  /** As it is in the trip already; else to go into EDMC with these words. */
+  /** As it is in the trip already; else to go into EDMC with these words. They need
+   * no way to where they are. */
   const stop = $derived(
     target &&
-      (onTrip?.system_id64 === target.id64
+      !(isHere && !isOnTrip) &&
+      (isOnTrip
         ? onTrip
         : {
             system_id64: target.id64,
@@ -190,20 +223,27 @@
         ...(together ? { more: together } : {}),
       }
     : undefined}
+  {said}
+  onclickcapture={({ target: pressed }: MouseEvent) => {
+    // A link leads to another page, and says nothing of where they fly.
+    if (target && !isHere && !(pressed as Element).closest('a')) onuse?.();
+  }}
   dial={chance === null ? undefined : dial}
   numbers={onBoard || day ? numbers : undefined}
 >
   {#snippet under()}
-    {#if target}<p class="way" data-testid="now-target-way">
-        {isHere
-          ? 'You are at your next target'
-          : `Next target: ${wayWords(way ?? { jumps: target.jumps, ly: target.distance_ly }, false, { between: ', ' })}`}
+    {#if wayThere}<p class="way" data-testid="now-target-way">
+        {wayThere}
       </p>{/if}
   {/snippet}
   {#snippet acts()}
     {#if stop}<NextInEdmc {route} {stop} commander={who.fid} {over} main />{/if}
-    {#if target || onTrip}
+    {#if target || onTrip || looking}
       <Key href={resolve('/exobiology')}>All targets</Key>
+    {:else if nothing}
+      <Key kind="main" href={resolve('/exobiology')}
+        >Look further on Exobiology</Key
+      >
     {:else}
       <Key kind="main" href={resolve('/exobiology')}>
         {#snippet icon()}<Search size={18} aria-hidden="true" />{/snippet}

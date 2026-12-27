@@ -1131,7 +1131,10 @@ describe('the front page of a member', () => {
       plays: boolean,
       minutesAgo = 1,
     ) => {
-      const { system } = TARGETS.stops[typeof place === 'number' ? place : 0];
+      const system =
+        typeof place === 'number'
+          ? TARGETS.stops[place].system
+          : { id64: '10477373803', name: 'Sol' };
       return {
         system,
         place: typeof place === 'number' ? TARGETS.places[system.id64] : place,

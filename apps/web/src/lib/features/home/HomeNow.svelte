@@ -27,13 +27,18 @@
   import { createNextColony } from '$lib/features/claims/next-colony.svelte';
   import { ABOARD } from '$lib/features/exobiology/aboard';
   import { overIn } from '$lib/features/exobiology/along-the-trip';
+  import { pickedOne } from '$lib/features/exobiology/codex-mark';
   import {
     isOver,
+    isOverHere,
     nextTarget,
     nextTargets,
     takeOutSampled,
+    targetHere,
+    useTargets,
   } from '$lib/features/exobiology/next-targets';
   import { createSystemLife } from '$lib/features/exobiology/system-life.svelte';
+  import { SPECIES } from '$lib/features/exobiology/exobiology';
   import {
     planetMarks,
     markedPlanets,
@@ -71,6 +76,10 @@
     type Whose,
   } from './now';
   import FlightNow from './FlightNow.svelte';
+  import {
+    createFromWhereTheyAre,
+    lookFor,
+  } from './from-where-they-are.svelte';
   import TargetNow from './TargetNow.svelte';
   import UnsoldNow from './UnsoldNow.svelte';
   import YearNow from './YearNow.svelte';
@@ -257,25 +266,54 @@
   const toBring = $derived(
     ((bringing === 'card' ? onCard : unsold) || unsold || onCard)?.asOf,
   );
-  /** At one of the targets: what they have sampled there is no target any more,
-   * with nothing pressed. */
+  /** They explore: they are in the game, and have mapped or sampled in the last hours
+   * (the site forgets it after twelve), or carry samples. */
+  const exploring = $derived(
+    flying?.plays?.now === true &&
+      (flying.explored > 0 ||
+        (holdingOf(journals.data, { only: flying.fid })?.samples_cr ?? 0) > 0)
+      ? flying
+      : null,
+  );
+  /** The trip of the one who plays: EDMC moves on only as they jump. */
+  const trip = $derived.by(() => {
+    const list = flying && route.before(route.theirs(flying.fid));
+    return list?.kind === 'trip' && list.done < list.stops.length ? list : null;
+  });
+  /** What there is to do in the system they are in comes before any other. It is asked
+   * while they explore, and at a target or a stop of their trip: what they have
+   * sampled there is no target any more, with nothing pressed. */
   const lifeHere = createSystemLife(() => {
     const at = flying?.plays?.now ? flying.system.id64 : null;
-    return kept?.stops.some(({ id64 }) => id64 === at) ? at : null;
+    return exploring ||
+      kept?.stops.some(({ id64 }) => id64 === at) ||
+      trip?.stops.some(({ system_id64 }) => system_id64 === at)
+      ? at
+      : null;
   }, 60);
   $effect(() => {
     const { life } = lifeHere;
     if (life) untrack(() => takeOutSampled(life));
   });
-  /** The trip of the one who plays, and how many of its next stops are done with:
-   * EDMC moves on only as they jump. */
-  const trip = $derived.by(() => {
-    const list = flying && route.before(route.theirs(flying.fid));
-    return list?.kind === 'trip' && list.done < list.stops.length ? list : null;
+  const here = $derived.by(() => {
+    const { life } = lifeHere;
+    if (!flying || !life) return null;
+    const { species, onlyNew } = lookFor();
+    return targetHere(life, $markedPlanets, flying.place, {
+      ...(species === SPECIES[0].id ? {} : { species }),
+      ...(onlyNew ? { newFor: { whose: pickedOne(lastSeen) } } : {}),
+    });
   });
+  /** How many of the trip's next stops are done with. */
   const over = $derived(
     trip
-      ? overIn(trip, (stop) => isOver(kept, $markedPlanets, stop.system_id64))
+      ? overIn(
+          trip,
+          ({ system_id64: id64 }) =>
+            isOver(kept, $markedPlanets, id64) ||
+            (lifeHere.life?.system.id64 === id64 &&
+              isOverHere(lifeHere.life, $markedPlanets)),
+        )
       : 0,
   );
   const nextOnTrip = $derived(trip?.stops[trip.done + over] ?? null);
@@ -283,13 +321,35 @@
     flying !== null &&
       (!kept?.whose || !flying.fid || kept.whose === flying.fid),
   );
+  /** The search from where they are, by itself. A trip leads, and whether there is one
+   * has to be known first. */
+  const around = createFromWhereTheyAre(
+    () => (trip || route.asking ? null : exploring),
+    lastSeen,
+  );
+  /** Nothing is called the next target by an old search while a new one, and what is
+   * here, are asked for the first time. */
+  let known = $state(false);
+  const looking = $derived(
+    exploring !== null &&
+      trip === null &&
+      !known &&
+      (route.asking || lifeHere.asking || around.asking) &&
+      !around.isGood(kept, exploring, now),
+  );
+  $effect(() => {
+    if (exploring && !looking) known = true;
+  });
   /** On a trip it is what the next stop of that has, wherever that stands among the
    * targets. */
   const onCardTarget = $derived.by(() => {
-    if (!isTheirs) return null;
-    return nextOnTrip
-      ? nextTarget(kept, $markedPlanets, now, nextOnTrip.system_id64)
-      : target;
+    if (nextOnTrip) {
+      const { system_id64: id64 } = nextOnTrip;
+      if (here?.id64 === id64) return here;
+      return isTheirs ? nextTarget(kept, $markedPlanets, now, id64) : null;
+    }
+    if (here?.first) return here;
+    return isTheirs && !looking ? target : null;
   });
 
   const waiting = $derived(
@@ -381,6 +441,9 @@
         {kept}
         onTrip={nextOnTrip}
         {over}
+        {looking}
+        nothing={isTheirs && kept?.start === flying.system.name}
+        onuse={useTargets}
         {route}
         day={flown.day}
         onBoard={onCard ? onBoard : undefined}

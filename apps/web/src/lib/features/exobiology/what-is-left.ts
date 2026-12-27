@@ -5,7 +5,8 @@
 import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 
-const SURE = ['known', 'possible', 'not_counted'] as const;
+/** The surest first. */
+export const SURE = ['known', 'possible', 'not_counted'] as const;
 const notSampled = ({ sampled_at }: ExobiologyTarget) => !sampled_at;
 
 /** A stop whose planets are known better by now (renewed.ts): it keeps the trip

@@ -117,12 +117,12 @@
     forgetSearch,
     lastSearch,
     lookedFrom,
-    mayLookFrom,
+    looksByItself,
     rememberSearch,
     type Begun,
     type LastSearch,
   } from './last-search';
-  import { keepNextTargets } from './next-targets';
+  import { keepBestFirst, useTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
   import { lessSampled, renewed } from './renewed';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
@@ -217,6 +217,8 @@
   let asking: AbortController | null = null;
   /** A search is on its way, also one that shows nothing of it. */
   let asks = false;
+  /** They have left before it came. */
+  let neverMind = () => {};
   let welcomed = false;
 
   lookWhileOpen(planetMarks);
@@ -370,18 +372,7 @@
     untrack(() => {
       if (!answer || forFrontPage === thisList()) return;
       forFrontPage = thisList();
-      const byId = new Map(answer.stops.map((one) => [one.system.id64, one]));
-      keepNextTargets(
-        {
-          ...answer,
-          stops: ranking.map((id64) => {
-            const stop = byId.get(id64)!;
-            return withOnly(stop, openPlanets(stop, marks));
-          }),
-        },
-        now,
-        begun?.fid ?? null,
-      );
+      keepBestFirst(answer, marks, now, begun?.fid ?? null, ranking);
     });
   });
   const waiting = $derived(stops.filter(({ open }) => open.length > 0));
@@ -643,12 +634,9 @@
         fresh &&
         !typedStart &&
         !asks &&
-        (!inUse || over()) &&
         seen &&
-        isLately(seen, Date.now()) &&
-        jumpRange(typedRange) !== null &&
         !writesIn('exo-range') &&
-        mayLookFrom(account, seen.system.id64, over())
+        looksByItself(account, seen, jumpRange(typedRange), inUse, over())
       ) {
         // On a phone the first one gives its search as one line from the start,
         // so that nothing moves, and the focus least of all, when the answer
@@ -664,6 +652,7 @@
 
   onDestroy(() => {
     remember();
+    if (asks) neverMind();
     generation += 1;
     asking?.abort();
   });
@@ -783,7 +772,7 @@
         : { ...where.choose(whose), pressed: false };
     }
     const before = begun;
-    lookedFrom(account, start.id64);
+    neverMind = lookedFrom(account, start.id64);
     try {
       const found = await getExobiologyTargets(
         {
@@ -862,6 +851,7 @@
   /** Any press on the list, or a name copied by hand: they are flying along it. */
   function use(): void {
     begun = { ...(begun ?? NOBODYS), pressed: true };
+    useTargets();
   }
   function noticeUse(box: HTMLElement): () => void {
     const kinds = ['click', 'copy'] as const;

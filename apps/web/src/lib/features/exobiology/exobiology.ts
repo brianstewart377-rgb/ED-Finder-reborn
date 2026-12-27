@@ -496,7 +496,7 @@ export function showLeftOut(marked: number, sampled: number): string {
 /** What the planets still to do at a stop are worth together. As on the
  * site, only those as sure as the stop's best one count. */
 export function worthTogether(
-  stop: ExobiologyStop,
+  stop: Pick<ExobiologyStop, 'evidence'>,
   planets: readonly ExobiologyTarget[],
 ): number {
   return planets

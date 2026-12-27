@@ -1,10 +1,15 @@
 // The next exobiology targets, for the front page. The search is one of the
-// largest questions the site answers, so the front page never asks it: what
-// the member's last search found is kept in this browser instead, the best
-// first, with only what that page says of a system. What has been marked Done
-// or Skip since is left out when it is shown.
+// largest questions the site answers, so what the last one found is kept in this
+// browser, the best first, with only what the Exobiology page says of a system. What
+// has been marked Done or Skip since is left out when it is shown. While somebody
+// explores, the front page looks again by itself (home/from-where-they-are.svelte.ts).
 import { get } from 'svelte/store';
-import type { ExobiologySystemLife, ExobiologyTargets } from '$lib/api/client';
+import type {
+  ExobiologyStop,
+  ExobiologySystemLife,
+  ExobiologyTarget,
+  ExobiologyTargets,
+} from '$lib/api/client';
 import { auth } from '$lib/auth/auth';
 import type { NextTargets, NextTargetStop } from '$lib/persistence/storage';
 import { createNextTargets } from '$lib/persistence/stores';
@@ -12,13 +17,18 @@ import {
   allWithBonus,
   bestChance,
   farOut,
+  openPlanets,
   shortBody,
   unsampled,
   whatToDo,
   worthTogether,
   type Marks,
 } from './exobiology';
+import { codexMark, type Whose } from './codex-mark';
+import { pressedIt } from './last-search';
+import { isPoor } from './poor-ones';
 import { ofOneSpecies } from './renewed';
+import { bestFirst, SURE, withOnly } from './what-is-left';
 
 /** Enough for an evening. */
 const KEPT_STOPS = 20;
@@ -30,15 +40,53 @@ export const nextTargets = createNextTargets(
 );
 auth.subscribe(() => nextTargets.hydrate());
 
+/** A system with these planets, as the front page has it. `named`: what may live
+ * there is one of several species. */
+function asKept(
+  { system, evidence }: Pick<ExobiologyStop, 'system' | 'evidence'>,
+  planets: readonly ExobiologyTarget[],
+  named: boolean,
+): Pick<NextTargetStop, 'id64' | 'name' | 'star' | 'known' | 'planets'> {
+  const known = evidence === 'known';
+  return {
+    id64: system.id64,
+    name: system.name,
+    star: planets[0].star?.star_class ?? null,
+    known,
+    planets: planets.map((planet) => {
+      const chance = bestChance([planet])?.chance;
+      return {
+        id: planet.body_id,
+        name: shortBody(planet, system.name),
+        check: [
+          whatToDo(planet, named),
+          ...(farOut(planet) ? [`It is ${farOut(planet)}.`] : []),
+        ].join(' '),
+        worth_cr: known
+          ? worthTogether({ evidence }, [planet])
+          : allWithBonus([planet]),
+        with_bonus_cr: allWithBonus([planet]),
+        ...(chance === undefined ? {} : { chance }),
+      };
+    }),
+  };
+}
+
 export function keepNextTargets(
   found: ExobiologyTargets,
   now: Date,
   /** The commander it was found for, by their Frontier ID. */
   whose: string | null = null,
 ): void {
+  const before = nextTargets.read().value;
+  const found_at = now.toISOString();
   nextTargets.set({
     whose,
-    found_at: now.toISOString(),
+    found_at,
+    // The same list, with less in it by now.
+    ...(before?.used_at && before.found_at === found_at
+      ? { used_at: before.used_at }
+      : {}),
     start: found.start.name,
     range_ly: found.jump_range_ly,
     ...(found.looking_for.species.length === 1
@@ -47,37 +95,108 @@ export function keepNextTargets(
     stops: found.stops
       .filter((stop) => unsampled(stop).length > 0)
       .slice(0, KEPT_STOPS)
-      .map((stop) => {
-        const planets = unsampled(stop);
-        return {
-          id64: stop.system.id64,
-          name: stop.system.name,
-          jumps: stop.jumps,
-          distance_ly: stop.distance_ly,
-          place: found.places?.[stop.system.id64] ?? null,
-          star: planets[0].star?.star_class ?? null,
-          known: stop.evidence === 'known',
-          planets: planets.map((planet) => {
-            const chance = bestChance([planet])?.chance;
-            return {
-              id: planet.body_id,
-              name: shortBody(planet, stop.system.name),
-              check: [
-                whatToDo(planet, found.looking_for.species.length > 1),
-                ...(farOut(planet) ? [`It is ${farOut(planet)}.`] : []),
-              ].join(' '),
-              worth_cr:
-                stop.evidence === 'known'
-                  ? worthTogether(stop, [planet])
-                  : allWithBonus([planet]),
-              with_bonus_cr: allWithBonus([planet]),
-              ...(chance === undefined ? {} : { chance }),
-            };
-          }),
-        };
-      }),
+      .map((stop) => ({
+        ...asKept(stop, unsampled(stop), found.looking_for.species.length > 1),
+        jumps: stop.jumps,
+        distance_ly: stop.distance_ly,
+        place: found.places?.[stop.system.id64] ?? null,
+      })),
   });
 }
+
+/** The same, in the order that the Exobiology page has them in, and less what is
+ * marked. `order`: that order, where the page has it already. */
+export function keepBestFirst(
+  answer: ExobiologyTargets,
+  marks: Marks,
+  now: Date,
+  whose: string | null,
+  order: readonly string[] = bestFirst(
+    answer.stops.map((stop) => ({ stop, open: openPlanets(stop, marks) })),
+    marks,
+    answer.start.id64,
+  ),
+): void {
+  const byId = new Map(answer.stops.map((one) => [one.system.id64, one]));
+  keepNextTargets(
+    {
+      ...answer,
+      stops: order.map((id64) => {
+        const stop = byId.get(id64)!;
+        return withOnly(stop, openPlanets(stop, marks));
+      }),
+    },
+    now,
+    whose,
+  );
+}
+
+/** Written down again after this long: every press is one. */
+const USED_AGAIN_MS = 5 * 60_000;
+/** They are flying along the list: it is not changed for another by itself. */
+export function useTargets(): void {
+  pressedIt();
+  const kept = nextTargets.read().value;
+  const now = Date.now();
+  if (kept && !(now - Date.parse(kept.used_at ?? '') < USED_AGAIN_MS))
+    nextTargets.set({ ...kept, used_at: new Date(now).toISOString() });
+}
+
+/** What the well paid species on the planets of one system are worth to who is there
+ * now, the best first, as a stop of the list. `first`: it comes before any other. Null where nothing is left
+ * for them, and where people live: the first-time bonus is gone there. `lookFor`: the
+ * one species they look for, or that they want only what is new in a codex. */
+export function targetHere(
+  { system, lived_in: livedIn, planets: all }: ExobiologySystemLife,
+  marks: Marks,
+  place: NextTargetStop['place'],
+  lookFor: Readonly<{
+    species?: string | null;
+    newFor?: Readonly<{ whose: Whose | null }>;
+  }> = {},
+): (NextTargetStop & Readonly<{ first: boolean }>) | null {
+  if (livedIn) return null;
+  const { species, newFor } = lookFor;
+  const planets = all
+    .flatMap(({ target }) => target ?? [])
+    .filter(
+      (one) =>
+        !one.sampled_at &&
+        marks[one.body_id] === undefined &&
+        (!species || ofOneSpecies(species, one.body_id, all) === null) &&
+        (!newFor || codexMark(one, newFor.whose) !== null),
+    )
+    .toSorted((one, other) => other.pay_cr - one.pay_cr);
+  if (planets.length === 0) return null;
+  const evidence = SURE.find((sure) =>
+    planets.some((planet) => planet.evidence === sure),
+  )!;
+  return {
+    ...asKept({ system, evidence }, planets, true),
+    jumps: 0,
+    distance_ly: 0,
+    place,
+    // Not where they would most likely find nothing, or nobody knows how likely it is:
+    // another one may be better then. For what is new in a codex the chance of it is
+    // what they fly for.
+    first: newFor !== undefined || (evidence === 'known' && !isPoor(planets)),
+  };
+}
+
+/** Whether there was something for them in this system, and they have sampled or
+ * marked all of it. */
+export const isOverHere = (
+  { planets }: ExobiologySystemLife,
+  marks: Marks,
+): boolean => {
+  const targets = planets.flatMap(({ target }) => target ?? []);
+  return (
+    targets.length > 0 &&
+    targets.every(
+      ({ body_id, sampled_at }) => sampled_at || marks[body_id] !== undefined,
+    )
+  );
+};
 
 /** Takes out what they have sampled by now in the system they are in, and what
  * turned out not to be there, as the list itself does (renewed.ts). The system
