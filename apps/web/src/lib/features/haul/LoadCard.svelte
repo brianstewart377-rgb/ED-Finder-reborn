@@ -145,6 +145,7 @@
     <CarrierFuelLine
       carrier={place}
       way={`To ${systemName}: ${jumps}`}
+      to={systemName}
       loadT={load.tonnes}
     />
   {/if}

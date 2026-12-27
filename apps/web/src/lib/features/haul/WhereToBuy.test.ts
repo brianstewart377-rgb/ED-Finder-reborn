@@ -31,7 +31,12 @@ import {
 import { goto } from '$app/navigation';
 import { stopsOf } from '$lib/features/route/my-route.svelte';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
-import { rememberOptions, rememberSearch, rememberedOptions } from './haul';
+import {
+  rememberOptions,
+  rememberSearch,
+  rememberedOptions,
+  tonnes,
+} from './haul';
 import { forgetStations, keptStations } from './kept-stations';
 import WhereToBuy from './WhereToBuyTestHost.svelte';
 
@@ -359,6 +364,39 @@ describe('where to buy', () => {
     const [first, second] = screen.getByTestId('haul-stops').children;
     expect(first).toHaveTextContent('Done');
     expect(second).toHaveTextContent('Next');
+  });
+
+  it('sends one station of the many to EDMC, with what to buy there', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue({ routes: [], commanders: [] });
+    vi.mocked(api.sendMyRoute).mockResolvedValue({
+      routes: [],
+      commanders: [],
+    });
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const [row] = answer.stations;
+    const goods = await screen.findByTestId(
+      `haul-station-goods-${row.station.market_id}`,
+    );
+    await fireEvent.click(
+      await within(goods).findByRole('button', {
+        name: `Next stop in EDMC: ${row.station.system_name}`,
+      }),
+    );
+    const [, { kind, stops }] = vi.mocked(api.sendMyRoute).mock.lastCall!;
+    expect(kind).toBe('trip');
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toMatchObject({
+      system_id64: row.station.system_id64,
+      put_in: true,
+    });
+    const first = row.goods[0];
+    expect(stops[0].words).toMatch(
+      new RegExp(
+        `^Buy at ${row.station.station_name}: ${first.name} ${tonnes(first.tonnes)}`,
+        'u',
+      ),
+    );
   });
 
   it('says at a stop that was sent what has sold out there since the market it goes by', async () => {

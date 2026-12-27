@@ -321,7 +321,15 @@ describe('What a member does on the Exobiology page', () => {
       .should('contain.text', 'Your own port')
       .and('contain.text', 'Zhuravleva Landing')
       .and('contain.text', 'seen on');
-    cy.get('[data-next-in-edmc=no]').should('have.length', 2);
+    cy.get('[data-testid=exo-sell] [data-next-in-edmc=no]').should(
+      'have.length',
+      2,
+    );
+    // And the sample that was begun, with what is left of it.
+    cy.get('[data-testid=exo-sample] [data-next-in-edmc=no]').should(
+      'have.length',
+      1,
+    );
     cy.get('[data-testid=exo-lose]').should(
       'contain.text',
       'On board, as far as is known',

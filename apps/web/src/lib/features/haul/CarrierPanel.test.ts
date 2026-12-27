@@ -18,7 +18,7 @@ import type {
   HaulMyCarrier,
 } from '$lib/api/client';
 import * as api from '$lib/api/client';
-import CarrierPanel from './CarrierPanel.svelte';
+import CarrierPanel from './CarrierPanelTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
@@ -252,10 +252,14 @@ describe('the fuel for the way to where the goods go', () => {
       panel([ONE], { carriers: place(), haulingTo: 'LP 634-1' }),
     );
     expect(line()).toMatch(
-      /^1,730 ly from LP 634-1: 4 carrier jumps, about 440 t of tritium\. In the tank: 290 t\. Nearest seller: Test Port, Sol, 12 ly ?About the fuel/u,
+      /^1,730 ly from LP 634-1: 4 carrier jumps ?, about 440 t of tritium\. In the tank: 290 t\. Nearest seller: Test Port, Sol, 12 ly ?About the fuel/u,
     );
     expect(
       screen.getByRole('button', { name: 'Copy Sol' }),
+    ).toBeInTheDocument();
+    // Where it is to jump to, for its own map in the game.
+    expect(
+      screen.getByRole('button', { name: 'Copy LP 634-1' }),
     ).toBeInTheDocument();
     expect(
       (await axe.run(screen.getByTestId('haul-carrier-where'))).violations,
@@ -282,6 +286,6 @@ describe('the fuel for the way to where the goods go', () => {
         haulingTo: 'LP 634-1',
       }),
     );
-    expect(line()).toBe('1,730 ly from LP 634-1: 4 carrier jumps');
+    expect(line()).toMatch(/^1,730 ly from LP 634-1: 4 carrier jumps$/u);
   });
 });

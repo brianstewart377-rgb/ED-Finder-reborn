@@ -12,6 +12,7 @@ import {
   theSystemsPageAnswers,
   unanswered,
   visit,
+  noStopsSent,
 } from './shared';
 
 // ---------------------------------------------------------------------------
@@ -43,6 +44,7 @@ describe('What a member notes about systems', () => {
       });
       plansStayInTheBrowser();
       nobodySeenYet();
+      noStopsSent();
       cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
         system_id64: LP_634_1,
         visits: 0,

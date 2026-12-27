@@ -49,6 +49,7 @@
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
+  import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
@@ -515,6 +516,12 @@
         }
       : null;
   });
+  /** What there is to do in the system on the card, for whoever flies there. */
+  const pickedFor = $derived(
+    on.targets
+      ? targets?.targets.find((one) => one.id64 === pickedSystem?.id64)?.what
+      : undefined,
+  );
   const claims = createCanClaim(
     () => (pickedSystem ? [parseId64(pickedSystem.id64)] : []),
     { mine: true },
@@ -1233,17 +1240,20 @@
                 onclose={closeCard}
               >
                 {#snippet more()}
+                  <NextInEdmc
+                    stop={{
+                      system_id64: pickedSystem.id64,
+                      system: pickedSystem.name,
+                      ...(pickedFor ? { words: pickedFor } : {}),
+                    }}
+                  />
                   {#if !plan?.stops.some((one) => one.system_id64 === pickedSystem.id64)}
                     <AddToTrip
                       stops={[
                         {
                           system_id64: pickedSystem.id64,
                           system: pickedSystem.name,
-                          words: on.targets
-                            ? targets?.targets.find(
-                                (one) => one.id64 === pickedSystem.id64,
-                              )?.what
-                            : null,
+                          words: pickedFor,
                         },
                       ]}
                       into={planOpen}

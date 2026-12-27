@@ -125,6 +125,15 @@ export function placeOf(sample: ExobiologySample): {
   };
 }
 
+/** What is still to be done for one that was begun, for EDMC: "Planet A 4: 2 more
+ *  samples of Stratum Tectonicas". */
+export function restOf(sample: ExobiologySample): string {
+  const { planet } = placeOf(sample);
+  const left = 3 - sample.scans;
+  const what = `${left} more ${left === 1 ? 'sample' : 'samples'} of ${sample.name}`;
+  return sample.body_name && planet ? `${planet}: ${what}` : what;
+}
+
 /** What a sample is worth, and why, in two short parts. */
 export function worthOf(sample: ExobiologySample): {
   amount: string;

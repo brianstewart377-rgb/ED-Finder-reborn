@@ -8,6 +8,7 @@ import {
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
+  noStopsSent,
 } from './shared';
 
 // ---------------------------------------------------------------------------
@@ -47,6 +48,7 @@ describe('What a member does on the Map page', () => {
       fixture: 'journeys/haul/session-member.json',
     });
     plansStayInTheBrowser();
+    noStopsSent();
     aMembersNotes();
     cy.intercept('GET', '/api/v1/haul/carriers*', {
       ready: true,

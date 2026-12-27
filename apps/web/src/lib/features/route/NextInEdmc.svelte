@@ -7,7 +7,7 @@
   //   <NextInEdmc {stop} main />     what the page is for: on a phone, where a
   //                                  copied name is no use, it is the large key
   import { Check, Route } from '@lucide/svelte';
-  import { onMount, tick } from 'svelte';
+  import { tick } from 'svelte';
   import type { RouteStop } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import { createMyRoute, type MyRouteState } from './my-route.svelte';
@@ -18,6 +18,7 @@
     stop,
     commander,
     main = false,
+    small = false,
   }: {
     /** The page's own, where it shows the stops, or has several of these and
      *  says itself what went wrong. */
@@ -28,6 +29,9 @@
      *  member's commanders have together. */
     commander?: string | null;
     main?: boolean;
+    /** Words that are pressed, and no key: in a sentence, or on each row of a
+     *  long table. */
+    small?: boolean;
   } = $props();
 
   const own = createMyRoute();
@@ -49,7 +53,9 @@
   let box = $state<HTMLElement>();
 
   let phone = $state(false);
-  onMount(() => {
+  // It matters only where it is what the page is for.
+  $effect(() => {
+    if (!main) return;
     const query = window.matchMedia?.('(max-width: 40rem)');
     if (!query) return;
     const look = () => (phone = query.matches);
@@ -105,6 +111,15 @@
         <Key disabled={route.busy} onclick={send}>Send it</Key>
         <Key onclick={leave} data-leave>Leave it</Key>
       </span>
+    {:else if small}
+      <button
+        type="button"
+        class="small"
+        disabled={route.busy}
+        aria-label={`Next stop in EDMC${forWhom}: ${stop.system}`}
+        title={[stop.words, ofTheShopping(now)].filter(Boolean).join('. ')}
+        onclick={press}>Next stop in EDMC</button
+      >
     {:else}
       <Key
         kind={main && phone ? 'main' : 'quiet'}
@@ -159,6 +174,21 @@
   }
   .is-next > :global(svg) {
     flex: none;
+  }
+  .small {
+    min-height: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    cursor: pointer;
+  }
+  .small:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .ask,
   .problem {

@@ -122,7 +122,12 @@
               <strong>{system}</strong><CopyText text={system} />
               <small>{seenWhen(carrier, read)}</small>
             </p>
-            {#if way}<CarrierFuelLine {carrier} {way} now={read} />{/if}
+            {#if way}<CarrierFuelLine
+                {carrier}
+                {way}
+                to={haulingTo}
+                now={read}
+              />{/if}
           {:else}
             <p>Not seen yet. Dock at it with EDMC running.</p>
           {/if}
