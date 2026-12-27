@@ -218,10 +218,10 @@ describe('What a member meets first', () => {
           commander_id: 'one',
           time_zone: 'UTC',
           day: '2026-12-15',
-          jumps: 16,
-          light_years: 714,
+          jumps: 12,
+          light_years: 500,
           bodies_scanned: 20,
-          earned_cr: 1_153_000_000,
+          earned_cr: 1_200_000_000,
           stops: [],
         });
         cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) => {
@@ -341,7 +341,7 @@ describe('What a member meets first', () => {
           cy.contains('69%').should('be.visible');
           cy.contains('Not sold yet').should('exist');
           cy.contains('Sold today').should('exist');
-          cy.contains('16 jumps, 714 ly').should('exist');
+          cy.contains('12 jumps, 500 ly').should('exist');
           // Not the one to where the samples can be sold, folded away beside it.
           cy.get(`button[aria-label$=": ${stop.system.name}"]`).click();
           cy.contains('Next in EDMC').should('be.visible');

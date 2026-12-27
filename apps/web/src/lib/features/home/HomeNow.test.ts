@@ -208,7 +208,7 @@ describe('the front page of a member', () => {
       const [tea, water] = SITE.needs.goods;
       const goods = [
         { ...tea, left: 7, carrier: 7 - toBuy, to_buy: toBuy },
-        { ...water, left: 772, carrier: 772, to_buy: 0 },
+        { ...water, left: 693, carrier: 693, to_buy: 0 },
       ].map((good) => ({
         ...good,
         by_carrier: { [CARRIER.carrier_id]: good.carrier },
@@ -216,7 +216,7 @@ describe('the front page of a member', () => {
       return {
         ...HAUL,
         builds: [
-          { ...SITE, needs: { goods, left_t: 779, to_buy_t: toBuy } },
+          { ...SITE, needs: { goods, left_t: 700, to_buy_t: toBuy } },
           SHIP,
         ],
         carriers: [{ ...CARRIER, counted_t: 0 }],
@@ -275,7 +275,7 @@ describe('the front page of a member', () => {
         },
       });
       expect(screen.getByTestId('now-build-tile')).toHaveTextContent(
-        '779 t still to deliver One trip finishes it.',
+        '700 t still to deliver One trip finishes it.',
       );
     });
 
@@ -1043,10 +1043,10 @@ describe('the front page of a member', () => {
         commander_id: 'id-1',
         time_zone: 'UTC',
         day: '2026-12-15',
-        jumps: 16,
-        light_years: 714,
+        jumps: 12,
+        light_years: 500,
         bodies_scanned: 20,
-        earned_cr: 1_153_000_000,
+        earned_cr: 1_200_000_000,
         stops: [],
       };
       vi.mocked(api.getFlightDay).mockResolvedValue(day);
@@ -1055,7 +1055,7 @@ describe('the front page of a member', () => {
       expect(card).toHaveTextContent(`Exploring now · ${first.commander}`);
       await waitFor(() =>
         expect(card).toHaveTextContent(
-          /Sold today.*1,153 M.*16 jumps, 714 ly/u,
+          /Sold today.*1,200 M.*12 jumps, 500 ly/u,
         ),
       );
       expect(api.getFlightDay).toHaveBeenCalledExactlyOnceWith(
@@ -1079,7 +1079,7 @@ describe('the front page of a member', () => {
       );
       await waitFor(() =>
         expect(card).toHaveTextContent(
-          /Flown today.*714 ly.*16 jumps, nothing sold/u,
+          /Flown today.*500 ly.*12 jumps, nothing sold/u,
         ),
       );
       expect(
@@ -1135,9 +1135,9 @@ describe('the front page of a member', () => {
       vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
         ...SAMPLES,
         holdings: [
-          { ...together, total_cr: 51_654 },
+          { ...together, total_cr: 40_000 },
           { ...first, total_cr: 0 },
-          { ...second, total_cr: 51_654 },
+          { ...second, total_cr: 40_000 },
         ],
       });
       render(HomeNow);
@@ -1153,14 +1153,14 @@ describe('the front page of a member', () => {
       vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
         ...SAMPLES,
         holdings: [
-          { ...together, total_cr: 51_654, scans },
-          { ...first, total_cr: 51_654, scans },
+          { ...together, total_cr: 40_000, scans },
+          { ...first, total_cr: 40_000, scans },
           { ...second, total_cr: 0 },
         ],
       });
       render(HomeNow);
       expect(await screen.findByTestId('now-unsold')).toHaveTextContent(
-        'at least 51,654',
+        'at least 40,000',
       );
     });
   });

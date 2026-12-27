@@ -234,8 +234,8 @@ describe('what the member would lose', () => {
       samples_with_bonus: 0,
       samples_bonus_unsure: 0,
       samples_cr: 0,
-      scans: { ...FIRST.scans!, worth_cr: 51_654 },
-      total_cr: 51_654,
+      scans: { ...FIRST.scans!, worth_cr: 40_000 },
+      total_cr: 40_000,
     };
     asked.mockResolvedValue(only(little));
     const sell = vi.mocked(api.getExobiologyWhereToSell);
@@ -244,7 +244,7 @@ describe('what the member would lose', () => {
     expect(
       screen.getByRole('heading', { name: 'Nothing worth selling on board' }),
     ).toBeVisible();
-    expect(said('exo-little')).toBe('51,654 credits.');
+    expect(said('exo-little')).toBe('40,000 credits.');
     for (const id of ['exo-sell', 'nothing-on-board'])
       expect(screen.queryByTestId(id)).toBeNull();
     expect(said('exo-lose')).not.toContain('Scans, a rough guess');
