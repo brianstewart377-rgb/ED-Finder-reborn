@@ -1,6 +1,7 @@
 import {
   AN_HOUR_AFTER,
   aSignedOutVisitor,
+  byKeyboard,
   nothingScrollsSideways,
   plansStayInTheBrowser,
   unanswered,
@@ -84,6 +85,13 @@ for (const [width, height] of [
         null,
       ).should('have.length.greaterThan', 20_000);
       cy.get('[data-testid="year-picture-close"]').click();
+
+      // One of their two commanders: the page is read anew, and the keyboard is
+      // on the key that was pressed, which was not there meanwhile.
+      cy.contains('main button', 'Test Commander One').then(byKeyboard);
+      cy.contains('main button', 'Test Commander One')
+        .should('have.attr', 'aria-pressed', 'true')
+        .and('have.focus');
 
       cy.get('main select').select('November 2026');
       heading().should('have.text', 'Your November 2026');

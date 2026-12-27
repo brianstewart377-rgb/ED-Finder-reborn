@@ -5,6 +5,7 @@ import {
   aMembersStops,
   aMembersTrips,
   aSignedOutVisitor,
+  byKeyboard,
   codexPictures,
   lastSeenIn,
   noStopsSent,
@@ -685,12 +686,14 @@ describe('What a member does on the Exobiology page', () => {
       );
       cy.get(`button[aria-label="Copy ${first.name}"]`).click();
       cy.get('@copied').should('have.been.calledWith', first.name);
-      cy.get(`button[aria-label="Done with ${first.name}"]`).click();
+      cy.get(`button[aria-label="Done with ${first.name}"]`).then(byKeyboard);
       cy.wait('@marked').then(() =>
         expect(kept.system).to.deep.equal({ [first.id64]: 'done' }),
       );
       cy.contains(first.name).should('not.exist');
       cy.contains(second.name).should('be.visible');
+      // The key has gone with its system: the next one's has the focus.
+      cy.focused().should('have.text', 'Done');
       cy.injectAxe();
       for (const [width, height] of [
         [1477, 900],

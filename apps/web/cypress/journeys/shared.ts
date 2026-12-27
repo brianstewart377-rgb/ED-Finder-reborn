@@ -76,6 +76,12 @@ export function nothingHasChanged(): void {
 export const somethingChanged = (kind: string): void =>
   void (written = { ...written, [kind]: (written[kind] ?? 0) + 1 });
 
+/** A press with the keyboard: no mouse has made the click. */
+export const byKeyboard = ($key: JQuery<HTMLElement>): void => {
+  $key[0].focus();
+  $key[0].click();
+};
+
 /**
  * Whether systems can be claimed, and from where: worked out on 23 December
  * 2026 from Spansh's records of the systems Find's answers name, by the rule
