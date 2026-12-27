@@ -1686,6 +1686,19 @@ describe('the front page of a member', () => {
     expect(screen.queryByTestId('now-failed')).toBeNull();
   });
 
+  it('names three things that could not be read in one plain row', async () => {
+    const down = new Error('down');
+    vi.mocked(api.getHaul).mockRejectedValue(down);
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(down);
+    vi.mocked(api.getExobiologyMySamples).mockRejectedValue(down);
+    render(HomeNow);
+    await waitFor(() =>
+      expect(screen.getByTestId('now-failed')).toHaveTextContent(
+        'Could not be read just now: your builds, your carriers and your journals.',
+      ),
+    );
+  });
+
   it('leads to the year behind them from 27 December to 15 January, and on no other day', async () => {
     const on = async (day: string, answered = 'now-unsold') => {
       vi.setSystemTime(new Date(day));

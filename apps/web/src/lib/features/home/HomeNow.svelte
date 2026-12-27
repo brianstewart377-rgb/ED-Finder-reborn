@@ -77,6 +77,7 @@
   import { asOf } from '$lib/features/exobiology/as-of';
   import { createSaying } from '$lib/features/exobiology/saying.svelte';
   import UpToDatePanel from '$lib/features/exobiology/UpToDatePanel.svelte';
+  import { inARow } from '$lib/words/in-a-row';
 
   const WAIT_FOR_WHO_MS = 1_500;
   const account = $derived($auth.user?.account_id ?? '');
@@ -450,9 +451,7 @@
   <div class="find">
     {#if failed.length > 0}
       <p class="failed" role="alert" data-testid="now-failed">
-        Could not be read just now: {failed
-          .map((one) => one.what)
-          .join(' and ')}.
+        Could not be read just now: {inARow(failed.map((one) => one.what))}.
         <Key onclick={() => failed.forEach((one) => void one.again())}
           >Try again</Key
         >
