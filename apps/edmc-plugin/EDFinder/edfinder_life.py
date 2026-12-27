@@ -850,7 +850,7 @@ class Planets:
             words = [paid.words() if paid is not None else ""]
             left = planet.left()
             words.append("nothing left to sample here" if not left else "%d kind%s left to sample here" % (left, "" if left == 1 else "s"))
-            return Note("%s: all three samples taken" % (kind.title or kind.name), " · ".join(word for word in words if word))
+            return Note("%s: 3 of 3 samples" % (kind.title or kind.name), " · ".join(word for word in words if word))
         if entry.get("event") == "StartJump":
             return self._left_behind() if entry.get("JumpType") == "Hyperspace" else None
         if entry.get("event") != "ApproachBody" or self.at is None or self.at == before or self.at in self.neared:

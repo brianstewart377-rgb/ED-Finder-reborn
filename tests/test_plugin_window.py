@@ -50,7 +50,7 @@ def test_the_table_says_where_to_go_first_and_what_it_pays(flying):
     _, spots, _, _ = flying.life.spots_now(4)
     assert [row.what.split("\n")[0] for row in rows[:2]] == [spot.pays for spot in spots[:2]] and not spots[2].pays
     assert rows[0].what == "21 M, or 104 M with the bonus\nLikely Stratum Tectonicas and 4 more kinds · not walked on" and (rows[0].far, rows[0].weight) == ("812 ls", "0.24 g")
-    assert rows[2].what.endswith(" · walked on") and "walked on" not in rows[0].what + rows[1].what
+    assert rows[2].what.endswith(" · walked on") and all(row.what.endswith(" · not walked on") for row in rows[:2])
 
 
 def test_at_a_planet_its_kinds_with_the_samples_and_then_the_next(flying):
@@ -104,7 +104,7 @@ def test_no_key_moves_while_a_system_is_scanned(flying, monkeypatch):
     widget = type(flying.ui["frame"])
     monkeypatch.setattr(widget, "grid", lambda self, **where: placed.setdefault(id(self), (self, where)) and None)
     monkeypatch.setattr(wiring, "_route", types.SimpleNamespace(attach=lambda frame, row, wide: placed.update(route=row), playing=True,
-                                                                  copy_next=lambda: None, just_came=lambda: None, on_trip=lambda: False))
+                                                                  copy_next=lambda: None, done_here=lambda: None, just_came=lambda: None, on_trip=lambda: False))
     plugin.plugin_app(None)
     row = {name: placed[id(flying.ui[name])][1]["row"] for name in ("keys", "target", "unsold", "carriers", "site", "goods")}
     table = placed[id(flying.ui["planets"].frame)][1]["row"]
@@ -141,7 +141,7 @@ def test_one_line_is_enough_while_all_goes_well(ticked, waiting, said):
 
 
 def test_while_nothing_is_played_no_target_is_promised(flying, monkeypatch):
-    route = types.SimpleNamespace(playing=False, copy_next=lambda: None, just_came=lambda: None, on_trip=lambda: False)
+    route = types.SimpleNamespace(playing=False, copy_next=lambda: None, done_here=lambda: None, just_came=lambda: None, on_trip=lambda: False)
     monkeypatch.setattr(wiring, "_route", route)
     seen = plugin.TargetView(["Next target: known after your next jump"])
     monkeypatch.setattr(wiring, "_target", types.SimpleNamespace(view=lambda: plugin.TargetView(list(seen.lines)), in_short=lambda: None))

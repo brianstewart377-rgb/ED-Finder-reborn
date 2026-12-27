@@ -78,17 +78,22 @@ def fitted(text: str, most: int, size: str = NORMAL) -> str:
     return text.rstrip() + "…"
 
 
-def wrapped(text: str, most: int, rows: int) -> "list[str]":
-    """In rows of so many pixels, between words; what does not fit in the last is cut."""
+def wrapped(text: str, most: int, rows: int, size: str = NORMAL) -> "list[str]":
+    """In rows of so many pixels, between words; what does not fit in the last is cut. No word
+    stands alone in the last row: it takes the two before it along."""
     out: "list[str]" = []
     for word in text.split():
-        if out and wide("%s %s" % (out[-1], word)) <= most:
+        if out and wide("%s %s" % (out[-1], word), size) <= most:
             out[-1] += " " + word
         else:
             out.append(word)
     if len(out) > rows:
-        out = [*out[:rows - 1], fitted(" ".join(out[rows - 1:]), most)]
-    return [fitted(row, most) for row in out]
+        out = [*out[:rows - 1], fitted(" ".join(out[rows - 1:]), most, size)]
+    if len(out) > 1 and " " not in out[-1] and len(before := out[-2].split()) > 3:
+        together = " ".join([*before[-2:], out[-1]])
+        if wide(together, size) <= most:
+            out[-2:] = [" ".join(before[:-2]), together]
+    return [fitted(row, most, size) for row in out]
 
 
 class Panel:
@@ -437,9 +442,10 @@ class Note(NamedTuple):
 
 def note_panel(note: Note) -> Panel:
     panel = Panel(NOTE_WIDTH)
-    panel.words(fitted(note.title, panel.inner, LARGE), WHITE, size=LARGE)
-    panel.y += 29
-    panel.lines(note.words, note.colour)
+    for row in wrapped(note.title, panel.inner, 2, LARGE):
+        panel.words(row, WHITE, size=LARGE)
+        panel.y += 29
+    panel.lines(note.words, note.colour, 3)
     return panel
 
 

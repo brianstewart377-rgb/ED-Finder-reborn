@@ -467,7 +467,7 @@ def test_only_the_events_the_site_kept_are_counted_as_sent():
     for line in samples()[:3]:
         out.add(MY_FID, line, None)
     out.send_waiting()
-    assert out.sent == 2 and told[-1].startswith("Sent ") and "· 1 refused" in told[-1]
+    assert out.sent == 2 and told[-1].startswith("Sent ") and told[-1].endswith(" · 1 line refused, see EDMC's log")
 
 
 def test_a_receipt_without_a_usable_count_is_a_plain_sent(caplog):

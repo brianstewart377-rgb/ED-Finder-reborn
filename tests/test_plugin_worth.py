@@ -107,10 +107,10 @@ def test_likely_and_little_are_right_and_the_odds_come_true(judged):
         said = seen.foretold()
         if said is None:
             continue
-        if said.words.startswith("likely"):
-            likely.append(real.best >= 7)
-        elif said.words == "likely pays little":
+        if said.words == "likely pays little":
             little.append(real.best < 7)
+        elif said.words.startswith("likely"):
+            likely.append(real.best >= 7)
         elif said.words:
             part, of = said.words.split(" chance of ")[0].split(" in ")
             odds.append((int(part) / int(of), real.best >= 7))

@@ -170,7 +170,7 @@ def _over_panel() -> Told:
     short = _target.in_short() if _target is not None else None
     after = (short[1], "%d jump%s" % (short[2], "" if short[2] == 1 else "s")) if short is not None else None
     unsold, buyers = _on_board()
-    buyers = tuple(one for one in buyers if not _is_the_stop(one))
+    buyers = _not_the_stop(buyers)
     copied = _ui.get("copied_by_itself")
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
@@ -178,10 +178,13 @@ def _over_panel() -> Told:
                 buyers[0] if buyers else None)
 
 
-def _is_the_stop(buyer: Buyer) -> bool:
-    """Whether the trip's next stop is to sell there: then its line says all of it already."""
+def _not_the_stop(buyers: "tuple[Buyer, ...]") -> "tuple[Buyer, ...]":
+    """Where to sell; nowhere while the trip's next stop is to sell at one of them: its line
+    says all of it already, and another place beside it would only confuse."""
     said = _route.said() if _route is not None and _route.on_trip() else None
-    return said is not None and said.system == buyer.system and buyer.station.split(" (")[0].casefold() in said.buy.casefold()
+    if said is not None and any(said.system == one.system and one.station.split(" (")[0].casefold() in said.buy.casefold() for one in buyers):
+        return ()
+    return buyers
 
 
 def _new_notes() -> "list[Note]":

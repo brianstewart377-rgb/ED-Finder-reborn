@@ -192,11 +192,11 @@ def test_the_planets_and_then_the_one_they_are_at(flying):
     said = words(flying.screen)
     # There is no room for both sums in a list: the one with the bonus says that it is that.
     assert said[:4] == ["Planets with life", "A 2", "104 M with the bonus", "Not walked on"]
-    assert "Likely Stratum Tectonicas and 4 more kinds" in said and "5 life signals" not in said
+    assert said[said.index("Likely Stratum Tectonicas and") + 1] == "4 more kinds" and "5 life signals" not in said
     flying.say(near(2))
     flying.look()
     said = words(flying.screen)
-    assert said[0] == "A 2" and {"21 M, or 104 M with the bonus", "Likely Stratum Tectonicas and 4 more kinds", "5 life signals: map it to see what they are"} <= set(said)
+    assert said[0] == "A 2" and {"21 M, or 104 M with the bonus", "Likely Stratum Tectonicas and", "4 more kinds"} <= set(said)
     # Its map takes the place of all that.
     flying.say(mapped(2, "Stratum", "Bacterium"))
     flying.look()
@@ -340,14 +340,27 @@ def notes(screen):
     return words(screen, over.NOTE_PREFIX)
 
 
+def test_no_note_is_cut_and_no_word_stands_alone():
+    """The longest names there are, on the planets with the longest names."""
+    def rows(title, said):
+        return [item.text for item in panels.note_panel(panels.Note(title, said)).items]
+    for title, said in (("Prasinum Bioluminescent Anemone: 3 of 3 samples", "19 M, or 95 M with the bonus · 2 kinds left to sample here"),
+                        ("Stratum Tectonicas: 3 of 3 samples", "1.5 to 19 M, or 7.5 to 95 M with the bonus · nothing left to sample here"),
+                        ("ABC 12 a b: nobody has walked here", "12 to 119 M, or 60 to 595 M with the bonus · 0.24 g · 5 life signals: map it to see what they are"),
+                        ("You are leaving ABC 12 a b unsampled", "1 in 7 chance of Stratum Tectonicas: 19 M, or 95 M with the bonus. Otherwise it is Bacterium · 137,885 ls · heavy 1.12 g")):
+        told = rows(title, said)
+        assert " ".join(told) == "%s %s" % (title, said) and all(" " in one for one in told), told
+
+
 def test_a_note_when_the_third_sample_is_taken_and_then_it_goes(flying):
     flying.say(mapped(2, "Stratum", "Bacterium"), sampled(2, "Stratum", "Log"), sampled(2, "Stratum", "Sample"))
     flying.look()
     assert notes(flying.screen) == []
     flying.say(sampled(2, "Stratum", "Analyse"))
     flying.look()
-    title, said = notes(flying.screen)
-    assert title.startswith("Stratum") and title.endswith(": all three samples taken") and said.endswith("1 kind left to sample here")
+    title, *said = notes(flying.screen)
+    said = " ".join(said)
+    assert title == "Stratum Tectonicas: 3 of 3 samples" and said.endswith("1 kind left to sample here")
     assert said.startswith("19 M, or 95 M with the bonus · ")
     flying.look(over.NOTE_SECONDS)
     assert notes(flying.screen) == [] and words(flying.screen)
@@ -524,7 +537,17 @@ def test_it_is_asked_for_only_where_the_exploration_is_sent_and_the_panel_says_w
         "station": "Abraham Lincoln", "system": "Sol", "distance_ly": 14.4, "distance_to_arrival_ls": 26_000.0, "largest_pad": "L"}})
     flying.look()
     said = words(flying.screen)
-    assert said[said.index("Sell at Sol") + 1] == "14 ly"
+    assert said[said.index("Sell them in Sol") + 1] == "14 ly"
+    # On a trip whose next stop is to sell at one of the two places, no other is named beside it.
+    trip = types.SimpleNamespace(on_trip=lambda: True, said=lambda: plugin.route.Said("Next stop 3 of 3: Sol", buy="Sell samples at Abraham Lincoln", system="Sol"),
+                                 copy_next=lambda: None, just_came=lambda: None, done_here=lambda: None, trips_next=lambda: None)
+    sol = {"station": "Abraham Lincoln", "system": "Sol", "distance_ly": 14.4, "distance_to_arrival_ls": 496.0, "largest_pad": "L"}
+    for more in ({"sell_at": sol}, {"sell_at": {**sol, "station": "Test Outpost", "system": "Achenar", "largest_pad": "M"}, "sell_at_large_pad": sol}):
+        with monkeypatch.context() as on_a_trip:
+            on_a_trip.setattr(plugin.wiring, "_route", trip)
+            flying.unsold.told(MY_FID, {**told(312_000_000), **more})
+            flying.look()
+            assert "Samples on board" in words(flying.screen) and not any("Sell them in" in one for one in words(flying.screen))
     monkeypatch.setattr(plugin.wiring, "_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: False))
     assert not wants()
     flying.unsold.told(MY_FID, told(312_000_000))

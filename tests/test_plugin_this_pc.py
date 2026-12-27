@@ -260,7 +260,8 @@ def test_the_window_says_where_and_copies_the_system(window, monkeypatch):
     assert "Sell at Abraham Lincoln, Sol" in window.said("unsold") and not window.ui["unsold_copy"].shown
     wiring._unsold.told(MY_FID, {**WORTH, "sell_at": SMALL, "sell_at_large_pad": mine})
     show()
-    assert window.said("unsold").endswith("no large pad") and window.ui["unsold_copy"]["text"] == "Copy Achenar" and not window.ui["unsold_copy_large"].shown
+    # Also where the stop is the one with the large pad: no second place beside it.
+    assert window.said("unsold") == "Samples on board: 190 M" and not window.ui["unsold_copy"].shown and not window.ui["unsold_copy_large"].shown
     monkeypatch.setattr(wiring, "_route", None)
     wiring._unsold.told(MY_FID, {**WORTH, "sell_at": mine})
     show()
