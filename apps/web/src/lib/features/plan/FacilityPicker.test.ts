@@ -491,9 +491,11 @@ describe('Facility picker server previews', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Costs not shown. You can still add builds.',
     );
-    expect(
-      within(facilityButtons()[0].closest('li')!).getByRole('button'),
-    ).toBeEnabled();
+    // Its name, for the preview, and Add.
+    const first = within(facilityButtons()[0].closest('li')!);
+    expect(first.getAllByRole('button')).toHaveLength(2);
+    for (const button of first.getAllByRole('button'))
+      expect(button).toBeEnabled();
     expect(
       document.querySelector('[data-facility-id="installation-t2"]'),
     ).toBeDisabled();
@@ -598,6 +600,27 @@ describe('explicit facility addition', () => {
       facilities.find((item) => item.id === 'coriolis_station'),
       undefined,
     );
+  });
+
+  it('adds a build from its own line in one press, and only what can be added', async () => {
+    const props = pickerProps();
+    const { unmount } = render(FacilityPicker, props);
+    // The first build of a plan is a port: nothing else can be added yet.
+    for (const facility of props.facilities) {
+      const add = document.querySelector<HTMLButtonElement>(
+        `[data-picker-add="${facility.id}"]`,
+      );
+      if (add) expect(add.disabled).toBe(!facility.is_port);
+    }
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Coriolis' }));
+    expect(props.onadd).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'coriolis_station' }),
+    );
+    // Its name still opens the preview, and adds nothing.
+    await fireEvent.click(screen.getByRole('button', { name: 'Ocellus' }));
+    expect(screen.getByText(/^Preview: Ocellus/u)).toBeVisible();
+    expect(props.onadd).toHaveBeenCalledTimes(1);
+    unmount();
   });
 
   it('shows returned economy strengths and links without inventing a total or using catalogue costs', async () => {

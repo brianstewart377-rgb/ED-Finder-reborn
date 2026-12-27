@@ -581,6 +581,17 @@
                   >
                 {/each}</span
               >
+              <!-- At once, without the preview: the line says what it costs and
+                   gives. Its name opens the rest. -->
+              <button
+                type="button"
+                class="picker-add"
+                aria-label={`Add ${name}`}
+                title={`Add it on ${where}. Its name shows more first.`}
+                disabled={atLimit || (!model.sites.length && !facility.is_port)}
+                onclick={() => onadd(facility)}
+                data-picker-add={facility.id}>Add</button
+              >
               {#if economy || stats.length || unlocks.length}
                 <span class="picker-facts">
                   {#if economy || stats.length}<span
@@ -947,7 +958,7 @@
   }
   .picker-list > ul > li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(5rem, max-content);
+    grid-template-columns: minmax(0, 1fr) auto minmax(5rem, max-content) auto;
     align-items: center;
     gap: 0.25rem 0.4rem;
     margin-bottom: 0.35rem;
@@ -1007,6 +1018,11 @@
     font-weight: 600;
     text-align: center;
     white-space: nowrap;
+  }
+  .picker-add {
+    min-height: 2rem;
+    padding: 0 0.7rem;
+    font-size: 0.78rem;
   }
   .picker-cost {
     max-width: 11rem;
@@ -1085,7 +1101,11 @@
      so that a row is still only one line taller than its name. */
   @media (max-width: 25rem) {
     .picker-list > ul > li {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .picker-add {
+      grid-row: 1;
+      grid-column: 3;
     }
     .picker-facts,
     .picker-gives {
@@ -1093,7 +1113,7 @@
     }
     .picker-cost {
       grid-row: 2;
-      grid-column: 2;
+      grid-column: 2 / -1;
       justify-self: end;
     }
     .picker-economy {
