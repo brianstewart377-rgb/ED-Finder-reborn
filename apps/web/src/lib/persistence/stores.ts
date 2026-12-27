@@ -17,6 +17,7 @@ import {
   planTilingCodec,
   planHideEmptyBodiesCodec,
   planSchematicCodec,
+  screenOnCodec,
   planStatsWeightingCodec,
   planSystemViewCodec,
   exobiologyCodec,
@@ -165,6 +166,14 @@ export const planSchematic = createPersistedStore({
   key: PERSISTENCE_KEYS.planSchematic,
   initial: () => '',
   codec: planSchematicCodec,
+  crossTab: CROSS_TAB,
+});
+/** Whether the screen is kept on while the site is in view ("on"). A phone's own
+ * choice: not synced. */
+export const screenOn = createPersistedStore({
+  key: PERSISTENCE_KEYS.screenOn,
+  initial: () => 'off',
+  codec: screenOnCodec,
   crossTab: CROSS_TAB,
 });
 /**

@@ -9,6 +9,14 @@
       type="image/svg+xml"
       href="%sveltekit.assets%/favicon-steel.svg"
     />
+    <!-- What makes the site an app on a phone or a PC: its name, its icon and
+         no browser bars (components/AsAnApp.svelte). -->
+    <link rel="manifest" href="%sveltekit.assets%/app.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      href="%sveltekit.assets%/assets/app/icon-apple-180.png"
+    />
+    <meta id="bar-colour" name="theme-color" content="#070c15" />
     <link
       rel="preload"
       href="%sveltekit.assets%/fonts/Inter-latin.woff2"
@@ -18,7 +26,7 @@
     />
     <style>
       /* Dark from the first moment, before the site's own styles are here: the
-         two looks' --bg-void. */
+         two looks' --bg-void. The bar over the page has them too. */
       html {
         background: #070c15;
       }
@@ -34,6 +42,7 @@
           document.documentElement.dataset.look = 'hud';
           const icon = document.getElementById('site-icon');
           icon.href = icon.href.replace('favicon-steel', 'favicon-hud');
+          document.getElementById('bar-colour').content = '#080402';
         }
       } catch {
         // No storage here: the page is in Steel.

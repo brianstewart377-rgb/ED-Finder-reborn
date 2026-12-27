@@ -112,6 +112,7 @@ def images(tmp_path_factory) -> Images:
         # And one of the map's nebula pictures, as far as the web server can tell.
         (html / "_app" / "immutable" / "crab-density.ktx2").write_bytes(NEBULA)
         (html / "favicon.png").write_bytes(b"stand-in")
+        (html / "app.webmanifest").write_text("{}")
         reference = "%s:%s" % (names.api if kind == "api" else names.web, tag)
         extra = ["--build-arg", "FIND_ANSWER=" + find_answer] if find_answer else []
         docker("build", "-q", "-f", str(STUBS / ("%s.Dockerfile" % kind)),
@@ -430,6 +431,9 @@ def test_the_web_server_says_what_a_browser_may_keep_and_packs_text(site):
         status, headers = ask(path)
         assert status == 200 and headers["cache-control"] == "no-cache", path
         assert headers["content-type"].startswith("text/html")
+    # What makes the site an app, by its own kind, and never kept.
+    status, headers = ask("/app.webmanifest")
+    assert (status, headers["content-type"], headers["cache-control"]) == (200, "application/manifest+json", "no-cache")
     # A file of the build that is not there is "not found": never the page
     # in its place, and nothing a browser may keep.
     status, headers = ask("/_app/immutable/app.00000000.js")

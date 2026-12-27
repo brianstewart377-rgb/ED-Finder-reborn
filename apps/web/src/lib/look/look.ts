@@ -23,5 +23,11 @@ export function wearLook(): () => void {
         /favicon-(?:steel|hud)/u,
         `favicon-${value}`,
       );
+    // The phone's own bar over the page, and an app's title bar.
+    const bar = document.querySelector<HTMLMetaElement>('#bar-colour');
+    const ground = getComputedStyle(document.documentElement)
+      .getPropertyValue('--bg-void')
+      .trim();
+    if (bar && ground) bar.content = ground;
   });
 }

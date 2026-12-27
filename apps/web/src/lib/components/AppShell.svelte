@@ -4,6 +4,8 @@
   import { onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { queryClient } from '$lib/api/query';
+  import { install } from '$lib/as-an-app/install.svelte';
+  import { keepScreenOn } from '$lib/as-an-app/screen-on';
   import { auth } from '$lib/auth/auth';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import { wearLook } from '$lib/look/look';
@@ -73,6 +75,8 @@
   });
 
   onMount(wearLook);
+  onMount(keepScreenOn);
+  onMount(install.listen);
   // Before anything reads the plans: whose they are is decided here.
   onMount(() => planAccount.start());
   onMount(() => {

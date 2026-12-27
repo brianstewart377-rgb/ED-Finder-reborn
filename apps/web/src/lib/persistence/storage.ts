@@ -37,6 +37,7 @@ export const PERSISTENCE_KEYS = {
   planAccount: 'ed-finder:plan-account:v1',
   plansOf: 'ed-finder:plans-of:v1',
   look: 'ed-finder:look:v1',
+  screenOn: 'ed-finder:screen-on:v1',
   broughtOver: 'ed-finder:brought-over:v1',
   savedFree: 'ed-finder:saved-free:v1',
   commanderShown: 'ed-finder:commander-shown:v1',
@@ -81,6 +82,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planAccount,
   PERSISTENCE_KEYS.plansOf,
   PERSISTENCE_KEYS.look,
+  PERSISTENCE_KEYS.screenOn,
   PERSISTENCE_KEYS.broughtOver,
   PERSISTENCE_KEYS.savedFree,
   PERSISTENCE_KEYS.commanderShown,
@@ -1655,6 +1657,10 @@ export const planHideEmptyBodiesCodec = rawStringCodec(
 /** Whether the drawing of the system in Plan's System layout is shown. */
 export const planSchematicCodec = rawStringCodec(
   (value) => value === 'shown' || value === 'hidden',
+);
+/** Whether the screen is kept on while the site is in view. */
+export const screenOnCodec = rawStringCodec(
+  (value) => value === 'on' || value === 'off',
 );
 /** Whether Plan's Summary applies the experimental weighting of the stats. */
 export const planStatsWeightingCodec = rawStringCodec(
