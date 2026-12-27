@@ -5,7 +5,7 @@
   // site, sent by ED-Finder's EDMC plugin. The game says nothing when a site
   // is finished unless the member is docked there, so builds not read for a
   // fortnight start unticked, and the member ticks what counts.
-  import { tick, untrack, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { auth } from '$lib/auth/auth';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
   import LateNotice from '$lib/components/LateNotice.svelte';
@@ -196,6 +196,17 @@
     if (at.somethingToBuy) panel = 'where';
   }
 
+  /** The page's first look, with what they came here for. */
+  const first = (quiet = false) => void asking.refresh(quiet).then(openAsked);
+  // It was not answered: again each minute until it is.
+  onMount(() => {
+    const timer = setInterval(() => {
+      if (!answer && (asking.problem || asking.notReady) && !document.hidden)
+        first(true);
+    }, 60_000);
+    return () => clearInterval(timer);
+  });
+
   $effect(() => {
     const authenticated = $auth.authenticated;
     if (!authenticated) {
@@ -206,7 +217,7 @@
     }
     if (!wasAuthenticated) {
       wasAuthenticated = true;
-      void asking.refresh().then(openAsked);
+      first();
     }
   });
 </script>
@@ -250,7 +261,7 @@
   {#if asking.problem}
     <p role="alert" data-testid="haul-problem">
       {asking.problem}
-      <Key onclick={() => void asking.refresh().then(openAsked)}>Try again</Key>
+      <Key onclick={() => first()}>Try again</Key>
     </p>
   {:else}
     <p aria-live="polite">Loading your builds…</p>
