@@ -15,10 +15,11 @@ import type { MyRoute, RouteStop } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { followedFactions } from '$lib/features/factions/followed';
+import { areNext, asNextStops } from '$lib/features/route/next-stop';
 import { claimLine, runBy, WHOSE_HELP } from './can-claim';
 import CanClaim from './CanClaimTestHost.svelte';
 import { CLAIM_PLACES, CLAIM_STATES } from './fixtures';
-import { asNextStops, claimStops, onTheWay } from './go-and-claim';
+import { claimStops } from './go-and-claim';
 
 vi.mock('$lib/features/factions/followed', async () => {
   const { writable } = await import('svelte/store');
@@ -410,13 +411,13 @@ describe('going to claim it', () => {
 
   it('goes before what is left of a trip, and never has a system twice', () => {
     const flown = trip([stop('1'), stop('2'), stop('3')], { done: 1 });
-    expect(asNextStops(flown, { buy, beacon })).toEqual({
+    expect(asNextStops(flown, [buy, beacon])).toEqual({
       stops: [stop('1'), put(buy), put(beacon), stop('2'), stop('3')],
       done: 1,
       replaces: false,
     });
     const planned = trip([stop('1'), stop(beacon.system_id64), stop('3')]);
-    expect(asNextStops(planned, { buy, beacon }).stops).toEqual([
+    expect(asNextStops(planned, [buy, beacon]).stops).toEqual([
       put(buy),
       put(beacon),
       stop('1'),
@@ -426,11 +427,11 @@ describe('going to claim it', () => {
 
   it('is on its way until the system is behind them', () => {
     const at = (done: number) =>
-      onTheWay(trip([buy, beacon, stop('1')], { done }), { buy, beacon });
+      areNext(trip([buy, beacon, stop('1')], { done }), [buy, beacon]);
     expect([0, 1, 2].map(at)).toEqual([true, true, false]);
     // Another system, with its claim from the same station.
-    expect(onTheWay(trip([buy, stop('1')]), { buy, beacon })).toBe(false);
-    expect(onTheWay(null, { buy, beacon })).toBe(false);
+    expect(areNext(trip([buy, stop('1')]), [buy, beacon])).toBe(false);
+    expect(areNext(null, [buy, beacon])).toBe(false);
   });
 
   it('is there only where it can be claimed now and stops can be sent', async () => {
@@ -443,7 +444,7 @@ describe('going to claim it', () => {
       if (!now) await waitFor(() => expect(api.getMyRoute).toHaveBeenCalled());
       await tick();
       expect(box()).not.toBeNull();
-      expect(document.querySelector('[data-go-and-claim]')).toBeNull();
+      expect(document.querySelector('[data-stops-in-edmc]')).toBeNull();
       cleanup();
       queryClient.clear();
     }
