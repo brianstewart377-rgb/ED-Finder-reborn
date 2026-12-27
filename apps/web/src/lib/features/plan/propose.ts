@@ -117,25 +117,6 @@ export function statLabel(stat: StatName): string {
   return STAT_ROWS.find(([key]) => key === stat)?.[1] ?? stat;
 }
 
-/**
- * What a stat's figure means, as far as anyone has written down. No source
- * says which figure makes a system "medium security": the Mega Guide says it
- * is no fixed one, and takes more as the population grows. So the page gives
- * the figure and which way is better, and no more than the guides do.
- */
-export const STAT_NOTES: Record<StatName, string> = {
-  security:
-    'Higher is safer: fewer pirates and more police. The game does not say which figure makes a system low, medium or high security, and players find it takes more as the population grows.',
-  tech_level:
-    "Higher is better for the shipyard and outfitting. Players' guides say a shipyard needs about 35.",
-  wealth:
-    'Higher is richer. Nobody has shown for certain what it changes in the game.',
-  standard_of_living:
-    'Higher is better for the people there. Nobody has shown for certain what it changes in the game.',
-  development_level:
-    'Higher is more developed. Players think it helps trade grow, but nobody has shown it for certain.',
-};
-
 /** The stats worth an "Improve this" in the Summary: each one below nothing,
  * or, where none is, the lowest one. */
 export function lowStats(stats: PlanStats): StatName[] {

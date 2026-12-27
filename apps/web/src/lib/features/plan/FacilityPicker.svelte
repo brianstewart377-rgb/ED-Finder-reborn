@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Term from '$lib/features/explore/Term.svelte';
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import {
@@ -725,7 +726,7 @@
           {/if}
           <dl class="preview-facts">
             <div>
-              <dt>Tier</dt>
+              <dt><Term of="tier" /></dt>
               <dd>Tier {selected.tier}</dd>
             </div>
             <div>
@@ -757,7 +758,7 @@
             </div>
             {#if pad}
               <div>
-                <dt>Largest landing pad</dt>
+                <dt><Term of="pads" label="Largest landing pad" /></dt>
                 <dd>{pad.words}</dd>
               </div>
             {/if}

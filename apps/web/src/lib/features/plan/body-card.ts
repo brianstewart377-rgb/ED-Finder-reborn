@@ -3,6 +3,7 @@
 // Plan's own check of a port that is not in the plan; nothing here works out
 // an economy or adds a rule of its own.
 import { figure } from '$lib/words/figures';
+import type { WordId } from '$lib/words/glossary';
 import type {
   EconomyNoteV1,
   PlanBodiesV1,
@@ -27,6 +28,8 @@ export const NOT_KNOWN = 'Not known';
 /** One line of the card: what it is, and what the body has. */
 export interface BodyFact {
   label: string;
+  /** The glossary's word for it, where it has one. */
+  means?: WordId;
   value: string;
 }
 
@@ -334,8 +337,9 @@ export function bodyFacts(
   location: PlannerLocation,
   bodies: PlanBodiesV1,
 ): BodyFact[] {
-  const reserves = {
+  const reserves: BodyFact = {
     label: 'System reserves',
+    means: 'reserves',
     value: reserveWords(bodies.reserve_level),
   };
   if (location.belt) {
@@ -398,7 +402,11 @@ export function bodyFeatures(
     { label: 'Volcanism', value: volcanismWords(body) },
     rings,
     { label: 'Terraformable', value: terraformWords(body) },
-    { label: 'Tidally locked', value: yesNo(body.tidally_locked) },
+    {
+      label: 'Tidally locked',
+      means: 'tidally-locked',
+      value: yesNo(body.tidally_locked),
+    },
   ];
 }
 

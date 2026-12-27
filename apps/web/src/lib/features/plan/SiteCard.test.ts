@@ -515,12 +515,10 @@ describe('what the step costs and gives', () => {
     const points = within(card()).getByRole('region', {
       name: 'Construction points',
     });
-    const number = within(points).getByText('Port number for pricing');
+    const number = within(points)
+      .getByText('Port number for pricing')
+      .closest('dt')!;
     expect(number.nextElementSibling).toHaveTextContent(/^2nd$/);
-    expect(number.parentElement).toHaveAttribute(
-      'title',
-      "Tier 2 and Tier 3 ports after the Primary Port are counted in order. The 1st and 2nd cost the catalogue's price; each one after that costs more.",
-    );
     expect(
       within(points).getByText('Costs').nextElementSibling,
     ).toHaveTextContent('0 T2 / 6 T3');

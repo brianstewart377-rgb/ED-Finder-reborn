@@ -52,7 +52,6 @@ export function readWords(read: PlanGoodsReadV1): string {
 }
 
 /** Why the list is as it is, wherever goods are shown. */
-export const DECIDES = 'Its two strongest economies decide this';
 export function decidesHelp(read: PlanGoodsReadV1): string {
   return `A port sells what its two strongest economies make, however weak they are. A weaker one's goods are sold too, unless another economy there uses them up. ${readWords(read)}`;
 }

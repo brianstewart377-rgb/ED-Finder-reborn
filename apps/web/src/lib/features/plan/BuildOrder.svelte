@@ -9,6 +9,7 @@
   } from '$lib/api';
   import type { HaulSite } from '$lib/api/client';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
   import { asOf, percentDone } from '$lib/features/haul/haul';
   import {
     autoOrder,
@@ -787,7 +788,7 @@
               >
             </h3>
             {#if index === 0}<span class="plan-chip primary-label"
-                >Primary Port</span
+                ><Term of="primary-port" label="Primary Port" /></span
               >{/if}
             <span
               class="step-description plan-muted"
