@@ -12,7 +12,8 @@ of it: no row, no message. A row goes
 - with the account.
 
 A phone where the sign-in has run out keeps its row and is told nothing: once the member signs
-in there again, it goes on as it was.
+in there again, it goes on as it was. Where they never do, the row goes too, after
+``OVER_FOR``: nobody would find out otherwise that the phone is gone.
 
 A phone's address and its two keys never leave the site again: not to a page, not into
 "Download everything", not into a log. A page knows its own phone by ``known_by``, a
@@ -25,18 +26,22 @@ there yet, so the build and the migration can come in either order.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 from typing import Any, Final, Optional
 import unicodedata
 import uuid
 
+from edfinder_api.config import settings
 from edfinder_api.phones import push
 
 TABLE: Final = "v3_private.member_phone"
 # One or two is what there is; this keeps a browser gone wrong from filling the table.
 MOST: Final = 6
 NAME_MAX: Final = 60
+# How long after its sign-in ended for certain a phone is kept. A sign-in lasts
+# ``settings.sign_in_most_days`` at the most.
+OVER_FOR: Final = timedelta(days=90)
 
 
 class TooMany(Exception):
@@ -101,6 +106,20 @@ async def ready(conn: Any) -> bool:
 async def of_member(conn: Any, account_id: uuid.UUID) -> list[Phone]:
     return [_phone(row) for row in await conn.fetch(
         f"SELECT {_COLUMNS} FROM {TABLE} WHERE owner_account_id = $1 ORDER BY added_at, phone_id", account_id)]
+
+
+# Whether the sign-in that the phone has is still good, by the rule of auth.py. Not known: taken to be.
+_IS_SIGNED_IN: Final = """(phone.signed_in_at IS NULL OR EXISTS (
+                SELECT 1 FROM v3_identity.session
+                 WHERE session.account_id = phone.owner_account_id AND session.created_at = phone.signed_in_at
+                   AND session.session_state = 'ACTIVE'
+                   AND session.idle_expires_at > now() AND session.absolute_expires_at > now()))"""
+
+
+async def signed_in_on(conn: Any, account_id: uuid.UUID) -> frozenset[uuid.UUID]:
+    """Which of the member's phones they are still signed in on. The others are told nothing."""
+    return frozenset(row["phone_id"] for row in await conn.fetch(
+        f"SELECT phone_id FROM {TABLE} phone WHERE owner_account_id = $1 AND {_IS_SIGNED_IN}", account_id))
 
 
 async def one(conn: Any, account_id: uuid.UUID, phone_id: uuid.UUID) -> Optional[Phone]:
@@ -193,13 +212,16 @@ async def everybodys(conn: Any) -> list[Phone]:
         SELECT {', '.join('phone.' + name for name in Phone.__dataclass_fields__)}
           FROM {TABLE} phone JOIN v3_identity.account owner ON owner.account_id = phone.owner_account_id
          WHERE owner.account_state = 'ACTIVE' AND (phone.carrier OR phone.claim)
-           AND (phone.signed_in_at IS NULL OR EXISTS (
-                SELECT 1 FROM v3_identity.session
-                 WHERE session.account_id = phone.owner_account_id AND session.created_at = phone.signed_in_at
-                   AND session.session_state = 'ACTIVE'
-                   AND session.idle_expires_at > now() AND session.absolute_expires_at > now()))
+           AND {_IS_SIGNED_IN}
          ORDER BY phone.owner_account_id, phone.phone_id
         """)]
+
+
+async def forget_long_over(conn: Any) -> None:
+    """Every phone whose sign-in has been over for long."""
+    await conn.execute(
+        f"DELETE FROM {TABLE} phone WHERE signed_in_at < now() - $1::interval AND NOT {_IS_SIGNED_IN}",
+        timedelta(days=settings.sign_in_most_days) + OVER_FOR)
 
 
 async def told(conn: Any, phone: Phone, until: datetime) -> bool:

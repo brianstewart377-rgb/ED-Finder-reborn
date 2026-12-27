@@ -17,7 +17,8 @@ the first one's mark then, and the phone puts it in the first one's place withou
 itself: what goes wrong with one is logged, and the next is served. A company that does not
 answer is given a few seconds.
 
-**A phone that is gone** is taken off when its company says so (404 or 410). Any other refusal
+**A phone that is gone** is taken off when its company says so (404 or 410), and once a day those
+that nobody has been signed in on for long. Any other refusal
 (a clock that is wrong here, a new key) takes nobody off: it is not the phone's doing.
 
 The log says how many went and through whom, and never whose, where to, or what.
@@ -27,7 +28,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from itertools import groupby
 import logging
 from types import MappingProxyType
@@ -84,6 +85,8 @@ class Sender:
         self._places = asyncio.Semaphore(AT_A_TIME)
         # A phone whose company had trouble: how often by now, and when it is tried again.
         self._waits: dict[uuid.UUID, tuple[int, datetime]] = {}
+        # The day on which the phones that nobody is signed in on any more were last cleared away.
+        self._cleared: Optional[date] = None
 
     async def one_pass(self, now: Optional[datetime] = None) -> None:
         now = now or datetime.now(timezone.utc)
@@ -91,7 +94,12 @@ class Sender:
         if key is None:
             return
         async with self.pool.acquire() as conn:
-            everybodys = await phones.everybodys(conn) if await phones.ready(conn) else []
+            if not await phones.ready(conn):
+                return
+            if self._cleared != now.date():
+                await phones.forget_long_over(conn)
+                self._cleared = now.date()
+            everybodys = await phones.everybodys(conn)
         self._waits = {one.phone_id: self._waits[one.phone_id] for one in everybodys if one.phone_id in self._waits}
         if not everybodys:
             return

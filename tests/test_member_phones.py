@@ -477,7 +477,7 @@ def test_switched_on_changed_and_switched_off_and_only_by_whose_it_is(database):
     empty, on, again, seen, strangers, theirs, still, changed, off, after, twice = through(database, scenario)
     assert empty == {"ready": True, "site_key": push.text64(push.public_half(push.site_key())), "phones": []}
     assert on.status_code == 200 and on.headers["Cache-Control"] == "private, no-store"
-    assert on.json() == {**WANTED, "phone_id": on.json()["phone_id"], "added_at": on.json()["added_at"], "reached_at": None,
+    assert on.json() == {**WANTED, "phone_id": on.json()["phone_id"], "added_at": on.json()["added_at"], "reached_at": None, "signed_in": True,
                          "through": "Google", "known_by": hashlib.sha256(CHROME.encode()).hexdigest()}
     assert again.json() == {**on.json(), "name": "The same phone", "claim": False} == seen["phones"][0] and len(seen["phones"]) == 1
     assert [one.status_code for one in strangers] == [404, 404, 404, 204] and theirs == [] and still == seen["phones"]
@@ -655,9 +655,24 @@ def test_a_phone_whose_sign_in_is_over_is_told_nothing_until_there_is_one_again(
         anew = a_session(database, MINE, NOW - MINUTE)
 
         async def scenario(me, them):
-            return (await Page(me.client, "mine", session=anew).ask("POST", "/here", push_address=CHROME)).status_code
-        assert through(database, scenario) == 204
+            shown = [one["signed_in"] for one in await me.there()]
+            await Page(me.client, "mine", session=anew).ask("POST", "/here", push_address=CHROME)
+            return shown + [one["signed_in"] for one in await me.there()]
+        assert through(database, scenario) == [False, True]
         assert passes(database, NOW + MINUTE, each=companies.said) == [[(CHROME, CAN_JUMP)]]
+
+
+def test_a_phone_that_nobody_has_been_signed_in_on_for_long_is_cleared_away(database, companies):
+    long_ago, not_so_long = NOW - 181 * DAY, NOW - 179 * DAY
+    for address, moment in ((CHROME, long_ago), (FIREFOX, not_so_long), (IPHONE, None)):
+        phone = a_phone(database, MINE, address)
+        database.execute(f"UPDATE {TABLE} SET signed_in_at = %s WHERE phone_id = %s", (moment, phone))
+    # An old one that is still good, should the most days ever be more.
+    a_session(database, THEIRS, long_ago)
+    phone = a_phone(database, THEIRS, CHROME + "-theirs")
+    database.execute(f"UPDATE {TABLE} SET signed_in_at = %s WHERE phone_id = %s", (long_ago, phone))
+    passes(database, NOW)
+    assert {one for (one,) in database.execute(f"SELECT push_address FROM {TABLE}")} == {FIREFOX, IPHONE, CHROME + "-theirs"}
 
 
 def test_somebody_else_on_the_phone_ends_the_messages_of_who_was_there_before(database, companies):
