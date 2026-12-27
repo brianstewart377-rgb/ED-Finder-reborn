@@ -50,6 +50,7 @@ vi.mock('$lib/api/client', async () => ({
   bringToHaulBuild: vi.fn(),
   getHaulSellers: vi.fn(),
   getHaulSellersTogether: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
   autocompleteSystems: vi.fn(),
   getPluginKeys: vi.fn(),
   makePluginKey: vi.fn(),
@@ -643,6 +644,23 @@ describe('the stops sent to EDMC for a shared build', () => {
     await waitFor(() => expect(where()).not.toHaveClass('main'));
     cleanup();
     const [all] = theRoutes.routes;
+    // Left for planets, as in EDMC.
+    const seen = (explored_at: string) =>
+      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+        system: { id64: '10477373803', name: 'Sol' },
+        seen_at: explored_at,
+        explored_at,
+      });
+    const after = (minutes: number) =>
+      new Date(Date.parse(all.sent_at) + minutes * 60_000).toISOString();
+    seen(after(60));
+    render(HaulBoard);
+    await waitFor(() => expect(where()).toHaveClass('main'));
+    cleanup();
+    seen(after(5));
+    render(HaulBoard);
+    await waitFor(() => expect(where()).not.toHaveClass('main'));
+    cleanup();
     theRoutes.routes = [{ ...all, done: all.stops.length }];
     render(HaulBoard);
     await waitFor(() => expect(where()).toHaveClass('main'));

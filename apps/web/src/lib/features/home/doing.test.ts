@@ -90,7 +90,12 @@ describe('what the large card is about', () => {
   it('goes by the list in EDMC where nothing was done lately, and then by whose build it is', () => {
     const who = one('F1', true, 1, 400);
     const old = buildOf('F2', 2000);
-    expect(lead(old, who, { list: list('buying') })).toBe('build');
+    expect(lead(old, who, { list: list('buying', 390) })).toBe('build');
+    // Left unfinished for planets, as in EDMC: it says nothing any more.
+    expect(lead(old, who, { list: list('buying') })).toBe('flight');
+    expect(lead(buildOf('F1', 2000), who, { list: list('buying') })).toBe(
+      'build',
+    );
     expect(lead(old, who, { list: list('trip') })).toBe('flight');
     expect(lead(old, who, { list: list('buying', 5, { done: 1 }) })).toBe(
       'flight',
