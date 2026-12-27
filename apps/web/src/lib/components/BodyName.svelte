@@ -3,16 +3,15 @@
   // the eye takes for "LP 634-11 a", and "star B" for one of its stars, which the
   // game names by letters alone. A screen reader says the whole name. One with a
   // name of its own, Earth say, has that.
-  import { shortBodyName } from '$lib/features/plan/locations';
+  import { bodyOfThis } from '$lib/features/explore/economy-words';
 
   let { name, system }: { name: string; system: string } = $props();
-  const short = $derived(shortBodyName(name, system));
-  const kind = $derived(/^[A-Z]+$/u.test(short) ? 'star' : 'body');
+  const short = $derived(bodyOfThis(name, system));
 </script>
 
 {#if short !== name}
   <span class="whole">{name}</span>
-  <span class="short" aria-hidden="true">{kind} {short}</span>
+  <span class="short" aria-hidden="true">{short}</span>
 {:else}{name}{/if}
 
 <style>

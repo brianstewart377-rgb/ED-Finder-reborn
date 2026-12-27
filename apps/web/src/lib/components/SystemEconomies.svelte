@@ -297,7 +297,7 @@
       <details class="how" data-economies-how>
         <summary>How each number is made up</summary>
         <EconomyWhy
-          system={{ id64, level_with_previous: null, card }}
+          system={{ id64, name, level_with_previous: null, card }}
           context={answer!.context}
           inList={false}
           {portsStand}
