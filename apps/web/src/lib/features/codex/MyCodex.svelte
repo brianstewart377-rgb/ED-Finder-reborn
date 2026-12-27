@@ -264,7 +264,7 @@
   >
     {signInEnded(trouble)
       ? 'Sign in again to see your codex.'
-      : 'ED-Finder did not answer just now.'}
+      : 'Try again in a minute.'}
   </Nothing>
 {:else if codex === null}
   <p role="status">Opening your codex…</p>

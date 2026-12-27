@@ -131,9 +131,7 @@
     keys={signInEnded(trouble) ? undefined : again}
     data-testid="exo-flown-problem"
   >
-    {signInEnded(trouble)
-      ? whyNotRead(trouble)
-      : 'ED-Finder did not answer just now.'}
+    {signInEnded(trouble) ? whyNotRead(trouble) : 'Try again in a minute.'}
   </Nothing>
 {:else if answer === null}
   <p role="status">Reading your journals…</p>
