@@ -640,25 +640,6 @@ export const getHaulColonies = <ThrowOnError extends boolean = false>(options?: 
 export const getHaulCarriers = <ThrowOnError extends boolean = false>(options?: Options<GetHaulCarriersData, ThrowOnError>): RequestResult<GetHaulCarriersResponses, GetHaulCarriersErrors, ThrowOnError> => (options?.client ?? client).get<GetHaulCarriersResponses, GetHaulCarriersErrors, ThrowOnError>({ url: '/api/v1/haul/carriers', ...options });
 
 /**
- * Get Sellers
- */
-export const getHaulSellers = <ThrowOnError extends boolean = false>(options: Options<GetHaulSellersData, ThrowOnError>): RequestResult<GetHaulSellersResponses, GetHaulSellersErrors, ThrowOnError> => (options.client ?? client).get<GetHaulSellersResponses, GetHaulSellersErrors, ThrowOnError>({ url: '/api/v1/haul/builds/{market_id}/sellers', ...options });
-
-/**
- * Get Sellers Together
- */
-export const getHaulSellersTogether = <ThrowOnError extends boolean = false>(options?: Options<GetHaulSellersTogetherData, ThrowOnError>): RequestResult<GetHaulSellersTogetherResponses, GetHaulSellersTogetherErrors, ThrowOnError> => (options?.client ?? client).get<GetHaulSellersTogetherResponses, GetHaulSellersTogetherErrors, ThrowOnError>({ url: '/api/v1/haul/sellers', ...options });
-
-/**
- * Get Sellers Of Goods
- *
- * Where to buy a list of goods, for builds that are only planned. The same search with the same
- * limits as for a real build, the member's own new ports looked in too. No build of theirs is read,
- * and nothing is kept.
- */
-export const getHaulSellersOfGoods = <ThrowOnError extends boolean = false>(options: Options<GetHaulSellersOfGoodsData, ThrowOnError>): RequestResult<GetHaulSellersOfGoodsResponses, GetHaulSellersOfGoodsErrors, ThrowOnError> => (options.client ?? client).get<GetHaulSellersOfGoodsResponses, GetHaulSellersOfGoodsErrors, ThrowOnError>({ url: '/api/v1/haul/sellers/goods', ...options });
-
-/**
  * Delete Haul Build
  *
  * Remove one of the member's builds from their Haul list: for a site
@@ -707,6 +688,25 @@ export const putHaulCarrier = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Get Sellers
+ */
+export const getHaulSellers = <ThrowOnError extends boolean = false>(options: Options<GetHaulSellersData, ThrowOnError>): RequestResult<GetHaulSellersResponses, GetHaulSellersErrors, ThrowOnError> => (options.client ?? client).get<GetHaulSellersResponses, GetHaulSellersErrors, ThrowOnError>({ url: '/api/v1/haul/builds/{market_id}/sellers', ...options });
+
+/**
+ * Get Sellers Together
+ */
+export const getHaulSellersTogether = <ThrowOnError extends boolean = false>(options?: Options<GetHaulSellersTogetherData, ThrowOnError>): RequestResult<GetHaulSellersTogetherResponses, GetHaulSellersTogetherErrors, ThrowOnError> => (options?.client ?? client).get<GetHaulSellersTogetherResponses, GetHaulSellersTogetherErrors, ThrowOnError>({ url: '/api/v1/haul/sellers', ...options });
+
+/**
+ * Get Sellers Of Goods
+ *
+ * Where to buy a list of goods, for builds that are only planned. The same search with the same
+ * limits as for a real build, the member's own new ports looked in too. No build of theirs is read,
+ * and nothing is kept.
+ */
+export const getHaulSellersOfGoods = <ThrowOnError extends boolean = false>(options: Options<GetHaulSellersOfGoodsData, ThrowOnError>): RequestResult<GetHaulSellersOfGoodsResponses, GetHaulSellersOfGoodsErrors, ThrowOnError> => (options.client ?? client).get<GetHaulSellersOfGoodsResponses, GetHaulSellersOfGoodsErrors, ThrowOnError>({ url: '/api/v1/haul/sellers/goods', ...options });
 
 /**
  * Get Haul Standing

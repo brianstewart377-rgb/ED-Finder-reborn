@@ -41,6 +41,7 @@ from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import builds, keys, readings  # noqa: E402
 from edfinder_api.routers import haul as haul_route  # noqa: E402
+from edfinder_api.routers import haul_sellers as sellers_route  # noqa: E402
 from edfinder_api.routers import plugin_events as events_route  # noqa: E402
 from spansh_delta import commodities  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
@@ -68,7 +69,8 @@ def database(events_database, monkeypatch):
             return None
         return AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
                                  recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
-    monkeypatch.setattr(haul_route, "get_request_user", who_is_asking)
+    for route in (haul_route, sellers_route):
+        monkeypatch.setattr(route, "get_request_user", who_is_asking)
     return events_database
 
 
@@ -81,6 +83,7 @@ def session(connection, scenario):
         app.state.limiter = limiter
         app.include_router(events_route.router)
         app.include_router(haul_route.router)
+        app.include_router(sellers_route.router)
         app.dependency_overrides[get_pool] = lambda: pool
         try:
             async with pool.acquire() as conn, conn.transaction():
