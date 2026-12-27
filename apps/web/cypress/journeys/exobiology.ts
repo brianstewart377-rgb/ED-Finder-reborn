@@ -257,7 +257,10 @@ describe('What a member does on the Exobiology page', () => {
       cy.contains('button', 'Add these 10 to trip').click();
       cy.contains('[data-added-to-trip]', '9 added to Exobiology, ');
       // And a way to it that stays, at the top of the page.
-      cy.contains('[data-testid=exo-planned]', 'Your trip: Exobiology, ').should(
+      cy.contains(
+        '[data-testid=exo-planned]',
+        'Your trip: Exobiology, ',
+      ).should(
         'have.attr',
         'href',
         '/map?log=planned-00000000-0000-4000-8000-000000000010',
