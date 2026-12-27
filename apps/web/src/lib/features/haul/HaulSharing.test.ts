@@ -176,9 +176,14 @@ describe('sharing a build of your own', () => {
     expect(screen.queryByTestId('haul-share-open')).toBeNull();
     expect(screen.queryByText('Shared with me')).toBeNull();
     cleanup();
-    await open(answerOf([mine], []));
+    // Two builds of their own, added up: it is not known which.
+    await open(answerOf([mine, { ...second, read_at: lately }], []));
     expect(screen.queryByTestId('haul-share-open')).toBeNull();
     await fireEvent.click(screen.getByTestId(`haul-build-${mine.market_id}`));
+    expect(screen.getByTestId('haul-share-open')).toHaveTextContent('Share');
+    cleanup();
+    // The only one there is needs no press.
+    await open(answerOf([mine], []));
     expect(screen.getByTestId('haul-share-open')).toHaveTextContent('Share');
   });
 

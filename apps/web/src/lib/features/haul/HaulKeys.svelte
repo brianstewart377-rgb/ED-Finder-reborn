@@ -64,7 +64,7 @@
     Fill a carrier
   </Key>
   <Key
-    kind="main"
+    kind={somethingToBuy ? 'main' : 'quiet'}
     aria-expanded={panel === 'where'}
     aria-label={`Where to buy for ${whereTitle}`}
     title={somethingToBuy

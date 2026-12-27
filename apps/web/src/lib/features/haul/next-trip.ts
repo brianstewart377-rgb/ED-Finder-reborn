@@ -36,7 +36,7 @@ export interface Trip {
 
 export interface NextTrip {
   /** One for each commander who has something to load, or, with nothing on a
-   * carrier, the one whose ship can finish it. */
+   * carrier, the one whose ship can finish it. Never empty. */
   trips: Trip[];
   /** After these nothing is left to bring. */
   last: boolean;
@@ -250,6 +250,8 @@ export function nextTrip(
   const trips = shares
     .filter((one) => one.asked.size > 0)
     .map((one) => load(one.ship, one.asked));
+  // It is said to be on a carrier, and on none of the ones that are listed.
+  if (trips.length === 0) return null;
   const spare = trips.reduce(
     (all, one) => all + Math.max(0, (one.hold_t ?? 0) - one.tonnes),
     0,

@@ -26,7 +26,7 @@ import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { jumpFuel } from './carrier-fuel';
 import { CONSENT_LINE } from './carrier-link';
-import { saveChoices } from './haul';
+import { percentDone, saveChoices } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
 vi.mock('$lib/api/client', async () => ({
@@ -1250,22 +1250,95 @@ describe('the Haul page', () => {
     expect(box.checked).toBe(false);
     expect(box.indeterminate).toBe(true);
     expect(api.getHaul).toHaveBeenCalledTimes(2);
-    // The builds added up have no one system to copy in their title.
-    const title = screen.getByRole('heading', {
-      name: /Builds you are counting/u,
-      level: 2,
-    });
-    expect(within(title).queryByTestId('copy-text')).toBeNull();
-    // One build's title does.
-    await fireEvent.click(
-      screen.getByTestId(`haul-build-${answer.builds[0].market_id}`),
-    );
+    // The title is the one build that is ticked, and copies its system.
     const one = document.getElementById('haul-needs-heading') as HTMLElement;
+    expect(one).toHaveTextContent('Col 285 Sector BW-U c3-5');
     writeText.mockClear();
     await fireEvent.click(within(one).getByTestId('copy-text'));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('Col 285 Sector BW-U c3-5'),
     );
+  });
+
+  it('names the one build that is ticked at the top, and says "Builds you are counting" of more than one', async () => {
+    const answer = oneSystemRecentAndOld();
+    answer.builds[0].site_name = 'Judson Depot';
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const heading = await screen.findByRole('heading', {
+      name: /^Judson Depot, Col 285 Sector BW-U c3-5/u,
+      level: 2,
+    });
+    // As the list has it: the game's own share, and when it was read.
+    const share = percentDone(answer.builds[0].progress);
+    const now = within(screen.getByTestId('haul-now'));
+    expect(now.getByText(`${share}%`)).toBeInTheDocument();
+    expect(screen.getByTestId('haul-about')).toHaveTextContent(/^As of /u);
+    expect(
+      screen.getByRole('heading', { name: 'Goods for Judson Depot' }),
+    ).toBeInTheDocument();
+    // Both ticked: the title is no one build's, and has no system to copy.
+    await fireEvent.click(
+      screen.getByTestId(`haul-count-${answer.builds[1].market_id}`),
+    );
+    await waitFor(() =>
+      expect(heading).toHaveTextContent('Builds you are counting'),
+    );
+    expect(within(heading).queryByTestId('copy-text')).toBeNull();
+    expect(screen.getByTestId('haul-about')).toHaveTextContent(
+      'The ones you ticked, added up',
+    );
+  });
+
+  it('says that one trip finishes the build, in place of the trips, and Where to buy is no longer the main key', async () => {
+    const answer = oneSystemRecentAndOld();
+    const [build] = answer.builds;
+    const [good] = build.needs.goods;
+    const carrier_id = '3700000011';
+    const load = (tonnes: number): HaulTable =>
+      tableOf(
+        [
+          {
+            ...good,
+            left: 250,
+            carrier: tonnes,
+            to_buy: 250 - tonnes,
+            by_carrier: { [carrier_id]: tonnes },
+          },
+        ],
+        257,
+      );
+    answer.carriers = [
+      { carrier_id, commander_name: 'Test Commander', counted_t: 250 },
+    ];
+    answer.carrier_counted_t = 250;
+    build.needs = answer.together = load(250);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    const { unmount } = render(HaulBoard);
+    expect(await screen.findByTestId('haul-next')).toHaveTextContent(
+      /^One trip finishes it\. All of it is on your carrier\.$/u,
+    );
+    expect(screen.queryByTestId('haul-trips')).toBeNull();
+    expect(screen.getByTestId('haul-where-open')).toBeDisabled();
+    expect(screen.getByTestId('haul-where-open')).not.toHaveClass('main');
+    unmount();
+
+    // With some of it still to buy, that is the main key.
+    build.needs = answer.together = load(200);
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-next')).toHaveTextContent(
+      `One trip finishes it. 50 t of ${good.name} is still to buy. The rest is on your carrier.`,
+    );
+    expect(screen.getByTestId('haul-where-open')).toHaveClass('main');
+  });
+
+  it('counts the trips, and promises none, while more than one is left', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(oneSystemRecentAndOld());
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-trips')).toHaveTextContent(
+      /^Trips left: \d+ \(hold 257 t\)$/u,
+    );
+    expect(screen.queryByTestId('haul-next')).toBeNull();
   });
 
   it('puts the builds of one system under a heading that counts them all at once', async () => {
