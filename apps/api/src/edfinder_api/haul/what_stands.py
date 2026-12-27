@@ -16,7 +16,11 @@ Four places know a part of it, and this puts them side by side for one system:
   member's own journals say another planet: then neither is taken;
 * **how far each is from the star** (``PLACES_SQL``, ``DISTANCES_SQL``) and
   **the member's own uploaded journals**, which say or narrow down the body of
-  the others (which_body.py).
+  the others (which_body.py). Of a build in orbit that was seen at a known
+  time, the likely bodies are those that were that far from the star then,
+  worked out from their orbits (``by_the_orbits``; the sum is orbits.py, which
+  the system map uses too). Each time it was seen has to fit, so a station
+  seen on two days is seldom left with more than one.
 
 A site and the port it became are one build: by the market number where the
 port kept it (on the ground it does), or by the name, when only one site and
@@ -48,13 +52,15 @@ import uuid
 from edfinder_api import ports_seen
 from edfinder_api.haul import builds, claims, removed, which_body
 from edfinder_api.haul.standing import plain
-from edfinder_api.haul.which_body import GROUND, place_of
+from edfinder_api.haul.which_body import GROUND, ORBIT, place_of
+from edfinder_api.orbits import Orbits
 
 # The page opens without the journals' word rather than wait longer for it.
 JOURNALS_SECONDS = 3.0
 
 PLACES_SQL = """
-SELECT station.market_id, station.distance_from_arrival_ls AS ls, body.name AS body
+SELECT station.market_id, station.distance_from_arrival_ls AS ls, body.name AS body,
+       station.source_updated_at AS at
   FROM {schema}.stations station
   LEFT JOIN {schema}.station_placement placement USING (station_pk, system_id64)
   LEFT JOIN {schema}.bodies body ON body.body_pk = placement.body_pk
@@ -65,10 +71,14 @@ SELECT station.market_id, station.distance_from_arrival_ls AS ls, body.name AS b
 """
 
 # The newest rows of the system. Of each station the newest distance, and the
-# least and the most it was: its body moves.
+# least and the most it was: its body moves. And the newest ``MOMENTS`` of them
+# each with its time: where every body was at those times can be worked out.
+MOMENTS = 12
 DISTANCES_SQL = f"""
 SELECT market_id, (array_agg(distance_ls ORDER BY source_record_ts DESC, sighting_id DESC))[1] AS ls,
-       min(distance_ls) AS least, max(distance_ls) AS most
+       min(distance_ls) AS least, max(distance_ls) AS most,
+       (array_agg(distance_ls ORDER BY source_record_ts DESC, sighting_id DESC))[1:{MOMENTS}] AS each_ls,
+       (array_agg(source_record_ts ORDER BY source_record_ts DESC, sighting_id DESC))[1:{MOMENTS}] AS each_at
   FROM (SELECT sighting_id, market_id, distance_ls, source_record_ts
           FROM v3_observe.station_sighting
          WHERE system_id64 = $1 AND source = 'eddn' AND distance_ls IS NOT NULL
@@ -223,6 +233,8 @@ async def load(conn: Any, account_id: uuid.UUID, system_id64: int,
     bodies: dict[int, Optional[str]] = {}
     distances: dict[int, float] = {}
     spans: dict[int, list[tuple[float, float]]] = {}
+    # How far each was from the star, and when.
+    moments: dict[int, list[tuple[float, datetime]]] = {}
     if galaxy_schema:
         for row in await conn.fetch(PLACES_SQL.format(schema=galaxy_schema, limit=ports_seen.MOST_STATIONS),
                                     system_id64):
@@ -230,17 +242,21 @@ async def load(conn: Any, account_id: uuid.UUID, system_id64: int,
             if row["ls"] is not None:
                 distances[int(row["market_id"])] = float(row["ls"])
                 spans.setdefault(int(row["market_id"]), []).append((float(row["ls"]), float(row["ls"])))
+                if row["at"] is not None:
+                    moments.setdefault(int(row["market_id"]), []).append((float(row["ls"]), row["at"]))
     if await conn.fetchval("SELECT to_regclass('v3_observe.station_sighting') IS NOT NULL"):
         for row in await conn.fetch(DISTANCES_SQL, system_id64):
             # The newer of the two: a docking says how far it was that day.
             distances[int(row["market_id"])] = float(row["ls"])
             spans.setdefault(int(row["market_id"]), []).append((float(row["least"]), float(row["most"])))
+            moments.setdefault(int(row["market_id"]), []).extend(
+                (float(ls), at) for ls, at in zip(row["each_ls"], row["each_at"], strict=True))
     found = together(readings, ports, bodies, distances)
     if await conn.fetchval("SELECT to_regclass('v3_observe.station_seen') IS NOT NULL"):
         planets = {int(row["market_id"]): row["planet"] for row in await conn.fetch(PLANETS_SQL, system_id64)}
         by_the_feed(found, planets, bodies)
     if galaxy_schema:
-        await say_where(conn, account_id, system_id64, galaxy_schema, found, spans)
+        await say_where(conn, account_id, system_id64, galaxy_schema, found, spans, moments)
     return found
 
 
@@ -253,15 +269,17 @@ def by_the_feed(found: Sequence[Build], planets: Mapping[int, str], bodies: Mapp
 
 
 async def say_where(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_schema: str, found: Sequence[Build],
-                    spans: Mapping[int, Sequence[tuple[float, float]]]) -> None:
+                    spans: Mapping[int, Sequence[tuple[float, float]]],
+                    moments: Mapping[int, Sequence[tuple[float, datetime]]]) -> None:
     """Fills in the body, or the likely ones, of each build whose body no
     station's record says, and asks the member's journals about each that only
     the feed says."""
     open_ones = [one for one in found if one.body is None or one.only_heard]
     if not open_ones:
         return
-    everywhere = which_body.places(await conn.fetch(
-        which_body.BODIES_SQL.format(schema=galaxy_schema, limit=which_body.MOST_BODIES), system_id64))
+    bodies = await conn.fetch(
+        which_body.BODIES_SQL.format(schema=galaxy_schema, limit=which_body.MOST_BODIES), system_id64)
+    everywhere = which_body.places(bodies)
     ground = [number for one in open_ones if one.place == GROUND for number in _numbers(one)]
     try:
         journeys = await asyncio.wait_for(
@@ -269,6 +287,22 @@ async def say_where(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_s
     except TimeoutError:
         journeys = which_body.Journeys()
     find_each(found, spans, journeys, everywhere)
+    by_the_orbits(found, moments, everywhere, Orbits(bodies))
+
+
+def by_the_orbits(found: Sequence[Build], moments: Mapping[int, Sequence[tuple[float, datetime]]],
+                  everywhere: Sequence[which_body.Place], orbits: Orbits) -> None:
+    """Of each build in orbit whose body nobody says: the bodies that were as
+    far from the star as it was, each time it was seen (which_body.by_orbit).
+    They are the likely ones, the best first, in place of all that can ever be
+    that far. Where that leaves none, or the times are not known, as it was."""
+    for one in found:
+        seen = [moment for number in _numbers(one) for moment in moments.get(number, ())]
+        if one.body is not None or one.place != ORBIT or not seen:
+            continue
+        left = which_body.by_orbit(seen, everywhere, orbits, ring="asteroid" in (one.kind or "").lower())
+        if 0 < len(left) <= which_body.MOST_LIKELY:
+            one.likely = [place.name for place in left]
 
 
 def find_each(found: Sequence[Build], spans: Mapping[int, Sequence[tuple[float, float]]],
