@@ -27,6 +27,8 @@ import { apart } from '$lib/spatial/apart';
 import targets from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-unreported.json';
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
+import { rangeOf } from './exobiology';
+import { inGoodOrder } from './good-order';
 import { asStop, inAll, whatIsListed } from './known-by-name';
 import { forgetSearch } from './last-search';
 
@@ -170,11 +172,17 @@ it('makes the evening’s trip of them in one press, in EDMC with what to look a
   await fireEvent.click(
     screen.getByRole('button', { name: 'First 10 in a good order' }),
   );
-  expect(names().slice(0, 10).toSorted()).toEqual(
-    KNOWN.systems
-      .slice(0, 10)
-      .map(({ name }) => name)
-      .toSorted(),
+  // Down the page in the order they are flown in.
+  const search = { places: real.places!, start: real.start, jump_range_ly: 30 };
+  const inOrder = inGoodOrder(
+    search,
+    KNOWN.systems.map(({ id64 }) => id64),
+  )!.systems.map(
+    (id64) => KNOWN.systems.find((one) => one.id64 === id64)!.name,
+  );
+  expect(names().slice(0, 10)).toEqual(inOrder);
+  expect(inOrder).not.toEqual(
+    KNOWN.systems.slice(0, 10).map(({ name }) => name),
   );
   expect(rows()[1]).toHaveTextContent('from the one before');
   await fireEvent.click(
@@ -189,9 +197,7 @@ it('makes the evening’s trip of them in one press, in EDMC with what to look a
     commander: ONE.journal_fid,
   });
   expect(theTrips.kept[0].name).toMatch(/^Not reported, /u);
-  expect(stops.map(({ system }) => system).toSorted()).toEqual(
-    names().slice(0, 10).toSorted(),
-  );
+  expect(stops.map(({ system }) => system)).toEqual(inOrder);
   expect(stops[0].words).toBe(
     'Known by name only. Worth the full scan if it has a K star',
   );
@@ -249,6 +255,15 @@ it('says no jumps where it is not known how far they jump, and offers no order',
     `${Math.round(FIRST.distance_ly * 10) / 10} ly`,
   );
   expect(screen.queryByTestId('exo-by-name-order')).toBeNull();
+});
+
+it('goes by the range they typed, and by none where that is no range', () => {
+  const jumped = { longest_jump: { ly: 30, at: '2026-12-14T10:00:00Z' } };
+  expect(rangeOf('', jumped)).toBe(30);
+  expect(rangeOf('42.5', jumped)).toBe(42.5);
+  expect(rangeOf('far', jumped)).toBeNull();
+  expect(rangeOf(' ', { longest_jump: null })).toBeNull();
+  expect(rangeOf('', null)).toBeNull();
 });
 
 it('says so where it took too long, and has the rest of the page', async () => {
