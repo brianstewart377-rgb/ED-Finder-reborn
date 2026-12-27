@@ -16,9 +16,8 @@ the member's PC, as the plugin's README promises.
   it off: the day of the last sale is said beside it, and they know the rest.
 * **Scans.** Their line has no place in it. A carrier is said to buy them only where scans
   were sold within ``ONE_VISIT`` of samples there, by the same commander.
-* **What it pays** is the price on the list, as at every station. In the owner's journals of
-  December 2026 the sale line at a carrier has the full price and bonus, and what reached the
-  credits was the same share of it (95 in 100, the rest being the wages of a hired pilot).
+* **What it pays** is the price on the list, as at every station: its sale line has the full
+  price and bonus, and what reaches the credits is less only by the wages of a hired pilot.
 
 A carrier that was asked to jump is where it was until it leaves. After that it is taken to
 be where it was going, though nothing has said so yet: the answer has the jump, and the page
