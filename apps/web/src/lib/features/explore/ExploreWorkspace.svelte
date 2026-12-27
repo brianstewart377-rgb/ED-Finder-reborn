@@ -14,6 +14,7 @@
     type EconomySystem,
     type ExploreSystem,
   } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
   import { queryClient, queryKeys } from '$lib/api/query';
   import type { Id64 } from '$lib/domain/id64';
   import {

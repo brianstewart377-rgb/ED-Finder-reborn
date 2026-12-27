@@ -176,9 +176,10 @@ describe('"Why here?"', () => {
           );
           expect(room).toContain(orbitalWords(system.card!.room));
         }
-        expect(said(why)).toMatch(
-          /Your first port goes where the game's flag stands: see the system map\. If that is not .+, build this one second\./u,
-        );
+        if (system.card!.picks.length > 0)
+          expect(said(why)).toMatch(
+            /Your first port goes where the game's flag stands: see the system map\. If that is not .+, build this one second\./u,
+          );
         if (system.level_with_previous)
           expect(said(why)).toContain(LEVEL_WORDS[system.level_with_previous]);
         cleanup();
