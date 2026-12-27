@@ -182,6 +182,10 @@ export function createMyRoute() {
     get ready() {
       return there !== undefined;
     },
+    /** Not known yet: the site is asked for the first time. */
+    get asking() {
+      return accountId !== null && answer.isPending;
+    },
     /** One at most for each commander, the one sent last first. */
     get routes(): readonly MyRoute[] {
       return there?.routes ?? [];
