@@ -42,7 +42,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://invites-test.invalid")
 
-from edfinder_api import invites, sign_in_page, state  # noqa: E402
+from edfinder_api import auth, invites, just_replaced, sign_in_page, state  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
@@ -811,23 +811,144 @@ def test_a_sign_in_runs_out_and_the_member_signs_in_again(database, frontier, by
     assert again == ("/find", {}) and user["account_id"] == str(account_of(database, ONE))
 
 
-@pg
-def test_the_cookie_changes_every_hour_and_the_old_one_is_no_use(database, frontier):  # noqa: F811
-    name = settings.auth_session_cookie_name
+# -- the cookie changes every hour ------------------------------------------------------
+#
+# The old key is good for one more minute (edfinder_api/just_replaced.py): for a second tab
+# that was opened at the same moment, and for a browser that the new one never reached.
 
+
+KEY = settings.auth_session_cookie_name
+HOME, ELSEWHERE = "192.0.2.1", "192.0.2.99"
+
+
+@pytest.fixture
+def minute(monkeypatch):
+    """The clock that the minute goes by, and the address each question comes from."""
+    clock = {"now": 1000.0, "from": HOME}
+    monkeypatch.setattr(just_replaced, "_now", lambda: clock["now"])
+    monkeypatch.setattr(just_replaced, "_old", {})
+    monkeypatch.setattr(auth, "trusted_client_address", lambda request: clock["from"])
+    monkeypatch.setattr(auth, "_lately", {})
+    return clock
+
+
+async def an_hour_in(database, open_browser) -> Browser:  # noqa: F811
+    """A member who signed in an hour ago: the next page that is opened changes their key."""
+    member = await a_member(await the_owner(open_browser), open_browser, ONE)
+    let_time_pass(database, ONE, "61 minutes", "created_at", "token_issued_at", "last_authenticated_at",
+                  "recent_auth_expires_at")
+    return member
+
+
+def with_the_cookies_of(browser: Browser, open_browser) -> Browser:
+    other = open_browser()
+    other.cookies = dict(browser.cookies)
+    return other
+
+
+def changes_of_the_key(connection) -> int:
+    return audited(connection, account_of(connection, ONE)).count("session.rotated")
+
+
+@pg
+def test_the_cookie_changes_every_hour_and_the_old_one_is_no_use_after_a_minute(database, frontier, minute):  # noqa: F811
     async def scenario(open_browser):
         member = await a_member(await the_owner(open_browser), open_browser, ONE)
-        first = member.cookies[name]
+        first = member.cookies[KEY]
         await member.who()
-        same = member.cookies[name] == first
+        same = member.cookies[KEY] == first
         let_time_pass(database, ONE, "61 minutes", "created_at", "token_issued_at")
+        old = with_the_cookies_of(member, open_browser)
         user = await member.who()
-        second = member.cookies[name]
-        old = open_browser()
-        old.cookies[name] = first
-        return same, user is not None, second != first, await old.who(), await member.who() is not None
+        second = member.cookies[KEY]
+        minute["now"] += just_replaced.GRACE_SECONDS
+        return same, user is not None, second != first, await old.who(), KEY in old.cookies, await member.who() is not None
 
-    assert through(database, frontier, scenario) == (True, True, True, None, True)
+    assert through(database, frontier, scenario) == (True, True, True, None, False, True)
+
+
+@pg
+def test_two_tabs_opened_at_once_both_stay_signed_in(database, frontier, minute):  # noqa: F811
+    async def scenario(open_browser):
+        member = await an_hour_in(database, open_browser)
+        first = member.cookies[KEY]
+        # One browser: whichever answer comes last says what is in it.
+        said = await asyncio.gather(member.who(), member.who(), member.who())
+        return [one is not None for one in said], member.cookies[KEY] != first, await member.who() is not None
+
+    assert through(database, frontier, scenario) == ([True, True, True], True, True)
+    assert changes_of_the_key(database) == 1
+
+
+@pg
+def test_an_answer_that_got_lost_is_given_again(database, frontier, minute):  # noqa: F811
+    async def scenario(open_browser):
+        member = await an_hour_in(database, open_browser)
+        # The site answers, and the browser never hears it.
+        lost = with_the_cookies_of(member, open_browser)
+        await lost.who()
+        again = await member.who()
+        minute["now"] += 3600
+        return again is not None, member.cookies == lost.cookies, await member.who() is not None
+
+    assert through(database, frontier, scenario) == (True, True, True)
+    assert changes_of_the_key(database) == 1
+
+
+@pg
+@pytest.mark.parametrize("arrived, asks_from", [(True, HOME), (True, ELSEWHERE), (False, ELSEWHERE)])
+def test_a_stolen_old_key_gains_nothing_beyond_the_minute(database, frontier, minute, arrived, asks_from):  # noqa: F811
+    async def scenario(open_browser):
+        member = await an_hour_in(database, open_browser)
+        thief = with_the_cookies_of(member, open_browser)
+        stolen = dict(thief.cookies)
+        await member.who()
+        if arrived:
+            await member.ask("GET", "/api/v1/auth/commanders")
+        minute["from"] = asks_from
+        # Who they are, and no key: neither the new one nor another.
+        in_it = await thief.who() is not None, thief.cookies == stolen
+        lasting = (await thief.ask("POST", "/api/v1/plugin/keys", json={"label": "a PC"})).status_code
+        # Nor by what an open page asks every quarter of a minute, which remembers who asked.
+        await thief.ask("GET", "/api/v1/changes")
+        minute["now"] += just_replaced.GRACE_SECONDS
+        after = await thief.who()
+        thief.cookies = stolen
+        changes = (await thief.ask("GET", "/api/v1/changes")).status_code
+        minute["from"] = HOME
+        return in_it, lasting, after, changes, await member.who() is not None
+
+    assert through(database, frontier, scenario) == ((True, True), 403, None, 401, True)
+
+
+@pg
+@pytest.mark.parametrize("address, by_old_key", [
+    ("/logout", False), ("/logout", True), ("/logout/everywhere", False), ("/logout/everywhere", True)])
+def test_signing_out_ends_the_old_keys_minute_too(database, frontier, minute, address, by_old_key):  # noqa: F811
+    async def scenario(open_browser):
+        member = await an_hour_in(database, open_browser)
+        old = with_the_cookies_of(member, open_browser)
+        await member.who()
+        keys = dict(old=dict(old.cookies), new=dict(member.cookies))
+        said = (await (old if by_old_key else member).ask("POST", AUTH + address)).status_code
+        old.cookies, member.cookies = keys["old"], keys["new"]
+        return said, await old.who(), await member.who()
+
+    assert through(database, frontier, scenario) == (200, None, None)
+
+
+@pg
+def test_a_stopped_member_has_no_minute(database, frontier, minute):  # noqa: F811
+    async def scenario(open_browser):
+        member = await an_hour_in(database, open_browser)
+        old = with_the_cookies_of(member, open_browser)
+        await member.who()
+        owner = open_browser()
+        await owner.sign_in(OWNER)
+        stopped = await owner.ask("POST", f"{MEMBERS}/{account_of(database, ONE)}/stop")
+        return stopped.status_code < 300, await old.who()
+
+    assert through(database, frontier, scenario) == (True, None)
 
 
 @pg
