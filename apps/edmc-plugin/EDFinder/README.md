@@ -376,8 +376,8 @@ yours once you have opened Carrier Management in the game with EDMC running.
 
 EDMC's main window can show the best system near you to look for high-value life,
 or for Stratum Tectonicas alone: which planets, how many jumps, the chance, and what
-it pays: on average, with the chance counted in it already, and if all of it is
-there. A planet over 10,000 ls out has its distance beside it. This is off until you
+all the life on them pays if it is there: `chance 69%: 57 M, or 285 M with the bonus, if it is
+there`. They are the figures of **What to do in the system you are in**, above. A planet over 10,000 ls out has its distance beside it. This is off until you
 switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.

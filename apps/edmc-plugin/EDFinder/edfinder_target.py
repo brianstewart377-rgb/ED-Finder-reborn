@@ -16,6 +16,7 @@ from typing import Any, Callable, Optional
 from edfinder_choices import (
     JUMP_RANGE_MAX, JUMP_RANGE_MIN, JUMP_RANGE_USUAL, TELL_PLACE, PlaceChoice, TargetChoice)
 from edfinder_journal import Place, a_number
+from edfinder_life import FIRST_TIMES, Pays
 from edfinder_sending import NO_SUCH_ADDRESS_SECONDS, safe_address
 from edfinder_watcher import BIOLOGICAL, COUNTED
 
@@ -61,6 +62,11 @@ class Stop:
         # When it is found on every planet. An older ED-Finder does not say.
         there = answer.get("pay_if_there_cr")
         self.pay_there = float(there) if there is not None else None
+        # All the life on them, by the list alone. An ED-Finder from before 0.23.0 does not say.
+        # Nobody lives in the system of a target, so the first-time bonus is to be had.
+        least, most = (a_number(answer.get(name)) for name in ("all_life_least_cr", "all_life_most_cr"))
+        self.all_life = Pays(int(least), int(most), int(least) * FIRST_TIMES, int(most) * FIRST_TIMES) \
+            if least is not None and most is not None and 0 < least <= most else None
         self.planets = [{
             "name": str(planet["name"]), "number": planet["number"], "kinds": kinds_of(planet),
             "chance": float(planet["chance"]), "seen": bool(planet["seen"]), "far": a_number(planet.get("distance_ls")),
@@ -78,16 +84,30 @@ class Stop:
         far = max((planet["far"] or 0 for planet in planets), default=0)
         return ", {:,.0f} ls from the star".format(far) if far > LONG_FLIGHT_LS else ""
 
+    def _if_there(self) -> str:
+        return "if %s is there" % ("all of it" if sum(len(planet["kinds"]) for planet in self.planets) > 1 else "it")
+
+    def pays(self) -> "list[str]":
+        """What all its planets pay together, and the chance of it. The one pair of figures has no
+        chance in it: it is never said without that beside it, or that the life was seen there."""
+        chance = self.chance(self.planets)
+        if self.all_life is None:
+            return [self.worth(), chance]
+        words = self.all_life.words()
+        if all(planet["seen"] for planet in self.planets):
+            return [words, chance]
+        found = "%s, %s" % (words, self._if_there())
+        return [chance, found] if any(planet["seen"] for planet in self.planets) else ["%s: %s" % (chance, found)]
+
     def worth(self) -> str:
-        """The pay of all its planets together. The average has the chance in it already, so
-        where that is low the pay for a find is said beside it."""
+        """For an older ED-Finder. The average has the chance in it already, so where that is low
+        the pay for a find is said beside it."""
         if self.pay_there is None:
             return "worth about %.0f M" % (self.pay / 1e6)
         average = "%.0f M on average" % (self.pay / 1e6)
         if self.pay >= NEAR_CERTAIN * self.pay_there:
             return average
-        lives = sum(len(planet["kinds"]) for planet in self.planets)
-        return "%s, %.0f M if %s is there" % (average, self.pay_there / 1e6, "all of it" if lives > 1 else "it")
+        return "%s, %.0f M %s" % (average, self.pay_there / 1e6, self._if_there())
 
     def chance(self, planets: "list[dict]") -> str:
         """The best of these planets', of the best paid life there. Never certain: the site
@@ -471,10 +491,8 @@ class NextTarget:
             if far is not None:
                 jumps = max(1, math.ceil(far / self._reach(now[0]) - 1e-9))
                 words.append("%d jump%s" % (jumps, "" if jumps == 1 else "s"))
-            if len(planets) == len(stop.planets):
-                # The site gives the pay of all of them together.
-                words.append(stop.worth())
-            words.append(stop.chance(planets))
+            # The site gives the pay of all of them together.
+            words += stop.pays() if len(planets) == len(stop.planets) else [stop.chance(planets)]
             if self._new(planets):
                 words.append(self._new(planets))
             life = stop.life(planets)

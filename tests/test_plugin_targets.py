@@ -399,6 +399,8 @@ class Pilot:
             self.post, lambda: (self.key, "https://ed-finder.test/"), self.changed,
             plugin.PlaceChoice(lambda: self.config), plugin.TargetChoice(lambda: self.config), self.clock,
             on_trip=lambda: self.trip)
+        # What the site says that all the life of each stop pays; None: one from before that.
+        self.all_life = None
         # Whether they are on a trip they sent from the page.
         self.trip = False
         self.minute = 0
@@ -421,7 +423,14 @@ class Pilot:
             return answer
         limiter.reset()
         given = self.site(json.loads(json.dumps(body)), key=key, address=address)
-        return (200, given.json()) if given.status_code == 200 else given.status_code
+        if given.status_code != 200:
+            return given.status_code
+        told = given.json()
+        for stop in [told.get("here"), *(told.get("stops") or [])] if address == ADDRESS else ():
+            for name in ("all_life_least_cr", "all_life_most_cr") if stop is not None else ():
+                stop.pop(name, None)
+                stop.update({name: self.all_life[name]} if self.all_life is not None else {})
+        return 200, told
 
     def line(self, entry, fid=MY_FID):
         self.target.line(fid, entry, plugin.place_of(entry))
@@ -942,6 +951,32 @@ def a_stop(*planets: tuple, **changes) -> "plugin.Stop":
                             "name": name, "number": 1, "species": [], "genera": [], "chance": chance, "seen": seen,
                             "kinds": [{"genus": kind.split()[-1], "name": kind} for kind in kinds]}
                             for name, chance, seen, *kinds in planets], **changes})
+
+
+def test_the_one_pair_of_figures_never_stands_without_its_chance():
+    """What the site gives is the list's price of all the life there, with no chance in it."""
+    paid = {"all_life_least_cr": 57_032_400, "all_life_most_cr": 57_032_400}
+    stratum = ("A 1", 0.69, False, "Stratum Tectonicas")
+    assert a_stop(stratum, **paid).pays() == ["chance 69%: 57 M, or 285 M with the bonus, if it is there"]
+    assert a_stop(stratum, ("A 2", 0.2, False, "a Recepta"), **{**paid, "all_life_least_cr": 30_000_000}).pays() == [
+        "chance of Stratum Tectonicas 69%: 30 to 57 M, or 150 to 285 M with the bonus, if all of it is there"]
+    seen = ("A 3", 1, True, "Recepta Umbrux")
+    assert a_stop(seen, **paid).pays() == ["57 M, or 285 M with the bonus", "seen there"]
+    assert a_stop(seen, stratum, **paid).pays() == [
+        "Recepta Umbrux seen there", "57 M, or 285 M with the bonus, if all of it is there"]
+    # An ED-Finder from before this, or one that says what cannot be: the line as it was.
+    for odd in ({}, {"all_life_least_cr": 5}, {**paid, "all_life_least_cr": 60_000_000}, {**paid, "all_life_most_cr": "x"},
+                {**paid, "all_life_least_cr": 0}, {**paid, "all_life_least_cr": None}):
+        assert a_stop(stratum, **odd).pays() == ["40 M on average, 90 M if it is there", "chance 69%"], odd
+
+
+def test_the_window_says_the_pair_with_its_chance_and_after_a_find_the_chance_alone(site):
+    pilot = Pilot(site)
+    pilot.all_life = {"all_life_least_cr": 41_000_000, "all_life_most_cr": 42_500_000}
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.shows()[1:] == ["Stratum Tectonicas on D 4 and D 6, 37,885 ls from the star",
+                                 "2 jumps · chance 97%: 43 M, or 213 M with the bonus, if all of it is there"]
 
 
 def test_planets_with_other_life_are_told_apart_and_the_chance_says_of_what():
