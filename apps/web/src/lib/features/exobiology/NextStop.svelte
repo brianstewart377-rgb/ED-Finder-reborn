@@ -1,6 +1,6 @@
 <script lang="ts">
   // The next target, to use beside the game with one hand: one large line, what
-  // to check on each planet, and one large button that stays where it is. It
+  // to look for on each planet, and one large button that stays where it is. It
   // copies the system's name; once that is done it marks the stop done and
   // copies the one after.
   import { Copy } from '@lucide/svelte';
@@ -16,31 +16,40 @@
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
+  import CodexMark from './CodexMark.svelte';
+  import type { Whose } from './codex-mark';
   import {
     farOut,
     millions,
     payFigures,
     perHour,
     shortBody,
-    whatToCheck,
+    whatToDo,
   } from './exobiology';
 
   let {
     stop,
     way,
     planets,
+    named,
+    whose = null,
     after,
     note,
     onmark,
     onundo,
     onwhy,
     skipMeans,
+    forAll = false,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
     way: string;
     /** Its planets that are not marked. */
     planets: readonly ExobiologyTarget[];
+    /** The list is about more than one species: each planet's are named. */
+    named: boolean;
+    /** Whose codex the marks go by: the one who is picked, or all of theirs. */
+    whose?: Whose | null;
     /** The stop after it. */
     after: ExobiologyStop | null;
     /** The member's own bookmark or note on it. */
@@ -51,6 +60,8 @@
     onwhy: (planet: ExobiologyTarget) => void;
     /** What Skip does, in a few words. */
     skipMeans: string;
+    /** The member has more commanders than one, and it is skipped for each. */
+    forAll?: boolean;
   } = $props();
 
   const LINES = 3;
@@ -98,10 +109,18 @@
     if (following) said = `Done with ${name}. ${await copy(following)}`;
   }
 
+  /** Says what was skipped, here or further down the page, beside the way back. */
+  export function skipped(
+    name: string,
+    which: readonly ExobiologyTarget[],
+  ): void {
+    said = `Skipped ${name}${forAll ? ' for all your commanders' : ''}.`;
+    last = which;
+  }
+
   function skip(): void {
     if (stop === null) return;
-    said = `Skipped ${stop.system.name}.`;
-    last = planets;
+    skipped(stop.system.name, planets);
     onmark(planets, 'skip');
   }
 
@@ -126,11 +145,13 @@
       <ul class="check">
         {#each planets.slice(0, LINES) as planet (planet.body_id)}
           <li>
-            <strong>Planet {shortBody(planet, stop.system.name)}</strong>: {whatToCheck(
+            <strong>Planet {shortBody(planet, stop.system.name)}</strong>: {whatToDo(
               planet,
+              named,
             )}
             {#if farOut(planet)}<span class="far">It is {farOut(planet)}.</span
               >{/if}
+            <CodexMark target={planet} {whose} />
           </li>
         {/each}
         {#if planets.length > LINES}

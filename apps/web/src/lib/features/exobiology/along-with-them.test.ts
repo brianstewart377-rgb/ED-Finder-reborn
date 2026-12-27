@@ -191,7 +191,7 @@ it('measures from another place as the site does', () => {
 it('looks again by itself while nothing on the list has been pressed, but not all the time', async () => {
   await open();
   expect(targets()).toEqual([real.start.id64]);
-  expect(line()).toHaveTextContent('You were seen there 9 minutes ago.');
+  expect(line()).toHaveTextContent('You are in Eta Carinae now.');
   // The same place again asks nothing.
   await lookAgain();
   expect(targets()).toHaveLength(1);
@@ -218,7 +218,7 @@ it('looks again by itself while nothing on the list has been pressed, but not al
   expect(screen.queryByTestId('exo-loading')).toBeNull();
   reply({ ...elsewhere, start: BETWEEN });
   await waitFor(() => expect(names()[0]).toBe(elsewhere.stops[0].system.name));
-  expect(line()).toHaveTextContent('You were seen there');
+  expect(line()).not.toHaveTextContent('Distances are from there');
 });
 
 it('keeps the list they fly along, measures from where they are, and looks from there when asked', async () => {
@@ -318,9 +318,7 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
     ['Test Commander One, here 9 minutes ago', 'false'],
     ['Test Commander Two, 17 minutes ago', 'false'],
   ]);
-  expect(line()).toHaveTextContent(
-    'Test Commander One was seen there 9 minutes ago.',
-  );
+  expect(line()).toHaveTextContent('Test Commander One is in Eta Carinae now.');
   // How far they jump is their own.
   expect(screen.getByLabelText('Jump range, ly')).toHaveValue('71.5');
   expect((await axe.run(document.body)).violations).toEqual([]);
@@ -459,7 +457,7 @@ it('says of one who plays that their place is an old one, the same in the switch
   await waitFor(() =>
     expect(said()[1][0]).toBe('Test Commander One, here playing now'),
   );
-  expect(line()).toHaveTextContent('and is there now.');
+  expect(line()).toHaveTextContent(`in ${real.start.name}.`);
   expect(screen.queryByText('Why so old?')).toBeNull();
 });
 
@@ -489,7 +487,7 @@ it.each([true, false])(
       expect(range()).toHaveValue('30');
       expect(box()).toHaveValue(real.start.name);
       expect(line()).toHaveTextContent(
-        'Test Commander One is playing on the gaming PC, and is there now.',
+        `Test Commander One is playing on the gaming PC, in ${real.start.name}.`,
       );
     }
     expect(targets()).toEqual([real.start.id64]);
@@ -599,7 +597,7 @@ it.each([true, false])(
     expect(asked.mock.calls[1][0].jumpRangeLy).toBe(14.2);
     await waitFor(() =>
       expect(line()).toHaveTextContent(
-        'Test Commander Two is playing on the gaming PC, and is there now.',
+        'Test Commander Two is playing on the gaming PC, in Between Stars.',
       ),
     );
     expect(box()).toHaveValue('Between Stars');

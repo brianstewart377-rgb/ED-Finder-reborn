@@ -63,30 +63,48 @@ export type BonusBadge = Readonly<{
   tone: 'good' | 'fair' | 'poor';
 }>;
 
-/** The first-time bonus in a word, to stand after its name. Only a record says
- * whether anyone has walked there; without one these are odds, and "likely"
- * says so. */
+/** What a planet that somebody has walked on still pays the bonus, how often
+ * (if_walked in rules.json). */
+const IF_WALKED = 0.25;
+
+/** Of ten planets like this one, how many nobody has walked on yet: 1 to 9, for
+ * nobody knows. The other way round from what `bonusReason` says. */
+export function untouched({ bonus }: ExobiologyTarget): number {
+  const walked =
+    typeof bonus.walked_share === 'number'
+      ? bonus.walked_share
+      : (1 - bonus.chance) / (1 - IF_WALKED);
+  return 10 - Math.min(9, Math.max(1, Math.round(walked * 10)));
+}
+
+/** Whether nobody has walked there yet, which is what the first-time bonus hangs
+ * on: what a player saw, or else how often it is so on planets like it. */
 export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
   const { state, seen_at, visited_since } = target.walked;
-  const likely = target.bonus.chance >= 0.9;
   if (state === 'yes') return { text: 'Walked on', tone: 'poor' };
   if (state === 'no' && !visited_since)
     return {
-      text: seen_at ? `Seen free ${ago(seen_at, now)}` : 'Seen free',
-      tone: likely ? 'good' : 'fair',
+      text: `Not walked on${seen_at ? ` ${ago(seen_at, now)}` : ''}`,
+      tone: target.bonus.chance >= 0.9 ? 'good' : 'fair',
     };
-  return likely
-    ? { text: 'Likely', tone: 'good' }
-    : { text: 'Maybe', tone: 'fair' };
+  const ofTen = untouched(target);
+  return {
+    text: `Untouched: ${ofTen} in 10`,
+    tone: ofTen >= 8 ? 'good' : ofTen >= 4 ? 'fair' : 'poor',
+  };
 }
 
-/** The same where its name is not beside it, as on a planet's line: "Maybe"
- * alone would be about the species. "Walked on" can only be the planet. */
-export function bonusChip(target: ExobiologyTarget, now: Date): BonusBadge {
-  const badge = bonusBadge(target, now);
-  return target.walked.state === 'yes'
-    ? badge
-    : { ...badge, text: `Bonus: ${badge.text.toLowerCase()}` };
+/** The one thing to say of all of these, where that is an estimate and the same
+ * for each: it is said once then, and not on every planet. */
+export function sameForAll(
+  targets: readonly ExobiologyTarget[],
+  now: Date,
+): string | null {
+  const said = new Set(targets.map((one) => bonusBadge(one, now).text));
+  const [first] = said;
+  return targets.length > 2 && said.size === 1 && first.startsWith('Untouched')
+    ? first
+    : null;
 }
 
 const month = new Intl.DateTimeFormat(LANGUAGE, {
@@ -156,8 +174,7 @@ export function countedNames({ kinds }: ExobiologyTarget): string {
 export function eachWithItsChance(target: ExobiologyTarget): string {
   const { kinds, finds, evidence } = target;
   if (kinds.length < 2 || evidence !== 'known') {
-    const names = countedNames(target);
-    return names.charAt(0).toUpperCase() + names.slice(1);
+    return capital(countedNames(target));
   }
   return kinds
     .map((kind) => {
@@ -286,7 +303,7 @@ function peopleNear({
     return `${people}Of planets like this one${people && ' that far from people'}, ${inTen(share)} had been walked on.`;
   const counted = `Of ${measured} planets like this one, ${walked} had been walked on.`;
   return known
-    ? `${counted} ${people}That makes it ${inTen(share)} here.`
+    ? `${counted} ${people}That makes it ${inTen(share)} walked on here.`
     : counted;
 }
 
@@ -663,3 +680,14 @@ export function whatToCheck(target: ExobiologyTarget): string {
     ? `${land}if it has life, map it, and land${where} for ${genera}.`
     : `${land}map it, and land${where} for ${genera}.`;
 }
+
+const capital = (words: string): string =>
+  words.charAt(0).toUpperCase() + words.slice(1);
+
+/** What to look for on a planet, and then what to do: "Fumerola Extremus 99%,
+ * Osseus Discus 45%. Land. It has 4 life signals." `named` is false where all of
+ * the list is about one species, which goes without saying. */
+export const whatToDo = (target: ExobiologyTarget, named: boolean): string =>
+  named
+    ? `${eachWithItsChance(target)}. ${capital(whatToCheck(target))}`
+    : whatToCheck(target);
