@@ -54,7 +54,7 @@ export function createMyPlace(shown: () => boolean) {
       if (!each.length)
         return where.trouble
           ? 'Could not be read just now. It is asked for again by itself.'
-          : 'Not known yet. EDMC says it with each jump, and your journals do.';
+          : 'Not known yet. Tick "Tell ED-Finder which system I\'m in" in EDMC\'s Settings, on the ED-Finder tab, or upload your journals on the Account page.';
       return (
         each
           .filter(({ place }) => !place)

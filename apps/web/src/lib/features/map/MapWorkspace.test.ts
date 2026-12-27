@@ -1480,6 +1480,25 @@ describe('Where I am, on the map', () => {
     expect(goThere()).toBeNull();
   });
 
+  it('is over once they have looked at something else', async () => {
+    aMember();
+    says(seen(SIRIUS));
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    await fireEvent.click(screen.getByRole('button', { name: 'Flight log' }));
+    expect(address()).toBe('/map?log=latest');
+    says(seen(ALPHA));
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.lastSeen('account-a'),
+    });
+    await waitFor(() => expect(map.namesIn(mine)).toEqual(['Alpha Centauri']));
+    await fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+    expect(address()).toBe('/map');
+    expect(goThere()).not.toBeNull();
+    expect(map.flights).toHaveLength(1);
+  });
+
   it('is left alone where something else was asked for, or the map is in their hand', async () => {
     aMember();
     says(seen(SIRIUS));
@@ -1549,6 +1568,10 @@ describe('Where I am, on the map', () => {
     await theMap();
     const status = () => document.querySelector('[data-map-status="me"]');
     await waitFor(() => expect(status()).toHaveTextContent('Not known yet.'));
+    // The tick is off to begin with: without it nothing would ever come.
+    expect(status()).toHaveTextContent(
+      'Tick "Tell ED-Finder which system I\'m in" in EDMC\'s Settings',
+    );
     expect(goThere()).toBeNull();
     cleanup();
     queryClient.clear();

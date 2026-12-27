@@ -491,6 +491,11 @@
     if (!looked && myPlace.me) looksAtMe = true;
     looked = true;
   });
+  // Only the first: once they have looked at something else, nothing brings them
+  // back but the key.
+  $effect(() => {
+    if (meAim && aim !== meAim) looksAtMe = false;
+  });
   const inHand = () => (looked = true);
   const own = $derived(myPlace.me?.find(({ first }) => first)?.place ?? null);
 
@@ -560,7 +565,7 @@
     return (
       words.join(' · ') ||
       (meAim
-        ? 'Where you are, with your own systems on it'
+        ? 'Where you were last seen, with your own systems on it'
         : 'The whole galaxy, with your own systems on it')
     );
   });
