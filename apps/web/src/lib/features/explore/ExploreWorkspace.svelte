@@ -976,7 +976,7 @@
         picks={lead}
         onpick={(id, event) => {
           const system = systems.find((one) => one.id64 === id);
-          if (system) openResult(system, pressed(event));
+          if (system) void openResult(system, pressed(event));
         }}
       />
     {/snippet}
@@ -1143,7 +1143,7 @@
                 note={myNotes.of(system.id64)}
                 systemHref={inspectHref(system.id64, page.url)}
                 mapHref={chosenFromFind(system) ? mapHref(system.id64) : null}
-                onopen={(event) => openResult(system, pressed(event))}
+                onopen={(event) => void openResult(system, pressed(event))}
                 onsystem={(event) => followInspect(event, system.id64)}
                 onmap={(event) => void showOnMap(event, system)}
               />
