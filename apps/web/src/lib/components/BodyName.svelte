@@ -10,9 +10,10 @@
   const kind = $derived(/^[A-Z]+$/u.test(short) ? 'star' : 'body');
 </script>
 
-{#if short !== name}<span class="whole">{name}</span><span aria-hidden="true"
-    >{kind} {short}</span
-  >{:else}{name}{/if}
+{#if short !== name}
+  <span class="whole">{name}</span>
+  <span aria-hidden="true">{kind} {short}</span>
+{:else}{name}{/if}
 
 <style>
   .whole {

@@ -939,11 +939,14 @@ describe('shared system detail', () => {
     const buttons = within(list).getAllByRole('button');
     // The map draws by catalogue key, so a body without a Frontier BodyID
     // is drawn and chosen like any other.
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+    expect(buttons).toHaveLength(3);
+    [
       'Reference System Star · G2 V',
       'Reference System 3 Planet',
       'Reference System 3 a Planet',
-    ]);
+    ].forEach((name, at) => expect(buttons[at]).toHaveAccessibleName(name));
+    // The eye has the system's name above the list already.
+    expect(within(buttons[2]).getByText('body 3 a')).toBeVisible();
     await fireEvent.click(buttons[2] as HTMLElement);
     const moon = await screen.findByRole('article');
     expect(moon).toHaveAttribute(

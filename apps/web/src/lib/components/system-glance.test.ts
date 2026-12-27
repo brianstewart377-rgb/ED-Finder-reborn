@@ -95,7 +95,10 @@ describe('the top of a system’s Overview', () => {
     render(SystemDetailTestHost, { props: { id64 } });
     const top = await glance();
     await vi.waitFor(() =>
-      expect(top).toHaveTextContent('Industrial at LP 634-1 1 a pure'),
+      expect(top).toHaveTextContent(
+        // The whole name is for a screen reader, the short one for the eye.
+        'Industrial at LP 634-1 1 a body 1 a pure',
+      ),
     );
     expect(within(top).getByRole('figure')).toHaveTextContent(
       '2.6 Industrial, up to',
