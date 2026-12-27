@@ -167,6 +167,7 @@
             stops={[stopOf(place)]}
             about={place.system_name}
             {trips}
+            called="My codex"
           />
         </li>
       {/each}
