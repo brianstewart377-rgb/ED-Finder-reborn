@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from edfinder_follow import Reader, journal_files
-from edfinder_journal import ExplorationFile
+from edfinder_journal import ExplorationFile, begun
 from edfinder_sending import BOX_EMPTY, NOT_YET, QUEUE_MAX, Sender
 
 # The past-journals thread waits while this many events are queued, so that the
@@ -45,7 +45,7 @@ def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None
         files = journal_files(folder)
         in_order: list[Path] = []
         count = _queue_files(newest_first(files), sender, tell, lambda kind: kind not in IN_ORDER, in_order)
-        count += _queue_files(sorted(in_order), sender, None, lambda kind: kind in SENT_IN_ORDER)
+        count += _queue_files(sorted(in_order, key=lambda path: begun(path.name)), sender, None, lambda kind: kind in SENT_IN_ORDER)
         tell("Past journals queued: %s events from %d files" % ("{:,}".format(count), len(files)))
         sender.wake.set()
         queue_past_exploration(files, sender, tell)

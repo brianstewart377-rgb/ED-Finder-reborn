@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
 
 from edfinder_choices import LEFT_OUT, TAKEN_SETTING, Unread, utc
-from edfinder_journal import CODEX, Exploration, ExplorationFile
+from edfinder_journal import CODEX, Exploration, ExplorationFile, begun
 
 if TYPE_CHECKING:
     from edfinder_sending import Sender
@@ -82,6 +82,13 @@ class Taken:
             if held:
                 self._keep({name: held[name] for name in ("since", "codex") if name in held})
 
+    def begun_anew(self, name: str) -> None:
+        """The game has written another file in the place of that one: nothing of it was taken yet."""
+        with self.lock:
+            held = self._held()
+            if held.get("files", {}).pop(name, None) is not None:
+                self._keep(held)
+
     def since(self) -> Optional[str]:
         return self._held().get("since")
 
@@ -104,7 +111,8 @@ class Taken:
             parts: "dict[str, list[int]]" = {}
             for one in lines:
                 # Of what is never looked for again (a member's whole past) nothing is kept.
-                if one.event["event_timestamp"] >= held["since"] and (one.file.name > through or one.file.name in files):
+                known = one.file.name in files or begun(one.file.name) > begun(through)
+                if one.event["event_timestamp"] >= held["since"] and known and not one.file.replaced:
                     part = parts.setdefault(one.file.name, [one.start, one.end])
                     part[0], part[1] = min(part[0], one.start), max(part[1], one.end)
             if not parts:
@@ -177,7 +185,7 @@ class Taken:
             files, through, missed = held.setdefault("files", {}), held.get("through", ""), []
             for name, (lines, size) in found.items():
                 if name not in files:
-                    if name > through:
+                    if begun(name) > begun(through):
                         continue  # nothing of it was taken: all of it goes
                     files[name] = {"to": size}
                 entry = files[name]
@@ -198,19 +206,21 @@ class Taken:
                 return []
             known, through = held.get("files", {}), held.get("through", "")
             oldest = max(utc(now - DAYS * 24 * 60 * 60), held["since"])
+            in_order = sorted(files, key=lambda file: begun(file[0]))
 
             def done(name: str, size: int, at: float) -> bool:
                 entry = known.get(name)
-                return utc(at) < oldest or (entry is None and name <= through) or (
+                return utc(at) < oldest or (entry is None and begun(name) <= begun(through)) or (
                     entry is not None and size <= entry["to"] and not entry.get("missed"))
-            out = [name for name, size, at in sorted(files) if not done(name, size, at)]
-            for name, size, at in sorted(files):
-                if name > through:
+            out = [name for name, size, at in in_order if not done(name, size, at)]
+            for name, size, at in in_order:
+                if begun(name) > begun(through):
                     if not done(name, size, at) or now - at < SETTLED_SECONDS:
                         break
                     through = name
             held["through"] = through
-            held["files"] = {name: entry for name, entry in known.items() if name > through or name in out}
+            held["files"] = {name: entry for name, entry in known.items()
+                             if begun(name) > begun(through) or name in out}
             self._keep(held)
             return out
 
