@@ -46,6 +46,15 @@ def stations() -> dict[int, dict[str, Any]]:
     return {record["id64"]: record for record in found}
 
 
+def known_by_name() -> dict[int, dict[str, Any]]:
+    """Every system within 50 ly of a place far out (spansh-known-by-name.json), as Spansh's own file has
+    one with nothing on record. Of those with stars and planets there is only the number of them here."""
+    found = json.loads((ROOT / "tests/fixtures/exobiology/spansh-known-by-name.json").read_text(encoding="utf-8"))
+    return {id64: {"id64": id64, "name": name, "coords": dict(zip("xyz", at, strict=True)), "date": "2024-02-16T21:57:43Z",
+                   "bodies": [], "stations": [], **({"bodyCount": bodies} if bodies else {})}
+            for id64, name, *at, bodies in found["systems"]}
+
+
 def unmeasured(planet: rules.Planet, signals: Mapping[str, int]) -> rules.Planet:
     """The planet as if of a kind that Recepta was logged on and nobody has measured:
     rocky, under carbon dioxide with some sulphur dioxide in it."""

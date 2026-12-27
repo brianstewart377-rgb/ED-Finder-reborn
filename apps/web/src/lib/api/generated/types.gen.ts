@@ -2454,6 +2454,56 @@ export type ExobiologyKindHere = {
 };
 
 /**
+ * ExobiologyKnownByName
+ *
+ * Systems with a name and a place on record, and no star and no planet.
+ */
+export type ExobiologyKnownByName = {
+    /**
+     * Radius Ly
+     */
+    radius_ly: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * More
+     */
+    more: boolean;
+    /**
+     * Locked
+     */
+    locked: number;
+    /**
+     * Systems
+     */
+    systems: Array<ExobiologyKnownSystem>;
+};
+
+/**
+ * ExobiologyKnownSystem
+ */
+export type ExobiologyKnownSystem = {
+    /**
+     * Id64
+     */
+    id64: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Letter
+     */
+    letter?: string | null;
+};
+
+/**
  * ExobiologyLastSeen
  */
 export type ExobiologyLastSeen = {
@@ -3154,6 +3204,13 @@ export type ExobiologyUnreported = {
      * Boxes
      */
     boxes: Array<ExobiologyUnreportedBox>;
+    by_name?: ExobiologyKnownByName | null;
+    /**
+     * Places
+     */
+    places?: {
+        [key: string]: ExobiologyCoords;
+    };
 };
 
 /**

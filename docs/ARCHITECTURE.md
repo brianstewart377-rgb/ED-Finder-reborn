@@ -29,6 +29,10 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   "Not reported", on the same page, is worked out when it is asked too
   (`exobiology/unreported.py`): 64 looks by the key of `systems` for each box of
   the game's within the distance, about 500 for 50 ly and never more than 5,184.
+  Its first list, the systems known by name only (`exobiology/known_by_name.py`), finds
+  the systems within at most 50 ly as Targets does, by the 10 ly cells, and takes those
+  with no star and no planet on record: at most the nearest 3,000. For the best 100 it
+  asks whether anybody has come across them since.
   How near people live to each system of these lists is one look into the
   inhabited systems (`exobiology/people.py`), for at most 600 of them.
 - The rule is about the galaxy. A member's own journals are read when they are

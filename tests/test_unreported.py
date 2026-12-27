@@ -1,9 +1,10 @@
-"""Systems that nobody has reported (edfinder_api/exobiology/unreported.py) and
-their address, without a database.
+"""Systems that nobody has reported (edfinder_api/exobiology/unreported.py and
+known_by_name.py) and their address, without a database.
 
-The names and numbers are real ones from Spansh
-(tests/fixtures/exobiology/README.md, spansh-names.json); a connection made up
-here holds them as the table of systems does. What PostgreSQL makes of the
+The names, numbers and places are real ones from Spansh
+(tests/fixtures/exobiology/README.md, spansh-names.json and
+spansh-known-by-name.json); a connection made up here holds them as the table of
+systems does. What PostgreSQL makes of the
 statements is checked in tests/test_exobiology_database.py.
 """
 from __future__ import annotations
@@ -29,13 +30,15 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import people, sightings, targets, unreported  # noqa: E402
+from edfinder_api.exobiology import known_by_name, people, sightings, targets, unreported  # noqa: E402
 from edfinder_api.routers import exobiology_unreported as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = json.loads((ROOT / "tests/fixtures/exobiology/spansh-names.json").read_text(encoding="utf-8"))
 FIXTURE = ROOT / "apps/web/cypress/fixtures/journeys/exobiology-unreported.json"
+# Every system within 50 ly of the same place, with how many stars and planets it has on record.
+AROUND = json.loads((ROOT / "tests/fixtures/exobiology/spansh-known-by-name.json").read_text(encoding="utf-8"))
 ADDRESS = "/api/v1/exobiology/unreported"
 MEMBER = uuid.UUID(int=7)
 START = NAMES["near"]["start"]
@@ -45,6 +48,12 @@ MISSING, ANOTHER, KNOWN = "Hypou Aim YF-W c15-0", "Hypou Aim YF-W c15-1", "Hypou
 
 def names(part: str) -> dict[int, str]:
     return dict(map(tuple, NAMES[part]["systems"]))
+
+
+def around(*more) -> list[targets.System]:
+    """The systems of ``AROUND`` with nothing on record, the nearest first, and ``more`` as if they were too."""
+    return [targets.System(id64, name, math.dist(at, START["at"]), tuple(at))
+            for id64, name, *at, bodies in (*AROUND["systems"], *more) if not bodies]
 
 
 def box_of(id64: int, distance_ly: float = 0) -> tuple[unreported.Box, int]:
@@ -193,8 +202,10 @@ class Galaxy:
     """The table of systems, what the listener saw and what the member's
     journals name; and what was asked of them."""
 
-    def __init__(self, systems: dict[int, str], heard=(), been=(), slow: bool = False):
+    def __init__(self, systems: dict[int, str], heard=(), been=(), slow: str | None = None, bare=()):
         self.systems, self.heard, self.been, self.slow = systems, set(heard), set(been), slow
+        # Those with no star and no planet.
+        self.bare = list(bare)
         self.asked: dict[str, list] = {}
         self.inhabited = True
         self.settings: list[tuple] = []
@@ -207,6 +218,10 @@ class Galaxy:
     async def transaction(self, **how):
         assert how in ({"readonly": True}, {})
         yield
+
+    def named(self, what: str, ids: list) -> None:
+        """What is asked twice, of the one list and of the other."""
+        self.asked.setdefault(what, []).append(ids)
 
     async def execute(self, _, *values):
         self.settings.append(values)
@@ -225,18 +240,28 @@ class Galaxy:
         if statement == unreported.BEEN_SQL:
             account, ids, kinds = values
             assert account == MEMBER and "FSDJump" in kinds
-            self.asked["been"] = ids
+            self.named("been", ids)
             return [{"id": one} for one in ids if int(one) in self.been]
         if statement == people.NEAREST_SQL:
             self.asked["people"], *places = values
             return [{"id": one, "ly": from_people(place)}
                     for one, place in zip(values[0], zip(*places, strict=True), strict=True)]
+        if statement == known_by_name.SYSTEMS_SQL.format(schema="v3_gen_test"):
+            if self.slow == "by name":
+                raise asyncpg.exceptions.QueryCanceledError("canceling statement due to statement timeout")
+            cells, *place, reach, account, most = values
+            assert account == MEMBER and place == START["at"]
+            self.asked["cells"] = cells
+            near = sorted((one for one in self.bare if one.distance_ly ** 2 <= reach), key=lambda one: one.distance_ly)
+            assert all(targets.grid_key(*(math.floor(value / 10) for value in one.at)) in cells for one in near)
+            return [{"id64": one.id64, "name": one.name, "distance": one.distance_ly,
+                     **dict(zip(("x_ly", "y_ly", "z_ly"), one.at, strict=True))} for one in near[:most]]
         (ids,) = values
         if statement == unreported.HEARD_SQL:
-            self.asked["heard"] = ids
+            self.named("heard", ids)
             return [{"system_id64": one} for one in ids if one in self.heard]
         assert statement == unreported.NAMES_SQL.format(schema="v3_gen_test")
-        if self.slow:
+        if self.slow == "all":
             raise asyncpg.exceptions.QueryCanceledError("canceling statement due to statement timeout")
         self.asked["systems"] = ids
         return [{"id64": one, "name": self.systems[one]} for one in ids if one in self.systems]
@@ -274,7 +299,7 @@ def site(monkeypatch):
 
 
 def test_the_answer_and_what_it_takes(site):
-    galaxy = Galaxy(names("near"))
+    galaxy = Galaxy(names("near"), bare=around())
     response = site(galaxy)
     assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
     said = response.json()
@@ -287,9 +312,10 @@ def test_the_answer_and_what_it_takes(site):
     # Nine boxes, 64 looks into each; then only those that are named.
     assert len(galaxy.asked["systems"]) == len(set(galaxy.asked["systems"])) == 9 * 64
     named = [int(one["id64"]) for box in said["boxes"] for one in box["systems"]]
-    assert galaxy.asked["heard"] == named and galaxy.asked["been"] == list(map(str, named))
-    assert len(named) <= unreported.BOXES_NAMED * unreported.NAMED == 360
-    assert galaxy.settings == [(str(targets.STATEMENT_TIMEOUT_MS),)]
+    known = [one.id64 for one in known_by_name.best_first(around())]
+    assert galaxy.asked["heard"] == [named, known] and galaxy.asked["been"] == [list(map(str, one)) for one in (named, known)]
+    assert len(named) <= unreported.BOXES_NAMED * unreported.NAMED == 360 and len(known) <= known_by_name.LOOKED_AT
+    assert galaxy.settings == [(str(targets.STATEMENT_TIMEOUT_MS),)] * 2
 
 
 def test_one_that_they_have_been_to_or_that_the_listener_saw_is_gone(site):
@@ -315,8 +341,9 @@ def test_without_the_listeners_tables_the_rest_is_there(site, monkeypatch):
     async def not_yet(_):
         return False
     monkeypatch.setattr(sightings, "ready", not_yet)
-    galaxy = Galaxy(names("near"))
-    assert site(galaxy).json()["boxes"] and "heard" not in galaxy.asked
+    galaxy = Galaxy(names("near"), bare=around())
+    said = site(galaxy).json()
+    assert said["boxes"] and said["by_name"]["total"] == 63 and "heard" not in galaxy.asked
 
 
 def test_how_near_people_live_is_said_of_each_box_where_it_is_known(site):
@@ -333,9 +360,85 @@ def test_how_near_people_live_is_said_of_each_box_where_it_is_known(site):
     assert [one["people_ly"] for one in site(galaxy).json()["boxes"]] == [None] * len(boxes)
 
 
+# -- known by name only ------------------------------------------------------------------
+
+
+def by_name(site, **galaxy) -> dict:
+    return site(Galaxy(names("near"), **{"bare": around(), **galaxy})).json()["by_name"]
+
+
+def test_those_known_by_name_only_have_a_distance_and_a_place(site):
+    said = site(Galaxy(names("near"), bare=around())).json()
+    known = said["by_name"]
+    listed = known["systems"]
+    assert (known["total"], len(listed), known["more"], known["locked"], known["radius_ly"]) == (63, 50, False, 0, 50)
+    # Those with a c first, then d, then b, and each the nearest first.
+    letters = [one["letter"] for one in listed]
+    assert letters == ["c"] * 14 + ["d"] * 12 + ["b"] * 24
+    for one in "cdb":
+        away = [system["distance_ly"] for system in listed if system["letter"] == one]
+        assert away == sorted(away)
+    recorded = {str(id64): (name, at, bodies) for id64, name, *at, bodies in AROUND["systems"]}
+    for one in listed:
+        name, at, bodies = recorded[one["id64"]]
+        assert one["name"] == name and not bodies and one["distance_ly"] <= 50
+        assert list(said["places"][one["id64"]].values()) == at
+    assert set(said["places"]) == {said["start"]["id64"], *(one["id64"] for one in listed)}
+    assert list(said["places"][said["start"]["id64"]].values()) == START["at"]
+    # One is known, or its number is missing: never both.
+    assert not {one["id64"] for box in said["boxes"] for one in box["systems"]} & {one["id64"] for one in listed}
+
+
+def test_the_letter_is_the_one_the_game_gave():
+    for name, letter in (("Hypou Aim YF-W c15-15", "c"), ("Eol Prou IL-N c7-131", "c"), ("Plio Aip IF-A c23", "c"), ("Col 285 Sector ZZ-Y d3", "d"),
+                         ("HIP 22182", None), ("Sol", None), ("Bleia2 AA-A h55", "h")):
+        assert known_by_name.letter(name) == letter
+
+
+def test_one_that_somebody_has_come_across_since_is_not_counted_either(site):
+    first, second, third = (int(one["id64"]) for one in by_name(site)["systems"][:3])
+    for where in ({"been": [first]}, {"heard": [first]}):
+        known = by_name(site, **where)
+        assert known["systems"][0]["id64"] == str(second) and known["total"] == 62 and len(known["systems"]) == 50
+    known = by_name(site, been=[first, second], heard=[second, third])
+    assert known["total"] == 60 and not {str(first), str(second), str(third)} & {one["id64"] for one in known["systems"]}
+
+
+def test_what_needs_a_permit_is_left_out_and_counted(site):
+    """As if two real ones lay here: one in a part of space that is closed, by its name, and one by its number."""
+    at = [value + 1 for value in START["at"]]
+    closed = [(1, "Col 70 Sector AA-A c1-1", *at, 0), (670149191025, "HIP 22182", *at, 0)]
+    # Not every sector that sounds like it.
+    open_too = [(2, "Bleia Flyuae DH-U c3-26", *at, 0)]
+    known = by_name(site, bare=around(*closed, *open_too))
+    assert (known["locked"], known["total"]) == (2, 64)
+    said = {one["name"] for one in known["systems"]}
+    assert "Bleia Flyuae DH-U c3-26" in said and not said & {name for _, name, *_ in closed}
+
+
+def test_it_looks_no_farther_and_at_no_more_than_this(site, monkeypatch):
+    galaxy = Galaxy({}, bare=around())
+    assert site(galaxy, radius_ly=100).json()["by_name"]["radius_ly"] == 50
+    assert len(galaxy.asked["cells"]) == len(targets.grid_keys_within(START["at"], 50)) < 1_000
+    assert site(Galaxy({}, bare=around()), radius_ly=25).json()["by_name"]["total"] == sum(one.distance_ly <= 25 for one in around())
+    monkeypatch.setattr(known_by_name, "COUNTED_MAX", 20)
+    monkeypatch.setattr(known_by_name, "LOOKED_AT", 10)
+    galaxy = Galaxy({}, bare=around())
+    known = site(galaxy).json()["by_name"]
+    assert (known["total"], known["more"], len(known["systems"])) == (20, True, 10)
+    assert [len(one) for one in galaxy.asked["heard"]] == [10]
+
+
+def test_without_an_answer_in_time_the_rest_of_the_page_is_there(site):
+    said = site(Galaxy(names("near"), slow="by name", bare=around())).json()
+    assert said["by_name"] is None and said["boxes"] and list(said["places"]) == [said["start"]["id64"]]
+
+
 def test_nothing_near_is_an_answer(site):
     galaxy = Galaxy({})
-    assert site(galaxy).json()["boxes"] == [] and set(galaxy.asked) == {"systems"}
+    said = site(galaxy).json()
+    assert said["boxes"] == [] and set(galaxy.asked) == {"systems", "cells"}
+    assert said["by_name"] == {"radius_ly": 50, "total": 0, "more": False, "locked": 0, "systems": []}
 
 
 def test_what_cannot_be_answered(site):
@@ -344,7 +447,7 @@ def test_what_cannot_be_answered(site):
     for wrong in ({"radius_ly": 101}, {"radius_ly": 0}, {"system": "Sol"}, {"system": str(1 << 63)}):
         assert site(galaxy, **wrong).status_code == 422, wrong
     assert site(galaxy, system="10477373803").status_code == 404 and galaxy.asked == {}
-    slow = site(Galaxy({}, slow=True))
+    slow = site(Galaxy({}, slow="all"))
     assert slow.status_code == 503 and slow.headers["retry-after"] == "30"
 
 
@@ -358,5 +461,7 @@ if __name__ == "__main__":
     boxes = [replace(one, people_ly=from_people(one.box.middle)) for one in unreported.unreported(
         unreported.boxes_near(START["at"], targets.RADIUS_DEFAULT_LY), systems)]
     FIXTURE.write_text(json.dumps(route.answer(
-        route.ExobiologyPlace(id64=str(START["id64"]), name=START["name"]), targets.RADIUS_DEFAULT_LY, boxes,
+        route.ExobiologyPlace(id64=str(START["id64"]), name=START["name"]), START["at"], targets.RADIUS_DEFAULT_LY, boxes,
+        known_by_name.KnownByName(targets.RADIUS_DEFAULT_LY, len(around()), False, 0,
+                                  known_by_name.best_first(around())[:known_by_name.LISTED]),
     ).model_dump(mode="json"), indent=2) + "\n", encoding="utf-8")
