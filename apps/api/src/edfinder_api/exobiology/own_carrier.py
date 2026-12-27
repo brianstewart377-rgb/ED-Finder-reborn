@@ -34,6 +34,7 @@ import uuid
 
 import asyncpg
 
+from edfinder_api.config import log
 from edfinder_api.exobiology import codex
 from edfinder_api.haul import carrier_place
 from edfinder_api.journal.commanders import verified_commanders
@@ -153,8 +154,16 @@ async def nearest(connection: asyncpg.Connection, schema: str, account_id: uuid.
                   now: Optional[datetime] = None) -> OwnCarriers:
     """The nearest of the member's own carriers that buys samples, from ``centre``, and the
     nearest that buys scans; of all their commanders' carriers. Only the member's own rows
-    are read."""
-    now = now or datetime.now(timezone.utc)
+    are read. None where that took too long: the stations are said all the same."""
+    try:
+        return await _nearest(connection, schema, account_id, centre, now or datetime.now(timezone.utc))
+    except asyncpg.QueryCanceledError:
+        log.warning("exobiology: a member's own carriers were not read in time as places to sell")
+        return OwnCarriers()
+
+
+async def _nearest(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID, centre: Sequence[float],
+                   now: datetime) -> OwnCarriers:
     if not await carrier_place.ready(connection):
         return OwnCarriers()
     async with connection.transaction(readonly=True):

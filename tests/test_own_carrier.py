@@ -6,11 +6,13 @@ tests/test_exobiology_database.py.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import os
 import uuid
 
+import asyncpg
 import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
@@ -87,6 +89,18 @@ def test_the_nearest_of_two_is_named():
 def told(nearest=None, large=None, mine=None, now=NOON) -> list[tuple]:
     return [one and (one.station, one.distance_ly, one.largest_pad)
             for one in my_route._where_to_sell(to_sell.Places(nearest, large, None, mine), now)]
+
+
+def test_where_the_carriers_take_too_long_the_stations_are_said_all_the_same(monkeypatch):
+    async def ready(_):
+        return True
+
+    class Slow:
+        def transaction(self, **_):
+            raise asyncpg.QueryCanceledError("canceling statement due to statement timeout")
+    monkeypatch.setattr(own_carrier.carrier_place, "ready", ready)
+    told = asyncio.run(own_carrier.nearest(Slow(), "galaxy", ONE, (0, 0, 0), NOON))
+    assert told == own_carrier.OwnCarriers()
 
 
 def test_edmc_is_told_of_the_carrier_where_it_is_the_nearer_one():
