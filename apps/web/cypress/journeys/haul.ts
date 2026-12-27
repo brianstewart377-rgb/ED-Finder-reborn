@@ -921,7 +921,7 @@ describe('What a member does on the Haul page', () => {
         claims: [],
         my_commanders: [],
       });
-      // The way "Shop for this" on the mining outpost's card comes in.
+      // A link to the mining outpost of the plan, such as Home's.
       cy.visit(`/build/haul?system=${LP_634_1}&step=mining-outpost`, {
         onBeforeLoad: (page) => {
           withoutGraphics(page);

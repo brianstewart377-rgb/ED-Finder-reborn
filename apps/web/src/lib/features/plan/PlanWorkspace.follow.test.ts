@@ -155,7 +155,7 @@ it(
       within(line).getByRole('link', { name: /^Shop for this: step /u }),
     ).toHaveAttribute(
       'href',
-      `/build/haul?system=${PLAN_SYSTEM}&step=${next.site_id}`,
+      `/build/haul?system=${PLAN_SYSTEM}&buy=plan%3A${next.site_id}`,
     );
   },
   HEAVY,

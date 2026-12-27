@@ -154,8 +154,14 @@
         </p>
         <div class="keys">
           {#if next}
-            <Key onclick={() => onshop(next)} data-testid="haul-finished-shop"
-              >Shop for this</Key
+            <!-- That is the answer to it: with nothing to take back, it goes. -->
+            <Key
+              onclick={() => {
+                onshop(next);
+                if (undo.length === 0)
+                  void putNewsAway(one.markets.map(finishedNews));
+              }}
+              data-testid="haul-finished-shop">Shop for this</Key
             >
           {/if}
           <Key

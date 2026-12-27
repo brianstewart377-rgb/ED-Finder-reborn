@@ -164,8 +164,7 @@ describe('a finished site, on Haul', () => {
       'aria-pressed',
       'true',
     );
-    // It stays until it is put away, and then it does not come back.
-    await fireEvent.click(within(line).getByTestId('haul-finished-seen'));
+    // That was the answer to it: it goes, and does not come back.
     expect(screen.queryByTestId(`haul-finished-${BUILT_IN}`)).toBeNull();
     unmount();
     render(HaulBoard);
