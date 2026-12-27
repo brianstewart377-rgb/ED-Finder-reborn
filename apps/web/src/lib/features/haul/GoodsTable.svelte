@@ -334,8 +334,10 @@
     text-align: right;
     white-space: nowrap;
   }
+  /* Room for the lit edge of a good that has just changed, on every line: the
+     names and the bars stay in line. */
   .haul-table tr > :first-child {
-    padding-left: 0.25rem;
+    padding-left: 0.6rem;
   }
   .haul-table tr > :last-child {
     padding-right: 0.25rem;
@@ -454,7 +456,6 @@
   }
   /* What has just come in: a lit edge, and how much of it. */
   .haul-row-brought th[scope='row'] {
-    padding-left: 0.6rem;
     box-shadow: inset 3px 0 0 var(--ok);
   }
   .haul-news {
@@ -463,8 +464,9 @@
     font-size: 0.78rem;
     font-weight: 600;
   }
-  .haul-part th {
+  .haul-table .haul-part th {
     padding-block: 0.3rem;
+    text-align: left;
   }
   .haul-part button {
     display: inline-flex;
@@ -634,17 +636,26 @@
     .haul-cell-carrier {
       order: 4;
     }
-    /* The mark down the side belongs to the whole card now. */
+    /* The mark down the side belongs to the whole card now, and stands in the
+       panel's own edge. */
     .haul-table .haul-row-brought th[scope='row'] {
-      padding-left: 0;
       box-shadow: none;
     }
     .haul-table tr.haul-row-brought {
-      padding-left: 0.6rem;
-      box-shadow: inset 3px 0 0 var(--ok);
+      position: relative;
+    }
+    .haul-table tr.haul-row-brought::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 -0.6rem;
+      width: 3px;
+      background: var(--ok);
     }
     .haul-table tr.haul-part {
       padding-block: 0.2rem;
+    }
+    .haul-table .haul-part th {
+      grid-column: 1 / -1;
     }
   }
 </style>

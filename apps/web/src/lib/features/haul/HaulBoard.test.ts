@@ -2429,9 +2429,15 @@ describe('the Haul page', () => {
         expect(cell).toHaveTextContent(
           `Test Commander One: ${b.by_carrier![IDS[0]].toLocaleString()} t. ABC-012: ${b.by_carrier![IDS[1]].toLocaleString()} t`,
         );
-        // Every row has a cell under every heading.
+        // Every row has a cell under every heading. The line that folds some
+        // of them has one across all four.
         for (const row of within(table).getAllByRole('row').slice(1))
-          expect(row.children).toHaveLength(4);
+          expect(
+            [...row.children].reduce(
+              (sum, cell) => sum + (cell as HTMLTableCellElement).colSpan,
+              0,
+            ),
+          ).toBe(4);
       } finally {
         width.mockRestore();
       }

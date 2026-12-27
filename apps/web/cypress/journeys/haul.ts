@@ -380,11 +380,27 @@ describe('What a member does on the Haul page', () => {
           for (const cell of table.querySelectorAll(
             'tr:not(.haul-row-delivered) > td:is(.haul-cell-buy, .haul-cell-needed)',
           )) {
+            // On a phone a good that no carrier holds shows one of the two:
+            // they are the same.
+            if (
+              width <= 640 &&
+              cell.matches('.haul-row-one > .haul-cell-needed')
+            )
+              continue;
             const box = cell.getBoundingClientRect();
             expect(box.width, `a figure ${at}`).to.be.greaterThan(30);
             expect(box.right, `a figure's right edge ${at}`).to.be.at.most(
               edge + 0.5,
             );
+          }
+          // The lines that fold the others begin at the left, on one line.
+          for (const fold of table.querySelectorAll('.haul-part button')) {
+            const box = fold.getBoundingClientRect();
+            expect(
+              box.left - scroll.getBoundingClientRect().left,
+              `a fold's left edge ${at}`,
+            ).to.be.lessThan(24);
+            expect(box.height, `a fold's height ${at}`).to.be.lessThan(48);
           }
           // "Split" is beside the good's name, clear of the bar; a good that is
           // delivered has no bar.
