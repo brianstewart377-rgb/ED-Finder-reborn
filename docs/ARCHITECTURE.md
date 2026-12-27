@@ -31,6 +31,10 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   the game's within the distance, about 500 for 50 ly and never more than 5,184.
   How near people live to each system of these lists is one look into the
   inhabited systems (`exobiology/people.py`), for at most 600 of them.
+- The rule is about the galaxy. A member's own journals are read when they are
+  asked for, by an index and within limits. The most at once is "Your 2026"
+  (`journal/year.py`): a month's lines at a time, one member at a time, and only
+  what they come to is kept, for a day.
 - **Strangers' files** are opened in one place only: the pictures for My codex, by the
   nightly work, in a container that has no network, no database and no rights
   (`deploy/codex_pictures.py`). The API and the page never open or fetch one.
@@ -84,7 +88,8 @@ jobs to the backups, is in `README.md`; why it came to be so is in
 ## Tests
 
 - **Vitest**: unit and component tests, every push.
-- **Cypress**: pass/fail user journeys in CI, with video and screenshots.
+- **Cypress**: pass/fail user journeys in CI, in Chrome and Firefox, with video
+  and screenshots.
 - **Playwright**: only map recordings on a real GPU, run on the owner's
   gaming PC.
 - A test lives in exactly one of these.
@@ -101,8 +106,10 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   (Almanac's Galaxy-Map, Cosmos) only draw.
   Use the generated API client in `apps/web/src/lib/api/`.
 - `apps/api`: Python 3.14, FastAPI, asyncpg. Parameterised SQL only.
-- `apps/importer`: the nightly work (the galaxy update, the scoring, Find's
-  facts and lists). It ships inside the API image.
+- `apps/importer`: the nightly work (the galaxy update, Find's rows, facts and
+  lists, Haul's markets, the histories). It ships inside the API image.
+- `apps/eddn_v3`: the listener to the live feed. An image and a container of its
+  own; it writes to its own part of the database and to nothing else.
 - `apps/edmc-plugin`: ED-Finder's plugin for EDMC, which members install on
   their own PCs. It runs in EDMC's own Python (3.13) with only what EDMC
   provides, and carries its own MIT licence. Its tests are with the other

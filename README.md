@@ -4,8 +4,9 @@ A colonisation helper for Elite Dangerous, built for one invite-only group of
 10–20 commanders (usually 2–3 online at once), served from a Raspberry Pi at
 home.
 
-The journey is **Find → Look up → Plan → Haul**, with BGS alongside and the
-galaxy map underneath. The full plan is in
+The journey is **Find → System → Plan → Haul**, with the galaxy map, Exobiology and
+the factions of members' systems beside it. The front page, **Now**, leads with what
+the member is doing. The full plan is in
 [`docs/plan-2026-11-08.pdf`](docs/plan-2026-11-08.pdf). What is built, what is
 being built now and what comes next is in [`docs/roadmap.md`](docs/roadmap.md);
 what was decided and measured, and why, is in [`docs/history`](docs/history/README.md).
@@ -23,9 +24,10 @@ reference: its history, PRs and research stay there.
 |---|---|
 | `apps/web` | The app: SvelteKit 2, Svelte 5, TypeScript. Almanac's Galaxy-Map draws the galaxy map and Cosmos draws the System Map. |
 | `apps/api` | The API: Python 3.14, FastAPI, asyncpg. |
-| `apps/importer` | Loads the Spansh galaxy dumps into PostgreSQL. |
-| `apps/eddn_v3` | The live EDDN listener: keeps station sightings. Running on the Pi since 14 November 2026. |
-| `packages` | Shared TypeScript: the generated API client and planner core. |
+| `apps/importer` | The nightly work: reads Spansh's files into PostgreSQL and keeps what Find and Haul go by. It ships inside the API image. |
+| `apps/eddn_v3` | The live EDDN listener: what players see at stations, on planets and in members' systems. Running on the Pi since 14 November 2026. |
+| `apps/edmc-plugin` | The plugin for EDMC that members install on their own PCs, with a README and a licence of its own. |
+| `packages` | Shared TypeScript: how the web app asks the API, and what it reads out of journals. |
 | `shared_contracts` | Shared Python used by the API and importer. |
 | `sql/v3` | Database migrations. |
 | `sql/measure` | Read-only scripts that report on the database. |
@@ -152,7 +154,7 @@ and can be changed in a `deploy.conf` file beside the script; see the top of
 the script.
 
 The API is also shown one folder from the machine, read-only: `EDFINDER_KEYS_DIR`
-(default `/etc/edfinder-keys`), as `/run/edfinder-keys`. It will hold the key
+(default `/etc/edfinder-keys`), as `/run/edfinder-keys`. It holds the key
 that locks the Frontier keys of members who agree to the carrier link. The
 folder has to be made first, closed to other users:
 
@@ -192,9 +194,10 @@ app asks the same search again with `wait_for_count`, which gives the count
 the whole statement time limit. If it still does not come, the page says
 "At least N matches; they could not be counted in time", and the rows stay.
 
-`warm` runs the searches visitors start with against the live site once:
-Find galaxy-wide, for Any and for each colony type, at 250 and 500 ly. It
-prints how long each took. A nightly job that reads a lot of the database
+`warm` runs the searches visitors start with against the live site once: across
+the whole band for any economy and for each one's strongest (at 250 and 500 ly),
+for each one's purest and for each pair (at 250 ly), and round Sol. It takes a
+little over two minutes and prints how long each took. A nightly job that reads a lot of the database
 pushes what those searches need out of memory, so
 `deploy/edfinder-find-warmup.service` runs `warm` whenever the galaxy update
 has ended, well or badly, or the weekly full backup has ended well (the
@@ -231,7 +234,8 @@ reaches back far enough (see "Which file" below) and applies it:
 |---|---|
 | `check` | Downloads the file and says what would change. Read only: the database is not touched. |
 | `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. With the Find-row update switched on (`EDFINDER_GALAXY_SCORES=on`), it then writes the Find rows of the systems on the waiting list, either way. |
-| `status` | Shows the last update, how many systems are on the waiting list, whether the Find-row update is switched on, how far Find's facts for each system have got (migration `031`), when Find's lists across the band were last written (migration `033`), which file each run takes, and the file on disk. |
+| `status` | Shows the last update, how many systems are on the waiting list, whether the Find-row update is switched on, how far Find's facts for each system have got (migration `031`), when Find's lists across the band were last written (migration `033`), whether Haul's markets read their file to its end, which file each run takes, and the file on disk. |
+| `markets` | Keeps what stations sell for Haul (migration `034`), from the stations file that the state refresh has downloaded, and the histories of the factions and the population. It runs straight after the state refresh and stops at `EDFINDER_MARKETS_STOP_AT` (04:15 UTC unless set); the next night carries on. |
 | `check-find-rows` | Builds the Find row of systems within 500 ly taken at random from the galaxy tables alone, and compares each with the row stored. Read only. |
 | `score` | The Find-row update: writes the Find rows of the systems on the waiting list. Needs no file. |
 | `reach` | Works out afresh which systems are within 500 ly and 250 ly of an inhabited system. Needs migration `028` (the Pi). |
@@ -372,16 +376,15 @@ The move to the Raspberry Pi is in [`docs/pi-move.md`](docs/pi-move.md).
 
 ## Find by economy: the facts, the lists and the search
 
-This is the ratings rebuild ("Ratings rebuild — design"; where it stands is in
-[`docs/roadmap.md`](docs/roadmap.md)). Find is to stop giving made-up scores:
-you pick one economy or two, and it lists systems by what the game's rules say
-their best body offers. This section is how that is kept and read.
+Find gives no made-up scores: you pick one economy or two, or none, and it lists
+systems by what the game's rules say their best body offers. This section is how
+that is kept and read; how it came about is in
+[`docs/history/ratings.md`](docs/history/ratings.md).
 
 Where migrations `031`, `032` and `033` are applied, the nightly work after the
 galaxy update (`score`) keeps Find's facts for each system in reach up to date
 (`v3_state.economy_facts`,
-`apps/importer/src/spansh_delta/economy_facts.py`; the ratings rebuild, build
-steps 4 and 5). Each row holds how many of the system's bodies we know, its
+`apps/importer/src/spansh_delta/economy_facts.py`). Each row holds how many of the system's bodies we know, its
 predicted ground slots, one number per economy and pair that puts it in Find's
 order, where the system is (its coordinates and the 32 ly cube of space,
 "cell", it is in), and the 19 counts Find's body filters use, copied from the
@@ -438,7 +441,7 @@ email is sent, and its last lines name what went wrong. A few odd systems that
 could not be worked out are no failure; more than 25 and more than 2% are.
 
 The API reads the table for `POST /api/find/economy`
-(`apps/api/src/edfinder_api/find_economy.py`; build step 5): the systems within a distance
+(`apps/api/src/edfinder_api/find_economy.py`): the systems within a distance
 of a point (250 ly at most), in order for one economy (strongest or purest)
 or for a pair. It takes the systems of the cells the sphere touches that pass
 the body-count filters (the counts are on the facts row), sorts them, then
@@ -1023,17 +1026,18 @@ Run these in `apps/web`:
 ```bash
 pnpm install --frozen-lockfile
 pnpm check
+pnpm lint
 pnpm test
 pnpm build
 ```
 
-Every pull request runs them too, with the lint and formatting checks and the
+Every pull request runs them too, with the formatting check and the
 shared packages' own checks (the `web` job in `.github/workflows/tests.yml`).
 
 The browser journeys (`apps/web/cypress/journeys`) are what a
-visitor does, start to finish, in a real browser: arriving, finding systems
-near Sol, opening one and reading its bodies and stations, and being told
-when Find cannot answer. Every pull request runs them in Chrome (the
+visitor or a member does, start to finish, in a real browser: finding a system
+and reading its page, planning, hauling, exobiology, the map, a phone's menu,
+signing in and out. Every pull request runs them in Chrome and in Firefox (the
 `journeys` job) and keeps a video. The API's answers are played back from
 files of real answers the live site gave (`apps/web/cypress/fixtures/journeys`),
 so they need no API and no database. A question the page asks that has no
