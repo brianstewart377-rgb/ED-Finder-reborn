@@ -3,7 +3,7 @@
 // site had noted anything of each PC it could only guess from the plugin as a
 // whole (exobiology/as-of.ts).
 import type { PluginKey } from '$lib/api/plugin';
-import { LANGUAGE } from '$lib/words/figures';
+import { inARow } from '$lib/words/in-a-row';
 
 /** The site hears of the game some minutes after it happened. */
 const ABOUT_THE_SAME_MS = 10 * 60_000;
@@ -74,10 +74,7 @@ export function called(
 export const calledAll = (
   keys: readonly PluginKey[],
   commanders?: readonly string[],
-): string =>
-  new Intl.ListFormat(LANGUAGE).format(
-    keys.map(({ label }) => called(label, commanders)),
-  );
+): string => inARow(keys.map(({ label }) => called(label, commanders)));
 
 /** "The laptop sends no exploration." */
 export function silentLine(

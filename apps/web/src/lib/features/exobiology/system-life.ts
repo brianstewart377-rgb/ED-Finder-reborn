@@ -15,6 +15,7 @@ import {
   shortBody,
   type Pays,
 } from './exobiology';
+import { inARow } from '$lib/words/in-a-row';
 
 const planets = (count: number): string =>
   `${figure(count)} planet${count === 1 ? '' : 's'}`;
@@ -113,10 +114,7 @@ export function namesOf(
   life: ExobiologySystemLife,
   bodies: readonly ExobiologyPlanetLife[],
 ): string {
-  const names = bodies.map(({ body_name }) =>
-    shortBody({ body_name }, life.system.name),
+  return inARow(
+    bodies.map(({ body_name }) => shortBody({ body_name }, life.system.name)),
   );
-  return names.length < 2
-    ? names.join('')
-    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }

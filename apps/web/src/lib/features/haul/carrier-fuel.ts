@@ -14,7 +14,7 @@
 // A squadron's carrier is another ship with another mass, and none of Haul's.
 import type { HaulCarrierPlace } from '$lib/api/client';
 import { LANGUAGE } from '$lib/words/figures';
-import { ago } from './carrier-link';
+import { ago } from '$lib/words/ago';
 import { CARRIER_JUMP_LY } from './carrier-where';
 import { CARRIER_CAPACITY_T, lightYears, tonnes } from './haul';
 

@@ -7,6 +7,7 @@ import type {
   CarrierLinkAnswer,
   HaulCarrier,
 } from '$lib/api/client';
+import { ago } from '$lib/words/ago';
 
 /** The number of the wording below. The page sends it with the press, and the
  * site refuses one that is not in force (CONSENT_VERSION in
@@ -53,19 +54,6 @@ export function sayNoToFuel(
     // Private windows and full storage: it lasts until the page closes.
   }
   return said;
-}
-
-/** "14 minutes ago", counted from `nowMs`. */
-export function ago(iso: string, nowMs: number): string {
-  const then = Date.parse(iso);
-  if (Number.isNaN(then)) return 'a while ago';
-  const minutes = Math.max(0, Math.floor((nowMs - then) / 60_000));
-  if (minutes < 1) return 'less than a minute ago';
-  if (minutes === 1) return '1 minute ago';
-  if (minutes < 60) return `${minutes} minutes ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
-  return `${Math.floor(hours / 24)} days ago`;
 }
 
 /** What Haul counts on the member's carriers, to tell whether an old list

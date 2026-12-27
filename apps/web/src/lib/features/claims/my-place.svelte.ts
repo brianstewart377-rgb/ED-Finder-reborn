@@ -13,7 +13,7 @@ import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
-import { ago } from '$lib/features/haul/carrier-link';
+import { ago } from '$lib/words/ago';
 import { percentDone, tonnes } from '$lib/features/haul/haul';
 import {
   followsTheGame,

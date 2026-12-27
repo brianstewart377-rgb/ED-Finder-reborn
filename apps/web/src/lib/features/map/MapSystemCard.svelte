@@ -20,6 +20,7 @@
   import { parseId64 } from '$lib/domain/id64';
   import { stellarPresentation } from '$lib/spatial/stellar-presentation';
   import { findNearHref, leftToBrowser } from './map-href';
+  import { apart } from '$lib/spatial/apart';
 
   let {
     system,
@@ -62,13 +63,7 @@
   const distances = $derived(
     from
       .filter((one) => one.id64 !== system.id64)
-      .map(
-        (one) =>
-          `${figureTo(
-            Math.hypot(system.x - one.x, system.y - one.y, system.z - one.z),
-            2,
-          )} ly from ${one.name}`,
-      ),
+      .map((one) => `${figureTo(apart(system, one), 2)} ly from ${one.name}`),
   );
   const nearHref = $derived(findNearHref(system.id64, search));
 

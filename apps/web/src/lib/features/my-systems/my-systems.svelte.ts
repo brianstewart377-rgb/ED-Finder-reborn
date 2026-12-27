@@ -17,7 +17,7 @@ import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { isId64 } from '$lib/domain/id64';
 import { claimMarks, isGone } from '$lib/features/build/claim-marks';
-import { ago } from '$lib/features/haul/carrier-link';
+import { ago } from '$lib/words/ago';
 import { carrierSystem } from '$lib/features/haul/carrier-where';
 import { systemOverviews } from '$lib/features/plan/overview';
 import { recentSystems } from '$lib/persistence/recent-systems';
