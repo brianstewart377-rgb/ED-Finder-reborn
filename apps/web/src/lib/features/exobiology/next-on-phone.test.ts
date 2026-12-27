@@ -115,7 +115,6 @@ it('goes to EDMC in one press, and the one after it with Done', async () => {
   // Nothing to copy: the game is not on the phone. Done is there without EDMC too.
   expect(screen.queryByTestId('exo-go')).toBeNull();
   expect(key('Done')).not.toBeNull();
-  expect((await axe.run(document.body)).violations).toEqual([]);
   await fireEvent.click(key(TO_EDMC)!);
   expect(sent()).toEqual([FIRST.system.name]);
   await waitFor(() => expect(card()).toHaveTextContent('Next in EDMC'));
@@ -128,6 +127,18 @@ it('goes to EDMC in one press, and the one after it with Done', async () => {
     FIRST.targets.map(() => 'done'),
   );
   await waitFor(() => expect(key('Done, send the next')).not.toBeNull());
+});
+
+// By itself: on a slow machine the check of a page takes seconds.
+it('can be used by everybody', async () => {
+  // A few of them: each has the same things on it.
+  vi.mocked(api.getExobiologyTargets).mockResolvedValue({
+    ...real,
+    stops: real.stops.slice(0, 3),
+  });
+  await open();
+  await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());
+  expect((await axe.run(document.body)).violations).toEqual([]);
 });
 
 it('goes before what is left of a trip, and so does the one after it', async () => {
