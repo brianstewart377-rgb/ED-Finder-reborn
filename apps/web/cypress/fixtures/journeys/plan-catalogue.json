@@ -505,6 +505,10 @@
       },
       "unlocks": [
         {
+          "kind": "system",
+          "text": "Security Installations"
+        },
+        {
           "kind": "strong_link",
           "text": "UC & VG, Commodities at Pirate, Scientific or Military Outposts"
         }
@@ -1147,7 +1151,12 @@
         "standard_of_living": 7.0,
         "development_level": 0.0
       },
-      "unlocks": [],
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Civilian Hub"
+        }
+      ],
       "strong_link_value": 0.4,
       "weak_link_value": 0.05,
       "is_colony_port": false
@@ -1175,7 +1184,12 @@
         "standard_of_living": 3.0,
         "development_level": 0.0
       },
-      "unlocks": [],
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Civilian Hub"
+        }
+      ],
       "strong_link_value": 0.4,
       "weak_link_value": 0.05,
       "is_colony_port": false
@@ -1203,7 +1217,12 @@
         "standard_of_living": 10.0,
         "development_level": 0.0
       },
-      "unlocks": [],
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Civilian Hub"
+        }
+      ],
       "strong_link_value": 0.8,
       "weak_link_value": 0.05,
       "is_colony_port": false
@@ -1231,7 +1250,12 @@
         "standard_of_living": 0.0,
         "development_level": 0.0
       },
-      "unlocks": [],
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Extraction Hub"
+        }
+      ],
       "strong_link_value": 0.4,
       "weak_link_value": 0.05,
       "is_colony_port": false
@@ -1259,7 +1283,12 @@
         "standard_of_living": 0.0,
         "development_level": 0.0
       },
-      "unlocks": [],
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Extraction Hub"
+        }
+      ],
       "strong_link_value": 0.4,
       "weak_link_value": 0.05,
       "is_colony_port": false
@@ -1287,7 +1316,12 @@
         "standard_of_living": -2.0,
         "development_level": 0.0
       },
-      "unlocks": [],
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Extraction Hub"
+        }
+      ],
       "strong_link_value": 0.8,
       "weak_link_value": 0.05,
       "is_colony_port": false
