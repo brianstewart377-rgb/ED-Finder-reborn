@@ -74,6 +74,7 @@ round corners instead.
 | `StatBar`, `BigNumber` | One line to compare by; the figure a panel is about                            |
 | `SystemName`           | A system's name with its copy button                                           |
 | `ask()`                | A question that has to be answered first, in place of the browser's grey box   |
+| `Grip`                 | The handle of a row that is moved by hand (`rows-by-hand.svelte.ts`)           |
 
 Ask only where Undo cannot bring it back: otherwise do it, and say so with the
 way back beside it.

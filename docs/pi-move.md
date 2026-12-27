@@ -27,8 +27,9 @@ ones still open on the Pi on 27 November:
   (section 6).
 - Section 7 has one unticked line (an uptime check from outside, the
   error-tracking address, a health page). `pi_report.py` and the reports to
-  healthchecks.io cover part of it; what is left has not been looked at
-  since the move.
+  healthchecks.io cover part of it, and since 23 December the half-hourly check
+  asks for the site from outside too; the rest has not been looked at since the
+  move.
 - Section 8's unticked lines were overtaken when the old server ended on
   15 November.
 
