@@ -295,7 +295,7 @@
       keys={offered.length > 1 ? keys : undefined}
     >
       Up to {COMPARE_MAX} systems side by side: press Compare on each in Find, or
-      in your saved systems.
+      in your bookmarks.
     </Nothing>
   {:else}
     <div class="compare-heading">

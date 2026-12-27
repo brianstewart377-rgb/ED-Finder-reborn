@@ -428,6 +428,11 @@ export function padText(pad: string | null | undefined): string {
   return (pad && PAD_NAMES[pad]) || 'pad not known';
 }
 
+/** The pads that were looked for: "a medium pad or larger", "a large pad". */
+export function padOrLarger(pad: string): string {
+  return `a ${padText(pad)}${pad === 'L' ? '' : ' or larger'}`;
+}
+
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The game says nothing when a site is finished unless the member is docked

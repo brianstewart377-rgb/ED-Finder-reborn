@@ -15,7 +15,7 @@
   import { aboardAll } from './carrier-fit';
   import {
     carrierLabel,
-    padText,
+    padOrLarger,
     rememberedOptions,
     togetherTable,
     tonnes,
@@ -147,9 +147,9 @@
   {/if}
   {#if found?.position_known}
     <p class="note" data-testid="haul-loads-searched">
-      Stations within {found.radius_ly} ly of {systemName}, with a {padText(
+      Stations within {found.radius_ly} ly of {systemName}, with {padOrLarger(
         found.pad,
-      )} or bigger. What you choose in Where to buy counts here too.
+      )}. What you choose in Where to buy counts here too.
     </p>
   {/if}
   <details class="how" data-testid="haul-loads-how">

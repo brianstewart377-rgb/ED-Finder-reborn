@@ -60,6 +60,7 @@
     matchesText,
     needsChanged,
     orderedStations,
+    padOrLarger,
     padText,
     rememberOptions,
     rememberSearch,
@@ -343,7 +344,7 @@
   function searchedWith(found: HaulSellersAnswer): string {
     const parts = [
       `Stations within ${found.radius_ly} ly of ${found.near_name ?? (together ? (found.system_name ?? 'your builds') : 'the build')}`,
-      `with a ${padText(found.pad)} or bigger`,
+      `with ${padOrLarger(found.pad)}`,
     ];
     if (found.max_arrival_ls) parts.push(arrivalText(found.max_arrival_ls));
     if (found.no_surface) parts.push('not on a surface');

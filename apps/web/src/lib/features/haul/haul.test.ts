@@ -34,6 +34,7 @@ import {
   matchesText,
   newestGroup,
   orderedStations,
+  padOrLarger,
   padText,
   needsChanged,
   onCarrier,
@@ -179,6 +180,8 @@ describe('the Haul page’s words and numbers', () => {
     expect(lightSeconds(null)).toBe('not known');
     expect(fromArrival(1234.4)).toBe('1,234 ls from the star');
     expect(padText('L')).toBe('large pad');
+    expect(padOrLarger('M')).toBe('a medium pad or larger');
+    expect(padOrLarger('L')).toBe('a large pad');
     expect(padText(null)).toBe('pad not known');
     expect(credits(5103)).toBe('5,103 cr');
     expect(ageText('2025-04-11T09:00:00Z', now)).toBe('today');
