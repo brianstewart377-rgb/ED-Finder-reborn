@@ -346,6 +346,8 @@
         pickSystem(build.system_id64);
       at.chosen = build.market_id;
       void list?.fold();
+      // Choosing shuts the panel; it opens once that is done.
+      void tick().then(() => (panel = 'where'));
     }}
   />
   {#if planned.failed}
