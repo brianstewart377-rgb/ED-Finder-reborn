@@ -400,8 +400,7 @@
       <div class="card-keys">{@render haulKey()}</div>
     </div>
   {:else}
-    <!-- What the page says above the cards of a system with no plan is not
-         said again on each: this one is as small as what is known of it. -->
+    <!-- With no plan it is as small as what is known of it. -->
     <div
       class="card-known"
       class:counts-only={system.building.length === 0}

@@ -5,6 +5,7 @@
   import { Star } from '@lucide/svelte';
   import { resolve } from '$app/paths';
   import CopyText from '$lib/components/CopyText.svelte';
+  import { sitesLeftOut } from './new-site';
   import { systemLabel, type SystemOverview } from './overview';
   import PlanIcon from './PlanIcon.svelte';
 
@@ -21,6 +22,13 @@
   } = $props();
 
   const label = $derived(systemLabel(system));
+  const leftOut = sitesLeftOut(
+    typeof localStorage === 'undefined' ? null : localStorage,
+  );
+  /** Real sites that its plan does not have, but for those left out of it. */
+  const outside = $derived(
+    system.notInPlan.filter((market) => !leftOut.includes(market)).length,
+  );
   const changed = $derived(
     system.changedAt
       ? new Intl.DateTimeFormat(LANGUAGE, { dateStyle: 'medium' }).format(
@@ -38,7 +46,8 @@
   <span class="count"
     ><PlanIcon kind="complete" />
     {system.counts.complete} finished{#if system.counts.failed}, {system.counts
-        .failed} failed{/if}</span
+        .failed} failed{/if}{#if outside}<small>{outside} not in the plan</small
+      >{/if}</span
   >
   <span class="more"
     >{[people, whose, changed].filter(Boolean).join(' · ')}</span
@@ -81,6 +90,10 @@
   .count {
     font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
+  }
+  .count small {
+    display: block;
+    color: var(--warn);
   }
   .more {
     color: var(--text-muted);

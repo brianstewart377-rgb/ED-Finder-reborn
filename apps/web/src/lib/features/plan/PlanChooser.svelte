@@ -33,6 +33,8 @@
   import { peopleOnCard } from '$lib/features/factions/people';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import SidePanel from '$lib/components/SidePanel.svelte';
+  import SavedSystems from '$lib/features/notes/SavedSystems.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import {
     colonyProjects,
@@ -147,6 +149,10 @@
   const whoseOf = (id64: string): string | null =>
     whoseText(whose.get(id64) ?? { fids: [], claimed: false }, commanders);
 
+  // Where to claim next: the member's saved systems, each with whether it can
+  // be claimed now. Nothing of them is asked for before the panel is opened.
+  let savedOpen = $state(false);
+  let savedKey = $state<HTMLElement>();
   let grid = $state<HTMLElement>();
   let onlySwitch = $state<HTMLButtonElement>();
   /** Stars a system or takes the star off. The card may move, or go when only
@@ -213,7 +219,20 @@
         >{/if}
       {#if systems.length > 0}<CommanderSwitch {commanders} />{/if}
       {#if $auth.authenticated}
-        <Key href={resolve('/system/factions')}>Factions</Key>
+        <div class="plan-choose-ways">
+          <Key
+            aria-haspopup="dialog"
+            aria-expanded={savedOpen}
+            aria-controls={savedOpen ? 'build-saved-systems' : undefined}
+            title="The systems you saved, and which can be claimed now"
+            onclick={({ currentTarget }) => {
+              savedKey = currentTarget;
+              savedOpen = !savedOpen;
+            }}
+            data-testid="build-saved">Saved systems</Key
+          >
+          <Key href={resolve('/system/factions')}>Factions</Key>
+        </div>
       {/if}
       {#if systems.length > 0}
         <div class="plan-choose-only">
@@ -264,6 +283,12 @@
       <p class="state-copy" data-testid="plan-choose-none">
         Haul has no construction sites of yours yet. It learns of one when you
         dock there with the ED-Finder plugin running in EDMC.
+      </p>
+    {/if}
+    {#if settled && !planAccount.waiting && $auth.authenticated && systems.every(({ plan }) => !plan)}
+      <p class="state-copy" data-testid="plan-choose-raven">
+        Planned on Raven Colonial already? Open the system and press Import from
+        Raven.
       </p>
     {/if}
 
@@ -350,6 +375,16 @@
       </ul>
     {/if}
   </section>
+  <SidePanel
+    id="build-saved-systems"
+    heading="Saved systems"
+    width="wide"
+    open={savedOpen}
+    trigger={savedKey}
+    onclose={() => (savedOpen = false)}
+  >
+    <SavedSystems />
+  </SidePanel>
 </main>
 
 <style>
@@ -422,6 +457,10 @@
     gap: 0.35rem;
     color: var(--text-muted);
     font-size: 0.9rem;
+  }
+  .plan-choose-ways {
+    display: flex;
+    gap: 0.5rem;
   }
   .plan-choose-only {
     display: flex;

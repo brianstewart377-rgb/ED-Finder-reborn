@@ -13,6 +13,7 @@ import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { claimMarks } from '$lib/features/build/claim-marks';
+import { claimAnswer } from '$lib/features/claims/fixtures';
 import { dayText } from '$lib/features/build/first-port';
 import {
   SHIP_SYSTEM,
@@ -28,13 +29,14 @@ import {
 import PlanChooser from './PlanChooserTestHost.svelte';
 import axe from 'axe-core';
 import type { PlanBodiesV1, PlanEvaluationV1 } from '$lib/api';
-import { toPlanRequest } from './model';
+import { plannerToRecord, toPlanRequest } from './model';
 import { leaveOut } from './new-site';
 import { STAT_ROWS, signedStat } from './stats-presentation';
 import real from './__fixtures__/plan-propose-real.json';
 import stats from './__fixtures__/plan-stats-real.json';
 import weighted from './__fixtures__/plan-stats-weighted-real.json';
 import { keep, realModel, realRecord } from './__fixtures__/kept-plan';
+import lpSystem from '../../../../cypress/fixtures/journeys/lp-634-1/system.json';
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
@@ -45,6 +47,8 @@ vi.mock('$lib/api/client', async (original) => ({
   autocompleteSystems: vi.fn(),
   evaluateV3Plan: vi.fn(),
   listV3PlanBodies: vi.fn(),
+  getSystemNotes: vi.fn(),
+  getCanClaim: vi.fn(),
 }));
 // The queue itself is tested alone (polite-queue.test.ts); one is shared by
 // the whole page, so here each test has its own.
@@ -403,6 +407,7 @@ describe('choosing the system to plan', () => {
     render(PlanChooser);
     expect(screen.getByTestId('plan-choose-sign-in')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Factions' })).toBeNull();
+    expect(screen.queryByTestId('build-saved')).toBeNull();
     const choice = within(
       screen.getByRole('navigation', { name: 'Plan or Haul' }),
     );
@@ -810,6 +815,78 @@ describe('choosing the system to plan', () => {
       const left = /(\d+) needs? attention/u.exec(again.textContent);
       expect(left ? Number(left[1]) : 0).toBe(count - 2);
     });
+
+    it('are said on the line of a system where nothing goes on, too', async () => {
+      const done = realModel();
+      for (const site of done.sites) site.status = 'complete';
+      keep(
+        plannerToRecord(done, undefined, {
+          now: '2025-01-01T00:00:00.000Z',
+          systemName: real.system_name,
+        }),
+      );
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites: [1, 2].map((market) => ({
+          ...outside(market),
+          state: 'complete',
+          progress: 1,
+        })),
+      });
+      leaveOut(localStorage, 2);
+      render(PlanChooser);
+      const line = await cardOf(REAL_SYSTEM);
+      await vi.waitFor(() =>
+        expect(line).toHaveTextContent('1 not in the plan'),
+      );
+      expect(line).toHaveAttribute('data-system-line');
+    });
+  });
+
+  it('has the saved systems a press away, each with whether it can be claimed, and asks nothing of them before', async () => {
+    const saved = lpSystem as { id64: string; name: string };
+    vi.mocked(api.getCanClaim).mockImplementation(claimAnswer);
+    vi.mocked(api.getSystemNotes).mockResolvedValue([
+      {
+        system_id64: parseId64(saved.id64),
+        system_name: saved.name,
+        place: { x: lpSystem.x_ly, y: lpSystem.y_ly, z: lpSystem.z_ly },
+        bookmarked: true,
+        note: '',
+        changed_at: '2026-12-03T10:00:00Z',
+      },
+    ]);
+    render(PlanChooser);
+    await cardOf(TWO_SITE_SYSTEM);
+    expect(api.getSystemNotes).not.toHaveBeenCalled();
+    const key = screen.getByRole('button', { name: 'Saved systems' });
+    key.focus();
+    await fireEvent.click(key);
+    const panel = screen.getByRole('dialog', { name: 'Saved systems' });
+    expect(
+      await within(panel).findByRole('heading', { name: saved.name }),
+    ).toBeVisible();
+    await vi.waitFor(() =>
+      expect(
+        panel.querySelector('[data-can-claim]:not([data-can-claim=waiting])'),
+      ).not.toBeNull(),
+    );
+    expect(vi.mocked(api.getCanClaim).mock.calls[0][0]).toEqual([saved.id64]);
+    await fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(panel).not.toBeVisible();
+    expect(key).toHaveFocus();
+  });
+
+  it('tells somebody with no plan yet how to bring one from Raven Colonial, and nobody else', async () => {
+    const { unmount } = render(PlanChooser);
+    await cardOf(TWO_SITE_SYSTEM);
+    expect(await screen.findByTestId('plan-choose-raven')).toHaveTextContent(
+      'Planned on Raven Colonial already? Open the system and press Import from Raven.',
+    );
+    unmount();
+    keep(realRecord());
+    render(PlanChooser);
+    await cardOf(REAL_SYSTEM);
+    expect(screen.queryByTestId('plan-choose-raven')).toBeNull();
   });
 
   it('has no axe violations, with and without a plan', async () => {
