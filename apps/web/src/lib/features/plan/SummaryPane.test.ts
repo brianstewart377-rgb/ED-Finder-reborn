@@ -881,6 +881,7 @@ describe('system unlocks and the haul', () => {
       'System stats',
       'Needs attention (6)',
       'Building now',
+      'Next',
       'Population',
       'System unlocks (9)',
       'Haul',
