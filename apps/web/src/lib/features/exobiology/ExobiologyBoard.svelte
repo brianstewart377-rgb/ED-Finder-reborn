@@ -319,11 +319,13 @@
   );
   const lead = $derived(leadingStops(waiting));
   let list = $state<HTMLUListElement>();
+  let nextStop = $state<NextStop>();
   const account = $derived($auth.user?.account_id);
   // Everything here is for the member and not for one commander, what they have
   // sampled too.
+  const forAll = $derived(($auth.user?.commander_names?.length ?? 0) > 1);
   const skipMeans = $derived(
-    ($auth.user?.commander_names?.length ?? 0) > 1
+    forAll
       ? 'Off the list for all your commanders, until you put it back'
       : 'Off the list until you put it back',
   );
@@ -453,6 +455,7 @@
     if (before) {
       ({ answer, now, start, filled, follows, begun, species, order, aside } =
         before);
+      searchFolded = answer !== null && answer.stops.length > 0;
       ready = true;
       forFrontPage = thisList();
     }
@@ -868,6 +871,7 @@
       <div class="list" {@attach noticeUse}>
         {#key answer}
           {#if answer.total > 0}<NextStop
+              bind:this={nextStop}
               stop={waiting[0]?.stop ?? null}
               way={waiting[0] ? wayTo(waiting[0].stop) : ''}
               planets={waiting[0]?.open ?? []}
@@ -878,6 +882,7 @@
               onmark={markPlanets}
               onundo={(planets) => markPlanets(planets, null)}
               {skipMeans}
+              {forAll}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
             />{/if}
         {/key}
@@ -1071,7 +1076,10 @@
                       <Key
                         aria-label={`Skip ${stop.system.name}`}
                         title={skipMeans}
-                        onclick={() => markPlanets(open, 'skip')}>Skip</Key
+                        onclick={() => {
+                          nextStop?.skipped(stop.system.name, open);
+                          markPlanets(open, 'skip');
+                        }}>Skip</Key
                       >
                       <AddToTrip
                         stops={[asStop({ stop, open })]}
@@ -1118,6 +1126,7 @@
       {skipMeans}
       {whose}
       onmark={(as) => {
+        if (as === 'skip') nextStop?.skipped(target.body_name, [target]);
         markPlanets([target], as);
         opened = null;
       }}

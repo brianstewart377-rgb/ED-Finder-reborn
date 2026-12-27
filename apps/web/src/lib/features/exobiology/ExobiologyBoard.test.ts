@@ -834,6 +834,7 @@ describe('all the high-value species', () => {
 describe('the next stop', () => {
   const go = () => screen.getByTestId('exo-go');
   const card = () => screen.getByTestId('exo-next');
+  const said = () => document.querySelector<HTMLElement>('.exo-said')!;
 
   it('is one line, what to check, and one button that keeps moving on', async () => {
     await openAndSearch();
@@ -910,6 +911,27 @@ describe('the next stop', () => {
     expect(kept().marks[FIRST.targets[0].body_id]).toBe('skip');
     expect(copied).not.toHaveBeenCalled();
     expect(go()).toHaveTextContent('Copy next target');
+    expect(said()).toHaveTextContent(`Skipped ${FIRST.system.name}.`);
+  });
+
+  it('says for whom it is skipped, wherever that was pressed, with the way back beside it', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: {
+        commander_names: ['Test Commander One', 'Test Commander Two'],
+      } as AuthState['user'],
+    });
+    await openAndSearch();
+    await fireEvent.click(
+      screen.getByRole('button', { name: `Skip ${SECOND.system.name}` }),
+    );
+    expect(said()).toHaveTextContent(
+      `Skipped ${SECOND.system.name} for all your commanders.`,
+    );
+    expect(rowsShown()).toHaveLength(real.stops.length - 1);
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(rowsShown()).toHaveLength(real.stops.length);
   });
 
   it('says how to copy by hand where copying is refused', async () => {
@@ -1776,6 +1798,13 @@ describe('the list on the map', () => {
     await open();
     expect(await screen.findByTestId('exo-table')).toBeVisible();
     expect(asked).toHaveBeenCalledTimes(1);
+    // On a phone the search is one line again, so that the next target is where
+    // it was left.
+    expect(
+      within(screen.getByTestId('searched-for')).getByRole('button', {
+        name: 'Change',
+      }),
+    ).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('is gone for somebody else, and after signing out', async () => {

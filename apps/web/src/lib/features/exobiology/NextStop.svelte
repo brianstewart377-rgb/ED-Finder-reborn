@@ -39,6 +39,7 @@
     onundo,
     onwhy,
     skipMeans,
+    forAll = false,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
@@ -59,6 +60,8 @@
     onwhy: (planet: ExobiologyTarget) => void;
     /** What Skip does, in a few words. */
     skipMeans: string;
+    /** The member has more commanders than one, and it is skipped for each. */
+    forAll?: boolean;
   } = $props();
 
   const LINES = 3;
@@ -106,10 +109,18 @@
     if (following) said = `Done with ${name}. ${await copy(following)}`;
   }
 
+  /** Says what was skipped, here or further down the page, beside the way back. */
+  export function skipped(
+    name: string,
+    which: readonly ExobiologyTarget[],
+  ): void {
+    said = `Skipped ${name}${forAll ? ' for all your commanders' : ''}.`;
+    last = which;
+  }
+
   function skip(): void {
     if (stop === null) return;
-    said = `Skipped ${stop.system.name}.`;
-    last = planets;
+    skipped(stop.system.name, planets);
     onmark(planets, 'skip');
   }
 
