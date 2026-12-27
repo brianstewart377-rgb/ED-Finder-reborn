@@ -6,11 +6,15 @@
   //
   // A level runs from nothing to `max`. A balance runs both ways from the
   // middle, from -max to +max: below is red, above is green.
+  import Term from '$lib/features/explore/Term.svelte';
+  import type { WordId } from '$lib/words/glossary';
+
   let {
     value,
     max,
     text,
     label,
+    means,
     kind = 'level',
     tone = 'plain',
   }: {
@@ -19,6 +23,9 @@
     /** The figure as it is written: "9.8", "42+", "24%", "+133". */
     text: string;
     label?: string;
+    /** The glossary's entry that says what the label means. Not where the
+     * gauge stands on something that is pressed itself. */
+    means?: WordId;
     kind?: 'level' | 'balance';
     tone?: 'plain' | 'good';
   } = $props();
@@ -92,7 +99,9 @@
     {/if}
     <strong>{text}</strong>
   </div>
-  {#if label}<figcaption>{label}</figcaption>{/if}
+  {#if label}<figcaption>
+      {#if means}<Term of={means} {label} />{:else}{label}{/if}
+    </figcaption>{/if}
 </figure>
 
 <style>

@@ -13,6 +13,7 @@
   import { applyLegacyHash } from '$lib/routing/legacy-hash';
   import Beat from './Beat.svelte';
   import LateSystemOverlay from './LateSystemOverlay.svelte';
+  import WordsFoot from './WordsFoot.svelte';
 
   let { children } = $props<{ children: import('svelte').Snippet }>();
   const persistence = usePersistenceContext();
@@ -94,6 +95,10 @@
 <Beat />
 <a class="skip-link" href="#main-content">Skip to main content</a>
 {#key turn}
-  <div id="main-content" tabindex="-1">{@render children()}</div>
+  <div id="main-content" tabindex="-1">
+    {@render children()}
+    <!-- The Map is as high as the window, with no foot. -->
+    {#if page.url.pathname !== '/map'}<WordsFoot />{/if}
+  </div>
   {#if exploreSelection}<LateSystemOverlay id64={detailId} />{/if}
 {/key}

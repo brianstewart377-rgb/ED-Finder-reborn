@@ -8,6 +8,9 @@ import {
 import axe from 'axe-core';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GLOSSARY } from '$lib/words/glossary';
+import BigNumber from './BigNumber.svelte';
+import Gauge from './Gauge.svelte';
 import KitTestHost from './KitTestHost.svelte';
 
 afterEach(() => {
@@ -167,5 +170,27 @@ describe('the kit', () => {
       rules: { 'color-contrast': { enabled: false } },
     });
     expect(result.violations).toEqual([]);
+  });
+
+  it('says what a figure’s name means, where the glossary has it', async () => {
+    render(BigNumber, { label: 'T2', means: 't2', value: 5 });
+    render(Gauge, {
+      label: 'Wealth',
+      means: 'wealth',
+      value: 5,
+      max: 9,
+      text: '+5',
+    });
+    for (const [name, id] of [
+      ['T2', 't2'],
+      ['Wealth', 'wealth'],
+    ] as const) {
+      screen.getByRole('button', { name }).focus();
+      await vi.waitFor(() =>
+        expect(screen.getByRole('tooltip')).toHaveTextContent(
+          GLOSSARY[id].says,
+        ),
+      );
+    }
   });
 });

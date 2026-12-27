@@ -79,6 +79,10 @@ The side panel (`components/SidePanel.svelte`) and the explained word
 (`primary-button`, `secondary-button`, `quiet-button`, `kit-pill`, `panel`,
 `panel-heading`, `plan-pane`) wear the same paint.
 
+What a word means is written once, in `lib/words/glossary.ts`: `<Term of="t2" />`
+puts it on the word, and "What the words mean" at the foot of every page lists
+them all. A `help` of its own is for what only that place knows (a date, a hold).
+
 Find and Exobiology share four more, in `lib/features/explore`: `SearchStage`
 (the search at the left, what it found beside it; on a phone the search folds
 into one line once it has found something), `SystemTile` in a `FoundList`
