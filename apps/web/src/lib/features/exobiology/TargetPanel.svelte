@@ -149,8 +149,8 @@
           ? 'That is all the life here that you have not sampled. The list goes by the well paid species alone.'
           : 'Nobody has counted the life here: that is the well paid species alone.'}
         {#if there}
-          About {first.text} on average, how likely it is to be there counted. {there.text}
-          {there.label}, the odds of the bonus counted.
+          About {first.text} on average: how likely it is to be there, and the odds
+          of the bonus, counted.
         {:else}
           About {millions(target.pay_cr, 0)}, the odds of the bonus counted{target.evidence ===
           'known'

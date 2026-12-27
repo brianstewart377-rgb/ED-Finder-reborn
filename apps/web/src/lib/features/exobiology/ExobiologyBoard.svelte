@@ -65,6 +65,7 @@
   import CodexMark from './CodexMark.svelte';
   import { pickedOne, type Whose } from './codex-mark';
   import {
+    IF_ALL_THERE,
     betterFurtherOut,
     canLookFurther,
     bonusBadge,
@@ -1169,6 +1170,10 @@
               {@const [pay, ...more] = payFigures(
                 stop,
                 open.length ? open : stop.targets,
+              ).filter(
+                // One planet's own line has it already.
+                ({ label }, at) =>
+                  at === 0 || label !== IF_ALL_THERE || planets.length > 1,
               )}
               <li data-testid="exo-stop" data-stop={stop.system.id64}>
                 <SystemTile

@@ -10,7 +10,13 @@ import type {
 import { lightYears } from '$lib/features/haul/haul';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
-import { lifeOn, millions, onDay } from './exobiology';
+import {
+  IF_ALL_THERE,
+  allWithBonus,
+  lifeOn,
+  millions,
+  onDay,
+} from './exobiology';
 import { counted } from './my-samples';
 
 /** The nearest first, or the best paid. */
@@ -25,7 +31,7 @@ export type PassedSystem = Readonly<{
   /** "18 December 2026" */
   passedOn: string;
   planets: readonly ExobiologyTarget[];
-  /** The pay together, of those as sure as the first. */
+  /** The pay together: on average of those that are known, else all of it with the bonus. */
   worthCr: number;
   known: boolean;
 }>;
@@ -74,9 +80,12 @@ export function bySystem(
       away: typeof distance_ly === 'number' ? lightYears(distance_ly) : null,
       passedOn: onDay(last),
       planets: here,
-      worthCr: here
-        .filter((one) => one.evidence === best.evidence)
-        .reduce((sum, one) => sum + one.pay_cr, 0),
+      worthCr:
+        best.evidence === 'known'
+          ? here
+              .filter((one) => one.evidence === 'known')
+              .reduce((sum, one) => sum + one.pay_cr, 0)
+          : allWithBonus(here),
       known: best.evidence === 'known',
     };
   });
@@ -84,7 +93,7 @@ export function bySystem(
 
 /** What the figure beside a system is: its best paid with their chance in it. */
 export const payMeans = ({ known }: PassedSystem): string =>
-  known ? 'on average' : 'if it is there';
+  known ? 'on average' : IF_ALL_THERE;
 
 /** One as a stop, of a planned trip or in EDMC: the planets to land on are its
  * words. */

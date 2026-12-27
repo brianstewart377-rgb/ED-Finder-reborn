@@ -244,7 +244,7 @@ export const GLOSSARY = {
   ),
   'if-there': entry(
     'If all of it is there',
-    'What it pays if you find all the life we expect. Whether the bonus is there is still only a chance.',
+    'What it pays if you find all the life we expect, and nobody has sold it from there before you.',
     'exobiology',
   ),
   'an-hour': entry(

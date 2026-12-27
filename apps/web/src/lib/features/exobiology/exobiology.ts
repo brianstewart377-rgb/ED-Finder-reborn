@@ -491,36 +491,37 @@ export function worthTogether(
     .reduce((sum, target) => sum + target.pay_cr, 0);
 }
 
-/** Under this share of the pay for a find, the average is said beside it: a
- * chance of 97% makes no difference worth a word. */
+/** From this chance on it is as good as sure. */
 const NEAR_CERTAIN = 0.9;
 
-/** What a stop pays, as figures with what each is: 37 M "on average", and 90 M
- * "if it is there". The average has the chance in it already, so it never stands
- * alone where that is low. */
+/** Beside what all the life pays, the bonus with it: as EDMC says it of its next
+ * target (edfinder_target.py). */
+export const IF_ALL_THERE = 'with the bonus if all of it is there';
+/** All the life on these planets with the first-time bonus: what stands on each
+ * planet's own line, and in EDMC, together. */
+export const allWithBonus = (planets: readonly ExobiologyTarget[]): number =>
+  planets.reduce((sum, one) => sum + paysOf(one).most_with_bonus_cr, 0);
+
+/** What a stop pays, as figures with what each is: 37 M "on average", which has the
+ * chance of it all in it, and 104 M "with the bonus if all of it is there". */
 export function payFigures(
   stop: ExobiologyStop,
   planets: readonly ExobiologyTarget[],
 ): { text: string; label: string }[] {
-  const counted = planets.filter(({ evidence }) => evidence === stop.evidence);
-  const lives = counted.flatMap(({ kinds }) => kinds);
-  const all = counted.reduce((sum, one) => sum + one.pay_if_there_cr, 0);
-  const average = worthTogether(stop, planets);
-  const known = stop.evidence === 'known';
   return [
-    ...(known ? [{ text: millions(average, 0), label: 'on average' }] : []),
-    ...(!known || average < all * NEAR_CERTAIN
+    ...(stop.evidence === 'known'
       ? [
           {
-            text: millions(all, 0),
-            label: `if ${lives.length > 1 ? 'all of it' : 'it'} is there`,
+            text: millions(worthTogether(stop, planets), 0),
+            label: 'on average',
           },
         ]
       : []),
+    { text: millions(allWithBonus(planets), 0), label: IF_ALL_THERE },
   ];
 }
 
-/** The same in a line: "37 M on average, 90 M if it is there". */
+/** The same in a line: "37 M on average, 104 M with the bonus if all of it is there". */
 export function payInWords(
   stop: ExobiologyStop,
   planets: readonly ExobiologyTarget[],

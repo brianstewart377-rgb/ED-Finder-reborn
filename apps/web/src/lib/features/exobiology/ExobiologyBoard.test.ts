@@ -771,7 +771,9 @@ describe('all the high-value species', () => {
     await searchForAll(withOneThatCanGrow);
     const row = rowsShown().at(-1)!;
     expect(row).toHaveTextContent('2 planets on one trip');
-    expect(row).toHaveTextContent('127 M if all of it is there');
+    expect(row).toHaveTextContent(
+      /\d+ M with the bonus if all of it is there/u,
+    );
     expect(row).not.toHaveTextContent('an hour');
     const [planet] = planetsOf(CAN_GROW).getAllByTestId('exo-planet');
     expect(planet).toHaveTextContent('Fumerola Extremus');
@@ -1481,30 +1483,25 @@ describe('the figures', () => {
   const everything = (answer: ExobiologyTargets) =>
     answer.stops.map((stop) => ({ stop, open: stop.targets }));
 
-  it('says what it pays on average, and beside a low chance what it pays if it is there', () => {
-    const low = real.stops.find(
-      ({ targets: [one, ...more] }) =>
-        more.length === 0 && one.finds[0].chance! < 0.5,
-    )!;
-    const [planet] = low.targets;
-    const words = payInWords(low, low.targets);
-    expect(words).toMatch(/^\d+ M on average, \d+ M if it is there$/u);
-    // Held to the chance: the average is that share of the pay for a find.
-    const [average, there] = words.match(/\d+/gu)!.map(Number);
-    expect(average / there).toBeCloseTo(planet.finds[0].chance!, 1);
-    // At 97% the two are the same to anybody.
-    const sure = real.stops.find(
-      ({ targets }) =>
-        targets.length === 2 &&
-        targets.every(({ finds }) => finds[0].chance === 0.97),
-    )!;
-    expect(payInWords(sure, sure.targets)).toBe('151 M on average');
-    const several = real.stops.find(({ targets }) => targets.length === 3)!;
-    expect(payInWords(several, several.targets)).toMatch(
-      /on average, \d+ M if all of it is there$/u,
-    );
-    expect(payInWords(CAN_GROW, CAN_GROW.targets)).toBe(
-      '127 M if all of it is there',
+  it('says what a stop pays on average, and with the bonus what its planets say together', () => {
+    for (const stop of [...real.stops, ...all.stops]) {
+      const words = payInWords(stop, stop.targets);
+      const [, average, all] = words.match(
+        /^(\d+) M on average, (\d+) M with the bonus if all of it is there$/u,
+      )!;
+      expect(Number(average)).toBe(Math.round(stop.pay_cr / 1e6));
+      // The second figure of each planet's own line, which EDMC has too.
+      const own = stop.targets.map((planet) =>
+        Number(planetPay(planet).match(/([\d.]+) M with the bonus$/u)![1]),
+      );
+      const sum = own.reduce((one, other) => one + other, 0);
+      expect(Math.abs(Number(all) - sum), words).toBeLessThanOrEqual(
+        own.length,
+      );
+    }
+    // Where no chance is known there is no average.
+    expect(payInWords(CAN_GROW, CAN_GROW.targets)).toMatch(
+      /^\d+ M with the bonus if all of it is there$/u,
     );
   });
 
@@ -1853,7 +1850,7 @@ describe('into a planned trip', () => {
       expect(stop.words).toContain(shortBody(planet, FIRST.system.name));
     // Their own note on the system comes along behind them.
     expect(stop.words).toMatch(
-      /^Stratum Tectonicas on .+, \d+ M on average, \d+ M if all of it is there · Land by the ridge$/u,
+      /^Stratum Tectonicas on .+, \d+ M on average, \d+ M with the bonus if all of it is there · Land by the ridge$/u,
     );
   });
 
@@ -1970,7 +1967,7 @@ describe('the list on the map', () => {
       name: SECOND.system.name,
       way: `${SECOND.jumps === 1 ? '1 jump' : `${SECOND.jumps} jumps`} · ${SECOND.distance_ly} ly`,
       what: expect.stringMatching(
-        /^Stratum Tectonicas on .+, \d+ M on average, \d+ M if all of it is there$/u,
+        /^Stratum Tectonicas on .+, \d+ M on average, \d+ M with the bonus if all of it is there$/u,
       ),
     });
     cleanup();

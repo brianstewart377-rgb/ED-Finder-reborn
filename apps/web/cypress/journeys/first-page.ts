@@ -314,7 +314,7 @@ describe('What a member meets first', () => {
                           body_id: string;
                           body_name: string;
                           pay_cr: number;
-                          pay_if_there_cr: number;
+                          all_life: { most_with_bonus_cr: number } | null;
                         }) => ({
                           id: planet.body_id,
                           name: planet.body_name.slice(
@@ -322,7 +322,7 @@ describe('What a member meets first', () => {
                           ),
                           check: 'land.',
                           worth_cr: planet.pay_cr,
-                          there_cr: planet.pay_if_there_cr,
+                          with_bonus_cr: planet.all_life?.most_with_bonus_cr,
                           chance: 0.69,
                         }),
                       ),
