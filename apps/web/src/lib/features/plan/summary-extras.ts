@@ -176,7 +176,7 @@ export function inGameProgress(
   };
 }
 
-/** "7 builds, 28% delivered, 2,942 t to go, and 10 that may be finished", or
+/** "3 builds, 41% delivered, 2,942 t to go, and 2 that may be finished", or
  * "1 build that may be finished: you have not docked there for two weeks". */
 export function inGameProgressText(progress: InGameProgress): string {
   const { builds, percent, left, mayBeFinished, unticked } = progress;

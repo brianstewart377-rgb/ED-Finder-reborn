@@ -661,7 +661,7 @@ describe('the line under the name', () => {
           building: 0,
           complete: 0,
           left_t: 0,
-          may_be_finished: 26,
+          may_be_finished: 12,
           unticked: 1,
         },
       ],
@@ -672,7 +672,7 @@ describe('the line under the name', () => {
     const place = await screen.findByRole('list', { name: 'Yours here' });
     const link = within(place).getByRole('link');
     expect(link).toHaveTextContent(
-      /^Not counted in Haul 26 may be finished and 1 is unticked\.$/u,
+      /^Not counted in Haul 12 may be finished and 1 is unticked\.$/u,
     );
     expect(link).toHaveAttribute('href', `/build/haul?system=${inspectedId}`);
     expect(stands()).not.toHaveTextContent('Nothing built yet');

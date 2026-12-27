@@ -52,7 +52,7 @@ type Builds = Readonly<
   >
 >;
 
-/** The builds that do not count in Haul: "26 more may be finished" or "2 are
+/** The builds that do not count in Haul: "12 more may be finished" or "2 are
  * unticked", or both; empty when all of them do. `more`: others were named
  * before them. */
 function notCounted(
@@ -125,7 +125,7 @@ export const planWords = ({
     .filter(Boolean)
     .join(', ');
 
-/** "Judson Depot 62% and 2 more. 18,318 t still to deliver. 26 more may be
+/** "Judson Depot 62% and 2 more. 18,318 t still to deliver. 12 more may be
  * finished." The furthest along is the one named. */
 export function buildWords(
   building: SystemOverview['building'],

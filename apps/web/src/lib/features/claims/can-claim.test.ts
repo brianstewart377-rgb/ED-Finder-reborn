@@ -207,8 +207,8 @@ describe('what the member has in a system, in words', () => {
     expect(buildWords(sites, 18_318)).toBe(
       'Judson Depot 62% and 2 more. 18,318 t still to deliver.',
     );
-    expect(buildWords(sites, 18_318, { may_be_finished: 26 })).toBe(
-      'Judson Depot 62% and 2 more. 18,318 t still to deliver. 26 more may be finished.',
+    expect(buildWords(sites, 18_318, { may_be_finished: 12 })).toBe(
+      'Judson Depot 62% and 2 more. 18,318 t still to deliver. 12 more may be finished.',
     );
     expect(
       buildWords(sites, 18_318, { may_be_finished: 1, unticked: 2 }),

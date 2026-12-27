@@ -135,8 +135,8 @@ describe('My colonies', () => {
       '3 finished',
     );
     expect(
-      colonyNote(colony(NEAREST, { claimedAt: null, mayBeFinished: 26 })),
-    ).toBe('26 may be finished');
+      colonyNote(colony(NEAREST, { claimedAt: null, mayBeFinished: 12 })),
+    ).toBe('12 may be finished');
     expect(
       colonyNote(
         colony(NEAREST, {
@@ -160,10 +160,10 @@ describe('My colonies', () => {
     expect(
       coloniesInWords([
         ...two,
-        colony(null, { mayBeFinished: 57, unticked: 4 }),
+        colony(null, { mayBeFinished: 8, unticked: 4 }),
       ]),
     ).toMatch(
-      /· 58 not counted: not read for two weeks, they may be finished · 4 unticked in Haul$/u,
+      /· 9 not counted: not read for two weeks, they may be finished · 4 unticked in Haul$/u,
     );
   });
 });
