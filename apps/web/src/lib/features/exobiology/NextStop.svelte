@@ -3,10 +3,12 @@
   // to look for on each planet, and one large button that stays where it is. It
   // copies the system's name; once that is done it marks the stop done and
   // copies the one after.
+  import { onMount } from 'svelte';
   import { Copy } from '@lucide/svelte';
   import type {
     ExobiologyStop,
     ExobiologyTarget,
+    RouteStop,
     SystemNote,
   } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
@@ -16,6 +18,7 @@
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
+  import NextOnPhone from './NextOnPhone.svelte';
   import CodexMark from './CodexMark.svelte';
   import type { Whose } from './codex-mark';
   import {
@@ -40,6 +43,8 @@
     onwhy,
     skipMeans,
     forAll = false,
+    toSend = null,
+    commander = null,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
@@ -62,9 +67,22 @@
     skipMeans: string;
     /** The member has more commanders than one, and it is skipped for each. */
     forAll?: boolean;
+    /** This one and the one after it as stops for EDMC, for a phone. */
+    toSend?: readonly RouteStop[] | null;
+    /** Whose list it is, by their Frontier ID. */
+    commander?: string | null;
   } = $props();
 
   const LINES = 3;
+  let phone = $state(false);
+  onMount(() => {
+    const query = window.matchMedia?.('(max-width: 40rem)');
+    if (!query) return;
+    const look = () => (phone = query.matches);
+    look();
+    query.addEventListener('change', look);
+    return () => query.removeEventListener('change', look);
+  });
   let copiedId = $state<string | null>(null);
   let said = $state('');
   let last = $state.raw<readonly ExobiologyTarget[]>([]);
@@ -107,6 +125,14 @@
     onmark(planets, 'done');
     said = `Done with ${name}.`;
     if (following) said = `Done with ${name}. ${await copy(following)}`;
+  }
+
+  /** Done on a phone, where the next one goes to EDMC and nothing is copied. */
+  function done(sent: boolean): void {
+    if (stop === null) return;
+    said = `Done with ${stop.system.name}.${sent && after ? ` ${after.system.name} is next in EDMC.` : ''}`;
+    last = planets;
+    onmark(planets, 'done');
   }
 
   /** Says what was skipped, here or further down the page, beside the way back. */
@@ -159,7 +185,7 @@
         {/if}
       </ul>
       <FigureRow {figures} />
-      {#snippet actions()}
+      {#snippet goKey()}
         <Key
           kind="main"
           class="exo-go"
@@ -174,6 +200,16 @@
             Done
           {/if}
         </Key>
+      {/snippet}
+      {#snippet actions()}
+        {#if phone && toSend?.length}
+          <NextOnPhone
+            stop={toSend[0]}
+            after={toSend[1] ?? null}
+            {commander}
+            ondone={done}>{@render goKey()}</NextOnPhone
+          >
+        {:else}{@render goKey()}{/if}
         <Key title={skipMeans} onclick={skip}>Skip</Key>
         {#if planets.length > 0}
           <Key onclick={() => onwhy(planets[0])}>Why this one?</Key>
