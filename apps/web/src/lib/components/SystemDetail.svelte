@@ -831,6 +831,7 @@
       <SystemEconomies
         name={detail.data.name}
         lived={lived !== null}
+        portsStand={(lived?.finished ?? 0) > 0}
         active={tab === 'overview'}
         {id64}
         {headingId}

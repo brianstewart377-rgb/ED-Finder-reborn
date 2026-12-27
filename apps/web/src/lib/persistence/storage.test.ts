@@ -94,6 +94,7 @@ describe('persistence compatibility', () => {
       'ed-finder:build-marks:v1',
       'ed-finder:followed-factions:v1',
       'ed-finder:news-marks:v1',
+      'ed-finder:find-last:v1',
     ]);
     expect(SESSION_STORAGE_KEYS).toEqual([
       'ed_admin_token',

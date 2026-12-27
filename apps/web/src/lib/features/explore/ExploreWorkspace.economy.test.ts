@@ -254,7 +254,7 @@ describe('Find by economy on the Explore page', () => {
     // The list is as deep as the answer says, and the page says so.
     expect(
       screen.getByText(
-        'Up to 250 ly from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+        'Up to 250 ly from where people live · the best 20,000 for Refinery · strongest Refinery body first',
       ),
     ).toBeInTheDocument();
     expect(
@@ -532,7 +532,7 @@ describe('Find by economy on the Explore page', () => {
         name: /^Your last search:/u,
       });
       expect(again).toHaveTextContent(
-        'Your last search: Up to 250 ly from inhabited space, Refinery, only what I can claim now',
+        'Your last search: Up to 250 ly from where people live, Refinery, only what I can claim now',
       );
       expect(again.getAttribute('href')).toBe(
         '/find?page_size=10&by=economy&economy=Refinery&claimable=now',
@@ -883,7 +883,7 @@ describe('Find by economy on the Explore page', () => {
     expect(asked()).toEqual([RECORDED['none-band']]);
     expect(
       screen.getByText(
-        'Up to 250 ly from inhabited space · the 20,000 systems with the most ground slots',
+        'Up to 250 ly from where people live · the 20,000 systems with the most ground slots',
       ),
     ).toBeInTheDocument();
     expect(await guideIntro()).toContain(
@@ -966,14 +966,14 @@ describe('Find by economy on the Explore page', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Refinery' }));
     const line = await screen.findByTestId('searched-for');
     expect(line).toHaveTextContent(
-      'Up to 250 ly from inhabited space, Refinery',
+      'Up to 250 ly from where people live, Refinery',
     );
     await waitFor(() => expect(column).toHaveClass('folded'));
     await fireEvent.click(within(line).getByRole('button', { name: 'Change' }));
     expect(column).not.toHaveClass('folded');
     vi.mocked(api.findByEconomy).mockImplementation(recordedOrNever);
     await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
+      screen.getByRole('combobox', { name: 'How near to where people live' }),
       { target: { value: '500' } },
     );
     await waitFor(() =>
@@ -1049,7 +1049,7 @@ describe('Find by economy on the Explore page', () => {
     );
     expect(
       await screen.findByText(
-        'No system within 250 ly of Sol both suits Refinery and passes your body filters. Find lists only systems that are free to claim and within 250 ly of inhabited space.',
+        'No system within 250 ly of Sol both suits Refinery and passes your body filters. Find lists only systems that are free to claim and within 250 ly of where people live.',
       ),
     ).toBeInTheDocument();
     expect(asked()).toEqual([NOTHING_FOUND.request]);
@@ -1212,7 +1212,7 @@ describe('Find by economy on the Explore page', () => {
     open('page_size=10&by=economy&economy=Refinery');
     await waitFor(() => expect(rows()).toHaveLength(10));
     await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
+      screen.getByRole('combobox', { name: 'How near to where people live' }),
       { target: { value: '500' } },
     );
     await waitFor(() =>

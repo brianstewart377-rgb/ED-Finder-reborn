@@ -933,7 +933,7 @@
               <select
                 id="search-reach"
                 data-search-reach
-                aria-label="Distance from inhabited space"
+                aria-label="How near to where people live"
                 value={viewState.reach}
                 onchange={(event) =>
                   commitReach(Number(event.currentTarget.value))}

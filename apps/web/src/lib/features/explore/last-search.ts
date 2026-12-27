@@ -1,7 +1,9 @@
 // The last search on Find that found something, kept in this browser for whoever
 // is signed in: its address has all of it. Opened again from the menu, Find
-// offers it with one press.
-const KEPT_AS = 'ed-finder:find-last:v1';
+// offers it with one press. It goes when they sign out here.
+import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+
+const KEPT_AS = PERSISTENCE_KEYS.lastSearch;
 
 export interface LastSearch {
   /** The address's options, without a page or a chosen system. */
@@ -44,5 +46,14 @@ export function lastSearch(account: string): LastSearch | null {
       : null;
   } catch {
     return null;
+  }
+}
+
+/** Signing out of this browser takes it along. */
+export function forgetLastSearch(): void {
+  try {
+    localStorage.removeItem(KEPT_AS);
+  } catch {
+    // Storage is blocked: nothing is kept there.
   }
 }

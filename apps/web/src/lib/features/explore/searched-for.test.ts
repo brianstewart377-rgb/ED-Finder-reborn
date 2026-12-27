@@ -11,7 +11,7 @@ describe('a search in one line', () => {
   it('says how far from inhabited space when no system was chosen, and counts the body filters', () => {
     const asked = { near: null, reach: 1000, what: 'any economy' };
     expect(searchedFor(asked)).toBe(
-      'Up to 1,000 ly from inhabited space, any economy',
+      'Up to 1,000 ly from where people live, any economy',
     );
     expect(searchedFor({ ...asked, filters: 1 })).toMatch(/, 1 body filter$/u);
     expect(searchedFor({ ...asked, filters: 2 })).toMatch(/, 2 body filters$/u);
