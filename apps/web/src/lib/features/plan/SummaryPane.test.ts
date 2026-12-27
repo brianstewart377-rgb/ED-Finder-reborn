@@ -664,6 +664,34 @@ describe('the points, the port costs and the counts', () => {
     );
   });
 
+  it('says what the next port costs today in "Built so far", and after the plan in the other view', async () => {
+    // Plan's own answer for a first port, nine Comm stations, a finished
+    // Coriolis and one more that is only planned (tests/test_cpe_budget.py).
+    const evaluation = {
+      ...realEvaluation(),
+      now: { t2: 7, t3: 1 },
+      after_plan: { t2: 4, t3: 2 },
+      next_port_cost: { t2: 5, t3: 12 },
+      next_port_cost_now: { t2: 3, t3: 6 },
+    };
+    const { container, rerender } = withRealCheck(evaluation, 'after_plan');
+    const notes = () =>
+      [2, 3].map(
+        (tier) =>
+          container
+            .querySelector(`[data-summary-tier="${tier}"]`)!
+            .querySelector('small')!.textContent,
+      );
+    expect(notes()).toEqual(['Next port 5', 'Next port 12']);
+    await rerender({ view: 'now' });
+    expect(notes()).toEqual(['Next port 3', 'Next port 6']);
+    // An older release of the site does not send today's price.
+    await rerender({
+      evaluation: { ...evaluation, next_port_cost_now: undefined },
+    });
+    expect(notes()).toEqual(['Next port 5', 'Next port 12']);
+  });
+
   it('says under each tier what its next port costs, and counts the steps by how they stand', () => {
     const { container } = withRealCheck(realEvaluation(), 'after_plan');
     expect(
@@ -884,19 +912,22 @@ describe('system unlocks and the haul', () => {
       'Building now',
       'Next',
       'Population',
-      'System unlocks (9)',
+      'System unlocks (10)',
       'Haul',
     ]);
     const list = container.querySelector('.summary-unlocks');
     expect(list).not.toBeVisible();
-    await fireEvent.click(screen.getByText('System unlocks (9)'));
+    await fireEvent.click(screen.getByText('System unlocks (10)'));
     expect(list).toBeVisible();
-    expect(screen.getByRole('list', { name: 'System unlocks (9)' })).toBe(list);
+    expect(screen.getByRole('list', { name: 'System unlocks (10)' })).toBe(
+      list,
+    );
     expect(unlocks()).toEqual([
       'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
       'Tourist Installations',
       'Tourist Settlements',
       'Exploration Hub',
+      'Security Installations',
       'Crew Lounge at non-Civilian Tier 1 ports',
       'Commodities at Pirate, Scientific or Military Outposts',
       'Outpost Hub',
@@ -919,6 +950,7 @@ describe('system unlocks and the haul', () => {
       'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
       'Tourist Settlements',
       'Exploration Hub',
+      'Security Installations',
     ]);
     expect(words(haul('left'))).toEqual([
       'Cargo for planned builds',
@@ -1020,7 +1052,7 @@ describe('system unlocks and the haul', () => {
     expect(screen.queryByRole('heading', { name: 'Haul' })).toBeNull();
     // The unlocks are the plan's own, so they are still shown.
     expect(
-      screen.getByRole('heading', { name: 'System unlocks (9)' }),
+      screen.getByRole('heading', { name: 'System unlocks (10)' }),
     ).toBeVisible();
   });
 

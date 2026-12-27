@@ -140,13 +140,18 @@ Raven's code, catalogue or numbers.
   steps and "Building now" open that site's card (body buttons the body's
   card) without changing tab. "Skip to Summary" is the first thing a
   keyboard reaches. The Summary's two big points boxes became one line,
-  as the title row now shows the balance.
+  as the title row now shows the balance. "Next port" is the price in the view
+  that is shown: today's in Built so far (since 27 December; it was the price
+  after the plan in both), and after the plan in Whole plan built.
 - "System unlocks" and the haul in the Summary, as Raven's system card
   (22 December): under System stats, what the counted builds unlock for the
   whole system (each once, in words: "Universal Cartographics", not "UC"),
   then "Still to haul: about 715,825 t (estimate) for 24 planned builds", and,
   when Haul has real sites here linked to steps, how far their delivery has
-  got on average. Port-only unlocks stay on the site card.
+  got on average. Port-only unlocks stay on the site card. The sheet does not
+  say that Mining settlements unlock the Extraction hub, Agriculture ones the
+  Civilian hub and a Relay station the Security station, though they need them
+  first: the catalogue says so since 27 December.
 - Economies on the system layout (21 December). Every site in System layout has
   a small square in its economy's colour (a port: its strongest economy in the
   Now / After the plan view; a facility: the economy it gives out), and the
@@ -199,7 +204,9 @@ Raven's code, catalogue or numbers.
   planned step that earns the missing points, or is the missing prerequisite,
   up in front of the first step blocked for them, until nothing is blocked for
   those reasons or nothing later can help; it then says what it moved and what
-  is still blocked, and one Undo puts the old order back.
+  is still blocked, and one Undo puts the old order back. Since 27 December it
+  also counts, and moves, a later step that is blocked itself for a reason the
+  order cures: before, it gave up on some plans that can be ordered.
   After a second look the same evening, Build order's rows are as lean as
   Raven's order list: handle, step, state, name (with layout) and body, the
   points and the totals, the result mark, and "Docked? Build it" as a small
