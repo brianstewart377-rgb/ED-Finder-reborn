@@ -34,6 +34,8 @@ REPORTS = (
     (96200463530, None, OUTER, 2), (286915545683, "Bleia Eork XF-L d9-8 B 1", OUTER, 3),
     (1745467937962, "Bleia Eork XR-U c19-6 A 1", OUTER, 4), (389961189971, "NGC 3324 Sector XU-P d5-11 1 a", OUTER, 5),
     (1195645015202, "NGC 3324 Sector UU-F c11-4 4", OUTER, 6))
+# Where on the planet, by the reports that had it, as the table keeps them (made up).
+SPOTS = {1195645015202: (-12.42, 88.125), 1745467937962: (0.0, -170.5)}
 
 
 class Site:
@@ -42,6 +44,7 @@ class Site:
     def __init__(self, reports=REPORTS, code="Stratum_07_M") -> None:
         self.nameless: set[int] = set()
         self.rows = [{"system_id64": system, "species_code": code, "body_name": body, "region": region,
+                      "latitude": SPOTS.get(system, (None, None))[0], "longitude": SPOTS.get(system, (None, None))[1],
                       "seen_at": DAY + timedelta(days=days)} for system, body, region, days in reports]
 
     def transaction(self, **_):
@@ -110,6 +113,27 @@ def test_the_nearest_come_first_with_the_planet_where_it_is_known(at_eta):
         REPORTS, key=lambda one: codex_places.math.dist(c.GALAXY[str(one[0])].at, c.GALAXY[str(ETA)].at))][:codex_places.SHOWN]
     told = {one.id64: (one.body_name, one.seen_at) for one in found.places}
     assert told == {system: (body, DAY + timedelta(days=days)) for system, body, _, days in REPORTS if system in told}
+
+
+def test_the_place_on_the_planet_is_told_where_a_report_had_it(at_eta):
+    found = {one.id64: one.spot for one in ask(Site()).places}
+    assert found == {system: SPOTS.get(system) for system in found} and set(SPOTS) <= set(found)
+    # On the equator is a place too, and both are told or neither.
+    told = {one["system_id64"]: (one["latitude"], one["longitude"]) for one in recorded()["places"]}
+    assert told["1745467937962"] == (0.0, -170.5) and told["389961189971"] == (None, None)
+
+
+def test_of_two_reports_from_a_system_the_one_to_fly_there_by_is_told(at_eta):
+    """The newest names no planet, and the one before it not where on the planet."""
+    system, name = 286915545683, "Bleia Eork XF-L d9-8 B 1"
+    site = Site([(system, None, OUTER, 3), (system, name, OUTER, 2), (system, name.replace("B 1", "B 2"), OUTER, 0)])
+    site.rows[2].update(latitude=5.5, longitude=6.5)
+    place, = ask(site).places
+    assert (place.body_name, place.spot, place.seen_at) == ("Bleia Eork XF-L d9-8 B 2", (5.5, 6.5), DAY)
+    # A place without a planet is of no use.
+    site.rows[2].update(body_name=None)
+    place, = ask(site).places
+    assert (place.body_name, place.spot) == (name, None)
 
 
 def test_the_chosen_region_goes_first_and_the_others_only_where_it_has_none(at_eta):

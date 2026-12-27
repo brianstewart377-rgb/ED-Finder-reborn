@@ -456,12 +456,14 @@ describe('the page', () => {
     expect(rows).toHaveLength(nearby.places.length);
     expect(text(rows[0])).toContain('NGC 3324 Sector UU-F c11-4');
     expect(text(rows[0])).toContain(
-      '13.7 ly Planet 4, Outer Orion Spur, 24 December 2026',
+      '13.7 ly Planet 4 at -12.42, 88.13, Outer Orion Spur, 24 December 2026',
     );
+    // One whose report did not say where on the planet.
+    expect(text(rows[2])).toMatch(/Planet [\w ]+, Outer Orion Spur/u);
     // A report that did not name the planet.
     expect(text(rows[4])).not.toContain('Planet');
     expect(text(where)).toContain(
-      'Nearest to Eta Carinae first. The first-time bonus is probably gone there.',
+      'Nearest to Eta Carinae first. The first-time bonus is probably gone there. The two figures after a planet are latitude and longitude.',
     );
     within(rows[0]).getByRole('button', {
       name: 'Add to trip: NGC 3324 Sector UU-F c11-4',

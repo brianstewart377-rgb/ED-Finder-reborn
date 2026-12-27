@@ -137,8 +137,11 @@ class CodexPlace(_Model):
     system_name: str
     # The planet, where the report named it.
     body_name: Optional[str] = None
+    # Where on the planet, in degrees, where the report had it: both or neither.
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     region_id: int
-    # The newest report of it there.
+    # When that was reported.
     seen_at: datetime
     distance_ly: Optional[float] = None
 
@@ -192,7 +195,8 @@ def answer(read: codex.Codex) -> ExobiologyCodex:
 def places_answer(found: codex_places.Places) -> ExobiologyCodexPlaces:
     return ExobiologyCodexPlaces(near=found.near, still_reading=found.still_reading, places=[CodexPlace(
         system_id64=str(one.id64), system_name=one.name, body_name=one.body_name, region_id=one.region,
-        seen_at=one.seen_at, distance_ly=one.distance_ly) for one in found.places])
+        latitude=one.spot and one.spot[0], longitude=one.spot and one.spot[1], seen_at=one.seen_at,
+        distance_ly=one.distance_ly) for one in found.places])
 
 
 @router.get("/codex", response_model=ExobiologyCodex, operation_id="getExobiologyCodex")

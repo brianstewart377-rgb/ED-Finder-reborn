@@ -19,6 +19,7 @@
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { lightYears } from '$lib/galaxy-map/flight-log';
   import { commanderShown } from '$lib/persistence/stores';
+  import { figureTo } from '$lib/words/figures';
   import { onDay } from '$lib/words/on-day';
 
   let {
@@ -99,9 +100,16 @@
       : body_name.startsWith(`${system_name} `)
         ? body_name.slice(system_name.length + 1)
         : body_name;
+  /** Where on the planet, to some hundred metres. The game has the two figures on
+   * the screen. */
+  const spotOf = ({ latitude, longitude }: CodexPlace): string | null =>
+    latitude == null || longitude == null
+      ? null
+      : `${figureTo(latitude, 2)}, ${figureTo(longitude, 2)}`;
   const lineOf = (place: CodexPlace): string =>
     [
-      planetOf(place) && `Planet ${planetOf(place)}`,
+      planetOf(place) &&
+        `Planet ${planetOf(place)}${spotOf(place) ? ` at ${spotOf(place)}` : ''}`,
       place.region_id !== region && nameOf(place.region_id),
       onDay(place.seen_at),
     ]
@@ -111,7 +119,9 @@
   const stopOf = (place: CodexPlace) => ({
     system_id64: place.system_id64,
     system: place.system_name,
-    words: planetOf(place) ? `${what} on ${planetOf(place)}` : what,
+    words: planetOf(place)
+      ? `${what} on ${planetOf(place)}${spotOf(place) ? ` at ${spotOf(place)}` : ''}`
+      : what,
   });
 </script>
 
@@ -137,7 +147,8 @@
       {#if elsewhere}Nobody lately in {nameOf(region)}. These are in other
         regions.{/if}
       {answer.near ? `Nearest to ${answer.near} first.` : 'Newest first.'}
-      The first-time bonus is probably gone there.
+      The first-time bonus is probably gone there.{#if answer.places.some(spotOf)}
+        The two figures after a planet are latitude and longitude.{/if}
     </p>
     <ul>
       {#each answer.places as place (place.system_id64)}

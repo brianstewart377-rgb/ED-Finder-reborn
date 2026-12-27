@@ -979,6 +979,14 @@ export type CodexPlace = {
      */
     body_name?: string | null;
     /**
+     * Latitude
+     */
+    latitude?: number | null;
+    /**
+     * Longitude
+     */
+    longitude?: number | null;
+    /**
      * Region Id
      */
     region_id: number;
