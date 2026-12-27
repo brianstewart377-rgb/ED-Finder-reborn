@@ -3,6 +3,7 @@
   // black hole from the front door it says what it is about, up to three lines
   // that matter most, two figures, one instrument, and what to press.
   import type { Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import type { HTMLAttributes } from 'svelte/elements';
   import { asset } from '$app/paths';
   import SystemName from '$lib/components/kit/SystemName.svelte';
@@ -11,6 +12,7 @@
     eyebrow,
     name,
     system = false,
+    onName,
     under,
     read,
     dial,
@@ -26,6 +28,8 @@
     name: string;
     /** The name is a system's, which can be copied. */
     system?: boolean;
+    /** What the page notices of that name. */
+    onName?: Attachment<HTMLElement>;
     under?: Snippet;
     /** How old it is, or from where. */
     read?: string;
@@ -59,7 +63,9 @@
   <span class="sky cut-frame" aria-hidden="true" style:--sky={SKY}></span>
   <div class="about">
     <p class="eyebrow">{eyebrow}</p>
-    {#if system}<div id={`${uid}-name`}><SystemName {name} /></div>
+    {#if system}<div id={`${uid}-name`} {@attach onName}>
+        <SystemName {name} />
+      </div>
     {:else}<h2 id={`${uid}-name`}>{name}</h2>{/if}
     {@render under?.()}
     {#if read}<p class="read">{read}</p>{/if}

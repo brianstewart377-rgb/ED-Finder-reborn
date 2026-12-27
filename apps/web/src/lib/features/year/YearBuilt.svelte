@@ -33,7 +33,7 @@
         : 'them'}.
       <Term
         label="What counts?"
-        help={`The building sites you docked at, in systems you claimed, that were finished in ${period}. Build can have more: those finished before, those in other systems, and steps of a plan that you set to finished yourself.`}
+        help={`The building sites you docked at that were finished in ${period}. Once the site knows a claim of yours, only those in systems you claimed. Build can have more: those finished at another time, in other systems or by another commander of yours, and steps of a plan that you set to finished yourself.`}
       /></span
     >
   </p>

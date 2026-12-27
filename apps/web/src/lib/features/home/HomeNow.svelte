@@ -295,15 +295,18 @@
     const { life } = lifeHere;
     if (life) untrack(() => takeOutSampled(life));
   });
-  const here = $derived.by(() => {
+  function inThisSystem(onlyGood: boolean) {
     const { life } = lifeHere;
     if (!flying || !life) return null;
     const { species, onlyNew } = lookFor();
     return targetHere(life, $markedPlanets, flying.place, {
       ...(species === SPECIES[0].id ? {} : { species }),
       ...(onlyNew ? { newFor: { whose: pickedOne(lastSeen) } } : {}),
+      onlyGood,
     });
-  });
+  }
+  const here = $derived(inThisSystem(false));
+  const worthIt = $derived(inThisSystem(true));
   /** How many of the trip's next stops are done with. */
   const over = $derived(
     trip
@@ -348,7 +351,7 @@
       if (here?.id64 === id64) return here;
       return isTheirs ? nextTarget(kept, $markedPlanets, now, id64) : null;
     }
-    if (here?.first) return here;
+    if (worthIt) return worthIt;
     return isTheirs && !looking ? target : null;
   });
 
@@ -443,7 +446,7 @@
         {over}
         {looking}
         nothing={isTheirs && kept?.start === flying.system.name}
-        onuse={useTargets}
+        oncopied={useTargets}
         {route}
         day={flown.day}
         onBoard={onCard ? onBoard : undefined}

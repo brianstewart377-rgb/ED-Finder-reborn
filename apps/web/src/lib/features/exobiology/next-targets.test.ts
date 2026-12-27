@@ -1,6 +1,6 @@
 // What the system somebody is in has for them, as the front page says it. The answers
 // are the site's own for real systems (tests/test_exobiology.py, test_in_system.py).
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type {
   ExobiologyStop,
   ExobiologySystemLife,
@@ -39,7 +39,6 @@ it('is the planets where something well paid is left, the best first', () => {
     jumps: 0,
     place: PLACE,
     known: true,
-    first: true,
   });
   expect(here.planets.map((one) => [one.id, one.name, one.worth_cr])).toEqual([
     [A_4.body_id, 'A 4', A_4.pay_cr],
@@ -92,17 +91,55 @@ it('goes by what they look for', () => {
   });
   expect(targetHere(marked([]), {}, PLACE, { newFor })).toBeNull();
   expect(
-    targetHere(marked([{ commander: null }]), {}, PLACE, { newFor }),
-  ).toMatchObject({ first: true });
+    targetHere(marked([{ commander: null }]), {}, PLACE, { newFor })?.planets,
+  ).toHaveLength(1);
 });
 
-it('comes before no other with hardly a chance, or one that nobody knows', () => {
-  const poor = LIST.at(-1)!;
-  expect(targetHere(lifeOf(poor), {}, PLACE)).toMatchObject({ first: false });
-  // For what is new in a codex that is what they fly for.
-  const life = lifeOf(most, (target) => ({ ...target, evidence: 'possible' }));
-  expect(targetHere(life, {}, PLACE)).toMatchObject({
-    first: false,
-    known: false,
+describe('worth a landing before any other target', () => {
+  const onlyGood = true;
+  const names = (life: ExobiologySystemLife, more = {}) =>
+    targetHere(life, {}, PLACE, { onlyGood, ...more })?.planets.length ?? 0;
+  /** With these chances of what is looked for, one planet each. */
+  const withChances = (...chances: number[]) => {
+    const targets = most.targets.map((target, at) => ({
+      ...target,
+      kinds: target.kinds.map((kind) => ({ ...kind, chance: chances[at] })),
+    }));
+    return lifeOf({ ...most, targets });
+  };
+
+  it('are not those with hardly a chance, whatever else is there', () => {
+    expect(names(lifeOf(LIST.at(-1)!))).toBe(0);
+    expect(names(lifeOf(most))).toBe(4);
+    expect(names(withChances(1, 0.09, 0.09, 0.02))).toBe(1);
+    // Together it is 1 in 2 that one of them has it, and nobody can say which.
+    expect(names(withChances(0.15, 0.15, 0.15, 0.15))).toBe(0);
+    expect(
+      targetHere(withChances(1, 0.09, 0.09, 0.02), {}, PLACE)!.planets,
+    ).toHaveLength(4);
+  });
+
+  it('are not those of which nobody knows how likely it is', () => {
+    const [first] = most.targets;
+    const life = lifeOf(most, (target) =>
+      target === first ? target : { ...target, evidence: 'not_counted' },
+    );
+    expect(names(life)).toBe(1);
+    expect(
+      names(lifeOf(most, (one) => ({ ...one, evidence: 'possible' }))),
+    ).toBe(0);
+  });
+
+  it('are all where they want what is new in a codex', () => {
+    const poor = LIST.at(-1)!;
+    const life = lifeOf(poor, (target) => ({
+      ...target,
+      kinds: target.kinds.map((kind) => ({
+        ...kind,
+        new_for_codex: [{ commander: null, what: 'species' as const }],
+      })),
+    }));
+    expect(names(life)).toBe(0);
+    expect(names(life, { newFor: { whose: null } })).toBe(1);
   });
 });
