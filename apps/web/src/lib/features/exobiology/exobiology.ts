@@ -84,7 +84,7 @@ export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
   if (state === 'yes') return { text: 'Walked on', tone: 'poor' };
   if (state === 'no' && !visited_since)
     return {
-      text: `Not walked on${seen_at ? ` ${ago(seen_at, now)}` : ''}`,
+      text: `Untouched${seen_at ? ` ${ago(seen_at, now)}` : ''}`,
       tone: target.bonus.chance >= 0.9 ? 'good' : 'fair',
     };
   const ofTen = untouched(target);
