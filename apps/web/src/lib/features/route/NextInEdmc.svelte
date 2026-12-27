@@ -19,6 +19,7 @@
     commander,
     main = false,
     small = false,
+    brief = false,
     over = 0,
   }: {
     /** The page's own, where it shows the stops, or has several of these and
@@ -34,6 +35,10 @@
      *  long table. What went wrong is said beside them, wherever the page says
      *  it. */
     small?: boolean;
+    /** In a full row of keys: what is said once it is sent is no wider than
+     *  the key was, so that the row stays where it is. Whose it is, and when it
+     *  is there, are in the hint. */
+    brief?: boolean;
     /** How many of the trip's next stops are done with (`putNext`). */
     over?: number;
   } = $props();
@@ -50,6 +55,7 @@
   );
   const forWhom = $derived(name ? ` for ${name}` : '');
   const which = $derived(`${stop.system_id64} ${stop.words ?? ''}`);
+  const SOON = 'It is there within a minute.';
   /** What was pressed here just now, and what of it did not work. */
   let pressed = $state<string | null>(null);
   let failed = $state<string | null>(null);
@@ -104,13 +110,22 @@
     data-next-in-edmc={isNextStop(now, stop) ? 'yes' : 'no'}
   >
     {#if isNextStop(now, stop)}
-      <span class="is-next" role="status"
-        ><Check aria-hidden="true" size={15} /><span>Next in EDMC{forWhom}</span
+      {#if brief}
+        {@const more = [name && `For ${name}.`, pressed === which && SOON]
+          .filter(Boolean)
+          .join(' ')}
+        <span class="is-next" role="status" title={more || undefined}
+          ><Check aria-hidden="true" size={15} /><span>Next in EDMC</span>
+          {#if more}<span class="unseen">{more}</span>{/if}</span
         >
-        {#if pressed === which}<span class="quiet"
-            >It is there within a minute.</span
-          >{/if}</span
-      >
+      {:else}
+        <span class="is-next" role="status"
+          ><Check aria-hidden="true" size={15} /><span
+            >Next in EDMC{forWhom}</span
+          >
+          {#if pressed === which}<span class="quiet">{SOON}</span>{/if}</span
+        >
+      {/if}
     {:else if asking === which}
       <span class="ask" role="group" aria-label={`${stop.system} in EDMC`}>
         <span>{ofTheShopping(now)}</span>
@@ -175,6 +190,15 @@
     font-size: 0.85rem;
     font-weight: 650;
     line-height: 1.4;
+  }
+  /* A screen reader says it; the hint shows it. */
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .quiet {
     color: var(--text-muted);
