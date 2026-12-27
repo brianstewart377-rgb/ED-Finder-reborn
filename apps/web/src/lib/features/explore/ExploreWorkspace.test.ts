@@ -1059,6 +1059,18 @@ describe('Find’s Bookmarks panel and Compare pop-out', () => {
     expect(screen.queryByText(/this link was not understood/u)).toBeNull();
   });
 
+  it('opens Compare at once when the address asks for it, beside its own key', async () => {
+    renderEnabled('open=compare');
+    const box = await screen.findByRole('dialog', { name: 'Compare systems' });
+    expect(box).toBeVisible();
+    const key = screen.getByRole('button', { name: /^Compare \(/u });
+    expect(key).toHaveAttribute('aria-expanded', 'true');
+    // Shut, the keyboard is on that key.
+    await fireEvent.click(within(box).getByRole('button', { name: 'Close' }));
+    expect(key).toHaveFocus();
+    expect(screen.queryByText(/this link was not understood/u)).toBeNull();
+  });
+
   it('opens Compare as a pop-out, leaving the bookmarks open', async () => {
     renderEnabled('');
     await fireEvent.click(screen.getByRole('button', { name: 'Bookmarks' }));

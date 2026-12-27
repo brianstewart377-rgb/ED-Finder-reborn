@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { createQuery } from '@tanstack/svelte-query';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
+  import { getPlanSystem } from '$lib/api';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import LateNotice from '$lib/components/LateNotice.svelte';
   import { late, LatePart } from '$lib/components/late-part.svelte';
@@ -67,6 +69,14 @@
     )
       void chooser.wanted();
   });
+  // The plan asks for the system's name; this only watches the same answer, so
+  // that one tab can be told from another.
+  const its = createQuery(() => ({
+    queryKey: ['ed-finder', 'plan-system', systemId ?? ''],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getPlanSystem(systemId!, signal),
+    enabled: false,
+  }));
   $effect(() => {
     if (
       systemId &&
@@ -77,7 +87,11 @@
   });
 </script>
 
-<svelte:head><title>Plan · ED-Finder</title></svelte:head>
+<svelte:head
+  ><title
+    >{systemId && its.data?.name ? `${its.data.name} · ` : ''}Plan · ED-Finder</title
+  ></svelte:head
+>
 <WorkspaceHeader />
 {#if systemId && planAccount.waiting}
   <main class="product-page"><p role="status">Reading your plans…</p></main>

@@ -185,6 +185,7 @@ describe('comparison panel', () => {
     ]);
     expect(screen.getAllByRole('columnheader')).toHaveLength(6);
     // Cleared and filled again, the old ones are not offered over the new.
+    compare.set([{ id64: parseId64('99'), name: 'An old one' }]);
     await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByRole('button', { name: 'Put back' })).toBeVisible();
     await fireEvent.click(

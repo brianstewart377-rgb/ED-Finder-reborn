@@ -44,6 +44,7 @@
   import { lifeOfBody } from '$lib/features/exobiology/system-life';
   import { createSystemLife } from '$lib/features/exobiology/system-life.svelte';
   import SystemLife from '$lib/features/exobiology/SystemLife.svelte';
+  import PassOn from '$lib/features/explore/PassOn.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { windowRem } from '$lib/look/window-width';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
@@ -839,6 +840,7 @@
               </dd>
             </div>
           </dl>
+          <PassOn detail={detail.data} />
         </section>
       </div>
       <SystemEconomies
