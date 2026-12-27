@@ -76,7 +76,7 @@ describe('a year', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'What counts?' }));
     expect(
       screen.getByText(
-        /^The building sites you docked at, in systems you claimed, that were finished in 2026\. Build can have more: /u,
+        /^The building sites you docked at that were finished in 2026\. .+ Build can have more: those finished at another time/u,
       ),
     ).toBeVisible();
     expect(
