@@ -1,7 +1,7 @@
 // One stop put next in what the member has sent to EDMC, without losing the
 // rest of it where that can be.
 import type { MyRoute, RouteStop } from '$lib/api/client';
-import type { Before } from './my-route.svelte';
+import type { Before, MyRouteState } from './my-route.svelte';
 
 /** The most stops the site keeps. */
 const STOPS_MAX = 100;
@@ -51,3 +51,18 @@ export const isNextStop = (route: MyRoute | null, stop: RouteStop): boolean => {
     next.words === stop.words
   );
 };
+
+/** Makes it the next stop of this commander, by their Frontier ID. What a key of
+ *  the page's own does that marks one done and goes on to the next. */
+export function putNext(
+  route: MyRouteState,
+  commander: string | null,
+  stop: RouteStop,
+): Promise<void> {
+  const { stops, done } = asNextStop(route.before(commander), stop);
+  return route.send(stops, {
+    kind: 'trip',
+    done,
+    ...(commander ? { commander } : {}),
+  });
+}
