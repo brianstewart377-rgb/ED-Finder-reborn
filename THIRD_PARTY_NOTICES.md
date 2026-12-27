@@ -386,7 +386,8 @@ spreadsheet by DaftMav, released through the Frontier Forums
 ([the post for version 3.4](https://forums.frontier.co.uk/threads/v3-of-the-colonization-construction-spreadsheet-is-now-available.635762/post-10831804)):
 
 - `apps/api/src/edfinder_api/domain/facility_catalogue_v1.json`, Plan's catalogue of
-  facilities, from the sheet's Stats tab;
+  facilities, from the sheet's Stats tab, with seven unlocks added that it
+  leaves out;
 - the layout names in `apps/web/src/lib/features/plan/raven-import.ts`, from
   its Lists tab;
 - `apps/api/src/edfinder_api/cpe/data/cargo.json`, what each facility takes to build, from

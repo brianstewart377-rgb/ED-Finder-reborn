@@ -919,7 +919,9 @@ describe('system unlocks and the haul', () => {
     expect(list).not.toBeVisible();
     await fireEvent.click(screen.getByText('System unlocks (10)'));
     expect(list).toBeVisible();
-    expect(screen.getByRole('list', { name: 'System unlocks (10)' })).toBe(list);
+    expect(screen.getByRole('list', { name: 'System unlocks (10)' })).toBe(
+      list,
+    );
     expect(unlocks()).toEqual([
       'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
       'Tourist Installations',
