@@ -886,6 +886,8 @@
               onundo={(planets) => markPlanets(planets, null)}
               {skipMeans}
               {forAll}
+              toSend={waiting.slice(0, 2).map(asStop)}
+              commander={begun?.fid ?? here?.fid ?? null}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
             />{/if}
         {/key}
