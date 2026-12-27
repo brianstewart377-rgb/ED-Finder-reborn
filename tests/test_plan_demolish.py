@@ -21,7 +21,7 @@ from edfinder_api.cpe import evaluate_economies
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.goods import closed_markets, market_openers
-from edfinder_api.layout_solver import Options, Target, demolish, problem_from_json, solve_stops
+from edfinder_api.layout_solver import Floor, Options, Target, demolish, problem_from_json, solve_stops
 from edfinder_api.layout_solver.solving import prepare
 
 STANDS = ("complete", "building")
@@ -116,6 +116,25 @@ def test_what_is_taken_down_is_named_and_plans_own_check_agrees(body, economy, k
         for facility_id in left:
             assert all(any(left[one] for one in wanted) for wanted in prerequisites_for(facility_id)
                        if any(site["facility_id"] in wanted for site in standing.values() if site["status"] in STANDS))
+
+
+def test_what_is_built_again_comes_before_what_needs_it():
+    """The full moon has the only military settlement and the only extraction
+    settlement of its system. Where one goes and another is built instead, the
+    new one is no help until it stands: what needs it comes after it."""
+    asking, _ = real("col-359-sector-ba-x-c2-7")
+    problem = problem_from_json(asking)
+    found = solve_stops(problem, Options(floors=(Floor("wealth", 31),), fill=True, may_demolish=True))
+    assert found.missed_floors == 0
+    again = False
+    for stop in found.stops:
+        down = {gone.site.facility_id for gone in stop.solution.taken_down}
+        have = {site.facility_id for site in problem.sites} - down
+        for step in stop.solution.new_sites:
+            assert all(wanted & have for wanted in prerequisites_for(step.site.facility_id))
+            again = again or any(wanted & down for wanted in prerequisites_for(step.site.facility_id))
+            have.add(step.site.facility_id)
+    assert again
 
 
 def test_only_these_builds_may_ever_go():

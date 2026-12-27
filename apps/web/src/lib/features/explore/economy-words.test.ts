@@ -1022,6 +1022,30 @@ describe('"Why here?" in short', () => {
     );
   });
 
+  it('sends nobody to build on none of its ground slots', () => {
+    // As at LP 634-1 1 a, where Find gives both slots to Refinery: no recorded
+    // pair has it, so here a recorded one is given such a share.
+    const pair = picks.find((pick) => pick.numbers.length === 2)!;
+    const share = (industrial: number, refinery: number, starts = 1.4) => ({
+      ...pair,
+      numbers: pair.numbers.map((numbers) => ({
+        ...numbers,
+        ...(numbers.economy === 'Industrial'
+          ? { ground_slots_used: industrial, port_starts_with: starts }
+          : { ground_slots_used: refinery }),
+      })),
+    });
+    const port = `Build your port at ${pair.body.name}`;
+    expect(`${buildWords(share(0, 2))} ${reasonWords(share(0, 2))}`).toBe(
+      `${port}, and put a Refinery hub on each of its 2 ground slots. No ground slot goes to Industrial: it is only what the port starts with. Each one gets a bonus for the rich reserves.`,
+    );
+    // Where the port does not start with it, nothing is said of a start.
+    expect(buildWords(share(0, 1, 0))).toBe(
+      `${port}, and put a Refinery hub on its 1 ground slot. No ground slot goes to Industrial.`,
+    );
+    for (const pick of picks) expect(buildWords(pick)).not.toMatch(/ on 0 /u);
+  });
+
   it('names a penalty as a penalty, and says a pair apart where its reasons differ', () => {
     // Persephone's Agriculture (Sol, recorded 5 December): an icy body.
     const farm = recordedSystemEconomies('sol-economies.json').card.picks.find(

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import itertools
 from collections import Counter
 from dataclasses import replace
 
@@ -22,7 +23,10 @@ import pytest
 from test_plan_propose import CHECK, HR_W, PRAEA, PROPOSE, a_member, hr_w, real, session  # noqa: F401
 
 from edfinder_api.config import settings
-from edfinder_api.cpe.goods import CLOSED_AT_FIRST
+from edfinder_api.cpe import Plan, Site, evaluate_economies, evaluate_plan
+from edfinder_api.cpe.body_facts import ECONOMIES
+from edfinder_api.cpe.catalogue import planner_facilities
+from edfinder_api.cpe.goods import CLOSED_AT_FIRST, closed_markets, market_openers
 from edfinder_api.layout_solver import Options, Target, body_choices, problem_from_json, solve
 from edfinder_api.routers import plan_propose as propose_route
 
@@ -81,7 +85,10 @@ def test_every_choice_is_what_plans_own_check_makes_of_it(system, body):
         assert choice["founds"] == (port["site_id"] not in now)
         deciding = [economy["name"] for economy in port["economies"][:2]]
         assert set(choice["best_for"]) <= set(deciding)
-        assert choice["second_to"] == (None if deciding[0] in choice["best_for"] else deciding[0])
+        # Second only where another really is ahead of it, not where the two are level.
+        strength = {economy["name"]: economy["strength"] for economy in port["economies"]}
+        level = strength[deciding[0]] == strength[choice["best_for"][0]]
+        assert choice["second_to"] == (None if level else deciding[0])
         assert set(choice["sells"]) == then[port["site_id"]] and choice["market"] is bool(choice["sells"])
         assert choice["market"] or not choice["founds"]
         assert set(choice["more"]) == then[port["site_id"]] - now.get(port["site_id"], set())
@@ -106,6 +113,36 @@ def test_a_choice_is_the_layout_the_solver_gives_when_every_other_body_is_full()
         assert alone.proven and alone.tonnes == found[economy].tonnes
         assert [step.site.facility_id for step in alone.new_sites] == [
             step.site.facility_id for step in found[economy].new_sites]
+
+
+def test_no_economy_the_body_could_have_is_left_out():
+    """A moon with one slot in orbit and one on the ground: every plan there
+    is, one by one, by Plan's own engine. Whatever comes out as one of the
+    port's two strongest economies in any of them has its card."""
+    asking, ref = real(HR_W)
+    problem = problem_from_json(asking)
+    moon = ref["8 f"]
+    catalogue = planner_facilities()
+    grounds = [None, *(facility_id for facility_id, one in catalogue.items() if one.can_go_surface
+                       and not one.is_port and one.economy and one.economy != "Contraband")]
+    can = set()
+    for port_id, ground in itertools.product(
+            [facility_id for facility_id, one in catalogue.items() if one.is_port and one.can_go_orbital], grounds):
+        new = (Site("new-port", port_id, moon, "orbital", "planned"),
+               *([Site("new-ground", ground, moon, "surface", "planned")] if ground else []))
+        steps = evaluate_plan(Plan(problem.system_id64, problem.bodies, problem.sites + new)).steps
+        if any(step.result != "OK" for step in steps if step.site_id.startswith("new-")):
+            continue
+        ports = evaluate_economies(
+            problem.sites + new, problem.economy_bodies, problem.system, "after_plan").ports
+        if "new-port" in closed_markets(
+                [site for site in problem.sites + new if site.status != "demolished"], ports, problem.sites[0].site_id):
+            continue
+        (port,) = [port for port in ports if port.site_id == "new-port"]
+        third = port.economies[2].strength if len(port.economies) > 2 else 0
+        can |= {economy.name for economy in port.economies[:2] if economy.strength - third >= 0.05}
+    listed = {economy for choice in body_choices(problem, moon, Options()).choices for economy in choice.economies}
+    assert can & set(ECONOMIES) <= listed and "Agriculture" in can
 
 
 def test_where_there_is_nothing_it_says_why():
@@ -133,8 +170,8 @@ def test_where_there_is_nothing_it_says_why():
 
 def test_a_port_with_no_market_sells_nothing_and_goes_last():
     """The system's second port here is a scientific outpost, which may open
-    with no market; a relay station among the builds opens it. Nothing in the
-    plan opens such a port elsewhere, so none is founded."""
+    with no market; a relay station among the builds opens it. Elsewhere such a
+    port is only founded with what opens it."""
     asking, ref = real(HR_W)
     outpost = asking["plan"]["sites"][0]
     assert outpost["facility_id"] in CLOSED_AT_FIRST and outpost["body_ref"] == ref["15 b"]
@@ -147,7 +184,9 @@ def test_a_port_with_no_market_sells_nothing_and_goes_last():
     choices, elsewhere = (session(lambda client, at=at: client.post(BODY, json=about(asking, ref[at]))).json()["choices"]
                           for at in ("15 b", "3"))
     assert len(elsewhere) >= 5 and all(choice["founds"] and choice["market"] for choice in elsewhere)
-    assert not {build["facility_id"] for choice in elsewhere for build in choice["builds"]} & CLOSED_AT_FIRST
+    for choice in elsewhere:
+        built = {build["facility_id"] for build in choice["builds"]}
+        assert not built & CLOSED_AT_FIRST or built & {one for ids in market_openers().values() for one in ids}
     opened = [choice["market"] for choice in choices]
     assert True in opened and False in opened and opened == sorted(opened, reverse=True)
     for choice in choices:

@@ -1450,10 +1450,10 @@ describe('the front page of a member', () => {
         `where ${first.commander} was 14 hours ago.`,
       );
       await waitFor(() =>
-        expect(card).toHaveTextContent(
-          /Flown today.*500 ly.*12 jumps, nothing sold/u,
-        ),
+        expect(card).toHaveTextContent(/Flown today.*500 ly.*12 jumps/u),
       );
+      // The site is not sent what goods sold for, so it cannot say that nothing was.
+      expect(card).not.toHaveTextContent('nothing sold');
       expect(
         within(card).getByRole('link', { name: 'See that flight on the map' }),
       ).toHaveAttribute('href', '/map?log=2026-12-15');

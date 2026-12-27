@@ -1,4 +1,4 @@
-# Two real systems, as the Plan page hands them to its engine
+# Three real systems, as the Plan page hands them to its engine
 
 Each file is one real, colonised system in the shape of the Plan page's
 evaluation request (`PlanRequestV1`), for the layout solver's tests
@@ -9,7 +9,10 @@ evaluation request (`PlanRequestV1`), for the layout solver's tests
 - `praea-euq-wv-w-b2-2.json`: Praea Euq WV-W b2-2 (42 stars, planets and
   moons and two asteroid belts; 50 sites: 20 complete, 5 building, 24 planned,
   1 demolished). Its standing sites earn fewer T3 points than its big ports
-  cost, so its T3 points are below zero before anything new is built.
+  cost, so its T3 points are below zero before anything new is built;
+- `col-359-sector-ba-x-c2-7.json`: Col 359 Sector BA-X c2-7 (12 stars, planets
+  and moons; 5 sites, all complete). Its one moon to land on is full, with the
+  only military settlement and the only extraction settlement of the system.
 
 ## What is in a file
 
@@ -17,7 +20,7 @@ evaluation request (`PlanRequestV1`), for the layout solver's tests
   its sites and its reserve, exactly as the page's own code builds the request
   (`toPlanRequest` in `apps/web/src/lib/features/plan/model.ts`).
 - `surface_predictions`: the page's own ground-slot prediction for each body
-  that can be landed on. In both systems every such body also has a count read
+  that can be landed on. In the first two every such body also has a count read
   in the game, so `predicted_surface_slots` (the bodies whose count in `plan`
   is a prediction) is empty; a test that needs predicted counts swaps them in.
   The prediction and the count read in the game agree for 64 of the 66 bodies.
@@ -27,6 +30,10 @@ There are no site names and no commander names in them, and nothing here says
 whose systems they are.
 
 ## Where the facts come from
+
+(Of the first two. All of the third, bodies too, is as Raven Colonial's public
+record of the system listed it in December 2026, put into the page's shape;
+it has no `surface_predictions`.)
 
 - **Body facts** (class, parents, tidal lock, volcanism, signals, rings, belts,
   reserve): Spansh's record of each system, fetched on 7 December 2026, put

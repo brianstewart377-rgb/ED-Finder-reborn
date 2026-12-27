@@ -12,6 +12,7 @@
     type V3VerifiedImportReceipt,
   } from '$lib/api/client';
   import { JOURNAL_PARSER_VERSION } from '@ed-finder/planner-core/journal';
+  import { counted } from '$lib/features/exobiology/my-samples';
   import { heldInAll, heldWords } from '$lib/journal/held';
   import CopyText from '$lib/components/CopyText.svelte';
   import { streamJournals } from '$lib/journal/parse';
@@ -292,14 +293,16 @@
       {/if}
       {#if receipt}
         <p>
-          {figure(receipt.events_inserted)} new entries.
-          {#if receipt.duplicates_skipped}{figure(receipt.duplicates_skipped)} were
-            here already.{/if}
+          {counted(receipt.events_inserted, 'new entry', 'new entries')}.
+          {#if receipt.duplicates_skipped}{receipt.duplicates_skipped === 1
+              ? '1 says what another says already.'
+              : `${figure(receipt.duplicates_skipped)} say what others say already.`}{/if}
           {#if receipt.files_skipped}{receipt.files_skipped === 1
               ? '1 file'
               : `${figure(receipt.files_skipped)} files`} had been sent before.{/if}
-          {#if receipt.events_filled}{figure(receipt.events_filled)} older entries
-            have more in them now.{/if}
+          {#if receipt.events_filled}{receipt.events_filled === 1
+              ? '1 older entry has more in it now.'
+              : `${figure(receipt.events_filled)} older entries have more in them now.`}{/if}
         </p>
         <ul>
           {#each receipt.held_files as file, index (index)}<li>
