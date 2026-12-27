@@ -209,8 +209,10 @@ it('does not change its key while the stops are asked for', async () => {
 it('copies as before at a desk, and where stops cannot be sent', async () => {
   phone = false;
   await open();
+  // The page knows that stops can be sent: "Fly these tonight" is there.
+  await screen.findByRole('button', { name: 'Fly these tonight' });
   expect(screen.getByTestId('exo-go')).toHaveTextContent('Copy next target');
-  expect(api.getMyRoute).not.toHaveBeenCalled();
+  expect(key(/^Next stop in EDMC/u)).toBeNull();
   cleanup();
   phone = true;
   vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
