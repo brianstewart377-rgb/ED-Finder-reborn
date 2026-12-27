@@ -363,7 +363,7 @@ export const GLOSSARY = {
   ),
   edmc: entry(
     'EDMC',
-    'E:D Market Connector, a free program on your gaming PC. ED-Finder’s plugin runs inside it and sends what happens in the game.',
+    'E:D Market Connector, a free program on your gaming PC. ED-Finder’s plugin runs inside it. All that it sends is listed under “What is sent” on your Account page.',
     'everywhere',
   ),
 } as const satisfies Record<string, GlossaryEntry>;
