@@ -317,7 +317,7 @@ def test_the_window_shows_the_lines_and_no_empty_ones(monkeypatch):
     for line in planet():
         life.line(MY_FID, line)
     plugin._show_planets()
-    assert drawn[-1] == ("A planet with life", [("A 4", "3 signals", "", "812 ls", "0.24 g")]) and life.told is False
+    assert drawn[-1] == ("A planet with life", [("A 4", "3 signals · not walked on", "", "812 ls", "0.24 g")]) and life.told is False
 
 
 def test_at_a_target_a_planet_says_what_would_be_new_in_their_codex():
