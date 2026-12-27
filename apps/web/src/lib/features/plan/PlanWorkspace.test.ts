@@ -2161,7 +2161,7 @@ describe('planner workspace evaluation and browser state', () => {
       expect.objectContaining({
         title: 'Abandon this plan?',
         words:
-          'All 1 sites for Test System will be removed, as if the claim were cancelled. Slot counts are kept.',
+          "This plan's 1 site for Test System will be removed, as if the claim were cancelled. Slot counts are kept.",
       }),
     );
     expect(get(colonyProjects).value.state.projects[record.id]).toEqual(record);

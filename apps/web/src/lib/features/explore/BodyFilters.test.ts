@@ -153,6 +153,7 @@ describe('body filter pop-out', () => {
     expect(
       screen.queryByRole('spinbutton', { name: 'Rocky ice minimum' }),
     ).not.toBeInTheDocument();
+    expect(screen.getByText('1 filter selected')).toBeInTheDocument();
     await number('Black holes maximum', '0');
     await fireEvent.keyDown(screen.getByRole('tab', { name: 'Stars 1' }), {
       key: 'Home',
