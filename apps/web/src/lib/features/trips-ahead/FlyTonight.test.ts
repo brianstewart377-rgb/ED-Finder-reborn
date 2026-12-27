@@ -57,6 +57,16 @@ const SHOPPING: api.RouteStop[] = [
 const TRIP: api.RouteStop[] = [{ system_id64: '164098653', system: 'Achenar' }];
 
 let flightLog: { trip_id: string; planned: string | null }[] = [];
+/** The nearest place that buys samples is so far from the last stop. */
+const sellAt = (ly: number) =>
+  vi.mocked(api.getWhereToSellFrom).mockResolvedValue({
+    ...(selling as api.ExobiologyWhereToSell),
+    samples: {
+      ...(selling.samples as api.ExobiologyWhereToSell['samples']),
+      nearest: { ...SELL, distance_ly: ly } as never,
+      own: null,
+    },
+  });
 const open = (more = {}) =>
   render(FlyTonightTestHost, {
     stops: STOPS,
@@ -66,7 +76,8 @@ const open = (more = {}) =>
     rangeLy: 40,
     ...more,
   });
-const key = () => screen.findByRole('button', { name: 'Fly these tonight' });
+const FLY = /^Fly these 6 tonight/u;
+const key = () => screen.findByRole('button', { name: FLY });
 const line = () => screen.getByRole('status').textContent!.trim();
 const inEdmc = () => theRoutes.routes[0]?.stops.map((one) => one.system);
 
@@ -86,9 +97,7 @@ beforeEach(() => {
     authenticated: true,
     user: { account_id: 'me', commander_name: null, is_owner: false },
   });
-  vi.mocked(api.getWhereToSellFrom).mockResolvedValue(
-    selling as api.ExobiologyWhereToSell,
-  );
+  sellAt(120);
   // The site starts the trip in the flight log when it is sent.
   vi.mocked(api.getTrips).mockImplementation(
     async () =>
@@ -156,9 +165,7 @@ it('makes a trip of them, in order and with a place to sell at its end, and EDMC
   );
   // The key is away, so that nobody makes it twice.
   await waitFor(() => expect(link).toHaveFocus());
-  expect(
-    screen.queryByRole('button', { name: 'Fly these tonight' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: FLY })).toBeNull();
   const { violations } = await axe.run(document.body, {
     rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
   });
@@ -287,6 +294,7 @@ it.each([
     ...(selling as api.ExobiologyWhereToSell),
     samples: {
       ...(selling.samples as api.ExobiologySellingPlaces),
+      nearest: { ...SELL, distance_ly: 120 } as never,
       carrier: {
         carrier_id: '3700000011',
         callsign: 'ABC-011',
@@ -303,6 +311,32 @@ it.each([
   expect(theRoutes.routes[0].stops.at(-1)!.words).toBe(
     `Sell samples at ${name}`,
   );
+});
+
+it('does not end thousands of light years away, and says how far that is', async () => {
+  sellAt(SELL.distance_ly);
+  open();
+  await fireEvent.click(await key());
+  await waitFor(() =>
+    expect(line()).toMatch(
+      /^6 stops, about \d+ jumps\. The nearest place to sell is 3,119 ly from its last stop, so it is not in the trip\. In EDMC for/u,
+    ),
+  );
+  expect(theTrips.kept[0]).toMatchObject({ ends_there: false });
+  expect(theTrips.systems).not.toContain(SELL.system.name);
+});
+
+it('says how far it is through them, where the page knows where they are', async () => {
+  open({ places: PLACES });
+  const words = (await key()).textContent!.trim();
+  expect(words).toMatch(/^Fly these 6 tonight, about \d+ jumps$/u);
+  // The same as is said of the trip that comes of it.
+  sellAt(SELL.distance_ly);
+  await fireEvent.click(await key());
+  await waitFor(() => expect(line()).toContain(words.split(', ')[1]));
+  cleanup();
+  open({ places: { ...PLACES, [STOPS[1].system_id64]: undefined } });
+  expect((await key()).textContent!.trim()).toBe('Fly these 6 tonight');
 });
 
 it('is a trip without an end where the site cannot say who buys samples', async () => {
@@ -352,9 +386,7 @@ it('has its key again once there are others to fly', async () => {
   await screen.findByRole('link', { name: 'Open the trip' });
   // One of them is done: the others are still the trip.
   await rerender({ stops: STOPS.slice(1, 3) });
-  expect(
-    screen.queryByRole('button', { name: 'Fly these tonight' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: FLY })).toBeNull();
   await rerender({ stops: STOPS.slice(2, 5) });
   expect(await key()).toBeEnabled();
 });

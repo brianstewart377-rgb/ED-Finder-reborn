@@ -61,6 +61,10 @@ export function endsFor(samples: ExobiologySellingPlaces): End[] {
   return ends.sort((a, b) => a.ly - b.ly);
 }
 
+/** Further away than this from its last stop, a trip that is to be flown in one
+ *  evening does not end there: far out it can be a hundred jumps home. */
+export const NEAR_END_LY = 500;
+
 /** The one to end at where nobody is asked: the nearest, and not a carrier that
  *  was asked to jump, for by the end of the evening it is somewhere else. */
 export const bestEnd = (ends: readonly End[]): End | null =>

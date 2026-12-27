@@ -8,27 +8,35 @@
   import Key from '$lib/components/kit/Key.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { PLANNED, plannedHref } from '$lib/galaxy-map/trip-ahead';
-  import { createFlyTonight, type Evening } from './fly-tonight.svelte';
+  import {
+    createFlyTonight,
+    howFarTonight,
+    type Evening,
+  } from './fly-tonight.svelte';
   import UnderKeys from './UnderKeys.svelte';
 
   let {
     stops,
     called,
-    words = 'Fly these tonight',
     main = false,
     commander = null,
+    places = null,
     start = null,
     rangeLy = null,
   }: {
     stops: readonly TripAheadStop[];
     /** What the trip is for, the beginning of its name: "Exobiology". */
     called?: string;
-    words?: string;
     /** The one key that the page is for. */
     main?: boolean;
   } & Evening = $props();
 
   const tonight = createFlyTonight();
+  /** What the press gives them to fly. */
+  const far = $derived(howFarTonight(stops, { places, start, rangeLy }));
+  const words = $derived(
+    `Fly ${stops.length === 1 ? 'this one' : `these ${stops.length}`} tonight${far ? `, ${far}` : ''}`,
+  );
   const made = $derived(tonight.made);
   /** They are flying these: the key is back for a list with others in it. */
   const flying = $derived(

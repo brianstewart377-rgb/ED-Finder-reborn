@@ -323,9 +323,9 @@ describe('What a member does on the Exobiology page', () => {
         });
       },
     );
-    cy.contains('button', 'Fly these tonight').click();
+    cy.contains('button', /^Fly these 14 tonight, about \d+ jumps$/u).click();
     cy.wait('@send');
-    cy.get('[data-flown-tonight]').should('contain.text', '15 stops, ');
+    cy.get('[data-flown-tonight]').should('contain.text', '14 stops, ');
     cy.contains('h2', 'Your trip first').should('be.visible');
     const isNext = (at: number) =>
       cy.then(() => {

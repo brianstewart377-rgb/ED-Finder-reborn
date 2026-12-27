@@ -1130,6 +1130,7 @@
                   stops={these.map(asStop)}
                   called="Exobiology"
                   commander={begun?.fid}
+                  places={measured?.places}
                   start={measured?.places[measured.start.id64]}
                   rangeLy={answer.jump_range_ly}
                 />

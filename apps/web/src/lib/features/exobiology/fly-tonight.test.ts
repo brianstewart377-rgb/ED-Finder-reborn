@@ -89,7 +89,10 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
     .getAllByTestId('exo-row')
     .map((row) => within(row).getByRole('heading').textContent!.trim());
   await fireEvent.click(
-    await screen.findByRole('button', { name: 'Fly these tonight' }),
+    // How many, and how far it is through all of them.
+    await screen.findByRole('button', {
+      name: /^Fly these 4 tonight, about \d+ jumps$/u,
+    }),
   );
   await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
   expect(theRoutes.routes[0]).toMatchObject({

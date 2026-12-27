@@ -210,7 +210,7 @@ it('copies as before at a desk, and where stops cannot be sent', async () => {
   phone = false;
   await open();
   // The page knows that stops can be sent: "Fly these tonight" is there.
-  await screen.findByRole('button', { name: 'Fly these tonight' });
+  await screen.findByRole('button', { name: /^Fly these \d+ tonight/u });
   expect(screen.getByTestId('exo-go')).toHaveTextContent('Copy next target');
   expect(key(/^Next stop in EDMC/u)).toBeNull();
   cleanup();

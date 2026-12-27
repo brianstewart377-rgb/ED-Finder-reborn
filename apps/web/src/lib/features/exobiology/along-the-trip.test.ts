@@ -199,7 +199,7 @@ it('leaves the list alone for the trip of another commander, for shopping and fo
   theRoutes.commanders = [ONE, TWO];
   has(TRIP, 0, TWO.journal_fid);
   await open();
-  await screen.findByRole('button', { name: 'Fly these tonight' });
+  await screen.findByRole('button', { name: /^Fly these \d+ tonight/u });
   expect(names()[0]).toBe(A.name);
   const systems = new Set([A.id64, B.id64]);
   expect(
