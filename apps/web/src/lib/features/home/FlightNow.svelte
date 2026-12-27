@@ -193,7 +193,7 @@
       </p>{/if}
   {/snippet}
   {#snippet acts()}
-    {#if stop}<NextInEdmc {route} {stop} commander={who.fid} />{/if}
+    {#if stop}<NextInEdmc {route} {stop} commander={who.fid} main />{/if}
     {#if target || onTrip}
       <Key href={resolve('/exobiology')}>All targets</Key>
     {:else}
