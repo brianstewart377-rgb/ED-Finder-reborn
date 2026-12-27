@@ -175,18 +175,19 @@
   const others = $derived(
     build ? countedIds(haul?.builds ?? [], choices, now).length - 1 : 0,
   );
+  const everyClock = $derived(
+    clocksOf(haul?.first_ports ?? [], $claimMarks.value, now),
+  );
   const clocks = $derived(
-    clocksOf(haul?.first_ports ?? [], $claimMarks.value, now).filter(
-      // The build in hand has its own clock beside it.
+    // The build in hand has its own clock beside it.
+    everyClock.filter(
       ({ claim }) => claim.system_id64 !== leading?.system_id64,
     ),
   );
   const nextColony = createNextColony(() =>
     haul
       ? {
-          due: clocksOf(haul.first_ports ?? [], $claimMarks.value, now).map(
-            ({ claim }) => claim,
-          ),
+          clocks: everyClock,
           commanders: haul.my_commanders ?? [],
           building: build !== null,
         }
