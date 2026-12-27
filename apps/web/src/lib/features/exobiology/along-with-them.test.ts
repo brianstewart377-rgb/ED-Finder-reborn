@@ -191,7 +191,7 @@ it('measures from another place as the site does', () => {
 it('looks again by itself while nothing on the list has been pressed, but not all the time', async () => {
   await open();
   expect(targets()).toEqual([real.start.id64]);
-  expect(line()).toHaveTextContent('You were in Eta Carinae 9 minutes ago.');
+  expect(line()).toHaveTextContent('You are in Eta Carinae now.');
   // The same place again asks nothing.
   await lookAgain();
   expect(targets()).toHaveLength(1);
@@ -318,9 +318,7 @@ it('goes by the commander seen last, says whose place it is, and lets them choos
     ['Test Commander One, here 9 minutes ago', 'false'],
     ['Test Commander Two, 17 minutes ago', 'false'],
   ]);
-  expect(line()).toHaveTextContent(
-    'Test Commander One was in Eta Carinae 9 minutes ago.',
-  );
+  expect(line()).toHaveTextContent('Test Commander One is in Eta Carinae now.');
   // How far they jump is their own.
   expect(screen.getByLabelText('Jump range, ly')).toHaveValue('71.5');
   expect((await axe.run(document.body)).violations).toEqual([]);
