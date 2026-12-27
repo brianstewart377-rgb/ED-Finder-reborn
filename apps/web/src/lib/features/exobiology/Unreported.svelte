@@ -18,6 +18,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { whereNow } from '$lib/features/last-seen/last-seen';
   import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import StopsInEdmc from '$lib/features/route/StopsInEdmc.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import { exobiology } from '$lib/persistence/stores';
@@ -26,6 +27,7 @@
   import { markedSystems, markSystem, systemMarks } from './system-marks';
   import {
     aboutHowFar,
+    asStops,
     FIRST_BOXES,
     FIRST_NAMES,
     howMany,
@@ -185,8 +187,9 @@
       aria-label="Parts of space with systems nobody has reported, the best to go to first"
       data-testid="exo-unreported"
     >
-      {#each rows as { box, systems } (box.name)}
+      {#each rows as { box, systems }, at (box.name)}
         {@const every = opened.has(box.name)}
+        {@const toSend = asStops(systems, marks)}
         <li>
           <div class="box kit-tile" data-testid="exo-unreported-box">
             <h3>{box.name}</h3>
@@ -225,6 +228,17 @@
                 onclick={() => opened.add(box.name)}
                 >Show {systems.length} names</Key
               >
+            {/if}
+            <!-- With the first, and with those whose names they look at. -->
+            {#if at === 0 || every || systems.length <= FIRST_NAMES}
+              <StopsInEdmc
+                stops={toSend}
+                words={toSend.length === 1
+                  ? 'Send it to EDMC'
+                  : `Send these ${toSend.length} to EDMC`}
+                about={box.name}
+                what="one at a time. Press Next there for one the map does not know"
+              />
             {/if}
           </div>
         </li>

@@ -10,7 +10,7 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type {
   ExobiologyLastSeen,
@@ -18,6 +18,7 @@ import type {
   ExobiologyUnreported,
   MarkChange,
   Marks,
+  MyRoute,
 } from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
@@ -116,6 +117,94 @@ const names = (box: HTMLElement) =>
     .map((key) => key.getAttribute('aria-label')!.slice(5));
 const text = (testId: string) =>
   screen.getByTestId(testId).textContent!.replace(/\s+/gu, ' ').trim();
+
+describe('to EDMC', () => {
+  const ONE = { journal_fid: 'F1000001', commander_name: 'Test Commander One' };
+  const routes = (...lists: MyRoute[]) => ({
+    routes: lists,
+    soldOut: [],
+    commanders: [ONE],
+    waiting: [],
+    canWait: [],
+  });
+  const send = (box: HTMLElement) =>
+    within(box).queryByRole('button', {
+      name: /^Send (these \d+|it) to EDMC/u,
+    });
+  const stopsOf = (box: typeof FIRST) =>
+    box.systems.map(({ id64, name }) => ({
+      system_id64: id64,
+      system: name,
+      words: 'Nobody has reported it',
+    }));
+
+  it('sends the names of one part of space in one press, less those that are marked', async () => {
+    vi.mocked(api.getMyRoute).mockReset().mockResolvedValue(routes());
+    vi.mocked(api.sendMyRoute)
+      .mockReset()
+      .mockImplementation(async (_, { stops, done = 0 }) =>
+        routes({
+          route_id: '1',
+          kind: 'trip',
+          commander: ONE.journal_fid,
+          stops,
+          done,
+          sent_at: new Date().toISOString(),
+        }),
+      );
+    const [first, second] = await open();
+    // With the first, and with one whose names they look at.
+    await waitFor(() => expect(send(first)).not.toBeNull());
+    expect(send(second)).toBeNull();
+    await fireEvent.click(
+      within(second).getByRole('button', { name: /^Show \d+ names/u }),
+    );
+    expect(send(second)).toHaveTextContent(
+      `Send these ${SECOND.systems.length} to EDMC`,
+    );
+    await fireEvent.click(
+      within(first).getAllByRole('button', { name: /^Skip /u })[0],
+    );
+    await waitFor(() =>
+      expect(send(first)).toHaveTextContent(
+        `Send these ${FIRST.systems.length - 1} to EDMC`,
+      ),
+    );
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    await fireEvent.click(send(first)!);
+    expect(vi.mocked(api.sendMyRoute).mock.lastCall![1]).toMatchObject({
+      kind: 'trip',
+      done: 0,
+      commander: ONE.journal_fid,
+      stops: stopsOf(FIRST).slice(1),
+    });
+    await waitFor(() => expect(first).toHaveTextContent('Next in EDMC'));
+    expect(send(first)).toBeNull();
+  });
+
+  it('puts them before what is left of a trip', async () => {
+    const trip: MyRoute = {
+      route_id: '1',
+      kind: 'trip',
+      commander: ONE.journal_fid,
+      stops: [{ system_id64: '10477373803', system: 'Sol' }],
+      done: 0,
+      sent_at: new Date().toISOString(),
+    };
+    vi.mocked(api.getMyRoute).mockReset().mockResolvedValue(routes(trip));
+    vi.mocked(api.sendMyRoute).mockReset().mockResolvedValue(routes(trip));
+    const [first] = await open();
+    await waitFor(() =>
+      expect(first).toHaveTextContent('Your trip goes on after them.'),
+    );
+    await fireEvent.click(send(first)!);
+    const { stops } = vi.mocked(api.sendMyRoute).mock.lastCall![1];
+    expect(stops.map(({ system }) => system)).toEqual([
+      ...FIRST.systems.map(({ name }) => name),
+      'Sol',
+    ]);
+  });
+});
 
 it('lists them from where they are, a part of space at a time, when it is opened', async () => {
   render(ExobiologyViews);
