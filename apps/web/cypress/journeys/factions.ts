@@ -3,6 +3,7 @@ import {
   aMembersNotes,
   aSignedOutVisitor,
   nobodySeenYet,
+  nothingLivesIn,
   plansStayInTheBrowser,
   unanswered,
   withoutGraphics,
@@ -51,6 +52,7 @@ describe('What a member sees of the factions of their systems', () => {
       );
       plansStayInTheBrowser();
       nobodySeenYet();
+      nothingLivesIn(LYNCIS, '32 Lyncis');
       aMembersNotes();
       cy.intercept('GET', '/api/v1/my-factions', {
         fixture: 'journeys/factions/my-factions.json',

@@ -135,6 +135,16 @@ export function theSystemsPageAnswers(): void {
   for (const [path, file] of answers) {
     cy.intercept('GET', path, { fixture: `journeys/lp-634-1/${file}.json` });
   }
+  nothingLivesIn(LP_634_1, 'LP 634-1');
+}
+
+/** What a member's page of a system asks too: nobody has found life there. */
+export function nothingLivesIn(id64: string, name: string): void {
+  cy.intercept('GET', `/api/v1/exobiology/system/${id64}`, {
+    system: { id64, name },
+    lived_in: false,
+    planets: [],
+  });
 }
 
 /**
