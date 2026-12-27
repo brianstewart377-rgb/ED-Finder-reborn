@@ -82,7 +82,7 @@ class Table:
         for number in range(ROWS_MOST):
             looks = {"font": self.bold} if number == 0 else {}
             self.cells.append([tk.Label(self.frame, text="", anchor=tk.W if place < 2 else tk.E, justify=tk.LEFT, pady=0,
-                                        **({"wraplength": wide * 3 // 4} if place == 1 else {}), **looks) for place in range(COLUMNS)])
+                                        **({"wraplength": wide * 7 // 8} if place == 1 else {}), **looks) for place in range(COLUMNS)])
         self.shown: Any = None
 
     def show(self, head: str, rows: "list[Row]") -> None:
