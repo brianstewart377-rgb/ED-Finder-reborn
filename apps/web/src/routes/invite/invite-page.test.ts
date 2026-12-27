@@ -90,5 +90,7 @@ describe('the page an invite link opens', () => {
     });
     render(InvitePage);
     expect(await screen.findByText('You are in already')).toBeVisible();
+    // They may be the one who used it.
+    expect(document.querySelector('main')).not.toHaveTextContent('still good');
   });
 });

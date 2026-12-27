@@ -28,10 +28,7 @@
 
 {#if $auth.authenticated}
   <PlainPage title="You are in already">
-    <p>
-      You are signed in and need no invite. The link is still good for somebody
-      else.
-    </p>
+    <p>You are signed in, and need no invite any more.</p>
     {#snippet ways()}
       <Key kind="main" href={resolve('/')}>Home</Key>
     {/snippet}

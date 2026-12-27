@@ -10,7 +10,7 @@ import axe from 'axe-core';
 import { ApiError } from '@ed-finder/api-client/core';
 import { startBringingCommander } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
-import { forgetInvite, keepInvite } from '$lib/auth/invite';
+import { forgetInvite, keepInvite, keptInvite } from '$lib/auth/invite';
 import { SIGN_IN_WORDS, type SignInWhy } from '$lib/auth/sign-in-words';
 import SignInPage from './+page.svelte';
 
@@ -101,9 +101,17 @@ describe('where a sign-in that went wrong lands', () => {
     open('?why=no-invite');
     expect(keys()[0]).toBe('Use your invite');
     cleanup();
-    // Not once the invite is the thing that no longer works.
-    open('?why=invite-gone');
-    expect(keys()).toEqual(['Home']);
+  });
+
+  it('lets a member in who came back by the link they once used', async () => {
+    // Another one's sign-in with it was quicker: the tab has it still.
+    keepInvite('x'.repeat(43));
+    open('?why=invite-gone&to=%2Faccount');
+    expect(keys()).toEqual(['Sign in with Frontier', 'Back to where you were']);
+    await fireEvent.click(document.querySelector('.ways button')!);
+    expect(auth.signIn).toHaveBeenCalledWith('/account');
+    // It would only be refused again.
+    expect(keptInvite()).toBeNull();
   });
 
   it('does not ask a member who is still signed in to sign in', () => {
