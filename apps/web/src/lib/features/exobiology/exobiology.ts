@@ -76,7 +76,7 @@ type OfTheBonus = Pick<ExobiologyTarget, 'bonus' | 'walked'>;
 
 /** Of ten planets like this one, how many nobody has walked on yet: 1 to 9, for
  * nobody knows. The other way round from what `bonusReason` says. */
-export function untouched({ bonus }: Pick<OfTheBonus, 'bonus'>): number {
+export function notWalkedOn({ bonus }: Pick<OfTheBonus, 'bonus'>): number {
   const walked =
     typeof bonus.walked_share === 'number'
       ? bonus.walked_share
@@ -91,12 +91,12 @@ export function bonusBadge(target: OfTheBonus, now: Date): BonusBadge {
   if (state === 'yes') return { text: 'Walked on', tone: 'poor' };
   if (state === 'no' && !visited_since)
     return {
-      text: `Untouched${seen_at ? ` ${ago(seen_at, now)}` : ''}`,
+      text: `Not walked on${seen_at ? `, seen ${ago(seen_at, now)}` : ''}`,
       tone: target.bonus.chance >= 0.9 ? 'good' : 'fair',
     };
-  const ofTen = untouched(target);
+  const ofTen = notWalkedOn(target);
   return {
-    text: `Untouched: ${ofTen} in 10`,
+    text: `Not walked on: ${ofTen} in 10`,
     tone: ofTen >= 8 ? 'good' : ofTen >= 4 ? 'fair' : 'poor',
   };
 }
@@ -109,7 +109,9 @@ export function sameForAll(
 ): string | null {
   const said = new Set(targets.map((one) => bonusBadge(one, now).text));
   const [first] = said;
-  return targets.length > 2 && said.size === 1 && first.startsWith('Untouched')
+  return targets.length > 2 &&
+    said.size === 1 &&
+    first.startsWith('Not walked on:')
     ? first
     : null;
 }
@@ -202,12 +204,13 @@ export function leading({
   return kind.species.length > 1 ? { ...first, chance: kind.chance } : first;
 }
 
+export const CAN_GROW = 'Can grow';
 /** How sure one species is, in a word or a figure. Only a measured chance is
  * a figure. */
 export function chanceText(find: ExobiologyFind): string {
   if (find.basis === 'seen') return 'Seen there';
   if (typeof find.chance === 'number') return percent(find.chance);
-  return find.basis === 'genus_list' ? 'On its map' : 'Can grow';
+  return find.basis === 'genus_list' ? 'On its map' : CAN_GROW;
 }
 
 /** What stands under "Can grow" on a planet's line. */
@@ -237,7 +240,7 @@ export function chanceReason(
     const life =
       signals === null
         ? 'Nobody has counted the life here yet.'
-        : `This one has ${signals === 1 ? '1 biological signal' : `${signals} biological signals`}, of a kind not known.`;
+        : `This one has ${signals === 1 ? '1 life signal' : `${signals} life signals`}, of a kind not known.`;
     return `${found} ${life} How often it is there has not been measured.`;
   }
   if (basis === 'genus_list') {
@@ -248,7 +251,7 @@ export function chanceReason(
       : mapped;
   }
   if (basis === 'signals') {
-    const has = `It has ${signals} biological signal${signals === 1 ? '' : 's'}.`;
+    const has = `It has ${signals} life signal${signals === 1 ? '' : 's'}.`;
     if (chance >= 0.9)
       return `${has} Nearly every planet like this with that many has it.${measuredOn(find)}`;
     return `${has} Of planets as warm as this, with that many and the same air, ${percent(chance)} have it.${measuredOn(find)}`;

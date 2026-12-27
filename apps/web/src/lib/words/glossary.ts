@@ -217,9 +217,9 @@ export const GLOSSARY = {
     'You are paid five times as much, such as 95 M in place of 19 M. It goes to the first commander who sells that species from that planet. Where people live there is none.',
     'exobiology',
   ),
-  untouched: entry(
-    'Untouched',
-    'Nobody has walked there yet, so the first-time bonus is still to be had. “6 in 10”: of ten planets like this one, six are untouched. “2 days ago”: that is when a player saw it so.',
+  'not-walked-on': entry(
+    'Not walked on',
+    'Nobody has walked there yet, so the first-time bonus is still to be had. “6 in 10”: of ten planets like this one, six have not been walked on. “Seen 2 days ago”: a player saw it so then.',
     'exobiology',
   ),
   'walked-on': entry(
@@ -254,7 +254,7 @@ export const GLOSSARY = {
   ),
   'life-signals': entry(
     'Life signals',
-    'How many kinds of life the planet has. The game shows it once you have scanned the system.',
+    'How many kinds of life the planet has. The game calls them biological signals, and shows them once you have scanned the system.',
     'exobiology',
   ),
   'star-class': entry(

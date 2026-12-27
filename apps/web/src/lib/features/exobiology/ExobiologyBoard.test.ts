@@ -58,7 +58,7 @@ import {
   starReason,
   surest,
   totalLine,
-  untouched,
+  notWalkedOn,
   whatToCheck,
   whatToDo,
 } from './exobiology';
@@ -555,7 +555,7 @@ describe('the list', () => {
     expect(planets[0]).toHaveTextContent('Planet A 4');
     expect(planets[0]).toHaveTextContent('69%');
     // How sure it is that nobody has walked there.
-    expect(planets[0]).toHaveTextContent('Untouched: 9 in 10');
+    expect(planets[0]).toHaveTextContent('Not walked on: 9 in 10');
     expect(planets[0]).toHaveTextContent('19 M, or 95 M with the bonus');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
@@ -598,7 +598,7 @@ describe('the list', () => {
       await waitFor(() => expect(next()).toHaveTextContent(SECOND.system.name));
       const skip = within(next()).getByRole('button', { name: 'Skip' });
       expect(skip).toHaveAccessibleDescription(
-        'Off the list until you put it back',
+        'Takes it off the list until you put it back.',
       );
       await fireEvent.click(skip);
       expect(next()).toHaveTextContent(THIRD.system.name);
@@ -621,7 +621,7 @@ describe('the list', () => {
       await openAndSearch();
       const skip = within(next()).getByRole('button', { name: 'Skip' });
       expect(skip).toHaveAccessibleDescription(
-        'Off the list for all your commanders, until you put it back',
+        'Takes it off the list for all your commanders, until you put it back.',
       );
       await fireEvent.click(skip);
       expect(next()).toHaveTextContent(SECOND.system.name);
@@ -1142,7 +1142,7 @@ describe('one target', () => {
       'Check the system map says you can land',
     );
     expect(
-      within(panel).getByRole('link', { name: "Open the system's page" }),
+      within(panel).getByRole('link', { name: 'System page' }),
     ).toHaveAttribute('href', `/system?system=${FIRST.system.id64}`);
   });
 
@@ -1224,20 +1224,20 @@ describe('the words', () => {
       'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there: about 1 time in 4.',
     );
     expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
-      text: 'Untouched 2 days ago',
+      text: 'Not walked on, seen 2 days ago',
       tone: 'good',
     });
     expect(bonusReason(free(seen_at, 0.999))).toContain(
       'Nobody had walked here on 20 December 2026. That counts for a little less each day',
     );
     expect(bonusBadge(free('2026-03-01T10:00:00Z', 0.86), NOW)).toEqual({
-      text: 'Untouched in March 2026',
+      text: 'Not walked on, seen in March 2026',
       tone: 'fair',
     });
     // Someone mapped it since: no longer said, but reckoned.
     const since = free(seen_at, 0.692, true);
     expect(bonusBadge(since, NOW)).toEqual({
-      text: 'Untouched: 6 in 10',
+      text: 'Not walked on: 6 in 10',
       tone: 'fair',
     });
     expect(bonusReason(since)).toContain('logged life here since');
@@ -1292,13 +1292,13 @@ describe('the words', () => {
     for (const walked of [0.1, 0.15, 0.35, 0.5, 0.65, 0.95]) {
       const said = bonusReason(share(walked));
       const [, more, ten] = /(more than|about) (\d) in 10/u.exec(said)!;
-      expect(untouched(share(walked)) + Number(ten)).toBe(10);
+      expect(notWalkedOn(share(walked)) + Number(ten)).toBe(10);
       expect(more === 'more than').toBe(walked > 0.9);
     }
     // Where only its sign was counted, by the odds of the bonus.
-    expect(untouched(share(undefined, 0.25))).toBe(1);
-    expect(untouched(share(undefined, 0.625))).toBe(5);
-    expect(untouched(share(undefined, 1))).toBe(9);
+    expect(notWalkedOn(share(undefined, 0.25))).toBe(1);
+    expect(notWalkedOn(share(undefined, 0.625))).toBe(5);
+    expect(notWalkedOn(share(undefined, 1))).toBe(9);
     const tone = (walked: number) => bonusBadge(share(walked), NOW).tone;
     expect([0.1, 0.2, 0.3, 0.6, 0.7].map(tone)).toEqual([
       'good',
@@ -1315,7 +1315,7 @@ describe('the words', () => {
 
   it('says it once where it is the same for all of them', async () => {
     const [stop] = real.stops;
-    expect(sameForAll(stop.targets, NOW)).toBe('Untouched: 9 in 10');
+    expect(sameForAll(stop.targets, NOW)).toBe('Not walked on: 9 in 10');
     expect(sameForAll(stop.targets.slice(0, 2), NOW)).toBeNull();
     expect(sameForAll(PLANETS, NOW)).toBeNull();
     const walked = as({ walked: { state: 'yes', seen_at } });
@@ -1323,9 +1323,9 @@ describe('the words', () => {
     asked.mockResolvedValue({ ...real, stops: [stop], total_stops: 1 });
     await openAndSearch();
     expect(screen.getByTestId('exo-same-bonus')).toHaveTextContent(
-      'Untouched: 9 in 10, each of these',
+      'Not walked on: 9 in 10, each of these',
     );
-    expect(rowsShown()[0]).not.toHaveTextContent('Untouched');
+    expect(rowsShown()[0]).not.toHaveTextContent('Not walked on');
   });
 
   it('says where to look for Fumerola: at the vents, if the planet has any', async () => {
@@ -1369,14 +1369,19 @@ describe('the words', () => {
     expect(screen.queryByTestId('exo-vents')).toBeNull();
   });
 
-  it('says what players saw only where the site keeps a record of it', async () => {
+  it('says what "Walked on" means only where the site keeps a record of it', async () => {
     for (const walks_recorded of [false, true]) {
       asked.mockResolvedValue({ ...real, walks_recorded });
       await openAndSearch();
-      await fireEvent.click(screen.getByRole('button', { name: 'Untouched' }));
-      const help = screen.getByRole('tooltip').textContent!;
-      expect(help).toContain('Of ten planets like this one');
-      expect(help.includes('are what players saw')).toBe(walks_recorded);
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Not walked on' }),
+      );
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'of ten planets like this one, six have not been walked on',
+      );
+      expect(
+        screen.queryAllByRole('button', { name: 'Walked on' }),
+      ).toHaveLength(walks_recorded ? 1 : 0);
       cleanup();
     }
   });
@@ -1406,10 +1411,10 @@ describe('the words', () => {
     expect(mapped).toContain('A map of this planet lists Stratum.');
     expect(checkMapped).toBe('land. Stratum is on its map.');
     const [single, checkSingle] = said.get('Stratum Tectonicas signals 1')!;
-    expect(single).toContain('1 biological signal.');
+    expect(single).toContain('1 life signal.');
     expect(checkSingle).toBe('map it, and land for Stratum.');
     const [two, checkTwo] = said.get('Stratum Tectonicas signals 2')!;
-    expect(two).toContain('2 biological signals');
+    expect(two).toContain('2 life signals');
     expect(checkTwo).toBe('land. It has 2 life signals.');
     // Under water vapour it takes far more signals, and then a map.
     const inWater = as({
@@ -1418,7 +1423,7 @@ describe('the words', () => {
       finds: [{ ...PLANETS[0].finds[0], basis: 'signals', chance: 0.18 }],
     });
     expect(chanceReason(inWater, inWater.finds[0])).toBe(
-      'It has 6 biological signals. Of planets as warm as this, with that many and the same air, 18% have it.',
+      'It has 6 life signals. Of planets as warm as this, with that many and the same air, 18% have it.',
     );
     expect(whatToCheck(inWater)).toBe('map it, and land for Stratum.');
     expect(

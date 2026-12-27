@@ -99,10 +99,21 @@
           // phone they have one row, so that the large key is on the first screen.
           ...payFigures(stop, planets).map(({ text, label }) => ({
             text,
-            label: label === IF_ALL_THERE ? 'all of it, with the bonus' : label,
+            ...(label === IF_ALL_THERE
+              ? {
+                  label: 'all of it, with the bonus',
+                  means: 'if-there' as const,
+                }
+              : { label }),
           })),
           ...(perHour(stop, planets)
-            ? [{ label: 'an hour', text: millions(stop.cr_per_hour, 0) }]
+            ? [
+                {
+                  label: 'an hour',
+                  text: millions(stop.cr_per_hour, 0),
+                  means: 'an-hour' as const,
+                },
+              ]
             : []),
         ],
   );

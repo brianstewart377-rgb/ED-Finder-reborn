@@ -19,7 +19,7 @@ describe('a system in three lines for a friend', () => {
         page: PAGE,
       }).split('\n'),
     ).toEqual([
-      'LP 634-1: Industrial up to 2.6 at body 1 a, 907 ls from the arrival star.',
+      'LP 634-1: Industrial up to 2.6 at body 1 a, 907 ls from the main star.',
       `${claimLine(free, NOW).whole}.`,
       PAGE,
     ]);

@@ -225,7 +225,7 @@ describe('above the target list', () => {
     render(ExobiologyViews);
     await waitFor(() =>
       expect(text('exo-at-risk')).toContain(
-        '108 M not sold Nearest place to sell: 3,118.5 ly.',
+        '108 M on board Nearest place to sell: 3,118.5 ly.',
       ),
     );
     await fireEvent.click(
@@ -289,7 +289,7 @@ describe('above the target list', () => {
     ).toBeNull();
     expect(atRiskLine(null, where)).toBeNull();
     expect(atRiskLine(TOGETHER, null)).toEqual({
-      sum: '120 M not sold',
+      sum: '120 M on board',
       nearest: null,
     });
   });

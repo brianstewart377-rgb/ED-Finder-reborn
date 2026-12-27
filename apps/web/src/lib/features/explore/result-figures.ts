@@ -135,7 +135,7 @@ export interface Bar extends Dial {
   readonly cool: boolean;
 }
 
-export const ARRIVAL = 'From arrival';
+export const ARRIVAL = 'From the main star';
 
 /** The lines to compare by, without what the gauge already says. */
 export function barsOf(
@@ -266,7 +266,7 @@ export function leaders(
       'least',
     );
   lead(
-    'Nearest to arrival',
+    'Nearest to the main star',
     arrivalOf,
     (value) => farText(value) ?? '',
     'least',
@@ -283,13 +283,13 @@ export function leaders(
     (landable) => figure(landable),
     'most',
   );
-  // Of the pure ones the one nearest to arrival, where they are not all pure.
+  // Of the pure ones the one nearest to the main star, where they are not all pure.
   const pure = systems.filter((system) => isPure(system, context));
   if (pure.length > 0 && pure.length < systems.length) {
     const far = (system: EconomySystem) => arrivalOf(system) ?? Infinity;
     const top = pure.reduce((a, b) => (far(b) < far(a) ? b : a));
     found.push({
-      what: `${context.economies.length > 1 ? 'Pure pair' : 'Pure'}, nearest to arrival`,
+      what: `${context.economies.length > 1 ? 'Pure pair' : 'Pure'}, nearest to the main star`,
       name: nameOf(top),
       figure: farText(arrivalOf(top)) ?? amount(upToOf(top) ?? 0),
       id: top.id64,

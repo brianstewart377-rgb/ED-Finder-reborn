@@ -186,7 +186,7 @@ describe('What a member is told about claiming a system', () => {
       cy.contains('.compare-panel tbody tr', 'Strongest economy')
         .should('contain.text', 'Industrial 2.6 at body 1 a')
         .and('contain.text', 'Military 1.0 at the star');
-      cy.contains('.compare-panel tbody tr', 'From arrival')
+      cy.contains('.compare-panel tbody tr', 'From the main star')
         .should('contain.text', '907 ls')
         .find('.best')
         .should('have.length', 1);

@@ -234,6 +234,10 @@ export function onBoard(asOf: AsOf | null, now: Date): string | null {
     : ` on ${atTime(asOf.said ?? asOf.at, now)}`;
 }
 
+/** The same where "On board" stands above it: "On 21 December, 20:00". */
+export const asItWas = (old: string): string =>
+  old.replace(/^,? (.)/u, (_, first: string) => first.toUpperCase());
+
 /** Under a figure of several commanders: where the journals end of those whose
  * cargo it is. Not where they all ended together: the figure says when. */
 export function whoseEnd(asOf: AsOf | null, now: Date): string | null {

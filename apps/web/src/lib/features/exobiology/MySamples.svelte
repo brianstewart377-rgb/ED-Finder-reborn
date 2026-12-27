@@ -18,7 +18,7 @@
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import { auth } from '$lib/auth/auth';
-  import { asOf as asOfWhen, onBoard } from './as-of';
+  import { asItWas, asOf as asOfWhen, onBoard } from './as-of';
   import type { Carried } from './carried.svelte';
   import { onDay, whyNotRead } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
@@ -172,14 +172,14 @@
   </div>
 
   <div class="two">
-    <Panel title="At risk" data-testid="exo-lose">
+    <Panel title="On board" data-testid="exo-lose">
       <div class="risk">
         {#if much}
           <div role="heading" aria-level="3">
             <BigNumber
               label={old === null
                 ? `If you die now you lose ${more ? 'at least' : 'about'}`
-                : `On board${old}`}
+                : asItWas(old)}
               value={holding.total_cr}
               format={credits}
               quiet={old !== null}
@@ -488,6 +488,12 @@
     text-decoration: underline;
     text-underline-offset: 0.2rem;
     cursor: pointer;
+  }
+  @media (pointer: coarse) {
+    .each button {
+      padding-block: 0.4rem;
+      margin-block: -0.4rem;
+    }
   }
   .each button:focus-visible {
     outline: 2px solid var(--focus);

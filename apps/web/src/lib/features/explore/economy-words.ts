@@ -144,15 +144,15 @@ export function groundSlotsWords(
   return `${name} has room for ${groundBuilds(body.ground_slots, body.ground_slots_at_limit)} (predicted)`;
 }
 
-/** "1,234 ls from the arrival star"; nothing where it is not on record. */
+/** "1,234 ls from the main star"; nothing where it is not on record. */
 export function arrivalWords(
   body: Pick<EconomyCardBody, 'distance_from_arrival_ls' | 'is_main_star'>,
 ): string | null {
   if (body.is_main_star === true) return "the system's main star";
   const distance = body.distance_from_arrival_ls;
   if (typeof distance !== 'number' || !Number.isFinite(distance)) return null;
-  if (distance < 0.5) return 'at the arrival star';
-  return `${figure(Math.round(distance))} ls from the arrival star`;
+  if (distance < 0.5) return 'at the main star';
+  return `${figure(Math.round(distance))} ls from the main star`;
 }
 
 // -- the numbers ------------------------------------------------------------------------

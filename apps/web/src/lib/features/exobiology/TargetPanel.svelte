@@ -7,6 +7,7 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import FigureRow from '$lib/features/explore/FigureRow.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
   import StarBall from '$lib/features/explore/StarBall.svelte';
   import { lightYears } from '$lib/features/haul/haul';
   import SidePanel from '$lib/components/SidePanel.svelte';
@@ -15,6 +16,7 @@
   import { newInWords, type Whose } from './codex-mark';
   import {
     bonusBadge,
+    CAN_GROW,
     bonusReason,
     chanceReasons,
     chanceText,
@@ -77,13 +79,18 @@
   const figures = $derived([
     first,
     ...(there ? [there] : []),
-    { label: 'gravity', text: `${target.gravity_g.toFixed(2)} g` },
+    {
+      label: 'gravity',
+      text: `${target.gravity_g.toFixed(2)} g`,
+      means: 'g' as const,
+    },
     ...(arrival === null
       ? []
       : [
           {
-            label: 'from arrival',
+            label: 'from the main star',
             text: `${figure(Math.round(arrival))} ls`,
+            means: 'ls' as const,
           },
         ]),
   ]);
@@ -104,9 +111,7 @@
   </div>
   <p class="exo-links">
     <span>{stop.system.name}<CopyText text={stop.system.name} /></span>
-    <a href={resolve(`/system?system=${stop.system.id64}`)}
-      >Open the system's page</a
-    >
+    <a href={resolve(`/system?system=${stop.system.id64}`)}>System page</a>
   </p>
 
   <section aria-labelledby="exo-why">
@@ -115,7 +120,11 @@
       {#each target.finds as find, place (find.species_id)}
         <dt>{find.name}</dt>
         <dd>
-          <strong>{chanceText(find)}</strong>
+          <strong
+            >{#if chanceText(find) === CAN_GROW}<Term
+                of="can-grow"
+              />{:else}{chanceText(find)}{/if}</strong
+          >
           {reasons[place]} It pays {millions(find.value_cr)}, or {millions(
             find.value_with_bonus_cr,
           )} with the bonus{find.counted ? '' : '; not in the worth below'}.
@@ -133,14 +142,14 @@
         {bonusReason(target)}
       </dd>
       {#if target.star}
-        <dt>Star</dt>
+        <dt><Term of="star-class" label="Star" /></dt>
         <dd>{starReason(target)}</dd>
       {/if}
       <dt>Planet</dt>
       <dd>
         {target.gravity_g.toFixed(2)} g, {Math.round(target.temperature_k)} K, {target.atmosphere.toLowerCase()}
         atmosphere{#if arrival !== null}, {figure(Math.round(arrival))} ls from the
-          arrival star{/if}
+          main star{/if}
       </dd>
       <dt>Worth</dt>
       <dd>

@@ -426,7 +426,7 @@ describe('"Why here?" checked by hand', () => {
     [
       'refinery-band',
       'HD 52057',
-      ['Body 16 i: Rocky body · 5,921 ls from the arrival star'],
+      ['Body 16 i: Rocky body · 5,921 ls from the main star'],
       [['Refinery', '1.2', '1.4', '9.8']],
     ],
     // Biological signals give the port Agriculture 1.0 and add 0.4 to it and
@@ -434,13 +434,13 @@ describe('"Why here?" checked by hand', () => {
     [
       'agriculture-near-sol',
       'HIP 40136',
-      ['Body A 4: High metal content world · 1,115 ls from the arrival star'],
+      ['Body A 4: High metal content world · 1,115 ls from the main star'],
       [['Agriculture', '1.2', '1.4', '8.6']],
     ],
     [
       'agriculture-near-colonia',
       'Eol Prou WY-P c6-0',
-      ['Body B 5: High metal content world · 268,261 ls from the arrival star'],
+      ['Body B 5: High metal content world · 268,261 ls from the main star'],
       [['Agriculture', '1.2', '1.4', '8.6']],
     ],
     // Orbiting an ammonia world adds 0.4 to both; the system's black hole
@@ -449,7 +449,7 @@ describe('"Why here?" checked by hand', () => {
     [
       'hightech-tourism-band',
       'Eol Prou GG-Y f32',
-      ['Body B 5: Ammonia world · 19,280 ls from the arrival star'],
+      ['Body B 5: Ammonia world · 19,280 ls from the main star'],
       [
         ['HighTech', '1.2', '1.4', '1.4'],
         ['Tourism', '2.0', '2.2', '2.2'],
@@ -459,7 +459,7 @@ describe('"Why here?" checked by hand', () => {
     [
       'tourism-purest-band',
       'Eol Prou PX-U e2-1579',
-      ['Body B 1: Water world · 5,453 ls from the arrival star'],
+      ['Body B 1: Water world · 5,453 ls from the main star'],
       [['Tourism', '2.4', '2.6', '2.6']],
     ],
     // Its biological signals add 0.4 to each High Tech and Tourism facility:
@@ -468,8 +468,8 @@ describe('"Why here?" checked by hand', () => {
       'none-near-sol',
       "Teegarden's star",
       [
-        'Body 2: Icy body · 500 ls from the arrival star',
-        'Body 2: Icy body · 500 ls from the arrival star',
+        'Body 2: Icy body · 500 ls from the main star',
+        'Body 2: Icy body · 500 ls from the main star',
       ],
       [
         ['HighTech', '1.2', '0.0', '6.0'],
@@ -496,8 +496,8 @@ describe('"Why here?" checked by hand', () => {
       'none-near-sol',
       'Hermitage',
       [
-        'Body 4 a: Icy body · 1,166 ls from the arrival star',
-        'Body 1 a: Icy body · 158 ls from the arrival star',
+        'Body 4 a: Icy body · 1,166 ls from the main star',
+        'Body 1 a: Icy body · 158 ls from the main star',
       ],
       [
         ['Extraction', '1.6', '1.8', '5.0'],
@@ -509,8 +509,8 @@ describe('"Why here?" checked by hand', () => {
       'none-band',
       'Hypoae Ain RM-Z c27-18',
       [
-        'Body A 3: High metal content world · 76 ls from the arrival star',
-        'Body A 3: High metal content world · 76 ls from the arrival star',
+        'Body A 3: High metal content world · 76 ls from the main star',
+        'Body A 3: High metal content world · 76 ls from the main star',
       ],
       [
         ['Extraction', '1.6', '1.8', '11.4'],

@@ -548,7 +548,7 @@ describe('the front page of a member', () => {
     expect(unsold).toHaveTextContent(
       '13 older samples may be sold or lost: part of your journals is missing.',
     );
-    expect(unsold).not.toHaveTextContent('at risk');
+    expect(unsold).not.toHaveTextContent('lost if you die');
     expect(unsold).toHaveTextContent(
       'EDMC does not send your samples and sales. Turn it on',
     );

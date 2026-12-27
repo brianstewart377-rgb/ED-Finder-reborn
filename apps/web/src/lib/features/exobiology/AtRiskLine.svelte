@@ -84,6 +84,12 @@
     text-underline-offset: 0.2rem;
     cursor: pointer;
   }
+  @media (pointer: coarse) {
+    button {
+      padding-block: 0.4rem;
+      margin-block: -0.4rem;
+    }
+  }
   button:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;

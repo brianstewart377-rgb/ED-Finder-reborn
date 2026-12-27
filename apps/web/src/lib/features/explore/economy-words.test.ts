@@ -187,13 +187,13 @@ describe('bodies', () => {
     }
   });
 
-  it('says how far a body is from the arrival star', () => {
+  it('says how far a body is from the main star', () => {
     expect(
       arrivalWords({ distance_from_arrival_ls: 101986.86, is_main_star: null }),
-    ).toBe('101,987 ls from the arrival star');
+    ).toBe('101,987 ls from the main star');
     expect(
       arrivalWords({ distance_from_arrival_ls: 0, is_main_star: null }),
-    ).toBe('at the arrival star');
+    ).toBe('at the main star');
     expect(
       arrivalWords({ distance_from_arrival_ls: 0, is_main_star: true }),
     ).toBe("the system's main star");

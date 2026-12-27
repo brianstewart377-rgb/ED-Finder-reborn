@@ -339,7 +339,7 @@ describe('What a member meets first', () => {
           );
           cy.contains('h2', stop.system.name).should('be.visible');
           cy.contains('69%').should('be.visible');
-          cy.contains('Not sold yet').should('exist');
+          cy.contains('On board').should('exist');
           cy.contains('Sold today').should('exist');
           cy.contains('12 jumps, 500 ly').should('exist');
           // Not the one to where the samples can be sold, folded away beside it.

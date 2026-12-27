@@ -65,7 +65,7 @@ describe('comparison snapshots', () => {
         captured_at: null,
       }),
     ]);
-    expect(csv).toContain('"Metric","\'=HYPERLINK(""bad"")"');
+    expect(csv).toContain('"What","\'=HYPERLINK(""bad"")"');
     // Whether it can be claimed first, when it was saved last.
     const lines = csv.split('\r\n');
     expect(lines[1]).toBe('"Can I claim it?","Unknown"');
@@ -131,7 +131,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     expect(rows.map((row) => row.label)).toEqual([
       'Can I claim it?',
       'Extraction',
-      'From arrival',
+      'From the main star',
       'Ground slots there',
       'Also at that port',
       'Distance from Sol',
@@ -153,15 +153,15 @@ describe("Compare with Find by economy: each system's economies side by side", (
     const at = (answer: SystemEconomies) =>
       answer.card.picks.find((one) => one.economies[0] === 'Extraction')!;
     const all = [SOL_ECONOMIES, LP_634_1_ECONOMIES, LHS_1047_ECONOMIES].map(at);
-    expect(of('From arrival')?.map((cell) => cell.csvValue)).toEqual(
+    expect(of('From the main star')?.map((cell) => cell.csvValue)).toEqual(
       all.map(({ body }) => body.distance_from_arrival_ls),
     );
-    expect(of('From arrival')?.[1]).toMatchObject({
+    expect(of('From the main star')?.[1]).toMatchObject({
       display: '907 ls',
       arrivalLs: 907.379655,
     });
     // The nearest is the best of these, and not the furthest.
-    expect(of('From arrival')?.map((cell) => cell.best)).toEqual([
+    expect(of('From the main star')?.map((cell) => cell.best)).toEqual([
       false,
       false,
       true,
@@ -180,7 +180,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     const rows = buildCompareRows(entries, economiesOfAll);
     expect(rows.slice(1, 3).map((row) => row.label)).toEqual([
       'Strongest economy',
-      'From arrival',
+      'From the main star',
     ]);
     expect(rows[1].cells[1].display).toBe('Industrial 2.6 at body 1 a');
     expect(labels(economiesOfAll)).toEqual(expect.arrayContaining(SEVEN));
@@ -207,11 +207,11 @@ describe("Compare with Find by economy: each system's economies side by side", (
       ),
     ).toEqual([
       'Industrial',
-      'From arrival, Industrial',
+      'From the main star, Industrial',
       'Ground slots there, Industrial',
       'Also at that port, Industrial',
       'Refinery',
-      'From arrival, Refinery',
+      'From the main star, Refinery',
       'Ground slots there, Refinery',
       'Also at that port, Refinery',
     ]);
