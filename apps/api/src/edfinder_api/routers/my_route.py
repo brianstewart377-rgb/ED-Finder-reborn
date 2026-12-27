@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timezone
+import math
 from typing import Any, Optional
 import uuid
 
@@ -41,7 +42,7 @@ from edfinder_api import changes, my_route, playing, trip_aside
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.exobiology import sell_now, targets, to_sell, unsold_now
+from edfinder_api.exobiology import own_carrier, sell_now, targets, to_sell, unsold_now
 from edfinder_api.haul import carrier_place, heard, keys, markets, sent_elsewhere
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
@@ -101,7 +102,8 @@ class RouteCarrierJump(BaseModel):
 
 
 class PluginSellAt(BaseModel):
-    """A station that buys samples, by last night's file."""
+    """A station that buys samples, by last night's file; or the member's own fleet carrier, as
+    "your carrier AAA-000", with "(leaves in 12 min)" behind it when it is about to jump."""
     model_config = ConfigDict(extra="forbid")
 
     station: str
@@ -125,7 +127,9 @@ class PluginUnsold(BaseModel):
     # this. The plugin adds what its own game wrote after it.
     as_of: Optional[datetime] = None
     # Only where it was asked for and they are worth saying (``sell_now.WORTH_SAYING``): the nearest
-    # station that buys them, and the nearest known to have a large pad where that one is not.
+    # station that buys them, and the nearest known to have a large pad where that one is not. The
+    # member's own carrier, where it buys them, is one of these like the others: alone when it is
+    # the nearest of all, and else the large pad when it is nearer than that one.
     sell_at: Optional[PluginSellAt] = None
     sell_at_large_pad: Optional[PluginSellAt] = None
 
@@ -192,6 +196,26 @@ async def _member(request: Request, changes: bool = False) -> AuthenticatedUser:
 def _sell_at(one: Optional[to_sell.Station]) -> Optional[PluginSellAt]:
     return one and PluginSellAt(station=one.name, system=one.system_name, distance_ly=round(one.distance_ly, 1),
                                 distance_to_arrival_ls=one.distance_to_arrival_ls, largest_pad=one.largest_pad)
+
+
+def _at_carrier(one: own_carrier.OwnCarrier, now: datetime) -> PluginSellAt:
+    # Not at what time: the site does not know the PC's zone.
+    minutes = math.ceil((one.jump.leaves_at - now).total_seconds() / 60) if one.jump else 0
+    leaves = f" (leaves in {minutes} min)" if minutes > 0 else ""
+    return PluginSellAt(station=f"your carrier {one.callsign}{leaves}", system=one.system_name,
+                        distance_ly=round(one.distance_ly, 1), largest_pad="L")
+
+
+def _where_to_sell(places: to_sell.Places, now: datetime) -> tuple[Optional[PluginSellAt], Optional[PluginSellAt]]:
+    """The nearest place, and the nearest for a large ship where that one may be too small."""
+    near, large, mine = places.nearest, places.large_pad, places.carrier
+    if mine is None:
+        return _sell_at(near), _sell_at(large)
+    if near is None or mine.distance_ly <= near.distance_ly:
+        return _at_carrier(mine, now), None
+    if near.largest_pad != "L" and (large is None or mine.distance_ly <= large.distance_ly):
+        return _sell_at(near), _at_carrier(mine, now)
+    return _sell_at(near), _sell_at(large)
 
 
 async def _place(conn: Any) -> Kept:
@@ -338,7 +362,7 @@ async def ask_plugin_route(
             if body.sell and found.worth_cr >= sell_now.WORTH_SAYING:
                 places = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))
                 if places is not None:
-                    unsold.sell_at, unsold.sell_at_large_pad = _sell_at(places.nearest), _sell_at(places.large_pad)
+                    unsold.sell_at, unsold.sell_at_large_pad = _where_to_sell(places, datetime.now(timezone.utc))
         elsewhere = await sent_elsewhere.of(conn, account, key.plugin_key_id) if body.elsewhere else None
         if shown is None:
             return RouteMoved(moved=moved, newest_plugin=given_out(), targets_marked=marked, carrier_jumps=jumps, unsold=unsold,

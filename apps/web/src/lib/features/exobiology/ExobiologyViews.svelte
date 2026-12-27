@@ -54,10 +54,11 @@
 
   /** How old what is known of the member's commanders is, all together. */
   const everybody = $derived(carried.answer?.holdings[0] ?? null);
+  const seller = $derived(
+    carried.answer && everybody ? carriedBy(carried.answer, everybody) : null,
+  );
   const whereToSell = $derived(
-    carried.answer && everybody
-      ? carried.places(carriedBy(carried.answer, everybody))
-      : null,
+    carried.answer && everybody ? carried.places(seller) : null,
   );
   const together = $derived(
     carried.answer && everybody
@@ -194,6 +195,7 @@
       where={whereToSell === 'not read' ? null : whereToSell}
       asOf={together}
       now={carried.now}
+      rangeLy={(seller ? where.of(seller) : where.chosen)?.longest_jump?.ly}
       onshow={() => void go('mine')}
       onbring={() => bring(null)}
     />

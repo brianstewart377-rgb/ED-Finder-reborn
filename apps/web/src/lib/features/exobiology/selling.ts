@@ -9,8 +9,11 @@ import type {
   RouteStop,
 } from '$lib/api/client';
 import { runBy } from '$lib/features/claims/can-claim';
+import { jumpLine } from '$lib/features/haul/carrier-where';
 import { lightSeconds, lightYears, padText } from '$lib/features/haul/haul';
+import { figure } from '$lib/words/figures';
 import { onDay } from './exobiology';
+import { leg } from './good-order';
 import { credits } from './my-samples';
 
 /** So much is worth a word where the member looks for more: about what one
@@ -23,6 +26,65 @@ export type ToSell = Readonly<{
   service: string;
   places: ExobiologySellingPlaces;
 }>;
+
+/** The member's own fleet carrier, where it buys what they carry. */
+export type SellingCarrier = NonNullable<ExobiologySellingPlaces['carrier']>;
+
+/** What a jump takes, one after the other (rules.json, minutes_per_jump). */
+export const MINUTES_A_JUMP = 1.2;
+/** Under this it is not worth a word how long the flight is. */
+const LONG_ENOUGH_TO_SAY = 10;
+
+/** "about 25 minutes", "about an hour", "about 2.5 hours". */
+function aboutHowLong(minutes: number): string {
+  if (minutes < 55) return `about ${Math.round(minutes / 5) * 5} minutes`;
+  return minutes < 75
+    ? 'about an hour'
+    : `about ${figure(Math.round(minutes / 30) / 2)} hours`;
+}
+
+/** "3,118.5 ly, 48 jumps, about an hour". Of a ship whose range is not known
+ * only the distance is said. */
+export function wayInWords(ly: number, rangeLy: number | null): string {
+  if (ly < 0.05) return 'where you are';
+  if (rangeLy === null) return lightYears(ly);
+  const { jumps } = leg({ x: 0, y: 0, z: 0 }, { x: ly, y: 0, z: 0 }, rangeLy);
+  const minutes = jumps * MINUTES_A_JUMP;
+  return [
+    lightYears(ly),
+    jumps === 1 ? '1 jump' : `${figure(jumps)} jumps`,
+    ...(minutes >= LONG_ENOUGH_TO_SAY ? [aboutHowLong(minutes)] : []),
+  ].join(', ');
+}
+
+/** "your carrier AAA-000" */
+export const carrierName = ({ callsign }: SellingCarrier): string =>
+  `your carrier ${callsign}`;
+
+/** Whether their own carrier is as near as the nearest station, or nearer. */
+export const carrierFirst = ({
+  carrier,
+  nearest,
+}: ExobiologySellingPlaces): boolean =>
+  Boolean(carrier) && (!nearest || carrier!.distance_ly <= nearest.distance_ly);
+
+/** The jump it was asked to make: "Jumping to Sol at 21:40". */
+export const carrierJump = (
+  { jump }: SellingCarrier,
+  nowMs: number,
+): string | null =>
+  jump
+    ? jumpLine(
+        {
+          jump: {
+            system_id64: jump.system.id64,
+            system_name: jump.system.name,
+            leaves_at: jump.leaves_at,
+          },
+        },
+        nowMs,
+      )
+    : null;
 
 const same = (
   one: ExobiologySellingStation | null | undefined,
@@ -44,7 +106,8 @@ export function toSell(
     where.samples.nearest &&
     same(where.samples.nearest, where.scans.nearest) &&
     same(where.samples.large_pad, where.scans.large_pad) &&
-    same(where.samples.own, where.scans.own)
+    same(where.samples.own, where.scans.own) &&
+    where.samples.carrier?.carrier_id === where.scans.carrier?.carrier_id
   )
     return [
       {
@@ -75,11 +138,14 @@ export function toSell(
   ];
 }
 
-/** "3,118.5 ly · large pad · 5,037 ls from the star" */
-export function stationFacts(station: ExobiologySellingStation): string {
+/** "3,118.5 ly, 48 jumps, about an hour · large pad · 5,037 ls from the star" */
+export function stationFacts(
+  station: ExobiologySellingStation,
+  rangeLy: number | null = null,
+): string {
   const { distance_ly, largest_pad, distance_to_arrival_ls: far } = station;
   return [
-    distance_ly < 0.05 ? 'where you are' : lightYears(distance_ly),
+    wayInWords(distance_ly, rangeLy),
     padText(largest_pad),
     ...(typeof far === 'number' ? [`${lightSeconds(far)} from the star`] : []),
   ].join(' · ');
@@ -121,21 +187,29 @@ export function atRiskLine(
   where: ExobiologyWhereToSell | null,
   /** After "on board", for a figure that is not today's (as-of.ts). */
   old: string | null = null,
+  /** How far they jump, where that is known. */
+  rangeLy: number | null = null,
 ): { sum: string; nearest: string | null } | null {
   if (!holding || holding.total_cr < MUCH_AT_RISK) return null;
   const sum = `${credits(holding.total_cr)} ${old === null ? 'not sold' : `on board${old}`}`;
   if (!where?.last_seen.system) return { sum, nearest: null };
   const mostly =
     holding.samples_cr * 2 >= holding.total_cr ? where.samples : where.scans;
-  const { nearest } = mostly;
-  return {
-    sum,
-    nearest: nearest
-      ? nearest.distance_ly < 0.05
-        ? 'You can sell it where you are.'
-        : `Nearest place to sell: ${lightYears(nearest.distance_ly)}.`
-      : null,
-  };
+  return { sum, nearest: nearestInWords(mostly, rangeLy) };
+}
+
+/** "Nearest place to sell: your carrier AAA-000, 14.4 ly, 1 jump." */
+export function nearestInWords(
+  places: ExobiologySellingPlaces,
+  rangeLy: number | null,
+): string | null {
+  const mine = carrierFirst(places) ? places.carrier! : null;
+  const one = mine ?? places.nearest;
+  if (!one) return null;
+  const name = mine ? carrierName(mine) : null;
+  if (one.distance_ly < 0.05)
+    return `You can sell it ${name ? `at ${name}, ` : ''}where you are.`;
+  return `Nearest place to sell: ${name ? `${name}, ` : ''}${wayInWords(one.distance_ly, rangeLy)}.`;
 }
 
 /** Beside the member's own port: when it is worth the way. */
@@ -154,13 +228,17 @@ export const nearestIsOwn = (places: ExobiologySellingPlaces): boolean =>
 
 /** A place to sell as a stop in EDMC. "Sell samples and scans at ...". */
 export const sellingStop = (
-  station: ExobiologySellingStation,
+  station: Pick<ExobiologySellingStation, 'name' | 'system'>,
   what: string,
 ): RouteStop => ({
   system_id64: station.system.id64,
   system: station.system.name,
   words: `Sell ${what.toLowerCase()} at ${station.name}`,
 });
+
+/** The same for their own carrier: "Sell samples at your carrier AAA-000". */
+export const carrierStop = (carrier: SellingCarrier, what: string): RouteStop =>
+  sellingStop({ name: carrierName(carrier), system: carrier.system }, what);
 
 /** Where a faction the member follows runs the station itself: what scans sold
  *  there do for it. Null elsewhere, also where only the system is theirs. */

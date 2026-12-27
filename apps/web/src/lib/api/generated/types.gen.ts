@@ -2044,6 +2044,17 @@ export type ExobiologyBonus = {
 };
 
 /**
+ * ExobiologyCarrierJump
+ */
+export type ExobiologyCarrierJump = {
+    system: ExobiologyPlace;
+    /**
+     * Leaves At
+     */
+    leaves_at: string;
+};
+
+/**
  * ExobiologyCodex
  */
 export type ExobiologyCodex = {
@@ -2707,12 +2718,47 @@ export type ExobiologySample = {
 };
 
 /**
+ * ExobiologySellingCarrier
+ *
+ * The member's own fleet carrier, where they have sold what they carry before.
+ */
+export type ExobiologySellingCarrier = {
+    /**
+     * Carrier Id
+     */
+    carrier_id: string;
+    /**
+     * Callsign
+     */
+    callsign: string;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+    system: ExobiologyPlace;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    /**
+     * Sold At
+     */
+    sold_at: string;
+    jump?: ExobiologyCarrierJump | null;
+};
+
+/**
  * ExobiologySellingPlaces
  */
 export type ExobiologySellingPlaces = {
     nearest?: ExobiologySellingStation | null;
     large_pad?: ExobiologySellingStation | null;
     own?: ExobiologySellingStation | null;
+    carrier?: ExobiologySellingCarrier | null;
 };
 
 /**
@@ -7875,7 +7921,8 @@ export type PluginRouteAsked = {
 /**
  * PluginSellAt
  *
- * A station that buys samples, by last night's file.
+ * A station that buys samples, by last night's file; or the member's own fleet carrier, as
+ * "your carrier AAA-000", with "(leaves in 12 min)" behind it when it is about to jump.
  */
 export type PluginSellAt = {
     /**

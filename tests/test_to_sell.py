@@ -138,7 +138,7 @@ def test_every_statement_is_filled_in():
 
 def test_nothing_is_made_up_where_nothing_was_found():
     empty = route.where_to_sell_answer(SEEN, to_sell.Nearest(looked_to_ly=812.34)).model_dump()
-    assert empty["samples"] == empty["scans"] == {"nearest": None, "large_pad": None, "own": None}
+    assert empty["samples"] == empty["scans"] == {"nearest": None, "large_pad": None, "own": None, "carrier": None}
     assert empty["looked_to_ly"] == 812.3
     unknown = route.where_to_sell_answer(None, to_sell.Nearest()).model_dump()
     assert unknown["last_seen"]["system"] is None and unknown["looked_to_ly"] is None

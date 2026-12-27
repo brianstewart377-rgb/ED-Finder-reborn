@@ -37,7 +37,8 @@
       "seen_at": "2026-12-17T09:27:05Z",
       "run_by": "Kumo Council",
       "run_by_seen_at": "2026-12-17T09:27:05Z"
-    }
+    },
+    "carrier": null
   },
   "scans": {
     "nearest": {
@@ -68,7 +69,8 @@
       "seen_at": "2026-12-17T09:27:05Z",
       "run_by": "Kumo Council",
       "run_by_seen_at": "2026-12-17T09:27:05Z"
-    }
+    },
+    "carrier": null
   },
   "looked_to_ly": 3122.0
 }

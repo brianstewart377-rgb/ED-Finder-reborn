@@ -523,7 +523,7 @@ def _numbers(ids: Iterable[str]) -> list[int]:
     return sorted({int(one) for one in ids if one.isascii() and one.isdigit() and int(one) <= BIGGEST_ID})
 
 
-async def _systems(connection: asyncpg.Connection, schema: str | None, account_id: uuid.UUID,
+async def systems_known(connection: asyncpg.Connection, schema: str | None, account_id: uuid.UUID,
                    ids: Iterable[str]) -> dict[str, System]:
     """The names and places of these systems. One whose place is not known is kept
     in the galaxy as Sol's."""
@@ -555,9 +555,9 @@ async def _own(connection: asyncpg.Connection, schema: str | None, account_id: u
         ids = {row["system_id64"] for row in (*rows, *(scans or ())) if row["system_id64"]}
         known = await asyncio.to_thread(by_number, rows, ids)
         # The place is asked only of those at a border, and then the names of the first.
-        systems = await _systems(connection, schema, account_id, ids - set(known))
+        systems = await systems_known(connection, schema, account_id, ids - set(known))
         found = await asyncio.to_thread(finds, rows, scans or (), known, systems)
-        systems |= await _systems(connection, schema, account_id, {one.first.system_id64 for one in found} - set(systems))
+        systems |= await systems_known(connection, schema, account_id, {one.first.system_id64 for one in found} - set(systems))
         systems = {**{row["system_id64"]: System(row["system_called"]) for row in rows if row["system_called"]}, **systems}
         first = sorted({(one.first.system_id64, one.first.body_id) for one in found if one.first.body_id is not None})
         names = await connection.fetch(my_samples.NAMES_SQL, account_id, [one[0] for one in first], [one[1] for one in first])
@@ -579,7 +579,7 @@ async def life_found(connection: asyncpg.Connection, schema: str | None, account
         raise TooManyFinds
     ids = {row["system_id64"] for row in rows if row["system_id64"]}
     known = by_number(rows, ids)
-    return fids, finds(rows, (), known, await _systems(connection, schema, account_id, ids - set(known))), _said_regions(rows)
+    return fids, finds(rows, (), known, await systems_known(connection, schema, account_id, ids - set(known))), _said_regions(rows)
 
 
 async def _scans(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID]) -> Rows | None:
