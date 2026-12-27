@@ -1198,6 +1198,56 @@ describe('the front page of a member', () => {
       ).toBeVisible();
     });
 
+    it('is about the next stop of a trip, wherever that stands among the targets', async () => {
+      keepNextTargets(TARGETS, NOW, first.journal_fid!);
+      buildOf(second.journal_fid!, 48);
+      theyAre(seen(first, 1, true));
+      // As "Fly these tonight" sends it: the best of the list comes last.
+      const [best, , next] = TARGETS.stops;
+      theRoutes.has({
+        kind: 'trip',
+        stops: [next, best].map(({ system }) => ({
+          system_id64: system.id64,
+          system: system.name,
+          words: 'Stratum Tectonicas, in the words of the trip',
+        })),
+        commander: first.journal_fid,
+      });
+      render(HomeNow);
+      const card = await screen.findByTestId('now-flight');
+      await waitFor(() =>
+        expect(
+          within(card).getByRole('heading', { level: 2 }),
+        ).toHaveTextContent(next.system.name),
+      );
+      expect(
+        within(screen.getByTestId('now-planets')).getAllByRole('listitem'),
+      ).toHaveLength(Math.min(3, next.targets.length));
+      expect(card).toHaveTextContent(/Next target: \d jumps?, [\d.]+ ly/u);
+      // EDMC has it, though the words there are others than here.
+      expect(card).toHaveTextContent('Next in EDMC');
+      expect(
+        within(card).queryByRole('button', {
+          name: new RegExp(`^Next stop in EDMC.*: ${next.system.name}$`, 'u'),
+        }),
+      ).toBeNull();
+      cleanup();
+
+      // Nothing is left there: no other system is called the next one.
+      theAccount.has.one = {
+        planet: Object.fromEntries(
+          next.targets.map(({ body_id }) => [body_id, 'done']),
+        ),
+      };
+      render(HomeNow);
+      await screen.findByTestId('now-next-stop');
+      await waitFor(() =>
+        expect(screen.getByTestId('now-flight')).not.toHaveTextContent(
+          'Next target',
+        ),
+      );
+    });
+
     it('says what they sold and flew on the day, and with nobody in the game that it was the last flight', async () => {
       keepNextTargets(TARGETS, NOW, first.journal_fid!);
       buildOf(second.journal_fid!, 48);

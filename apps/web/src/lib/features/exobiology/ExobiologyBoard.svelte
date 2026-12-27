@@ -37,6 +37,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import FlyTonight from '$lib/features/trips-ahead/FlyTonight.svelte';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import {
     anotherOne,
@@ -59,6 +60,7 @@
   import { mapHref } from '$lib/features/map/map-href';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
+  import { alongTheTrip, placeInTrip } from './along-the-trip';
   import ChanceDial from './ChanceDial.svelte';
   import CodexMark from './CodexMark.svelte';
   import { pickedOne, type Whose } from './codex-mark';
@@ -139,6 +141,8 @@
   const myNotes = createMyNotes();
   // For a key on each row; nothing is asked before one is pressed.
   const trips = createTripChanges();
+  /** What EDMC has to fly: while that goes through this list, so does the page. */
+  const route = createMyRoute();
   /** Where they are is known, or that it is not. */
   let ready = $state(false);
   const where = createLastSeen(() => shown || !ready);
@@ -217,8 +221,24 @@
   );
   /** The list, with the distances from where they are. */
   const measured = $derived(answer && moved ? fromHere(answer, moved) : answer);
-  /** Its place in the good order, or after all of that. */
+  /** Whose list it is, by their Frontier ID. */
+  const whoseList = $derived(begun?.fid ?? here?.fid ?? null);
+  /** The trip they fly through it. What they have marked is not on the way. */
+  const trip = $derived.by(() => {
+    const listed = answer?.stops ?? [];
+    const idsOf = (stops: typeof listed) =>
+      new Set(stops.map(({ system }) => system.id64));
+    return alongTheTrip(
+      route.before(route.theirs(whoseList)),
+      idsOf(listed),
+      idsOf(listed.filter((stop) => openPlanets(stop, marks).length > 0)),
+    );
+  });
+  /** Some of it is still to come on that trip. */
+  const onTrip = $derived(trip !== null && trip.ahead.length > 0);
+  /** Its place in the trip or the good order, or after all of that. */
   const placeInOrder = (stop: ExobiologyStop): number => {
+    if (trip) return placeInTrip(trip, stop.system.id64);
     const at = order?.systems.indexOf(stop.system.id64) ?? -1;
     return at < 0 ? IN_ORDER : at;
   };
@@ -250,10 +270,11 @@
         (one, other) => placeInOrder(one.stop) - placeInOrder(other.stop),
       );
   });
-  /** In a good order, the way to each from the one before. What was skipped is
-   * not on the way; nor, from where they are now, what is done. */
-  const legs = $derived(
-    measured && order
+  /** On a trip and in a good order, the way to each from the one before. What was
+   * skipped is not on the way; nor, from where they are now, what is done. */
+  const legs = $derived.by(() => {
+    if (measured && onTrip) return legsOf(measured, trip!.ahead);
+    return measured && order
       ? legsOf(
           measured,
           order.systems.filter((id64) => {
@@ -265,8 +286,8 @@
                 );
           }),
         )
-      : null,
-  );
+      : null;
+  });
   /** The list and its order, as the front page has them. */
   let forFrontPage = '';
   const thisList = (): string => [answer?.start.id64, ...ranking].join(' ');
@@ -321,6 +342,10 @@
         open.length > 0 && (!order || order.systems.includes(stop.system.id64)),
     ),
   );
+  /** All of those are in the trip: there is nothing to add to it. */
+  const allInTrip = $derived(
+    onTrip && these.every(({ stop }) => trip!.ahead.includes(stop.system.id64)),
+  );
   const oneSpecies = $derived(answer?.looking_for.species.length === 1);
   const pays = $derived(answer ? payRange(answer) : null);
   /** The bonus's odds, where they are the same for all of them. */
@@ -349,11 +374,12 @@
       Object.keys(answer?.places ?? {}).length > 0,
   );
 
-  /** How far it is: from the stop before in a good order, else from the start. */
+  /** How far it is: from the stop before on a trip and in a good order, else from
+   * the start. */
   function wayTo(stop: ExobiologyStop): string {
     const leg = legs?.get(stop.system.id64);
-    if (!leg)
-      return `${jumpsText(stop.jumps)} · ${lightYears(stop.distance_ly)}${order ? ` from ${measured!.start.name}` : ''}`;
+    if (!leg || (onTrip && leg.jumps === 0))
+      return `${jumpsText(stop.jumps)} · ${lightYears(stop.distance_ly)}${legs && stop.jumps ? ` from ${measured!.start.name}` : ''}`;
     const first = legs!.keys().next().value === stop.system.id64;
     return `${jumpsText(leg.jumps)} · ${lightYears(leg.ly)} from ${first ? measured!.start.name : 'the stop before'}`;
   }
@@ -428,7 +454,7 @@
       shown: {
         lookingFor: answer.looking_for.name,
         start: measured.start,
-        ordered: order !== null,
+        ordered: legs !== null,
         targets: waiting.map(({ stop, open }) => ({
           id64: stop.system.id64,
           name: stop.system.name,
@@ -964,7 +990,7 @@
               {skipMeans}
               {forAll}
               toSend={waiting.slice(0, 2).map(asStop)}
-              commander={begun?.fid ?? here?.fid ?? null}
+              commander={whoseList}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
             />{/if}
         {/key}
@@ -976,6 +1002,11 @@
             ? `You have sampled every likely planet within ${lookedTo(answer)} ly of ${answer.start.name}`
             : totalLine(answer)}
         </h2>
+        {#if trip?.elsewhere}
+          <p data-testid="exo-trip-elsewhere">
+            Your trip goes to <strong>{trip.elsewhere.system}</strong> first.
+          </p>
+        {/if}
         <p>
           {oneSpecies
             ? `${answer.looking_for.name} pays`
@@ -1013,7 +1044,13 @@
       <div class="list" {@attach noticeUse}>
         {#if rows.length > 0}
           <div class="legend">
-            <h2>{order ? 'In a good order' : 'Best first'}</h2>
+            <h2>
+              {onTrip
+                ? 'Your trip first'
+                : order
+                  ? 'In a good order'
+                  : 'Best first'}
+            </h2>
             <Term
               of="chance"
               help={oneSpecies
@@ -1032,7 +1069,7 @@
           </div>
           {#if waiting.length > 0 && (canOrder || account)}
             <div class="route">
-              {#if canOrder}
+              {#if canOrder && !onTrip}
                 <Key onclick={putInOrder} data-testid="exo-order"
                   >{order
                     ? 'Best first again'
@@ -1047,12 +1084,12 @@
                 >
               {/if}
               {#if these.length > 1}
-                <AddToTrip
-                  stops={these.map(asStop)}
-                  words={`Add these ${these.length} to trip`}
-                  {trips}
-                  called="Exobiology"
-                />
+                {#if !allInTrip}<AddToTrip
+                    stops={these.map(asStop)}
+                    words={`Add these ${these.length} to trip`}
+                    {trips}
+                    called="Exobiology"
+                  />{/if}
                 <FlyTonight
                   stops={these.map(asStop)}
                   called="Exobiology"
@@ -1062,8 +1099,8 @@
                 />
               {/if}
               <span role="status" data-testid="exo-order-said"
-                >{#if order}{order.systems.length} stops, {order.after} jumps{order.after <
-                  order.before
+                >{#if order && !onTrip}{order.systems.length} stops, {order.after}
+                  jumps{order.after < order.before
                     ? `. Best first it is ${order.before}`
                     : ', as many as best first'}.{/if}</span
               >
@@ -1087,7 +1124,7 @@
           {/if}
           <FoundList
             bind:element={list}
-            aria-label={`${totalLine(answer)}, ${order ? 'in a good order' : 'best first'}`}
+            aria-label={`${totalLine(answer)}, ${onTrip ? 'your trip first' : order ? 'in a good order' : 'best first'}`}
             data-testid="exo-table"
           >
             {#each rows as { stop, open } (stop.system.id64)}

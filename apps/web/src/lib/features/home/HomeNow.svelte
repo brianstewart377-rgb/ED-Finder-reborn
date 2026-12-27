@@ -26,7 +26,10 @@
   import { clocksOf } from '$lib/features/build/first-port';
   import { createNextColony } from '$lib/features/claims/next-colony.svelte';
   import { ABOARD } from '$lib/features/exobiology/aboard';
-  import { nextTargets } from '$lib/features/exobiology/next-targets';
+  import {
+    nextTarget,
+    nextTargets,
+  } from '$lib/features/exobiology/next-targets';
   import {
     planetMarks,
     markedPlanets,
@@ -257,11 +260,14 @@
     flying !== null &&
       (!kept?.whose || !flying.fid || kept.whose === flying.fid),
   );
-  const onCardTarget = $derived(
-    isTheirs && (!nextOnTrip || nextOnTrip.system_id64 === target?.id64)
-      ? target
-      : null,
-  );
+  /** On a trip it is what the next stop of that has, wherever that stands among the
+   * targets. */
+  const onCardTarget = $derived.by(() => {
+    if (!isTheirs) return null;
+    return nextOnTrip
+      ? nextTarget(kept, $markedPlanets, now, nextOnTrip.system_id64)
+      : target;
+  });
 
   const waiting = $derived(
     builds.isPending || carriers.isPending || journals.isPending,
@@ -350,7 +356,7 @@
         who={flying}
         target={onCardTarget}
         {kept}
-        onTrip={nextOnTrip !== null}
+        onTrip={nextOnTrip}
         {route}
         day={flown.day}
         onBoard={onCard ? onBoard : undefined}

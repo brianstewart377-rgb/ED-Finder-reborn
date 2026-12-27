@@ -9,7 +9,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
-  import { asNextStop, isNextStop } from '$lib/features/route/next-stop';
+  import { asNextStop } from '$lib/features/route/next-stop';
 
   let {
     stop,
@@ -31,24 +31,40 @@
   const route = createMyRoute();
   const whom = $derived(route.theirs(commander));
   const list = $derived(route.before(whom));
-  const isNext = $derived(isNextStop(list, stop));
+  /** It is in the trip as it was sent, with words of its own: a planet that was
+   * marked since is still named there. */
+  const inTrip = $derived(
+    list?.kind === 'trip' &&
+      list.stops[list.done]?.system_id64 === stop.system_id64
+      ? list.stops[list.done]
+      : null,
+  );
+  const isNext = $derived(inTrip !== null);
+  /** The trip has a stop of its own after it, and that comes next: to sell, say. One
+   * that was put into a trip from here is followed by the one after it here. */
+  const goesOn = $derived.by(() => {
+    const then = list?.stops[list.done + 1];
+    return (
+      inTrip !== null &&
+      then !== undefined &&
+      (!inTrip.put_in || then.system_id64 === after?.system_id64)
+    );
+  });
   /** EDMC has gone past it: they are there. One that is still to come in a trip
    * is not. */
   const behind = $derived(
     list?.kind === 'trip' &&
       list.stops
         .slice(0, list.done)
-        .some(
-          (one) =>
-            one.system_id64 === stop.system_id64 && one.words === stop.words,
-        ),
+        .some((one) => one.system_id64 === stop.system_id64),
   );
 
   function goOn(): void {
     const following = after;
-    const [now, theirs] = [list, isNext];
+    const [now, theirs, on] = [list, isNext, goesOn];
     ondone();
-    if (following) {
+    if (now && on) void route.moveTo(now, now.done + 1);
+    else if (following) {
       // This one is behind them, and what is left of a trip comes after both.
       const { stops, done } = asNextStop(
         now && theirs ? { ...now, done: now.done + 1 } : now,
@@ -65,7 +81,7 @@
 
 {#if route.ready}
   {#if isNext || !behind}
-    <NextInEdmc {route} {stop} {commander} main />
+    <NextInEdmc {route} stop={inTrip ?? stop} {commander} main />
   {/if}
   {#if isNext || behind}
     <Key
@@ -73,7 +89,8 @@
       class="exo-go exo-go-on"
       disabled={route.busy}
       onclick={goOn}
-      data-testid="exo-go-on">{after ? 'Done, send the next' : 'Done'}</Key
+      data-testid="exo-go-on"
+      >{after || goesOn ? 'Done, send the next' : 'Done'}</Key
     >
   {:else}
     <Key onclick={ondone} data-testid="exo-done">Done</Key>

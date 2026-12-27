@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import { Search } from '@lucide/svelte';
   import { resolve } from '$app/paths';
-  import type { JournalFlightDay } from '$lib/api/client';
+  import type { JournalFlightDay, RouteStop } from '$lib/api/client';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -43,8 +43,8 @@
     target: NextTargetStop | null;
     /** The search it is from. */
     kept: NextTargets | null;
-    /** They fly a trip, and its next stop stands above. */
-    onTrip: boolean;
+    /** The next stop of the trip they fly, which stands above. */
+    onTrip: RouteStop | null;
     route: MyRouteState;
     /** The day they flew last. */
     day: JournalFlightDay | null;
@@ -117,17 +117,21 @@
         : []),
     ].join(', '),
   );
+  /** As it is in the trip already; else to go into EDMC with these words. */
   const stop = $derived(
-    target && {
-      system_id64: target.id64,
-      system: target.name,
-      words: wordsForAStop(
-        `Planet ${listed(
-          planets.map((one) => one.name),
-          'and',
-        )}: ${millions(worth, 0)} ${paid}`,
-      ),
-    },
+    target &&
+      (onTrip?.system_id64 === target.id64
+        ? onTrip
+        : {
+            system_id64: target.id64,
+            system: target.name,
+            words: wordsForAStop(
+              `Planet ${listed(
+                planets.map((one) => one.name),
+                'and',
+              )}: ${millions(worth, 0)} ${paid}`,
+            ),
+          }),
   );
 </script>
 
