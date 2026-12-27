@@ -353,7 +353,7 @@ async def the_owner(open_browser) -> Browser:
 async def a_member(owner: Browser, open_browser, number: str = ONE) -> Browser:
     secret, _ = await owner.invite()
     browser = open_browser()
-    assert where(await browser.join(secret, number)) == ("/account", {})
+    assert where(await browser.join(secret, number)) == ("/", {})
     return browser
 
 
@@ -416,7 +416,7 @@ def test_an_invited_player_gets_in_and_the_link_is_spent(database, frontier):  #
     (one,) = waiting
     assert one["invite_id"] == invite_id and one["note"] == "a friend of a friend" and set(one) == {
         "invite_id", "note", "made_at", "expires_at"}
-    assert where(joined) == ("/account", {})
+    assert where(joined) == ("/", {})
     assert user["is_owner"] is False and user["commander_names"] == [NAMES[ONE]]
     assert again.status_code == 410 and "Ask for a new one" in again.json()["detail"]
     assert where(returned) == ("/find", {})
@@ -446,8 +446,8 @@ def test_of_two_people_with_one_link_one_gets_in(database, frontier):  # noqa: F
         return await first.come_back(ways[0], ONE), await second.come_back(ways[1], TWO), await second.who()
 
     first, second, user = through(database, frontier, scenario)
-    assert where(first) == ("/account", {})
-    assert where(second) == ("/sign-in", {"why": "invite-gone", "to": "/account"})
+    assert where(first) == ("/", {})
+    assert where(second) == ("/sign-in", {"why": "invite-gone"})
     assert user is None
     assert count(database, "v3_identity.account") == 2, "the owner and one new member"
 
@@ -556,9 +556,9 @@ def test_a_member_who_opens_a_link_is_signed_in_and_does_not_spend_it(database, 
         return there_already, said_no, await open_browser().join(secret, TWO)
 
     there_already, said_no, new = through(database, frontier, scenario)
-    assert where(there_already) == ("/account", {})
+    assert where(there_already) == ("/", {})
     assert why(said_no) == "said-no"
-    assert where(new) == ("/account", {})
+    assert where(new) == ("/", {})
     assert count(database, "v3_identity.account") == 3
 
 
@@ -1026,7 +1026,7 @@ def test_nobody_can_be_signed_in_by_an_address_or_a_cookie_of_somebody_elses(dat
 
     stolen, thief, joined, cookies, planted = through(database, frontier, scenario)
     assert why(stolen) == "took-too-long" and thief is None
-    assert where(joined) == ("/account", {}), "and the member's own sign-in still goes through"
+    assert where(joined) == ("/", {}), "and the member's own sign-in still goes through"
     assert cookies[settings.auth_session_cookie_name] not in ("", "planted-by-somebody-else") and planted is None
 
 

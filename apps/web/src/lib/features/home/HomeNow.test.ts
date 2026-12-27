@@ -1685,27 +1685,42 @@ describe('the front page of a member', () => {
       vi.mocked(api.getExobiologyMySamples).mockResolvedValue(NO_JOURNALS);
     });
 
-    it('shows a new member the three things to do first, and the search', async () => {
+    const waysOf = (steps: HTMLElement) =>
+      within(steps)
+        .getAllByRole('link')
+        .map((link) => [
+          link.querySelector('strong')?.textContent,
+          link.getAttribute('href'),
+        ]);
+
+    it('shows a new member a way to start for each kind of player, then the plugin, and the search', async () => {
+      setAuth({
+        user: {
+          account_id: 'one',
+          commander_name: 'Test Commander One',
+          is_owner: false,
+        },
+      });
       render(HomeNow);
       const steps = await screen.findByTestId('now-first-steps');
-      expect(steps).toHaveTextContent('Three things to do first');
-      expect(
-        within(steps)
-          .getAllByRole('link')
-          .map((link) => [
-            link.querySelector('strong')?.textContent,
-            link.getAttribute('href'),
-          ]),
-      ).toEqual([
-        ['Get the plugin', '/account'],
-        ['Bring your journals', '/account'],
-        ['Find a system', '/find?by=economy'],
+      expect(steps).toHaveTextContent(
+        /Three ways to start\s*Each works now, with nothing to install\./u,
+      );
+      expect(waysOf(steps)).toEqual([
+        ['Find life worth millions', '/exobiology'],
+        ['Claim a system', '/find?by=economy&claimable=now'],
+        ['Haul for a friend', '/build/haul'],
+        ['Then get the plugin', '/account'],
       ]);
+      // What the friend has to type.
+      expect(steps).toHaveTextContent(
+        'Ask them to share their build with Test Commander One.',
+      );
       expect(screen.getByRole('form', { name: 'Find a system' })).toBeVisible();
       expect((await axe.run(document.body)).violations).toEqual([]);
     });
 
-    it('has a friend’s build in the place of finding a system, once one is shared', async () => {
+    it('has a friend’s build before the others, once one is shared', async () => {
       const shared: HaulSharedBuild = {
         ...SITE,
         owner_name: 'Test Commander Two',
@@ -1715,15 +1730,16 @@ describe('the front page of a member', () => {
       vi.mocked(api.getHaul).mockResolvedValue(answer);
       render(HomeNow);
       const steps = await screen.findByTestId('now-first-steps');
-      const last = within(steps).getAllByRole('link')[2];
-      expect(last).toHaveTextContent(
+      const [help] = within(steps).getAllByRole('link');
+      expect(help).toHaveTextContent(
         `Help haul Test Commander Two is building ${SITE.site_name}: 16,201 t to go.`,
       );
-      expect(last).toHaveAttribute(
+      expect(help).toHaveAttribute(
         'href',
         `/build/haul?build=${SITE.market_id}`,
       );
-      expect(steps).not.toHaveTextContent('Find a system');
+      expect(waysOf(steps)).toHaveLength(4);
+      expect(steps).not.toHaveTextContent('Haul for a friend');
       expect(steps).not.toHaveTextContent('shared with you');
       expect((await axe.run(document.body)).violations).toEqual([]);
       cleanup();
@@ -1750,11 +1766,11 @@ describe('the front page of a member', () => {
       });
       render(HomeNow);
       const steps = await screen.findByTestId('now-first-steps');
-      expect(steps).toHaveTextContent('Find a system');
+      expect(steps).toHaveTextContent('Haul for a friend');
       expect(steps).not.toHaveTextContent('Test Commander Two');
     });
 
-    it('ticks what is done, and does not call the page empty before it knows', async () => {
+    it('asks for the flights once the plugin is there, and does not call the page empty before it knows', async () => {
       vi.mocked(api.getHaul).mockResolvedValue({
         ...NO_BUILDS,
         plugin_seen_at: '2026-12-15T00:00:00Z',
@@ -1768,7 +1784,11 @@ describe('the front page of a member', () => {
       expect(screen.queryByTestId('now-first-steps')).toBeNull();
       answer(NO_JOURNALS);
       const steps = await screen.findByTestId('now-first-steps');
-      expect(within(steps).getAllByText('Done.')).toHaveLength(1);
+      expect(waysOf(steps).at(-1)).toEqual([
+        'Send your flights too',
+        '/account',
+      ]);
+      expect(steps).not.toHaveTextContent('nothing to install');
     });
   });
 });

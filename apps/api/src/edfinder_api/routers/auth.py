@@ -69,8 +69,8 @@ frontier_callback_compat_router = APIRouter(prefix='/api/auth', tags=['auth'])
 
 FRONTIER_PROVIDER = 'frontier'
 FRONTIER_ISSUER = 'https://auth.frontierstore.net'
-# The Account page: the plugin, their journals, and who they sign in as.
-WHERE_A_NEW_MEMBER_STARTS = '/account'
+# Home, which has a way to start for each kind of player. The plugin comes after that.
+WHERE_A_NEW_MEMBER_STARTS = '/'
 
 
 class AuthUserResponse(BaseModel):
