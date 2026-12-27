@@ -40,3 +40,4 @@ import '../journeys/plans-on-every-device';
 import '../journeys/year';
 import '../journeys/members';
 import '../journeys/signing-out';
+import '../journeys/phone-messages';

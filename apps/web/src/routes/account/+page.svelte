@@ -3,6 +3,7 @@
   import { auth } from '$lib/auth/auth';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import AsAnApp from '$lib/as-an-app/AsAnApp.svelte';
+  import PhoneMessages from '$lib/phone-messages/PhoneMessages.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import AccountIdentityPanel from '$lib/components/AccountIdentityPanel.svelte';
   import JournalAccountPanel from '$lib/components/JournalAccountPanel.svelte';
@@ -38,7 +39,7 @@
     {#key $auth.user?.account_id}
       <JournalAccountPanel>
         {#snippet first()}<PluginKeysPanel />{/snippet}
-        {#snippet beside()}<AsAnApp /><AccountIdentityPanel /><WhereSignedIn
+        {#snippet beside()}<PhoneMessages /><AsAnApp /><AccountIdentityPanel /><WhereSignedIn
           /><MyData />{/snippet}
       </JournalAccountPanel>
     {/key}

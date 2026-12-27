@@ -16,7 +16,12 @@ import {
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { isId64 } from '$lib/domain/id64';
-import { claimMarks, isGone } from '$lib/features/build/claim-marks';
+import {
+  claimMarks,
+  claimsMarked,
+  isGone,
+} from '$lib/features/build/claim-marks';
+import { lookWhileOpen } from '$lib/marks/account-marks';
 import { ago } from '$lib/words/ago';
 import { carrierSystem } from '$lib/features/haul/carrier-where';
 import { systemOverviews } from '$lib/features/plan/overview';
@@ -67,6 +72,7 @@ export function createMySystems(now: () => number = Date.now) {
   const session = fromStore(auth);
   const projects = fromStore(colonyProjects);
   const recent = fromStore(recentSystems);
+  lookWhileOpen(claimsMarked);
   const marks = fromStore(claimMarks);
   recentSystems.hydrate();
   const accountId = $derived(
