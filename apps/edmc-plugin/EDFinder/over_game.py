@@ -93,6 +93,8 @@ LOOK_EVERY_SECONDS = 0.5
 LINE_SECONDS = 30
 AGAIN_SECONDS = 20.0
 NO_GAME_SECONDS = 5.0
+# With the game shut EDMC looks through all programs of the PC each time it is asked: so often at most.
+LOOK_FOR_GAME_SECONDS = 15.0
 AFTER_FAILURE_SECONDS = (30, 60, 300)
 MOVED = re.compile(r"(-?\d{1,2}),(-?\d{1,2})\Z")
 
@@ -125,12 +127,23 @@ def is_modern() -> bool:
     return any(isinstance(one, dict) and one.get("plugin") == "EDMCModernOverlay" for one in told)
 
 
+# When it was last seen to be shut, by the clock of ``time.monotonic``.
+_shut_at = float("-inf")
+
+
 def game_running() -> bool:
+    """While it runs EDMC knows it at once. That it is shut stays true for some seconds, for all
+    that ask: it takes a minute from the game's start to the first line of a commander."""
+    global _shut_at
+    if time.monotonic() - _shut_at < LOOK_FOR_GAME_SECONDS:
+        return False
     try:
         from monitor import monitor  # EDMC's
-        return bool(monitor.game_running())
+        runs = bool(monitor.game_running())
     except Exception:  # noqa: BLE001 - not told: let the overlay find out
         return True
+    _shut_at = float("-inf") if runs else time.monotonic()
+    return runs
 
 
 def held_to(value: int, least: int, most: int) -> int:

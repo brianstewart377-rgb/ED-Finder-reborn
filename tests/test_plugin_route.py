@@ -630,8 +630,8 @@ def test_failing_again_and_again_waits_longer_and_a_refused_key_waits_for_the_se
     waits = [pilot.later()]
     for _ in range(3):
         waits.append(pilot.later(waits[-1]))
-    assert waits == [60, 300, 900, 900]
-    pilot.later(900)
+    assert waits == [60, 120, 120, 120]
+    pilot.later(120)
     asked = len(pilot.site.asked)
     pilot.later(10 ** 6)
     assert len(pilot.site.asked) == asked
