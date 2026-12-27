@@ -547,7 +547,8 @@ describe('What a visitor does', () => {
       );
       // Nothing else to press but that, the name's copy, the card, and two
       // ways on.
-      cy.get('button').should('have.length', 3);
+      // Beside the words that say what they mean.
+      cy.get('button:not(.term-word)').should('have.length', 3);
       cy.contains('a', 'System');
       cy.contains('a', 'Show on map');
     });
@@ -821,7 +822,7 @@ describe('What a visitor does', () => {
         cy.get('[data-result-select]').click();
       });
     cy.get('#explore-result').within(() => {
-      cy.contains('h3', 'Industrial + Refinery at Col 285 Sector GD-F b26-1 2');
+      cy.contains('h3', 'Industrial + Refinery at body 2');
       // The body's seven ground slots are shared out between the two.
       const sum = (economy: string) =>
         cy
