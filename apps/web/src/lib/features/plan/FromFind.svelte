@@ -1,11 +1,12 @@
 <script lang="ts">
   // What Find advised for this system, said on its plan until the member takes
   // it away. Nothing goes into the plan by it: one button shows the body, the
-  // other opens the solver's panel with the port and its economy filled in.
+  // other opens the solver's panel with the port and its economy filled in. On
+  // an empty plan it stands in the box that begins one, whose own key does that.
   import { X } from '@lucide/svelte';
   import type { PlanBodiesV1 } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
-  import { adviceWords, type FindAdvice } from './find-advice';
+  import { adviceWords, canWorkOut, type FindAdvice } from './find-advice';
   import { bodyWords, type PlannerLocation } from './locations';
   import { locationSlots, type PlannerModel } from './model';
   import { PROPOSE_NAME } from './propose';
@@ -19,6 +20,7 @@
     onbody,
     onsolve,
     onclose,
+    inside = false,
   }: {
     advice: FindAdvice;
     model: PlannerModel;
@@ -28,6 +30,8 @@
     onbody: (ref: string) => void;
     onsolve: () => void;
     onclose: () => void;
+    /** Inside the box of an empty plan. */
+    inside?: boolean;
   } = $props();
 
   // A body this system does not have (any more) is not spoken of.
@@ -36,21 +40,16 @@
   );
   const where = $derived(bodyWords(advice.body, locations, systemName) ?? '');
   const slots = $derived(locationSlots(model, bodies, advice.body));
-  // The solver never guesses orbital slots: with none counted it can only
-  // found a port on the ground, and with no ground either, none at all.
   const orbitUnknown = $derived(slots?.orbital_slots == null);
-  const hasPort = $derived(
-    model.sites.some((site) => site.body_ref === advice.body),
-  );
-  const canSolve = $derived(
-    hasPort ||
-      (slots?.orbital_slots ?? 0) > 0 ||
-      (place?.is_landable === true && (slots?.surface_slots ?? 0) > 0),
-  );
+  const canSolve = $derived(canWorkOut(advice, model, bodies, locations));
 </script>
 
 {#if place}
-  <section class="plan-pane" aria-label="From Find" data-from-find={place.name}>
+  <section
+    class={{ 'plan-pane': !inside, inside }}
+    aria-label="From Find"
+    data-from-find={place.name}
+  >
     <div class="says">
       <p><strong>From Find:</strong> {adviceWords(advice, where)}.</p>
       {#if orbitUnknown}
@@ -65,7 +64,7 @@
       <Key onclick={() => onbody(advice.body)} data-from-find-body
         >Show {where}</Key
       >
-      {#if canSolve}
+      {#if canSolve && !inside}
         <Key onclick={onsolve} data-from-find-solve>{PROPOSE_NAME}</Key>
       {/if}
     </div>
@@ -87,6 +86,10 @@
     gap: 0.6rem;
     margin-bottom: 0.9rem;
     padding: 0.7rem 0.8rem 0.7rem 1.1rem;
+  }
+  .inside {
+    margin: 0;
+    padding: 0;
   }
   p {
     margin: 0;

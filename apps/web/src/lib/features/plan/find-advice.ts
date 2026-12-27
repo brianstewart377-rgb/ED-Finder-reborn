@@ -1,7 +1,7 @@
 // What Find advised, carried to Plan by "Plan here" in the page's address:
 // the body to build the port at, the economies, and what to put beside it.
 // It is only said there, with two buttons; nothing goes into the plan by it.
-import type { EconomyCardPick } from '$lib/api/client';
+import type { EconomyCardPick, PlanBodiesV1 } from '$lib/api/client';
 import {
   ECONOMY_NAMES,
   isEconomyName,
@@ -15,6 +15,8 @@ import {
 } from '$lib/features/explore/economy-words';
 import { FACILITY_NAMES } from '$lib/words/facilities';
 import type { CountedSlots } from './counted-slots';
+import type { PlannerLocation } from './locations';
+import { locationSlots, type PlannerModel } from './model';
 import type { Ask } from './propose';
 
 export interface AdvisedBuilds {
@@ -97,4 +99,23 @@ export function askOf(advice: FindAdvice): Ask {
     first: advice.builds[0].economy,
     second: advice.builds[1]?.economy ?? '',
   };
+}
+
+/** Whether the solver can work with it. It never guesses orbital slots: with
+ * none counted it can only found a port on the ground, and with no ground
+ * either, none at all. False for a body the system does not have. */
+export function canWorkOut(
+  advice: FindAdvice,
+  model: PlannerModel,
+  bodies: PlanBodiesV1,
+  locations: readonly PlannerLocation[],
+): boolean {
+  const place = locations.find((one) => one.body_ref === advice.body);
+  if (!place) return false;
+  const slots = locationSlots(model, bodies, advice.body);
+  return (
+    model.sites.some((site) => site.body_ref === advice.body) ||
+    (slots?.orbital_slots ?? 0) > 0 ||
+    (place.is_landable === true && (slots?.surface_slots ?? 0) > 0)
+  );
 }

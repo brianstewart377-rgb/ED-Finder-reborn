@@ -336,8 +336,10 @@ export function aMembersMarks(kept: KeptMarks = {}): KeptMarks {
 }
 
 /** A site that cannot keep plans on an account yet: they stay in the browser,
- * as a visitor's do. The journeys that are not about the account have this. */
+ * as a visitor's do. The journeys that are not about the account have this.
+ * Nor has the member written a note: `aMembersNotes` after it gives some. */
 export function plansStayInTheBrowser(): void {
+  cy.intercept('GET', '/api/v1/notes', { ready: true, notes: [] });
   cy.intercept('GET', '/api/v1/my-plans', {
     ready: false,
     plans: [],

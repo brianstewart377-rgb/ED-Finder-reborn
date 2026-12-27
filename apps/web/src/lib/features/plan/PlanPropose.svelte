@@ -429,6 +429,7 @@
       {locations}
       {bodies}
       {systemName}
+      {ships}
       onadd={(facility, bodyRef) => {
         const added = onfirst(facility, bodyRef);
         if (added) void toTop();
