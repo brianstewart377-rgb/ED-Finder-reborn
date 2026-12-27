@@ -270,7 +270,8 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   system. Where the game does not write every scan, in a system scanned long ago, it is
   not sure and copies nothing: use the **Copy** button. While you shop for a build: when all is
   bought at a stop the next one's system is copied, when you leave with a part of it that of
-  the site, and at the site that of the shop you are going back to.
+  the site, and at the site that of the shop you are going back to. What you send from ED-Finder,
+  from a phone too, is copied as soon as EDMC hears of it, within a minute: its first stop.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
@@ -490,6 +491,12 @@ what you fly while EDMC is closed is sent when you next start EDMC, up to 60 day
 That goes from the moment you ticked the box; for what is from before that there is
 **Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
 journal file ED-Finder has taken, so a line is not sent again and again.
+
+## The system's page, one click from EDMC
+
+Right-click the system's name at the top of EDMC's window and choose **Open in ED-Finder**: its map,
+bodies, stations and your notes. To have a plain click do that, choose **ED-Finder** beside **System**
+in **File → Settings → Configuration**. Nothing is sent for it but the page's address.
 
 ## What this PC sends, in a line
 

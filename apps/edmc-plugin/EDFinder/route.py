@@ -294,6 +294,10 @@ class Route:
         self.back_on_trip = False
         # They have looked for life since they were last at a stop of the list, or moved it.
         self.exploring = False
+        # For whom ED-Finder has answered already, so that a list after that is one they have just
+        # sent; and its first stop, until the window has asked for it (``just_came``).
+        self.answered_for: Any = self
+        self.came: Optional[Stop] = None
         # The last stop was left since EDMC was started: said once, until the next docking.
         self.finished = False
         self.not_before = 0.0
@@ -703,6 +707,7 @@ class Route:
         with self.lock:
             if pilot != self.pilot:
                 return  # somebody else is by now, and theirs is asked for next
+            known, self.answered_for = self.answered_for == pilot, pilot
             self.sold_out = sold_out_in(more.get("sold_out"))
             self.on_carriers(more.get("carrier_jumps"))
             self.on_unsold(pilot, more.get("unsold"))
@@ -738,6 +743,7 @@ class Route:
                 if before is not None and (stop is None or self.dock != stop.market):
                     self.visit = 0  # they have left that market meanwhile
             self._see_where()
+            self.came = self._stop() if known and (before is None or before.id != found.id) and not self.here else None
             self._changed()
 
     def start(self) -> None:
@@ -804,6 +810,16 @@ class Route:
                 return None
             place = self.route.done + bool(self.here)
             return self.route.stops[place].system if place < len(self.route.stops) else None
+
+    def just_came(self) -> "Optional[tuple[Any, str]]":
+        """The system of the stop that is next in a list that has just come from ED-Finder, for
+        the clipboard: once. Not of one that was there when EDMC was started, or a commander's
+        who has just come into the game."""
+        with self.lock:
+            stop, self.came = self.came, None
+            if stop is None or self.route is None or stop.id64 == self.system:
+                return None
+            return (self.route.id, "came", stop.id64), stop.system
 
     def copy_next(self) -> "Optional[tuple[Any, str]]":
         """While they shop: the system to go to now, for the clipboard, with something that

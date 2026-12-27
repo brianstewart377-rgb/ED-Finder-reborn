@@ -1123,6 +1123,35 @@ def test_a_trip_that_waited_is_back_with_the_answer_to_the_last_move(pilot):
     assert pilot.lines()[0] == "Next stop 3 of 4: Achenar"
 
 
+def test_a_stop_that_has_just_been_sent_is_there_to_copy_once(pilot):
+    # The list that was there when EDMC was started is no news.
+    assert pilot.route.just_came() is None
+    pilot.site.send(STOPS[1:])
+    pilot.later()
+    found, name = pilot.route.just_came()
+    assert name == STOPS[1]["system"] and pilot.route.just_came() is None
+    # Nothing was there, and then something: that is one too, and the same again is not.
+    pilot.site.now = None
+    pilot.later()
+    assert pilot.route.just_came() is None
+    pilot.site.send()
+    pilot.later()
+    pilot.later()
+    assert pilot.route.just_came()[1] == STOPS[0]["system"] and pilot.route.just_came() is None
+    # Another commander comes into the game: theirs was there before.
+    pilot.line("LoadGame", {"FID": "F1000022"})
+    pilot.site.send(STOPS[2:])
+    pilot.later()
+    assert pilot.lines() and pilot.route.just_came() is None
+
+
+def test_a_stop_in_the_system_they_are_in_is_not_copied(pilot):
+    pilot.line("FSDJump", SystemAddress=int(STOPS[1]["system_id64"]))
+    pilot.site.send(STOPS[1:])
+    pilot.later()
+    assert pilot.route.just_came() is None
+
+
 def test_only_a_system_of_a_trip_still_to_go_to_is_being_on_a_trip(tripper, pilot):
     # Stations to buy at are not, and nor is nothing at all.
     assert pilot.route.on_trip() is False and Pilot().route.on_trip() is False
