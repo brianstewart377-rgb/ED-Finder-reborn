@@ -1315,7 +1315,7 @@ describe('the words', () => {
       asked.mockResolvedValue({ ...real, walks_recorded });
       await openAndSearch();
       await fireEvent.click(screen.getByRole('button', { name: 'Untouched' }));
-      const help = screen.getByRole('tooltip').textContent;
+      const help = screen.getByRole('tooltip').textContent!;
       expect(help).toContain('Of ten planets like this one');
       expect(help.includes('are what players saw')).toBe(walks_recorded);
       cleanup();
