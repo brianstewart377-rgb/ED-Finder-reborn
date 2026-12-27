@@ -136,6 +136,7 @@ async function kept(made: Partial<NewPhone> & { push_address: string }) {
     says_little: false,
     ...made,
     added_at: '2026-12-27T10:00:00Z',
+    signed_in: true,
     reached_at: null,
     through: 'Google',
     known_by: await knownBy(made.push_address),
@@ -462,6 +463,16 @@ describe('elsewhere', () => {
     await waitFor(() => expect(off).toBeEnabled());
     await fireEvent.click(off);
     await waitFor(() => expect(there).toEqual([]));
+  });
+
+  it('says of a phone that nobody is signed in on that nothing comes there', async () => {
+    browserIs('Windows');
+    there = [{ ...(await kept({ push_address: ADDRESS })), signed_in: false }];
+    await open();
+    const row = within(panel()).getByRole('listitem');
+    expect(row).toHaveTextContent('Sign in on it once and it goes on.');
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    await nothingWrong();
   });
 
   it('says that it is not there yet, and nothing where the site is away', async () => {
