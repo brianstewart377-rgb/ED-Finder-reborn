@@ -78,14 +78,15 @@ function remember(key: HTMLElement): Pressed {
   };
 }
 
+interface Place {
+  readonly to: HTMLElement;
+  /** Which of the boxes it stood in that is found in: 0 is the nearest. */
+  readonly box: number;
+}
+
 /** Where the focus goes; null where there is nothing for it yet. */
-export function goesTo({
-  key,
-  words,
-  within,
-  before,
-}: Pressed): HTMLElement | null {
-  if (usable(key)) return key;
+function goesTo({ key, words, within, before }: Pressed): Place | null {
+  if (usable(key)) return { to: key, box: 0 };
   // It is there, and waits for its answer.
   if (shown(key)) return null;
   const last = before.findLast((one) => one.isConnected);
@@ -96,17 +97,17 @@ export function goesTo({
     const alike = (one: HTMLElement) =>
       one.tagName === key.tagName && wordsOf(one) === words;
     const same = words && (after.find(alike) ?? keys.findLast(alike));
-    if (same) return same;
+    if (same) return { to: same, box: at };
     // Of the whole page only its name is left to go to.
     if (at === within.length - 1) break;
-    if (keys.length) return after[0] ?? keys.at(-1)!;
+    if (keys.length) return { to: after[0] ?? keys.at(-1)!, box: at };
   }
   const root = within.at(-1)!;
   const name = (root.isConnected ? root : document).querySelector<HTMLElement>(
     'h1, h2',
   );
   if (name && !name.hasAttribute('tabindex')) name.tabIndex = -1;
-  return name;
+  return name && { to: name, box: within.length - 1 };
 }
 
 /** Listens until what it gives back is called. */
@@ -127,22 +128,30 @@ export function keepFocus(): () => void {
       return;
     const one = remember(key);
     /** What has it meanwhile, until the key itself is there again. */
-    let meanwhile: HTMLElement | null = null;
+    let meanwhile: Place | null = null;
     let rest: ReturnType<typeof setTimeout> | undefined;
     const look = (): void => {
       if (location.pathname !== one.path) return forget?.();
       const has = document.activeElement;
       // Somebody has it: the page has seen to it, or the member has gone on.
-      if (!isLost() && has !== meanwhile) {
+      if (!isLost() && has !== meanwhile?.to) {
         if (has !== key) forget?.();
         return;
       }
-      const to = goesTo(one);
-      if (!to || to === has) return;
-      // It has been given on: only the key itself takes it back.
-      if (has === meanwhile && to !== key && wordsOf(to) !== one.words) return;
-      meanwhile = to;
-      to.focus({ preventScroll: true });
+      const next = goesTo(one);
+      if (!next || next.to === has) return;
+      // It has been given on: only the same key takes it from there, or one that
+      // has come nearer to where that stood.
+      if (
+        meanwhile &&
+        has === meanwhile.to &&
+        next.to !== key &&
+        wordsOf(next.to) !== one.words &&
+        next.box >= meanwhile.box
+      )
+        return;
+      meanwhile = next;
+      next.to.focus({ preventScroll: true });
     };
     const soon = (): void => {
       clearTimeout(rest);

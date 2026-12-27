@@ -83,6 +83,24 @@ describe('a key that goes when it is pressed', () => {
     expect(key('One')).toHaveFocus();
   });
 
+  it('goes nearer to where it stood once something is there', async () => {
+    page(
+      '<div><button>Filters</button><div id="found"><button>Refinery</button></div></div>',
+    );
+    press(key('Refinery'));
+    const found = document.getElementById('found')!;
+    found.innerHTML = 'Searching…';
+    await rest();
+    expect(key('Filters')).toHaveFocus();
+    found.innerHTML = '<button>How to read a result</button>';
+    await rest();
+    expect(key('How to read a result')).toHaveFocus();
+    // What comes after that is no reason to go on.
+    found.insertAdjacentHTML('afterbegin', '<button>Later</button>');
+    await rest();
+    expect(key('How to read a result')).toHaveFocus();
+  });
+
   it('comes back to a key that could not be pressed for a while', async () => {
     page('<p><button>Refresh</button><button>Your PCs</button></p>');
     const refresh = key('Refresh') as HTMLButtonElement;
