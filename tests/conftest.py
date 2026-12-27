@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 for folder in (ROOT, ROOT / "apps" / "api" / "src", ROOT / "apps" / "importer" / "src"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
+# The API does not start without it. A file that leaves it to another one works only beside
+# that one: three did, and which stand together changes with each new file (tests/ci_share.py).
+os.environ.setdefault("CORS_ORIGINS", "https://tests.invalid")
 
 
 @pytest.fixture(autouse=True)
