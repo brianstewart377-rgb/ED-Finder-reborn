@@ -3,10 +3,7 @@
   // copy of the galaxy it is and which rulebook, for finding a fault, is in the
   // pop-out's attributes and not in its words.
   import InspectPopout from './InspectPopout.svelte';
-  import type {
-    SystemDetailBody,
-    SystemDetailStation,
-  } from '$lib/api/client';
+  import type { SystemDetailBody, SystemDetailStation } from '$lib/api/client';
   import type { Id64 } from '$lib/domain/id64';
   import { ago } from '$lib/words/ago';
   import { onDay } from '$lib/words/on-day';

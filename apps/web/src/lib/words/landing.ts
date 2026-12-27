@@ -14,9 +14,7 @@ export interface Landing {
 /** "2021", by the game's own clock; null where it is not on record. */
 const yearOf = (when: string | null | undefined): string | null => {
   const at = when ? new Date(when) : null;
-  return at && !Number.isNaN(at.getTime())
-    ? String(at.getUTCFullYear())
-    : null;
+  return at && !Number.isNaN(at.getTime()) ? String(at.getUTCFullYear()) : null;
 };
 
 /** After the word "Landable". */
