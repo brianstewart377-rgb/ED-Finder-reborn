@@ -118,6 +118,9 @@
 
   function outsideClick(event: MouseEvent) {
     if (!topmost() || !(event.target instanceof Node)) return;
+    // A key that its own press took away was in some part of the page that is
+    // still open: it is no press outside.
+    if (!event.target.isConnected) return;
     const element =
       event.target instanceof Element
         ? event.target

@@ -15,6 +15,9 @@ import {
   withoutGraphics,
 } from './shared';
 
+/** Near Sol too, in the same answer. */
+const LHS_1047 = '13865093965225';
+
 describe('What a member is told about claiming a system', () => {
   beforeEach(() => {
     unanswered.length = 0;
@@ -161,15 +164,40 @@ describe('What a member is told about claiming a system', () => {
         .should('contain.text', 'Can I claim it?')
         .and('contain.text', 'You can claim it now');
       cy.get('.compare-panel').within(() => {
-        cy.contains('a', 'Plan here').should(
-          'have.attr',
-          'href',
-          `/build/plan?system=${LP_634_1}`,
-        );
-        cy.contains('a', 'Show on map');
-        cy.contains('button', 'Bookmark').click();
-        cy.contains('button', 'Bookmarked');
+        // With what Find advises there.
+        cy.contains('a', 'Plan here')
+          .should('have.attr', 'href')
+          .and('match', /^\/build\/plan\?system=6131166483162&find=\d+\./u);
+        cy.get('[aria-label="Show on map: LP 634-1"]');
+        cy.get('[aria-label="Bookmark LP 634-1"]').click();
+        cy.get('[aria-label="Bookmarked LP 634-1"]');
       });
+      cy.get('#explore-compare-systems').contains('button', 'Close').click();
+
+      // Another one goes in by the key on its card, and what differs stands
+      // side by side, on a phone too.
+      cy.fixture('journeys/lhs-1047-economies.json').then((answer) =>
+        cy.intercept('GET', `/api/find/economy/system/${LHS_1047}`, answer),
+      );
+      cy.get(
+        `li[data-system-result="${LHS_1047}"] [data-result-compare]`,
+      ).click();
+      cy.contains('button', 'Compare (2)').click();
+      cy.contains('.compare-panel tbody tr', 'Strongest economy')
+        .should('contain.text', 'Industrial 2.6 at body 1 a')
+        .and('contain.text', 'Military 1.0 at the star');
+      cy.contains('.compare-panel tbody tr', 'From arrival')
+        .should('contain.text', '907 ls')
+        .find('.best')
+        .should('have.length', 1);
+      cy.get('[data-compare-alike]').should('contain.text', 'Ammonia worlds 0');
+      cy.get('.compare-panel thead th')
+        .should('have.length', 2)
+        .each(($system) => {
+          const { left, right } = $system[0].getBoundingClientRect();
+          expect(left).to.be.at.least(0);
+          expect(right).to.be.at.most(width);
+        });
       cy.checkA11y('.compare-panel');
       nothingScrollsSideways();
 

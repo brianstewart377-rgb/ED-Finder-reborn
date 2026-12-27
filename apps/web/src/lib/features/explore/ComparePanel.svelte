@@ -3,40 +3,71 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createQueries } from '@tanstack/svelte-query';
-  import { ApiError, getSystemEconomies } from '$lib/api/client';
+  import { Bookmark, MapPin, X } from '@lucide/svelte';
+  import {
+    ApiError,
+    getSystemEconomies,
+    type EconomyName,
+    type ExploreSystem,
+  } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
+  import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
-  import { ask } from '$lib/components/kit/ask';
+  import Nothing from '$lib/components/kit/Nothing.svelte';
   import type { Id64 } from '$lib/domain/id64';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
-  import BookmarkKey from '$lib/features/notes/BookmarkKey.svelte';
+  import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
+  import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import { countedSlots } from '$lib/features/plan/counted-slots';
+  import { planHereQuery } from '$lib/features/plan/find-advice';
   import type { CompareEntry } from '$lib/persistence/storage';
   import { colonyProjects } from '$lib/persistence/stores';
+  import { thisMinute } from '$lib/words/this-minute';
   import {
-    buildCompareNotes,
     buildCompareRows,
     CLAIM_ROW,
+    comparableDistance,
     compareCsv,
     COMPARE_MAX,
+    NOTE_ROW,
+    savedSince,
+    setOut,
     type CompareEconomies,
+    type CompareMetricRow,
   } from './compare-metrics';
+  import { ECONOMY_NAMES } from './economy-state';
+  import { economiesLabel, economyLabel } from './economy-words';
   import { inspectHref, navigateWithAnchor } from './navigation';
+  import { snapshotFromExplore, toggleComparison } from './shortlist';
 
   let {
+    asked = [],
+    offer = [],
     onOpenDetail,
     inPopout = false,
   }: {
+    /** The economies Find was last asked for: what is said of them is first. */
+    asked?: readonly EconomyName[];
+    /** What stands on Find's page, to put side by side with one press while
+     * nothing is. */
+    offer?: readonly ExploreSystem[];
     onOpenDetail?: (id64: Id64) => void;
     /** Inside Find's "Compare" pop-out, whose title names it. */
     inPopout?: boolean;
   } = $props();
   const { compare } = usePersistenceContext();
   const entries = $derived($compare.value);
+  /** Another economy, chosen here: '' for none of them. */
+  let other = $state<EconomyName | '' | null>(null);
+  const looking = $derived<readonly EconomyName[]>(
+    other === null ? asked : other === '' ? [] : [other],
+  );
+  const PAIR = 'pair';
+  const lookingAs = $derived(looking.length > 1 ? PAIR : (looking[0] ?? ''));
 
   // With Find by economy, each system's economies are asked afresh from
   // Find's facts (the same answer as its Inspect page), never saved. 404:
@@ -91,50 +122,75 @@
     ),
   );
   const myNotes = createMyNotes();
-  const rows = $derived(
-    buildCompareRows(entries, { economies, claims: claimWords, counted }),
+  // Only where the searches they came from began in different places.
+  const seen = createLastSeen(
+    () => entries.length > 1 && !comparableDistance(entries),
   );
-  const notes = $derived(buildCompareNotes(entries));
+  const said = $derived(
+    Object.fromEntries(
+      entries.map(({ id64 }) => [id64, myNotes.of(id64)?.note?.trim() ?? '']),
+    ),
+  );
+  // Without their notes, which are for nobody else: the file has these.
+  const options = $derived({
+    economies,
+    claims: claimWords,
+    counted,
+    asked: looking,
+    from: seen.chosen?.place
+      ? { from: seen.chosen.commander ?? 'you', place: seen.chosen.place }
+      : null,
+  });
+  const table = $derived(
+    setOut(buildCompareRows(entries, { ...options, notes: said })),
+  );
+  const since = $derived(
+    table.asSaved ? savedSince(entries, thisMinute().valueOf()) : null,
+  );
+  let othersOpen = $state(false);
   const componentId = $props.id();
   const headingId = `${componentId}-compare-title`;
-  let refreshing = $state(false);
-  let refreshStatus = $state('');
-
-  /** With Find by economy: the economies asked again; what was saved stays. */
-  async function refresh(candidates: readonly CompareEntry[]): Promise<void> {
-    if (refreshing) return;
-    refreshing = true;
-    refreshStatus = 'Reading their economies again…';
-    const asked = candidates.map((entry) =>
-      economyQueries[entries.indexOf(entry)]?.refetch(),
+  /** Taken out just now, all of them or one: one press brings them back. */
+  let takenOut = $state.raw<readonly CompareEntry[] | null>(null);
+  const goneWords = $derived.by(() => {
+    if (!takenOut) return null;
+    const gone = takenOut.filter(
+      (one) => !entries.some(({ id64 }) => id64 === one.id64),
     );
-    const results = await Promise.all(asked);
-    refreshStatus = results.every((result) => result && !result.isError)
-      ? 'Economies read again.'
-      : 'Some systems’ economies could not be read.';
-    refreshing = false;
+    return gone.length === 0
+      ? null
+      : gone.length === 1
+        ? `${gone[0].name} is taken out.`
+        : `${gone.length} systems are taken out.`;
+  });
+
+  function again(entry: CompareEntry): void {
+    void economyQueries[entries.indexOf(entry)]?.refetch();
   }
 
-  function remove(id64: Id64): void {
-    compare.set(entries.filter((entry) => entry.id64 !== id64));
+  function takeOut(id64: Id64 | null): void {
+    takenOut = entries;
+    compare.set(
+      id64 === null ? [] : entries.filter((entry) => entry.id64 !== id64),
+    );
   }
 
-  async function clear(): Promise<void> {
-    const agreed = await ask({
-      title: `Clear all ${entries.length} systems from comparison?`,
-      yes: 'Clear them',
-      no: 'Keep them',
-    });
-    if (agreed) compare.set([]);
+  function putBack(): void {
+    if (takenOut) compare.set([...takenOut]);
+    takenOut = null;
+  }
+
+  const offered = $derived(offer.slice(0, COMPARE_MAX));
+  function compareThese(): void {
+    takenOut = null;
+    for (const system of offered)
+      toggleComparison(compare, snapshotFromExplore(system));
   }
 
   function exportCsv(): void {
-    const blob = new Blob(
-      [compareCsv(entries, { economies, claims: claimWords, counted })],
-      {
-        type: 'text/csv;charset=utf-8',
-      },
-    );
+    const blob = new Blob([compareCsv(entries, options)], {
+      type: 'text/csv;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -143,6 +199,19 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  }
+
+  /** With what Find advises there, for the economy looked for: as "Plan here" in
+   * "Why here?" has it. */
+  function planQuery(id64: Id64): string {
+    const known = economies[id64];
+    const picks =
+      known?.state === 'available'
+        ? known.answer.card.picks.filter(
+            (pick) => !looking.length || pick.economies[0] === looking[0],
+          )
+        : [];
+    return planHereQuery({ id64, card: { picks } }, counted[id64]);
   }
 
   function inspectLink(id64: Id64): string {
@@ -174,173 +243,196 @@
   }
 </script>
 
+{#snippet keys()}
+  <Key kind="main" onclick={compareThese}
+    >Compare the first {offered.length} on this page</Key
+  >
+{/snippet}
+{#snippet line(row: CompareMetricRow)}
+  <tr>
+    <th scope="row">{row.label}</th>
+    {#each row.cells as cell, index (entries[index].id64)}
+      <td class:best={cell.best} class:note={row.label === NOTE_ROW}>
+        {#if row.label === CLAIM_ROW}
+          <CanClaim
+            line={claims.line(entries[index].id64)}
+            name={entries[index].name}
+          />
+        {:else}
+          {cell.display}{#if cell.best}<span class="best-word">&nbsp;best</span
+            >{/if}
+          {#if cell.arrivalLs !== undefined}<LongFlight
+              ls={cell.arrivalLs}
+            />{/if}
+        {/if}
+      </td>
+    {/each}
+  </tr>
+{/snippet}
+
 <section
   class="compare-panel"
   class:in-popout={inPopout}
   aria-labelledby={inPopout ? undefined : headingId}
 >
-  <header class="compare-heading">
-    <div>
-      {#if !inPopout}<h2 id={headingId}>Compare systems</h2>{/if}
-      <p>Up to {COMPARE_MAX} candidates side by side.</p>
-    </div>
-    <span class="compare-count" aria-live="polite"
-      >{entries.length} / {COMPARE_MAX} systems</span
-    >
-    {#if entries.length > 0}
-      <div class="compare-actions">
-        <button
-          type="button"
-          class="secondary-button"
-          disabled={refreshing}
-          onclick={() => void refresh(entries)}>Refresh</button
-        >
-        <button type="button" class="secondary-button" onclick={exportCsv}
-          >Export CSV</button
-        >
-        <button type="button" class="secondary-button" onclick={clear}
-          >Clear comparison</button
-        >
-      </div>
-    {/if}
-  </header>
-
+  {#if !inPopout}<h2 id={headingId}>Compare systems</h2>{/if}
   {#if $compare.diagnostic}
     <p role="alert">
-      Your comparison could not be saved or restored in this browser. Changes
-      may not survive a reload.
+      This browser could not keep your comparison. It may be gone when you open
+      the page again.
     </p>
   {/if}
-
-  {#if refreshStatus}<p role="status">{refreshStatus}</p>{/if}
   {#if myNotes.error}<p role="alert">{myNotes.error}</p>{/if}
+  <p role="status" class="gone">
+    {#if goneWords}{goneWords}
+      <Key onclick={putBack}>Put back</Key>{/if}
+  </p>
 
   {#if entries.length === 0}
-    <div class="compare-empty">
-      <h3>No systems added</h3>
-      <p>
-        Choose Compare on at least two systems in Find or your saved systems to
-        see their attributes side by side.
-      </p>
-    </div>
+    <Nothing
+      title="Nothing to compare yet"
+      level={3}
+      keys={offered.length > 1 ? keys : undefined}
+    >
+      Up to {COMPARE_MAX} systems side by side: press Compare on each in Find, or
+      in your saved systems.
+    </Nothing>
   {:else}
+    <div class="compare-heading">
+      <label class="for">
+        Compare for
+        <select
+          value={lookingAs}
+          onchange={({ currentTarget: { value } }) =>
+            (other = value === PAIR ? null : (value as EconomyName | ''))}
+        >
+          <option value="">Any economy</option>
+          {#if asked.length > 1}<option value={PAIR}
+              >{economiesLabel(asked)}</option
+            >{/if}
+          {#each ECONOMY_NAMES as name (name)}
+            <option value={name}>{economyLabel(name)}</option>
+          {/each}
+        </select>
+      </label>
+      <div class="compare-actions">
+        <Key onclick={exportCsv}>Save as a file</Key>
+        <Key onclick={() => takeOut(null)}>Clear</Key>
+      </div>
+    </div>
     {#if entries.length === 1}
-      <p role="status">
-        Add one more system to compare your candidates side by side.
-      </p>
+      <p role="status">Add one more system to see what differs.</p>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the wide comparison table.) -->
     <div
       class="compare-scroll"
       role="region"
-      aria-label="Comparison metrics"
+      aria-label="What differs"
       tabindex="0"
+      style:--systems={entries.length}
     >
-      <table>
-        <caption>System comparison</caption>
+      <table aria-label="System comparison">
         <thead>
           <tr>
-            <th scope="col">Metric</th>
+            <td></td>
             {#each entries as entry (entry.id64)}
+              {@const marked = myNotes.of(entry.id64)?.bookmarked === true}
               <th scope="col">
-                {#if onOpenDetail}
-                  <button
-                    type="button"
-                    class="system-name"
-                    onclick={() => onOpenDetail?.(entry.id64)}
-                    >{entry.name}</button
-                  >
-                {:else}
-                  <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectLink resolves both destinations -->
-                  <a
-                    class="system-name"
-                    href={inspectLink(entry.id64)}
-                    onclick={(event) => openInspect(event, entry.id64)}
-                    >{entry.name}</a
-                  >
-                  <!-- eslint-enable svelte/no-navigation-without-resolve -->
-                {/if}
+                <span class="name">
+                  {#if onOpenDetail}
+                    <button
+                      type="button"
+                      class="system-name"
+                      onclick={() => onOpenDetail?.(entry.id64)}
+                      >{entry.name}</button
+                    >
+                  {:else}
+                    <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectLink resolves both destinations -->
+                    <a
+                      class="system-name"
+                      href={inspectLink(entry.id64)}
+                      onclick={(event) => openInspect(event, entry.id64)}
+                      >{entry.name}</a
+                    >
+                    <!-- eslint-enable svelte/no-navigation-without-resolve -->
+                  {/if}<CopyText text={entry.name} />
+                </span>
                 <span class="onwards">
                   <Key
-                    href={resolve(`/build/plan?system=${entry.id64}`)}
+                    href={resolve(
+                      `/build/plan?${planQuery(entry.id64)}` as '/build/plan',
+                    )}
                     aria-label={`Plan here: ${entry.name}`}>Plan here</Key
                   >
                   <Key
                     href={mapHref(entry.id64)}
+                    class="sign"
                     aria-label={`Show on map: ${entry.name}`}
+                    title="Show on map"
                     onclick={(event) => showOnMap(event, entry.id64)}
-                    >Show on map</Key
+                    ><MapPin aria-hidden="true" size={15} /></Key
                   >
                   {#if myNotes.onAccount}
-                    <BookmarkKey
-                      id64={entry.id64}
-                      name={entry.name}
-                      notes={myNotes}
-                    />
+                    <Key
+                      class="sign"
+                      aria-label={`${marked ? 'Bookmarked' : 'Bookmark'} ${entry.name}`}
+                      aria-pressed={marked}
+                      title={marked ? 'Take the bookmark off' : 'Bookmark'}
+                      disabled={myNotes.state !== 'ready' || myNotes.busy}
+                      onclick={() => void myNotes.bookmark(entry.id64, !marked)}
+                      ><Bookmark
+                        aria-hidden="true"
+                        size={15}
+                        fill={marked ? 'currentColor' : 'none'}
+                      /></Key
+                    >
                   {/if}
+                  <Key
+                    class="sign"
+                    aria-label={`Take ${entry.name} out of the comparison`}
+                    title="Take it out"
+                    onclick={() => takeOut(entry.id64)}
+                    ><X aria-hidden="true" size={15} /></Key
+                  >
                 </span>
                 {#if economies[entry.id64]?.state === 'unknown'}
-                  <span class="snapshot-detail" data-economies-absent
-                    >Find keeps no facts for this system: it is not within 500
-                    ly of an inhabited system.</span
+                  <span class="aside" data-economies-absent
+                    >Find knows nothing of its economies: it is over 500 ly from
+                    where people live.</span
                   >
                 {:else if economies[entry.id64]?.state === 'unavailable'}
-                  <span class="snapshot-detail" role="status"
+                  <span class="aside" role="status"
                     >Its economies could not be read.
-                    <button
-                      type="button"
-                      class="secondary-button"
-                      disabled={refreshing}
-                      aria-label={`Retry ${entry.name}`}
-                      onclick={() => void refresh([entry])}>Retry</button
+                    <Key
+                      aria-label={`Try ${entry.name} again`}
+                      onclick={() => again(entry)}>Try again</Key
                     ></span
                   >
                 {/if}
-                <button
-                  type="button"
-                  class="remove-system"
-                  aria-label={`Remove ${entry.name} from comparison`}
-                  onclick={() => remove(entry.id64)}>Remove</button
-                >
               </th>
             {/each}
           </tr>
         </thead>
         <tbody>
-          {#each rows as row (row.label)}
-            <tr>
-              <th scope="row">{row.label}</th>
-              {#each row.cells as cell, index (entries[index].id64)}
-                <td class:best={cell.best}>
-                  {#if row.label === CLAIM_ROW}
-                    <CanClaim
-                      line={claims.line(entries[index].id64)}
-                      name={entries[index].name}
-                    />
-                  {:else}
-                    {cell.display}
-                    {#if cell.best}<span class="best-value">Best value</span
-                      >{/if}
-                  {/if}
-                </td>
-              {/each}
-            </tr>
-          {/each}
+          {#each table.rows as row (row.label)}{@render line(row)}{/each}
+          {#if othersOpen}
+            {#each table.aside as row (row.label)}{@render line(row)}{/each}
+          {/if}
           <tr>
-            <th scope="row">Links</th>
+            <th scope="row">Elsewhere</th>
             {#each entries as entry (entry.id64)}
-              <td class="external-links">
+              <td class="links">
                 <a
                   href={`https://spansh.co.uk/system/${entry.id64}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`${entry.name} on Spansh`}>Spansh ↗</a
+                  aria-label={`${entry.name} on Spansh`}>Spansh</a
                 >
                 <a
                   href={`https://inara.cz/starsystem/?search=${encodeURIComponent(entry.name)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`${entry.name} on Inara`}>Inara ↗</a
+                  aria-label={`${entry.name} on Inara`}>Inara</a
                 >
               </td>
             {/each}
@@ -348,25 +440,45 @@
         </tbody>
       </table>
     </div>
-    {#each notes as note (note)}
-      <p class="compare-note">{note}</p>
-    {/each}
-    <p class="compare-note">
-      Each economy is shown at its best body. "Best value" marks the winner in
-      each row.
-    </p>
+    {#if table.aside.length > 0}
+      <p>
+        <Key
+          aria-expanded={othersOpen}
+          onclick={() => (othersOpen = !othersOpen)}
+          >{othersOpen
+            ? 'Hide the other economies'
+            : looking.length
+              ? `The other economies (${table.aside.length})`
+              : `Each economy (${table.aside.length})`}</Key
+        >
+      </p>
+    {/if}
+    {#if table.alike.length > 0}
+      <p class="compare-note" data-compare-alike>
+        <strong>The same for {entries.length === 2 ? 'both' : 'all'}:</strong>
+        {#each table.alike as one, at (one.label)}{at > 0
+            ? ' · '
+            : ''}{one.label}
+          <b>{one.words}</b>{/each}
+      </p>
+    {/if}
+    {#if since}
+      <p class="compare-note" data-compare-since>
+        People, status and worlds are as they were when each was put in, the
+        first on {since}.
+      </p>
+    {/if}
   {/if}
-  <p class="compare-note">
-    Saved in this browser. The economies and slots are read afresh each time;
-    the rest is as it was when saved.
-  </p>
 </section>
 
 <style>
   .compare-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
     min-width: 0;
     border: 1px solid var(--line);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-main);
     background: var(--color-panel);
     padding: 1.1rem;
   }
@@ -376,60 +488,53 @@
     border: 0;
     background: none;
   }
-  .in-popout .compare-heading p {
-    margin-top: 0;
-  }
-  /* The design kit's grip dots belong to the pop-out's own header only. */
-  .in-popout .compare-heading::before {
-    content: none;
-  }
-  .compare-heading {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-  .compare-heading h2 {
+  h2 {
     margin: 0;
     font-size: 1.2rem;
   }
-  .compare-heading p {
-    margin: 0.4rem 0 0;
-    color: var(--muted);
+  p {
+    margin: 0;
+    line-height: 1.55;
   }
-  .compare-count {
-    margin-left: auto;
-    font-variant-numeric: tabular-nums;
+  .gone:empty {
+    display: none;
   }
+  .compare-heading,
   .compare-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .compare-actions {
     gap: 0.5rem;
   }
-  .compare-empty {
-    padding: 1.5rem 0;
+  .for {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 600;
   }
-  .compare-empty h3 {
-    margin-top: 0;
+  .for select {
+    min-height: 2.25rem;
+    padding-inline: 0.7rem;
   }
-  .compare-empty p,
-  .compare-note {
-    color: var(--muted);
-    line-height: 1.6;
-  }
-  .snapshot-detail {
-    display: block;
-    max-width: 24rem;
-    margin-top: 0.5rem;
-    color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 400;
-    overflow-wrap: anywhere;
-  }
-  .compare-note {
+  .compare-note,
+  .aside {
+    color: var(--text-muted);
     font-size: 0.82rem;
-    margin-bottom: 0;
+  }
+  .compare-note b {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .aside {
+    display: grid;
+    justify-items: start;
+    gap: 0.3rem;
+    margin-top: 0.5rem;
+    font-weight: 400;
   }
   .compare-scroll {
     max-width: 100%;
@@ -437,90 +542,130 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--well-face);
+    box-shadow: var(--shadow-well);
   }
   table {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.875rem;
-  }
-  caption {
-    padding: 0.7rem;
-    text-align: left;
-    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   th,
   td {
-    padding: 0.8rem;
-    text-align: left;
+    padding: 0.5rem 0.65rem;
     border-top: 1px solid var(--line);
+    line-height: 1.35;
+    text-align: left;
     vertical-align: top;
   }
-  thead th {
-    min-width: 12rem;
+  thead :is(th, td) {
+    border-top: 0;
     background: var(--panel-raised);
   }
-  th:first-child {
+  thead th {
+    width: calc(100% / (var(--systems) + 0.8));
+    min-width: 9.2rem;
+  }
+  tr > :first-child {
     position: sticky;
     left: 0;
-    background: var(--color-panel);
     z-index: 1;
-    min-width: 10rem;
+    min-width: 7.6rem;
+    background: var(--color-panel);
+  }
+  thead tr > :first-child {
+    background: var(--panel-raised);
   }
   tbody th {
+    color: var(--text-muted);
     font-weight: 500;
   }
-  .system-name,
-  .remove-system {
-    background: transparent;
-    border: 0;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-    text-align: left;
-    padding: 0;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+  .name {
+    display: block;
   }
   .system-name {
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--heading);
     font-family: var(--font-hud);
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     font-weight: 700;
+    line-height: 1.2;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
   }
   .onwards {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.6rem;
+    gap: 0.3rem;
+    margin-top: 0.45rem;
   }
   .onwards > :global(*) {
-    padding-inline: 0.7rem;
-    font-size: 0.8rem;
+    padding-inline: 0.6rem;
   }
-  .remove-system {
-    display: block;
-    color: var(--muted);
-    font-size: 0.8rem;
-    margin-top: 0.7rem;
-  }
-  .best {
-    font-weight: 700;
+  .onwards > :global(.sign) {
+    width: 2.25rem;
+    padding: 0;
   }
   .best {
     background: var(--badge-good-face);
+    font-weight: 700;
   }
-  .best-value {
-    display: block;
-    width: fit-content;
-    margin-top: 0.4rem;
-    border: 1px solid var(--badge-good-line);
-    border-radius: var(--radius-pill);
-    padding: 0.05rem 0.45rem;
+  .best-word {
     color: var(--badge-good-text);
     font-size: 0.72rem;
+    font-weight: 600;
   }
-  .external-links a {
-    display: inline-block;
-    margin: 0 0.7rem 0.3rem 0;
+  .note {
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .links a {
+    margin-right: 0.7rem;
+  }
+  /* On a phone what a row says stands over it, so that the systems have the
+     whole width: two of them and the start of the third. */
+  @media (max-width: 43.75rem) {
+    table,
+    thead,
+    tbody {
+      display: block;
+      width: 100%;
+    }
+    table {
+      min-width: calc(var(--systems) * 8.8rem);
+    }
+    tr {
+      display: grid;
+      grid-template-columns: repeat(var(--systems), minmax(0, 1fr));
+    }
+    tr > :first-child {
+      grid-column: 1 / -1;
+      justify-self: start;
+      padding-block: 0.45rem 0;
+      background: none;
+      font-size: 0.76rem;
+    }
+    thead tr > :first-child {
+      display: none;
+    }
+    tbody td {
+      padding-top: 0.15rem;
+      border-top: 0;
+    }
+    thead th {
+      width: auto;
+      min-width: 0;
+    }
+    tbody tr {
+      border-top: 1px solid var(--line);
+    }
+    tbody th {
+      border-top: 0;
+    }
   }
 </style>

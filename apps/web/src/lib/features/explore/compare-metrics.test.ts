@@ -3,10 +3,11 @@ import { parseId64 } from '$lib/domain/id64';
 import type { SystemEconomies } from '$lib/api/client';
 import type { CompareEntry } from '$lib/persistence/storage';
 import {
-  buildCompareNotes,
   buildCompareRows,
   compareCsv,
   COMPARE_MAX,
+  savedSince,
+  setOut,
   snapshotDistance,
   snapshotCapturedAt,
   type CompareEconomies,
@@ -110,23 +111,79 @@ const shown = (
 describe("Compare with Find by economy: each system's economies side by side", () => {
   const entries = [solEntry, lpEntry, lhsEntry];
 
-  it('shows the seven economies, the room, then only what was saved for some system', () => {
-    const rows = buildCompareRows(entries, economiesOfAll);
+  const labels = (options: CompareMetricOptions) =>
+    buildCompareRows(entries, options).map((row) => row.label);
+  const SEVEN = [
+    'Agriculture',
+    'Extraction',
+    'High Tech',
+    'Industrial',
+    'Military',
+    'Refinery',
+    'Tourism',
+  ];
+
+  it('says first of the economy that is looked for how far in it is, and the room and the company there', () => {
+    const rows = buildCompareRows(entries, {
+      ...economiesOfAll,
+      asked: ['Extraction'],
+    });
     expect(rows.map((row) => row.label)).toEqual([
       'Can I claim it?',
-      'Agriculture',
       'Extraction',
-      'High Tech',
-      'Industrial',
-      'Military',
-      'Refinery',
-      'Tourism',
-      'Bodies known',
+      'From arrival',
+      'Ground slots there',
+      'Also at that port',
+      'Distance from Sol',
       'Ground slots, whole system',
       'Orbital slots, whole system',
-      'Distance from Sol',
+      'Landable bodies',
+      'Bodies known',
+      ...SEVEN.filter((one) => one !== 'Extraction'),
       'Saved on',
     ]);
+    const of = (label: string) =>
+      rows.find((row) => row.label === label)?.cells;
+    expect(of('Extraction')).toEqual([
+      { display: '7.4 at Persephone', csvValue: 7.4, best: true },
+      { display: '1.6 at body 1 a', csvValue: 1.6, best: false },
+      { display: '0.0 at body 1', csvValue: 0, best: false },
+    ]);
+    // Each at the body it can be built up at.
+    const at = (answer: SystemEconomies) =>
+      answer.card.picks.find((one) => one.economies[0] === 'Extraction')!;
+    const all = [SOL_ECONOMIES, LP_634_1_ECONOMIES, LHS_1047_ECONOMIES].map(at);
+    expect(of('From arrival')?.map((cell) => cell.csvValue)).toEqual(
+      all.map(({ body }) => body.distance_from_arrival_ls),
+    );
+    expect(of('From arrival')?.[1]).toMatchObject({
+      display: '907 ls',
+      arrivalLs: 907.379655,
+    });
+    // The nearest is the best of these, and not the furthest.
+    expect(of('From arrival')?.map((cell) => cell.best)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(of('Also at that port')?.map((cell) => cell.display)).toEqual(
+      all.map(
+        (pick) =>
+          pick.also_at_that_port
+            .map((one) => `${one.economy} ${one.value.toFixed(1)}`)
+            .join(', ') || 'Nothing: pure',
+      ),
+    );
+  });
+
+  it('with nothing looked for, says what each is strongest in', () => {
+    const rows = buildCompareRows(entries, economiesOfAll);
+    expect(rows.slice(1, 3).map((row) => row.label)).toEqual([
+      'Strongest economy',
+      'From arrival',
+    ]);
+    expect(rows[1].cells[1].display).toBe('Industrial 2.6 at body 1 a');
+    expect(labels(economiesOfAll)).toEqual(expect.arrayContaining(SEVEN));
     // No colony types, scores or rows nothing is known for.
     for (const gone of [
       'Best Colony Potential',
@@ -139,24 +196,32 @@ describe("Compare with Find by economy: each system's economies side by side", (
       'Security',
       'Allegiance',
     ])
-      expect(rows.some((row) => row.label === gone)).toBe(false);
-    expect(buildCompareNotes(entries)).toEqual([]);
+      expect(labels(economiesOfAll)).not.toContain(gone);
   });
 
-  it('gives what each economy adds up to at its best body, and marks the best', () => {
+  it('says of a pair which of the two each row is about', () => {
     expect(
-      buildCompareRows(entries, economiesOfAll).find(
-        (row) => row.label === 'Extraction',
-      )?.cells,
+      labels({ ...economiesOfAll, asked: ['Industrial', 'Refinery'] }).slice(
+        1,
+        9,
+      ),
     ).toEqual([
-      { display: 'Up to 7.4 at Persephone', csvValue: 7.4, best: true },
-      { display: 'Up to 1.6 at LP 634-1 1 a', csvValue: 1.6, best: false },
-      { display: 'Up to 0.0 at LHS 1047 1', csvValue: 0, best: false },
+      'Industrial',
+      'From arrival, Industrial',
+      'Ground slots there, Industrial',
+      'Also at that port, Industrial',
+      'Refinery',
+      'From arrival, Refinery',
+      'Ground slots there, Refinery',
+      'Also at that port, Refinery',
     ]);
+  });
+
+  it('gives the room as the cards do, and no body for an economy none suits', () => {
     // No landable body: no body suits Refinery at LHS 1047.
     expect(shown(entries, economiesOfAll, 'Refinery')).toEqual([
-      'Up to 4.0 at Persephone',
-      'Up to 1.6 at LP 634-1 1 a',
+      '4.0 at Persephone',
+      '1.6 at body 1 a',
       'No body suits it',
     ]);
     expect(shown(entries, economiesOfAll, 'Bodies known')).toEqual([
@@ -167,6 +232,21 @@ describe("Compare with Find by economy: each system's economies side by side", (
     expect(
       shown(entries, economiesOfAll, 'Ground slots, whole system'),
     ).toEqual(['41', '2', '0']);
+    // "or more", where a body may have more than the rule can predict.
+    const { card } = SOL_ECONOMIES;
+    const room = { ...card.room, ground_slots_at_limit: true };
+    expect(
+      shown(
+        [solEntry],
+        withEconomies({
+          [solEntry.id64]: available({
+            ...SOL_ECONOMIES,
+            card: { ...card, room },
+          }),
+        }),
+        'Ground slots, whole system',
+      ),
+    ).toEqual(['41+']);
     expect(
       shown(entries, economiesOfAll, 'Orbital slots, whole system'),
     ).toEqual(['46 to 62', 'Very uncertain', '14 to 21']);
@@ -206,8 +286,10 @@ describe("Compare with Find by economy: each system's economies side by side", (
       lpEntry,
     ];
     const rows = buildCompareRows(counted, economiesOfAll);
-    expect(shown(counted, economiesOfAll, 'ELW')).toEqual(['1', 'Unknown']);
-    expect(rows.some((row) => row.label === 'Landable')).toBe(true);
+    expect(shown(counted, economiesOfAll, 'Earth-like worlds')).toEqual([
+      '1',
+      'Unknown',
+    ]);
     expect(rows.some((row) => row.label === 'Water worlds')).toBe(false);
   });
 
@@ -217,8 +299,8 @@ describe("Compare with Find by economy: each system's economies side by side", (
       modern('2', { distance: 2.5 }),
     ];
     expect(metric(entries, 'Distance from Sol')?.cells).toEqual([
-      { display: '0.00 ly', csvValue: 0, best: true },
-      { display: '2.50 ly', csvValue: 2.5, best: false },
+      { display: '0.0 ly', csvValue: 0, best: true },
+      { display: '2.5 ly', csvValue: 2.5, best: false },
     ]);
     expect(compareCsv(entries, {})).toContain(
       '"Distance from Sol ly","0","2.5"',
@@ -260,10 +342,33 @@ describe("Compare with Find by economy: each system's economies side by side", (
           row.label.startsWith('Distance'),
         ),
       ).toBe(false);
-      expect(buildCompareNotes(entries).join(' ')).toContain(
-        'measured from different systems',
-      );
     }
+  });
+
+  it('measures from the member where the searches were made from different places', () => {
+    const at = (x: number) => ({ coords: { x, y: 0, z: 0 } });
+    const mixed = [
+      modern('1', at(3)),
+      entry('2', at(10)),
+      entry('3', { coords: { x: null, y: null, z: null } }),
+    ];
+    const from = { from: 'Test Commander One', place: { x: 1, y: 0, z: 0 } };
+    expect(
+      buildCompareRows(mixed, { from }).find(
+        (row) => row.label === 'Distance from Test Commander One',
+      )?.cells,
+    ).toEqual([
+      { display: '2.0 ly', csvValue: 2, best: true },
+      { display: '9.0 ly', csvValue: 9, best: false },
+      { display: 'Unknown', csvValue: 'Unknown', best: false },
+    ]);
+    // One place for all of them stands.
+    const near = [modern('1', at(3)), modern('2', at(10))];
+    expect(
+      buildCompareRows(near, { from })
+        .map((row) => row.label)
+        .filter((label) => label.startsWith('Distance')),
+    ).toEqual(['Distance from Sol']);
   });
 
   it('takes a saved distance as known only where the save says what it was measured from', () => {
@@ -285,11 +390,140 @@ describe("Compare with Find by economy: each system's economies side by side", (
     ];
     expect(
       metric(entries, 'Distance from Sol')?.cells.map((cell) => cell.display),
-    ).toEqual(['Unknown', 'Unknown', '-1.00 ly', '0.00 ly']);
+    ).toEqual(['Unknown', 'Unknown', '-1.0 ly', '0.0 ly']);
     expect(
       metric(entries, 'Distance from Sol')?.cells.map((cell) => cell.best),
     ).toEqual([false, false, true, false]);
-    expect(buildCompareNotes([])).toEqual([]);
+  });
+});
+
+describe('what is set out, and what is left out', () => {
+  const same = { elw_count: 0, main_star_type: 'M (Red dwarf) Star' };
+  const three = [
+    modern('10477373803', { ...same, name: 'Sol', ww_count: 0 }),
+    modern('6131166483162', { ...same, name: 'LP 634-1', ww_count: 2 }),
+    modern('13865093965225', { ...same, name: 'LHS 1047', ww_count: 0 }),
+  ];
+  const set = setOut(
+    buildCompareRows(three, { ...economiesOfAll, asked: ['Extraction'] }),
+  );
+
+  it('says once what is the same for all, and leaves it out of the rows', () => {
+    const rows = set.rows.map((row) => row.label);
+    expect(rows).toContain('Water worlds');
+    for (const alike of ['Earth-like worlds', 'Main star', 'Distance from Sol'])
+      expect(rows).not.toContain(alike);
+    expect(set.alike).toEqual([
+      { label: 'Also at that port', words: 'Industrial 1.0' },
+      { label: 'Distance from Sol', words: '10.0 ly' },
+      { label: 'Earth-like worlds', words: '0' },
+      { label: 'Main star', words: 'M (Red dwarf) Star' },
+    ]);
+    // When they were put in decides nothing: it is in the file.
+    expect(rows).not.toContain('Saved on');
+  });
+
+  it('keeps the claim and what is looked for, and puts the other economies aside', () => {
+    expect(set.rows.slice(0, 2).map((row) => row.label)).toEqual([
+      'Can I claim it?',
+      'Extraction',
+    ]);
+    expect(set.aside.map((row) => row.label)).toEqual([
+      'Agriculture',
+      'High Tech',
+      'Industrial',
+      'Military',
+      'Refinery',
+      'Tourism',
+    ]);
+    // Two copies of one system: the same in all, and still there.
+    const twins = setOut(
+      buildCompareRows([three[1], { ...three[1] }], {
+        ...economiesOfAll,
+        asked: ['Extraction'],
+      }),
+    );
+    expect(twins.rows.map((row) => row.label)).toEqual([
+      'Can I claim it?',
+      'Extraction',
+    ]);
+  });
+
+  it('leaves in a row what reads otherwise, though the figure is the same', () => {
+    const twins = ['1', '2'].map((id) => entry(id, { name: 'LP 634-1' }));
+    const counted: CountedSlots = {
+      ground: { slots: 2, bodies: 1 },
+      orbital: { slots: 0, bodies: 0 },
+      at: () => ({ ground: null, orbital: null }),
+    };
+    const both = {
+      '1': available(LP_634_1_ECONOMIES),
+      '2': available(LP_634_1_ECONOMIES),
+    };
+    const of = (options: CompareMetricOptions) =>
+      setOut(buildCompareRows(twins, { economies: both, ...options }));
+    const SLOTS = 'Ground slots, whole system';
+    expect(of({}).alike).toContainEqual({ label: SLOTS, words: '2' });
+    // 2 is 2, but one of them was counted in the game.
+    const mine = of({ counted: { '1': counted } });
+    expect(mine.alike.some((one) => one.label === SLOTS)).toBe(false);
+    expect(
+      mine.rows
+        .find((row) => row.label === SLOTS)
+        ?.cells.map((cell) => cell.display),
+    ).toEqual(['2, you counted', '2']);
+    // An economy goes by how far it goes, and none is an answer too.
+    expect(of({}).alike).toContainEqual({
+      label: 'Refinery',
+      words: '1.6 at body 1 a',
+    });
+    const lhs = available(LHS_1047_ECONOMIES);
+    expect(of({ economies: { '1': lhs, '2': lhs } }).alike).toContainEqual({
+      label: 'Refinery',
+      words: 'No body suits it',
+    });
+  });
+
+  it('knows since when what was saved with them stands there', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z');
+    const put = (id: string, captured_at: string | null) =>
+      entry(id, { captured_at, population: 0 });
+    const days = [
+      put('1', '2026-12-10T12:00:00Z'),
+      put('2', '2026-12-03T12:00:00Z'),
+      put('3', null),
+    ];
+    expect(savedSince(days, now)).toBe('3 December');
+    expect(savedSince([put('1', '2026-12-20T09:00:00Z')], now)).toBeNull();
+    expect(savedSince([put('1', null)], now)).toBeNull();
+    expect(setOut(buildCompareRows(days, {})).asSaved).toBe(true);
+    // From a bookmark: nothing was saved with it but its name.
+    expect(setOut(buildCompareRows([entry('4')], {})).asSaved).toBe(false);
+  });
+
+  it('calls nothing the best where most of them have it, nor more signals', () => {
+    const many = [3, 3, 1].map((ww_count, at) =>
+      modern(String(at + 1), { ww_count, geo_signal_total: at }),
+    );
+    const of = (label: string) =>
+      metric(many, label)?.cells.map((cell) => cell.best);
+    expect(of('Water worlds')).toEqual([false, false, false]);
+    expect(of('Geo signals')).toEqual([false, false, false]);
+  });
+
+  it('has the notes of the member, where they wrote one', () => {
+    const notes = { '6131166483162': 'Keep 1 a free' };
+    const row = buildCompareRows(three, { notes }).find(
+      (one) => one.label === 'Your note',
+    );
+    expect(row?.cells.map((cell) => cell.display)).toEqual([
+      '',
+      'Keep 1 a free',
+      '',
+    ]);
+    expect(
+      buildCompareRows(three, {}).some((one) => one.label === 'Your note'),
+    ).toBe(false);
   });
 });
 

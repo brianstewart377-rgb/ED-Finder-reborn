@@ -1070,7 +1070,7 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
     expect(
       within(compare).getAllByRole('heading', { name: 'Compare systems' }),
     ).toHaveLength(1);
-    expect(within(compare).getByText('0 / 6 systems')).toBeVisible();
+    expect(within(compare).getByText(/press Compare on each/)).toBeVisible();
     expect(
       screen.getByRole('dialog', { name: 'Saved systems' }),
     ).toBeInTheDocument();

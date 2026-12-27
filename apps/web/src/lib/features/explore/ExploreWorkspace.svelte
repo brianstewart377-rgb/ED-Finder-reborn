@@ -95,11 +95,14 @@
   import WhyHead from './WhyHead.svelte';
   import SystemActions from './SystemActions.svelte';
   import ComparePanel from './ComparePanel.svelte';
+  import { COMPARE_MAX } from './compare-metrics';
+  import { snapshotFromExplore, toggleComparison } from './shortlist';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from './Term.svelte';
   import { countedSlots } from '$lib/features/plan/counted-slots';
   import { planHereQuery } from '$lib/features/plan/find-advice';
+  import type { CompareEntry } from '$lib/persistence/storage';
   import { colonyProjects } from '$lib/persistence/stores';
   import SystemSearchBox from './SystemSearchBox.svelte';
   import { thisMinute } from '$lib/words/this-minute';
@@ -557,6 +560,10 @@
   });
   /** Which of them the member's own journals mention: one question a page. */
   const beenHere = createBeenHere(() => systems.map((one) => one.id64));
+  /** What stands side by side in Compare, for the key on each result. */
+  const compared = $derived(
+    new Set<string>($compare.value.map((one: CompareEntry) => one.id64)),
+  );
   /** The member's own bookmarks and notes, for the marks and the button. */
   const myNotes = createMyNotes();
   // What each result's figures are set against, and which lead the rest.
@@ -869,7 +876,11 @@
     beside={finderPanel}
     onclose={() => (compareOpen = false)}
   >
-    <ComparePanel inPopout />
+    <ComparePanel
+      inPopout
+      asked={viewState.economyState.economies}
+      offer={systems}
+    />
   </InspectPopout>
 
   <SearchStage
@@ -1148,11 +1159,15 @@
                 been={been ? beenTagInFull(been) : null}
                 claim={claims.line(system.id64)}
                 note={myNotes.of(system.id64)}
+                compared={compared.has(system.id64)}
+                compareFull={compared.size >= COMPARE_MAX}
                 systemHref={inspectHref(system.id64, page.url)}
                 mapHref={chosenFromFind(system) ? mapHref(system.id64) : null}
                 onopen={(event) => void openResult(system, pressed(event))}
                 onsystem={(event) => followInspect(event, system.id64)}
                 onmap={(event) => void showOnMap(event, system)}
+                oncompare={() =>
+                  void toggleComparison(compare, snapshotFromExplore(system))}
               />
             {/each}
           {/if}
