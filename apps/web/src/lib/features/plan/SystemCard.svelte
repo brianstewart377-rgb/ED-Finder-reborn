@@ -192,7 +192,7 @@
 
 {#snippet tierPoints(tier: 2 | 3, value: number)}
   <p class="card-tier" class:short={value < 0}>
-    <span>T{tier}</span>
+    <span><Term of={tier === 2 ? 't2' : 't3'} /></span>
     <strong>{signedPoints(value)}</strong>
     <small>{value < 0 ? 'short' : 'so far'}</small>
   </p>
@@ -487,6 +487,7 @@
   .card-star,
   .card-again,
   .card-building a,
+  .card-tier > span,
   .card-open {
     position: relative;
     z-index: 1;
