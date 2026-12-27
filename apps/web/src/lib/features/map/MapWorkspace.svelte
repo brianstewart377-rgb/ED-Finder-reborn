@@ -729,27 +729,26 @@
 </svelte:head>
 
 {#snippet backToBuying()}
-  <Key kind="main" href={haulHref!} data-back-to-buying>
-    {#snippet icon()}<ShoppingCart aria-hidden="true" size={17} />{/snippet}
+  <Key href={haulHref!} data-back-to-buying>
+    {#snippet icon()}<ShoppingCart aria-hidden="true" size={15} />{/snippet}
     Back to Where to buy
   </Key>
 {/snippet}
 
 {#snippet backToTargets()}
-  <Key kind="main" href={resolve('/exobiology')} data-back-to-targets>
-    {#snippet icon()}<ArrowLeft aria-hidden="true" size={17} />{/snippet}
+  <Key href={resolve('/exobiology')} data-back-to-targets>
+    {#snippet icon()}<ArrowLeft aria-hidden="true" size={15} />{/snippet}
     Back to Exobiology
   </Key>
 {/snippet}
 
 {#snippet back()}
   <Key
-    kind="main"
     href={`${kept!.pathname}${kept!.search}`}
     data-back-to-results
     onclick={backToResults}
   >
-    {#snippet icon()}<ArrowLeft aria-hidden="true" size={17} />{/snippet}
+    {#snippet icon()}<ArrowLeft aria-hidden="true" size={15} />{/snippet}
     Back to results
   </Key>
 {/snippet}
