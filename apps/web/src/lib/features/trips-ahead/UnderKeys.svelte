@@ -22,9 +22,13 @@
 </span>
 
 <style>
+  /* As wide as the keys it is under, and it asks for no width of its own: a
+     long line would throw the keys of a page's header under its title. */
   .said {
     display: flex;
-    flex: 1 0 100% !important;
+    flex: 1 0 auto !important;
+    width: 0;
+    min-width: 100%;
     flex-wrap: wrap;
     grid-column: 1 / -1;
     order: 1;
