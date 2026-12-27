@@ -91,6 +91,7 @@
     siteCardTitle,
   } from './site-card';
   import { STAT_ROWS, statScale, type PlanStats } from './stats-presentation';
+  import HaulLink from './HaulLink.svelte';
   import ShopLink from './ShopLink.svelte';
   import SnapshotBar from './SnapshotBar.svelte';
   import SnapshotChange from './SnapshotChange.svelte';
@@ -283,10 +284,9 @@
   const real = $derived(
     realSites ? siteOfStep(index, realSites, model.sites, joined) : null,
   );
-  // "Docked? Build it", at the foot of the card as on Raven Colonial: for a
-  // member, on a build not yet linked to a real site. On every planned build,
-  // which is what the member goes and places; on one already marked as being
-  // built, only when Haul has a site it could be.
+  // "Docked? Build it": for a member, on a build not yet linked to a real
+  // site. On every planned build, which is what the member goes and places; on
+  // one already marked as being built, only when Haul has a site it could be.
   const fitting = $derived(
     realSites && real === null
       ? sitesForStep(site, realSites, model.sites, joined).fits.length
@@ -655,6 +655,81 @@
     </div>
   </div>
 
+  <!-- What comes next for it, before all there is to read and to change. -->
+  {#if real || cargoTonnes !== null || canLink}
+    <div class="site-card-next" data-plan-site-next>
+      {#if real}<p
+          class="site-card-real"
+          title="This build follows that site. To unlink it, open Your sites."
+          data-testid="plan-card-real-site"
+        >
+          <span class="site-card-label">In game</span>
+          {#if real.site_name !== title}<strong
+              >{real.site_name ?? 'A site not named yet'}</strong
+            >{/if}
+          <span>{progressText(real)}, {asOf(real.read_at)}</span>
+        </p>{/if}
+      {#if cargoTonnes !== null}<p class:stale>
+          About {tonnes(cargoTonnes)} to haul (estimate).
+        </p>{/if}
+      {#if canLink || real?.state === 'building' || (cargoTonnes !== null && realSites !== null && real === null)}
+        <div class="site-card-keys">
+          {#if real?.state === 'building'}
+            <HaulLink
+              system={model.system_id64}
+              market={real.market_id}
+              about={title}
+            />
+          {:else if cargoTonnes !== null && realSites !== null && real === null}
+            <ShopLink
+              system={model.system_id64}
+              step={site.site_id}
+              about={title}
+            />
+          {/if}
+          {#if canLink}<button
+              bind:this={dockedButton}
+              type="button"
+              class="site-card-docked"
+              aria-expanded={docking}
+              title={fitting > 0
+                ? 'Haul has read a construction site of yours here that is not in the plan yet. Is it this build?'
+                : 'Placed this build in the game and docked at it? Link the real site to it'}
+              onclick={() => void (docking ? closeDocked() : openDocked())}
+              data-testid={`plan-docked-${site.site_id}`}
+              >Docked? Build it</button
+            >{/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
+  {#if docking && canLink && realSites}
+    <DockedBuildIt
+      step={site}
+      {index}
+      label={title}
+      sites={realSites}
+      planSites={model.sites}
+      {joined}
+      looking={lookingForSites}
+      onlink={(found, patch) => {
+        onlink?.(site.site_id, found.market_id);
+        if (Object.keys(patch).length > 0) onupdate(site.site_id, patch);
+        docking = false;
+        // The button has gone: the hand goes to the card's name.
+        // In a side panel that is the panel's own heading.
+        void tick().then(() =>
+          (
+            heading ??
+            element?.closest('.side-panel')?.querySelector<HTMLElement>('h2')
+          )?.focus({ preventScroll: true }),
+        );
+      }}
+      {onlook}
+      onclose={() => void closeDocked()}
+    />
+  {/if}
+
   <SnapshotBar
     {snapshot}
     {view}
@@ -807,15 +882,6 @@
         onclose={() => void stopAsking()}
       />
     {/if}
-    {#if real}<p
-        class="site-card-real"
-        title="This build follows that site. To unlink it, open Your sites."
-        data-testid="plan-card-real-site"
-      >
-        <span class="site-card-label">In game</span>
-        <strong>{real.site_name ?? 'A site not named yet'}</strong>
-        <span>{progressText(real)}, {asOf(real.read_at)}</span>
-      </p>{/if}
     {#if locks}<p id={`${id}-protection`} class="plan-muted">
         {PRIMARY_PORT_PROTECTION}
       </p>{/if}
@@ -1150,67 +1216,12 @@
     </section>
   {/if}
 
-  {#if cargoTonnes !== null}
-    <section class="site-card-part" aria-labelledby={`${id}-cargo`}>
-      <h3 id={`${id}-cargo`}>Cargo</h3>
-      <p class:stale>About {tonnes(cargoTonnes)} to haul (estimate).</p>
-      {#if realSites !== null && real === null}
-        <p>
-          <ShopLink
-            system={model.system_id64}
-            step={site.site_id}
-            about={title}
-          />
-        </p>
-      {/if}
-    </section>
-  {/if}
-
-  {#if !locks || canLink}
+  {#if !locks}
     <div class="site-card-foot">
-      {#if canLink}<button
-          bind:this={dockedButton}
-          type="button"
-          class="site-card-docked"
-          aria-expanded={docking}
-          title={fitting > 0
-            ? 'Haul has read a construction site of yours here that is not in the plan yet. Is it this build?'
-            : 'Placed this build in the game and docked at it? Link the real site to it'}
-          onclick={() => void (docking ? closeDocked() : openDocked())}
-          data-testid={`plan-docked-${site.site_id}`}>Docked? Build it</button
-        >{/if}
-      {#if !locks}<button
-          type="button"
-          class="site-card-remove"
-          onclick={remove}>{PLAN_WORDS.removeBuild}</button
-        >{/if}
+      <button type="button" class="site-card-remove" onclick={remove}
+        >{PLAN_WORDS.removeBuild}</button
+      >
     </div>
-  {/if}
-  {#if docking && canLink && realSites}
-    <DockedBuildIt
-      step={site}
-      {index}
-      label={title}
-      sites={realSites}
-      planSites={model.sites}
-      {joined}
-      looking={lookingForSites}
-      onlink={(found, patch) => {
-        onlink?.(site.site_id, found.market_id);
-        if (Object.keys(patch).length > 0) onupdate(site.site_id, patch);
-        docking = false;
-        // The button has gone: the hand goes to the card's name.
-        // In a side panel that is the panel's own heading.
-        void tick().then(() =>
-          (
-            heading ??
-            element?.closest('.side-panel')?.querySelector<HTMLElement>('h2')
-          )?.focus({ preventScroll: true }),
-        );
-      }}
-      {onlook}
-      onclose={() => void closeDocked()}
-    />
   {/if}
 </section>
 
@@ -1480,11 +1491,21 @@
     display: grid;
     gap: 0.1rem;
   }
-  .site-card-foot {
+  .site-card-next {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .site-card-next p {
+    margin: 0;
+  }
+  .site-card-keys {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
     gap: 0.4rem;
+  }
+  .site-card-foot {
+    display: flex;
+    justify-content: flex-end;
     padding-top: 0.5rem;
     border-top: 1px solid var(--line);
   }
@@ -1493,7 +1514,6 @@
     color: var(--accent);
   }
   .site-card-remove {
-    margin-left: auto;
     color: var(--danger);
   }
 </style>
