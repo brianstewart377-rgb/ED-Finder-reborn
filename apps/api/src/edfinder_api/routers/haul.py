@@ -454,10 +454,15 @@ class HaulColony(BaseModel):
     place: Optional[SystemPlace] = None
     # Empty while no claim of the member's is known.
     claimed_at: Optional[datetime] = None
+    # Those being built that count in Haul, by the member's ticks and by the same rule.
     building: int
     complete: int
-    # Tonnes still to deliver to the builds under way, by the game's figures.
+    # Tonnes still to deliver to the builds in "building", by the game's figures.
     left_t: int
+    # Builds that do not count in Haul: not read for a fortnight, so that they may be finished, and ones the
+    # member has unticked.
+    may_be_finished: int = 0
+    unticked: int = 0
     # The member's commanders it is listed under: the one who claimed it, or
     # with no claim known those who docked there. Empty when not known.
     journal_fids: list[str] = Field(default_factory=list)
@@ -520,6 +525,7 @@ async def get_haul_colonies(
             system_name=where[one.system_id64].name if one.system_id64 in where else one.system_name,
             place=place_of(one.system_id64), claimed_at=one.claimed_at,
             building=one.building, complete=one.complete, left_t=one.left_t,
+            may_be_finished=one.may_be_finished, unticked=one.unticked,
             journal_fids=one.journal_fids) for one in found],
         claims_known=claims_known, my_commanders=my_commanders,
         planned=[PlannedSystem(system_id64=str(one), system_name=where[one].name, place=place_of(one))

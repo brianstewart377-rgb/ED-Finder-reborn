@@ -578,7 +578,7 @@ describe('the line under the name', () => {
     });
     vi.mocked(api.getHaulColonies).mockResolvedValue({
       claims_known: true,
-      colonies: [theirs],
+      colonies: [{ ...theirs, may_be_finished: 1 }],
       planned: [],
       my_commanders: [],
     });
@@ -595,7 +595,7 @@ describe('the line under the name', () => {
     } as unknown as api.HaulCarriersAnswer);
     const site = {
       market_id: 1,
-      read_at: '2026-12-20T10:00:00Z',
+      read_at: new Date(Date.now() - 86_400_000).toISOString(),
       system_id64: inspectedId,
       system_name: 'Reference System',
       site_name: 'Judson Depot',
@@ -605,7 +605,18 @@ describe('the line under the name', () => {
       left_t: 100,
     };
     vi.mocked(api.getHaulSites).mockResolvedValue({
-      sites: [site, { ...site, market_id: 2, system_id64: '1' }],
+      sites: [
+        site,
+        { ...site, market_id: 2, system_id64: '1' },
+        // Further along, and not read for a month: it does not count, and is not named.
+        {
+          ...site,
+          market_id: 3,
+          site_name: 'Womack Landing',
+          progress: 0.9,
+          read_at: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+        },
+      ],
       claims: [
         {
           system_id64: inspectedId,
@@ -650,14 +661,45 @@ describe('the line under the name', () => {
     ).toEqual([
       [
         // The real site is no step of the plan, and counts beside it.
-        expect.stringMatching(/^Your plan .*1 being built/u),
+        expect.stringMatching(/^Your plan .*2 being built/u),
         `/build/plan?system=${inspectedId}`,
       ],
       [
-        'Being built Judson Depot 62%. 100 t still to deliver.',
+        'Being built Judson Depot 62%. 100 t still to deliver. 1 more may be finished.',
         `/build/haul?system=${inspectedId}`,
       ],
     ]);
+  });
+
+  it('says of builds that may all be finished only that, with the way to Haul', async () => {
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+    vi.mocked(api.getHaulColonies).mockResolvedValue({
+      claims_known: true,
+      colonies: [
+        {
+          ...theirs,
+          building: 0,
+          complete: 0,
+          left_t: 0,
+          may_be_finished: 12,
+          unticked: 1,
+        },
+      ],
+      planned: [],
+      my_commanders: [],
+    });
+    renderInspect();
+    const place = await screen.findByRole('list', { name: 'Yours here' });
+    const link = within(place).getByRole('link');
+    expect(link).toHaveTextContent(
+      /^Not counted in Haul 12 may be finished and 1 is unticked\.$/u,
+    );
+    expect(link).toHaveAttribute('href', `/build/haul?system=${inspectedId}`);
+    expect(stands()).not.toHaveTextContent('Nothing built yet');
   });
 
   it('goes along with the game while it is left open: the carrier leaves, and the build gets on', async () => {

@@ -3951,6 +3951,14 @@ export type HaulColony = {
      */
     left_t: number;
     /**
+     * May Be Finished
+     */
+    may_be_finished?: number;
+    /**
+     * Unticked
+     */
+    unticked?: number;
+    /**
      * Journal Fids
      */
     journal_fids?: Array<string>;

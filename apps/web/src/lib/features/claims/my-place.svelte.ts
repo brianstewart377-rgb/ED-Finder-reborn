@@ -8,13 +8,16 @@ import {
   getHaulSites,
   type HaulCarrierPlace,
   type HaulClaim,
+  type HaulColoniesAnswer,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
 import { ago } from '$lib/words/ago';
-import { percentDone, tonnes } from '$lib/features/haul/haul';
+import { figure } from '$lib/words/figures';
+import { buildChoices } from '$lib/features/haul/build-marks';
+import { asCounted, percentDone, tonnes } from '$lib/features/haul/haul';
 import {
   followsTheGame,
   HAUL_SITES_KEY,
@@ -42,10 +45,35 @@ const whichCarrier = ({
 }: HaulCarrierPlace): string =>
   commander_name ? `${callsign} (${commander_name})` : callsign;
 
+type Builds = Readonly<
+  Pick<
+    HaulColoniesAnswer['colonies'][number],
+    'building' | 'complete' | 'may_be_finished' | 'unticked'
+  >
+>;
+
+/** The builds that do not count in Haul: "12 more may be finished" or "2 are
+ * unticked", or both; empty when all of them do. `more`: others were named
+ * before them. */
+function notCounted(
+  { may_be_finished: mayBe = 0, unticked = 0 }: Partial<Builds>,
+  more: boolean,
+): string {
+  const also = more ? ' more' : '';
+  return [
+    mayBe ? `${figure(mayBe)}${also} may be finished` : null,
+    unticked
+      ? `${figure(unticked)}${mayBe ? '' : also} ${unticked === 1 ? 'is' : 'are'} unticked`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' and ');
+}
+
 /** "4 finished. Your carrier is here, seen 2 hours ago." What is being built has
  * a line of its own under it, with their names. */
 export function placeWords(
-  builds: Readonly<{ building: number; complete: number }> | null,
+  builds: Builds | null,
   /** False when nothing says yet whose the building sites are. */
   mine: boolean,
   carriers: readonly Seen[],
@@ -55,6 +83,7 @@ export function placeWords(
     ? [
         builds.building ? `${builds.building} being built` : null,
         builds.complete ? `${builds.complete} finished` : null,
+        notCounted(builds, false),
       ]
         .filter(Boolean)
         .join(', ')
@@ -64,7 +93,7 @@ export function placeWords(
     builds && mine
       ? builds.complete
         ? `${builds.complete} finished.`
-        : builds.building
+        : builds.building || notCounted(builds, false)
           ? null
           : 'Nothing built yet.'
       : null,
@@ -96,18 +125,21 @@ export const planWords = ({
     .filter(Boolean)
     .join(', ');
 
-/** "Judson Depot 62% and 2 more. 18,318 t still to deliver." The furthest
- * along is the one named. */
+/** "Judson Depot 62% and 2 more. 18,318 t still to deliver. 12 more may be
+ * finished." The furthest along is the one named. */
 export function buildWords(
   building: SystemOverview['building'],
   left: number,
+  builds: Partial<Builds> = {},
 ): string {
+  const others = notCounted(builds, true);
   const [first, ...more] = building;
   return [
     first
       ? `${first.name} ${percentDone(first.progress)}%${more.length ? ` and ${more.length} more` : ''}.`
       : null,
     `${tonnes(left)} still to deliver.`,
+    others && `${others}.`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -182,16 +214,35 @@ export function createMyPlace(
         )[0]
       : undefined;
   });
+  // The names of the ones that the tonnes are of.
+  const choices = fromStore(buildChoices);
+  const counted = $derived.by(() => {
+    const on = asCounted(
+      known?.sites ?? [],
+      choices.current,
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- made anew each time, never changed
+      new Date(now()),
+    ).counted;
+    return (overview?.building ?? []).filter((one) =>
+      on.some((site) => site.market_id === one.market_id),
+    );
+  });
   return {
     /** The plan in words, or null when there is none. */
     get plan(): string | null {
       return overview?.plan ? planWords(overview.counts) : null;
     },
-    /** What is being built, in words; null when nothing is. */
-    get builds(): string | null {
-      return colony?.building
-        ? buildWords(overview?.building ?? [], colony.left_t)
-        : null;
+    /** What is being built, in words, as Haul counts it; null when nothing is.
+     * Of builds that may all be finished it says that alone. */
+    get builds(): { what: string; words: string } | null {
+      if (!colony) return null;
+      if (colony.building)
+        return {
+          what: 'Being built',
+          words: buildWords(counted, colony.left_t, colony),
+        };
+      const words = notCounted(colony, false);
+      return words ? { what: 'Not counted in Haul', words: `${words}.` } : null;
     },
     /** Their claim of it, for its clock. */
     get claim(): HaulClaim | null {

@@ -1784,6 +1784,31 @@ describe('My colonies on the map', () => {
     expect((await axe.run(tools())).violations).toEqual([]);
   });
 
+  it('says how many may be finished, and keeps the way to Haul for them', async () => {
+    aMember();
+    vi.mocked(api.getHaulColonies).mockResolvedValue(
+      colonies({
+        colonies: [
+          { ...ALPHA_COLONY, building: 0, left_t: 0, may_be_finished: 12 },
+        ],
+      }),
+    );
+    open('/map');
+    await theMap();
+    await waitFor(() =>
+      expect(status('colonies')).toHaveTextContent(
+        '1 system · 0 being built · 0 t still to deliver · 12 not counted: not read for two weeks, they may be finished',
+      ),
+    );
+    expect(listed('colonies')[0]).toHaveTextContent(
+      'Claimed 14 Nov 2026 · 1 finished · 12 may be finished',
+    );
+    await fireEvent.click(listed('colonies')[0]);
+    expect(
+      within(await card('Alpha Centauri')).getByRole('link', { name: 'Haul' }),
+    ).toHaveAttribute('href', `/build/haul?system=${ALPHA.id64}`);
+  });
+
   it('has no Haul link where nothing is being built', async () => {
     aMember();
     vi.mocked(api.getHaulColonies).mockResolvedValue(
