@@ -30,6 +30,7 @@
     whoseText,
   } from '$lib/features/build/commanders';
   import { claimName, clocksOf } from '$lib/features/build/first-port';
+  import { findHome } from '$lib/features/explore/find-link';
   import { peopleOnCard } from '$lib/features/factions/people';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
@@ -280,10 +281,16 @@
         >
       </div>
     {:else if due.length === 0 && !all.data.sites.some((site) => site.system_id64)}
-      <p class="state-copy" data-testid="plan-choose-none">
-        Haul has no construction sites of yours yet. It learns of one when you
-        dock there with the ED-Finder plugin running in EDMC.
-      </p>
+      <div class="plan-choose-failed" data-testid="plan-choose-none">
+        <p class="state-copy">
+          {systems.length
+            ? 'Haul has no construction sites of yours yet. It learns of one when you dock there with the ED-Finder plugin running in EDMC.'
+            : 'None yet. Find a system to build in, or type the name of one above to plan it. One you build in is here by itself, with the ED-Finder plugin running in EDMC.'}
+        </p>
+        {#if systems.length === 0}
+          <Key kind="main" href={resolve(findHome())}>Find a system</Key>
+        {/if}
+      </div>
     {/if}
     {#if settled && !planAccount.waiting && $auth.authenticated && systems.every(({ plan }) => !plan)}
       <p class="state-copy plan-choose-raven" data-testid="plan-choose-raven">
@@ -436,6 +443,8 @@
     align-items: center;
     gap: 0.5rem 1rem;
     margin-bottom: 1rem;
+    /* In line with the heading above it. */
+    padding-inline: 0.35rem;
   }
   .plan-choose-failed p {
     margin: 0;

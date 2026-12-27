@@ -9,6 +9,7 @@
   import { auth } from '$lib/auth/auth';
   import { inAdvance, late } from '$lib/components/late-part.svelte';
   import LateNotice from '$lib/components/LateNotice.svelte';
+  import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
@@ -111,6 +112,10 @@
       thisMinute(),
     ),
   );
+  /** What a friend types to share a build with them. */
+  const myName = $derived(
+    $auth.user?.commander_names?.[0] ?? $auth.user?.commander_name,
+  );
   const goodsTitle = $derived.by(() => {
     const about = chosenBuild ?? oneBuild;
     if (about) return `Goods for ${buildNames(about).site}`;
@@ -183,6 +188,16 @@
       if (where && at.chosen !== 'all')
         void tick().then(() => (panel = 'where'));
     });
+  });
+
+  // Who has nothing of their own here, and has ticked nothing, came for the
+  // build a friend shares: it is opened, the one read last. Only as the page is
+  // opened: afterwards nothing changes under them.
+  let forAFriend = untrack(() => !build && !buy);
+  $effect(() => {
+    if (!forAFriend || !answer || !planned.ready) return;
+    if (at.chosen !== 'all' || active || countedAll > 0) forAFriend = false;
+    else if (shared.length > 0) at.chosen = shared[0].market_id;
   });
 
   /** Back from the map: Where to buy opens on the search it was sent from, a
@@ -304,6 +319,15 @@
           Send past journals in the plugin's settings.
         </p>
       {/if}
+      <p class="state-copy friend" data-testid="haul-empty-friend">
+        <strong>Hauling for a friend?</strong> Their build is here once they
+        share it, with what to buy and where. You need no plugin for that. They
+        open it in Haul, press Share and add
+        {#if myName}<strong>{myName}</strong><CopyText
+            text={myName}
+            what="name"
+          />{:else}your commander's name.{/if}
+      </p>
     </section>
     {#if setUpFirst}<FinishedBuilds
         builds={answer.finished ?? []}
@@ -420,6 +444,10 @@
 <style>
   [data-testid='haul-empty'] {
     margin-bottom: 1rem;
+  }
+
+  .friend {
+    margin-top: 0.8rem;
   }
 
   .haul-none-here {
