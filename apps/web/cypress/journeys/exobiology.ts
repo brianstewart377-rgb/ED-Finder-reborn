@@ -196,7 +196,9 @@ describe('What a member does on the Exobiology page', () => {
     cy.reload();
     cy.get('#exo-range').should('have.value', '30');
     cy.contains('button', 'Find targets').click();
-    cy.contains('label', 'Show the 3 you marked').should('be.visible');
+    cy.contains('label', 'Show the 4 you marked or have sampled').should(
+      'be.visible',
+    );
   });
 
   it('looks for every high-value species, at a desk and on a phone', () => {
@@ -387,11 +389,8 @@ describe('What a member does on the Exobiology page', () => {
     // They are there, and sample all of it: the one after it is next, and nothing
     // was pressed for that.
     cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
-      const [{ stops }] = sent as { stops: { system_id64: string }[] }[];
-      const { system_id64: id, system: name } = stops[1] as {
-        system_id64: string;
-        system: string;
-      };
+      const [{ stops }] = sent;
+      const { system_id64: id, system: name } = stops[1];
       cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
         request.reply(
           lastSeenIn(Date.now(), {
@@ -411,9 +410,10 @@ describe('What a member does on the Exobiology page', () => {
           new page.Event('visibilitychange', { bubbles: true }),
         ),
       );
-      cy.wait('@here');
+      // With the next beat of the page, a quarter of a minute at most.
+      cy.wait('@here', { timeout: 20_000 });
       cy.get('[data-testid=exo-next]')
-        .should('contain.text', (stops[2] as { system: string }).system)
+        .should('contain.text', stops[2].system)
         .and('contain.text', `Nothing is left for you in ${name}.`);
     });
     nothingScrollsSideways();
@@ -919,7 +919,7 @@ describe('What a member does on the Exobiology page', () => {
       'contain.text',
       'Bleia Eork YR-U c19-2',
     );
-    cy.contains('label', 'Show the 3 you marked').click();
+    cy.contains('label', 'Show the 4 you marked or have sampled').click();
     cy.contains('button', 'Put back').click();
     cy.wait('@marked').then(() => expect(kept).to.deep.equal({ planet: {} }));
     // The account is out of reach: what is marked stays, and the page says so.
