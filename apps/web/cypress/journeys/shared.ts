@@ -345,6 +345,11 @@ export function noPaceYet(): void {
   );
 }
 
+/** No journal and no plugin has said yet where the member's commanders are. */
+export function nobodySeenYet(): void {
+  cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
+}
+
 /** The member has sent no stops to EDMC. */
 export function noStopsSent(): void {
   cy.intercept('GET', '/api/v1/route', {

@@ -5,6 +5,7 @@ import {
   aSignedOutVisitor,
   lastSeenIn,
   LP_634_1,
+  nobodySeenYet,
   noPaceYet,
   noStopsSent,
   nothingScrollsSideways,
@@ -331,7 +332,8 @@ describe('What a member meets first', () => {
           cy.contains('Not sold yet').should('exist');
           cy.contains('Sold today').should('exist');
           cy.contains('16 jumps, 714 ly').should('exist');
-          cy.contains('button', 'Next stop in EDMC').click();
+          // Not the one to where the samples can be sold, folded away beside it.
+          cy.get(`button[aria-label$=": ${stop.system.name}"]`).click();
           cy.contains('Next in EDMC').should('be.visible');
         });
         cy.then(() => {
@@ -368,6 +370,7 @@ describe('What a member meets first', () => {
       });
       plansStayInTheBrowser();
       noPaceYet();
+      nobodySeenYet();
       noStopsSent();
       const kept = aMembersMarks();
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
@@ -500,6 +503,7 @@ describe('What a member meets first', () => {
       });
       plansStayInTheBrowser();
       noPaceYet();
+      nobodySeenYet();
       aMembersMarks();
       aMembersStops();
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
@@ -612,6 +616,7 @@ describe('What a member meets first', () => {
       });
       plansStayInTheBrowser();
       noPaceYet();
+      nobodySeenYet();
       noStopsSent();
       const kept = aMembersMarks();
       cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
