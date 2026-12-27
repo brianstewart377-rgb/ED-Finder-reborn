@@ -7,8 +7,8 @@
   // the status: no browser box. Nothing is deleted on the site, and the
   // build comes back by itself if the member docks there again.
   import { tick } from 'svelte';
-  import { ApiError } from '@ed-finder/api-client/core';
   import type { HaulSite } from '$lib/api/client';
+  import { siteSaid } from '$lib/features/haul/site-said';
 
   let {
     site,
@@ -35,18 +35,6 @@
     );
   });
 
-  function explain(cause: unknown): string {
-    if (cause instanceof ApiError) {
-      const detail =
-        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-          ? (cause.body as { detail: unknown }).detail
-          : null;
-      if (typeof detail === 'string') return detail;
-      return 'The site could not be reached. Try again in a minute.';
-    }
-    return cause instanceof Error ? cause.message : String(cause);
-  }
-
   async function yes(): Promise<void> {
     busy = true;
     problem = null;
@@ -56,7 +44,7 @@
       await tick();
       box?.querySelector<HTMLElement>('[data-first]')?.focus();
     } catch (cause) {
-      problem = explain(cause);
+      problem = siteSaid(cause);
     } finally {
       busy = false;
     }

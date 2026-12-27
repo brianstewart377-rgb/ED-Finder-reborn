@@ -103,6 +103,7 @@
   import SystemSearchBox from './SystemSearchBox.svelte';
   import { thisMinute } from '$lib/words/this-minute';
   import { createFinderResults } from './finder-results.svelte';
+  import { inItsWords } from '$lib/api/in-its-words';
 
   let { viewState, resultCache } = $props<{
     viewState: ExploreViewState;
@@ -201,11 +202,9 @@
   // words say why (the facts are still being worked out, and how far).
   const economyNotReady = $derived.by(() => {
     const error = results.error;
-    if (!(error instanceof ApiError) || error.status !== 503) return null;
-    const body = error.body;
-    const detail =
-      body && typeof body === 'object' && 'detail' in body ? body.detail : null;
-    return typeof detail === 'string' && detail ? detail : null;
+    return error instanceof ApiError && error.status === 503
+      ? inItsWords(error) || null
+      : null;
   });
   // "Only what I can claim now" while its list is not there yet: the systems
   // from before it was switched on are not what is asked for, and go.

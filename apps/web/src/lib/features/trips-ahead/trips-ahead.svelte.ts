@@ -25,6 +25,7 @@ import { whenChanged } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { byTheDay, current, wordsForAStop } from './trip-ahead';
+import { inItsWords } from '$lib/api/in-its-words';
 
 export const NOT_READY = 'Planned trips are not ready on this site yet.';
 
@@ -79,12 +80,8 @@ function withMore(
 function words(cause: unknown): string {
   if (cause instanceof ApiError) {
     if (cause.status === 401) return 'You are no longer signed in.';
-    const detail =
-      cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-        ? (cause.body as { detail: unknown }).detail
-        : null;
-    if (typeof detail === 'string' && [409, 503].includes(cause.status))
-      return detail;
+    const said = inItsWords(cause);
+    if (said !== null && [409, 503].includes(cause.status)) return said;
   }
   return 'That could not be kept just now. Try again.';
 }

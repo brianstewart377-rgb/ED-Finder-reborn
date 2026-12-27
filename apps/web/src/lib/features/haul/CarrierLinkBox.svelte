@@ -39,6 +39,7 @@
     createCarrierLinkAsking,
     type CarrierLinkAsking,
   } from './carrier-link-asking.svelte';
+  import { siteSaid } from './site-said';
 
   let {
     returnTo = '/build/haul',
@@ -128,17 +129,9 @@
       (fresh || !(attention || (unlinked?.length ?? 0) > 0)),
   );
   function explain(cause: unknown): string {
-    if (cause instanceof ApiError) {
-      const detail =
-        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-          ? (cause.body as { detail: unknown }).detail
-          : null;
-      if (cause.status === 403)
-        return 'For safety this needs a fresh sign-in. Press Sign in again, and then press the carrier button.';
-      if (typeof detail === 'string') return detail;
-      return 'The site could not be reached. Try again in a minute.';
-    }
-    return cause instanceof Error ? cause.message : String(cause);
+    return cause instanceof ApiError && cause.status === 403
+      ? 'For safety this needs a fresh sign-in. Press Sign in again, and then press the carrier button.'
+      : siteSaid(cause);
   }
 
   /** Signs the member in again, without signing them out first: Frontier

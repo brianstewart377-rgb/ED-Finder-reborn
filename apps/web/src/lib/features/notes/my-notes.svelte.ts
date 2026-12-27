@@ -20,6 +20,7 @@ import { whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import type { Id64 } from '$lib/domain/id64';
 import type { Saved } from './note-editor.svelte';
+import { inItsWords } from '$lib/api/in-its-words';
 
 /** What went wrong, in words; `again` when trying once more may help. */
 export function noteTrouble(error: unknown): { words: string; again: boolean } {
@@ -27,11 +28,8 @@ export function noteTrouble(error: unknown): { words: string; again: boolean } {
   if (status === 401)
     return { words: 'You are no longer signed in.', again: false };
   if (status === 403 || status === 409 || status === 503) {
-    const body = (error as ApiError).body;
-    const said =
-      body && typeof body === 'object' && 'detail' in body ? body.detail : null;
-    if (typeof said === 'string' && said)
-      return { words: said, again: status === 503 };
+    const said = inItsWords(error);
+    if (said) return { words: said, again: status === 503 };
   }
   return {
     words: 'The site did not answer.',

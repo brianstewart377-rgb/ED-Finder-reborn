@@ -11,9 +11,9 @@
   // Nothing is deleted on the site, and a build removed by mistake comes back
   // the next time the member docks there.
   import { tick } from 'svelte';
-  import { ApiError } from '@ed-finder/api-client/core';
   import { Trash2 } from '@lucide/svelte';
   import { removeHaulBuild } from '$lib/api/client';
+  import { siteSaid } from './site-said';
 
   let {
     marketId,
@@ -33,18 +33,6 @@
   let problem = $state<string | null>(null);
   let bin = $state<HTMLButtonElement | null>(null);
   let keep = $state<HTMLButtonElement | null>(null);
-
-  function explain(cause: unknown): string {
-    if (cause instanceof ApiError) {
-      const detail =
-        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-          ? (cause.body as { detail: unknown }).detail
-          : null;
-      if (typeof detail === 'string') return detail;
-      return 'The site could not be reached. Try again in a minute.';
-    }
-    return cause instanceof Error ? cause.message : String(cause);
-  }
 
   async function ask(): Promise<void> {
     problem = null;
@@ -67,7 +55,7 @@
       await removeHaulBuild(marketId);
       await onremoved();
     } catch (cause) {
-      problem = explain(cause);
+      problem = siteSaid(cause);
     } finally {
       removing = false;
     }

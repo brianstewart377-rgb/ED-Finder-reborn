@@ -10,6 +10,8 @@ import type {
 } from '$lib/api/client';
 import { thisMinute } from '$lib/words/this-minute';
 import { asOf, buildNames } from './haul';
+import { inItsWords } from '$lib/api/in-its-words';
+import { siteSaid } from './site-said';
 
 /** Who a build of the member's is shared with, in a few words; null when with
  * nobody. */
@@ -115,14 +117,9 @@ export function typedTonnes(text: string): number | null {
 
 /** What went wrong, as the site says it. */
 export function problemText(cause: unknown): string {
-  if (cause instanceof ApiError) {
-    const detail =
-      cause.body && typeof cause.body === 'object' && 'detail' in cause.body
-        ? (cause.body as { detail: unknown }).detail
-        : null;
-    if (typeof detail === 'string') return detail;
-    if (cause.status === 429) return 'That was too often. Try again later.';
-    return 'The site could not be reached. Try again in a minute.';
-  }
-  return cause instanceof Error ? cause.message : String(cause);
+  return cause instanceof ApiError &&
+    cause.status === 429 &&
+    inItsWords(cause) === null
+    ? 'That was too often. Try again later.'
+    : siteSaid(cause);
 }
