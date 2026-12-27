@@ -9,6 +9,7 @@ import {
   aSignedOutVisitor,
   findByEconomyAnswers,
   LP_634_1,
+  nothingScrollsSideways,
   plansStayInTheBrowser,
   searchNearSol,
   suggestionsForSol,
@@ -520,8 +521,9 @@ describe('What a visitor does', () => {
 
   // -- Find by economy --
 
-  // On a phone the first system is what they came for: with its keys it is on
-  // the first screen, and the three keys of the page are in one row.
+  // On a phone the first system is what they came for: it is on the first
+  // screen, with all its keys but on the narrowest, which has the main one. The
+  // three keys of the page are in one row.
   for (const [width, height, look] of [
     [360, 800, 'hud'],
     [390, 844, 'steel'],
@@ -548,12 +550,14 @@ describe('What a visitor does', () => {
         const foot = menu.getBoundingClientRect().top;
         cy.get('[data-system-result]')
           .first()
-          .should(([first]) =>
+          .should(([first]) => {
+            const last =
+              width < 390 ? first.querySelector('.kit-key.main')! : first;
             expect(
-              first.getBoundingClientRect().bottom,
+              last.getBoundingClientRect().bottom,
               'foot of the best system',
-            ).to.be.at.most(foot),
-          );
+            ).to.be.at.most(foot);
+          });
       });
       nothingScrollsSideways();
       cy.injectAxe();

@@ -2,12 +2,16 @@
 // looks different is for the style sheet.
 import { onMount } from 'svelte';
 
-/** As wide as a phone held upright, or a narrow window. Not before the page is
- * there, and it follows when the phone is turned. */
+/** As wide as a phone held upright, or a narrow window. Known from the first
+ * drawing on: what comes after it would move the page, and coming back to a
+ * place in it would miss. It follows when the phone is turned. */
 export function createOnPhone(): { readonly current: boolean } {
-  let phone = $state(false);
+  const query =
+    typeof window === 'undefined'
+      ? undefined
+      : window.matchMedia?.('(max-width: 40rem)');
+  let phone = $state(query?.matches ?? false);
   onMount(() => {
-    const query = window.matchMedia?.('(max-width: 40rem)');
     if (!query) return;
     const look = () => (phone = query.matches);
     look();

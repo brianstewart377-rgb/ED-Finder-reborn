@@ -1417,15 +1417,6 @@
     color: var(--text-muted);
     font-size: 0.82rem;
   }
-  /* Two lines at most: how many, and what to do where none can be claimed. */
-  @media (max-width: 40rem) {
-    .results-bar {
-      min-height: 0;
-    }
-    [data-none-now] {
-      flex-basis: 100%;
-    }
-  }
   .as-link {
     padding: 0;
     border: 0;
@@ -1445,6 +1436,19 @@
   .as-link:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  /* Two lines at most: how many, and what to do where none can be claimed. */
+  @media (max-width: 40rem) {
+    .results-bar {
+      min-height: 0;
+    }
+    [data-none-now] {
+      flex-basis: 100%;
+    }
+    /* Words, and no key: none of a key's shadow under them. */
+    .results-bar .as-link:not(:focus-visible) {
+      box-shadow: none;
+    }
   }
   .ranking-status p {
     margin: 0;
