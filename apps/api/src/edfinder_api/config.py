@@ -67,8 +67,12 @@ class Settings(BaseSettings):
     frontier_owner_customer_ids: str = ''
     auth_session_cookie_name: str = '__Host-ed_finder_session'
     auth_state_cookie_name: str = '__Secure-ed_finder_oauth_state'
-    auth_session_idle_ttl_seconds: int = 86400
-    auth_session_absolute_ttl_seconds: int = 604800
+    # How long a browser stays signed in: without a visit, and in all, counted
+    # from the sign-in (the owner's choice, 27 December 2026; before, one day and
+    # seven). The names are new, so that the old lengths in a settings file from
+    # then count for nothing. The Account page names both (tests/test_invites.py).
+    sign_in_unused_days: int = 30
+    sign_in_most_days: int = 90
     auth_session_rotation_seconds: int = 3600
     auth_recent_auth_ttl_seconds: int = 900
     auth_state_ttl_seconds: int = 600
@@ -123,8 +127,8 @@ class Settings(BaseSettings):
         )
 
     @field_validator(
-        'auth_session_idle_ttl_seconds',
-        'auth_session_absolute_ttl_seconds',
+        'sign_in_unused_days',
+        'sign_in_most_days',
         'auth_session_rotation_seconds',
         'auth_recent_auth_ttl_seconds',
         'auth_state_ttl_seconds',
@@ -132,7 +136,7 @@ class Settings(BaseSettings):
     @classmethod
     def _auth_ttl_must_be_positive(cls, v: int) -> int:
         if v <= 0:
-            raise ValueError('authentication TTLs must be positive')
+            raise ValueError('how long a sign-in lasts must be more than nothing')
         return v
 
     @field_validator('cors_origins')

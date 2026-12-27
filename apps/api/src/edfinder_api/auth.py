@@ -13,7 +13,7 @@ import asyncpg
 from fastapi import HTTPException, Request, Response
 
 from edfinder_api import just_replaced
-from edfinder_api.config import settings, trusted_client_address
+from edfinder_api.config import log, settings, trusted_client_address
 from edfinder_api.state import get_pool_singleton
 
 
@@ -58,8 +58,13 @@ class SessionAuthentication:
 # "Last seen" is written at most this often. Every request of a signed-in member
 # comes through load_session, and Haul alone asks every half minute: written each
 # time, that was a small change to the database for every one of them. A session
-# that runs out for want of use may so run out this much sooner, of a day.
+# that runs out for want of use may so run out this much sooner, of a month.
 LAST_SEEN_EVERY = timedelta(minutes=5)
+
+# A sign-in that has ended is of no more use to anybody. It is kept this long, for
+# whoever asks what happened, and then goes: a few at each visit of the same member.
+ENDED_KEPT = timedelta(days=30)
+CLEARED_AT_ONCE = 20
 
 
 def token_digest(token: str) -> bytes:
@@ -69,6 +74,14 @@ def token_digest(token: str) -> bytes:
 
 def new_session_token() -> str:
     return secrets.token_urlsafe(48)
+
+
+def lasts_until(signed_in_at: datetime, now: datetime) -> tuple[datetime, datetime]:
+    """Until when a sign-in is good with no visit after this one, and until when at
+    the most. Both go by when the member signed in, and not by what was written down
+    then: so another length counts for the sign-ins that are there already."""
+    most = signed_in_at + timedelta(days=settings.sign_in_most_days)
+    return min(most, now + timedelta(days=settings.sign_in_unused_days)), most
 
 
 def user_from_record(record: asyncpg.Record) -> AuthenticatedUser:
@@ -207,16 +220,18 @@ async def load_session(
             if record is None:
                 return None
 
+            unused_until, most = lasts_until(record['lineage_created_at'], now)
+            if most <= now:
+                return None
             absolute_expires_at = record['absolute_expires_at']
-            idle_expires_at = min(
-                absolute_expires_at,
-                now + timedelta(seconds=settings.auth_session_idle_ttl_seconds),
-            )
             rotated_token: Optional[str] = None
 
             if by_old_key:
                 rotated_token = just_replaced.key_again(digest, asked_from) if rotate else None
             elif rotate and record['rotation_anchor'] <= rotation_cutoff:
+                # The new key goes by the lengths that count today, in the row and
+                # in the cookie: the sign-ins from before get them here.
+                absolute_expires_at = most
                 rotated_token = new_session_token()
                 new_session_id = uuid.uuid4()
                 await conn.execute(
@@ -242,7 +257,7 @@ async def load_session(
                     token_digest(rotated_token),
                     record['lineage_created_at'],
                     now,
-                    idle_expires_at,
+                    unused_until,
                     absolute_expires_at,
                     record['recent_auth_at'],
                     record['recent_auth_expires_at'],
@@ -264,6 +279,7 @@ async def load_session(
                     new_session_id,
                 )
                 just_replaced.replaced(digest, token_digest(rotated_token), rotated_token, asked_from)
+                await clear_away_ended(conn, record['account_id'], now)
                 await write_security_audit_event(
                     conn,
                     event_type='session.rotated',
@@ -282,7 +298,7 @@ async def load_session(
                     """,
                     record['session_id'],
                     now,
-                    idle_expires_at,
+                    min(absolute_expires_at, unused_until),
                 )
 
     return SessionAuthentication(
@@ -291,6 +307,58 @@ async def load_session(
         absolute_expires_at=absolute_expires_at,
         by_old_key=by_old_key,
     )
+
+
+async def end_session(conn: asyncpg.Connection, raw_token: str, reason: str) -> Optional[uuid.UUID]:
+    """End the sign-in that a browser has the key of. Whose it was, if there was one.
+
+    Twice: where the key is being changed at this very moment, the first look waits
+    for that to be done, and only the second sees the key that took its place."""
+    ended = None
+    digest = token_digest(raw_token)
+    for _ in range(2):
+        follower = just_replaced.follower(digest)
+        account_id = await conn.fetchval(
+            """
+            UPDATE v3_identity.session
+            SET
+                session_state = 'REVOKED',
+                revoked_at = clock_timestamp(),
+                revocation_reason = $2
+            WHERE session_token_sha256 = ANY($1::bytea[])
+              AND session_state = 'ACTIVE'
+            RETURNING account_id
+            """,
+            [digest] if follower is None else [digest, follower],
+            reason,
+        )
+        ended = ended or account_id
+    return None if ended is None else uuid.UUID(str(ended))
+
+
+async def clear_away_ended(conn: asyncpg.Connection, account_id: uuid.UUID, now: datetime) -> None:
+    """The oldest of this member's sign-ins that ended long ago. In the order they
+    ended: each points at the one that took its place, which was seen no earlier and,
+    at the same moment, had not been replaced. The member is here now, so the row that
+    says when they were here last (members.py) is not among them. Where it goes wrong
+    they stay: it keeps nobody from signing in."""
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                """
+                DELETE FROM v3_identity.session WHERE session_id IN (
+                    SELECT session_id FROM v3_identity.session
+                    WHERE account_id = $1 AND last_seen_at < $2
+                      AND (session_state <> 'ACTIVE' OR idle_expires_at <= $3)
+                    ORDER BY last_seen_at, rotated_at NULLS LAST LIMIT $4)
+                """,
+                account_id,
+                now - ENDED_KEPT,
+                now,
+                CLEARED_AT_ONCE,
+            )
+    except asyncpg.PostgresError as error:
+        log.warning('sign-ins that ended long ago were not cleared away: %s', type(error).__name__)
 
 
 async def get_request_authentication(
@@ -354,7 +422,7 @@ def set_session_cookie(
     *,
     absolute_expires_at: Optional[datetime] = None,
 ) -> None:
-    max_age = settings.auth_session_absolute_ttl_seconds
+    max_age = settings.sign_in_most_days * 86400
     if absolute_expires_at is not None:
         remaining = int(
             (absolute_expires_at - datetime.now(timezone.utc)).total_seconds()
