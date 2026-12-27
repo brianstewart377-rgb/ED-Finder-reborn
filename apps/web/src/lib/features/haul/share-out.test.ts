@@ -103,7 +103,7 @@ describe('the shopping, shared out between two who fly', () => {
   it('lets nobody fly for a few tonnes', () => {
     // A station each is a second trip of the one for 16 t.
     const both = shareOut(
-      [stop('A', { Steel: 800 }), stop('B', { Titanium: 1_232 })],
+      [stop('A', { Steel: 800 }), stop('B', { Titanium: 2_464 })],
       [ONE, TWO],
     )!;
     for (const { tonnes, trips, who } of both)

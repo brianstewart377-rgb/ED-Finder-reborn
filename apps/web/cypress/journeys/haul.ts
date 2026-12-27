@@ -1043,8 +1043,9 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=haul-share-it]').click();
         cy.get('[data-testid=haul-share]')
           .should('have.length', 2)
-          .and('contain.text', 'trips of 784 t')
-          .and('contain.text', 'trips of 1,232 t');
+          .invoke('text')
+          .should('match', /trips of\s+784 t/u)
+          .and('match', /trips of\s+1,232 t/u);
         cy.injectAxe();
         cy.checkA11y('#haul-where-panel');
         cy.get('#haul-where-panel .side-panel-body').should(([body]) =>
