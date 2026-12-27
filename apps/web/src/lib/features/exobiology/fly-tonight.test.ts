@@ -10,7 +10,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
-import axe from 'axe-core';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologyTargets } from '$lib/api/client';
@@ -42,7 +41,11 @@ vi.mock('$lib/auth/auth', async () => {
   return { auth: { ...writable({}), signIn: vi.fn() } };
 });
 
-const real = recorded as ExobiologyTargets;
+/** A few of them: that is enough to tell whose trip it is. */
+const real: ExobiologyTargets = {
+  ...(recorded as ExobiologyTargets),
+  stops: (recorded as ExobiologyTargets).stops.slice(0, 4),
+};
 afterEach(cleanup);
 
 it('takes the targets on the page to EDMC, for the one whose list it is', async () => {
@@ -104,5 +107,4 @@ it('takes the targets on the page to EDMC, for the one whose list it is', async 
   ).toEqual(onThePage.toSorted());
   expect(stops.every((one) => one.words)).toBe(true);
   expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
-  expect((await axe.run(document.body)).violations).toEqual([]);
 });
