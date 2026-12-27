@@ -268,10 +268,14 @@ describe('what to load now', () => {
     ]);
   });
 
-  it('is nothing of a last trip that waits for something to be bought, nor without a hold', () => {
+  it('is only the full ship of a last trip with something still to buy, and nothing without a hold', () => {
+    // The 20 t go in with the 700.
     const last = [good('Steel', 700, 700), good('Tea', 20)];
     expect(trip(last, SHIPS)?.last).toBe(true);
     expect(loads(last, SHIPS)).toEqual([]);
+    const full = [good('Aluminium', 1_232, 0, 1_232), good('Tea', 20)];
+    expect(trip(full, SHIPS)?.last).toBe(true);
+    expect(loads(full, SHIPS)).toEqual([`${TWO}: Aluminium 1232`]);
     expect(loads([good('Steel', 700, 700)], alone(null))).toEqual([]);
     expect(loadsOf(null)).toEqual([]);
   });

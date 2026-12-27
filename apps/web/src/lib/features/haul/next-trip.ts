@@ -269,7 +269,7 @@ export function nextTrip(
  * buy for the other half. None where a hold is not known: nobody can say how
  * much one trip is. */
 export function loadsOf(next: NextTrip | null): Trip[] {
-  if (!next || (next.last && !next.aboard)) return [];
+  if (!next) return [];
   return next.trips.filter(
     ({ from, hold_t, tonnes }) =>
       from.length > 0 && hold_t !== null && (next.aboard || tonnes >= hold_t),
