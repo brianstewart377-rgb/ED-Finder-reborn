@@ -17,7 +17,9 @@
       },
       "inhabited_ly": 203.602546816862,
       "claims": 11,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5164387651251",
@@ -35,7 +37,9 @@
       },
       "inhabited_ly": 195.08500250692,
       "claims": 14,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5006187240897",
@@ -53,7 +57,9 @@
       },
       "inhabited_ly": 83.3251877529388,
       "claims": 6,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "11830093057723",
@@ -71,7 +77,9 @@
       },
       "inhabited_ly": 129.362386160449,
       "claims": 9,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "1734730322570",
@@ -89,7 +97,9 @@
       },
       "inhabited_ly": 180.212661918149,
       "claims": 13,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "14913166024914",
@@ -99,7 +109,9 @@
       "seller": null,
       "inhabited_ly": 237.933619370114,
       "claims": 16,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "3274635595403",
@@ -117,7 +129,9 @@
       },
       "inhabited_ly": 201.680801039198,
       "claims": 14,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "127063083557050",
@@ -127,7 +141,9 @@
       "seller": null,
       "inhabited_ly": 210.162511523821,
       "claims": 15,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "11675466478049",
@@ -145,7 +161,9 @@
       },
       "inhabited_ly": 209.717476434071,
       "claims": 14,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2554943507931",
@@ -163,7 +181,9 @@
       },
       "inhabited_ly": 194.100612702697,
       "claims": 13,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5367098657608",
@@ -181,7 +201,9 @@
       },
       "inhabited_ly": 3.80493614433935,
       "claims": 1,
-      "special_signals": ["Other"]
+      "special_signals": ["Other"],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "13865093965225",
@@ -199,7 +221,9 @@
       },
       "inhabited_ly": 2.59544372410576,
       "claims": 1,
-      "special_signals": ["Other"]
+      "special_signals": ["Other"],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2869977818529",
@@ -217,7 +241,9 @@
       },
       "inhabited_ly": 3.31323694632605,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5364951173976",
@@ -235,7 +261,9 @@
       },
       "inhabited_ly": 3.68087328293165,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "9467047585193",
@@ -253,7 +281,14 @@
       },
       "inhabited_ly": 4.41731766035679,
       "claims": 1,
-      "special_signals": ["Human"]
+      "special_signals": [],
+      "seen_signals": [
+        {
+          "signal": "Human",
+          "seen_at": "2026-12-19T18:52:50Z"
+        }
+      ],
+      "placed_site": "inra_base"
     },
     {
       "system_id64": "2999774611819",
@@ -271,7 +306,9 @@
       },
       "inhabited_ly": 6.51163321966924,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": "generation_ship"
     },
     {
       "system_id64": "1659761592683",
@@ -289,7 +326,9 @@
       },
       "inhabited_ly": 3.96690409828622,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "16064117351841",
@@ -307,7 +346,9 @@
       },
       "inhabited_ly": 6.1330463729292,
       "claims": 1,
-      "special_signals": ["Other"]
+      "special_signals": ["Other"],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "6131166483162",
@@ -325,7 +366,9 @@
       },
       "inhabited_ly": 5.32837701016923,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5363877956440",
@@ -343,7 +386,14 @@
       },
       "inhabited_ly": 4.29116097344297,
       "claims": 1,
-      "special_signals": ["Human"]
+      "special_signals": [],
+      "seen_signals": [
+        {
+          "signal": "Human",
+          "seen_at": "2026-12-19T21:24:16Z"
+        }
+      ],
+      "placed_site": "inra_base"
     },
     {
       "system_id64": "168288845",
@@ -361,7 +411,9 @@
       },
       "inhabited_ly": 132.186676268119,
       "claims": 9,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "42441389587073",
@@ -379,7 +431,9 @@
       },
       "inhabited_ly": 169.868270998994,
       "claims": 12,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "156801068715537",
@@ -389,7 +443,9 @@
       "seller": null,
       "inhabited_ly": 81.6969258620696,
       "claims": 6,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "44247819484",
@@ -407,7 +463,9 @@
       },
       "inhabited_ly": 67.814408095275,
       "claims": 5,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5101481175113",
@@ -425,7 +483,9 @@
       },
       "inhabited_ly": 216.661413197528,
       "claims": 15,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "44635769219",
@@ -443,7 +503,9 @@
       },
       "inhabited_ly": 32.8409697919382,
       "claims": 3,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2829141775114",
@@ -461,7 +523,9 @@
       },
       "inhabited_ly": 199.801747442934,
       "claims": 14,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "86380079653354",
@@ -471,7 +535,9 @@
       "seller": null,
       "inhabited_ly": 138.382819336434,
       "claims": 10,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "3996106264203",
@@ -489,7 +555,9 @@
       },
       "inhabited_ly": 204.638567624422,
       "claims": 14,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "13549245995018",
@@ -507,7 +575,9 @@
       },
       "inhabited_ly": 172.489248985625,
       "claims": 12,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2871319864825",
@@ -525,7 +595,9 @@
       },
       "inhabited_ly": 2.30552156517782,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "668001248689",
@@ -543,7 +615,9 @@
       },
       "inhabited_ly": 12.2245430640577,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2965448395099",
@@ -561,7 +635,9 @@
       },
       "inhabited_ly": 4.72588450715842,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "673370613217",
@@ -579,7 +655,9 @@
       },
       "inhabited_ly": 7.53520383765429,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5067122484601",
@@ -597,7 +675,9 @@
       },
       "inhabited_ly": 9.34165946513252,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "75713293994840",
@@ -615,7 +695,9 @@
       },
       "inhabited_ly": 4.17032391577681,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "11667412559201",
@@ -633,7 +715,9 @@
       },
       "inhabited_ly": 6.81343170234354,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "22661723596289",
@@ -651,7 +735,9 @@
       },
       "inhabited_ly": 9.27224942368355,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "7266681365897",
@@ -669,7 +755,9 @@
       },
       "inhabited_ly": 6.91656469553347,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "1969032808803",
@@ -687,7 +775,9 @@
       },
       "inhabited_ly": 6.6074354423634,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "22661723661825",
@@ -705,7 +795,9 @@
       },
       "inhabited_ly": 4.08168546681392,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "673102374265",
@@ -723,7 +815,9 @@
       },
       "inhabited_ly": 6.15918394554019,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2868635313641",
@@ -741,7 +835,9 @@
       },
       "inhabited_ly": 2.16821859483771,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "9468658132465",
@@ -759,7 +855,9 @@
       },
       "inhabited_ly": 2.37438314357645,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5067926545857",
@@ -777,7 +875,9 @@
       },
       "inhabited_ly": 14.9195106111092,
       "claims": 2,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "9465168078193",
@@ -795,7 +895,9 @@
       },
       "inhabited_ly": 7.86060191715622,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "11669291804081",
@@ -813,7 +915,9 @@
       },
       "inhabited_ly": 1.54205372393442,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "7268024198481",
@@ -831,7 +935,9 @@
       },
       "inhabited_ly": 7.03617882802875,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "7270440576393",
@@ -841,7 +947,9 @@
       "seller": null,
       "inhabited_ly": null,
       "claims": null,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "40569723964112",
@@ -859,7 +967,9 @@
       },
       "inhabited_ly": 10.8264902265231,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2872662435265",
@@ -877,7 +987,9 @@
       },
       "inhabited_ly": 6.50465578451312,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "22947473280000",
@@ -895,7 +1007,9 @@
       },
       "inhabited_ly": 12.7215138274696,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "2871588693345",
@@ -913,7 +1027,9 @@
       },
       "inhabited_ly": 3.07808534238413,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "5071417320825",
@@ -931,7 +1047,9 @@
       },
       "inhabited_ly": 14.4684800190794,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "10477373803",
@@ -941,7 +1059,9 @@
       "seller": null,
       "inhabited_ly": null,
       "claims": null,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "164098653",
@@ -951,7 +1071,9 @@
       "seller": null,
       "inhabited_ly": null,
       "claims": null,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     }
   ]
 }
