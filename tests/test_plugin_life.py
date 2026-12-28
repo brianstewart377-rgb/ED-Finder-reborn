@@ -31,6 +31,17 @@ def nothing_known_of_planets_like_it(monkeypatch):
     monkeypatch.setattr(plugin.having("worth_of")[0], "WORTH", {})
 
 
+LIMIT = 40_000_000
+
+
+@pytest.fixture(autouse=True)
+def no_kind_is_small(monkeypatch):
+    """What is here is about which planet, which kind and which sample, and must hold whatever limit a member
+    types for a small kind of life: so there is none, but in the tests about it, which set ``LIMIT``."""
+    for file in plugin.having("SMALL_USUAL"):
+        monkeypatch.setattr(file, "SMALL_USUAL", 0)
+
+
 HOME = "Flyae Drye HT-X b48-1"
 SITES_PRICES = Path(my_samples.__file__).with_name("species_prices.json")
 A_G = 9.80665
@@ -80,8 +91,11 @@ def near(kind: str, number=13) -> dict:
     return {"timestamp": "2026-12-24T20:30:00Z", "event": kind, "SystemAddress": HOME_ADDRESS, "BodyID": number}
 
 
-def shown(*lines) -> "list[str]":
+def shown(*lines, under=None) -> "list[str]":
+    """``under``: the member's limit for a small kind of life, in credits."""
     life = plugin.Life()
+    if under is not None:
+        life.small_under = lambda: under
     for line in lines:
         for one in line if isinstance(line, list) else [line]:
             life.line(MY_FID, one)
@@ -211,6 +225,88 @@ def test_a_mapped_planet_names_each_kind_with_its_pay_the_best_first():
     assert shown(planet(), mapped("Bacterium", "Stratum", "Frutexa")) == [
         "A 4: 3 life signals · not walked on · 812 ls · 0.24 g",
         "likely Stratum Tectonicas 95 M · Frutexa 8.2 to 52 M · Bacterium 8.4 to 9.7 M, with the bonus"]
+
+
+def small_ones(life) -> "set[str]":
+    """The kinds of the planet they are at that are small, as the window and the panel over the game have them."""
+    return {kind.name for kind in life.spots_now(4)[0].kinds if kind.small}
+
+
+def test_a_kind_that_pays_less_than_the_members_limit_with_the_bonus_is_small():
+    """Bacterium pays 9.7 M at most with the bonus, Frutexa up to 52 M."""
+    life = plugin.Life()
+    life.small_under = lambda: LIMIT
+    for line in (*planet(), mapped("Bacterium", "Stratum", "Frutexa"), near("ApproachBody")):
+        life.line(MY_FID, line)
+    assert small_ones(life) == {"Bacterium"}
+    assert life.lines_now()[-1] == "likely Stratum Tectonicas 95 M · Frutexa 8.2 to 52 M · small: Bacterium, with the bonus"
+    # The planet's sum is all of its life as before, small or not.
+    assert life.spots_now(4)[0].pays == "22 to 31 M, or 112 to 156 M with the bonus"
+    # Their own limit: on the limit itself it is not small; with none, nothing is.
+    most = {kind.name: kind.most(5) for kind in life.each[MY_FID].bodies[13].kinds.values()}
+    assert plugin.millions(most["Bacterium"]) == "9.7" and plugin.millions(most["Frutexa"]) == "52"
+    for under, small in ((0, set()), (most["Bacterium"], set()), (most["Bacterium"] + 1, {"Bacterium"}), (most["Frutexa"], {"Bacterium"}),
+                         (96_000_000, {"Bacterium", "Frutexa", "Stratum Tectonicas"})):
+        life.small_under = lambda under=under: under
+        assert small_ones(life) == small, under
+    # One that is sampled is done, and no longer small; the species the game names decides the others.
+    life.small_under = lambda: LIMIT
+    for line in (sampled("Bacterium", "Bacterial_01", "Log"), sampled("Bacterium", "Bacterial_01")):
+        life.line(MY_FID, line)
+    done = life.spots_now(4)[0].kinds[-1]
+    assert (done.done, done.small) == (True, False) and life.lines_now()[-1].endswith("✓ Bacterium, with the bonus")
+    life.line(MY_FID, sampled("Frutexa", "Shrubs_05", "Log"))
+    assert plugin.PRICES["shrubs_05"] * 5 < LIMIT
+    assert [kind.small for kind in life.spots_now(4)[0].kinds] == [False, True, False]
+
+
+def test_where_no_bonus_is_to_be_had_small_still_goes_by_the_bonus_figure():
+    """So that a kind is small or not whatever the planet: a Stratum where people live pays 19 M and is not small."""
+    life = plugin.Life()
+    life.small_under = lambda: LIMIT
+    for line in (jumped(HOME_ADDRESS, name=HOME, Population=5000), *planet(), mapped("Bacterium", "Stratum"), near("ApproachBody")):
+        life.line(MY_FID, line)
+    here = life.spots_now(4)[0]
+    assert not here.bonus and {kind.name: (kind.pays, kind.small) for kind in here.kinds} == {
+        "Stratum Tectonicas": ("likely 19 M", False), "Bacterium": ("1.7 to 1.9 M", True)}
+
+
+def test_a_planet_with_only_small_kinds_left_is_not_offered_and_one_line_says_what_is_there():
+    """They take the Stratum and leave the rest on purpose: that planet is not where to go "then"."""
+    taken = [sampled(scan="Log"), sampled()]
+    lines = [jumped(HOME_ADDRESS, name=HOME), honk(2), *planet(), *planet("A 5", 14, life=2), found(2),
+             mapped("Bacterium", "Stratum"), near("ApproachBody"), *taken, near("LeaveBody")]
+    # With no limit it is offered again, with what the Bacterium pays.
+    assert shown(*lines, under=0) == ["A 5 first: 2 life signals · not walked on · 812 ls · 0.24 g", "A 4: 1 kind left to sample · 812 ls · 0.24 g",
+                                      "Bacterium 8.4 to 9.7 M · ✓ Stratum, with the bonus"]
+    assert shown(*lines, under=LIMIT) == ["A 5: 2 life signals · not walked on · 812 ls · 0.24 g"]
+    # The other one done the same way: nothing is offered, one line says what is left, and the next system leads.
+    other = [mapped("Bacterium", "Stratum", name="A 5", number=14), near("ApproachBody", 14), sampled(scan="Log", number=14), sampled(number=14)]
+    life = plugin.Life()
+    life.small_under = lambda: LIMIT
+    for line in (*lines, *other):
+        life.line(MY_FID, line)
+    assert life.lines_now()[0].startswith("A 5: 1 kind left to sample") and life.lines_now()[1] == "small: Bacterium · ✓ Stratum"
+    assert life.lines_now()[2:] == ["Only small kinds left here: 2 on 2 planets, 17 to 19 M with the bonus"] and life.done_in() == HOME_ADDRESS
+    life.line(MY_FID, near("LeaveBody", 14))
+    assert life.lines_now() == ["Only small kinds left here: 2 on 2 planets, 17 to 19 M with the bonus"]
+    here, spots, more, said = life.spots_now(4)
+    assert (here, spots, more) == (None, [], "") and said == life.lines_now()[0]
+    # One that they have begun they mean to finish: it is offered until it is done.
+    life.line(MY_FID, sampled("Bacterium", "Bacterial_01", "Log"))
+    assert life.lines_now()[0].startswith("A 4: 1 kind left to sample") and life.done_in() is None
+    life.line(MY_FID, sampled("Bacterium", "Bacterial_01"))
+    assert life.lines_now() == ["✓ A 4: all sampled", "Only small kinds left here: 1 on A 5, 8.4 to 9.7 M with the bonus"]
+    # A planet that is not mapped is offered as before: nobody knows yet what is there.
+    assert shown(jumped(HOME_ADDRESS, name=HOME), *planet(life=1), under=LIMIT)[0].startswith("A 4: 1 life signal")
+
+
+def test_after_their_own_walk_the_line_no_longer_says_not_walked_on():
+    walk = {"timestamp": "2026-12-24T20:31:00Z", "event": "Disembark", "OnPlanet": True, "SystemAddress": HOME_ADDRESS, "BodyID": 13}
+    lines = [*planet(), mapped("Bacterium", "Stratum"), near("ApproachBody")]
+    assert "not walked on" in shown(*lines)[0] and "walked" not in shown(*lines, walk)[0]
+    # Where somebody else had walked before them it stays said.
+    assert "· walked on" in shown(*planet(walked=True), mapped("Bacterium", "Stratum"), near("ApproachBody"), walk)[0]
 
 
 def test_a_sample_gives_one_figure_then_a_tick_and_says_what_is_left():
@@ -724,6 +820,10 @@ def test_a_species_is_named_where_nearly_all_finds_were_that_one():
 def test_nothing_is_guessed_without_the_planets_sort_or_from_a_few_finds():
     unknown = planet(life=1, **{**COLD_AMMONIA, "SurfaceTemperature": None})
     assert shown(unknown, mapped("Bacterium"))[1] == "Bacterium 5 to 42 M, with the bonus"
+    # It may be the one that pays 42 M: not small while that is open.
+    most = 5 * max(price for code, price in plugin.PRICES.items() if code.startswith("bacterial_"))
+    assert shown(unknown, mapped("Bacterium"), near("ApproachBody"), under=most)[1] == "Bacterium 5 to 42 M, with the bonus"
+    assert shown(unknown, mapped("Bacterium"), near("ApproachBody"), under=most + 1)[1] == "small: Bacterium"
     assert plugin.could_be("bacterial", "Earthlike body", "Ammonia", "", 165, 0.2) == {}
     assert plugin.could_be("bacterial", "High metal content body", "Ammonia", "", 900, 0.2) == \
         plugin.could_be("bacterial", "High metal content body", "Ammonia", "", 165, 0.2)

@@ -28,7 +28,21 @@ ROW, TITLE_ROW = 23, 34
 # Of the site's look: orange on gunmetal, white for what matters most now.
 ORANGE, WHITE, QUIET = "#ff8c1a", "#ffffff", "#c9a27a"
 GREEN, BLUE, RED = "#5fd38a", "#59c8ff", "#ff7a6b"
-GROUND, EDGE, TRACK = "#d90b0e13", "#5a3a1c", "#2b2f36"
+EDGE, TRACK = "#5a3a1c", "#2b2f36"
+# A panel's ground: the site's gunmetal, and how much of what is behind it it hides, of a hundred. It was 85,
+# which hid the game's own keys at the right of the system map; with half of it they can be seen and pressed
+# by eye, and the words still stand on something dark. The member can type another (over_game.py).
+GROUND_COLOUR, SOLID_USUAL = "0b0e13", 50
+# Behind each run of words a strip that is at least this solid, and no wider than the words: over a bright
+# planet, or over the game's own text, they could not be read on half a ground. Between them the game shows.
+STRIP_SOLID, STRIP_PAD = 80, 3
+
+
+def ground(solid: int = SOLID_USUAL) -> str:
+    """The ground's colour as the overlays take one that lets the game through: "#80" and the colour for half."""
+    return "#%02x%s" % (round(255 * min(100, max(0, solid)) / 100), GROUND_COLOUR)
+
+
 GREEN_GROUND, BLUE_GROUND = "#174a2c", "#103a52"
 NOTHING = "#00000000"
 
@@ -151,15 +165,19 @@ class Panel:
             self.words(row, colour)
             self.y += ROW
 
-    def drawn(self, prefix: str, left: int, top: int) -> "dict[str, Any]":
+    def drawn(self, prefix: str, left: int, top: int, solid: int = SOLID_USUAL) -> "dict[str, Any]":
         """What to draw, by name, the ground first. A name says what sort of thing it is, as
-        a box cannot become words."""
+        a box cannot become words. ``solid``: how much of the game the ground hides, of a hundred."""
         if not self.items:
             return {}
         high = self.y + 8
-        ground = [Box(EDGE, GROUND, 0, 0, self.width, high), Box(ORANGE, ORANGE, 0, 0, 3, high)]
+        under = [Box(EDGE, ground(solid), 0, 0, self.width, high), Box(ORANGE, ORANGE, 0, 0, 3, high)]
+        if solid < STRIP_SOLID:
+            strip = ground(STRIP_SOLID)
+            under += [Box(strip, strip, item.x - STRIP_PAD, item.y, min(self.width - item.x, wide(item.text, item.size) + 2 * STRIP_PAD), round(PIXELS[item.size]) + 4)
+                      for item in self.items if isinstance(item, Words) and item.text]
         out: "dict[str, Any]" = {}
-        for number, item in enumerate([*ground, *self.items]):
+        for number, item in enumerate([*under, *self.items]):
             name = "%s%s%02d" % (prefix, "w" if isinstance(item, Words) else "b", number)
             out[name] = item._replace(x=item.x + left, y=item.y + top)
         return out
@@ -170,11 +188,12 @@ class Panel:
 
 class Sampled(NamedTuple):
     """One kind of life on a planet: its name, how many of the three samples are taken, and
-    what it pays, in words."""
+    what it pays, in words. ``small``: it pays less than the member's limit, and is not done."""
     name: str
     taken: int
     pays: str
     done: bool
+    small: bool = False
 
 
 class Spot(NamedTuple):
@@ -196,6 +215,8 @@ class Spot(NamedTuple):
     short: str = ""
     named: bool = False
     bonus: bool = True
+    # The game said that nobody had walked there, and then the member did.
+    own: bool = False
 
 
 class Clock(NamedTuple):
@@ -229,6 +250,16 @@ class Told(NamedTuple):
 KINDS_SHOWN = 7
 SPOTS_SHOWN, SPOTS_BESIDE = 3, 2
 WITH_THE_BONUS = "each with the bonus"
+# Of a planet that nobody had walked on until the member did: "Not walked on" would read as if they had not.
+OWN_WALK = "You walked here first"
+
+
+def walked_words(spot: Spot) -> str:
+    return "" if spot.walked is None else "Walked on" if spot.walked else OWN_WALK if spot.own else "Not walked on"
+
+
+# Of a kind of life that pays less than the member's own limit: not worth the walk beside better ones.
+SMALL = "small"
 # Of a planet with hardly any chance of life that pays well.
 PAYS_LITTLE = "likely pays little"
 
@@ -248,10 +279,10 @@ def more_to_map(unknown: int) -> str:
     return "%d more kind%s of life: map it to see %s" % (unknown, "" if unknown == 1 else "s", "it" if unknown == 1 else "them")
 
 
-def _pips(panel: Panel, taken: int, done: bool) -> None:
+def _pips(panel: Panel, taken: int, done: bool, small: bool = False) -> None:
     for number in range(3):
         full = done or number < taken
-        colour = GREEN if done else ORANGE
+        colour = GREEN if done else QUIET if small and not taken else ORANGE
         panel.box(PAD + number * 13, 6, 8, 8, colour if full else NOTHING, colour)
 
 
@@ -265,7 +296,7 @@ def _planet(panel: Panel, spot: Spot) -> None:
     panel.y += TITLE_ROW
     chips = []
     if spot.walked is False:
-        chips.append(("Not walked on", GREEN, GREEN_GROUND))
+        chips.append((walked_words(spot), GREEN, GREEN_GROUND))
     elif spot.walked:
         chips.append(("Walked on", QUIET, NOTHING))
     if spot.new:
@@ -283,10 +314,12 @@ def _planet(panel: Panel, spot: Spot) -> None:
         panel.at_right(WITH_THE_BONUS, QUIET)
         panel.y += ROW
     for kind in spot.kinds[:KINDS_SHOWN]:
-        colour = QUIET if kind.done else WHITE if kind.taken else ORANGE
-        _pips(panel, kind.taken, kind.done)
-        panel.words(fitted(kind.name, panel.inner - 48 - wide(kind.pays) - 10), colour, PAD + 48)
-        panel.at_right(kind.pays, colour)
+        # A small one is as quiet as one that is done, until they begin it after all.
+        colour = QUIET if kind.done else WHITE if kind.taken else QUIET if kind.small else ORANGE
+        pays = " · ".join(one for one in (SMALL if kind.small else "", kind.pays) if one)
+        _pips(panel, kind.taken, kind.done, kind.small)
+        panel.words(fitted(kind.name, panel.inner - 48 - wide(pays) - 10), colour, PAD + 48)
+        panel.at_right(pays, colour)
         panel.y += ROW
     if spot.kinds and spot.unknown:
         panel.lines(more_to_map(spot.unknown), QUIET, 2)
@@ -304,7 +337,7 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: str, beside: bool) -> 
         panel.at_right(pays, WHITE if spot.short and first else QUIET)
         panel.y += ROW - 3
         if spot.walked is not None:
-            panel.words("Walked on" if spot.walked else "Not walked on", QUIET if spot.walked else GREEN)
+            panel.words(walked_words(spot), QUIET if spot.walked else GREEN)
         panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 250)
         panel.at_right(spot.distance, QUIET)
         panel.y += ROW + 3
@@ -460,9 +493,9 @@ def note_panel(note: Note) -> Panel:
 
 # What the member is shown to see where it is and to move it. Nobody's: made up.
 EXAMPLE = Told(
-    here=Spot("C 2", False, 2, "812 ls", "0.24 g", new="codex: new species", pays="21 to 29 M, or 103 to 147 M with the bonus", kinds=(
+    here=Spot("C 2", False, 3, "812 ls", "0.24 g", new="codex: new species", pays="23 to 31 M, or 111 to 155 M with the bonus", kinds=(
         Sampled("Stratum Tectonicas", 2, "95 M", False), Sampled("Frutexa", 0, "8.2 to 52 M", False),
-        Sampled("Bacterium Vesicula", 3, "5 M", True))),
+        Sampled("Fungoida Setisis", 0, "8.4 M", False, True), Sampled("Bacterium Vesicula", 3, "5 M", True))),
     spots=(Spot("D 4", False, 3, "37,885 ls", "0.31 g"),), after=("Achenar", "3 jumps"), copied=True,
     clocks=(Clock("Your carrier leaves for Sol", "6:12", 0.6),), unsold="312 M")
 EXAMPLE_NOTE = Note("An example, for 30 seconds", "To move it: \"Where on the screen\" in EDMC")

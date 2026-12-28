@@ -37,7 +37,13 @@ What a kind pays comes from species_prices.json, a copy of ED-Finder's own list 
 test holds the two together). It is made from EDDI's figures, Apache License 2.0: the
 file says from what, and LICENSE-APACHE is the licence. A map names only the kind of life;
 which species it is, the game says at the first sample, or when it is looked at with the
-composition scanner. Until then species_where.json says which it can be on such a planet, by
+composition scanner.
+
+On a planet with several kinds the well paid ones bring most of the money in a part of the time,
+so a kind that pays less than the member's own limit with the first-time bonus is marked "small"
+(``Kind.small``; the limit is theirs to change in the settings, edfinder_choices.py's ``SmallChoice``,
+40 M unless they typed another). It goes by the bonus's figure also where there is none to be had,
+so that a kind is small or not whatever the planet. The planet's sum stays that of all its life. Until then species_where.json says which it can be on such a planet, by
 what players found: the file says from what, and how well that does. The rest is
 ED-Finder's own code. MIT licence: see LICENSE.
 """
@@ -52,8 +58,9 @@ import time
 from pathlib import Path
 from typing import Any, Callable, NamedTuple, Optional
 
+from edfinder_choices import SMALL_USUAL
 from edfinder_journal import ARRIVED, a_number, seconds_of
-from edfinder_panels import PAYS_LITTLE, RED, SPOTS_SHOWN, Note, Sampled, Spot
+from edfinder_panels import PAYS_LITTLE, RED, SMALL, SPOTS_SHOWN, Note, Sampled, Spot
 from edfinder_watcher import BIOLOGICAL, COUNTED
 
 PLANETS_SHOWN = 4
@@ -297,6 +304,11 @@ class Kind:
     def most(self, times: int) -> int:
         return max(self.pays(), default=0) * times
 
+    def small(self, under: int) -> bool:
+        """Not worth the walk beside better ones: the most it can pay with the first-time bonus is under
+        the member's limit. Never one that is done, nor one whose price is not known."""
+        return not self.done and bool(self.pays()) and self.most(FIRST_TIMES) < under
+
     def paid(self, planets: int) -> Optional[Pays]:
         """From the least to the most of the species it can be. None where no price is known."""
         pays, times = self.pays(), self.times(planets)
@@ -311,10 +323,13 @@ class Kind:
         return "%s%s%s" % ("likely " if self.likely() else "", sums(paid.least_with, paid.most_with),
                            ", no bonus" if self.logged and planets > 1 else "")
 
-    def words(self, planets: int) -> str:
-        """For the older overlay's line of kinds, which ends with the word of the bonus."""
+    def words(self, planets: int, under: int = 0) -> str:
+        """For the older overlay's line of kinds, which ends with the word of the bonus. A small one
+        has no figure there, like one that is done: the line has room for few words."""
         if self.done:
             return "✓ %s" % self.name
+        if self.small(under):
+            return "%s: %s" % (SMALL, self.named())
         paid = self.in_a_row(planets).removeprefix("likely ")
         return " ".join(one for one in ("likely %s" % self.named() if self.likely() else self.name, paid) if one)
 
@@ -464,8 +479,8 @@ class Planet:
             words.append("life not counted")
         else:
             words.append("%s life signal%s" % (left or "no", "" if left == 1 else "s"))
-        if self.walked is not None and not done:
-            # The game's word. Once they have sampled there it is no news.
+        if self.walked is not None and not done and not self.own:
+            # The game's word. Once they have walked or sampled there themselves it is no news.
             words.append("walked on" if self.walked else "not walked on")
         if self.distance_ls is not None:
             words.append("%s ls" % "{:,.0f}".format(self.distance_ls))
@@ -500,6 +515,12 @@ class Planet:
         """How many of its signals nobody can name yet: it is not mapped."""
         return max(0, (self.life or 0) - len(self.kinds))
 
+    def only_small(self, under: int) -> bool:
+        """Its map names every kind, and each that is left is small and not begun: nothing there to go
+        back for. One they have begun they mean to finish."""
+        left = [kind for kind in self.kinds.values() if not kind.done]
+        return bool(left) and not self.unknown() and all(kind.small(under) and not kind.taken for kind in left)
+
     def worth(self) -> Optional[Pays]:
         """What is left on it pays, all of it. None where a part of it is not known."""
         left = [kind.paid(self.bonus()) for kind in self.kinds.values() if not kind.done]
@@ -509,8 +530,8 @@ class Planet:
         each = [one or Pays(older, older, older * self.bonus(), older * self.bonus()) for one in left]
         return Pays(*(sum(part) for part in zip(*each, strict=True)))
 
-    def spot(self, new: str = "", kinds: bool = False) -> Spot:
-        """The same as ``line``, for a panel over the game."""
+    def spot(self, new: str = "", kinds: bool = False, under: int = 0) -> Spot:
+        """The same as ``line``, for a panel over the game. ``under``: the member's limit for a small kind."""
         times, said, worth = self.bonus(), self.foretold(), self.worth()
         if said is not None:
             pays, short = said.whole(times) if said.of_one else said.pays(times).words(), said.short(times)
@@ -520,14 +541,15 @@ class Planet:
             self.name, self.walked, self.left(),
             "" if self.distance_ls is None else "%s ls" % "{:,.0f}".format(self.distance_ls),
             "" if self.gravity_g is None else "%.2f g" % self.gravity_g, self.heavy(), new if self.left() != 0 else "",
-            tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.in_a_row(times), kind.done)
+            tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.in_a_row(times), kind.done, kind.small(under))
                   for kind in self.sorted_kinds()) if kinds else (), pays, self.unknown(),
-            said.words if said is not None else "", short, said is not None and said.of_one, times > 1)
+            said.words if said is not None else "", short, said is not None and said.of_one, times > 1, self.own)
 
-    def kinds_line(self) -> str:
+    def kinds_line(self, under: int = 0) -> str:
         """For the older overlay."""
-        said = " · ".join(kind.words(self.bonus()) for kind in self.sorted_kinds())
-        return "%s, with the bonus" % said if not self.people and any(kind.pays() and not kind.done for kind in self.kinds.values()) else said
+        said = " · ".join(kind.words(self.bonus(), under) for kind in self.sorted_kinds())
+        figures = any(kind.pays() and not kind.done and not kind.small(under) for kind in self.kinds.values())
+        return "%s, with the bonus" % said if not self.people and figures else said
 
 
 def in_order(planets: "list[Planet]") -> "list[Planet]":
@@ -591,6 +613,8 @@ class Planets:
         self.there = True
         # When this PC's game last wrote of a sample, and of a sale or a death.
         self.sample_at = self.gone_at = 0.0
+        # Under how many credits, with the first-time bonus, a kind of life is small: the member's own limit.
+        self.under = SMALL_USUAL * 1_000_000
         self._clear()
 
     def _clear(self) -> None:
@@ -967,7 +991,7 @@ class Planets:
     def _worth_it(self) -> "list[Planet]":
         """The planets to choose from, the best first."""
         known = [planet for planet in self.bodies.values()
-                 if planet.known() and planet.left() != 0 and not self._none(planet)]
+                 if planet.known() and planet.left() != 0 and not self._none(planet) and not planet.only_small(self.under)]
         if any(planet.left() for planet in known) and not self._final():
             # Its life may be counted yet: next to a planet with life it is not worth a line.
             known = [planet for planet in known if planet.left()]
@@ -1017,7 +1041,7 @@ class Planets:
         for planet in [*([here] if here is not None else []), *shown]:
             out.append(planet.line(place if planet is first else "", words.get(id(planet), "")))
             if planet is told and planet.kinds and planet.left() != 0:
-                out.append(planet.kinds_line())
+                out.append(planet.kinds_line(self.under))
         if more:
             out.append(more)
         if out and shown:
@@ -1034,15 +1058,28 @@ class Planets:
             shown.remove(told)
         out = [planet.spot(words.get(id(planet), "")) for planet in shown]
         said = "best planets so far" if place == "so far" else "" if shown else " ".join(self._nothing())
-        return here.spot(words.get(id(here), ""), kinds=True) if here is not None else None, out, more, said
+        return here.spot(words.get(id(here), ""), kinds=True, under=self.under) if here is not None else None, out, more, said
+
+    def _small_left(self) -> "list[str]":
+        """Of the planets where only small kinds are left: how many kinds, on which, and what they pay together.
+        They are not offered: this is all that is said of them."""
+        small = [planet for planet in self.bodies.values() if planet.known() and planet.only_small(self.under)]
+        if not small:
+            return []
+        kinds = sum(planet.left() or 0 for planet in small)
+        worth = [planet.worth() for planet in small]
+        pays = Pays(*(sum(part) for part in zip(*worth, strict=True))).short() if all(worth) else ""
+        where = small[0].name if len(small) == 1 else "%d planets" % len(small)
+        return ["Only small kinds left here: %d on %s%s" % (kinds, where, ", %s" % pays if pays else "")]
 
     def _nothing(self) -> "list[str]":
         """What is said where there is no planet to choose."""
+        small = self._small_left()
         if self.count is not None and not self.all_found:
             left = self.count - len(self.heard)
-            return ["%d of %d bodies still to scan" % (left, self.count)] if left > 0 else []
-        if not self._final():
-            return []
+            return [*(["%d of %d bodies still to scan" % (left, self.count)] if left > 0 else []), *small]
+        if small or not self._final():
+            return small
         if any(planet.done() for planet in self.bodies.values()):
             return ["Nothing left to sample in this system"]
         return [] if any(planet.life for planet in self.bodies.values()) else ["No life signals reported in this system"]
@@ -1062,6 +1099,8 @@ class Life:
         # Told a note for the top of the screen, and a sample, sale or death of a commander.
         self.on_note: Callable[[Note], None] = lambda note: None
         self.on_board: "Callable[[str, float, Optional[int]], None]" = lambda fid, at, worth: None
+        # Under how many credits, with the first-time bonus, a kind of life is small: the member's own limit.
+        self.small_under: Callable[[], int] = lambda: SMALL_USUAL * 1_000_000
         # The system that ED-Finder has told of, and what is new for the codex on its planets.
         self.new_here = new_here
         # Held for a moment at a time.
@@ -1087,7 +1126,7 @@ class Life:
             hauls = entry.get("event") == "StartJump" and self.hauls()
             with self.lock:
                 self.newest = fid
-                planets = self.each.setdefault(fid, Planets())
+                planets = self._of(fid)
                 before, there = planets.at, planets.there
                 changed = planets.entry(entry) or planets.there != there
                 note, worth = planets.note(entry, before), planets.sampled_now(entry)
@@ -1105,7 +1144,7 @@ class Life:
         where they are now."""
         try:
             with self.lock:
-                planets = self.each.setdefault(fid, Planets())
+                planets = self._of(fid)
                 at = planets.at
                 planets.entry(entry)
                 # What was said at the time is not said once more.
@@ -1122,7 +1161,7 @@ class Life:
             return
         try:
             with self.lock:
-                changed = self.each.setdefault(fid, Planets()).elsewhere(sampled, as_of)
+                changed = self._of(fid).elsewhere(sampled, as_of)
         except Exception:  # noqa: BLE001 - an answer that cannot be read marks nothing
             logger.exception("ED-Finder: what was sampled elsewhere could not be read")
             return
@@ -1144,8 +1183,18 @@ class Life:
             self.told = True
             self.changed()
 
+    def _of(self, fid: str) -> Planets:
+        """That commander's planets, with the member's limit of today."""
+        planets = self.each.setdefault(fid, Planets())
+        planets.under = self.small_under()
+        return planets
+
     def _shown(self) -> Optional[Planets]:
         planets = self.each.get(self.fid or self.newest or "")
+        if planets is not None and planets.under != self.small_under():
+            # They typed another limit: which planet stands first may change with it.
+            planets.under = self.small_under()
+            planets._choose()
         return planets if planets is not None and planets.there else None
 
     def lines_now(self, most: int = PLANETS_SHOWN) -> "list[str]":
