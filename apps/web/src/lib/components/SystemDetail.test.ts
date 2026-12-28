@@ -45,7 +45,6 @@ import warFactions from '../../../cypress/fixtures/journeys/factions/hr-5295.jso
 import told from '../../../cypress/fixtures/journeys/ports/system-ports.json';
 import { detailOf } from '$lib/system-map/recorded-systems';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
-import { detailOf } from '$lib/system-map/recorded-systems';
 
 vi.mock('$lib/api/client', async (loadOriginal) => {
   const original = await loadOriginal<typeof import('$lib/api/client')>();
