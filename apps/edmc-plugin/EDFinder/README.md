@@ -117,6 +117,24 @@ docked at last is done, when the game closes, or when you untick the box.
 The older overlay has no dark ground for its lines, so there they are harder to read over a
 bright planet.
 
+**If a panel is not there.** Open **File**, **Settings**, **ED-Finder** in EDMC (version 0.25.1 on): the
+line under **How solid the panel is** says what stands in the way, or when a panel was last sent to the
+overlay. The same is written to EDMC's log, in one line that begins with `ED-Finder:`.
+
+- **EDMCModernOverlay has "Here" and "Note" switched off.** The overlay can switch every plugin's
+  panels off and on: `!ovr off` and `!ovr on`, typed in the game's chat, or its own settings. What is
+  switched off it does not draw, and it tells nobody. Type `!ovr on` in the game's chat. (`!ovr status`
+  there lists what is on and off: ours are **Tracker**, **Here** and **Note**.)
+- **EDMC does not see the game running.** Nothing is drawn until it does; the example is sent all the same.
+- **The overlay did not take the panel: ...** What was sent, and what the overlay answered.
+- **Sent to the overlay at 20:41: 80 pieces.** The plugin has done its part. If you see nothing, the
+  overlay does not draw: type `!ovr test` in the game's chat, which shows the overlay's own picture.
+  If that is not there either, the fault is not ours: see EDMCModernOverlay's own settings and guide.
+  It draws over a game that runs in a window or in borderless mode.
+
+To learn which panels are switched off the plugin reads one file that EDMCModernOverlay keeps in its own
+folder on your PC (`overlay_groupings.user.json`). It changes nothing there and sends nothing of it.
+
 The panel starts on the right, near the top, where Raven Colonial's plugin has its own too:
 switch one of the two off, or put this one **On the left**. It is as large on every screen, and
 the overlay's own settings make its text larger or smaller.
@@ -326,6 +344,8 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
+  The example depends on nothing but the overlay: it comes whatever system you are in, and at once.
+  If it does not, the line under **How solid the panel is** says why (see "If a panel is not there" above).
   The panel lets half of the game show through, so that the game's own keys behind it can still be seen,
   and is darker just behind its words, so that those can be read over a bright planet.
   **How solid the panel is** below the box changes that: 0 is dark behind the words only, 100 hides the game
