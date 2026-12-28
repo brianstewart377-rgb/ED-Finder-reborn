@@ -1,0 +1,232 @@
+sudo tee /run/edfinder-quiet-question.sh >/dev/null <<'QUIET_QUESTION_END' && sudo systemd-run --quiet --collect --unit=edfinder-quiet-question --description="ED-Finder: count quiet areas (reads only)" -p StandardOutput=truncate:/var/tmp/edfinder-quiet-answer.txt -p StandardError=inherit /bin/bash /run/edfinder-quiet-question.sh && echo "Started. Nothing is changed by it."
+#!/bin/bash
+# ED-Finder: a question for the Pi about quiet areas. It only reads the database.
+PSQL=(docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres psql -X -q -At -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5)
+JOBS="edfinder-galaxy-update edfinder-state-refresh edfinder-backup-full edfinder-backup-again edfinder-backup-small edfinder-backup-test edfinder-update"
+STARTS="150 210 270 420 990"
+HEAT=/sys/class/thermal/thermal_zone0/temp
+
+running() {
+  local job state
+  for job in $JOBS; do
+    state=$(systemctl is-active "$job.service" 2>/dev/null)
+    case "$state" in active|activating|reloading|deactivating) echo "$job"; return 0;; esac
+  done
+  return 1
+}
+
+echo "QUIET AREAS (nothing is changed), begun $(date -u '+%Y-%m-%d %H:%M') UTC"
+now=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) ))
+for start in $STARTS; do
+  if [ $(( (start - now + 1440) % 1440 )) -lt 45 ]; then
+    echo "NOT STARTED: a nightly job or a backup begins within 45 minutes. Try again an hour after it has begun."
+    exit 0
+  fi
+done
+if job=$(running); then
+  echo "NOT STARTED: $job is running. Try again when it has ended."
+  exit 0
+fi
+sizes=$("${PSQL[@]}" <<'SQL'
+SET default_transaction_read_only = on;
+SET statement_timeout = '20s';
+SELECT g.relation_schema, greatest(10, x.systems / 200), x.systems
+  FROM v3_meta.current_canonical_generation c JOIN v3_meta.canonical_generation g USING (generation_id)
+ CROSS JOIN (SELECT count(DISTINCT system_id64) AS systems FROM v3_observe.body_flag_sighting) x;
+SQL
+)
+IFS='|' read -r galaxy parts systems <<<"$sizes"
+if ! [[ "$galaxy" =~ ^[a-z0-9_]+$ && "$parts" =~ ^[0-9]+$ ]]; then
+  echo "NOT STARTED: the database did not answer."
+  exit 0
+fi
+
+read -r -d '' PART <<'SQL'
+SET default_transaction_read_only = on;
+SET statement_timeout = '20s';
+SET jit = off;
+WITH first AS MATERIALIZED (
+  SELECT DISTINCT ON (system_id64, body_id) system_id64 AS s, body_id AS b, source_record_ts AS came, walked, mapped
+    FROM v3_observe.body_flag_sighting WHERE mod(abs(hashint8(system_id64)::bigint), :parts) = :part
+   ORDER BY system_id64, body_id, source_record_ts
+), heard AS MATERIALIZED (
+  SELECT s, min(came) AS came, count(*) FILTER (WHERE walked IS NOT NULL) AS checked,
+         count(*) FILTER (WHERE walked) AS walked, count(*) FILTER (WHERE mapped AND walked IS NOT NULL) AS mapped
+    FROM first GROUP BY s
+)
+SELECT 'N', place.x_ly, place.y_ly, place.z_ly, extract(epoch FROM came)::bigint, checked, walked, mapped
+  FROM heard LEFT JOIN LATERAL (SELECT x_ly, y_ly, z_ly FROM :"galaxy".systems WHERE id64 = s OFFSET 0) place ON true
+UNION ALL
+SELECT 'D', NULL, NULL, NULL, NULL, NULL, NULL, NULL;
+WITH first AS MATERIALIZED (
+  SELECT DISTINCT ON (system_id64, body_id) system_id64 AS s, body_id AS b, source_record_ts AS came, walked, mapped, discovered
+    FROM v3_observe.body_flag_sighting WHERE mod(abs(hashint8(system_id64)::bigint), :parts) = :part
+   ORDER BY system_id64, body_id, source_record_ts
+), seen AS MATERIALIZED (
+  SELECT * FROM first WHERE walked IS NOT NULL
+), body AS MATERIALIZED (
+  SELECT f.*, p.* FROM seen f CROSS JOIN LATERAL (
+    SELECT body_pk, surface_gravity_g AS g, source_updated_at AS told, source_updated_at >= f.came - interval '1 day' AS renewed
+      FROM :"galaxy".bodies
+     WHERE system_id64 = f.s AND frontier_body_id = f.b::bigint AND lifecycle_state = 'ACTIVE'
+       AND body_class = 'High metal content world' AND surface_temperature_k BETWEEN 165 AND 450 AND surface_gravity_g <= 0.62
+       AND atmosphere_classification_id = ANY (ARRAY(SELECT atmosphere_classification_id
+             FROM v3_vocab.atmosphere_classification WHERE display_name ~* '^(hot )?thin '))
+    OFFSET 0) p
+), planet AS MATERIALIZED (
+  SELECT * FROM body
+   WHERE NOT EXISTS (SELECT 1 FROM v3_state.system_state x WHERE x.system_id64 = s OFFSET 0)
+     AND NOT EXISTS (SELECT 1 FROM :"galaxy".bodies x WHERE x.system_id64 = s AND is_main_star
+                        AND coalesce(spectral_class, body_class) ~ '^[OBAG]([^A-Za-z]|$)' OFFSET 0)
+), found AS MATERIALIZED (
+  SELECT * FROM planet WHERE NOT renewed OR discovered
+), spot AS MATERIALIZED (
+  SELECT q.s, q.came, place.x_ly, place.y_ly, place.z_ly
+    FROM (SELECT s, min(came) AS came FROM found GROUP BY s) q
+   CROSS JOIN LATERAL (SELECT x_ly, y_ly, z_ly FROM :"galaxy".systems WHERE id64 = q.s OFFSET 0) place
+), area AS MATERIALIZED (
+  SELECT spot.*, home.ly, around.n30, around.ody30
+    FROM spot
+    LEFT JOIN LATERAL (SELECT position <-> cube(ARRAY[spot.x_ly, spot.y_ly, spot.z_ly]) AS ly FROM v3_state.reach_anchor
+         ORDER BY position <-> cube(ARRAY[spot.x_ly, spot.y_ly, spot.z_ly]) LIMIT 1) home ON true
+   CROSS JOIN LATERAL (
+     SELECT count(*) AS n30, count(*) FILTER (WHERE n.source_updated_at >= '2021-05-19 11:30+00') AS ody30
+       FROM generate_series(floor(spot.x_ly / 10.0 - 3)::int, floor(spot.x_ly / 10.0 + 3)::int) gx
+      CROSS JOIN generate_series(floor(spot.y_ly / 10.0 - 3)::int, floor(spot.y_ly / 10.0 + 3)::int) gy
+      CROSS JOIN generate_series(floor(spot.z_ly / 10.0 - 3)::int, floor(spot.z_ly / 10.0 + 3)::int) gz
+      CROSS JOIN LATERAL (
+        SELECT source_updated_at FROM :"galaxy".systems
+         WHERE macro_grid_key = greatest(1, ('x' || encode(substring(sha256(convert_to(
+                 concat_ws(chr(31), 'macro-grid-v1', gx, gy, gz), 'UTF8')) FROM 1 FOR 8), 'hex'))::bit(64)::bigint & 9223372036854775807)
+           AND lifecycle_state = 'ACTIVE' AND id64 <> spot.s AND source_updated_at < spot.came - interval '7 days'
+           AND (x_ly - spot.x_ly) ^ 2 + (y_ly - spot.y_ly) ^ 2 + (z_ly - spot.z_ly) ^ 2 <= 900
+        OFFSET 0) n
+   ) around
+)
+SELECT 'P', area.x_ly::text, area.y_ly::text, area.z_ly::text, extract(epoch FROM area.came)::bigint::text,
+       CASE WHEN renewed THEN '3 renewed since' WHEN told < '2021-05-19 11:30+00' THEN '0 before Odyssey'
+            WHEN told < found.came - interval '2 years' THEN '1 Odyssey to 2 years' ELSE '2 younger' END,
+       CASE WHEN n > 1 THEN '2 or more' WHEN n > 0 THEN '1' ELSE 'not known' END,
+       CASE WHEN g <= 0.28 THEN '0.28' WHEN g <= 0.35 THEN '0.35' ELSE '0.62' END,
+       (ARRAY['1 to 10', '2 to 25', '3 to 50', '4 to 100', '5 to 200', '6 to 500', '7 to 1000', '8 over'])[
+         1 + width_bucket(area.ly, ARRAY[10.0, 25, 50, 100, 200, 500, 1000]::float8[])],
+       walked::int::text, area.n30::text, area.ody30::text
+  FROM found JOIN area USING (s)
+  LEFT JOIN LATERAL (SELECT signal_count AS n FROM :"galaxy".body_signal_current
+       WHERE body_pk = found.body_pk AND (renewed OR observed_at < found.came)
+         AND signal_type_id = (SELECT signal_type_id FROM v3_vocab.signal_type WHERE display_name = 'Biological')
+       OFFSET 0) life ON true
+UNION ALL
+SELECT 'X', count(*)::text, (count(*) FILTER (WHERE walked))::text, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+  FROM planet WHERE renewed AND discovered IS NOT TRUE
+UNION ALL
+SELECT 'E', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL;
+SQL
+
+read -r -d '' SUMS <<'PY'
+import math, sys
+near, planets, parts, new, no_place, halves = [], [], 0, [0, 0], 0, [0, 0]
+for line in sys.stdin:
+    c = line.rstrip("\n").split("|")
+    if c[0] == "PARTS":
+        parts = int(c[1])
+        print("Counting in", parts, "parts. Systems the listener has heard of:", c[2], flush=True)
+    elif c[0] == "N" and c[1] == "":
+        no_place += 1
+    elif c[0] == "N":
+        near.append((float(c[1]), float(c[2]), float(c[3]), int(c[4]), int(c[5]), int(c[6]), int(c[7])))
+    elif c[0] == "P":
+        planets.append(dict(at=(float(c[1]), float(c[2]), float(c[3])), came=int(c[4]), record=c[5], life=c[6], g=c[7],
+                            people=c[8], walked=int(c[9]), n30=int(c[10]), ody30=int(c[11])))
+    elif c[0] == "D":
+        halves[0] += 1
+    elif c[0] == "E":
+        halves[1] += 1
+        if halves[1] % 10 == 0:
+            print("part", halves[1], "done", flush=True)
+    elif c[0] == "X":
+        new[0] += int(c[1]); new[1] += int(c[2])
+    elif c[0] == "STOP":
+        print("STOPPED EARLY:", c[1], flush=True)
+ball, cube = {}, {}
+for n in near:
+    ball.setdefault(tuple(int(v // 200) for v in n[:3]), []).append(n)
+    cube.setdefault(tuple(int(v // 100) for v in n[:3]), []).append(n)
+STEPS = [(dx, dy, dz) for dx in range(-2, 3) for dy in range(-2, 3) for dz in range(-2, 3) if dx * dx + dy * dy + dz * dz <= 4]
+def name(checked, share):
+    if checked < 10:
+        return "0 under 10 checked"
+    return "1 quiet, under 1 in 20" if share < 0.05 else "2 to 1 in 5" if share < 0.2 else "3 busy, 1 in 5 and over"
+def around(p):
+    checked = walked = mapped = 0
+    cx, cy, cz = (int(v // 200) for v in p["at"])
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for n in ball.get((cx + dx, cy + dy, cz + dz), ()):
+                    if n[3] < p["came"] and 0 < math.dist(p["at"], n[:3]) <= 200:
+                        checked += n[4]; walked += n[5]; mapped += n[6]
+    return name(checked, mapped / max(checked, 1)), name(checked, walked / max(checked, 1))
+def cells(p):
+    checked = mapped = 0
+    cx, cy, cz = (int(v // 100) for v in p["at"])
+    for dx, dy, dz in STEPS:
+        for n in cube.get((cx + dx, cy + dy, cz + dz), ()):
+            if n[3] < p["came"] and n[:3] != p["at"]:
+                checked += n[4]; mapped += n[6]
+    return name(checked, mapped / max(checked, 1))
+def uploads(p):
+    if p["n30"] < 10:
+        return "0 under 10 known"
+    share = p["ody30"] / p["n30"]
+    return "1 under half" if share < 0.5 else "2 to three quarters" if share < 0.75 else "3 three quarters and over"
+def people(p):
+    if not p["people"]:
+        return "0 not known"
+    return "1 to 50 ly" if p["people"][:1] <= "3" else "2 to 1000 ly" if p["people"][:1] <= "7" else "3 over 1000 ly"
+def weight(p):
+    return "light" if p["g"] == "0.28" else "heavier"
+def table(title, head, key):
+    sums = {}
+    for p in planets:
+        s = sums.setdefault(key(p), [0, 0, set(), set()])
+        s[0] += 1; s[1] += p["walked"]; s[2].add(p["at"])
+        if p["walked"]:
+            s[3].add(p["at"])
+    print(title)
+    print(head + " | planets | walked_on | systems | with_walked")
+    for k in sorted(sums):
+        s = sums[k]
+        print(" | ".join([*k, str(s[0]), str(s[1]), str(len(s[2])), str(len(s[3]))]))
+for p in planets:
+    p["A"], p["W"] = around(p)
+    p["C"], p["B"] = cells(p), uploads(p)
+print("Planets found before, with the game word on walking:", len(planets), " New to everybody or not said (left out):", new[0],
+      "of which walked on", new[1], " Systems heard of that the galaxy has no place for:", no_place)
+table("TABLE G: planets checked earlier within 200 ly that somebody had mapped, then weight", "mapped_near_by | weight", lambda p: (p["A"], weight(p)))
+table("TABLE G2: the same without weight", "mapped_near_by", lambda p: (p["A"],))
+table("TABLE N: as G, counted by cells of 100 ly as a nightly table would hold it", "mapped_in_cells | weight", lambda p: (p["C"], weight(p)))
+table("TABLE W: planets checked earlier within 200 ly that somebody had walked on, then weight", "walked_near_by | weight", lambda p: (p["W"], weight(p)))
+table("TABLE H: known systems within 30 ly with an upload since Odyssey, then weight", "uploads_near_by | weight", lambda p: (p["B"], weight(p)))
+table("TABLE I: the two together", "mapped_near_by | uploads_near_by", lambda p: (p["A"], p["B"]))
+table("TABLE J: mapped near by, then how near people live, then weight", "mapped_near_by | to_people | weight", lambda p: (p["A"], people(p), weight(p)))
+table("TABLE K: the planet own record, then mapped near by", "record | mapped_near_by", lambda p: (p["record"], p["A"]))
+table("TABLE L: mapped near by, then life told, then weight", "mapped_near_by | life | weight", lambda p: (p["A"], p["life"], weight(p)))
+table("TABLE M: uploads near by, then how near people live", "uploads_near_by | to_people", lambda p: (p["B"], people(p)))
+print("END:", min(halves), "of", parts, "parts")
+PY
+
+{
+  echo "PARTS|$parts|$systems"
+  for (( part = 0; part < parts; part++ )); do
+    if [ "$SECONDS" -gt 1800 ]; then echo "STOP|30 minutes are over"; break; fi
+    if job=$(running); then echo "STOP|$job began"; break; fi
+    for wait in 1 2 3 4 5 6; do
+      [ -r "$HEAT" ] && [ "$(cat "$HEAT")" -ge 75000 ] || break
+      sleep 30
+    done
+    "${PSQL[@]}" -v galaxy="$galaxy" -v parts="$parts" -v part="$part" <<<"$PART"
+    sleep 2
+  done
+} | python3 -c "$SUMS"
+QUIET_QUESTION_END
