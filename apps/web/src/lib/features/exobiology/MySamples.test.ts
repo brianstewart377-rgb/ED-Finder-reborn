@@ -34,6 +34,7 @@ import {
   olderHeading,
   olderInShort,
   lastMonths,
+  isFinished,
   placeOf,
   restOf,
   worthOf,
@@ -1458,5 +1459,17 @@ describe('samples that were sold and never seen here', () => {
     asked.mockResolvedValue(only({}));
     await openAndRead();
     expect(screen.queryByTestId('exo-unseen')).toBeNull();
+  });
+});
+
+describe('an answer from before the site said whether a sample is done', () => {
+  it('goes by the three scans', () => {
+    const [, one] = recorded.holdings;
+    const older = { ...one.samples[0], finished: undefined };
+    expect(isFinished(older as never)).toBe(true);
+    expect(isFinished({ ...older, scans: 2 } as never)).toBe(false);
+    expect(isFinished({ ...older, scans: 3, finished: false } as never)).toBe(
+      false,
+    );
   });
 });
