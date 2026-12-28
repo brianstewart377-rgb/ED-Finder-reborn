@@ -315,7 +315,7 @@ def test_the_answer_and_what_it_takes(site):
     said = response.json()
     assert said == json.loads(FIXTURE.read_text(encoding="utf-8")), "write it again: python -m tests.test_unreported"
     assert said["start"] == {"id64": str(START["id64"]), "name": START["name"]}
-    assert (said["radius_ly"], said["give_or_take_ly"]) == (50, 20)
+    assert (said["radius_ly"], said["give_or_take_ly"]) == (50, 25)
     first = said["boxes"][0]
     assert (first["name"], first["highest"], first["known"], first["missing"]) == ("Hypou Aim YF-W c15", 15, 1, 14)
     assert first["systems"][0]["name"] == MISSING

@@ -26,6 +26,7 @@ from edfinder_api.cpe import (
     Plan,
     Site,
     evaluate_economies,
+    place_of,
     evaluate_plan,
 )
 from edfinder_api.cpe.catalogue import planner_facilities
@@ -149,11 +150,16 @@ class Probes:
         return self._found[key]
 
     def weak(self) -> int:
-        """What one weak link is worth. 0 where the system has one body: no
-        link can cross between bodies there."""
+        """What one weak link is worth. 0 where the system has one body, or a
+        star and its belts alone: no link can cross between bodies there."""
         key = ("weak",)
         if key not in self._found:
-            refs = [body.body_ref for body in self._bodies[:2]]
+            # Two bodies that do not count at one place, whatever their order.
+            at = place_of(self._bodies)
+            apart: dict[str, str] = {}
+            for body in self._bodies:
+                apart.setdefault(at.get(body.body_ref, body.body_ref), body.body_ref)
+            refs = list(apart.values())[:2]
             catalogue = planner_facilities()
             sender = min(facility_id for facility_id, template in catalogue.items()
                          if template.economy and not template.is_port)
@@ -220,6 +226,8 @@ def read_kept(
                        if site.status != "demolished" and site.body_ref is not None)
 
     catalogue = planner_facilities()
+    # A build in a star's belt counts at the star.
+    at = place_of(economy_bodies)
     top: dict[tuple[str, str], str] = {}
     strength: dict[str, dict[str, int]] = {}
     weak_senders: Counter[tuple[str, str]] = Counter()
@@ -228,22 +236,23 @@ def read_kept(
     for port in economies.ports:
         site = by_id[port.site_id]
         if port.role in ("main", "remaining_planetary"):
-            top[(site.body_ref, site.slot_kind)] = site.site_id
+            top[(at.get(site.body_ref, site.body_ref), site.slot_kind)] = site.site_id
             strength[site.site_id] = {economy.name: hundredths(economy.strength)
                                       for economy in port.economies}
         elif port.role == "converted":
             # A port that another leads sends one weak link for each economy
             # it starts with (all it has).
             for economy in port.economies:
-                weak_senders[(site.body_ref, economy.name)] += 1
+                weak_senders[(at.get(site.body_ref, site.body_ref), economy.name)] += 1
     for site in sites:
         if site.status == "demolished" or site.body_ref is None or catalogue[site.facility_id].is_port:
             continue
         sent = probes.link(site.facility_id, site.body_ref, site.slot_kind)
         if sent:
-            facility_senders.append((site.body_ref, site.slot_kind, site.facility_id))
+            here = at.get(site.body_ref, site.body_ref)
+            facility_senders.append((here, site.slot_kind, site.facility_id))
             for economy in sent:
-                weak_senders[(site.body_ref, economy)] += 1
+                weak_senders[(here, economy)] += 1
     return Kept(
         sites=sites,
         t2=evaluation.after_plan.t2,

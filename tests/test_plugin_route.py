@@ -606,8 +606,11 @@ def test_what_is_unsold_and_what_another_pc_sends_are_asked_for_only_where_they_
     # Told with no lock held: the window may be waiting for it.
     free = []
     pilot.route.on_elsewhere = lambda told: free.append(pilot.route.lock.acquire(blocking=False) and not pilot.route.lock.release())
+    # And so is the window on the planets, of what was sampled on another PC: by the answer about what is unsold.
+    pilot.route.on_sampled = lambda whose, told: free.append((whose, told == heard[-1][1], pilot.route.lock.acquire(blocking=False)
+                                                                 and not pilot.route.lock.release()))
     pilot.later()
-    assert free == [True]
+    assert free == [True, (ONE, True, True)]
     # An ED-Finder from before 0.21.0 refuses the newer two: it is asked again without them, for an hour.
     pilot.site.answers = [422]
     assert pilot.later() == 0

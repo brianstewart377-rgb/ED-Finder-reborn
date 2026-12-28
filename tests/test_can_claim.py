@@ -18,11 +18,13 @@ RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 import json
 import math
 import os
 from pathlib import Path
+import re
 import uuid
 import zipfile
 
@@ -79,9 +81,27 @@ def nearest_first(record: dict, everything: dict[int, dict]) -> list[tuple[float
                    if other.get("population") and other["id64"] != record["id64"]), key=lambda pair: pair[0])
 
 
-def signs(record: dict) -> set[str]:
-    return {token[len("$SAA_SignalType_"):-1] for body in record["bodies"]
-            for token in ((body.get("signals") or {}).get("signals") or {}) if token.startswith("$SAA_SignalType_")}
+def signs(record: dict) -> dict[str, datetime]:
+    """Each kind of signal on its bodies, with when it was last seen."""
+    found: dict[str, datetime] = {}
+    for body in record["bodies"]:
+        held = body.get("signals") or {}
+        for token in held.get("signals") or {}:
+            if token.startswith("$SAA_SignalType_"):
+                kind, seen = token[len("$SAA_SignalType_"):-1], when(held.get("updateTime") or body["updateTime"])
+                found[kind] = max(found.get(kind, seen), seen)
+    return found
+
+
+# The day players could first claim a system.
+BEGAN = datetime(2025, 2, 26, tzinfo=timezone.utc)
+
+
+def stopping(record: dict) -> set[str]:
+    """The signals no colony has been made beside, read the slow way: Guardian
+    and Other, and Thargoid seen since claims began. Human never."""
+    return {kind for kind, seen in signs(record).items()
+            if kind in ("Guardian", "Other") or kind == "Thargoid" and seen >= BEGAN}
 
 
 def row_of(record: dict, everything: dict[int, dict], neighbours: int = can_claim.NEIGHBOURS) -> dict:
@@ -117,7 +137,8 @@ def from_the_records(asked: list[int], neighbours: int = can_claim.NEIGHBOURS) -
             continue
         state = can_claim.with_seller(can_claim.ClaimState(one, "free", False, None),
                                       row_of(record, everything, neighbours))
-        states.append(can_claim.with_signals(state, signs(record)) if state.claims == 1 else state)
+        states.append(replace(can_claim.with_signals(state, signs(record)),
+                              placed_site=can_claim.PLACED_SITES.get(one)) if state.claims == 1 else state)
     return json.loads(route.answer_of(states).model_dump_json())
 
 
@@ -152,9 +173,60 @@ def test_with_nobody_known_to_sell_the_nearest_people_still_say_the_least_it_tak
     assert with_row(system_id64=None, inhabited_ly=None).claims is None
 
 
-def test_only_the_signals_players_name_are_passed_on():
-    state = can_claim.with_signals(with_row(), {"Biological", "Human", "Guardian", "Planetary Mining Location"})
-    assert state.special_signals == ("Guardian", "Human")
+OLD, NEW = datetime(2023, 10, 21, 3, 45, 53, tzinfo=timezone.utc), datetime(2026, 12, 22, 22, 1, 5, tzinfo=timezone.utc)
+
+
+def test_a_human_signal_does_not_stop_a_claim_and_is_passed_on_with_when_it_was_seen():
+    """Wregoe DB-W b57-2 has one Human signal, of October 2023, and nothing else."""
+    state = can_claim.with_signals(with_row(), {"Human": OLD})
+    assert (state.claims, state.special_signals, state.seen_signals) == (1, (), (("Human", OLD),))
+    # Seen last week, it is the same: a carrier that is parked there today.
+    assert can_claim.with_signals(with_row(), {"Human": NEW}).special_signals == ()
+
+
+def test_guardian_and_other_signals_stop_it_whenever_they_were_seen():
+    state = can_claim.with_signals(with_row(), {
+        "Biological": NEW, "Human": OLD, "Guardian": OLD, "Other": NEW, "Planetary Mining Location": NEW})
+    assert (state.special_signals, state.seen_signals) == (("Guardian", "Other"), (("Human", OLD),))
+    assert stopping(records()[GUARDIANS]) == {"Guardian"} == set(
+        can_claim.with_signals(with_row(), signs(records()[GUARDIANS])).special_signals)
+
+
+def test_a_thargoid_signal_stops_it_only_if_seen_since_players_could_claim():
+    """Col 285 Sector ZT-F b12-2 had them in the war, last in November 2024, and
+    is a colony. ZT-F b12-3 beside it had them in November 2026, and is empty."""
+    began = can_claim.CLAIMS_BEGAN
+    assert began == BEGAN
+    war = can_claim.with_signals(with_row(), {"Thargoid": datetime(2024, 11, 30, tzinfo=timezone.utc)})
+    assert (war.special_signals, [kind for kind, _ in war.seen_signals]) == ((), ["Thargoid"])
+    since = can_claim.with_signals(with_row(), {"Thargoid": datetime(2026, 11, 1, tzinfo=timezone.utc)})
+    assert (since.special_signals, since.seen_signals) == (("Thargoid",), ())
+    # To the second, and with no time on record it counts as new.
+    for seen, stops in ((began - timedelta(seconds=1), False), (began, True), (None, True)):
+        assert bool(can_claim.with_signals(with_row(), {"Thargoid": seen}).special_signals) is stops
+
+
+def test_the_systems_where_the_game_put_a_site_are_named_with_their_sources():
+    listed = json.loads((Path(can_claim.__file__).with_name("placed_sites.json")).read_text(encoding="utf-8"))
+    assert len(listed["systems"]) == len(can_claim.PLACED_SITES) == 36
+    assert set(can_claim.PLACED_SITES.values()) == {"inra_base", "abandoned_settlement", "generation_ship"} == set(
+        route.SystemClaimState.model_fields["placed_site"].annotation.__args__[0].__args__)
+    assert all(source.startswith("https://") for source in listed["sources"]) and len(listed["sources"]) >= 4
+    # DG Canum Venaticorum, an INRA base, and Charick Drift, a generation ship
+    # that has no signal on record at all.
+    assert (can_claim.PLACED_SITES[9467047585193], can_claim.PLACED_SITES[2999774611819]) == (
+        "inra_base", "generation_ship")
+    # None is among the test's own systems, so what those say is by their signals.
+    assert not set(can_claim.PLACED_SITES) & set(records())
+
+
+def test_the_search_leaves_out_what_the_line_warns_of_and_nothing_else():
+    rule = can_claim.no_special_signals_sql("v3_gen_x", "s.system_id64")
+    assert "'Guardian', 'Other'" in rule and "'Human'" not in rule
+    assert "IN ('Thargoid'))) AND found.observed_at >= TIMESTAMPTZ '2025-02-26T00:00:00+00:00'" in rule
+    for one in can_claim.PLACED_SITES:
+        assert re.search(rf"\b{one}\b", rule)
+    assert rule.count("(") == rule.count(")")
 
 
 def test_the_real_systems_give_what_a_person_would_read_in_their_records():
@@ -164,7 +236,10 @@ def test_the_real_systems_give_what_a_person_would_read_in_their_records():
         1, 4.79, "Wregoe ZN-X c28-28")
     assert now["special_signals"] == []
     assert (ruins["claims"], round(ruins["seller"]["distance_ly"], 2), ruins["special_signals"]) == (
-        1, 1.69, ["Guardian", "Human"])
+        1, 1.69, ["Guardian"])
+    # Its Human signals are said too, with the day the last of them was seen.
+    assert ruins["seen_signals"] == [{"signal": "Human", "seen_at": "2026-12-22T22:01:05Z"}]
+    assert (now["seen_signals"], now["placed_site"], ruins["placed_site"]) == ([], None, None)
     # Sol is nearer, and has no station that sells.
     assert (round(far["inhabited_ly"], 1), far["seller"]["system_name"], far["claims"]) == (37.9, "Deriv-Dar", 8)
     assert (home["status"], home["seller"], home["claims"]) == ("inhabited", None, None)
@@ -433,7 +508,7 @@ MODES = ["force_generic_plan", "force_custom_plan"]
 def test_at_the_pis_sizes_no_big_table_is_read_whole(sized_database, sellers, mode):
     for statement, values in (
             (can_claim.STATES_SQL, [EMPTY]), (can_claim.SELLERS_SQL, SELLERS_ASKED),
-            (can_claim.SIGNALS_SQL, [EMPTY, list(can_claim.SPECIAL_SIGNALS)])):
+            (can_claim.SIGNALS_SQL, [EMPTY, list(can_claim.ASKED_SIGNALS)])):
         found = nodes(sized_database, statement, values, mode, sellers)
         whole = [one["Relation Name"] for one in found if one["Node Type"] in ("Seq Scan", "Sample Scan")]
         assert not set(whole) & BIG, whole

@@ -129,3 +129,64 @@ def test_the_systems_hold_what_this_release_changed() -> None:
             for site in system['sites'] if site['site_id'] in system['markets'] and site['body_ref'] == body['body_ref']}
     assert {kind for kind, _ in held} >= {'earth_like_world', 'water_giant'}
     assert any(unknown for _, unknown in held)
+
+
+# -- a base in a star's belt ---------------------------------------------------------
+
+
+BELT = json.loads((ROOT / 'tests/fixtures/belt_base/a-base-in-a-stars-belt.json').read_text(encoding='utf-8'))
+
+
+def test_a_base_in_a_stars_belt_reads_what_the_game_shows() -> None:
+    """A whole real system by the very request the page sends, in which the
+    belt is a place of its own: the two space farms at the star count for the
+    base in its belt, by strong links."""
+    import asyncio
+    import os
+
+    os.environ.setdefault('CORS_ORIGINS', 'https://belt-base-test.invalid')
+    import httpx
+    from fastapi import FastAPI
+
+    from edfinder_api.config import limiter
+    from edfinder_api.routers import plan as plan_route
+
+    async def check() -> httpx.Response:
+        limiter.reset()
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.include_router(plan_route.router)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://plan.test') as client:
+            return await client.post('/api/v1/plan/evaluate', json=BELT['request'])
+
+    answer = asyncio.run(check())
+    assert answer.status_code == 200, answer.text
+    ports = {port['site_id']: port for port in answer.json()['economies']['now']}
+    for site_id, market in BELT['markets'].items():
+        assert {economy['name']: round(economy['strength'] * 100) for economy in ports[site_id]['economies']
+                if economy['strength']} == market
+    # The base is still given where it stands: the page looks ports up by that.
+    base = next(site for site in BELT['sites'] if site['facility_id'] == 'asteroid_base')
+    assert base['body_ref'].startswith('belt:') and ports[base['site_id']]['body_ref'] == base['body_ref']
+    assert BELT['markets'][base['site_id']]['Agriculture'] == 80
+
+
+def at_the_star(*others, counts_at='star'):
+    """A base in a star's belt, and other ports at the star: each port's role and figures."""
+    belt = EconomyBody('belt', 'star', kind=None, has_rings=True, counts_at=counts_at)
+    result = evaluate_economies(
+        (Site('base', 'asteroid_base', 'belt', 'orbital', 'complete'),
+         *(Site(facility, facility, 'star', 'orbital', 'complete') for facility in others)),
+        (STAR, belt), EconomySystem('pristine'), 'now')
+    return {port.site_id: (port.role, port.body_ref, port.supports) for port in result.ports}
+
+
+def test_the_base_and_the_ports_at_its_star_have_one_leader() -> None:
+    # The higher tier leads; of two alike, the one built first.
+    assert at_the_star('orbis_t3') == {
+        'base': ('converted', 'belt', 'orbis_t3'), 'orbis_t3': ('main', 'star', None)}
+    assert at_the_star('coriolis_station')['base'] == ('main', 'belt', None)
+    assert at_the_star('orbital_outpost_military')['orbital_outpost_military'] == ('converted', 'star', 'base')
+    # A belt whose star is not on record is a place of its own.
+    for nowhere in (None, 'gone'):
+        assert {role for role, _, _ in at_the_star('orbis_t3', counts_at=nowhere).values()} == {'main'}

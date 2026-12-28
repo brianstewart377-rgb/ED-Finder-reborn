@@ -516,10 +516,22 @@
             placeholder={longest === null ? '' : figure(longest, 2)}
             bind:value={typedRange}
             onchange={keepRange}
+            aria-describedby={longest === null ? undefined : 'planned-range-is'}
             data-planned-range
           />
         </Field>
       </div>
+      {#if longest !== null}
+        <!-- The grey figure in the box is the site's own, and no setting of the ship's. -->
+        <p id="planned-range-is" class="range-is" data-planned-range-is>
+          {#if jumpRange(typedRange) === null}
+            {figure(longest, 2)} ly is your longest jump lately. Type your ship's
+            own if you fly another.
+          {:else}
+            Your longest jump lately was {figure(longest, 2)} ly.
+          {/if}
+        </p>
+      {/if}
     </details>
   {:else}
     {@render itsName()}
@@ -879,6 +891,12 @@
     grid-template-columns: minmax(0, 1fr) 6.5rem;
     gap: 0.6rem;
     margin-top: 0.6rem;
+  }
+  .range-is {
+    margin: 0.4rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
   }
   .whole {
     display: flex;
