@@ -10,6 +10,7 @@
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { starsAndPlanets } from '$lib/domain/stars-and-planets';
   import { amount, economyLabel } from '$lib/features/explore/economy-words';
   import Term from '$lib/features/explore/Term.svelte';
   import {
@@ -77,6 +78,7 @@
   const star = $derived(
     detail.bodies.find((body) => body.isMainStar === true) ?? null,
   );
+  const known = $derived(starsAndPlanets(detail.bodies).length);
   const landable = $derived(
     detail.bodies.filter((body) => body.isLandable === true).length,
   );
@@ -206,8 +208,8 @@
           </li>
         {/if}
         <li>
-          <strong>{landable}</strong> landable of {detail.bodies.length}
-          {detail.bodies.length === 1 ? 'body' : 'bodies'}
+          <strong>{landable}</strong> landable of {known}
+          {known === 1 ? 'body' : 'bodies'}
         </li>
       </ul>
       {#if lived.ports.length > 0}
@@ -241,8 +243,8 @@
     {:else}
       <ul class="figures">
         <li>
-          <strong>{detail.bodies.length}</strong>
-          {detail.bodies.length === 1 ? 'body' : 'bodies'}
+          <strong>{known}</strong>
+          {known === 1 ? 'body' : 'bodies'}
         </li>
         <li><strong>{landable}</strong> landable</li>
         {#if counted && mine.ground}

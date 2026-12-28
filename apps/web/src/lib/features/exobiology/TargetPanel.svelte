@@ -19,15 +19,13 @@
     bonusReason,
     chanceReasons,
     chanceText,
-    goodSignals,
     millions,
     onDay,
     percent,
     planetPay,
-    STRATUM,
     payFigures,
     starReason,
-    waterInTheAir,
+    whatSignalsSay,
   } from './exobiology';
 
   let {
@@ -209,24 +207,11 @@
             know.
           </li>
         {/if}
-        {#if target.finds[0].species_id === STRATUM && typeof target.finds[0].chance === 'number' && !waterInTheAir(target)}
-          <li>
-            Look at the planet's biological signals.
-            {#if goodSignals(target) === 3}
-              Three or more is a very good sign, and fewer on a planet as light
-              as this usually are not.
-            {:else}
-              Two or more is a very good sign, one {target.temperature_k < 200
-                ? 'is about even on a planet as cold as this'
-                : 'usually is not'}, and none means move on.
-            {/if}
-          </li>
-        {:else}
-          <li>
-            Look at the planet's biological signals. With none, move on.
-            Otherwise map it: the map lists what grows there.
-          </li>
-        {/if}
+        <li>
+          Look at the planet's biological signals.
+          {whatSignalsSay(target) ??
+            'With none, move on. Otherwise map it: the map lists what grows there.'}
+        </li>
         {#if onVents}
           <li data-testid="exo-vents">
             {#if target.geological_signals === 0}

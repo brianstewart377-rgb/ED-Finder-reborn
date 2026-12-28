@@ -689,10 +689,21 @@ export function waterInTheAir(target: ExobiologyTarget): boolean {
   return /\bwater\b/i.test(target.atmosphere);
 }
 
-/** From how many signals of life on Stratum is nearly sure: a planet light enough
- * for the other well paid kinds has them too, and with 2 it is mostly those. */
-export function goodSignals(target: ExobiologyTarget): 2 | 3 {
-  return target.gravity_g <= 0.2753 ? 3 : 2;
+/** What the number of life signals says of Stratum on a planet where nobody has
+ * counted them, by the site's own table (rules.json). Null where the number does not
+ * tell, and in a list from before the site said it. */
+export function whatSignalsSay(target: ExobiologyTarget): string | null {
+  const from = target.land_from_signals;
+  if (
+    !from ||
+    target.finds[0].species_id !== STRATUM ||
+    typeof target.finds[0].chance !== 'number' ||
+    waterInTheAir(target)
+  )
+    return null;
+  if (from === 1)
+    return '1 is enough: Stratum is nearly always there. With none, move on.';
+  return `With ${from} or more Stratum is very likely there. With ${from - 1} the chance is ${percent(target.chance_with_one_fewer ?? 0)}${from === 2 ? '. With none, move on.' : ', and with fewer it is less.'}`;
 }
 
 /** What to look at before landing on a planet, short enough to read beside
@@ -717,9 +728,11 @@ export function whatToCheck(target: ExobiologyTarget): string {
   }
   if (typeof first.chance === 'number') {
     const stratum = first.species_id === STRATUM;
-    if (signals === null && stratum && !waterInTheAir(target))
-      return `${land}land if it has ${goodSignals(target)} or more life signals.`;
-    if (!stratum && first.chance >= NEAR_CERTAIN)
+    if (signals === null && whatSignalsSay(target))
+      return target.land_from_signals === 1
+        ? `${land}land if it has life.`
+        : `${land}land if it has ${target.land_from_signals} or more life signals.`;
+    if (first.chance >= NEAR_CERTAIN && !(stratum && signals === null))
       return signals === null
         ? `${land}land if it has life.`
         : `${land}land. It has ${signals === 1 ? '1 life signal' : `${signals} life signals`}.`;

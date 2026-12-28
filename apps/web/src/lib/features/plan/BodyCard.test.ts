@@ -242,9 +242,12 @@ describe('what the body is', () => {
     expect(features()).toMatchObject({ Volcanism: 'None' });
     cleanup();
     const sol = classedPlan('sol');
-    const air = (name: string) => {
+    const air = (name: string, atmosphere?: string) => {
+      const found = resolvePlanLocations(sol).find(
+        (location) => location.name === name,
+      )!;
       show(
-        resolvePlanLocations(sol).find((location) => location.name === name)!,
+        atmosphere ? { ...found, body: { ...found.body!, atmosphere } } : found,
         {
           model: { system_id64: sol.system_id64, sites: [], slots: {} },
           bodies: sol,
@@ -256,8 +259,10 @@ describe('what the body is', () => {
       return said;
     };
     expect(air('Venus')).toBe('Hot thick Carbon dioxide');
-    // The game names no atmosphere for one: it is all air.
+    // The game names no atmosphere for one: it is all air. A few records say
+    // that a giant has none.
     expect(air('Jupiter')).toBeUndefined();
+    expect(air('Jupiter', 'No atmosphere')).toBeUndefined();
   });
 
   it('gives a star no surface lines, and counts its asteroid belts as its rings', () => {
