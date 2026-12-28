@@ -37,6 +37,7 @@
     best,
     picked,
     been = null,
+    counted = null,
     claim,
     note,
     compared,
@@ -59,6 +60,9 @@
     picked: boolean;
     /** What the member's journals say of it, in full, where they do. */
     been?: string | null;
+    /** What the slots the member counted there make of it, where that is
+     * something else. */
+    counted?: string | null;
     /** Whether it can be claimed; null while that is on its way. */
     claim: ClaimLine | null;
     /** The member's own bookmark or note on it. */
@@ -94,6 +98,12 @@
   // The best one has the same figures large, but for the gauge's own.
   const figures = $derived(barsOf(system, page, dials[0]?.label === SLOTS));
 </script>
+
+{#snippet mine()}
+  {#if counted}<p class="counted" data-by-my-counts>
+      With your counts: {counted}.
+    </p>{/if}
+{/snippet}
 
 <li
   class="economy-result"
@@ -142,6 +152,7 @@
         />
       </div>
       <EconomySummary {system} {context} explain />
+      {@render mine()}
       {#if only}<StrengthBar numbers={only} />{/if}
       <FigureRow {figures} />
     {:else}
@@ -151,6 +162,7 @@
         </div>
         <div class="screen">
           <EconomySummary {system} {context} />
+          {@render mine()}
           {#each bars as bar (bar.label)}<StatBar {...bar} />{/each}
         </div>
       </div>
@@ -244,6 +256,11 @@
     gap: 0.5rem;
     min-width: 0;
     height: 100%;
+  }
+  .counted {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.45;
   }
   .pair {
     --gauge-size: 4.4rem;

@@ -42,6 +42,7 @@ FOR_EVERYBODY = {
     "GET /api/local/autocomplete": "systems' names",
     "POST /api/find/economy": "Find (it looks at who asks only to give members a place)",
     "GET /api/find/economy/system/{id64}": "one system's economies",
+    "POST /api/find/economy/system/{id64}": "the same by the slots somebody counted there: worked out, and kept nowhere",
     "GET /api/map/systems": "the map's stars",
     "GET /api/v1/generation": "which galaxy is live",
     "GET /api/v1/systems/{system_id}": "a system",
@@ -150,7 +151,8 @@ def test_what_can_be_sent_signed_out_is_worked_out_or_signs_in_or_out():
     A new one here needs a better reason than that it is easier so."""
     assert {name for name in ADDRESSES if not name.startswith("GET ")} & set(FOR_EVERYBODY) == {
         # Answers a question too long for an address, and keeps nothing.
-        "POST /api/find/economy", "POST /api/v1/can-claim", "POST /api/v1/plan/evaluate", "POST /api/v1/plan/sell",
+        "POST /api/find/economy", "POST /api/find/economy/system/{id64}", "POST /api/v1/can-claim",
+        "POST /api/v1/plan/evaluate", "POST /api/v1/plan/sell",
         "POST /api/v1/auth/frontier/invite", "POST /api/v1/auth/logout"}
 
 

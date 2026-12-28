@@ -17,7 +17,11 @@ import { queryClient } from '$lib/api/query';
 import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
 import { parseId64 } from '$lib/domain/id64';
 import { CLAIM_STATES } from '$lib/features/claims/fixtures';
-import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
+import {
+  HD_16_I,
+  hd52057,
+  recordedSystemEconomies,
+} from '$lib/features/explore/economy-fixtures';
 import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTestHost.svelte';
 import {
   inspectHref,
@@ -430,6 +434,26 @@ describe('the line under the name', () => {
         new RegExp(
           `^/build/plan\\?system=${inspectedId}&find=\\d+\\.Tourism\\*`,
           'u',
+        ),
+      ),
+    );
+  });
+
+  it('takes to Plan what Find said of a pair: one body, with its slots shared', async () => {
+    vi.mocked(api.getSystemEconomies).mockResolvedValue({
+      ...hd52057('pair'),
+      id64: inspectedId,
+    });
+    arriveFrom('by=economy&economy=Industrial+Refinery');
+    render(InspectPageTestHost);
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Plan here' })).toHaveAttribute(
+        'href',
+        expect.stringMatching(
+          new RegExp(
+            `&find=${HD_16_I}\\.Industrial\\*\\w+\\*4\\.Refinery\\*\\w+\\*3$`,
+            'u',
+          ),
         ),
       ),
     );

@@ -811,7 +811,11 @@ describe('shared system detail', () => {
       dialog.querySelector('[data-source-product="station-observations"]'),
     ).toBeNull();
     await waitFor(() =>
-      expect(mockedGetEconomies).toHaveBeenCalledWith(next, expect.anything()),
+      expect(mockedGetEconomies).toHaveBeenCalledWith(
+        next,
+        expect.anything(),
+        {},
+      ),
     );
     complete(lp6341Economies());
     await waitFor(() => expect(facts.querySelector('time')).not.toBeNull());

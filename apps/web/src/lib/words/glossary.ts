@@ -168,7 +168,7 @@ export const GLOSSARY = {
   // -- Find and System ---------------------------------------------------------
   'up-to': entry(
     'Up to',
-    'How strong an economy gets if every ground slot of that body is for it. 1.0 here is 100% in Plan and in the game. Builds in orbit add more.',
+    'How strong an economy gets with every ground slot of that body. A pair shares them. Where you counted them, your count is used. 1.0 is 100% in Plan and in the game. Builds in orbit add more.',
     'find',
   ),
   pure: entry('Pure', 'A port here gets this economy and no other.', 'find'),

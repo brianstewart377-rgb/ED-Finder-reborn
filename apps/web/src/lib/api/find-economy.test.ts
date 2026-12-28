@@ -7,9 +7,11 @@ import {
   recordedText,
   SOL,
 } from '$lib/features/explore/economy-fixtures';
+import { readFileSync } from 'node:fs';
 import { parseId64 } from '$lib/domain/id64';
 import {
   findByEconomy,
+  getSystemEconomies,
   normalizeEconomyResponse,
   pageIsUncounted,
   SOL_ID64,
@@ -182,6 +184,57 @@ describe('Find by economy: an answer, as the page lists it', () => {
     expect(recorded('refinery-near-sol').page).toMatchObject({
       total: 1000,
       navigable_total: 1000,
+    });
+  });
+});
+
+describe('one system: asking the API', () => {
+  const SOL_ANSWER = readFileSync(
+    'cypress/fixtures/journeys/sol-economies.json',
+    'utf8',
+  );
+  const sent = async (...question: Parameters<typeof getSystemEconomies>) => {
+    const fetchMock = answerWith(SOL_ANSWER);
+    const answer = await getSystemEconomies(...question);
+    const request = fetchMock.mock.calls[0]?.[0] as Request;
+    const { pathname, searchParams } = new URL(request.url);
+    expect(pathname).toBe(`/api/find/economy/system/${SOL_ID64}`);
+    // A site from before has no card of the search in its answer.
+    expect(answer.asked).toBeNull();
+    fetchMock.mockRestore();
+    return {
+      method: request.method,
+      query: [...searchParams].map((one) => one.join('=')),
+      body: request.method === 'POST' ? await request.json() : null,
+    };
+  };
+
+  it('names the economies and the order of a search, and posts what was counted', async () => {
+    expect(await sent(SOL_ID64)).toEqual({
+      method: 'GET',
+      query: [],
+      body: null,
+    });
+    expect(
+      await sent(SOL_ID64, undefined, {
+        economies: ['Industrial', 'Refinery'],
+      }),
+    ).toEqual({
+      method: 'GET',
+      query: ['economies=Industrial', 'economies=Refinery'],
+      body: null,
+    });
+    expect(
+      await sent(SOL_ID64, undefined, {
+        economies: ['Tourism'],
+        order: 'purest',
+      }),
+    ).toMatchObject({ query: ['economies=Tourism', 'order=purest'] });
+    const ground_slots = { '1657324673349716331': 2 };
+    expect(await sent(SOL_ID64, undefined, { ground_slots })).toEqual({
+      method: 'POST',
+      query: [],
+      body: { economies: [], ground_slots },
     });
   });
 });

@@ -20,7 +20,7 @@ but for the body's distance from the arrival star, which the card shows.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from edfinder_api.cpe.body_facts import BodyFacts, body_facts
@@ -133,6 +133,8 @@ class PlannerInputs:
     # The Plan page's ground-slot prediction for each body (None: none made).
     slots: Mapping[str, int | None]
     rows: Mapping[str, Mapping[str, Any]]
+    # The bodies whose ground slots a member counted (``with_counts``).
+    counted: frozenset[str] = frozenset()
 
 
 def mechanics(rows: SystemRows) -> tuple[dict[int, dict[str, Any]], list[dict[str, Any]], set[int]]:
@@ -186,6 +188,13 @@ def planner_inputs(rows: SystemRows) -> PlannerInputs:
     return PlannerInputs(tuple(bodies), system, slots, by_ref)
 
 
+def with_counts(inputs: PlannerInputs, counts: Mapping[str, int]) -> PlannerInputs:
+    """The same system with the ground slots a member counted in the game in
+    the place of the predicted ones. A body it does not have is left out."""
+    counted = {ref: slots for ref, slots in counts.items() if ref in inputs.slots}
+    return replace(inputs, slots={**inputs.slots, **counted}, counted=frozenset(counted))
+
+
 def landable(inputs: PlannerInputs) -> dict[str, bool]:
     """Whether each body can be landed on."""
     return {ref: row["is_landable"] is True for ref, row in inputs.rows.items()}
@@ -197,6 +206,7 @@ def facts_for(inputs: PlannerInputs) -> list[BodyFacts]:
 
 
 def system_ground_slots(inputs: PlannerInputs) -> int:
-    """The predicted ground slots of all the system's bodies together."""
+    """The ground slots of all the system's bodies together, as predicted, or
+    as counted where a member counted them."""
     return sum(slots for ref, slots in inputs.slots.items()
                if slots and inputs.rows[ref]["is_landable"] is True)

@@ -4,6 +4,7 @@ import type {
   CatalogueViewportRequest,
   DistanceAnchor,
   EconomyFindRequest,
+  EconomiesQuestion,
 } from './client';
 
 /**
@@ -134,9 +135,21 @@ export const queryKeys = {
   /** What a claim on one system opens. */
   claimOpens: (id64: string) =>
     [...queryKeys.all, 'can-claim', 'opens', id64] as const,
-  /** Every economy a body of one system suits (Find's facts). */
-  systemEconomies: (id64: Id64) =>
-    [...queryKeys.all, 'system', id64, 'economies'] as const,
+  /** Every economy a body of one system suits (Find's facts), with what is asked
+   *  for beside them; the member's own counts last. */
+  systemEconomies: (
+    id64: Id64,
+    { economies = [], order, ground_slots }: EconomiesQuestion = {},
+  ) =>
+    [
+      ...queryKeys.all,
+      'system',
+      id64,
+      'economies',
+      economies.join('+'),
+      order ?? null,
+      ground_slots ?? null,
+    ] as const,
   autocomplete: (query: string) =>
     [...queryKeys.all, 'explore', 'autocomplete', query] as const,
   /**

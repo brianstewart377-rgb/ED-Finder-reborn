@@ -18,7 +18,14 @@ import {
   type ExploreSystem,
 } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
-import { recordedSystemEconomies } from './economy-fixtures';
+import {
+  countedAtHd52057,
+  countedNothing,
+  HD_16_I,
+  hd52057,
+  HD_52057,
+  recordedSystemEconomies,
+} from './economy-fixtures';
 import { claimAnswer } from '$lib/features/claims/fixtures';
 import recordedOpens from '$lib/features/opens/__fixtures__/claim-opens.json';
 import { compare } from '$lib/persistence/stores';
@@ -139,6 +146,7 @@ describe('comparison panel', () => {
     queryClient.clear();
     localStorage.clear();
     compare.set([]);
+    countedNothing();
   });
   afterEach(() => {
     cleanup();
@@ -430,7 +438,9 @@ describe('comparison panel', () => {
       savedEntry('13865093965225', { name: 'LHS 1047', elw_count: 1 }),
     ]);
     const exportCsv = captureCsv();
-    render(CompareTestHost, { props: { asked: ['Extraction'] } });
+    render(CompareTestHost, {
+      props: { asked: { economies: ['Extraction'], order: 'strongest' } },
+    });
     const extraction = await waitFor(() => {
       const row = metricRow(/^Extraction$/);
       expect(row).toHaveTextContent('7.4 at Persephone');
@@ -462,7 +472,9 @@ describe('comparison panel', () => {
       savedEntry('10477373803', { name: 'Sol' }),
       savedEntry('6131166483162', { name: 'LP 634-1' }),
     ]);
-    render(CompareTestHost, { props: { asked: ['Extraction'] } });
+    render(CompareTestHost, {
+      props: { asked: { economies: ['Extraction'], order: 'strongest' } },
+    });
     const chosen = screen.getByRole('combobox', { name: 'Compare for' });
     expect(chosen).toHaveValue('Extraction');
     await fireEvent.change(chosen, { target: { value: 'Refinery' } });
@@ -474,6 +486,107 @@ describe('comparison panel', () => {
     expect(metricRow(/^Strongest economy$/)).toHaveTextContent(
       'Industrial 2.6 at body 1 a',
     );
+  });
+
+  /** HD 52057 as the site answers what it is asked, with a count or without. */
+  function answerHd52057(): void {
+    vi.mocked(getSystemEconomies).mockImplementation(
+      async (_id64, _signal, { economies = [], ground_slots } = {}) =>
+        hd52057(
+          ground_slots
+            ? economies.length > 1
+              ? 'counted_pair'
+              : 'counted'
+            : economies.length > 1
+              ? 'pair'
+              : economies.length
+                ? 'purest'
+                : undefined,
+        ),
+    );
+    compare.set([savedEntry(HD_52057, { name: 'HD 52057' })]);
+  }
+  const lastAsked = () =>
+    vi.mocked(getSystemEconomies).mock.calls.at(-1)?.[2] ?? null;
+  const planned = () =>
+    new URL(
+      screen
+        .getByRole('link', { name: 'Plan here: HD 52057' })
+        .getAttribute('href')!,
+      'http://localhost',
+    ).searchParams.get('find');
+
+  it('says of a pair what Find says of it, and takes the same to Plan', async () => {
+    answerHd52057();
+    render(CompareTestHost, {
+      props: {
+        asked: { economies: ['Industrial', 'Refinery'], order: 'strongest' },
+      },
+    });
+    await waitFor(() =>
+      expect(metricRow(/^Industrial$/)).toHaveTextContent('4.8 at body 16 i'),
+    );
+    expect(metricRow(/^Refinery$/)).toHaveTextContent('5.0 at body 16 i');
+    expect(lastAsked()).toEqual({ economies: ['Industrial', 'Refinery'] });
+    expect(
+      screen.getAllByRole('rowheader', { name: /slots there/ }),
+    ).toHaveLength(1);
+    // One of the two alone was body 6, with six Industrial hubs.
+    expect(planned()).toMatch(
+      new RegExp(
+        `^${HD_16_I}\\.Industrial\\*\\w+\\*4\\.Refinery\\*\\w+\\*3$`,
+        'u',
+      ),
+    );
+    const chosen = screen.getByRole('combobox', { name: 'Compare for' });
+    expect(chosen).toHaveDisplayValue('Industrial + Refinery');
+    // One of them by itself, and back.
+    await fireEvent.change(chosen, { target: { value: 'Refinery' } });
+    await waitFor(() =>
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('9.8 at body 16 i'),
+    );
+    expect(lastAsked()).toEqual({});
+    await fireEvent.change(chosen, { target: { value: 'as-asked' } });
+    expect(metricRow(/^Refinery$/)).toHaveTextContent('5.0 at body 16 i');
+  });
+
+  it('after Purest names the purest body, and says that it is that', async () => {
+    answerHd52057();
+    render(CompareTestHost, {
+      props: { asked: { economies: ['Extraction'], order: 'purest' } },
+    });
+    await waitFor(() =>
+      expect(metricRow(/^Extraction, purest$/)).toHaveTextContent(
+        '7.4 at body 7',
+      ),
+    );
+    expect(lastAsked()).toEqual({ economies: ['Extraction'], order: 'purest' });
+    const chosen = screen.getByRole('combobox', { name: 'Compare for' });
+    expect(chosen).toHaveDisplayValue('Extraction, purest');
+    await fireEvent.change(chosen, { target: { value: 'Extraction' } });
+    await waitFor(() =>
+      expect(metricRow(/^Extraction$/)).toHaveTextContent('11.4 at body 6'),
+    );
+  });
+
+  it('goes by the slots the member counted, and says so', async () => {
+    answerHd52057();
+    render(CompareTestHost, {
+      props: { asked: { economies: ['Refinery'], order: 'strongest' } },
+    });
+    await waitFor(() =>
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('9.8 at body 16 i'),
+    );
+    expect(document.querySelector('[data-compare-counted]')).toBeNull();
+    countedAtHd52057(2);
+    await waitFor(() =>
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('7.2 at body 6'),
+    );
+    expect(lastAsked()).toEqual({ ground_slots: { [HD_16_I]: 2 } });
+    expect(document.querySelector('[data-compare-counted]')).toHaveTextContent(
+      'Where you counted ground slots, the numbers go by your count.',
+    );
+    expect(planned()).toMatch(/^828662331604460109\.Refinery\*\w+\*6$/u);
   });
 
   it('says where Find keeps no facts for a system, and retries one that could not be read', async () => {
