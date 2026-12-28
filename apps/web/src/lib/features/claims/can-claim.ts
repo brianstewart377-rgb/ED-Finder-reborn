@@ -72,6 +72,15 @@ export function dayOf(
 export const lightYearsAway = (ly: number): string =>
   `${figureTo(ly, ly < 100 ? 1 : 0)} ly`;
 
+/** The same beside how many claims it takes, one for each 15 ly: "just over 15
+ * ly" for 15.0008, which is out of one claim's reach and would read "15.0 ly". */
+function lightYearsToClaim(ly: number, reach = CLAIM_REACH_LY): string {
+  const shown = Number(ly.toFixed(ly < 100 ? 1 : 0));
+  return ly > shown && shown > 0 && shown % reach === 0
+    ? `just over ${figure(shown)} ly`
+    : lightYearsAway(ly);
+}
+
 const several = (claims: number): string =>
   `at least ${figure(claims)} claims in a row`;
 
@@ -125,13 +134,13 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
       tone: 'not-yet',
       words: `Not yet: ${several(claims)}`,
       inARow: several(claims),
-      whole: `Not yet: ${several(claims)}, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsAway(seller?.distance_ly ?? inhabited ?? 0)} away`,
+      whole: `Not yet: ${several(claims)}, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsToClaim(seller?.distance_ly ?? inhabited ?? 0, reach)} away`,
       behind: [
         'It takes more if there is no free system in the right place.',
         ...(seller
           ? []
           : [
-              `Nobody near it is known to sell claims. The nearest inhabited system is ${lightYearsAway(inhabited ?? 0)} away.`,
+              `Nobody near it is known to sell claims. The nearest inhabited system is ${lightYearsToClaim(inhabited ?? 0, reach)} away.`,
             ]),
       ],
       seller,
@@ -241,7 +250,7 @@ export function sellerWords(
     ]
       .filter(Boolean)
       .join(', '),
-    where: `${lightYearsAway(seller.distance_ly)} away`,
+    where: `${lightYearsToClaim(seller.distance_ly)} away`,
     seen: seen
       ? `Last seen selling claims on ${seen}.`
       : 'Not known when it was last seen.',

@@ -43,6 +43,7 @@ import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures'
 import nobodyLivesThere from '../../../cypress/fixtures/journeys/lp-634-1/factions.json';
 import warFactions from '../../../cypress/fixtures/journeys/factions/hr-5295.json';
 import told from '../../../cypress/fixtures/journeys/ports/system-ports.json';
+import { detailOf } from '$lib/system-map/recorded-systems';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => {
@@ -904,6 +905,30 @@ describe('shared system detail', () => {
       'data-selected-body-id',
       '3',
     );
+  });
+
+  it('counts the bodies as the game does, without the empty points that pairs circle', async () => {
+    // Maia: 50 stars and planets, and six such points beside them in our data.
+    const maia = detailOf('maia');
+    expect(maia.bodies).toHaveLength(56);
+    const last = maia.bodies.findLast((body) => body.bodyType === 'planet')!;
+    mockedGetSystem.mockResolvedValueOnce(maia);
+    const first = render(SystemDetailTestHost, { props: { id64: maia.id64 } });
+    const glance = await screen.findByRole('region', { name: 'At a glance' });
+    expect(glance).toHaveTextContent('50 bodies');
+    expect(screen.queryByText('Bodies', { selector: 'dt' })).toBeNull();
+    expect(await openTab('Bodies')).toHaveTextContent('50 bodies. Select one');
+    first.unmount();
+
+    // One planet short: the points do not stand in for it.
+    queryClient.clear();
+    mockedGetSystem.mockResolvedValueOnce({
+      ...maia,
+      bodies: maia.bodies.filter((body) => body !== last),
+    });
+    render(SystemDetailTestHost, { props: { id64: maia.id64 } });
+    await screen.findByRole('heading', { name: 'Maia' });
+    expect(detailValue('Bodies')).toBe('49 of 50 known');
   });
 
   it('says the day it was updated by the game’s own clock, as the pop-out beside it does', async () => {

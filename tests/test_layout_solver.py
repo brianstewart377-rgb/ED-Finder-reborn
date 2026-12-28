@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from edfinder_api.cpe import Plan, evaluate_economies, evaluate_plan
+from edfinder_api.cpe import EconomyBody, EconomySystem, Plan, Site, evaluate_economies, evaluate_plan
 from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.goods import all_goods, closed_markets, goods_of
@@ -39,7 +39,7 @@ from edfinder_api.layout_solver import (
 from edfinder_api.layout_solver import __main__ as command
 from edfinder_api.layout_solver import highs, solving
 from edfinder_api.layout_solver import stops as stops_module
-from edfinder_api.layout_solver.engine import is_big_port
+from edfinder_api.layout_solver.engine import Probes, is_big_port
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "layout_solver"
 HR_W, PRAEA = "cats-paw-sector-hr-w-d1-4", "praea-euq-wv-w-b2-2"
@@ -56,6 +56,12 @@ def real(name: str):
     """A real system, and its bodies' references by short name."""
     problem = problem_from_json(request(name))
     return problem, {label: ref for ref, label in problem.body_names.items()}
+
+
+def without_ports_at_the_star():
+    """Praea, whose star has two belts, with nothing built at that star."""
+    problem, ref = real(PRAEA)
+    return replace(problem, sites=tuple(site for site in problem.sites if site.body_ref != ref["star"])), ref
 
 
 def hr_w_targets(ref) -> tuple[Target, ...]:
@@ -200,12 +206,93 @@ def test_the_ground_port_below_an_orbital_one_can_be_a_target():
 
 
 def test_an_asteroid_belt_takes_only_an_asteroid_base():
-    problem, ref = real(PRAEA)
+    problem, ref = without_ports_at_the_star()
     solution = solve(problem, Options(targets=(Target("Extraction", body_ref=ref["A Belt"]),)))
     confirm(problem, solution)
     at_belt = [step for step in solution.new_sites if step.site.body_ref == ref["A Belt"]]
     assert [(step.site.facility_id, step.role) for step in at_belt] == [("asteroid_base", "port")]
     assert strongest_first(solution.targets[0], "Extraction")
+
+
+def test_a_belts_base_has_the_strong_links_of_what_is_built_at_its_star():
+    problem, ref = without_ports_at_the_star()
+    solution = solve(problem, Options(targets=(Target("Extraction", body_ref=ref["A Belt"]),)))
+    _, ports = confirm(problem, solution)
+    at_the_star = {step.site.site_id for step in solution.new_sites if step.site.body_ref == ref["star"]}
+    linked = {source for economy in ports[solution.targets[0].site_id].economies for item in economy.items
+              if item.kind == "strong_link" for source in item.source_site_ids}
+    assert at_the_star and linked == at_the_star
+
+
+def test_the_order_of_the_bodies_does_not_matter_to_a_star_and_its_belts():
+    problem, ref = without_ports_at_the_star()
+    star, belts = ref["star"], (ref["A Belt"], ref["B Belt"])
+    options = Options(targets=(Target("Extraction", body_ref=ref["A Belt"]),))
+
+    def answer(first: tuple[str, ...]):
+        """The same task with these bodies at the front of the list."""
+        def order(body):
+            return first.index(body.body_ref) if body.body_ref in first else len(first)
+
+        turned = replace(problem, bodies=tuple(sorted(problem.bodies, key=order)),
+                         economy_bodies=tuple(sorted(problem.economy_bodies, key=order)))
+        assert tuple(body.body_ref for body in turned.economy_bodies[:len(first)]) == first
+        solution = solve(turned, options)
+        confirm(turned, solution)
+        return solution.tonnes, solution.points_after, dict(solution.targets[0].economies), dict(solution.targets[0].weak)
+
+    as_sent = answer(())
+    assert as_sent[3]
+    assert answer((star, *belts)) == answer((*belts, star)) == answer(belts) == as_sent
+
+
+def test_a_weak_link_is_worth_the_same_wherever_the_belts_stand_in_the_list():
+    star, world = EconomyBody("star", kind="other_star"), EconomyBody("world", "star", kind="rocky_body")
+    belts = [EconomyBody(name, "star", has_rings=True, counts_at="star") for name in ("a", "b")]
+    for bodies in itertools.permutations((star, world, *belts)):
+        assert Probes(bodies, EconomySystem("pristine")).weak() == 5
+    # A star and its belts are one place: no weak link can be there.
+    assert Probes((star, *belts), EconomySystem("pristine")).weak() == 0
+
+
+def test_a_star_and_its_belts_have_one_leading_port():
+    problem, ref = real(PRAEA)
+    # The star has a port, so what is asked of its belt is asked of that port,
+    # and no base is put in the belt to take its place.
+    solution = solve(problem, Options(targets=(Target("Extraction", body_ref=ref["A Belt"]),), fill=True))
+    confirm(problem, solution)
+    belts = {ref["A Belt"], ref["B Belt"]}
+    assert (solution.targets[0].site_id, solution.targets[0].body_ref) == ("site-02", ref["star"])
+    assert not any(step.site.body_ref in belts for step in solution.new_sites)
+    # With none there yet, one belt gets a base and the other stays empty.
+    problem, ref = without_ports_at_the_star()
+    solution = solve(problem, Options(fill=True))
+    confirm(problem, solution)
+    assert [step.site.facility_id for step in solution.new_sites if step.site.body_ref in belts] == ["asteroid_base"]
+
+
+@pytest.mark.parametrize("base", [True, False])
+@pytest.mark.parametrize("beside", [None, "orbital_outpost_military", "coriolis_station", "orbis_t3"])
+@pytest.mark.parametrize("nested", [True, False])
+def test_the_solver_and_plan_agree_on_a_star_with_a_base_in_its_belt(base, beside, nested):
+    """Whatever stands at the star and in its belt, with room for more at both:
+    ``solve`` gives no answer that Plan's engine does not confirm."""
+    problem, ref = without_ports_at_the_star()
+    standing = [Site("base", "asteroid_base", ref["A Belt"], "orbital", "complete")] if base else []
+    standing += [Site("beside", beside, ref["star"], "orbital", "complete")] if beside else []
+    standing.append(Site("farm", "orbital_installation_space_farm", ref["star"], "orbital", "complete"))
+    problem = replace(problem, sites=(*problem.sites, *standing), bodies=tuple(
+        replace(body, orbital_slots=5) if body.body_ref == ref["star"] else body for body in problem.bodies))
+    for place, may_demolish in (("star", False), ("A Belt", True)):
+        solution = solve(problem, Options(targets=(Target("Agriculture", body_ref=ref[place]),),
+                                          nested_ports=nested, may_demolish=may_demolish))
+        _, ports = confirm(problem, solution) if not may_demolish else (None, {port.site_id: port for port in (
+            evaluate_economies(solution.sites, problem.economy_bodies, problem.system, "after_plan").ports)})
+        # The farm is a strong link for the one that leads, wherever that stands.
+        leads = ports[solution.targets[0].site_id]
+        assert leads.role == "main" and leads.body_ref in (ref["star"], ref["A Belt"])
+        assert sum(port.role == "main" and port.body_ref in (ref["star"], ref["A Belt"], ref["B Belt"])
+                   for port in ports.values()) == 1
 
 
 # -- points and order --------------------------------------------------------------
@@ -231,18 +318,22 @@ def test_points_below_zero_stop_only_the_steps_that_spend_them():
 
 
 def test_big_ports_are_paid_for_in_order_at_their_rising_cost():
-    problem, ref = real(PRAEA)
-    # Each belt has one free orbital slot, which only an asteroid base can
-    # take: to fill every slot both are built. Three big ports stand already.
-    solution = solve(problem, Options(fill=True, max_big_ports=2))
+    problem, ref = without_ports_at_the_star()
+    # A port at the belt and one in orbit of world 14 e, and no small ones: the belt takes
+    # only an asteroid base. Three big ports stand already.
+    small = frozenset(facility_id for facility_id, template in CATALOGUE.items()
+                      if template.is_port and not is_big_port(facility_id))
+    solution = solve(problem, Options(fill=True, max_big_ports=2, forbid=small, targets=(
+        Target("Extraction", body_ref=ref["A Belt"]), Target("Industrial", body_ref=ref["14 e"], port="orbital"))))
     steps, _ = confirm(problem, solution)
     big = [step.site for step in solution.new_sites if is_big_port(step.site.facility_id)]
-    assert sorted(site.body_ref for site in big) == sorted([ref["A Belt"], ref["B Belt"]])
+    assert sorted(site.body_ref for site in big) == sorted([ref["A Belt"], ref["14 e"]])
     assert [(steps[site.site_id].counted_port_number, steps[site.site_id].cost_t2) for site in big] == [(4, 7), (5, 9)]
     # They come last, after everything that earns the points they cost.
     assert [step.site for step in solution.new_sites[-2:]] == big
-    # Every free slot whose count is known is used: 44 in orbit, 37 on the ground.
-    assert len(solution.new_sites) == 81 and solution.proven
+    # Every free slot whose count is known is used, 45 in orbit and 37 on the
+    # ground, but the other belt's.
+    assert len(solution.new_sites) == 82 and solution.proven
 
 
 def test_with_big_ports_off_none_is_built():
@@ -591,7 +682,7 @@ def test_when_the_time_runs_out_the_best_found_so_far_is_given(monkeypatch):
     confirm(problem, solution)
     assert solution.new_sites and solution.proven is False
     monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.NOTHING_FOUND, []))
-    with pytest.raises(NoPlan, match="within the time limit of 60 s"):
+    with pytest.raises(NoPlan, match="in the time there is"):
         solve(problem, Options(targets=hr_w_targets(ref)))
 
 
@@ -749,7 +840,7 @@ def test_a_stop_that_saves_next_to_nothing_is_left_out(monkeypatch):
     found = solve_stops(problem, options)
     (only,) = found.stops
     assert found.left_out == 1 and only.strongest and not only.cheapest
-    assert (only.solution.tonnes, len(only.solution.new_sites)) == (498_330, 81)
+    assert (only.solution.tonnes, len(only.solution.new_sites)) == (390_884, 79)
     confirm(problem, only.solution)
     words = command.stops_in_words(problem, found, None)
     assert words[0].startswith("1 stop: the strongest layout, worked out in ")
@@ -757,13 +848,13 @@ def test_a_stop_that_saves_next_to_nothing_is_left_out(monkeypatch):
     assert stops_to_json(found)["left_out"] == 1
 
     # The stop left out is the cheapest way to fill the system: 49 t less, of
-    # 498,330 t, for a weaker layout. With the rule off it is there, and the
+    # 390,884 t, for a weaker layout. With the rule off it is there, and the
     # strongest is the layout it was.
     monkeypatch.setattr(stops_module, "WORTH_SHOWING", 0.0)
     both = solve_stops(problem, options)
     cheapest, strongest = both.stops
     assert both.left_out == 0 and cheapest.cheapest and strongest.strongest
-    assert (cheapest.solution.tonnes, strongest.solution.tonnes) == (498_281, 498_330)
+    assert (cheapest.solution.tonnes, strongest.solution.tonnes) == (390_835, 390_884)
     assert worth(cheapest.solution) < worth(strongest.solution) == worth(only.solution)
     assert command.stops_in_words(problem, both, None)[0].startswith("2 stops from the cheapest to the strongest")
 
@@ -796,7 +887,7 @@ def test_when_the_time_runs_out_the_stops_found_so_far_are_given(monkeypatch):
         " (The time ran out on this one: the best found so far.)")
 
     monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.NOTHING_FOUND, []))
-    with pytest.raises(NoPlan, match="within the time limit of 60 s"):
+    with pytest.raises(NoPlan, match="in the time there is"):
         solve_stops(problem, options)
 
 

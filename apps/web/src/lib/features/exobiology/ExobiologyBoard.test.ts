@@ -59,6 +59,7 @@ import {
   surest,
   totalLine,
   notWalkedOn,
+  whatSignalsSay,
   whatToCheck,
   whatToDo,
 } from './exobiology';
@@ -799,8 +800,8 @@ describe('all the high-value species', () => {
     const [target] = stop.targets;
     expect(target.finds.filter(({ counted }) => counted)).toHaveLength(2);
     expect(countedNames(target)).toBe('a Recepta');
-    expect(chanceText(leading(target))).toBe('97%');
-    expect(target.finds.map(chanceText)).toEqual(['71%', '26%']);
+    expect(chanceText(leading(target))).toBe('99%');
+    expect(target.finds.map(chanceText)).toEqual(['71%', '28%']);
     expect(whatToCheck(target)).toBe('land. Recepta is on its map.');
     asked.mockResolvedValue({ ...all, stops: [stop] });
     await openAndSearch();
@@ -1158,12 +1159,60 @@ describe('one target', () => {
     await openAndSearch();
     const old = await checklistOf(FIRST.targets[0], FIRST.system.name);
     expect(old).toHaveTextContent('Check the system map says you can land');
-    expect(old).toHaveTextContent('Two or more is a very good sign');
+    expect(old).toHaveTextContent(
+      "Look at the planet's biological signals. With 2 or more Stratum is very likely there. With 1 the chance is 49%. With none, move on.",
+    );
     await fireEvent.keyDown(window, { key: 'Escape' });
     const light = await checklistOf(FAR_STOP.targets[0], FAR_STOP.system.name);
     expect(light).toHaveTextContent(
-      'Three or more is a very good sign, and fewer on a planet as light as this usually are not.',
+      'With 4 or more Stratum is very likely there. With 3 the chance is 25%, and with fewer it is less.',
     );
+  });
+
+  it('says from how many life signals on to land, by the figures of the site', () => {
+    const planet: ExobiologyTarget = {
+      ...FIRST.targets[0],
+      landing: 'yes',
+      biological_signals: null,
+    };
+    const says = (from: number | null, fewer: number | null = null) => {
+      const one = {
+        ...planet,
+        land_from_signals: from,
+        chance_with_one_fewer: fewer,
+      };
+      return [whatToCheck(one), whatSignalsSay(one)];
+    };
+    // Under carbon dioxide-rich air one is enough, and the page said two.
+    expect(says(1)).toEqual([
+      'land if it has life.',
+      '1 is enough: Stratum is nearly always there. With none, move on.',
+    ]);
+    expect(says(2, 0.49)).toEqual([
+      'land if it has 2 or more life signals.',
+      'With 2 or more Stratum is very likely there. With 1 the chance is 49%. With none, move on.',
+    ]);
+    expect(says(4, 0.25)).toEqual([
+      'land if it has 4 or more life signals.',
+      'With 4 or more Stratum is very likely there. With 3 the chance is 25%, and with fewer it is less.',
+    ]);
+    // A list from before the site said it, and air where only a map can tell.
+    const onAMap = 'if it has life, map it, and land for Stratum.';
+    expect(says(null)).toEqual([onAMap, null]);
+    const wet = { ...planet, atmosphere: 'Thin Water', land_from_signals: 7 };
+    expect([whatToCheck(wet), whatSignalsSay(wet)]).toEqual([onAMap, null]);
+  });
+
+  it('says to land where one signal was counted and that is enough', () => {
+    const [target] = FIRST.targets;
+    const counted = (chance: number): ExobiologyTarget => ({
+      ...target,
+      landing: 'yes',
+      biological_signals: 1,
+      finds: [{ ...target.finds[0], basis: 'signals', chance }],
+    });
+    expect(whatToCheck(counted(0.99))).toBe('land. It has 1 life signal.');
+    expect(whatToCheck(counted(0.49))).toBe('map it, and land for Stratum.');
   });
 
   it('shuts on Escape and gives the focus back', async () => {

@@ -54,6 +54,26 @@ describe('what Find advised, in Plan’s address', () => {
   });
 
   it('puts nothing in orbit that stands on the ground and gets no slot', () => {
+    // Nobody knows how many slots there are: no number is said, and no "none".
+    const [first] = refinery.card!.picks;
+    const unknown = {
+      ...refinery,
+      card: {
+        picks: [
+          {
+            ...first,
+            body: { ...first.body, ground_slots: null },
+            numbers: first.numbers.map((numbers) => ({
+              ...numbers,
+              ground_slots_used: 0,
+            })),
+          },
+        ],
+      },
+    };
+    expect(adviceWords(read(planHereQuery(unknown))!, 'body 2')).toBe(
+      'Refinery at body 2, a port and Refinery hubs on the ground',
+    );
     // A pair where one gets them all, as at LP 634-1 1 a. No recorded pair has
     // it: this one is given such a share.
     const pair = recorded('industrial-refinery-near-sol').results[0];

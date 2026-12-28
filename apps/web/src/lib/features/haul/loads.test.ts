@@ -301,6 +301,17 @@ describe('every way round', () => {
       }
   });
 
+  it('counts no load too many, whichever carrier is named first', () => {
+    // After a round of 30,000 t there are 20,000 t left: the large one takes them alone.
+    const all = { steel: 50_000 };
+    const pair = [carrier('small', 10_000), carrier('large', 20_000)];
+    expect(loadByLoad(needed(all), [], pair).count).toBe(3);
+    expect(loadByLoad(needed(all), [], pair.toReversed()).count).toBe(3);
+    // And with more left than that it takes both.
+    const more = { steel: 50_001 };
+    expect(loadByLoad(needed(more), [], pair).count).toBe(4);
+  });
+
   it('is worked out in less than a blink', () => {
     for (const port of PORTS) {
       const before = performance.now();

@@ -8,6 +8,7 @@ import type {
   PlanBodiesV1,
   PlanFacilityV1,
   PlanProposalV1,
+  PlanProposalsV1,
   PlanProposeRequestV1,
   PlanRequestV1,
 } from '$lib/api';
@@ -179,7 +180,9 @@ export interface AskBody {
 
 /** Every body of the request with the ports that stand there: those built
  * or being built, and the planned ones too when they are kept. The system's
- * first port always stands. */
+ * first port always stands. A star has the ports in its belts too, as one of
+ * them leads the rest (cpe/economy.py), and its belts are then no places of
+ * their own to ask at. */
 export function askBodies(
   model: PlannerModel,
   facilities: readonly PlanFacilityV1[],
@@ -198,12 +201,24 @@ export function askBodies(
       (index === 0 || keepPlanned || site.status !== 'planned'),
   );
   const own = new Map(model.sites.map((site) => [site.site_id, site]));
-  return (request.bodies ?? []).map((body) => {
+  const bodies = request.bodies ?? [];
+  const refs = new Set(bodies.map((body) => body.body_ref));
+  const starOf = new Map(
+    bodies.flatMap(({ body_ref, is_belt, economy }) =>
+      is_belt && economy?.parent_ref && refs.has(economy.parent_ref)
+        ? [[body_ref, economy.parent_ref]]
+        : [],
+    ),
+  );
+  const home = (ref: string | null | undefined) =>
+    ref ? (starOf.get(ref) ?? ref) : null;
+  return bodies.flatMap(({ body_ref }) => {
     const here = standing
-      .filter((site) => site.body_ref === body.body_ref)
+      .filter((site) => home(site.body_ref) === home(body_ref))
       .flatMap((site) => own.get(site.site_id) ?? []);
+    if (here.length && starOf.has(body_ref)) return [];
     return {
-      body_ref: body.body_ref,
+      body_ref,
       orbital: here.filter((site) => site.slot_kind === 'orbital'),
       surface: here.filter((site) => site.slot_kind === 'surface'),
     };
@@ -325,24 +340,106 @@ export function weakLinkNote(stop: PlanProposalV1): string | null {
   if (stop.targets.length === 0) return null;
   const total = stop.new_sites.length;
   const weakOnly = stop.links?.weak_only ?? 0;
-  // A build that is there for a stat asked for is not one that does nothing.
-  const forStats = stop.new_sites.filter(
+  const asked = new Set(stop.targets.map((target) => target.site_id));
+  // The builds that add nothing to those ports. One that is there for a stat
+  // asked for is not one that does nothing, and one that earns points may be
+  // there to pay for the rest.
+  const others = stop.new_sites.filter(
     (site) =>
-      site.role !== 'port' &&
-      site.adds.length === 0 &&
-      (stop.floors ?? []).some((floor) => (site.stats?.[floor.stat] ?? 0) > 0),
-  ).length;
-  const none = (stop.links?.none ?? 0) - forStats;
+      !asked.has(site.site_id) &&
+      !site.adds.some((item) => asked.has(item.port_site_id)) &&
+      !(
+        site.role !== 'port' &&
+        (stop.floors ?? []).some((floor) => (site.stats?.[floor.stat] ?? 0) > 0)
+      ),
+  );
+  const earning = others.filter((site) => site.t2 > 0 || site.t3 > 0).length;
+  const none = others.length - earning;
   const lines: string[] = [];
   if (weakOnly > 0)
     lines.push(
       `${weakOnly} of ${counted(total, 'build')} help${weakOnly === 1 ? 's' : ''} the ports you asked about only by weak links (5% each).`,
+    );
+  if (earning > 0)
+    lines.push(
+      `${earning} of ${total} only earn${earning === 1 ? 's' : ''} points.`,
     );
   if (none > 0)
     lines.push(
       `${none} of ${total} do${none === 1 ? 'es' : ''} nothing for them.`,
     );
   return lines.length > 0 ? lines.join(' ') : null;
+}
+
+/** Whether a layout falls short of anything that was asked for. */
+export function fallsShort(stop: PlanProposalV1): boolean {
+  return (
+    stop.targets.some((target) => target.short_by.length > 0) ||
+    (stop.floors ?? []).some((floor) => floor.short_by > 0)
+  );
+}
+
+/** What stands over an answer that does not reach what was asked for: one
+ * line for the stats, one for the markets, null for what is reached. "No
+ * layout" is only said where that is proven. The solver takes a build down
+ * only where it wins enough, so with that allowed there may be a layout that
+ * gets there and costs more than it is worth. */
+export function missedLines(
+  result: PlanProposalsV1,
+  mayDemolish: boolean,
+): { stats: string | null; markets: string | null } {
+  const proven = result.stops.some((stop) => stop.proven);
+  const line = (goal: string): string =>
+    !proven
+      ? `The time ran out before a layout was found that ${goal}. These came nearest.`
+      : mayDemolish
+        ? `No layout ${goal} without demolishing more than it is worth. These come nearest.`
+        : `No layout ${goal}. These come as near as any can.`;
+  return {
+    stats: (result.missed_floors ?? 0) > 0 ? line('gets there') : null,
+    markets:
+      result.missed > 0 ||
+      result.stops.some((stop) =>
+        stop.targets.some((target) => target.short_by.length > 0),
+      )
+        ? line('gives every port the economy you asked for')
+        : null,
+  };
+}
+
+/** Where an economy asked for is not the strongest at its port but one of the
+ * two the port sells by: which other is ahead of it or level with it there.
+ * From the figures shown, so that it is true of the layout it stands under.
+ * Null where it is the strongest, or falls short. */
+export function secondPlace(
+  target: PlanProposalV1['targets'][number],
+): string | null {
+  if (target.second || target.short_by.length > 0) return null;
+  const figureOf = (name: string): number =>
+    Math.round(
+      (target.economies.find((one) => one.name === name)?.strength ?? 0) * 100,
+    );
+  const own = figureOf(target.first);
+  const other = target.economies.find((one) => one.name !== target.first);
+  if (!other || figureOf(other.name) < own) return null;
+  const [mine, theirs] = [target.first, other.name].map(ratingEconomyLabel);
+  return `${
+    figureOf(other.name) === own
+      ? `${mine} is level with ${theirs} here.`
+      : `${mine} comes second here, behind ${theirs}.`
+  } That is enough: a port sells what its two strongest economies make.`;
+}
+
+/** "Earns 1 Tier 3 point.": why a step is there that does nothing asked for by
+ * itself. What it costs is no part of it. */
+export function earnsWords(site: { t2: number; t3: number }): string | null {
+  const [t2, t3] = [Math.max(0, site.t2), Math.max(0, site.t3)];
+  const earns = [t2 ? `${t2} Tier 2` : '', t3 ? `${t3} Tier 3` : ''].filter(
+    Boolean,
+  );
+  return earns.length
+    ? `Earns ${earns.join(' and ')} point${t2 + t3 === 1 ? '' : 's'}.`
+    : null;
 }
 
 // -- what the member asked for last, kept in this browser ------------------------

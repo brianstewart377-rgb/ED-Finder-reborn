@@ -251,7 +251,7 @@ def test_with_fill_every_layout_uses_every_slot_and_planned_sites_can_be_kept():
 
 def test_a_layout_that_saves_next_to_nothing_is_left_out_and_counted():
     # Praea's world 14 b asked to sell mined goods first, every slot filled:
-    # the cheapest layout saves 49 t of the strongest's 498,330 t.
+    # the cheapest layout saves 49 t of the strongest's 390,884 t.
     asking, ref = real(PRAEA)
     asking["targets"] = [{"body_ref": ref["14 b"], "first": "Extraction"}]
     found = ask(dict(asking, fill=True)).json()
@@ -261,8 +261,8 @@ def test_a_layout_that_saves_next_to_nothing_is_left_out_and_counted():
     # by a weak link or not at all.
     assert (only["links"]["ports"], only["links"]["strong"]) == (0, 0)
     assert only["links"]["weak_only"] > only["links"]["none"] > 0
-    assert only["links"]["weak_only"] + only["links"]["none"] == 81
-    assert (only["cheapest"], only["strongest"], only["tonnes"], len(only["new_sites"])) == (False, True, 498_330, 81)
+    assert only["links"]["weak_only"] + only["links"]["none"] == 79
+    assert (only["cheapest"], only["strongest"], only["tonnes"], len(only["new_sites"])) == (False, True, 390_884, 79)
 
 
 def test_only_a_signed_in_member_is_given_anything(monkeypatch):
@@ -305,7 +305,7 @@ def test_the_time_limit_and_the_thread_are_the_servers(monkeypatch):
     answer = ask(hr_w())
     assert (answer.status_code, answer.json()) == (400, {
         "error": "no_layout",
-        "message": "No layout was found within the time limit of 0.001 s. Allow more time."})
+        "message": "No layout was found in the time there is. Asking for less at once may help."})
 
 
 def test_the_route_can_be_switched_off(monkeypatch):

@@ -11,7 +11,7 @@ rich-media preview cards in Discord, Reddit, Twitter, Slack, etc.
                                 database read.
   GET /api/share/og/{id64}   ── PNG (1200x630) preview card rendered
                                 with Pillow. Lazy: cached in Redis for
-                                7 days under `og:v3:{generation_id}:{id64}`.
+                                7 days under `og:v4:{generation_id}:{id64}`.
 
 Both lookups read the published V3 canonical generation through the same
 generation-pinned resolver as `/api/v1/systems/{id}` (`routers/v3.py`). The
@@ -47,6 +47,7 @@ from PIL import Image, ImageDraw, ImageFont
 from edfinder_api.config import limiter
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import cache_get, cache_set, get_readonly_pool
+from edfinder_api.find_inputs import known_bodies_sql
 from edfinder_api.routers.v3 import current_canonical_generation
 
 log = logging.getLogger(__name__)
@@ -117,7 +118,8 @@ class ShareSystem:
         self.x = float(row["x_ly"])
         self.y = float(row["y_ly"])
         self.z = float(row["z_ly"])
-        self.body_count = int(row["loaded_body_count"])
+        # Its stars and planets, as Find and the system's own page count them.
+        self.body_count = int(row["body_count"])
 
 
 async def _resolve_generation(pool: asyncpg.Pool) -> tuple[str, str]:
@@ -175,7 +177,8 @@ async def _resolve_pinned_generation(pool: asyncpg.Pool,
 
 async def _lookup_system(pool: asyncpg.Pool, schema: str, generation_id: str,
                          id64: int) -> Optional[ShareSystem]:
-    """One bounded read of the canonical system row; None when absent."""
+    """One bounded read of the canonical system row and a count of its bodies;
+    None when absent."""
     if id64 > INT64_MAX:
         # Canonical id64 is a signed bigint: a larger unsigned id cannot exist.
         return None
@@ -185,8 +188,9 @@ async def _lookup_system(pool: asyncpg.Pool, schema: str, generation_id: str,
         # become the retryable 503 within the lookup bound.
         row = await asyncio.wait_for(
             pool.fetchrow(
-                f"""SELECT id64,name,x_ly,y_ly,z_ly,loaded_body_count
-                      FROM {schema}.systems WHERE id64=$1""",
+                f"""SELECT s.id64,s.name,s.x_ly,s.y_ly,s.z_ly,
+                           {known_bodies_sql(schema, "s.id64")} AS body_count
+                      FROM {schema}.systems s WHERE s.id64=$1""",
                 id64,
                 timeout=LOOKUP_TIMEOUT_SECONDS,
             ),
@@ -381,7 +385,9 @@ async def og_image(id64: int = ShareId64, *, request: Request,
     else:
         schema, generation_id = await _resolve_pinned_generation(pool, generation)
         cache_control = "public, max-age=604800, immutable"
-    cache_key = f"og:v3:{generation_id}:{id64}"
+    # "v4": what the card says changed on 27 December 2026 (which bodies are
+    # counted), so no picture kept from before is given out.
+    cache_key = f"og:v4:{generation_id}:{id64}"
 
     # 1. Cache hit — stream straight from Redis. Goes through deps.cache_get
     #    so the shared cache I/O timeout applies: a slow or wedged Redis must

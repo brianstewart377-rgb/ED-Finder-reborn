@@ -14,11 +14,14 @@ import {
   NOT_CHOSEN,
   STAT_SWITCHES,
   askBodies,
+  earnsWords,
   emptyAsk,
+  fallsShort,
   firstPortsFor,
   isComplete,
   lowStats,
   marketText,
+  missedLines,
   percent,
   predictedSurfaceRefs,
   remember,
@@ -157,8 +160,11 @@ describe('what the page asks of the route', () => {
 describe('where a market can be asked for', () => {
   it('lists each body with the ports that stand there', () => {
     const places = askBodies(model, facilities, request, false);
+    // Its star has a port, so the star's two belts are no places to ask at.
     expect(places.map((place) => place.body_ref)).toEqual(
-      request.bodies?.map((body) => body.body_ref),
+      request.bodies
+        ?.filter((body) => !body.is_belt)
+        .map((body) => body.body_ref),
     );
     const at = (ref: string) => places.find((place) => place.body_ref === ref)!;
     // World 7: a Coriolis, and a commercial outpost being built beside it.
@@ -170,6 +176,40 @@ describe('where a market can be asked for', () => {
     // research settlements there are not ports.
     expect(at(world4).orbital.map((site) => site.site_id)).toEqual(['site-29']);
     expect(at(world4).surface).toEqual([]);
+  });
+
+  it("takes a base in a star's belt for a port of the star", () => {
+    const star = real.bodies.belts[0].parent_body_id;
+    const belts = request
+      .bodies!.filter((body) => body.is_belt)
+      .map((body) => body.body_ref);
+    expect(belts).toHaveLength(2);
+    const at = (sites: PlannerSite[]) => {
+      const plan = { ...model, sites };
+      const places = askBodies(
+        plan,
+        facilities,
+        toPlanRequest(plan, bodies),
+        false,
+      );
+      return {
+        star: places
+          .find((place) => place.body_ref === star)!
+          .orbital.map((site) => site.site_id),
+        belts: places.filter((place) => belts.includes(place.body_ref)).length,
+      };
+    };
+    const elsewhere = model.sites.filter((site) => site.body_ref !== star);
+    // Nothing there: a port could be founded at the star or in either belt.
+    expect(at(elsewhere)).toEqual({ star: [], belts: 2 });
+    const base: PlannerSite = {
+      ...model.sites[0],
+      site_id: 'base',
+      facility_id: 'asteroid_base',
+      body_ref: belts[0],
+      status: 'complete',
+    };
+    expect(at([...elsewhere, base])).toEqual({ star: ['base'], belts: 0 });
   });
 
   it('counts a planned port only when the planned sites are kept', () => {
@@ -354,7 +394,7 @@ describe('how a stop reads', () => {
     // With every slot filled, some builds add nothing to the port at all.
     const filled = (real.left_out.answer as PlanProposalsV1).stops[0];
     expect(weakLinkNote(filled)).toBe(
-      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 do nothing for them.',
+      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 only earn points.',
     );
     const one = {
       ...answer.stops.at(-1)!,
@@ -364,6 +404,52 @@ describe('how a stop reads', () => {
     expect(weakLinkNote(one)).toBe(
       '1 of 1 build helps the ports you asked about only by weak links (5% each).',
     );
+  });
+});
+
+describe('what is said of an answer that falls short', () => {
+  const missed = real.missed.answer as PlanProposalsV1;
+  const stat = statGoals.missed.answer as PlanProposalsV1;
+
+  it('is only said where it is so, and "no layout" only where that is proven', () => {
+    expect(missedLines(answer, false)).toEqual({ stats: null, markets: null });
+    expect(fallsShort(answer.stops[0])).toBe(false);
+    expect(fallsShort(missed.stops[0])).toBe(true);
+    expect(fallsShort(stat.stops[0])).toBe(true);
+    expect(missedLines(missed, false)).toEqual({
+      stats: null,
+      markets:
+        'No layout gives every port the economy you asked for. These come as near as any can.',
+    });
+    expect(missedLines(stat, true)).toEqual({
+      stats:
+        'No layout gets there without demolishing more than it is worth. These come nearest.',
+      markets: null,
+    });
+    const cutShort = {
+      ...stat,
+      stops: stat.stops.map((stop) => ({ ...stop, proven: false })),
+    };
+    expect(missedLines(cutShort, true).stats).toBe(
+      'The time ran out before a layout was found that gets there. These came nearest.',
+    );
+  });
+
+  it('is said too where the answer itself counts no miss', () => {
+    // A lead no build can change was not counted, until 28 December 2026.
+    expect(missedLines({ ...missed, missed: 0 }, false).markets).toBe(
+      missedLines(missed, false).markets,
+    );
+  });
+
+  it('says what a step earns in the right number, whatever it costs', () => {
+    // A Refinery hub costs a Tier 2 point and earns a Tier 3 one.
+    expect(earnsWords({ t2: -1, t3: 1 })).toBe('Earns 1 Tier 3 point.');
+    expect(earnsWords({ t2: -1, t3: 2 })).toBe('Earns 2 Tier 3 points.');
+    expect(earnsWords({ t2: 1, t3: 1 })).toBe(
+      'Earns 1 Tier 2 and 1 Tier 3 points.',
+    );
+    expect(earnsWords({ t2: -3, t3: 0 })).toBeNull();
   });
 });
 

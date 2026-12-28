@@ -323,6 +323,25 @@ describe('choosing the system to plan', () => {
     }
   });
 
+  it('says the same share of a build as Haul does: 29% for the 28.999999 the site keeps', async () => {
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: realSites().map((site) => ({
+        ...site,
+        progress: Math.fround(0.29),
+      })),
+    });
+    render(PlanChooser);
+    const building = within(await cardOf(TWO_SITE_SYSTEM)).getByRole('list', {
+      name: 'Being built',
+    });
+    const links = within(building).getAllByRole('link');
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toHaveTextContent('29%');
+      expect(link).toHaveAccessibleName(/, 29%: its goods in Haul$/);
+    }
+  });
+
   it('shows a card for each system the member is building in, with a link to its plan', async () => {
     render(PlanChooser);
     const list = await screen.findByTestId('plan-choose-systems');

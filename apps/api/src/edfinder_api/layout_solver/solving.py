@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from edfinder_api.cpe import Plan, Site, evaluate_economies, evaluate_plan
+from edfinder_api.cpe import Plan, Site, evaluate_economies, evaluate_plan, place_of
 from edfinder_api.cpe.goods import closed_markets, goods_of
 from edfinder_api.cpe.plan import PlanInvalid
 
@@ -27,11 +27,12 @@ from .problem import (
     BadRequest,
     Disagreement,
     Floor,
-    NoPlan,
     Options,
     Problem,
     Target,
     check_options,
+    nothing_in_time,
+    nothing_meets_it,
     second_lead,
 )
 
@@ -224,11 +225,9 @@ def laid_out(problem: Problem, options: Options, kept: Kept, model: Model, value
 def _run(model: Model, gain: Mapping[int, float], seconds: float, options: Options) -> tuple[str, list[int]]:
     outcome, values = highs.run(model.lp, gain, seconds, options.threads)
     if outcome == highs.IMPOSSIBLE:
-        raise NoPlan(
-            "No layout meets everything asked for. A target at a body with no port needs a port "
-            "founded there, within the points, the budget and the free slots.")
+        raise nothing_meets_it(options)
     if outcome == highs.NOTHING_FOUND:
-        raise NoPlan(f"No layout was found within the time limit of {options.time_limit:g} s. Allow more time.")
+        raise nothing_in_time()
     return outcome, values or [0] * len(model.lp.upper)
 
 
@@ -260,10 +259,11 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
     economies = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan")
     ports = {port.site_id: port for port in economies.ports}
     founded: dict[tuple[str, str], str] = {}
+    at = place_of(problem.economy_bodies)
     for build, site in zip(ordered, new, strict=True):
         role = ports[site.site_id].role if site.site_id in ports else None
         if build.role == "port":
-            founded[(build.body_ref, build.kind)] = site.site_id
+            founded[(at.get(build.body_ref, build.body_ref), build.kind)] = site.site_id
         if (build.role == "port" and role not in ("main", "remaining_planetary")) or (
                 build.role == "nested_port" and role != "converted"):
             raise Disagreement(f"Plan gives the new port {site.site_id} the part {role!r}.")
@@ -283,7 +283,7 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
         if watched.asked is not None:
             short = short_by(watched.asked.target, engine, options)
             results.append(TargetResult(
-                watched.asked.target, site_id, watched.body_ref,
+                watched.asked.target, site_id, port.body_ref,
                 {economy.name: economy.strength for economy in port.economies},
                 short, None if short else _second_to(watched.asked.target, engine),
                 {economy.name: by_weak_links for economy in port.economies

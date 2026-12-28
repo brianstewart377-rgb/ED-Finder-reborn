@@ -69,7 +69,7 @@ export const GLOSSARY = {
   ),
   'strong-link': entry(
     'Strong link',
-    'A build helps the port at the same body. Tier 1 adds 40%, Tier 2 adds 80%, to its own kind of economy. What the body is like can make that more or less.',
+    'A build helps the port at the same body. Tier 1 adds 40%, Tier 2 adds 80%, to its own kind of economy. What the body is like can make that more or less. A belt counts as its star.',
     'plan',
   ),
   'weak-link': entry(
@@ -255,7 +255,7 @@ export const GLOSSARY = {
   ),
   'an-hour': entry(
     'An hour',
-    'The average pay for each hour, with the flight and the landing in it. Pauses and the way to sell are not. Use it to compare, not to plan.',
+    'The average pay for each hour, with the flight, the landing and a map that finds nothing in it. Pauses and the way to sell are not. Use it to compare, not to plan.',
     'exobiology',
   ),
   'life-signals': entry(

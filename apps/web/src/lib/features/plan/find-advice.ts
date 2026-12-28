@@ -24,8 +24,9 @@ export interface AdvisedBuilds {
   /** A facility of the catalogue; '' for a small port of the economy. */
   readonly facility: string;
   /** How many on the ground; 0 for as many as fit in orbit; null for none, as
-   * it stands on the ground and gets no slot there. */
-  readonly count: number | null;
+   * it stands on the ground and gets no slot there; "not known" where nobody
+   * knows how many slots the ground has. */
+  readonly count: number | null | 'not known';
 }
 export interface FindAdvice {
   readonly body: string;
@@ -47,7 +48,10 @@ export function planHereQuery(system: {
     const builds = pick.numbers.map((numbers) => {
       const way = mainWay(numbers);
       const count = way?.where === 'surface' ? numbers.ground_slots_used : 0;
-      if (way?.where === 'surface' && count === 0) return numbers.economy;
+      if (way?.where === 'surface' && count === 0)
+        return pick.body.ground_slots == null
+          ? [numbers.economy, way.facility_ids[0] ?? '', ''].join('*')
+          : numbers.economy;
       return [numbers.economy, way?.facility_ids[0] ?? '', count].join('*');
     });
     params.set(PARAM, [pick.body.id, ...builds].join('.'));
@@ -64,6 +68,13 @@ export function readFindAdvice(params: URLSearchParams): FindAdvice | null {
     const [economy, facility, count, ...more] = one.split('*');
     if (isEconomyName(economy) && facility === undefined)
       return [{ economy, facility: '', count: null }];
+    if (
+      isEconomyName(economy) &&
+      Object.hasOwn(FACILITY_NAMES, facility) &&
+      count === '' &&
+      !more.length
+    )
+      return [{ economy, facility, count: 'not known' }];
     return isEconomyName(economy) &&
       (facility === '' || Object.hasOwn(FACILITY_NAMES, facility)) &&
       /^\d{1,2}$/u.test(count) &&
@@ -88,6 +99,7 @@ export function adviceWords(advice: FindAdvice, where: string): string {
       ? facilityWords([facility])
       : `small ${economyLabel(economy)} port`;
     if (count === 0) return `${name}s in orbit`;
+    if (count === 'not known') return `${name}s on the ground`;
     return `${count} ${name}${count === 1 ? '' : 's'}`;
   });
   const economies = economiesLabel(advice.builds.map((one) => one.economy));
