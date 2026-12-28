@@ -3,7 +3,8 @@
  * system: what it orbits, its ground slots and what is built there. Each
  * guess the map made is said to be one.
  */
-import type { MapNode, MapTree, PlacedStation } from './tree';
+import { onDay } from '$lib/words/on-day';
+import type { MapNode, MapTree, OpenStation, PlacedStation } from './tree';
 
 /** The body a node hangs from in the map, or null for the head of a row. */
 export function parentOf(tree: MapTree, node: MapNode): MapNode | null {
@@ -84,10 +85,19 @@ export function groundSlotsInWords(node: MapNode): string | null {
   return 'Not known';
 }
 
-/** A station as the card lists it. */
+/** A station as the card and the map's tooltip name it, with how its body is known where our data does not say. */
 export function stationInWords(station: PlacedStation): string {
-  return `${station.name}, ${station.kind}${station.guess ? ' (placed by its distance: our data does not say which body)' : ''}`;
+  const named = `${station.name}, ${station.kind}`;
+  if (!station.guess) return named;
+  const day = station.seenAt === null ? '' : ` on ${onDay(station.seenAt)}`;
+  return station.either === null
+    ? `${named} (worked out from its distance${day})`
+    : `${named} (at ${station.either}: its distance${day} does not say which)`;
 }
+
+/** A station that is at no body on the map, with those it can be at. */
+export const notPlacedInWords = (station: OpenStation): string =>
+  `${station.name}, ${station.kind}${station.either === null ? '' : `: ${station.either}`}`;
 
 /** What is built at a body: in orbit, on the ground, and of a kind our data does not give. */
 export function builtHere(

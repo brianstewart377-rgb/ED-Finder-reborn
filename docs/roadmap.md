@@ -24,7 +24,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** plugin 0.24.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.25.0; rulebook `cre-knowledge-v0.5.0+edfinder.4`.
 
 ## What each page does today
 
@@ -57,9 +57,16 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 Nothing is half done: everything built so far is on `main`. On 26 and 27 December the whole site was walked
 through page by page, as an explorer, a colonist, a hauler and a newly invited friend, and mended where it was in
-the way; the parts were joined up; the plugin went from 0.21.0 to 0.24.0. Messages on a member's phone came last; no real
+the way; the parts were joined up; the plugin went from 0.21.0 to 0.25.0. Messages on a member's phone came last; no real
 phone has had one yet. The nightly work and the listener now
 send an email when they run well but bring or save nothing.
+
+On the evening of 27 December every sum the site relies on was checked against the game's own lines and public
+records of real systems, and what was wrong was mended: what six builds take, the next port's price, a first
+port's market, a base in a star's belt, one count of a system's bodies and one of its builds on every page, what
+the solver answers and says of its answers, light years flown apart from those on a carrier, a carrier's jump,
+where to buy in fewer stops, and in Exobiology the right Clypeus round a brown dwarf, from how many life signals
+to land, and a sample taken late or the evening before.
 
 ## Next, in this order
 
@@ -68,7 +75,10 @@ send an email when they run well but bring or save nothing.
    beside a real planet, the stops and a trip in EDMC, the next name when the galaxy map opens, selling at one's
    own carrier, and the map's mark for where you are.
 2. **What its use shows.** Much was built in a few days; some evenings of flying with it will say what is in the way.
-3. **The build after it**: what a claim opens, and the systems known by name only.
+3. **The build after it**: what a claim opens, the systems known by name only, and the mends of 27 December's
+   check of the sums, with plugin 0.25.0 on every PC. It has no migration so far. Still to come for it: the
+   rulebook release `edfinder.4`, after which the Pi writes Find's facts again for about five days, and
+   migration `068`.
 
 ## Waits for the owner
 

@@ -16,6 +16,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict
 
 from edfinder_api.deps import get_readonly_pool
+from edfinder_api.haul import which_body
+from edfinder_api.orbits import Orbits
 from shared_contracts.landable import as_of_today
 from shared_contracts.ring_radius import true_kilometres
 from shared_contracts.surface_pressure import true_atmospheres
@@ -136,6 +138,13 @@ class StationV1(V1Model):
     association_state: str
     lifecycle_state: str
     economies: list[StationEconomyV1]
+    # The day its distance is of.
+    source_updated_at: str | None = None
+    # Where the galaxy file gives no body: the bodies it can be at, the best
+    # first, worked out from its distance on that day and the orbits of the
+    # bodies (haul/which_body.py). One: that is where it is. None: not known.
+    # Always empty for a fleet carrier.
+    could_be_at: list[str] = []
 
 
 def _numeric_system_id(value: str | int) -> int:
@@ -320,7 +329,8 @@ async def stations(system_id: SystemId, pool: asyncpg.Pool = Depends(get_readonl
     rows = await _bounded(pool.fetch(
         f"""SELECT station.station_pk,station.market_id,station.name,
                    station_type.public_code AS station_type,station.distance_from_arrival_ls,
-                   placement.body_pk,placement.association_state,station.lifecycle_state
+                   placement.body_pk,placement.association_state,station.lifecycle_state,
+                   station.is_fleet_carrier,station.source_updated_at
               FROM {schema}.stations station
               LEFT JOIN v3_vocab.station_type station_type USING(station_type_id)
               JOIN {schema}.station_placement placement USING(station_pk,system_id64)
@@ -349,6 +359,7 @@ async def stations(system_id: SystemId, pool: asyncpg.Pool = Depends(get_readonl
                     is_secondary=economy["is_secondary"],
                 )
             )
+    could_be_at = await _could_be_at(pool, schema, numeric_id, rows)
     result: list[StationV1] = []
     for row in rows:
         result.append(StationV1(
@@ -360,5 +371,24 @@ async def stations(system_id: SystemId, pool: asyncpg.Pool = Depends(get_readonl
             association_state=row["association_state"],
             lifecycle_state=row["lifecycle_state"],
             economies=economies_by_station.get(row["station_pk"], []),
+            source_updated_at=row["source_updated_at"].isoformat() if row["source_updated_at"] else None,
+            could_be_at=could_be_at.get(row["station_pk"], []),
         ))
     return result
+
+
+async def _could_be_at(pool: asyncpg.Pool, schema: str, system_id64: int,
+                       stations: list[asyncpg.Record]) -> dict[int, list[str]]:
+    """The bodies each station can be at that the galaxy file gives none. One
+    more read, of the system's bodies by its index, and only where there is one."""
+    open_ones = [row for row in stations
+                 if row["body_pk"] is None and not row["is_fleet_carrier"] and row["lifecycle_state"] == "ACTIVE"
+                 and row["distance_from_arrival_ls"] is not None and row["source_updated_at"] is not None]
+    if not open_ones:
+        return {}
+    bodies = await _bounded(pool.fetch(
+        which_body.BODIES_SQL.format(schema=schema, limit=which_body.MOST_BODIES), system_id64))
+    everywhere, orbits = which_body.places(bodies), Orbits(bodies)
+    return {row["station_pk"]: [str(place.key) for place in which_body.by_orbit(
+        [(row["distance_from_arrival_ls"], row["source_updated_at"])], everywhere, orbits,
+        ring=row["station_type"] == "asteroid_base")] for row in open_ones}

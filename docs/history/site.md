@@ -29,9 +29,29 @@ galaxy map underneath.
   on the site reads them yet.
 - **Find** hides systems that are inhabited or being claimed, and shows
   systems within 250 ly of inhabited space by default, 500 ly on request.
+- **What stops a claim** (27 December, after the maths audit): the claim line
+  and "Only what I can claim now" took any Guardian, Thargoid, Human or Other
+  signal as a sign that the game refuses a system. Counted on Spansh's
+  records: 110 colonies had a Human signal before anybody could claim, and it
+  is mostly a fleet carrier that was parked there. So a Human signal hides
+  nothing now, and is said behind "You can claim it now" with when it was
+  seen. Guardian and Other still hide a system (no colony among 115 and 74
+  such systems). Thargoid hides it only if seen since players could first
+  claim, 26 February 2025 (none of 257 is a colony; of 19 from the war, 17
+  are). The 36 empty systems where the game itself put an old INRA base, an
+  abandoned settlement or a generation ship are hidden by name
+  (`apps/api/src/edfinder_api/placed_sites.json`, with its sources): not one
+  is a colony, and eight of them have no signal on record. Frontier has said
+  none of this; the line still says to check in the game.
 - **The galaxy map** (Almanac's, on Explore) and the **System Map** (drawn
   with Cosmos pictures). "Show on map" from a Find result is in: the first of
-  the map's three jobs.
+  the map's three jobs. Since 27 December the System Map works out which
+  body a station in orbit is at, from how far it was from the star on the day
+  it was seen and where every body was that day (`edfinder_api/orbits.py`).
+  The galaxy file names no body for such a station, and the body nearest in
+  the file, which the map took before, was wrong about as often as right.
+  Where two bodies fit it says both, and where it cannot be known it lists
+  the station as not placed.
 - **Plan**: ground slots are predicted by Raven Colonial's rule, which was
   right for 99.93% of the 4,599 bodies on the owner's sheet of in-game counts.
 
