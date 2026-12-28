@@ -54,8 +54,11 @@ can say "6 of the best 20,000 for Refinery" and not "6 in the galaxy".
 
 **Only what can be claimed now** (``claimable``): near a point, one more rule:
 a place that sells claims is within a claim's reach (``can_claim``; the nightly
-work keeps those places, migration 054), and none of the system's bodies has a
-signal players report a claim is refused for. Across the band the nightly
+work keeps those places, migration 054), and nothing known stops a claim there:
+no Guardian or Other signal, no Thargoid signal seen since players could first
+claim, and none of the game's own old bases, abandoned settlements or
+generation ships (``can_claim.no_special_signals_sql``). A Human signal hides
+nothing: it is mostly a fleet carrier that was parked there. Across the band the nightly
 scoring keeps each list a second time, of only the systems in reach that
 nobody has taken, so that a search finds the best of those and not the few of
 them among the best of all. The answer says when that was worked out. A system

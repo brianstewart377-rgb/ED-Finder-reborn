@@ -67,7 +67,12 @@ and exobiology, so that the site is a one-stop shop. In this order:
   Exobiology page has a second view: what a commander would lose by dying now,
   the samples on board, and income by month, from the uploaded journals. A
   planet already sampled is left off the target list. What a scan pays is an
-  estimate, and what a death takes is what players report.
+  estimate, and what a death takes is what players report. Since the end of
+  December the answer to the plugin about what is on board also lists the
+  samples from the system where the commander sampled last, finished and begun,
+  and plugin 0.25.0 marks them on the planet in EDMC: a member who samples on
+  one PC and sits down at the other no longer sees empty boxes there. Nothing
+  new is sent for it and nothing new is kept.
 - **5. The flight log (22 December, built).** The sending (plugin 0.6.0):
   a tick-box, "Send my exploration to ED-Finder", off until the member ticks
   it. It sends jumps, scans, mapping, samples, and sales of both, about every

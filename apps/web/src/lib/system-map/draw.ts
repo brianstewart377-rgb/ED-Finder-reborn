@@ -24,12 +24,7 @@ import {
   type FamilyKey,
   type Rgb,
 } from './look';
-import {
-  ringKind,
-  type MapNode,
-  type PlacedStation,
-  type StationMark,
-} from './tree';
+import { ringKind, type MapNode, type StationMark } from './tree';
 
 /** The colour of each kind of ring and belt, chosen to be told apart at a glance (parts 0 to 255). */
 export const RING_COLOURS: Readonly<Record<string, Rgb>> = {
@@ -151,11 +146,6 @@ export function aboutOf(node: MapNode): string {
   else if (node.placedBy === 'distance')
     parts.push('in a pair placed by its distance');
   return parts.join('; ');
-}
-
-/** What a tooltip says of a station. */
-export function spokenOfStation(station: PlacedStation): string {
-  return `${station.name}, ${station.kind}${station.guess ? ', placed by its distance: our data does not say which body' : ''}`;
 }
 
 export type RingBand = Readonly<{

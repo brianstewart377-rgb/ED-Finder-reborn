@@ -28,7 +28,6 @@
     seedOf,
     spokenOf,
     spokenOfBelt,
-    spokenOfStation,
     starStops,
     stripesOf,
     type Look,
@@ -70,6 +69,7 @@
     type Size,
     type View,
   } from './view';
+  import { stationInWords } from './words';
 
   let {
     tree,
@@ -716,7 +716,7 @@
           data-station-key={item.station.id}
           aria-hidden="true"
         >
-          <title>{spokenOfStation(item.station)}</title>
+          <title>{stationInWords(item.station)}</title>
           <rect
             x={-item.size / 2}
             y={-item.size / 2}

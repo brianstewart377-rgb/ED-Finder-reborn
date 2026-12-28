@@ -12,10 +12,17 @@ them):
   far from its star when another will do. A claim reaches
   ``claim_rule.CLAIM_REACH_LY`` from there; beyond that, how many claims in a
   row it takes at the very least.
-* **What may stop it all the same.** For one in reach: Guardian, Thargoid,
-  Human or Other signals on its bodies. Players report that the game refuses
-  such systems; Frontier has not said so. Permits, and places where the game
-  finds no room for a first port, are not known here.
+* **What may stop it all the same.** For one in reach: Guardian or Other
+  signals on its bodies, Thargoid signals seen since players could first
+  claim (``CLAIMS_BEGAN``), and the systems where the game itself put an old
+  base, an abandoned settlement or a generation ship (``placed_sites.json``,
+  which names its sources). Nobody has a colony in any such system; Frontier
+  has not said that the game refuses them. Human signals, and Thargoid ones
+  from the war, do not stop a claim: many such systems are colonies now. A
+  Human signal is mostly a fleet carrier that was parked there. They are
+  passed on with when they were last seen, so that the page can say so.
+  Permits, and places where the game finds no room for a first port, are not
+  known here.
 
 * **What the live feed saw since.** The nightly file knows of a claim a day
   late. Somebody docking at the ship a system is claimed with, at a building
@@ -38,9 +45,11 @@ and nothing is kept. All SQL is parameterised.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timezone
+import json
+from pathlib import Path
 from typing import Any, Final, Optional
 
 from edfinder_api import feed_news
@@ -69,9 +78,28 @@ FAR_FROM_STAR_LS: Final[float] = 5_000.0
 # colonies have it and no fleet carrier or megaship does. Sol, Achenar and
 # Alioth have none that sells.
 SERVICE: Final[str] = "System Colonisation"
-# Signals players report a claim is refused for. Places to mine are not among
-# them.
-SPECIAL_SIGNALS: Final[tuple[str, ...]] = ("Guardian", "Thargoid", "Human", "Other")
+# Signals no colony has been made beside. Places to mine are not among them.
+# Counted on Spansh's records, 27 December 2026: of the systems that were empty
+# with such a signal, 115 with Guardian, 74 with Other and 257 with Thargoid
+# signals seen since claims began, not one is a colony.
+SPECIAL_SIGNALS: Final[tuple[str, ...]] = ("Guardian", "Thargoid", "Other")
+# The day players could first claim a system (Frontier, "Trailblazers: The
+# journey so far"). A Thargoid signal last seen before it is from the war: 17
+# of the 19 systems that were empty with one are colonies now.
+CLAIMS_BEGAN: Final[datetime] = datetime(2025, 2, 26, tzinfo=timezone.utc)
+THARGOID: Final[str] = "Thargoid"
+# Signals that do not stop a claim and are said all the same, with when they
+# were last seen. Human: 110 colonies had one before anybody could claim.
+SEEN_SIGNALS: Final[tuple[str, ...]] = (THARGOID, "Human")
+# Every kind looked up.
+ASKED_SIGNALS: Final[tuple[str, ...]] = tuple(dict.fromkeys((*SPECIAL_SIGNALS, *SEEN_SIGNALS)))
+# The systems where the game put something of Human making, and what: none is
+# a colony. By name, because nothing in the signals tells such a site from a
+# fleet carrier that was parked there, and eight of them have no signal on
+# record at all.
+PLACED_SITES: Final[Mapping[int, str]] = {
+    int(one["id64"]): one["site"] for one in json.loads(
+        Path(__file__).with_name("placed_sites.json").read_text(encoding="utf-8"))["systems"]}
 NOT_TAKEN: Final[frozenset[str]] = frozenset({STATUS_FREE, STATUS_CLAIM_ENDED_UNKNOWN})
 
 
@@ -102,7 +130,12 @@ class ClaimState:
     inhabited_ly: Optional[float] = None
     # Claims in a row at the very least; 1 is "now". None when not known.
     claims: Optional[int] = None
+    # The kinds of signal no colony has been made beside (``SPECIAL_SIGNALS``).
     special_signals: tuple[str, ...] = ()
+    # Signals that do not stop a claim, each with when it was last seen.
+    seen_signals: tuple[tuple[str, Optional[datetime]], ...] = ()
+    # What the game put there (``PLACED_SITES``), for one that is in reach.
+    placed_site: Optional[str] = None
 
 
 STATES_SQL: Final[str] = f"""
@@ -162,14 +195,17 @@ SELECT asked.id64, home.ly AS inhabited_ly, seller.system_id64, place.name AS sy
  WHERE asked.id64 = ANY($1::bigint[])
 """
 
+# Each kind there with when it was last seen: the signal's own time, as the
+# galaxy file has it.
 SIGNALS_SQL: Final[str] = """
-SELECT DISTINCT body.system_id64, kind.display_name
+SELECT body.system_id64, kind.display_name, max(found.observed_at) AS seen_at
   FROM {schema}.bodies body
   JOIN {schema}.body_signal_current found ON found.body_pk = body.body_pk
   JOIN v3_vocab.signal_type kind ON kind.signal_type_id = found.signal_type_id
  WHERE body.system_id64 = ANY($1::bigint[])
    AND body.lifecycle_state = 'ACTIVE'
    AND kind.display_name = ANY($2::text[])
+ GROUP BY body.system_id64, kind.display_name
 """
 
 
@@ -184,13 +220,23 @@ def in_reach_of_a_seller_sql(row: str) -> str:
 
 
 def no_special_signals_sql(schema: str, system_id_sql: str) -> str:
-    """That no body of a system has a signal players report a claim is refused
-    for. ``schema`` is checked by v3_schema.current_generation_schema."""
-    names = ", ".join(f"'{one}'" for one in SPECIAL_SIGNALS)
-    return (f"NOT EXISTS (SELECT 1 FROM {schema}.bodies body JOIN {schema}.body_signal_current found "
+    """That nothing known stops a claim on a system: no body of it has a signal
+    no colony has been made beside (a Thargoid one only if seen since claims
+    began), and it is not one where the game put a site of its own. The names,
+    the day and the numbers are this module's own. ``schema`` is checked by
+    v3_schema.current_generation_schema."""
+    def kinds(names: Sequence[str]) -> str:
+        listed = ", ".join(f"'{one}'" for one in names)
+        return ("found.signal_type_id = ANY (ARRAY(SELECT signal_type_id FROM v3_vocab.signal_type "
+                f"WHERE display_name IN ({listed})))")
+    always = [one for one in SPECIAL_SIGNALS if one != THARGOID]
+    sites = ", ".join(str(int(one)) for one in sorted(PLACED_SITES))
+    # The list first: it asks nothing of the database.
+    return (f"{system_id_sql} <> ALL (ARRAY[{sites}]::bigint[]) "
+            f"AND NOT EXISTS (SELECT 1 FROM {schema}.bodies body JOIN {schema}.body_signal_current found "
             f"ON found.body_pk = body.body_pk WHERE body.system_id64 = {system_id_sql} "
-            "AND body.lifecycle_state = 'ACTIVE' AND found.signal_type_id = ANY (ARRAY("
-            f"SELECT signal_type_id FROM v3_vocab.signal_type WHERE display_name IN ({names}))))")
+            f"AND body.lifecycle_state = 'ACTIVE' AND ({kinds(always)} OR ({kinds([THARGOID])} "
+            f"AND found.observed_at >= TIMESTAMPTZ '{CLAIMS_BEGAN.isoformat()}')))")
 
 
 async def sellers_kept(conn: Any) -> bool:
@@ -216,10 +262,22 @@ def with_seller(state: ClaimState, row: Mapping[str, Any]) -> ClaimState:
                       seller, inhabited, claims_at_least(seller.distance_ly))
 
 
-def with_signals(state: ClaimState, found: Iterable[str]) -> ClaimState:
-    there = set(found)
-    return ClaimState(state.system_id64, state.status, state.building, state.station_seen_at, state.seller,
-                      state.inhabited_ly, state.claims, tuple(one for one in SPECIAL_SIGNALS if one in there))
+def stops_a_claim(signal: str, seen_at: Optional[datetime]) -> bool:
+    """Whether a signal of this kind, last seen then, is one no colony has been
+    made beside. A Thargoid one of no known time counts as new."""
+    if signal == THARGOID:
+        return seen_at is None or seen_at >= CLAIMS_BEGAN
+    return signal in SPECIAL_SIGNALS
+
+
+def with_signals(state: ClaimState, found: Mapping[str, Optional[datetime]]) -> ClaimState:
+    """The state with the signals on its bodies: each kind with when it was
+    last seen. Kinds that say nothing of a claim are left out."""
+    return replace(
+        state,
+        special_signals=tuple(one for one in SPECIAL_SIGNALS if one in found and stops_a_claim(one, found[one])),
+        seen_signals=tuple((one, found[one]) for one in SEEN_SIGNALS
+                           if one in found and not stops_a_claim(one, found[one])))
 
 
 def with_news(state: ClaimState, news: feed_news.Taken) -> ClaimState:
@@ -250,11 +308,14 @@ async def load(conn: Any, schema: str, systems: Sequence[int]) -> list[ClaimStat
     # Only where the answer would be "now": nothing else changes by it.
     in_reach = [one for one in open_ones if states[one].claims == 1]
     if in_reach:
-        found: dict[int, list[str]] = {}
-        for row in await conn.fetch(SIGNALS_SQL.format(schema=schema), in_reach, list(SPECIAL_SIGNALS)):
-            found.setdefault(int(row["system_id64"]), []).append(row["display_name"])
+        found: dict[int, dict[str, Optional[datetime]]] = {}
+        for row in await conn.fetch(SIGNALS_SQL.format(schema=schema), in_reach, list(ASKED_SIGNALS)):
+            found.setdefault(int(row["system_id64"]), {})[row["display_name"]] = row["seen_at"]
         for one, signals in found.items():
             states[one] = with_signals(states[one], signals)
+        for one in in_reach:
+            if one in PLACED_SITES:
+                states[one] = replace(states[one], placed_site=PLACED_SITES[one])
     return [states[one] for one in asked if one in states]
 
 
