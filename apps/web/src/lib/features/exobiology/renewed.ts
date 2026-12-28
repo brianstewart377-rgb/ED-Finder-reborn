@@ -12,6 +12,7 @@ import type {
   ExobiologyTargets,
 } from '$lib/api/client';
 import { SPECIES, unsampled } from './exobiology';
+import { isFinished } from './my-samples';
 import { renewedStop } from './what-is-left';
 
 /** What is known now of one species on a planet: when it was sampled there, 'none'
@@ -98,7 +99,7 @@ export function lessSampled(
   answer: ExobiologyTargets,
   samples: readonly ExobiologySample[],
 ): ExobiologyTargets {
-  const whole = samples.filter(({ finished }) => finished);
+  const whole = samples.filter(isFinished);
   if (whole.length === 0) return answer;
   let less = answer;
   for (const stop of answer.stops) {
