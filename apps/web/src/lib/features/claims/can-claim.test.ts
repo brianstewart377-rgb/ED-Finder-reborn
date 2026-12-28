@@ -115,7 +115,7 @@ describe('whether a system can be claimed, in words', () => {
       inReach: NEAR.system_id64,
     });
     expect(base.behind).toEqual([
-      'The game put it there. Nobody has a colony in any system known to have such a site.',
+      'An old base stands here. The game put it there, and nobody has a colony in any system known to have such a site.',
       'Check it in the game before you fly.',
     ]);
     expect(said({ ...NEAR, placed_site: 'generation_ship' }).whole).toBe(

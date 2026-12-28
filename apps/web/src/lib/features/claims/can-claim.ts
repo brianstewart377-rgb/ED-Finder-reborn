@@ -115,19 +115,21 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
   const inhabited = state.inhabited_ly ?? null;
   if (claims === 1 && seller) {
     const ly = lightYearsAway(seller.distance_ly);
-    if (state.placed_site)
+    if (state.placed_site) {
+      const stands = PLACED[state.placed_site];
       return {
         tone: 'not-yet',
         words: 'The game will most likely refuse it',
-        whole: `The game will most likely refuse it: ${PLACED[state.placed_site]}`,
+        whole: `The game will most likely refuse it: ${stands}`,
         behind: [
-          'The game put it there. Nobody has a colony in any system known to have such a site.',
+          `${stands.charAt(0).toUpperCase()}${stands.slice(1)}. The game put it there, and nobody has a colony in any system known to have such a site.`,
           CHECK,
         ],
         seller,
         inReach: state.system_id64,
         mayBeRefused: true,
       };
+    }
     if (state.special_signals.length)
       return {
         tone: 'not-yet',
