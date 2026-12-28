@@ -14,11 +14,14 @@ import {
   NOT_CHOSEN,
   STAT_SWITCHES,
   askBodies,
+  earnsWords,
   emptyAsk,
+  fallsShort,
   firstPortsFor,
   isComplete,
   lowStats,
   marketText,
+  missedLines,
   percent,
   predictedSurfaceRefs,
   remember,
@@ -354,7 +357,7 @@ describe('how a stop reads', () => {
     // With every slot filled, some builds add nothing to the port at all.
     const filled = (real.left_out.answer as PlanProposalsV1).stops[0];
     expect(weakLinkNote(filled)).toBe(
-      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 do nothing for them.',
+      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 only earn points.',
     );
     const one = {
       ...answer.stops.at(-1)!,
@@ -364,6 +367,52 @@ describe('how a stop reads', () => {
     expect(weakLinkNote(one)).toBe(
       '1 of 1 build helps the ports you asked about only by weak links (5% each).',
     );
+  });
+});
+
+describe('what is said of an answer that falls short', () => {
+  const missed = real.missed.answer as PlanProposalsV1;
+  const stat = statGoals.missed.answer as PlanProposalsV1;
+
+  it('is only said where it is so, and "no layout" only where that is proven', () => {
+    expect(missedLines(answer, false)).toEqual({ stats: null, markets: null });
+    expect(fallsShort(answer.stops[0])).toBe(false);
+    expect(fallsShort(missed.stops[0])).toBe(true);
+    expect(fallsShort(stat.stops[0])).toBe(true);
+    expect(missedLines(missed, false)).toEqual({
+      stats: null,
+      markets:
+        'No layout gives every port the economy you asked for. These come as near as any can.',
+    });
+    expect(missedLines(stat, true)).toEqual({
+      stats:
+        'No layout gets there without demolishing more than it is worth. These come nearest.',
+      markets: null,
+    });
+    const cutShort = {
+      ...stat,
+      stops: stat.stops.map((stop) => ({ ...stop, proven: false })),
+    };
+    expect(missedLines(cutShort, true).stats).toBe(
+      'The time ran out before a layout was found that gets there. These came nearest.',
+    );
+  });
+
+  it('is said too where the answer itself counts no miss', () => {
+    // A lead no build can change was not counted, until 28 December 2026.
+    expect(missedLines({ ...missed, missed: 0 }, false).markets).toBe(
+      missedLines(missed, false).markets,
+    );
+  });
+
+  it('says what a step earns in the right number, whatever it costs', () => {
+    // A Refinery hub costs a Tier 2 point and earns a Tier 3 one.
+    expect(earnsWords({ t2: -1, t3: 1 })).toBe('Earns 1 Tier 3 point.');
+    expect(earnsWords({ t2: -1, t3: 2 })).toBe('Earns 2 Tier 3 points.');
+    expect(earnsWords({ t2: 1, t3: 1 })).toBe(
+      'Earns 1 Tier 2 and 1 Tier 3 points.',
+    );
+    expect(earnsWords({ t2: -3, t3: 0 })).toBeNull();
   });
 });
 

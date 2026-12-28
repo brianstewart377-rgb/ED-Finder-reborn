@@ -227,6 +227,33 @@ def test_the_chances_where_no_life_was_told(found, gravity, kelvin, air, year, c
     assert (likely.chance, likely.basis, likely.biological_signals) == (chance, "gravity", None)
 
 
+@pytest.mark.parametrize("air, gravity, kelvin, land_from, one_fewer", [
+    # Under these two one signal is enough. The page said two, and that one usually is not.
+    ("Carbon dioxide-rich", 0.40, 250.0, 1, None), ("Argon-rich", 0.40, 180.0, 1, None), ("Carbon dioxide-rich", 0.20, 180.0, 1, None),
+    # On a light planet under carbon dioxide two, and not three; near the limit for the other kinds three.
+    ("Carbon dioxide", 0.25, 180.0, 2, 0.07), ("Carbon dioxide", 0.26, 180.0, 3, 0.45),
+    # Under ammonia four, and not three, which mostly are the other kinds.
+    ("Ammonia", 0.27, 180.0, 4, 0.25), ("Ammonia", 0.2753, 180.0, 3, 0.02),
+    ("Sulphur dioxide", 0.40, 250.0, 2, 0.15), ("Sulphur dioxide", 0.50, 300.0, 2, 0.09), ("Sulphur dioxide", 0.40, 180.0, 2, 0.49),
+    ("Ammonia", 0.30, 180.0, 2, 0.77), ("Oxygen", 0.40, 180.0, 2, 0.66), ("Water", 0.05, 420.0, 7, 0.18),
+])
+def test_from_how_many_signals_on_to_land(found, air, gravity, kelvin, land_from, one_fewer):
+    """By the table of the chances and nothing else: from there on 8 in 10 or more, and with fewer never
+    more than with one fewer, which is what the page says."""
+    one = replace(planet(found, UNTOLD), atmosphere=f"Thin {air}", gravity_g=gravity, temperature_k=kelvin)
+    assert rules.signals_to_land(STRATUM, one) == (land_from, one_fewer)
+
+    def chance(signals: int) -> float:
+        likely = with_(found, signals, gravity, kelvin, air)
+        return 0.0 if likely is None else likely.chance
+    assert all(chance(signals) >= 0.8 for signals in range(land_from, 12))
+    assert all(chance(signals) <= (one_fewer or 0) for signals in range(1, land_from))
+
+
+def test_a_species_with_no_figures_by_signals_says_nothing_of_them(found):
+    assert rules.signals_to_land(cells.SPECIES["recepta-conditivus"], planet(found, UNTOLD)) is None
+
+
 def test_less_than_5_in_100_is_not_listed(found, listed):
     assert with_(found, None, 0.62) is None and with_(found, 5, 0.05, 420.0, "Water") is None
     assert with_(found, 1, 0.20, 180.0, "Ammonia") is None and with_(found, 2, 0.2753, 180.0, "Ammonia") is None
@@ -500,20 +527,33 @@ def test_the_pay_and_the_minutes_by_hand():
     # Six minutes for a system looked at and left, with one jump and the scan of nine planets in them.
     assert ranking.minutes_if_nothing(9) == pytest.approx(6 - 1.2 - 0.83 - 0.083 * 9)
     assert ranking.minutes_if_nothing(60) == 0
+    # Ten where one planet was mapped for nothing: four more, as often as nothing is there.
+    assert ranking.trip_minutes(1, 9) + ranking.minutes_if_nothing(9) + ranking.landing_minutes([0.0], to_map=True) == pytest.approx(10)
+    assert ranking.landing_minutes([0.49], to_map=True) == pytest.approx(0.49 * 37.5 + 0.51 * 4)
+    assert ranking.landing_minutes([0.4, 0.5], to_map=True) == pytest.approx(0.5 * 37.5 + 0.4 * 16 + 0.3 * 4)
+    # Nobody maps one to see whether it is there where that is as good as sure.
+    assert ranking.landing_minutes([0.98], to_map=True) == ranking.landing_minutes([0.98])
     assert ranking.none_there([0.4, 0.5]) == pytest.approx(0.3) and ranking.none_there([1.0, 0.4]) == 0
 
 
 def test_what_a_miss_costs_is_in_the_minutes_as_often_as_it_happens(found):
     """By hand, for every system: the two outcomes, each with its chance."""
+    mapped = 0
     for stop in targets.ranked(ALONE, found, 30, NOW):
         chances = [chance for one in stop.targets for chance in one.chances]
         nothing = math.prod(1 - chance for chance in chances)
         way = 1.2 * stop.jumps + 0.83 + 0.083 * stop.planets_known
         far = [chance for one in stop.targets if one.planet.distance_from_arrival_ls >= 10_000 for chance in one.chances]
-        there = way + 37.5 * sum(chances) + 5 * (1 - math.prod(1 - chance for chance in far))
+        # Four minutes for each planet that is mapped and left: its signals were counted, and no map has told of it.
+        maps = [chance for one in stop.targets for chance in one.chances
+                if one.planet.signals.get("Biological") and not one.planet.genera and not one.planet.seen and chance < 0.98]
+        mapped += len(maps)
+        there = (way + 37.5 * sum(chances) + 5 * (1 - math.prod(1 - chance for chance in far))
+                 + 4 * sum(1 - chance for chance in maps))
         assert stop.minutes == pytest.approx(there + nothing * max(0, 6 - 1.2 - 0.83 - 0.083 * stop.planets_known))
         assert stop.pay_if_there_cr == pytest.approx(sum(
             one.pay_cr / chance for one in stop.targets for chance in one.chances))
+    assert mapped > 3
 
 
 def test_the_flight_to_far_planets_adds_five_minutes_once(found):
@@ -869,6 +909,64 @@ def test_the_star_the_distance_from_it_and_the_region_decide(everywhere):
     assert under("F", "clypeus-speculumi", moon, temperature_k=190.0) == 0.99
     assert [under("F", "frutexa-acus", moon, region=region) for region in ("Temple", "Galactic Centre", "Elysian Shore")] == [0.98, None, None]
     assert under("K", "frutexa-acus", moon, region="Temple") is None
+
+
+# Of real planets, all rocky and light under carbon dioxide or water vapour: how far they and the stars about them are from
+# the star they arrive at, in light seconds; what goes round what (9 is the planet); and which Clypeus players logged there.
+@pytest.mark.parametrize("name, far, round_, logged", [
+    # A brown dwarf that goes round a brighter star. The page measured from the brighter one.
+    ("Aucoks QU-V d3-51 7 h", 2758.5, {9: 68, 68: ("Y", 2760.0, 67), 67: (None, None, 0), 0: ("F", 0.0, None)}, "lacrimam"),
+    ("Graea Hypue HT-P d6-517 4 a", 3994.9, {9: 47, 47: ("Y", 3991.0, 0), 0: ("F", 0.0, None)}, "lacrimam"),
+    # The way up ends at a centre point with nothing about it: the nearest star of the system.
+    ("Ogainks OT-Z d13-4778 6 d", 3409.1, {9: 36, 36: (None, None, None), 0: ("F", 0.0, None), 30: ("Y", 3444.4, 29)}, "lacrimam"),
+    # Round the star they arrive at, a pair of stars, and another star far off.
+    ("Sphuqia LD-I d10-4 A 4 e", 3717.9, {9: 1, 1: ("F", 0.0, 0), 0: (None, None, None), 2: ("M", 63474.9, 0)}, "speculumi"),
+    ("Flyua Eoq PP-M d8-6 AB 3 e", 3500.0, {9: 0, 0: (None, None, None), 1: ("F", 0.0, 0), 2: ("F", 1504.7, 0)}, "speculumi"),
+    ("Greae Phio YF-O e6-4531 C 7 b", 368388.7, {9: 4, 4: ("B", 371668.4, 0), 0: (None, None, None), 2: ("B", 0.0, 0)}, "speculumi"),
+], ids=lambda one: one if isinstance(one, str) else "")
+def test_a_clypeus_goes_by_how_far_the_planet_is_from_its_own_star(everywhere, name, far, round_, logged):
+    moon = replace(planet(everywhere, LOGGED["clypeus-speculumi"]), body_pk=9, genera=frozenset(), signals={}, signals_at=None,
+                   seen={}, distance_from_arrival_ls=far)
+    around = {9: body(9, round_.pop(9), "planet")}
+    for pk, (star, at, parent) in round_.items():
+        # A brown dwarf is dim, and that is what the mistake went by.
+        around[pk] = replace(body(pk, parent, "star" if star else "barycentre", star, *((50_000.0, 450.0) if star == "Y" else ())),
+                             distance_from_arrival_ls=at)
+    said = {kind for kind in ("lacrimam", "speculumi") if rules.can_grow(cells.SPECIES[f"clypeus-{kind}"], moon, around)}
+    assert said == {logged}, name
+
+
+def test_the_clypeus_that_players_logged_on_a_planet_of_a_brown_dwarf(everywhere):
+    """A whole real system: 3,328 ls out, 3 from its brown dwarf. Spansh lists Clypeus Lacrimam there."""
+    one = planet(everywhere, LOGGED["stratum-cucumisis"])
+    around = everywhere.neighbours[one.system_id64]
+    assert "Clypeus" in one.genera and one.distance_from_arrival_ls > 3_300
+    for planet_ in (one, replace(one, genera=frozenset())):
+        assert rules.can_grow(cells.SPECIES["clypeus-lacrimam"], planet_, around).chance == pytest.approx(0.98, abs=0.01)
+        assert rules.can_grow(cells.SPECIES["clypeus-speculumi"], planet_, around) is None
+
+
+@pytest.mark.parametrize("kind, volcanism, shares", [
+    ("Icy body", "Minor Water Geysers", {"deltahedronix": 0.46, "umbrux": 0.34, "conditivus": 0.20}),
+    ("Icy body", "Major Carbon Dioxide Geysers", {"deltahedronix": 0.46, "umbrux": 0.34, "conditivus": 0.20}),
+    ("Icy body", "No volcanism", {"umbrux": 0.51, "conditivus": 0.49}), ("Icy body", None, {"umbrux": 0.51, "conditivus": 0.49}),
+    ("Rocky Ice world", "Nitrogen Magma", {"deltahedronix": 0.56, "umbrux": 0.22, "conditivus": 0.22}),
+    ("Rocky Ice world", "No volcanism", {"umbrux": 0.70, "conditivus": 0.27}),
+    ("Rocky Ice world", "Minor Silicate Vapour Geysers", {"umbrux": 0.70, "conditivus": 0.27}),
+    ("Rocky body", "Metallic Magma", {"deltahedronix": 0.39, "umbrux": 0.43, "conditivus": 0.18}),
+    ("Rocky body", "No volcanism", {"deltahedronix": 0.39, "umbrux": 0.43, "conditivus": 0.18}),
+])
+def test_which_recepta_goes_by_the_volcanism_on_planets_of_ice(everywhere, kind, volcanism, shares):
+    one = replace(planet(everywhere, LOGGED["recepta-conditivus"]), body_class=kind, atmosphere="Thin Sulphur dioxide",
+                  gravity_g=0.2, temperature_k=180.0, volcanism=volcanism, genera=frozenset(), seen={},
+                  signals={"Biological": 1}, signals_at=NOW)
+    said = {name: likely.chance for name in ("deltahedronix", "umbrux", "conditivus")
+            if (likely := rules.can_grow(cells.SPECIES[f"recepta-{name}"], one, {})) is not None}
+    assert said == shares
+    # A map that lists Recepta: the same shares, and one of the three for certain.
+    on_a_map = [likely.chance for name in shares
+                if (likely := rules.can_grow(cells.SPECIES[f"recepta-{name}"], replace(one, genera=frozenset({"Recepta"})), {}))]
+    assert sum(on_a_map) == pytest.approx(1, abs=0.02)
 
 
 def test_a_silent_record_says_the_more_the_younger_it_is(everywhere):

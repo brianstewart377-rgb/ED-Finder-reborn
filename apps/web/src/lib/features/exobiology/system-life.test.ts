@@ -125,9 +125,23 @@ describe('the panel', () => {
     asked.mockResolvedValue({ ...real, lived_in: true });
     render(SystemLife, { id64: real.system.id64 });
     expect(await panel()).toHaveTextContent(
-      'People live or build here, so the first-time bonus is gone.',
+      'People live here, so the first-time bonus is gone.',
     );
     expect(await panel()).not.toHaveTextContent('Not walked on');
+    expect(await panel()).not.toHaveTextContent('with the bonus');
+  });
+
+  it('says that nobody knows of the bonus where somebody only builds', async () => {
+    asked.mockResolvedValue({
+      ...real,
+      lived_in: true,
+      nobody_lives_yet: true,
+    });
+    render(SystemLife, { id64: real.system.id64 });
+    expect(await panel()).toHaveTextContent(
+      'There is a station or a building site here. Whether the first-time bonus still pays is not known.',
+    );
+    expect(await panel()).not.toHaveTextContent('bonus is gone');
     expect(await panel()).not.toHaveTextContent('with the bonus');
   });
 

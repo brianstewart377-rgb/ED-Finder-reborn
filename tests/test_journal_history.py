@@ -221,14 +221,21 @@ def test_the_games_own_line_says_that_every_body_was_scanned(database):  # noqa:
 
 
 def test_it_says_how_many_bodies_the_site_knows_of(database):  # noqa: F811
+    """As the game counts them: its stars and planets, and not the empty points
+    that pairs circle, which the file lists among the bodies too. Every body of
+    these systems is known, so the two counts are the same."""
     schema = the_galaxy(database)
-    system, bodies = database.execute(
-        f"SELECT id64, loaded_body_count FROM {schema}.systems ORDER BY loaded_body_count DESC LIMIT 1").fetchone()
+    systems = database.execute(
+        f"SELECT id64, source_body_count, loaded_body_count FROM {schema}.systems "
+        "WHERE source_body_count IS NOT NULL").fetchall()
 
     async def scenario(client):
-        return (await asked(client, me(), str(system), "42", str(2 ** 64 - 1))).json()
+        return (await asked(client, me(), *(str(row[0]) for row in systems), "42", str(2 ** 64 - 1))).json()
 
-    assert through_the_routes(database, scenario) == {"systems": [], "bodies_on_record": {str(system): bodies}}
+    assert through_the_routes(database, scenario) == {
+        "systems": [], "bodies_on_record": {str(system): of_the_game for system, of_the_game, _ in systems}}
+    # Maia: 56 rows, six of them such points.
+    assert (8216113749, 50, 56) in systems
 
 
 @pytest.mark.parametrize("systems", [[], ["1"] * 501, ["-1"], ["01"], ["x"], [1]])

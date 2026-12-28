@@ -136,6 +136,13 @@ describe('Finder shortlist actions', () => {
       ww_count: 1,
       ammonia_count: 0,
     });
+    // The empty point a pair circles is no body, and hides none that is missing.
+    expect(
+      snapshotFromDetail({
+        ...known,
+        bodies: [star, planet, { ...planet, bodyType: 'barycentre' }],
+      }),
+    ).not.toHaveProperty('ww_count');
     // Nor where nobody knows how many there are.
     expect(
       snapshotFromDetail({ ...known, sourceBodyCount: null }),
