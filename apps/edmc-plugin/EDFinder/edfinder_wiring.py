@@ -138,6 +138,13 @@ def _on_board() -> "tuple[str, tuple[Buyer, ...]]":
     return _unsold.words(fid), tuple(one.seen_from(_where) for one in _unsold.where(fid))
 
 
+def _perhaps_sold() -> str:
+    """Beside that figure: why it may be too much."""
+    if _unsold is None or _life is None or not _on_board()[0]:
+        return ""
+    return _unsold.perhaps_sold(_life.shown_fid())
+
+
 def _over_here() -> "tuple[list[str], bool]":
     """What to do in this system in a few lines, for over_game.py, and whether there is
     anything to do. While they are docked only when a carrier jumps."""
@@ -175,7 +182,7 @@ def _over_panel() -> Told:
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
-                buyers[0] if buyers else None)
+                buyers[0] if buyers else None, _perhaps_sold())
 
 
 def _not_the_stop(buyers: "tuple[Buyer, ...]") -> "tuple[Buyer, ...]":

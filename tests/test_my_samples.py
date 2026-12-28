@@ -83,7 +83,12 @@ def test_a_member_whose_journals_are_whole_is_told_nothing():
     ([j.sale(ONE, DAY(2)), j.sale(TWO, "2026-12-02T12:05:00Z")], [("02 12:00", 3)]),
     ([j.sale(ONE, DAY(2)), j.sale(TWO, DAY(3))], [("02 12:00", 1), ("03 12:00", 2)]),
     ([j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sale(ONE, DAY(2)), j.sale(ONE, "2026-12-02T12:05:00Z")], [("02 12:00", 1)]),
-], ids=["one of two", "another species", "not finished", "later", "one visit", "two visits", "the second sale"])
+    # What a death took is in no sale after it.
+    ([j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.changed(j.DIED, "2026-12-25T00:00:00Z"), j.sale(ONE, DAY(26))], [("26 12:00", 1)]),
+    ([j.sampled(ONE[0], j.YU_P_D4, DAY(25)), j.changed(j.DIED, DAY(26)), j.sampled(ONE[0], j.WU_F_A2, DAY(27)), j.sale(TWO, DAY(28))],
+     [("28 12:00", 1)]),
+], ids=["one of two", "another species", "not finished", "later", "one visit", "two visits", "the second sale", "lost before",
+        "lost before, and one since"])
 def test_a_sale_of_what_was_never_seen_is_told(lines, said):
     assert unseen(*lines) == said
 
@@ -92,15 +97,19 @@ def test_a_sale_of_what_was_never_seen_is_told(lines, said):
     [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sale(ONE, DAY(2))],
     # Two alike from one planet, which are one on the board.
     [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.sampled(ONE[0], j.YU_P_D4, DAY(2)), j.sale(TWO, DAY(3))],
-    # Taken off the board by a death, and sold all the same.
+    # Taken off the board by a death, and sold all the same: a second one from that planet
+    # may not have been kept then.
     [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.changed(j.DIED, DAY(2)), j.sale(ONE, DAY(3))],
+    [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), j.changed(j.DIED, "2026-12-24T23:59:59Z"), j.sale(ONE, DAY(26))],
+    # Taken again after a death, and sold.
+    [j.sampled(ONE[0], j.YU_P_D4, DAY(25)), j.changed(j.DIED, DAY(26)), j.sampled(ONE[0], j.YU_P_D4, DAY(27)), j.sale(ONE, DAY(28))],
     # Another colour of it.
     [j.sampled(ONE[0], j.YU_P_D4, DAY(1)), {**j.sale(ONE, DAY(2)), "BioData": [
         {**j.sold_entry(ONE[0]), "Variant": "$Codex_Ent_Stratum_07_F_Name;"}]}],
     # Something the game does not name.
     [{**j.sale(ONE, DAY(2)), "BioData": [{"Value": 5, "Bonus": 0}]}],
     [{**j.sale(ONE, DAY(2)), "BioData": []}],
-], ids=["seen", "twice on a planet", "after a death", "another colour", "no name", "nothing in it"])
+], ids=["seen", "twice on a planet", "after a death", "after the last of those", "taken again", "another colour", "no name", "nothing in it"])
 def test_in_doubt_nothing_is_said(lines):
     assert unseen(*lines) == []
 
@@ -157,14 +166,30 @@ def test_a_species_with_no_price_is_shown_and_not_counted():
 # -- what is on board -----------------------------------------------------------------
 
 
-def test_a_sample_is_whole_at_its_third_scan():
+def test_a_sample_is_whole_at_its_analysis_and_not_at_its_third_scan():
     log = body_line("ScanOrganic", ScanType="Log")
     assert carried(log).samples == [] and carried(log).unfinished.scans == 1
+    # As the game writes them: a line for each of the three, and one some seconds later.
     stages = [j.sampled("Frutexa Acus", j.WU_F_A2, DAY(day), stage)
-              for day, stage in enumerate(("Log", "Sample", "Analyse"), start=1)]
-    assert carried(*stages[:2]).unfinished.scans == 2
+              for day, stage in enumerate(("Log", "Sample", "Sample", "Analyse"), start=1)]
+    begun = [carried(*stages[:taken]) for taken in (1, 2, 3)]
+    assert [(one.unfinished.scans, one.unfinished.finished, one.samples) for one in begun] == [
+        (1, False, []), (2, False, []), (3, False, [])]
     whole = carried(*stages)
-    assert whole.unfinished is None and [one.scans for one in whole.samples] == [3]
+    assert whole.unfinished is None and [(one.scans, one.finished) for one in whole.samples] == [(3, True)]
+    # One line more than there can be, and one whose first is not here.
+    assert carried(*stages[:3], j.changed(stages[2], DAY(4))).unfinished.scans == 3
+    assert carried(stages[1]).unfinished.scans == 2
+    # Begun anew, and another planet's.
+    assert carried(*stages[:3], j.changed(stages[0], DAY(4))).unfinished.scans == 1
+    assert carried(*stages[:3], j.sampled("Frutexa Acus", j.WU_F_A3, DAY(4), "Sample")).unfinished.scans == 2
+
+
+def test_one_with_all_three_taken_and_no_analysis_is_worth_nothing_yet():
+    found = view(*(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(day), stage) for day, stage in enumerate(("Log", "Sample", "Sample"), start=1)))
+    (one,) = route._holding(found).unfinished
+    assert (one.scans, one.finished, one.worth_cr) == (3, False, 0)
+    assert (found.samples_cr, found.samples_since, found.total_cr) == (0, None, 0)
 
 
 def test_starting_on_another_species_throws_the_unfinished_one_away():
@@ -522,11 +547,17 @@ def test_the_income_of_the_real_sales_by_month():
         "2016-09": (0, 65_018), "2018-11": (0, 3_229_186), "2023-08": (paid, 0), "2026-01": (2_642_096, 0)}
 
 
-def test_what_was_really_paid_goes_before_the_two_parts_of_it():
-    """A crew's or a carrier's share makes them differ. A line from before the
-    site kept TotalEarnings has only the parts."""
-    assert view(j.changed(j.SCANS_SOLD, DAY(1), TotalEarnings=2_000_000)).months == {"2026-12": (0, 2_000_000)}
-    assert view(j.changed(j.SCANS_SOLD, DAY(1), TotalEarnings=None)).months == {"2026-12": (0, 3_229_186)}
+@pytest.mark.parametrize("total, sold_for", [
+    # A hired pilot has had 5 %, and 17 %: the scans were sold for the two parts all the same.
+    (3_067_727, 3_229_186), (2_680_224, 3_229_186),
+    # What a power puts on top is in the total alone.
+    (9_687_558, 9_687_558),
+    # A line from before the site kept the total has only the parts.
+    (None, 3_229_186)])
+def test_scans_are_counted_before_a_hired_pilots_share_as_samples_are(total, sold_for):
+    line = j.changed(j.SCANS_SOLD, DAY(1), TotalEarnings=total)
+    assert line["BaseValue"] + line["Bonus"] == 3_229_186
+    assert view(line).months == {"2026-12": (0, sold_for)} and my_samples.sale_income(line["event"], line) == sold_for
 
 
 def test_the_month_is_the_games_own():
@@ -565,6 +596,20 @@ def test_all_commanders_together_are_the_sum_of_each():
     assert income[0]["2026-10"] == income[2]["2026-10"] and income[0]["2026-11"] == income[1]["2026-11"]
     # The scan from before the death on foot is still there; its sample is not.
     assert first["scans"]["bodies"] == 5 and "Tubus Compagibus" not in {one["name"] for one in first["samples"]}
+
+
+def test_the_answer_says_when_the_oldest_sample_on_board_was_taken():
+    lines = [j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1)), j.sampled("Concha Labiata", j.WU_F_A3, DAY(3)),
+             j.sampled("Osseus Spiralis", j.YR_U_3, DAY(4))]
+
+    def since(*more):
+        return route._holding(view(*lines, *more)).samples_since
+    assert since() == j.written_at(lines[0])
+    assert since(j.sale(["Frutexa Acus"], DAY(5))) == j.written_at(lines[1])
+    assert since(j.changed(j.DIED, DAY(5))) is None
+    # Of all of them together it is the oldest of any.
+    together, first, second = recorded()["holdings"]
+    assert together["samples_since"] == min(first["samples_since"], second["samples_since"])
 
 
 def test_the_answer_says_what_tells_how_old_the_journals_are():

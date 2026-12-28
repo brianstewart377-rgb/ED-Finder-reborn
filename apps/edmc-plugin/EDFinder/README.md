@@ -282,6 +282,10 @@ fleet carriers are left out, as they move. Your own is one of the places once yo
 there: `Sell at your carrier ABC-011, Achenar · 3.3 ly`, and it says when it is about to jump. After a
 sale or a death the line is gone at once.
 
+If you have since played on a PC where that box is not ticked, ED-Finder cannot know what you sold
+there. The figure stays, with the PC's name below it: `Some may be sold: what you did on "laptop" was
+not sent`. Tick the box on that PC and press **Send past journals** there, and the figure is right again.
+
 ### Without leaving the game
 
 Two boxes in **File → Settings → ED-Finder**. Once ticked they stay so, and there is nothing
@@ -320,7 +324,7 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   - **Your carrier's clock**, to the second.
   - **Samples on board**, once they are worth more than 100 million: what you would lose if
     you died, and the nearest system to sell them in. As above it needs **Send my exploration to
-    ED-Finder** ticked. After a sale or a death it is gone at once.
+    ED-Finder** ticked, on every PC you play on. After a sale or a death it is gone at once.
   - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
     near a planet with life that nobody has walked on, a minute before your carrier leaves, and
     when it can jump again; as you jump away from a planet that nobody has walked on and that is likely

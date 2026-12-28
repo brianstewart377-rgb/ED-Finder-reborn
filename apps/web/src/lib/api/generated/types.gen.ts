@@ -2405,6 +2405,10 @@ export type ExobiologyHolding = {
      */
     samples_cr: number;
     /**
+     * Samples Since
+     */
+    samples_since?: string | null;
+    /**
      * Samples With Bonus
      */
     samples_with_bonus: number;
@@ -2872,6 +2876,10 @@ export type ExobiologySample = {
      * Scans
      */
     scans: number;
+    /**
+     * Finished
+     */
+    finished: boolean;
     /**
      * Scanned At
      */
@@ -8190,6 +8198,10 @@ export type PluginCommander = {
      * Sends No Exploration
      */
     sends_no_exploration?: boolean;
+    /**
+     * Silent Until
+     */
+    silent_until?: string | null;
 };
 
 /**
@@ -8524,6 +8536,10 @@ export type PluginSampled = {
      * Scans
      */
     scans: number;
+    /**
+     * Finished
+     */
+    finished?: boolean;
 };
 
 /**
@@ -8874,6 +8890,10 @@ export type PluginUnsold = {
      * As Of
      */
     as_of?: string | null;
+    /**
+     * Not Sent From
+     */
+    not_sent_from?: Array<string>;
     sell_at?: PluginSellAt | null;
     sell_at_large_pad?: PluginSellAt | null;
     /**

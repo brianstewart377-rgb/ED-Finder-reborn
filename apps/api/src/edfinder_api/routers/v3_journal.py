@@ -365,7 +365,7 @@ async def _imported_files(pool: asyncpg.Pool, account_id: uuid.UUID) -> int:
 @router.post('/verified-imports', response_model=V3VerifiedImportReceipt,
              operation_id='createVerifiedJournalImport')
 @limiter.limit('30/minute')
-@changes.says(changes.PLACE, changes.FLOWN, changes.SOLD, changes.CARRIERS)
+@changes.says(changes.PLACE, changes.FLOWN, changes.SOLD, changes.CARRIERS, changes.PCS)
 async def create_verified_journal_import(
     request: Request, body: V3JournalImportRequest,
     pool: asyncpg.Pool = Depends(get_pool),

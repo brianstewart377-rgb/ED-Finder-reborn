@@ -6,7 +6,7 @@ What must hold: for each key and commander one row, with the plugin's version an
 the game's own times of the newest line and the newest exploration; a PC is said to
 send no exploration only once its commander has been seen in another system and
 nothing of that jump has come, and no longer once some has; ferrying inside one
-system says nothing; the past says nothing of today's box; a row is written about
+system says nothing; what was missing stays missing while they play on elsewhere; the past says nothing of today's box; a row is written about
 once a minute at most, and never at the cost of what was sent; a member sees only
 their own; a row goes with its key; and without the table all is as it was.
 
@@ -36,7 +36,9 @@ from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.haul import heard, keys  # noqa: E402
 from edfinder_api.haul.heard import Berth, Heard  # noqa: E402
-from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
+from edfinder_api.journal import store  # noqa: E402
+from edfinder_api.journal.commanders import ISSUER, associate_verified_commander, verified_commanders  # noqa: E402
+from edfinder_api.journal.event_contract import JOURNAL_READER  # noqa: E402
 from edfinder_api.routers import my_route, plugin_events, plugin_journal, plugin_keys, plugin_position  # noqa: E402
 from edfinder_api.routers.plugin_download import plugin_zip  # noqa: E402
 from tests.test_edmc_plugin import plugin  # noqa: E402
@@ -122,9 +124,46 @@ def test_a_missing_jump_is_kept_from_its_first_and_cleared_by_what_comes():
     # Exploration of before it changes nothing of that; one since then does.
     assert heard.after(first, Heard(ago(35), explored_at=ago(35))).unexplored_since == ago(30)
     assert heard.after(first, Heard(ago(25), explored_at=ago(25))).unexplored_since is None
+    # Once the box is ticked what was flown before comes, and all of it may be older.
+    assert heard.after(first, Heard(ago(35), explored_at=ago(35)), ticked=True).unexplored_since is None
+    assert heard.after(first, Heard(ago(15)), ticked=True).unexplored_since == ago(30)
     # It had come already, or up to a minute before, which is not written each time.
     for explored in (ago(28), ago(30), ago(30.5)):
         assert heard.after(Heard(ago(40), None, explored), Heard(ago(20), unexplored_since=ago(30))).unexplored_since is None
+
+
+def test_an_empty_box_is_kept_from_the_first_line_that_comes_then():
+    """So it is known after a start of the API too, while that PC is off."""
+    kept = heard.after(Heard(ago(90), "0.24.0", ago(90)), Heard(ago(60), "0.24.0"), ticked=False)
+    assert kept == Heard(ago(60), "0.24.0", ago(90), ago(60))
+    assert heard.after(kept, Heard(ago(20)), ticked=False) == Heard(ago(20), "0.24.0", ago(90), ago(60))
+    assert heard.after(None, Heard(ago(60)), ticked=False) == Heard(ago(60), None, None, ago(60))
+    # A jump that is known to be missing goes before it. With the box ticked it is on its way.
+    jumped = Heard(ago(60), unexplored_since=ago(70))
+    assert [heard.after(None, jumped, ticked).unexplored_since for ticked in (False, None, True)] == [ago(70), ago(70), None]
+    for ticked in (True, None):
+        assert heard.after(None, Heard(ago(60)), ticked=ticked).unexplored_since is None
+    # The box was ticked until just now, and what they flew then has come.
+    assert heard.after(Heard(ago(60.2), None, ago(60.2)), Heard(ago(60)), ticked=False) is None
+
+
+@pytest.mark.parametrize("ticked, since, missing", [
+    (False, 1, True), (False, 9000, True), (True, 1, True), (True, 9000, True),
+    # It may still be on its way, and is not any more.
+    (None, 9, False), (None, 11, True)])
+def test_what_has_not_come_is_missing_once_it_can_be_on_its_way_no_longer(ticked, since, missing):
+    assert heard.is_missing(ticked, ago(since), NOW) is missing and heard.is_missing(ticked, None, NOW) is False
+
+
+def test_an_empty_box_does_not_take_a_commander_from_where_they_are(monkeypatch):
+    pc = uuid.uuid4()
+    line = [heard.Newest(pc, ONE_FID, ago(3), None, ago(20))]
+    jumped = [heard.Newest(pc, ONE_FID, ago(3), ago(36), ago(20))]
+    for box, there in ((None, None), (True, None), (False, ago(3))):
+        monkeypatch.setattr(heard, "_boxes", {} if box is None else {pc: box})
+        # It tells each system, so it would have said that they left. By exploration alone it would not.
+        assert heard.still_there(line, ONE_FID, ago(36), True) == there
+        assert heard.still_there(jumped, ONE_FID, ago(36), False) is None
 
 
 def test_who_is_on_foot_for_half_an_hour_is_there_still():
@@ -372,6 +411,63 @@ def test_what_the_plugin_says_of_the_box_counts_before_what_is_worked_out(databa
 
     assert through(database, scenario) == [True, False, True, False]
     assert len(heard._boxes) == 1
+
+
+def silent(pc: dict) -> list:
+    return [one["silent_until"] and datetime.fromisoformat(one["silent_until"]) for one in pc["commanders"]]
+
+
+@pg
+def test_a_pc_says_up_to_when_they_played_there_unheard(database):
+    async def scenario(pcs):
+        async def box(pc, ticked):
+            assert await pcs.post(pc, "/api/v1/plugin/route", {"fid": ONE_FID, "sends_exploration": ticked}) == 200
+        found = []
+
+        async def look():
+            found.append(silent((await pcs.listed())["laptop"]))
+        await box("laptop", False)
+        await pcs.plays("laptop", docked(SOL, ago(50)))
+        await look()
+        # They go on where all is sent, and the API is started anew: it stays.
+        await box("gaming PC", True)
+        await pcs.explores("gaming PC", ago(30))
+        heard._boxes.clear()
+        await look()
+        assert silent((await pcs.listed())["gaming PC"]) == [None]
+        # Ticked now, and nothing has come of that evening. Then it has.
+        await box("laptop", True)
+        await look()
+        await pcs.explores("laptop", ago(55))
+        await look()
+        return found
+
+    assert through(database, scenario) == [[ago(50)], [ago(50)], [ago(50)], [None]]
+
+
+@pg
+def test_a_journal_that_was_uploaded_says_what_they_did_there(database):
+    from tests import test_journal_upload as upload
+
+    async def scenario(pcs):
+        assert await pcs.post("laptop", "/api/v1/plugin/route", {"fid": TWO_FID, "sends_exploration": False}) == 200
+        await pcs.plays("laptop", docked(SOL, ago(50)), fid=TWO_FID)
+        # From the other PC, by its plugin, minutes before.
+        await pcs.explores("gaming PC", ago(58), fid=TWO_FID)
+        before = silent((await pcs.listed())["laptop"])
+        # They play on there after it: what they do then is not in what was uploaded.
+        after = ago(-20)
+        async with pcs.pool.acquire() as conn:
+            commander = next(one["commander_id"] for one in await verified_commanders(conn, MINE) if one["journal_fid"] == TWO_FID)
+        file, events = upload.as_the_page_sends_it([line("Commander", ago(70), FID=TWO_FID, Name="Test Commander Two"),
+                                                    line("Location", ago(55), StarSystem="Sol", SystemAddress=SOL, StarPos=[0, 0, 0])])
+        await store.import_journal_batch(pcs.pool, account_id=MINE, commander_id=commander, commander_fid=TWO_FID,
+                                         parser_version=JOURNAL_READER, files=[file], events=events)
+        uploaded = silent((await pcs.listed())["laptop"])
+        database.execute("UPDATE v3_private.plugin_heard SET game_at = %s", (after,))
+        return before, uploaded, silent((await pcs.listed())["laptop"])
+
+    assert through(database, scenario) == ([ago(50)], [None], [ago(-20)])
 
 
 @pg

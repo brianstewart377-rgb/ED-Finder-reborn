@@ -286,6 +286,11 @@ def test_the_window_says_where_and_copies_the_system(window, monkeypatch):
     wiring._watcher.buys_samples = True
     show()
     assert window.said("unsold") == "Samples on board: 190 M\nSell them here" and not window.ui["unsold_copy"].shown
+    # Under the sum: why it may be too much.
+    wiring._unsold.told(MY_FID, {**WORTH, "sell_at": NEAR, "not_sent_from": ["laptop", "old PC"]})
+    show()
+    assert window.said("unsold") == ('Samples on board: 190 M\nSome may be sold: what you did on "laptop", "old PC" was not sent\n'
+                                     "Sell them here")
     wiring._watcher.buys_samples = False
     wiring._unsold.told(MY_FID, None)
     show()

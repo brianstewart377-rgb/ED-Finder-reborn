@@ -51,6 +51,35 @@ export function sendingSince(
   };
 }
 
+export interface Silent {
+  pcs: readonly PluginKey[];
+  /** The last that is known of them there. */
+  until: string;
+}
+
+/** The PCs a commander has played on after a moment, and what they did there
+ * has not come. The site keeps that until it does, also while they play on at a
+ * PC that sends. Null where there is none. */
+export function silentAfter(
+  keys: readonly PluginKey[],
+  commander: string | null | undefined,
+  since: string,
+): Silent | null {
+  const found = keys
+    .filter((key) => !key.revoked_at)
+    .flatMap((key) =>
+      (key.commanders ?? []).flatMap(({ name, silent_until: until }) =>
+        name === commander && until && time(until) > time(since)
+          ? [{ key, until }]
+          : [],
+      ),
+    )
+    .toSorted((one, other) => time(other.until) - time(one.until));
+  return found.length > 0
+    ? { pcs: found.map(({ key }) => key), until: found[0].until }
+    : null;
+}
+
 const words = (text: string): string =>
   text.trim().replace(/\s+/gu, ' ').toLowerCase();
 
