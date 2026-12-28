@@ -33,8 +33,8 @@ class _Model(BaseModel):
 class ExobiologyUnreportedBox(_Model):
     # What the names in it begin with: "Eol Prou IL-N c7".
     name: str
-    # To the middle of the box. A system is up to ``give_or_take_ly`` from that
-    # along each axis.
+    # To the middle of the box. A system of it is nearly always (99 times in
+    # 100) within ``give_or_take_ly`` of that distance.
     distance_ly: float
     # The highest number that is known, how many below it are, and how many are
     # not.
@@ -93,7 +93,7 @@ def _coords(at: Sequence[float]) -> ExobiologyCoords:
 def answer(start: ExobiologyPlace, at: Sequence[float], radius_ly: int, found: list[unreported.Unreported],
            known: Optional[known_by_name.KnownByName]) -> ExobiologyUnreported:
     return ExobiologyUnreported(
-        start=start, radius_ly=radius_ly, give_or_take_ly=unreported.GIVE_OR_TAKE_LY,
+        start=start, radius_ly=radius_ly, give_or_take_ly=unreported.SAID_GIVE_OR_TAKE_LY,
         by_name=known and _by_name(known),
         places={start.id64: _coords(at), **{str(one.id64): _coords(one.at) for one in (known.systems if known else ())}},
         boxes=[ExobiologyUnreportedBox(

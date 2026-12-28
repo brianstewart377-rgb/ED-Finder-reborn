@@ -43,6 +43,7 @@ import {
   rememberedOptions,
   rememberedSearch,
   DEFAULT_OPTIONS,
+  furtherOutText,
   percentDone,
   pluginLine,
   saveChoices,
@@ -95,6 +96,30 @@ describe('a long flight in from the star', () => {
     expect(
       shorterFlightsText(told.within_150 as unknown as HaulSellersAnswer),
     ).toBeNull();
+  });
+});
+
+describe('where a good that nothing in reach sells can be had', () => {
+  const { sellers, ...good } = {
+    ...told.within_150.goods[0],
+    tonnes: 19,
+    within_ly: 150,
+  };
+  const [first] = sellers as HaulSellersAnswer['goods'][0]['sellers'];
+  const said = (enough: boolean, cheapest: boolean) =>
+    furtherOutText({ ...good, sellers: [{ ...first, enough }] }, 50, cheapest);
+
+  it('is said in the order the stations are in', () => {
+    expect(said(true, false)).toBe(
+      'None within 50 ly. The nearest with enough:',
+    );
+    expect(said(false, false)).toBe('None within 50 ly. The nearest:');
+    expect(said(true, true)).toBe(
+      'None within 50 ly. The cheapest with enough within 150 ly:',
+    );
+    expect(said(false, true)).toBe(
+      'None within 50 ly. The cheapest within 150 ly:',
+    );
   });
 });
 
@@ -159,6 +184,20 @@ describe('the Haul page’s words and numbers', () => {
     expect(percentDone(0.996)).toBe(99);
     expect(percentDone(1)).toBe(100);
     expect(percentDone(1.2)).toBe(100);
+    // The last the game writes before it is finished.
+    expect(percentDone(0.999999)).toBe(99);
+    expect(percentDone(0.999999999)).toBe(99);
+  });
+
+  it('says each share the game can write as it is, though it was kept as a short number', () => {
+    // Six decimals: every whole percent, and what is just under and over it.
+    for (let whole = 1; whole < 100; whole += 1)
+      for (const [millionths, said] of [
+        [whole * 10_000 - 1, whole - 1],
+        [whole * 10_000, whole],
+        [whole * 10_000 + 1, whole],
+      ])
+        expect(percentDone(Math.fround(millionths / 1_000_000))).toBe(said);
   });
 
   it('says when a list is from in plain words', () => {
@@ -784,7 +823,9 @@ describe('what the page says of the trips left', () => {
   it('gives them with the hold, and when that was seen on asking', () => {
     const line = tripsLeft(7_841, 11, 784, at, [], now);
     expect(line.each).toEqual(['11 (hold 784 t)']);
-    expect(line.help).toMatch(/^In your newest cargo ship, as of .+\.$/u);
+    expect(line.help).toMatch(
+      /^In your newest cargo ship, as of .+\. A ship with less than half the hold of the one before counts after two weeks\.$/u,
+    );
   });
 
   it('says whose hold it is, when only one of two commanders’ ships has been seen', () => {
@@ -807,7 +848,7 @@ describe('what the page says of the trips left', () => {
     const line = tripsLeft(7_841, 11, 784, at, [], now, whoseHold(answer));
     expect(line.each).toEqual(['Test Commander One 11 (hold 784 t)']);
     expect(line.help).toMatch(
-      /^In Test Commander One's newest cargo ship, as of .+\. No ship of your other commander/u,
+      /^In Test Commander One's newest cargo ship, as of .+ after two weeks\. No ship of your other commander/u,
     );
     // The only commander there is; the hold of nobody knows whom; and with two
     // seen each is named already.

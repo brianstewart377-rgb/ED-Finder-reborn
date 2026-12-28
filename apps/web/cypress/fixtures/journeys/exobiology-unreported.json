@@ -4,7 +4,7 @@
     "name": "Hypou Aim LX-L d7-104"
   },
   "radius_ly": 50,
-  "give_or_take_ly": 20,
+  "give_or_take_ly": 25,
   "boxes": [
     {
       "name": "Hypou Aim YF-W c15",

@@ -62,6 +62,24 @@ have one home, outside the rulebook, so that they can change without Find's fact
 being written again: `docs/development/population.md`. The two numbers stay in the
 rulebook with a pointer to it.
 
+## A base in a star's belt counts at the star
+
+No rule of the rulebook changed by this (27 December 2026): it is where a build
+counts. Plan has a star's asteroid belt as a place of its own, with a slot of its
+own, and until then its base was also worked out by itself. The game has the
+base at the star: it takes the star's economies, it and the star's own ports have
+one leader, and every build at the star is a strong link.
+
+Seven systems that had not been looked at before, with a base in a belt and other
+builds at that star: of the figures that differ between the two ways, 42 are right
+with the base at the star, none with the base by itself, and 4 with neither. In
+one of the systems that are exact throughout, the base reads Agriculture 80 for
+two space farms at the star, where Plan said 10
+(`tests/fixtures/belt_base`, from the page's own request to the engine's answer).
+
+A base in a planet's ring was always at the planet, in the game and in Plan. A
+belt whose star is not on record stays a place of its own.
+
 ## Seen once, and left alone
 
 One port each is too little to change a rule on. Both were noted in RB-0018, and

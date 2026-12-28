@@ -54,6 +54,7 @@
     asOf,
     coverText,
     credits,
+    furtherOutText,
     fewerStopsText,
     lightSeconds,
     lightYears,
@@ -660,7 +661,11 @@
                   >
                 {:else if (one.within_ly ?? 0) > answer.radius_ly}
                   <span class="none"
-                    >None within {answer.radius_ly} ly. The nearest:</span
+                    >{furtherOutText(
+                      one,
+                      answer.radius_ly,
+                      answer.cheapest_first,
+                    )}</span
                   >
                 {/if}
               </div>
