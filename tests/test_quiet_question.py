@@ -134,7 +134,8 @@ def test_the_question_counts_what_the_records_hold(galaxy, tmp_path, capsys):  #
             elif number % 4 == 1:
                 flags.append((id64, key[1], when, None, True, None))
     # Two planets whose own record is younger than what was said of them: one found before, one new to everybody.
-    early = [key for key, row in sorted(by_number.items()) if right_kind(row) and key[0] in order[-2:]][:2]
+    early = list(dict.fromkeys(flag[:2] for flag in flags if right_kind(by_number[flag[:2]])))[-2:]
+    assert len(early) == 2
     flags = [flag for flag in flags if flag[:2] not in early]
     flags += [(early[0][0], early[0][1], datetime(2016, 3, 1, tzinfo=timezone.utc), True, True, True),
               (early[1][0], early[1][1], datetime(2016, 3, 2, tzinfo=timezone.utc), False, False, False),
