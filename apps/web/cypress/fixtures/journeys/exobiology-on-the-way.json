@@ -21,9 +21,9 @@
         "evidence": "known",
         "pay_cr": 208227996,
         "pay_if_there_cr": 304775140,
-        "minutes": 80.0,
+        "minutes": 69.6,
         "minutes_if_nothing": 2.39,
-        "cr_per_hour": 156147479,
+        "cr_per_hour": 179462932,
         "targets": [
           {
             "body_id": "720578909140953425",
@@ -169,7 +169,7 @@
             "pay_cr": 208227996,
             "pay_if_there_cr": 304775140,
             "all_life": null,
-            "minutes": 77.61,
+            "minutes": 67.21,
             "far_minutes": null,
             "gravity_g": 0.0534317324360151,
             "temperature_k": 410.915588,
@@ -198,9 +198,9 @@
         "evidence": "known",
         "pay_cr": 186305840,
         "pay_if_there_cr": 186305840,
-        "minutes": 152.0,
+        "minutes": 110.0,
         "minutes_if_nothing": 2.81,
-        "cr_per_hour": 73545650,
+        "cr_per_hour": 101628758,
         "targets": [
           {
             "body_id": "288232121619649706",
@@ -259,7 +259,7 @@
               "least_with_bonus_cr": 95054000,
               "most_with_bonus_cr": 95054000
             },
-            "minutes": 37.5,
+            "minutes": 27.0,
             "far_minutes": null,
             "gravity_g": 0.193616090547568,
             "temperature_k": 169.18985,
@@ -331,7 +331,7 @@
               "least_with_bonus_cr": 128692500,
               "most_with_bonus_cr": 128692500
             },
-            "minutes": 37.5,
+            "minutes": 27.0,
             "far_minutes": null,
             "gravity_g": 0.257559804221474,
             "temperature_k": 170.565201,
@@ -403,7 +403,7 @@
               "least_with_bonus_cr": 131554500,
               "most_with_bonus_cr": 143916500
             },
-            "minutes": 37.5,
+            "minutes": 27.0,
             "far_minutes": null,
             "gravity_g": 0.200601916998063,
             "temperature_k": 183.415161,
@@ -475,7 +475,7 @@
               "least_with_bonus_cr": 131554500,
               "most_with_bonus_cr": 143916500
             },
-            "minutes": 37.5,
+            "minutes": 27.0,
             "far_minutes": null,
             "gravity_g": 0.199930661772204,
             "temperature_k": 183.319962,
@@ -504,9 +504,9 @@
         "evidence": "known",
         "pay_cr": 149215769,
         "pay_if_there_cr": 178701520,
-        "minutes": 64.7,
+        "minutes": 47.2,
         "minutes_if_nothing": 2.73,
-        "cr_per_hour": 138340168,
+        "cr_per_hour": 189753848,
         "targets": [
           {
             "body_id": "36029443042383018",
@@ -565,7 +565,7 @@
               "least_with_bonus_cr": 103500000,
               "most_with_bonus_cr": 103500000
             },
-            "minutes": 36.75,
+            "minutes": 26.46,
             "far_minutes": null,
             "gravity_g": 0.38972988681554,
             "temperature_k": 205.98822,
@@ -632,7 +632,7 @@
             "pay_cr": 61652024,
             "pay_if_there_cr": 89350760,
             "all_life": null,
-            "minutes": 25.87,
+            "minutes": 18.63,
             "far_minutes": null,
             "gravity_g": 0.377065361476496,
             "temperature_k": 189.939987,
@@ -661,9 +661,9 @@
         "evidence": "known",
         "pay_cr": 102753374,
         "pay_if_there_cr": 268052280,
-        "minutes": 45.6,
+        "minutes": 33.6,
         "minutes_if_nothing": 2.81,
-        "cr_per_hour": 135110160,
+        "cr_per_hour": 183729141,
         "targets": [
           {
             "body_id": "756605108543755426",
@@ -717,7 +717,7 @@
             "pay_cr": 61652024,
             "pay_if_there_cr": 89350760,
             "all_life": null,
-            "minutes": 25.87,
+            "minutes": 18.63,
             "far_minutes": null,
             "gravity_g": 0.393588008672414,
             "temperature_k": 175.0,
@@ -784,7 +784,7 @@
             "pay_cr": 25018213,
             "pay_if_there_cr": 89350760,
             "all_life": null,
-            "minutes": 10.5,
+            "minutes": 7.56,
             "far_minutes": null,
             "gravity_g": 0.387092436728173,
             "temperature_k": 227.0,
@@ -851,7 +851,7 @@
             "pay_cr": 16083137,
             "pay_if_there_cr": 89350760,
             "all_life": null,
-            "minutes": 6.75,
+            "minutes": 4.86,
             "far_minutes": null,
             "gravity_g": 0.412056937511953,
             "temperature_k": 210.0,
@@ -880,9 +880,9 @@
         "evidence": "known",
         "pay_cr": 79987941,
         "pay_if_there_cr": 80795900,
-        "minutes": 38.7,
+        "minutes": 28.3,
         "minutes_if_nothing": 3.31,
-        "cr_per_hour": 124166124,
+        "cr_per_hour": 169843447,
         "targets": [
           {
             "body_id": "360288257105185363",
@@ -941,7 +941,7 @@
               "least_with_bonus_cr": 103503000,
               "most_with_bonus_cr": 103503000
             },
-            "minutes": 37.12,
+            "minutes": 26.73,
             "far_minutes": null,
             "gravity_g": 0.399834098093199,
             "temperature_k": 205.416458,
@@ -970,9 +970,9 @@
         "evidence": "known",
         "pay_cr": 75605952,
         "pay_if_there_cr": 77944280,
-        "minutes": 38.2,
+        "minutes": 28.0,
         "minutes_if_nothing": 3.06,
-        "cr_per_hour": 118722626,
+        "cr_per_hour": 161869903,
         "targets": [
           {
             "body_id": "144115559221367978",
@@ -1026,7 +1026,7 @@
             "pay_cr": 75605952,
             "pay_if_there_cr": 77944280,
             "all_life": null,
-            "minutes": 36.38,
+            "minutes": 26.19,
             "far_minutes": null,
             "gravity_g": 0.200309982665443,
             "temperature_k": 188.114014,
@@ -1055,9 +1055,9 @@
         "evidence": "known",
         "pay_cr": 58001951,
         "pay_if_there_cr": 150185320,
-        "minutes": 34.2,
+        "minutes": 26.1,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 101621626,
+        "cr_per_hour": 133563847,
         "targets": [
           {
             "body_id": "108086487257388202",
@@ -1116,7 +1116,7 @@
               "least_with_bonus_cr": 5000000,
               "most_with_bonus_cr": 95000000
             },
-            "minutes": 20.41,
+            "minutes": 15.27,
             "far_minutes": null,
             "gravity_g": 0.399445600081574,
             "temperature_k": 180.545197,
@@ -1183,7 +1183,7 @@
             "pay_cr": 22603841,
             "pay_if_there_cr": 77944280,
             "all_life": null,
-            "minutes": 10.88,
+            "minutes": 7.83,
             "far_minutes": null,
             "gravity_g": 0.356227082696033,
             "temperature_k": 195.147018,
@@ -1212,9 +1212,9 @@
         "evidence": "known",
         "pay_cr": 48122476,
         "pay_if_there_cr": 52483567,
-        "minutes": 38.9,
+        "minutes": 28.6,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 74229428,
+        "cr_per_hour": 101123232,
         "targets": [
           {
             "body_id": "612492518084061513",
@@ -1290,7 +1290,7 @@
               "least_with_bonus_cr": 73123500,
               "most_with_bonus_cr": 89463000
             },
-            "minutes": 36.95,
+            "minutes": 26.6,
             "far_minutes": null,
             "gravity_g": 0.270116141531559,
             "temperature_k": 198.645401,
@@ -1316,9 +1316,9 @@
         "evidence": "known",
         "pay_cr": 32166274,
         "pay_if_there_cr": 178701520,
-        "minutes": 17.5,
+        "minutes": 13.7,
         "minutes_if_nothing": 2.56,
-        "cr_per_hour": 110526441,
+        "cr_per_hour": 141062910,
         "targets": [
           {
             "body_id": "324262141663914337",
@@ -1372,7 +1372,7 @@
             "pay_cr": 16083137,
             "pay_if_there_cr": 89350760,
             "all_life": null,
-            "minutes": 6.75,
+            "minutes": 4.86,
             "far_minutes": null,
             "gravity_g": 0.418505863158968,
             "temperature_k": 280.364807,
@@ -1439,7 +1439,7 @@
             "pay_cr": 16083137,
             "pay_if_there_cr": 89350760,
             "all_life": null,
-            "minutes": 6.75,
+            "minutes": 4.86,
             "far_minutes": null,
             "gravity_g": 0.437601611094116,
             "temperature_k": 245.816635,
@@ -1468,9 +1468,9 @@
         "evidence": "known",
         "pay_cr": 10722091,
         "pay_if_there_cr": 89350760,
-        "minutes": 8.9,
+        "minutes": 7.7,
         "minutes_if_nothing": 3.22,
-        "cr_per_hour": 72176388,
+        "cr_per_hour": 84059231,
         "targets": [
           {
             "body_id": "396319735701907777",
@@ -1524,7 +1524,7 @@
             "pay_cr": 10722091,
             "pay_if_there_cr": 89350760,
             "all_life": null,
-            "minutes": 4.5,
+            "minutes": 3.24,
             "far_minutes": null,
             "gravity_g": 0.441980320179464,
             "temperature_k": 229.19162,
@@ -1553,9 +1553,9 @@
         "evidence": "known",
         "pay_cr": 6501694,
         "pay_if_there_cr": 72241040,
-        "minutes": 11.6,
+        "minutes": 10.6,
         "minutes_if_nothing": 2.89,
-        "cr_per_hour": 33760972,
+        "cr_per_hour": 36768011,
         "targets": [
           {
             "body_id": "324259906746042963",
@@ -1614,7 +1614,7 @@
               "least_with_bonus_cr": 8500000,
               "most_with_bonus_cr": 9500000
             },
-            "minutes": 7.02,
+            "minutes": 6.07,
             "far_minutes": null,
             "gravity_g": 0.569558682573672,
             "temperature_k": 305.873383,

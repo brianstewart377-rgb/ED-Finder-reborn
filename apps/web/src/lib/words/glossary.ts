@@ -168,7 +168,7 @@ export const GLOSSARY = {
   // -- Find and System ---------------------------------------------------------
   'up-to': entry(
     'Up to',
-    'How strong an economy gets if every ground slot of that body is for it. 1.0 here is 100% in Plan and in the game. Builds in orbit add more.',
+    'How strong an economy gets with every ground slot of that body. A pair shares them. Where you counted them, your count is used. 1.0 is 100% in Plan and in the game. Builds in orbit add more.',
     'find',
   ),
   pure: entry('Pure', 'A port here gets this economy and no other.', 'find'),
@@ -261,7 +261,7 @@ export const GLOSSARY = {
   ),
   'an-hour': entry(
     'An hour',
-    'The average pay for each hour, with the flight, the landing and a map that finds nothing in it. Pauses and the way to sell are not. Use it to compare, not to plan.',
+    'The average pay for each hour. A landing counts as 27 minutes, from arriving to jumping out. The flight and a map for nothing are counted, pauses and the way to sell are not. Use it to compare.',
     'exobiology',
   ),
   'life-signals': entry(
@@ -297,7 +297,7 @@ export const GLOSSARY = {
   ),
   'on-board': entry(
     'On board',
-    'Not sold yet. Lose your ship and you lose all of it.',
+    'Not sold yet, as far as ED-Finder was sent your sales. Lose your ship and you lose all of it.',
     'exobiology',
   ),
 

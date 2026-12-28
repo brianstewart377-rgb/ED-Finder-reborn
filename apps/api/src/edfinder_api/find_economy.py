@@ -80,6 +80,7 @@ it below the one before it, where the rules call their best bodies equal.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 import math
 import time
@@ -182,6 +183,25 @@ def _refuse(detail: str) -> HTTPException:
     return HTTPException(422, detail)
 
 
+def named_in_order(economies: Sequence[str], order: str | None) -> tuple[tuple[str, ...], str]:
+    """One economy or a pair, as a search has them: a pair in the order of
+    ``ECONOMIES``, with the one order it has; one economy by Strongest unless
+    Purest is asked for. 422 for anything else."""
+    for economy in economies:
+        if economy not in ECONOMIES:
+            raise _refuse(f"Unknown economy {economy!r}. Valid values: {list(ECONOMIES)}")
+    if len(economies) == 1:
+        order = ORDER_STRONGEST if order is None else order
+        if order not in ONE_ECONOMY_ORDERS:
+            raise _refuse(f"order must be one of {list(ONE_ECONOMY_ORDERS)} for one economy.")
+        return (economies[0],), order
+    if len(economies) != 2 or economies[0] == economies[1]:
+        raise _refuse("A pair is two different economies.")
+    if order not in (None, ORDER_PAIR):
+        raise _refuse("order is for one economy; a pair has one order.")
+    return tuple(sorted(economies, key=ECONOMIES.index)), ORDER_PAIR
+
+
 def prepare(body: dict[str, Any]) -> EconomySearch:
     """Check a request without touching the database; 422 for one that cannot
     be answered."""
@@ -191,9 +211,6 @@ def prepare(body: dict[str, Any]) -> EconomySearch:
     economies = body.get("economies")
     if not isinstance(economies, (list, tuple)) or len(economies) > 2:
         raise _refuse("economies must name one economy, two for a pair, or none.")
-    for economy in economies:
-        if economy not in ECONOMIES:
-            raise _refuse(f"Unknown economy {economy!r}. Valid values: {list(ECONOMIES)}")
     order = body.get("order")
     if not economies and scope == SCOPE_NEAR:
         if order not in (None, ORDER_NEAREST):
@@ -205,19 +222,10 @@ def prepare(body: dict[str, Any]) -> EconomySearch:
         if order not in (None, ORDER_GROUND_SLOTS):
             raise _refuse("order is for one economy; with none, systems are in order of their ground slots.")
         named, order, column, index, list_no = (), ORDER_GROUND_SLOTS, "ground_slots", 0, LIST_NO_ECONOMY
-    elif len(economies) == 1:
-        order = ORDER_STRONGEST if order is None else order
-        if order not in ONE_ECONOMY_ORDERS:
-            raise _refuse(f"order must be one of {list(ONE_ECONOMY_ORDERS)} for one economy.")
-        column, index = order, ECONOMIES.index(economies[0]) + 1
-        named, list_no = (economies[0],), list_number(column, index)
     else:
-        if economies[0] == economies[1]:
-            raise _refuse("A pair is two different economies.")
-        if order not in (None, ORDER_PAIR):
-            raise _refuse("order is for one economy; a pair has one order.")
-        named = tuple(sorted(economies, key=ECONOMIES.index))
-        order, column, index = ORDER_PAIR, "pairs", PAIRS.index(named) + 1
+        named, order = named_in_order(economies, order)
+        column, index = (("pairs", PAIRS.index(named) + 1) if order == ORDER_PAIR
+                         else (order, ECONOMIES.index(named[0]) + 1))
         list_no = list_number(column, index)
 
     coords = body.get("reference_coords")
@@ -813,18 +821,32 @@ NOT_IN_FACTS = ("Find keeps its facts only for systems within 500 ly of an inhab
                 "and has none for this one.")
 
 
-def _system_card(id64: int, row: asyncpg.Record, galaxy: dict[int, SystemRows],
-                 totals: dict[int, int | None]) -> dict[str, Any]:
-    return find_card.system_card(
-        galaxy[id64], stored_bodies_known=int(row["bodies_known"]),
-        stored_ground_slots=int(row["ground_slots"]), bodies_total=totals.get(id64))
+def _system_cards(id64: int, row: asyncpg.Record, galaxy: dict[int, SystemRows],
+                  totals: dict[int, int | None], economies: tuple[str, ...], order: str | None,
+                  counts: Mapping[str, int] | None) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The seven economies, and Find's own card for what was asked: by
+    ``find_card.build_card``, which every card of a search comes from."""
+    rows = galaxy[id64]
+    known = {"stored_bodies_known": int(row["bodies_known"]), "stored_ground_slots": int(row["ground_slots"]),
+             "bodies_total": totals.get(id64), "counts": counts}
+    asked = (find_card.build_card(economies, order or ORDER_NEAREST, rows, **known)
+             if economies or counts is not None else None)
+    return find_card.system_card(rows, **known), asked
 
 
-async def system_answer(id64: int, pool: asyncpg.Pool) -> dict[str, Any]:
-    """The answer to ``GET /api/find/economy/system/{id64}``: every economy a
-    body of the system suits, strongest first, each with its best body and
-    its numbers, for the system's own page and for Compare (ratings rebuild,
-    step 7).
+async def system_answer(id64: int, pool: asyncpg.Pool, economies: tuple[str, ...] = (), order: str | None = None,
+                        counts: Mapping[str, int] | None = None) -> dict[str, Any]:
+    """The answer to ``GET`` and ``POST /api/find/economy/system/{id64}``:
+    every economy a body of the system suits, strongest first, each with its
+    best body and its numbers, for the system's own page and for Compare
+    (ratings rebuild, step 7).
+
+    With ``economies`` (one with its order, or a pair; ``named_in_order``) it
+    has beside them the card a search for those has of this system: the two of
+    a pair share the ground slots of one body, and Purest may name another
+    body than Strongest does. With ``counts``, the ground slots a member
+    counted there, every number goes by those, and the card of a search is
+    given with no economy named too.
 
     Worked out from the galaxy tables by the planner's own code, as a card
     is. Only for a system Find keeps facts for (within 500 ly of an inhabited
@@ -841,15 +863,17 @@ async def system_answer(id64: int, pool: asyncpg.Pool) -> dict[str, Any]:
             galaxy, totals = await galaxy_rows(connection, [id64])
     # The connection is back in the pool before the card is worked out.
     try:
-        card = await run_cpu_bound(_system_card, id64, row, galaxy, totals)
+        card, asked = await run_cpu_bound(_system_cards, id64, row, galaxy, totals, economies, order, counts)
     except CpuWorkBusy as error:
         raise HTTPException(503, "Server busy, try again shortly", headers={"Retry-After": "2"}) from error
     return {
         "id64": id64,
         "id": str(id64),
         "card": card,
+        "asked": asked,
         "facts": state,
         "query_ms": round((time.time() - started) * 1000),
-        "rules": {rule_id: find_card.explain(rule_id) for rule_id in sorted(find_card.rule_ids_of(card))},
+        "rules": {rule_id: find_card.explain(rule_id) for rule_id in sorted(
+            find_card.rule_ids_of(card) | (find_card.rule_ids_of(asked) if asked else set()))},
         "guide_pages": {name: list(pages) for name, pages in find_card.GUIDE_PAGES.items()},
     }

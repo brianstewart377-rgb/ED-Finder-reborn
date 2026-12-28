@@ -37,9 +37,9 @@
       "evidence": "known",
       "pay_cr": 102753374,
       "pay_if_there_cr": 268052280,
-      "minutes": 48.0,
+      "minutes": 36.0,
       "minutes_if_nothing": 2.81,
-      "cr_per_hour": 128359002,
+      "cr_per_hour": 171465519,
       "targets": [
         {
           "body_id": "756605108543755426",
@@ -93,7 +93,7 @@
           "pay_cr": 61652024,
           "pay_if_there_cr": 89350760,
           "all_life": null,
-          "minutes": 25.87,
+          "minutes": 18.63,
           "far_minutes": null,
           "gravity_g": 0.393588008672414,
           "temperature_k": 175.0,
@@ -160,7 +160,7 @@
           "pay_cr": 25018213,
           "pay_if_there_cr": 89350760,
           "all_life": null,
-          "minutes": 10.5,
+          "minutes": 7.56,
           "far_minutes": null,
           "gravity_g": 0.387092436728173,
           "temperature_k": 227.0,
@@ -227,7 +227,7 @@
           "pay_cr": 16083137,
           "pay_if_there_cr": 89350760,
           "all_life": null,
-          "minutes": 6.75,
+          "minutes": 4.86,
           "far_minutes": null,
           "gravity_g": 0.412056937511953,
           "temperature_k": 210.0,
@@ -256,9 +256,9 @@
       "evidence": "known",
       "pay_cr": 86670237,
       "pay_if_there_cr": 178701520,
-      "minutes": 41.5,
+      "minutes": 31.3,
       "minutes_if_nothing": 2.73,
-      "cr_per_hour": 125432646,
+      "cr_per_hour": 166283300,
       "targets": [
         {
           "body_id": "108087037080310954",
@@ -312,7 +312,7 @@
           "pay_cr": 61652024,
           "pay_if_there_cr": 89350760,
           "all_life": null,
-          "minutes": 25.87,
+          "minutes": 18.63,
           "far_minutes": null,
           "gravity_g": 0.377065361476496,
           "temperature_k": 189.939987,
@@ -379,7 +379,7 @@
           "pay_cr": 25018213,
           "pay_if_there_cr": 89350760,
           "all_life": null,
-          "minutes": 10.5,
+          "minutes": 7.56,
           "far_minutes": null,
           "gravity_g": 0.38972988681554,
           "temperature_k": 205.98822,
@@ -408,9 +408,9 @@
       "evidence": "known",
       "pay_cr": 79987941,
       "pay_if_there_cr": 80795900,
-      "minutes": 41.1,
+      "minutes": 30.7,
       "minutes_if_nothing": 3.31,
-      "cr_per_hour": 116907080,
+      "cr_per_hour": 156547186,
       "targets": [
         {
           "body_id": "360288257105185363",
@@ -469,7 +469,7 @@
             "least_with_bonus_cr": 103503000,
             "most_with_bonus_cr": 103503000
           },
-          "minutes": 37.12,
+          "minutes": 26.73,
           "far_minutes": null,
           "gravity_g": 0.399834098093199,
           "temperature_k": 205.416458,
@@ -498,9 +498,9 @@
       "evidence": "known",
       "pay_cr": 75605952,
       "pay_if_there_cr": 77944280,
-      "minutes": 40.6,
+      "minutes": 30.4,
       "minutes_if_nothing": 3.06,
-      "cr_per_hour": 111706217,
+      "cr_per_hour": 149101079,
       "targets": [
         {
           "body_id": "144115559221367978",
@@ -554,7 +554,7 @@
           "pay_cr": 75605952,
           "pay_if_there_cr": 77944280,
           "all_life": null,
-          "minutes": 36.38,
+          "minutes": 26.19,
           "far_minutes": null,
           "gravity_g": 0.200309982665443,
           "temperature_k": 188.114014,
@@ -583,9 +583,9 @@
       "evidence": "known",
       "pay_cr": 151211903,
       "pay_if_there_cr": 155888560,
-      "minutes": 82.0,
+      "minutes": 61.6,
       "minutes_if_nothing": 2.97,
-      "cr_per_hour": 110677711,
+      "cr_per_hour": 147274336,
       "targets": [
         {
           "body_id": "1261008526159874643",
@@ -639,7 +639,7 @@
           "pay_cr": 75605952,
           "pay_if_there_cr": 77944280,
           "all_life": null,
-          "minutes": 36.38,
+          "minutes": 26.19,
           "far_minutes": 5.0,
           "gravity_g": 0.241488630570001,
           "temperature_k": 172.837509,
@@ -706,7 +706,7 @@
           "pay_cr": 75605952,
           "pay_if_there_cr": 77944280,
           "all_life": null,
-          "minutes": 36.38,
+          "minutes": 26.19,
           "far_minutes": 5.0,
           "gravity_g": 0.197940246762517,
           "temperature_k": 177.205444,
@@ -735,9 +735,9 @@
       "evidence": "known",
       "pay_cr": 58001951,
       "pay_if_there_cr": 150185320,
-      "minutes": 35.4,
+      "minutes": 27.3,
       "minutes_if_nothing": 2.89,
-      "cr_per_hour": 98181279,
+      "cr_per_hour": 127683395,
       "targets": [
         {
           "body_id": "108086487257388202",
@@ -796,7 +796,7 @@
             "least_with_bonus_cr": 5000000,
             "most_with_bonus_cr": 95000000
           },
-          "minutes": 20.41,
+          "minutes": 15.27,
           "far_minutes": null,
           "gravity_g": 0.399445600081574,
           "temperature_k": 180.545197,
@@ -863,7 +863,7 @@
           "pay_cr": 22603841,
           "pay_if_there_cr": 77944280,
           "all_life": null,
-          "minutes": 10.88,
+          "minutes": 7.83,
           "far_minutes": null,
           "gravity_g": 0.356227082696033,
           "temperature_k": 195.147018,
@@ -883,186 +883,6 @@
     {
       "rank": 7,
       "system": {
-        "id64": "1195644982434",
-        "name": "NGC 3324 Sector WP-F c11-4"
-      },
-      "distance_ly": 41.3,
-      "jumps": 2,
-      "planets_known": 8,
-      "evidence": "known",
-      "pay_cr": 42384579,
-      "pay_if_there_cr": 86499140,
-      "minutes": 26.0,
-      "minutes_if_nothing": 3.31,
-      "cr_per_hour": 97829154,
-      "targets": [
-        {
-          "body_id": "216173977758766242",
-          "body_name": "NGC 3324 Sector WP-F c11-4 2",
-          "distance_to_arrival_ls": 352.071597,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.49,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null,
-              "new_for_codex": []
-            }
-          ],
-          "kinds": [
-            {
-              "genus": "Stratum",
-              "species": ["Stratum Tectonicas"],
-              "chance": 0.49,
-              "new_for_codex": []
-            }
-          ],
-          "biological_signals": 1,
-          "geological_signals": 0,
-          "land_from_signals": 2,
-          "chance_with_one_fewer": 0.49,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.887,
-            "basis": "signals",
-            "measured_walked": null,
-            "measured": null,
-            "people_ly": 3125.2,
-            "walked_share": 0.15
-          },
-          "pay_cr": 42384579,
-          "pay_if_there_cr": 86499140,
-          "all_life": {
-            "least_cr": 1700000,
-            "most_cr": 19000000,
-            "least_with_bonus_cr": 8500000,
-            "most_with_bonus_cr": 95000000
-          },
-          "minutes": 20.41,
-          "far_minutes": null,
-          "gravity_g": 0.361122565514428,
-          "temperature_k": 187.308807,
-          "atmosphere": "Thin Sulphur dioxide",
-          "pressure_atm": 0.00174371824327659,
-          "star": {
-            "state": "fits",
-            "star_class": "K"
-          },
-          "landing": "yes",
-          "record_at": "2024-01-27T00:35:18Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
-      "rank": 8,
-      "system": {
-        "id64": "371011294370",
-        "name": "NGC 3324 Sector UU-F c11-1"
-      },
-      "distance_ly": 49.1,
-      "jumps": 2,
-      "planets_known": 8,
-      "evidence": "known",
-      "pay_cr": 42384579,
-      "pay_if_there_cr": 86499140,
-      "minutes": 26.0,
-      "minutes_if_nothing": 3.31,
-      "cr_per_hour": 97829154,
-      "targets": [
-        {
-          "body_id": "108086762068186274",
-          "body_name": "NGC 3324 Sector UU-F c11-1 3",
-          "distance_to_arrival_ls": 463.449466,
-          "evidence": "known",
-          "finds": [
-            {
-              "species_id": "stratum-tectonicas",
-              "name": "Stratum Tectonicas",
-              "genus": "Stratum",
-              "value_cr": 19010800,
-              "value_with_bonus_cr": 95054000,
-              "sample_spacing_m": 500,
-              "grows_on": null,
-              "chance": 0.49,
-              "basis": "signals",
-              "sightings": null,
-              "measured_on": null,
-              "seen_at": null,
-              "counted": true,
-              "sampled_at": null,
-              "new_for_codex": []
-            }
-          ],
-          "kinds": [
-            {
-              "genus": "Stratum",
-              "species": ["Stratum Tectonicas"],
-              "chance": 0.49,
-              "new_for_codex": []
-            }
-          ],
-          "biological_signals": 1,
-          "geological_signals": 0,
-          "land_from_signals": 2,
-          "chance_with_one_fewer": 0.49,
-          "walked": {
-            "state": "unknown",
-            "seen_at": null,
-            "visited_since": false
-          },
-          "bonus": {
-            "chance": 0.887,
-            "basis": "signals",
-            "measured_walked": null,
-            "measured": null,
-            "people_ly": 3129.6,
-            "walked_share": 0.15
-          },
-          "pay_cr": 42384579,
-          "pay_if_there_cr": 86499140,
-          "all_life": {
-            "least_cr": 1700000,
-            "most_cr": 19000000,
-            "least_with_bonus_cr": 8500000,
-            "most_with_bonus_cr": 95000000
-          },
-          "minutes": 20.41,
-          "far_minutes": null,
-          "gravity_g": 0.358176914448863,
-          "temperature_k": 192.857437,
-          "atmosphere": "Thin Sulphur dioxide",
-          "pressure_atm": 0.00158937007648655,
-          "star": {
-            "state": "fits",
-            "star_class": "K"
-          },
-          "landing": "yes",
-          "record_at": "2024-01-15T00:33:38Z",
-          "record_before_odyssey": false,
-          "sampled_at": null
-        }
-      ]
-    },
-    {
-      "rank": 9,
-      "system": {
         "id64": "645889201314",
         "name": "NGC 3324 Sector UU-F c11-2"
       },
@@ -1072,9 +892,9 @@
       "evidence": "known",
       "pay_cr": 119235738,
       "pay_if_there_cr": 121669120,
-      "minutes": 77.5,
+      "minutes": 56.9,
       "minutes_if_nothing": 3.22,
-      "cr_per_hour": 92337406,
+      "cr_per_hour": 125735665,
       "targets": [
         {
           "body_id": "108087036946093218",
@@ -1133,7 +953,7 @@
             "least_with_bonus_cr": 106500000,
             "most_with_bonus_cr": 117500000
           },
-          "minutes": 36.75,
+          "minutes": 26.46,
           "far_minutes": null,
           "gravity_g": 0.209991128785561,
           "temperature_k": 172.47406,
@@ -1205,7 +1025,7 @@
             "least_with_bonus_cr": 106500000,
             "most_with_bonus_cr": 117500000
           },
-          "minutes": 36.75,
+          "minutes": 26.46,
           "far_minutes": null,
           "gravity_g": 0.203667992250433,
           "temperature_k": 171.651184,
@@ -1223,6 +1043,186 @@
       ]
     },
     {
+      "rank": 8,
+      "system": {
+        "id64": "1195644982434",
+        "name": "NGC 3324 Sector WP-F c11-4"
+      },
+      "distance_ly": 41.3,
+      "jumps": 2,
+      "planets_known": 8,
+      "evidence": "known",
+      "pay_cr": 42384579,
+      "pay_if_there_cr": 86499140,
+      "minutes": 20.9,
+      "minutes_if_nothing": 3.31,
+      "cr_per_hour": 121969659,
+      "targets": [
+        {
+          "body_id": "216173977758766242",
+          "body_name": "NGC 3324 Sector WP-F c11-4 2",
+          "distance_to_arrival_ls": 352.071597,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "stratum-tectonicas",
+              "name": "Stratum Tectonicas",
+              "genus": "Stratum",
+              "value_cr": 19010800,
+              "value_with_bonus_cr": 95054000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.49,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": null,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null,
+              "new_for_codex": []
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 0.49,
+              "new_for_codex": []
+            }
+          ],
+          "biological_signals": 1,
+          "geological_signals": 0,
+          "land_from_signals": 2,
+          "chance_with_one_fewer": 0.49,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.887,
+            "basis": "signals",
+            "measured_walked": null,
+            "measured": null,
+            "people_ly": 3125.2,
+            "walked_share": 0.15
+          },
+          "pay_cr": 42384579,
+          "pay_if_there_cr": 86499140,
+          "all_life": {
+            "least_cr": 1700000,
+            "most_cr": 19000000,
+            "least_with_bonus_cr": 8500000,
+            "most_with_bonus_cr": 95000000
+          },
+          "minutes": 15.27,
+          "far_minutes": null,
+          "gravity_g": 0.361122565514428,
+          "temperature_k": 187.308807,
+          "atmosphere": "Thin Sulphur dioxide",
+          "pressure_atm": 0.00174371824327659,
+          "star": {
+            "state": "fits",
+            "star_class": "K"
+          },
+          "landing": "yes",
+          "record_at": "2024-01-27T00:35:18Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
+      "rank": 9,
+      "system": {
+        "id64": "371011294370",
+        "name": "NGC 3324 Sector UU-F c11-1"
+      },
+      "distance_ly": 49.1,
+      "jumps": 2,
+      "planets_known": 8,
+      "evidence": "known",
+      "pay_cr": 42384579,
+      "pay_if_there_cr": 86499140,
+      "minutes": 20.9,
+      "minutes_if_nothing": 3.31,
+      "cr_per_hour": 121969659,
+      "targets": [
+        {
+          "body_id": "108086762068186274",
+          "body_name": "NGC 3324 Sector UU-F c11-1 3",
+          "distance_to_arrival_ls": 463.449466,
+          "evidence": "known",
+          "finds": [
+            {
+              "species_id": "stratum-tectonicas",
+              "name": "Stratum Tectonicas",
+              "genus": "Stratum",
+              "value_cr": 19010800,
+              "value_with_bonus_cr": 95054000,
+              "sample_spacing_m": 500,
+              "grows_on": null,
+              "chance": 0.49,
+              "basis": "signals",
+              "sightings": null,
+              "measured_on": null,
+              "seen_at": null,
+              "counted": true,
+              "sampled_at": null,
+              "new_for_codex": []
+            }
+          ],
+          "kinds": [
+            {
+              "genus": "Stratum",
+              "species": ["Stratum Tectonicas"],
+              "chance": 0.49,
+              "new_for_codex": []
+            }
+          ],
+          "biological_signals": 1,
+          "geological_signals": 0,
+          "land_from_signals": 2,
+          "chance_with_one_fewer": 0.49,
+          "walked": {
+            "state": "unknown",
+            "seen_at": null,
+            "visited_since": false
+          },
+          "bonus": {
+            "chance": 0.887,
+            "basis": "signals",
+            "measured_walked": null,
+            "measured": null,
+            "people_ly": 3129.6,
+            "walked_share": 0.15
+          },
+          "pay_cr": 42384579,
+          "pay_if_there_cr": 86499140,
+          "all_life": {
+            "least_cr": 1700000,
+            "most_cr": 19000000,
+            "least_with_bonus_cr": 8500000,
+            "most_with_bonus_cr": 95000000
+          },
+          "minutes": 15.27,
+          "far_minutes": null,
+          "gravity_g": 0.358176914448863,
+          "temperature_k": 192.857437,
+          "atmosphere": "Thin Sulphur dioxide",
+          "pressure_atm": 0.00158937007648655,
+          "star": {
+            "state": "fits",
+            "star_class": "K"
+          },
+          "landing": "yes",
+          "record_at": "2024-01-15T00:33:38Z",
+          "record_before_odyssey": false,
+          "sampled_at": null
+        }
+      ]
+    },
+    {
       "rank": 10,
       "system": {
         "id64": "2968761674065",
@@ -1234,9 +1234,9 @@
       "evidence": "known",
       "pay_cr": 35074926,
       "pay_if_there_cr": 77944280,
-      "minutes": 23.0,
+      "minutes": 18.3,
       "minutes_if_nothing": 2.39,
-      "cr_per_hour": 91507167,
+      "cr_per_hour": 115168734,
       "targets": [
         {
           "body_id": "720578909140953425",
@@ -1290,7 +1290,7 @@
           "pay_cr": 35074926,
           "pay_if_there_cr": 77944280,
           "all_life": null,
-          "minutes": 16.88,
+          "minutes": 12.15,
           "far_minutes": null,
           "gravity_g": 0.0534317324360151,
           "temperature_k": 410.915588,
@@ -1319,9 +1319,9 @@
       "evidence": "known",
       "pay_cr": 186305840,
       "pay_if_there_cr": 186305840,
-      "minutes": 154.4,
+      "minutes": 112.4,
       "minutes_if_nothing": 2.81,
-      "cr_per_hour": 72402394,
+      "cr_per_hour": 99458595,
       "targets": [
         {
           "body_id": "288232121619649706",
@@ -1380,7 +1380,7 @@
             "least_with_bonus_cr": 132553500,
             "most_with_bonus_cr": 132553500
           },
-          "minutes": 37.5,
+          "minutes": 27.0,
           "far_minutes": null,
           "gravity_g": 0.193616090547568,
           "temperature_k": 169.18985,
@@ -1452,7 +1452,7 @@
             "least_with_bonus_cr": 128692500,
             "most_with_bonus_cr": 128692500
           },
-          "minutes": 37.5,
+          "minutes": 27.0,
           "far_minutes": null,
           "gravity_g": 0.257559804221474,
           "temperature_k": 170.565201,
@@ -1524,7 +1524,7 @@
             "least_with_bonus_cr": 131554500,
             "most_with_bonus_cr": 143916500
           },
-          "minutes": 37.5,
+          "minutes": 27.0,
           "far_minutes": null,
           "gravity_g": 0.200601916998063,
           "temperature_k": 183.415161,
@@ -1596,7 +1596,7 @@
             "least_with_bonus_cr": 131554500,
             "most_with_bonus_cr": 143916500
           },
-          "minutes": 37.5,
+          "minutes": 27.0,
           "far_minutes": null,
           "gravity_g": 0.199930661772204,
           "temperature_k": 183.319962,
@@ -1625,9 +1625,9 @@
       "evidence": "known",
       "pay_cr": 10722091,
       "pay_if_there_cr": 89350760,
-      "minutes": 10.1,
+      "minutes": 8.9,
       "minutes_if_nothing": 3.22,
-      "cr_per_hour": 63612203,
+      "cr_per_hour": 72665541,
       "targets": [
         {
           "body_id": "396319735701907777",
@@ -1681,7 +1681,7 @@
           "pay_cr": 10722091,
           "pay_if_there_cr": 89350760,
           "all_life": null,
-          "minutes": 4.5,
+          "minutes": 3.24,
           "far_minutes": null,
           "gravity_g": 0.441980320179464,
           "temperature_k": 229.19162,
@@ -1710,9 +1710,9 @@
       "evidence": "known",
       "pay_cr": 10836156,
       "pay_if_there_cr": 72241040,
-      "minutes": 15.7,
+      "minutes": 14.2,
       "minutes_if_nothing": 3.31,
-      "cr_per_hour": 41335446,
+      "cr_per_hour": 45935055,
       "targets": [
         {
           "body_id": "108086952833567315",
@@ -1771,7 +1771,7 @@
             "least_with_bonus_cr": 8500000,
             "most_with_bonus_cr": 95000000
           },
-          "minutes": 9.03,
+          "minutes": 7.45,
           "far_minutes": null,
           "gravity_g": 0.444349342306516,
           "temperature_k": 290.017578,
@@ -1800,9 +1800,9 @@
       "evidence": "known",
       "pay_cr": 6501694,
       "pay_if_there_cr": 72241040,
-      "minutes": 12.8,
+      "minutes": 11.8,
       "minutes_if_nothing": 2.89,
-      "cr_per_hour": 30584667,
+      "cr_per_hour": 33031998,
       "targets": [
         {
           "body_id": "324259906746042963",
@@ -1861,7 +1861,7 @@
             "least_with_bonus_cr": 8500000,
             "most_with_bonus_cr": 9500000
           },
-          "minutes": 7.02,
+          "minutes": 6.07,
           "far_minutes": null,
           "gravity_g": 0.569558682573672,
           "temperature_k": 305.873383,
@@ -1915,6 +1915,11 @@
       "y": -74.15625,
       "z": 2349.875
     },
+    "645889201314": {
+      "x": 7311.15625,
+      "y": -70.78125,
+      "z": 2326.84375
+    },
     "1195644982434": {
       "x": 7326.03125,
       "y": -119.8125,
@@ -1924,11 +1929,6 @@
       "x": 7301.3125,
       "y": -102.4375,
       "z": 2302.125
-    },
-    "645889201314": {
-      "x": 7311.15625,
-      "y": -70.78125,
-      "z": 2326.84375
     },
     "2968761674065": {
       "x": 7369.6875,

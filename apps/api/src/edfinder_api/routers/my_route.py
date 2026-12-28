@@ -131,8 +131,10 @@ class PluginSampled(BaseModel):
     name: Optional[str] = None
     # Whether the game said that it had been logged there before; None: it did not say.
     logged: Optional[bool] = None
-    # 3 is finished; 1 or 2 is the one in the tool.
+    # Of three, and whether the game has written it down as done. One that is not is the one in
+    # the tool: all three of it may be taken, with the last seconds of the analysis missing.
     scans: int
+    finished: bool = True
 
 
 class PluginUnsold(BaseModel):
@@ -146,6 +148,9 @@ class PluginUnsold(BaseModel):
     # Their newest line on the site, or an older time after which it has nothing that changes
     # this. The plugin adds what its own game wrote after it.
     as_of: Optional[datetime] = None
+    # The member's PCs, by the names of their keys, on which this commander has played since the
+    # oldest of these was taken, and which did not send what they did there: some may be sold.
+    not_sent_from: list[str] = Field(default_factory=list)
     # Only where it was asked for and they are worth saying (``sell_now.WORTH_SAYING``): the nearest
     # station that buys them, and the nearest known to have a large pad where that one is not. The
     # member's own carrier, where it buys them, is one of these like the others: alone when it is
@@ -166,7 +171,8 @@ def _word(said: object) -> Optional[str]:
 
 def _sampled(found: Iterable[my_samples.Sample]) -> list[PluginSampled]:
     return [PluginSampled(system=one.system_id64, body=int(one.body_id), genus=one.genus, genus_name=_word(one.genus_called),
-                          species=one.species, name=_word(one.called), logged=one.was_logged, scans=one.scans)
+                          species=one.species, name=_word(one.called), logged=one.was_logged, scans=one.scans,
+                          finished=one.finished)
             for one in found if one.system_id64.isascii() and one.system_id64.isdigit()
             and one.body_id.isascii() and one.body_id.isdigit()]
 
@@ -396,6 +402,7 @@ async def ask_plugin_route(
         flying = next((one for one in linked if one["journal_fid"] == body.fid), None) if body.unsold else None
         if flying is not None and (found := await unsold_now.of(conn, account, flying["commander_id"])) is not None:
             unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to,
+                                  not_sent_from=await unsold_now.not_sent_from(conn, account, flying["journal_fid"], found),
                                   sampled=_sampled(found.last))
             if body.sell and found.worth_cr >= sell_now.WORTH_SAYING:
                 buys = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))

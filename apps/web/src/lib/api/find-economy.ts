@@ -21,6 +21,7 @@ import type {
 import {
   findByEconomyApiFindEconomyPost,
   findEconomySystemApiFindEconomySystemId64Get,
+  findEconomySystemByCountsApiFindEconomySystemId64Post,
 } from './generated/sdk.gen';
 import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
 import {
@@ -222,6 +223,9 @@ export async function findByEconomy(
 export type SystemEconomies = Readonly<{
   id64: Id64;
   card: EconomyCard;
+  /** Find's own card of the system for the economies and the order asked for:
+   *  what a search for them shows. None where they were not asked for. */
+  asked: EconomyCard | null;
   context: Pick<
     EconomyFindContext,
     'economies' | 'facts' | 'rules' | 'guide_pages'
@@ -234,6 +238,7 @@ export function normalizeSystemEconomies(
   return {
     id64: losslessId64(data.id64),
     card: data.card,
+    asked: data.asked ?? null,
     context: {
       economies: [],
       facts: data.facts,
@@ -243,20 +248,41 @@ export function normalizeSystemEconomies(
   };
 }
 
+/** What can be asked of one system beside its seven economies. */
+export type EconomiesQuestion = Readonly<{
+  /** One with its order, or a pair: Find's own card for them. */
+  economies?: readonly EconomyName[];
+  order?: 'strongest' | 'purest';
+  /** The ground slots the member counted in the game, by the body's id: every
+   *  number then goes by those. */
+  ground_slots?: Readonly<Record<string, number>>;
+}>;
+
 /**
- * `GET /api/find/economy/system/{id64}`, through the configured generated
+ * `GET /api/find/economy/system/{id64}` (or `POST`, with counts), through the configured generated
  * client so the id64 stays a lossless decimal string. A system Find keeps no
  * facts for (beyond 500 ly of inhabited space) answers 404.
  */
 export async function getSystemEconomies(
   id64: Id64,
   signal?: AbortSignal,
+  { economies = [], order, ground_slots }: EconomiesQuestion = {},
 ): Promise<SystemEconomies> {
-  const { data } = await findEconomySystemApiFindEconomySystemId64Get({
-    path: { id64: parseId64(id64) as unknown as number },
-    throwOnError: true,
-    signal,
-  });
+  const path = { id64: parseId64(id64) as unknown as number };
+  const asked = { economies: [...economies], ...(order ? { order } : {}) };
+  const { data } = ground_slots
+    ? await findEconomySystemByCountsApiFindEconomySystemId64Post({
+        path,
+        body: { ...asked, ground_slots },
+        throwOnError: true,
+        signal,
+      })
+    : await findEconomySystemApiFindEconomySystemId64Get({
+        path,
+        ...(economies.length ? { query: asked } : {}),
+        throwOnError: true,
+        signal,
+      });
   if (!data) throw new Error('Empty system economies response');
   const answer = normalizeSystemEconomies(data);
   if (answer.id64 !== id64)

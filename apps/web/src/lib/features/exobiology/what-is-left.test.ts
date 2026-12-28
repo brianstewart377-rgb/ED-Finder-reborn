@@ -55,7 +55,7 @@ describe('what is left of a system', () => {
       THREE.targets.reduce((sum, { minutes }) => sum + minutes, 0) -
       miss * 0.31 * 0.72 * 0.82;
     expect(left.minutes).toBeCloseTo(
-      way + (0.28 + 0.18) * 37.5 + miss * 0.72 * 0.82,
+      way + (0.28 + 0.18) * 27 + miss * 0.72 * 0.82,
       5,
     );
     expect(left.pay_if_there_cr).toBe(

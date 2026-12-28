@@ -497,6 +497,27 @@ def test_what_was_sampled_on_another_pc_is_done_here_and_what_was_begun_is_begun
     assert life.lines_now() == ["\u2713 A 2: all sampled"]
 
 
+def test_one_whose_three_scans_are_taken_and_is_not_analysed_yet_is_begun_here_and_not_done():
+    """The game writes the line that ends a sample some seconds after the third scan, or when the tool is
+    next in the hand. Until then ED-Finder has three scans of it and says that it is not finished."""
+    three = [j.sampled(BEGUN, j.WU_F_A2, MINUTE(40 + step), stage, logged=False)
+             for step, stage in enumerate(("Log", "Sample", "Sample"))]
+    answer = site_says(*on_the_other_pc(begun=None), *three)
+    assert [(one["scans"], one["finished"]) for one in answer["sampled"]] == [(3, True)] * len(OTHER_PC) + [(3, False)]
+    life = sits_down()
+    life.elsewhere(MY_FID, answer)
+    assert {name: (taken, done) for name, taken, done in boxes(life)}[BEGUN] == (3, False)
+    assert sum(done for _, _, done in boxes(life)) == len(OTHER_PC) and life.spots_now(4)[0].left == 1
+    # The last line comes here, and all is done.
+    life.line(MY_FID, j.sampled(BEGUN, j.WU_F_A2, MINUTE(50), "Analyse", logged=False))
+    assert life.lines_now() == ["\u2713 A 2: all sampled"]
+    # An ED-Finder from before it said whether one is finished never gave three for one that was not.
+    older = sits_down()
+    older.elsewhere(MY_FID, {**answer, "sampled": [{name: value for name, value in one.items() if name != "finished"}
+                                                   for one in answer["sampled"][:len(OTHER_PC)]]})
+    assert sum(done for _, _, done in boxes(older)) == len(OTHER_PC)
+
+
 def test_an_answer_that_came_before_the_game_said_where_they_are_is_kept_for_the_planet():
     life = plugin.Life()
     life.elsewhere(MY_FID, site_says(*on_the_other_pc()))

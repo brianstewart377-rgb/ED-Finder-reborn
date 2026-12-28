@@ -1,8 +1,4 @@
-import type {
-  EconomyCardPick,
-  EconomyName,
-  SystemEconomies,
-} from '$lib/api/client';
+import type { EconomyCardPick, SystemEconomies } from '$lib/api/client';
 import {
   snapshotDistanceReference,
   type CompareEntry,
@@ -19,6 +15,12 @@ import { dayOf, lightYearsAway } from '$lib/features/claims/can-claim';
 import { opensWords } from '$lib/features/opens/opens';
 import { ECONOMY_NAMES } from './economy-state';
 import { amount, economyLabel } from './economy-words';
+import {
+  ANY_ECONOMY,
+  needsItsCard,
+  picksFor,
+  type LookedFor,
+} from './looked-for';
 import { starClassLabel } from './star-label';
 
 export const COMPARE_MAX = 6;
@@ -69,9 +71,10 @@ export interface CompareMetricOptions {
   opens?: Readonly<Record<string, number | null | undefined>>;
   /** The slots the member counted in each system, where they did. */
   counted?: Readonly<Record<string, CountedSlots | null>>;
-  /** The economies looked for, one or a pair: what is said of them comes
-   * first. With none, each system's own strongest stands in their place. */
-  asked?: readonly EconomyName[];
+  /** The economies looked for, one with its order or a pair: what is said of
+   * them comes first, and is what Find says. With none, each system's own
+   * strongest stands in their place. */
+  looking?: LookedFor;
   /** Where the member is: what a system's distance is from where the searches
    * they came from do not agree on a place. */
   from?: Readonly<{ from: string; place: Place }> | null;
@@ -365,7 +368,8 @@ function bodyWords(body: EconomyCardPick['body'], entry: CompareEntry): string {
 
 /**
  * The economies looked for first: how far each can be built up and where, how
- * far in that is, the room there, and what else a port there would have. Then
+ * far in that is, the room there, and what else a port there would have (once
+ * for a pair, which shares the slots of one body). Then
  * the way there, the room in the whole system, what was saved with it, and the
  * other economies. A row with nothing known for any system is left out.
  */
@@ -375,7 +379,15 @@ function economyRows(
   plain: PlainRow,
   numeric: NumericRow,
 ): CompareMetricRow[] {
-  const { economies = {}, counted = {}, asked = [], from = null } = options;
+  const {
+    economies = {},
+    counted = {},
+    looking = ANY_ECONOMY,
+    from = null,
+  } = options;
+  const asked = looking.economies;
+  const pair = asked.length > 1;
+  const isAsked = (economy: string) => asked.some((one) => one === economy);
   const of = (entry: CompareEntry): CompareEconomies =>
     economies[entry.id64] ?? { state: 'loading' };
   const answer = (entry: CompareEntry) => {
@@ -390,15 +402,33 @@ function economyRows(
         ? 'No facts kept'
         : UNKNOWN;
   };
-  /** Of one economy; or, with none, what the system is strongest in. */
+  /** Of one of the seven economies, by itself; or, with none, what is looked
+   * for, and else what the system is strongest in. */
   const pickOf = (entry: CompareEntry, economy: string | null) => {
-    const picks = answer(entry)?.card.picks ?? [];
-    return economy === null
-      ? (picks[0] ?? null)
-      : (picks.find((pick) => pick.economies[0] === economy) ?? null);
+    const known = answer(entry);
+    if (!known) return null;
+    return economy === null || isAsked(economy)
+      ? (picksFor(known, looking)?.[0] ?? null)
+      : (known.card.picks.find((pick) => pick.economies[0] === economy) ??
+          null);
   };
   const upTo = (entry: CompareEntry, economy: string | null) =>
-    pickOf(entry, economy)?.numbers[0]?.ground_part;
+    pickOf(entry, economy)?.numbers.find(
+      (one) => economy === null || one.economy === economy,
+    )?.ground_part;
+  /** Where nothing suits what is looked for; or an answer without it, from a
+   * site a moment older than this page, which has nothing to say of it. */
+  const noBody = (entry: CompareEntry, economy: string | null): string => {
+    const known = answer(entry);
+    if (!known) return missing(entry);
+    if (economy !== null && isAsked(economy))
+      return !picksFor(known, looking)
+        ? UNKNOWN
+        : pair
+          ? 'No body suits both'
+          : 'No body suits it';
+    return economy === null ? 'None' : 'No body suits it';
+  };
   const room = (entry: CompareEntry) => answer(entry)?.card.room ?? null;
   const atLeast = (slots: number, atLimit: boolean | null | undefined) =>
     `${figure(slots)}${atLimit ? '+' : ''}`;
@@ -424,24 +454,45 @@ function economyRows(
       ? `${own.slots}, you counted`
       : `${predicted}. You counted ${own.slots} at ${own.bodies} ${own.bodies === 1 ? 'body' : 'bodies'}`;
   };
-  const economyRow = (economy: EconomyName): CompareMetricRow =>
-    numeric(
-      economyLabel(economy),
+  const economyRow = (
+    economy: LookedFor['economies'][number],
+  ): CompareMetricRow => {
+    const byItsCard = needsItsCard(looking) && isAsked(economy);
+    const row = numeric(
+      byItsCard && !pair
+        ? `${economyLabel(economy)}, purest`
+        : economyLabel(economy),
       (entry) => upTo(entry, economy),
       (value, entry) => {
         const pick = pickOf(entry, economy);
-        if (pick && value !== null)
-          return `${amount(value)} at ${bodyWords(pick.body, entry)}`;
-        return answer(entry) ? 'No body suits it' : missing(entry);
+        return pick && value !== null
+          ? `${amount(value)} at ${bodyWords(pick.body, entry)}`
+          : noBody(entry, economy);
       },
     );
-  const pair = asked.length > 1;
-  /** What a port at that body is like. */
-  const there = (economy: EconomyName | null): CompareMetricRow[] => {
-    const named = (label: string) =>
-      pair && economy !== null ? `${label}, ${economyLabel(economy)}` : label;
+    if (!byItsCard) return row;
+    // Find goes by something else before how far it goes: the fewest economies
+    // in third place, and for Purest whether a port starts with it. The most is
+    // not the best where another system is ahead by that.
+    const behind = entries.map((entry) => {
+      const pick = pickOf(entry, economy);
+      if (!pick) return Infinity;
+      const brought = !pair && !pick.numbers[0].port_start;
+      return pick.third_economies * 2 + (brought ? 1 : 0);
+    });
+    const ahead = Math.min(...behind);
+    return {
+      ...row,
+      cells: row.cells.map((cell, at) => ({
+        ...cell,
+        best: cell.best && behind[at] === ahead,
+      })),
+    };
+  };
+  /** What a port at the body for what is looked for is like. */
+  const there = (): CompareMetricRow[] => {
     const arrival = (entry: CompareEntry): number | null => {
-      const body = pickOf(entry, economy)?.body;
+      const body = pickOf(entry, null)?.body;
       return !body
         ? null
         : body.is_main_star
@@ -451,7 +502,7 @@ function economyRows(
     const nothing = (entry: CompareEntry) =>
       answer(entry) ? '' : missing(entry);
     const far = numeric(
-      named('From the main star'),
+      'From the main star',
       arrival,
       (value, entry) =>
         value === null ? nothing(entry) : `${figure(Math.round(value))} ls`,
@@ -466,20 +517,20 @@ function economyRows(
         }),
       },
       numeric(
-        named('Ground slots there'),
+        'Ground slots there',
         (entry) =>
-          counted[entry.id64]?.at(pickOf(entry, economy)?.body.id ?? '')
-            .ground ?? pickOf(entry, economy)?.body.ground_slots,
+          counted[entry.id64]?.at(pickOf(entry, null)?.body.id ?? '').ground ??
+          pickOf(entry, null)?.body.ground_slots,
         (value, entry) => {
-          const body = pickOf(entry, economy)?.body;
+          const body = pickOf(entry, null)?.body;
           if (!body || value === null) return nothing(entry);
           return counted[entry.id64]?.at(body.id).ground != null
             ? `${value}, you counted`
             : atLeast(value, body.ground_slots_at_limit);
         },
       ),
-      plain(named('Also at that port'), (entry) => {
-        const pick = pickOf(entry, economy);
+      plain('Also at that port', (entry) => {
+        const pick = pickOf(entry, null);
         if (!pick) return nothing(entry);
         return (
           pick.also_at_that_port
@@ -493,10 +544,7 @@ function economyRows(
     ];
   };
   const chosen: CompareMetricRow[] = asked.length
-    ? asked.flatMap((economy) => [
-        stays(economyRow(economy)),
-        ...there(economy),
-      ])
+    ? [...asked.map((economy) => stays(economyRow(economy))), ...there()]
     : [
         stays(
           numeric(
@@ -504,13 +552,13 @@ function economyRows(
             (entry) => upTo(entry, null),
             (value, entry) => {
               const pick = pickOf(entry, null);
-              if (pick && value !== null)
-                return `${economyLabel(pick.economies[0])} ${amount(value)} at ${bodyWords(pick.body, entry)}`;
-              return answer(entry) ? 'None' : missing(entry);
+              return pick && value !== null
+                ? `${economyLabel(pick.economies[0])} ${amount(value)} at ${bodyWords(pick.body, entry)}`
+                : noBody(entry, null);
             },
           ),
         ),
-        ...there(null),
+        ...there(),
       ];
   const known = (row: CompareMetricRow) =>
     row.stays ||

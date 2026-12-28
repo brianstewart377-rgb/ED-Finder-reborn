@@ -747,7 +747,7 @@ describe('"Why here?" checked by hand', () => {
 describe('the slots the member counted in the game', () => {
   afterEach(() => localStorage.clear());
 
-  it('stand where the predicted ones would, with what they change in one line', () => {
+  it('stand where the predicted ones would', () => {
     const { results, economy } = recorded('refinery-near-sol');
     const [system, next] = results;
     const { body } = system.card!.picks[0];
@@ -762,11 +762,10 @@ describe('the slots the member counted in the game', () => {
     });
     const { why } = show(system, economy);
     const mine = why.querySelector('[data-you-counted]');
-    // 1.4 from the port and 1.2 for each: the site's own numbers.
+    // What they come to is worked out by the site (ByMyCounts.svelte).
     expect(said(mine)).toBe(
-      `You counted 4 ground slots and 3 orbital slots at body 2. With your 4 ground slots, not the 7 Find reckoned with, Refinery goes up to 6.2, not 9.8.`,
+      'You counted 4 ground slots and 3 orbital slots at body 2.',
     );
-    expect(why.querySelectorAll('[data-count-changes]')).toHaveLength(1);
     expect(said(why)).not.toContain('ody 2 has room for');
     expect(said(why.querySelector('[data-why-fold="room"]'))).toContain(
       'You counted 4 ground slots at 1 body and 3 orbital slots at 1.',

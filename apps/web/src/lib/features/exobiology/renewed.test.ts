@@ -210,6 +210,7 @@ describe('the list, once more is known of one of its systems', () => {
       system_name: HERE.system.name,
       body_name: PLANET.body_name,
       scans,
+      finished: scans === 3,
       scanned_at: WHEN,
       value_cr: 1,
       value_with_bonus_cr: 5,
@@ -231,6 +232,26 @@ describe('the list, once more is known of one of its systems', () => {
         names.map((name) => sample(name, 2)),
       ),
     ).toBe(all);
+    // All three taken and not analysed yet is not done; an answer from before
+    // the site said so goes by the three scans.
+    expect(
+      lessSampled(
+        all,
+        names.map((name) => ({ ...sample(name), finished: false })),
+      ),
+    ).toBe(all);
+    expect(
+      lessSampled(
+        all,
+        names.map(
+          (name) =>
+            ({
+              ...sample(name),
+              finished: undefined,
+            }) as never as ExobiologySample,
+        ),
+      ).total,
+    ).toBe(all.total - 1);
     const known = lessSampled(
       all,
       names.map((name) => sample(name)),

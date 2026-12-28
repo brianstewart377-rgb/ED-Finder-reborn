@@ -111,6 +111,11 @@ export function stillMissing(
     : holding?.older?.find((one) => one.hole_from === part.hole_from);
 }
 
+/** The game has written the sample down as done. An answer from before the
+ * site said so (a page a moment newer than its API) goes by the three scans. */
+export const isFinished = (sample: ExobiologySample): boolean =>
+  (sample as { finished?: boolean }).finished ?? sample.scans === 3;
+
 /** The planet's own part of its name. */
 export function placeOf(sample: ExobiologySample): {
   system: string;
@@ -133,7 +138,10 @@ export function placeOf(sample: ExobiologySample): {
 export function restOf(sample: ExobiologySample): string {
   const { planet } = placeOf(sample);
   const left = 3 - sample.scans;
-  const what = `${left} more ${left === 1 ? 'sample' : 'samples'} of ${sample.name}`;
+  const what =
+    left > 0
+      ? `${left} more ${left === 1 ? 'sample' : 'samples'} of ${sample.name}`
+      : `all 3 samples of ${sample.name} taken, not analysed yet`;
   return sample.body_name && planet ? `${planet}: ${what}` : what;
 }
 
@@ -145,7 +153,7 @@ export function worthOf(sample: ExobiologySample): {
   const { value_cr: value, value_with_bonus_cr: withBonus } = sample;
   if (typeof value !== 'number' || typeof withBonus !== 'number')
     return { amount: 'Not known', why: 'not in the sum' };
-  if (sample.scans < 3)
+  if (!isFinished(sample))
     return {
       amount: 'Nothing yet',
       why: `${credits(sample.bonus === 'yes' ? withBonus : value)} once finished`,

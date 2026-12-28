@@ -13,10 +13,20 @@ import {
 } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { parseId64 } from '$lib/domain/id64';
-import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
+import {
+  countedAtHd52057,
+  countedNothing,
+  hd52057,
+  HD_52057,
+  recordedSystemEconomies,
+} from '$lib/features/explore/economy-fixtures';
 import { amount, economyLabel } from '$lib/features/explore/economy-words';
 import SystemEconomiesTestHost from './SystemEconomiesTestHost.svelte';
 
+const { mockedPage } = vi.hoisted(() => ({
+  mockedPage: { url: new URL('http://localhost/system'), state: {} },
+}));
+vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystemEconomies: vi.fn(),
@@ -41,6 +51,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  countedNothing();
+  mockedPage.url = new URL('http://localhost/system');
 });
 
 async function table(
@@ -93,6 +105,7 @@ describe("Inspect's economies", () => {
       expect(mocked).toHaveBeenCalledExactlyOnceWith(
         id64,
         expect.any(AbortSignal),
+        {},
       );
     },
   );
@@ -147,6 +160,77 @@ describe("Inspect's economies", () => {
       cleanup();
       queryClient.clear();
     }
+  });
+
+  const upToHelp = async () => {
+    await fireEvent.click(screen.getByRole('button', { name: 'Up to' }));
+    return screen.getByRole('tooltip').textContent;
+  };
+
+  it('says that it is one or the other only of two at the same body', async () => {
+    // Extraction at body 6 and Refinery at body 16 i can both be had.
+    const found = await table(HD_52057, hd52057());
+    const bodies = new Set(rowsOf(found).map((row) => row[2]));
+    expect(bodies.size).toBe(2);
+    expect(await upToHelp()).toContain(
+      'Of two at the same body it is one or the other, not both.',
+    );
+    cleanup();
+    queryClient.clear();
+    // One economy at each: the help is what "up to" means, and no more.
+    const { card } = hd52057();
+    const picks = [card.picks[0], card.picks[1]];
+    expect(picks[0].body.id).not.toBe(picks[1].body.id);
+    await table(HD_52057, { ...hd52057(), card: { ...card, picks } });
+    expect(await upToHelp()).not.toMatch(/one or the other/u);
+  });
+
+  it('says what Find said of a pair or of Purest, where it was opened from that', async () => {
+    const lookedFor = () =>
+      document.querySelector('[data-economies-looked-for]');
+    await table(HD_52057, hd52057());
+    expect(lookedFor()).toBeNull();
+    for (const [search, question, answer, words] of [
+      [
+        'by=economy&economy=Industrial+Refinery',
+        { economies: ['Industrial', 'Refinery'] },
+        hd52057('pair'),
+        'You looked for both at one body: Industrial up to 4.8 and Refinery up to 5.0 at HD 52057 16 i.',
+      ],
+      [
+        'by=economy&economy=Extraction&order=purest',
+        { economies: ['Extraction'], order: 'purest' },
+        hd52057('purest'),
+        'You looked for the purest: Extraction up to 7.4 at HD 52057 7.',
+      ],
+    ] as const) {
+      cleanup();
+      mockedPage.url = new URL(
+        `http://localhost/system?from=${encodeURIComponent(search)}`,
+      );
+      const found = await table(HD_52057, answer);
+      expect(mocked).toHaveBeenLastCalledWith(
+        HD_52057,
+        expect.any(AbortSignal),
+        question,
+      );
+      expect(lookedFor()?.textContent?.replace(/\s+/gu, ' ').trim()).toBe(
+        words,
+      );
+      // The table is as it always is: each economy at its strongest.
+      expect(rowsOf(found)[0].slice(0, 2)).toEqual(['Extraction', '11.4']);
+    }
+  });
+
+  it('goes by the slots the member counted, and says so', async () => {
+    countedAtHd52057(2);
+    const found = await table(HD_52057, hd52057('counted'));
+    expect(
+      rowsOf(found).find(([economy]) => economy.startsWith('Refinery'))?.[1],
+    ).toBe('7.2');
+    expect(document.querySelector('[data-economies-room]')).toHaveTextContent(
+      'You counted 2 ground slots at 1 body. The numbers above go by your count.',
+    );
   });
 
   it('says last which economy no body suits', async () => {

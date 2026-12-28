@@ -154,6 +154,23 @@ Step 7 is built in parts:
   are read afresh from Find's facts each time (Refresh reads them again);
   the old scores, tiers and colony types are not shown. (The watchlist and
   pins stopped showing a saved score in words in step 8.)
+- **The same numbers everywhere** (27 December): Compare knew only the seven
+  economies, each at its own best body. For a pair it so gave each of the two
+  all the ground slots, mostly at another body than Find named, and after
+  "Purest" it showed the strongest body. Now the same address takes the
+  economies and the order of a search (`economies`, `order`) and gives beside
+  the seven the card that search has of the system (`asked`), by the same code
+  (`find_card.build_card`). Compare, "Plan here" and the System page opened
+  from a search say what that card says. Compare calls a figure for a pair or
+  for Purest the best only where no other system is ahead by what Find goes by
+  first: the fewest economies in third place, and for Purest a port that starts
+  with the economy.
+- **The slots a member counted** (27 December): what is typed in Plan is sent
+  with the question (`POST`, `ground_slots`), and all numbers are worked out
+  with it: another body can then be the best one. Compare, "Why here?" and the
+  System page say that. Find's lists are made for everybody at night, so they
+  go by the predicted slots; a result's card has the member's own in a line
+  under them. The counts are not kept by this, nor is the answer.
 
 Step 8 is done in four parts, in this order, so that nothing still asks for
 what is taken away:

@@ -22,6 +22,8 @@ WHAT MUST ALWAYS HOLD, whatever happens in whatever order:
      before, a counter that its page watches has gone up (edfinder_api/changes.py).
   9. Nothing the plugin is to send waits longer than ``Evening.LATE``, or once the site or
      the PC has been away, ``Evening.AFTER_TROUBLE``.
+  10. Samples that were sold or lost at a PC that did not send it may be on the page, as it
+     cannot know; but then that PC is said to have been played on since the oldest of them.
 
 What a page knows late by design is no fault: a line counts only once the site has taken
 it (2), and by when that must be is 9. What a box that is not ticked keeps back is not
@@ -557,9 +559,28 @@ def the_pcs(e: Evening) -> list[tuple[str, str]]:
                 found.append(("PCs, when the game last came", "%s, %s: %s, and it was %s" % (
                     name, who, ago(e, when(one["game_at"])), ago(e, newest))))
             # The box is ticked, has been since they last started there, and nothing waits.
-            if one["sends_no_exploration"] and pc.explores and pc.ticked_at <= min(line.at for line in came[who]) and not any(
-                    JOURNAL in line.due - line.came.keys() for line in came[who]):
+            if (one["sends_no_exploration"] or one["silent_until"]) and pc.explores and pc.ticked_at <= min(
+                    line.at for line in came[who]) and not any(JOURNAL in line.due - line.came.keys() for line in came[who]):
                 found.append(("PCs, said to send no exploration", "%s, %s" % (name, who)))
+    return found + what_may_be_sold(e, listed)
+
+
+def what_may_be_sold(e: Evening, listed: dict[str, dict]) -> list[tuple[str, str]]:
+    found = []
+    answer = asked(e, "/api/v1/exobiology/my-samples")
+    for who, name in ((who, name) for who in ("One", "Two") for name in listed):
+        since = when(next(one["samples_since"] for one in answer["holdings"] if one["commander"] == "Test Commander " + who))
+        pc, there = e.pcs[name], [line for line in e.of(who) if line.pc == name and since is not None and line.at > since]
+        gone = [line for line in there if line.line["event"] in ("SellOrganicData", "Died") and JOURNAL not in line.due | line.came.keys()]
+        # The site has heard of them there while it knew of the empty box. Once that is ticked and
+        # something has come, it cannot tell that not all has.
+        known = max(e.site_started, pc.ticked_at) + ALL_ASKED
+        heard_of = [line for line in there if HAUL in line.came and line.came[HAUL] > known]
+        if gone and heard_of and not pc.explores and not any(line.by_hand for line in there):
+            silent = when(next(one["silent_until"] for one in listed[name]["commanders"] if one["name"] == "Test Commander " + who))
+            if silent is None or silent <= since:
+                found.append(("on board, sold on a PC that does not send", "%s, %s: %s, and the oldest is from %s" % (
+                    name, who, ago(e, silent), ago(e, since))))
     return found
 
 

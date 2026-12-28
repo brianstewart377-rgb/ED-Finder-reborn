@@ -20,6 +20,10 @@ change the sum has it worked out again.
 It may take ``LONGEST_SECONDS``, and a statement ``STATEMENT_TIMEOUT_MS``. Where that is
 not enough, or the database refuses, nothing is said, and it is not tried again for
 ``AFTER_TROUBLE``: the stops are what the plugin asks for, and they wait for nothing.
+
+``not_sent_from``: some of them may be sold, on a PC from which that never came. The sum
+stays as it is, and the pages say the same beside it. That is read each time, as it changes
+with what a PC sends and with nothing else.
 """
 from __future__ import annotations
 
@@ -34,6 +38,7 @@ import asyncpg
 
 from edfinder_api import changes
 from edfinder_api.exobiology import my_samples
+from edfinder_api.haul import heard
 
 log = logging.getLogger("ed_finder")
 
@@ -76,3 +81,16 @@ async def of(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id
         log.warning("exobiology: what is unsold could not be read for the plugin: %s", type(error).__name__)
     _kept[account_id, commander_id] = _Kept(stands, now + lasts, what)
     return what
+
+
+async def not_sent_from(connection: asyncpg.Connection, account_id: uuid.UUID, journal_fid: str,
+                        found: my_samples.OnBoard) -> list[str]:
+    """The PCs on which this commander has played since the oldest of these samples was finished, and
+    which did not send what they did there. Call it outside a transaction."""
+    if found.since is None:
+        return []
+    try:
+        return await heard.silent_since(connection, account_id, journal_fid, found.since)
+    except asyncpg.PostgresError as error:
+        log.warning("exobiology: which PC does not send could not be read for the plugin: %s", type(error).__name__)
+        return []

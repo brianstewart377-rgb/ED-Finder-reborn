@@ -516,21 +516,27 @@ def test_an_old_record_is_shown_but_not_ranked_by(found, listed):
     assert again[name].pay_cr == listed[name].pay_cr
 
 
+def test_the_glossary_says_the_minutes_of_a_landing_that_the_list_counts():
+    """It is written twice: in rules.json, which the sums read, and in the words a member reads."""
+    words = (ROOT / "apps/web/src/lib/words/glossary.ts").read_text(encoding="utf-8")
+    assert f"A landing counts as {rules.RULES['time']['minutes_per_landing']:g} minutes" in words
+
+
 def test_the_pay_and_the_minutes_by_hand():
     """2 jumps, 9 planets, 99 in 100, an even chance of the bonus."""
     assert ranking.pay(19_010_800, ranking.Bonus(0.5, "walked_on")) == 19_010_800 * 3
     assert ranking.trip_minutes(2, 9) + ranking.landing_minutes([0.99]) == pytest.approx(
-        1.2 * 2 + 0.83 + 0.083 * 9 + 0.99 * 37.5) == pytest.approx(41.102)
+        1.2 * 2 + 0.83 + 0.083 * 9 + 0.99 * 27) == pytest.approx(30.707)
     assert ranking.with_bonus(19_010_800) == 95_054_000
     # A second species adds 16 minutes; the likelier one is what they land for.
-    assert ranking.landing_minutes([0.4, 1.0]) == pytest.approx(37.5 + 0.4 * 16)
+    assert ranking.landing_minutes([0.4, 1.0]) == pytest.approx(27 + 0.4 * 16)
     # Six minutes for a system looked at and left, with one jump and the scan of nine planets in them.
     assert ranking.minutes_if_nothing(9) == pytest.approx(6 - 1.2 - 0.83 - 0.083 * 9)
     assert ranking.minutes_if_nothing(60) == 0
     # Ten where one planet was mapped for nothing: four more, as often as nothing is there.
     assert ranking.trip_minutes(1, 9) + ranking.minutes_if_nothing(9) + ranking.landing_minutes([0.0], to_map=True) == pytest.approx(10)
-    assert ranking.landing_minutes([0.49], to_map=True) == pytest.approx(0.49 * 37.5 + 0.51 * 4)
-    assert ranking.landing_minutes([0.4, 0.5], to_map=True) == pytest.approx(0.5 * 37.5 + 0.4 * 16 + 0.3 * 4)
+    assert ranking.landing_minutes([0.49], to_map=True) == pytest.approx(0.49 * 27 + 0.51 * 4)
+    assert ranking.landing_minutes([0.4, 0.5], to_map=True) == pytest.approx(0.5 * 27 + 0.4 * 16 + 0.3 * 4)
     # Nobody maps one to see whether it is there where that is as good as sure.
     assert ranking.landing_minutes([0.98], to_map=True) == ranking.landing_minutes([0.98])
     assert ranking.none_there([0.4, 0.5]) == pytest.approx(0.3) and ranking.none_there([1.0, 0.4]) == 0
@@ -548,7 +554,7 @@ def test_what_a_miss_costs_is_in_the_minutes_as_often_as_it_happens(found):
         maps = [chance for one in stop.targets for chance in one.chances
                 if one.planet.signals.get("Biological") and not one.planet.genera and not one.planet.seen and chance < 0.98]
         mapped += len(maps)
-        there = (way + 37.5 * sum(chances) + 5 * (1 - math.prod(1 - chance for chance in far))
+        there = (way + 27 * sum(chances) + 5 * (1 - math.prod(1 - chance for chance in far))
                  + 4 * sum(1 - chance for chance in maps))
         assert stop.minutes == pytest.approx(there + nothing * max(0, 6 - 1.2 - 0.83 - 0.083 * stop.planets_known))
         assert stop.pay_if_there_cr == pytest.approx(sum(
@@ -601,7 +607,7 @@ def test_planets_of_one_system_are_one_stop_and_share_the_way_there(found, liste
     assert {one.planet.name[len("Bleia Eork XR-U c19-6 "):] for one in stop.targets} == {"A 5", "B 6", "B 7", "B 8"}
     # Four landings, each certain, and one trip: not four trips.
     assert stop.pay_cr == pytest.approx(sum(one.pay_cr for one in stop.targets))
-    assert stop.minutes == pytest.approx(ranking.trip_minutes(stop.jumps, stop.planets_known) + 4 * 37.5)
+    assert stop.minutes == pytest.approx(ranking.trip_minutes(stop.jumps, stop.planets_known) + 4 * 27)
     alone = replace(found, planets=[one for one in found.planets if one.name == "Bleia Eork XR-U c19-6 A 5"])
     single = targets.ranked(ALONE, alone, 30, NOW)[0]
     assert stop.cr_per_hour > single.cr_per_hour
@@ -1039,7 +1045,7 @@ def test_a_planet_where_several_can_grow(everywhere):
     # The time and the pay go by kinds of life: a whole landing for the likeliest, 16
     # minutes for each more, by how likely each is.
     first, *more = sorted((1.0 if find.likely.chance is None else find.likely.chance for find in target.finds), reverse=True)
-    assert first == 1.0 and target.landing_minutes == pytest.approx(37.5 + 16 * sum(more))
+    assert first == 1.0 and target.landing_minutes == pytest.approx(27 + 16 * sum(more))
     assert target.pay_if_there_cr == pytest.approx(sum(
         ranking.pay(find.species["value_cr"], target.bonus) for find in target.finds))
     # A map that lists Recepta means one of the three, each for its share, on this real
@@ -1051,7 +1057,7 @@ def test_a_planet_where_several_can_grow(everywhere):
     assert set(shares) <= {"Recepta Conditivus", "Recepta Umbrux", "Recepta Deltahedronix"} and len(shares) >= 2
     assert 0.95 <= sum(shares.values()) <= 1.0
     # One plant, one landing, and one's pay if it is there: the best paid of them.
-    assert len(target.kinds) == 1 and target.landing_minutes == pytest.approx(37.5 * sum(shares.values()))
+    assert len(target.kinds) == 1 and target.landing_minutes == pytest.approx(27 * sum(shares.values()))
     assert target.pay_if_there_cr == pytest.approx(max(
         ranking.pay(find.species["value_cr"], target.bonus) for find in target.finds if find.counted))
     assert target.pay_cr < target.pay_if_there_cr
@@ -1217,6 +1223,25 @@ def test_the_newest_count_and_the_newest_map_are_used(found, listed):
     # One older than the galaxy's own record adds nothing.
     old = planet(found, MAPPED).signals_at - timedelta(days=1)
     assert told(found, MAPPED, life=[life(1, old, "surface_map", ["Bacterial"])]) == listed[MAPPED]
+
+
+def test_one_signal_counted_ends_the_figure_from_before_the_scan(found):
+    """A cold planet of 0.37 g under sulphur dioxide: 69 in 100 while nobody has counted its life.
+    Once a scan counts one signal it is 49 in 100, which is what such planets had (rules.json says
+    on how many it was tried), and the list counts less pay and less time for it."""
+    cold = replace(planet(found, UNTOLD), gravity_g=0.37, temperature_k=190.0, updated_at=NOW - timedelta(days=2000))
+    there = replace(found, planets=[cold if one.name == UNTOLD else one for one in found.planets])
+    before = planets_of(targets.ranked(ALONE, there, 30, NOW))[UNTOLD]
+    assert (stratum(before).chance, stratum(before).basis) == (0.69, "gravity")
+    scanned = told_planets(there, UNTOLD, life=[life(1, NOW)])
+    after = planets_of(targets.ranked(ALONE, scanned, 30, NOW))[UNTOLD]
+    assert (stratum(after).chance, stratum(after).basis, stratum(after).biological_signals) == (0.49, "signals", 1)
+    assert after.pay_cr < before.pay_cr
+    assert after.landing_minutes - 0.51 * 4 == pytest.approx(before.landing_minutes * 0.49 / 0.69) == pytest.approx(27 * 0.49)
+    # Warmer than 200 K one signal is seldom a Stratum, and two nearly always are.
+    warm = replace(there, planets=[replace(one, temperature_k=200.0) if one.name == UNTOLD else one for one in there.planets])
+    assert stratum(planets_of(targets.ranked(ALONE, told_planets(warm, UNTOLD, life=[life(1, NOW)]), 30, NOW))[UNTOLD]).chance == 0.15
+    assert stratum(planets_of(targets.ranked(ALONE, told_planets(there, UNTOLD, life=[life(2, NOW)]), 30, NOW))[UNTOLD]).chance == 0.99
 
 
 def test_a_logged_stratum_tectonicas_is_there_and_somebody_was(found, listed):

@@ -813,7 +813,7 @@ class Planets:
     def elsewhere(self, told: "list[Any]", as_of: float) -> bool:
         """What ED-Finder has of their samples on board, from every PC of theirs, up to its newest line
         (``as_of``): what this PC's game never wrote is marked here. A kind is only ever marked by it,
-        never unmarked. After a sale or a death that ED-Finder has not heard of, nothing of it is taken;
+        never unmarked, and one is done only where ED-Finder says that it is finished. After a sale or a death that ED-Finder has not heard of, nothing of it is taken;
         and the one that is begun is not, once this PC's game has written of a sample after it."""
         if self.gone_at > as_of:
             return False
@@ -825,7 +825,11 @@ class Planets:
             if not (isinstance(system, str) and system.isascii() and system.isdigit() and a_body(number)
                     and isinstance(genus, str) and genus and a_body(scans) and 1 <= scans <= SAMPLES):
                 continue
-            if scans < SAMPLES and self.sample_at > as_of:
+            # The game has written it down as done. All three can be taken of one that is not yet:
+            # the game writes that line some seconds later, or when the tool is next in the hand.
+            # An ED-Finder from before it said so took the third for the end.
+            done = scans == SAMPLES and one.get("finished") is not False
+            if not done and self.sample_at > as_of:
                 continue
             here = int(system) == self.system
             planet = self._planet(number) if here else self.sampled.setdefault((int(system), number), Planet())
@@ -838,7 +842,7 @@ class Planets:
                 kind.title = kind.title or (name if isinstance(name, str) and name else NAMES.get(kind.species, ""))
             if kind.logged is None and isinstance(logged, bool):
                 kind.logged = logged
-            self._count(kind, "Analyse" if scans == SAMPLES else "Log")
+            self._count(kind, "Analyse" if done else "Log")
             kind.taken = scans
             if here:
                 planet.name = planet.name or "This planet"

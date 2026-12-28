@@ -98,16 +98,17 @@
   import SearchStage from './SearchStage.svelte';
   import WhyHead from './WhyHead.svelte';
   import SystemActions from './SystemActions.svelte';
+  import ByMyCounts from './ByMyCounts.svelte';
   import ComparePanel from './ComparePanel.svelte';
   import { COMPARE_MAX } from './compare-metrics';
   import { snapshotFromExplore, toggleComparison } from './shortlist';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from './Term.svelte';
-  import { countedSlots } from '$lib/features/plan/counted-slots';
+  import { countChangesWords } from '$lib/features/plan/counted-slots';
   import { planHereQuery } from '$lib/features/plan/find-advice';
   import type { CompareEntry } from '$lib/persistence/storage';
-  import { colonyProjects } from '$lib/persistence/stores';
+  import { createCountedCards } from './system-economies.svelte';
   import SystemSearchBox from './SystemSearchBox.svelte';
   import { thisMinute } from '$lib/words/this-minute';
   import { createFinderResults } from './finder-results.svelte';
@@ -674,6 +675,22 @@
       ? undefined
       : systems.find((system) => system.id64 === detailsFor),
   );
+  // Where the member counted ground slots, what they come to there: beside Find's
+  // own on its card, and in "Why here?" in its place.
+  const byMyCounts = createCountedCards(
+    () => systems,
+    () => ({
+      economies: economyAnswer?.economy.economies ?? [],
+      order: economyAnswer?.economy.order === 'purest' ? 'purest' : 'strongest',
+    }),
+  );
+  /** What their counts change in what Find says of it. */
+  const changed = (system: EconomySystem): string | null => {
+    const mine = byMyCounts(system.id64)?.card;
+    return mine && system.card
+      ? countChangesWords(system.card.picks, mine.picks, system.name)
+      : null;
+  };
   // Of the one whose "Why here?" is open, and of no other.
   const opens = createOpens(() =>
     detailsSystem && asksWhatItOpens(claims.line(detailsSystem.id64))
@@ -912,11 +929,7 @@
     beside={finderPanel}
     onclose={() => (compareOpen = false)}
   >
-    <ComparePanel
-      inPopout
-      asked={viewState.economyState.economies}
-      offer={systems}
-    />
+    <ComparePanel inPopout asked={viewState.economyState} offer={systems} />
   </InspectPopout>
 
   <SearchStage
@@ -1190,6 +1203,7 @@
               {@const been = beenHere.here?.been.get(system.id64)}
               <ResultCard
                 system={system as EconomySystem}
+                counted={changed(system as EconomySystem)}
                 context={economyAnswer.economy}
                 page={figures}
                 number={(displayedResults?.page.offset ?? 0) + at + 1}
@@ -1290,7 +1304,11 @@
   <!-- All about the chosen result. Choosing another line shows that one
        instead, from its top. -->
   {#if detailsSystem}
-    {@const system = detailsSystem}
+    {@const predicted = detailsSystem as EconomySystem}
+    {@const counts = byMyCounts(predicted.id64)}
+    {@const system = counts?.card
+      ? { ...predicted, card: counts.card }
+      : predicted}
     {@const name = system.name ?? `System ${system.id64}`}
     {#key system.id64}
       <SidePanel
@@ -1309,13 +1327,13 @@
           {#if economyAnswer}
             <WhyHead {system} context={economyAnswer.economy} />
           {/if}
+          {#if counts}<ByMyCounts system={predicted} {...counts} />{/if}
           <div class="result-panel-actions">
             <nav aria-label={`Where to go from ${name}`}>
               <Key
                 kind="main"
-                href={resolve(
-                  `/build/plan?${planHereQuery(system, countedSlots($colonyProjects.value.state.projects, system.id64))}`,
-                )}>Plan here</Key
+                href={resolve(`/build/plan?${planHereQuery(system)}`)}
+                >Plan here</Key
               >
               <Key
                 href={inspectHref(system.id64, page.url)}

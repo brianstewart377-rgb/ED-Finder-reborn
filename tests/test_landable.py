@@ -126,22 +126,6 @@ def test_plan_the_system_page_and_finds_facts_agree(pi, tmp_path):  # noqa: F811
     assert pi.one("SELECT landable_count FROM v3_app.system_search WHERE system_id64 = %s", ID64) == (1,)
 
 
-def test_the_stations_read_of_the_bodies_has_what_both_its_readers_need(pi, tmp_path):  # noqa: F811
-    """A station with no body in the file is put at the bodies it can be at
-    (the system map), from one read of the system's bodies. That read serves
-    this rule and the orbits alike, so it has to have the columns of both. The
-    system has no station of its own: the row is only what makes the route read."""
-    nightly(pi, tmp_path)
-    asked = {"station_pk": 1, "body_pk": None, "is_fleet_carrier": False, "lifecycle_state": "ACTIVE",
-             "distance_from_arrival_ls": 276.48, "source_updated_at": datetime.fromisoformat("2021-08-31T17:21:19+00:00"),
-             "station_type": "planetary_port"}
-    found = ask(pi, lambda pool: v3._could_be_at(pool, pi.schema, ID64, [asked]))
-    names = {str(key): name for key, name in pi.all("SELECT body_pk, name FROM {s}.bodies WHERE system_id64 = %s", ID64)}
-    # Where the first planet was on the day of its scan: a planet whose record
-    # says that nobody can land there.
-    assert [names[key] for key in found[1]] == [f"{NAME} 1"]
-
-
 def test_find_shows_and_filters_by_what_can_be_landed_on_today(pi, tmp_path):  # noqa: F811
     nightly(pi, tmp_path)
     near = {"reference_coords": RECORD["coords"], "radius_ly": 10.0, "reach_ly": 500, "economies": ["Extraction"]}

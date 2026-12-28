@@ -110,4 +110,47 @@ describe('On board, on the front page', () => {
     expect(panel).toHaveTextContent(`On the ${name}, in EDMC, open File`);
     expect(panel).toHaveTextContent(`The ${name} sends no exploration.`);
   });
+
+  it('says that samples may be sold on the PC they were at in between', async () => {
+    // Every line of the gaming PC comes, to this minute.
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      holdings: [
+        { ...holdings[1], by_plugin: true, read_to: '2026-12-22T08:58:00Z' },
+      ],
+      plugin_heard_at: '2026-12-22T08:58:00Z',
+      plugin_sends: true,
+    });
+    vi.mocked(api.getPluginKeys).mockResolvedValue([
+      {
+        plugin_key_id: '00000000-0000-4000-8000-000000000002',
+        label: 'laptop',
+        created_at: '2026-11-28T09:30:00Z',
+        last_used_at: '2026-12-20T20:00:00Z',
+        commanders: [
+          {
+            name: 'Test Pilot',
+            game_at: '2026-12-20T19:58:00Z',
+            explored_at: null,
+            sends_no_exploration: true,
+            silent_until: '2026-12-20T19:58:00Z',
+          },
+        ],
+      },
+    ]);
+    render(HomeNow);
+    const tile = await screen.findByTestId('now-unsold');
+    await waitFor(() =>
+      expect(within(tile).getByTestId('played-elsewhere')).toHaveTextContent(
+        /^You played on the laptop until 20 December, 19:58, and it sent no exploration\. What you sampled before that may be sold\. Turn it on$/u,
+      ),
+    );
+    expect(tile).toHaveTextContent('108 M');
+    expect(tile).toHaveTextContent('lost if you die');
+    await fireEvent.click(
+      within(tile).getByRole('button', { name: 'Turn it on' }),
+    );
+    const panel = document.querySelector('#bring-up-to-date')!;
+    expect(panel).toBeVisible();
+    expect(panel).toHaveTextContent('On the laptop, in EDMC, open File');
+  });
 });

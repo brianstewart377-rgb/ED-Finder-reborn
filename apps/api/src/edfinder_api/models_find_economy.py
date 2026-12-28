@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -215,8 +215,8 @@ class CardBody(BaseModel):
     radius_km:    Optional[float] = None
     gravity_g:    Optional[float] = None
     distance_from_arrival_ls: Optional[float] = None
-    # Predicted. None where no prediction could be made, or the body cannot
-    # be landed on.
+    # Predicted, or as the member counted it where the answer goes by that.
+    # None where no prediction could be made, or the body cannot be landed on.
     ground_slots:          Optional[int] = None
     # The rule gives no more than 7: show "7 or more".
     ground_slots_at_limit: bool
@@ -444,6 +444,24 @@ class EconomySearchResponse(BaseModel):
     guide_pages: dict[str, list[int]] = Field(default_factory=dict)
 
 
+# One economy's order, or a pair's, as in a search.
+SystemOrder = Literal['strongest', 'purest', 'pair']
+
+
+class EconomySystemRequest(BaseModel):
+    """One system's economies by the slots a member counted there in the game.
+    Worked out and answered; kept nowhere."""
+    model_config = ConfigDict(extra='forbid')
+
+    economies:    list[EconomyName]      = Field(default_factory=list, max_length=2)
+    order:        Optional[SystemOrder]  = None
+    # Ground slots by the body's id, as the cards name it. As many as Plan
+    # takes for one body, and more bodies than any system has.
+    ground_slots: dict[
+        Annotated[str, Field(pattern=r'^\d{1,20}$')], Annotated[int, Field(ge=0, le=64)],
+    ] = Field(max_length=1000)
+
+
 class EconomySystemResponse(BaseModel):
     """One system, for its own page (Inspect) and for Compare: every economy
     a body of it suits, strongest first, each with its best body and its
@@ -455,6 +473,9 @@ class EconomySystemResponse(BaseModel):
     # Its picks have level_with_previous set; in_step compares the galaxy
     # tables, read now, with the system's row of Find's facts.
     card: EconomyCard
+    # Find's own card of the system for the economies and the order asked for:
+    # what a search for them shows. None where nothing was asked for.
+    asked:    Optional[EconomyCard] = None
     facts:    EconomyFactsState
     query_ms: int
     # Each rule the card cites, in words; and the guide's pages for what a

@@ -21,6 +21,17 @@ first line of exploration from that time on clears it. The API is one process
 (haul/tracker.py), and one that has just started only takes a docking longer to
 know.
 
+Where the plugin has said that the box is empty, the row keeps that too, by the time
+of the first line that came then: so it is still known after a start of the API,
+while that PC is off. Ticking the box clears it with the first exploration that comes,
+be it of before.
+
+UP TO WHEN IT IS MISSING (``Commander.silent_until``). While that stands in the row,
+what they did there is not known: they may have sold their samples. It stays so when
+they play on at a PC that does send, and the pages and the plugin say it of samples
+taken before (exobiology/unsold_now.py; the web's exobiology/as-of.ts). Not where the
+journals of that evening were uploaded.
+
 STILL THERE. A system is told once, and they may be on foot in it for an hour. The
 rows say up to when a commander is known to have stayed (routers/exobiology.py,
 last-seen). Who plays now is edfinder_api/playing.py's to know.
@@ -33,7 +44,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple, Optional
 
@@ -48,6 +59,8 @@ EVERY = timedelta(minutes=1)
 # Exploration comes some seconds to two minutes after it happened, and later when
 # the connection is slow. Until then nothing is said to be missing.
 LATE = timedelta(minutes=10)
+# An uploaded line from so soon before the last that is known of a PC is of the same evening.
+SAME_EVENING = timedelta(hours=1)
 # Of a jump longer ago it is not known what the box was then.
 LIVELY = timedelta(hours=1)
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
@@ -124,14 +137,25 @@ def flown(berth: Optional[Berth], events: Iterable[Mapping[str, Any]], now: date
     return berth, since
 
 
-def after(kept: Optional[Heard], new: Heard) -> Optional[Heard]:
+def by_the_box(new: Heard, ticked: Optional[bool]) -> Heard:
+    """What one call says, with what the plugin has said of the box: while it is empty nothing
+    of what they do there comes, and while it is ticked a jump that has not come is on its way."""
+    if ticked is None or new.explored_at is not None:
+        return new
+    return replace(new, unexplored_since=None if ticked else new.unexplored_since or new.game_at)
+
+
+def after(kept: Optional[Heard], new: Heard, ticked: Optional[bool] = None) -> Optional[Heard]:
     """What is to be kept once ``new`` has come. None: nothing worth a write."""
+    new = by_the_box(new, ticked)
     if kept is None:
         return new
     explored = max((at for at in (kept.explored_at, new.explored_at) if at is not None), default=None)
     # Up to a minute of news was not written, so an exploration just before counts too.
     missing = next((since for since in (kept.unexplored_since, new.unexplored_since)
-                    if since is not None and (explored is None or explored <= since - EVERY)), None)
+                    if since is not None and (explored is None or explored <= since - EVERY)
+                    # What was flown before comes once the box is ticked, and may all be older.
+                    and not (ticked and new.explored_at is not None)), None)
     then = Heard(max(kept.game_at, new.game_at), new.plugin_version or kept.plugin_version, explored, missing)
     little = (then.game_at - kept.game_at < EVERY
               and (explored == kept.explored_at
@@ -148,7 +172,7 @@ async def _keep(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, new: Hear
     row = await conn.fetchrow(
         "SELECT game_at, plugin_version, explored_at, unexplored_since FROM v3_private.plugin_heard "
         "WHERE plugin_key_id = $1 AND journal_fid = $2", plugin_key_id, journal_fid)
-    then = after(None if row is None else Heard(**row), new)
+    then = after(None if row is None else Heard(**row), new, _boxes.get(plugin_key_id))
     if then is None:
         return
     await conn.execute(
@@ -250,29 +274,51 @@ def still_there(lines: Iterable[Newest], journal_fid: str, seen_at: datetime, to
     would have said if they had left has sent lines of them since. That is one that
     tells each system (``told_by_plugin``: so it was known where they were), or
     sends their exploration, a jump among it. None where nothing says so: another
-    PC has sent lines of them since too, or a jump is missing."""
+    PC has sent lines of them since too, or a jump is missing. On one that tells each
+    system and whose box for exploration is empty, that it is missing says nothing."""
     since = [one for one in lines if one.journal_fid == journal_fid and one.game_at > seen_at - EVERY]
     if len(since) != 1:
         return None
     (one,) = since
     explores = one.explored_at is not None and one.explored_at > seen_at - EVERY
-    return one.game_at if one.game_at > seen_at and one.unexplored_since is None and (told_by_plugin or explores) else None
+    jumped = one.unexplored_since is not None and not (told_by_plugin and _boxes.get(one.pc) is False)
+    return one.game_at if one.game_at > seen_at and not jumped and (told_by_plugin or explores) else None
 
 
 @dataclass(frozen=True)
 class Commander:
     """One who is played on a PC."""
     name: str
+    journal_fid: str
     game_at: datetime
     explored_at: Optional[datetime]
     sends_no_exploration: bool
+    # Up to when they played there and their exploration did not come. None where it has.
+    silent_until: Optional[datetime] = None
 
 
 @dataclass(frozen=True)
 class PC:
+    label: str
     plugin_version: Optional[str]
     # Who played there last comes first.
     commanders: tuple[Commander, ...]
+
+
+def is_missing(ticked: Optional[bool], since: Optional[datetime], now: datetime) -> bool:
+    """Whether what they did on that PC since then has not come. Where nothing is known of the box
+    it may still be on its way."""
+    return since is not None and (ticked is not None or now - since > LATE)
+
+
+# Whether a journal of the evening that ended at $3 was uploaded, and after it: what they did
+# later than an upload is not in that one. By journal_event_commander_time_idx.
+UPLOADED_SQL = """
+SELECT EXISTS (SELECT FROM v3_private.journal_event e JOIN v3_source.source_run run USING (source_run_id)
+                WHERE e.owner_account_id = $1 AND e.owner_commander_id = $2
+                  AND e.event_timestamp BETWEEN $3::timestamptz - $4::interval AND $3::timestamptz + $5::interval
+                  AND e.created_at >= $3::timestamptz AND run.importer_version NOT LIKE 'edmc-plugin-%')
+"""
 
 
 async def of_member(conn: Any, account_id: uuid.UUID, now: Optional[datetime] = None) -> dict[uuid.UUID, PC]:
@@ -280,23 +326,35 @@ async def of_member(conn: Any, account_id: uuid.UUID, now: Optional[datetime] = 
     the commanders who are linked to the account today are named."""
     if not await ready(conn):
         return {}
-    names = {one["journal_fid"]: one["commander_name"] for one in await verified_commanders(conn, account_id)}
+    linked = {one["journal_fid"]: one for one in await verified_commanders(conn, account_id)}
     rows = await conn.fetch(
         """
-        SELECT plugin_key_id, journal_fid, heard_at, plugin_version, game_at, explored_at, unexplored_since
+        SELECT plugin_key_id, label, journal_fid, heard_at, plugin_version, game_at, explored_at, unexplored_since
           FROM v3_identity.plugin_key JOIN v3_private.plugin_heard USING (plugin_key_id)
          WHERE account_id = $1 AND revoked_at IS NULL
          ORDER BY game_at DESC, journal_fid
         """, account_id)
     now = now or datetime.now(timezone.utc)
     by_key: dict[uuid.UUID, list[Any]] = {}
+    silent = set()
     for row in rows:
         by_key.setdefault(row["plugin_key_id"], []).append(row)
+        if row["journal_fid"] in linked and is_missing(_boxes.get(row["plugin_key_id"]), row["unexplored_since"], now) and not await conn.fetchval(
+                UPLOADED_SQL, account_id, linked[row["journal_fid"]]["commander_id"], row["game_at"], SAME_EVENING, EVERY):
+            silent.add((row["plugin_key_id"], row["journal_fid"]))
     return {key: PC(
+        mine[0]["label"],
         # The plugin is one for the PC: what it said last holds, whoever was playing.
         next((row["plugin_version"] for row in sorted(mine, key=lambda one: one["heard_at"], reverse=True)
               if row["plugin_version"]), None),
-        tuple(Commander(names[row["journal_fid"]], row["game_at"], row["explored_at"],
-                        not _boxes[key] if key in _boxes else
-                        row["unexplored_since"] is not None and now - row["unexplored_since"] > LATE)
-              for row in mine if row["journal_fid"] in names)) for key, mine in by_key.items()}
+        tuple(Commander(linked[row["journal_fid"]]["commander_name"], row["journal_fid"], row["game_at"], row["explored_at"],
+                        not _boxes[key] if key in _boxes else is_missing(None, row["unexplored_since"], now),
+                        row["game_at"] if (key, row["journal_fid"]) in silent else None)
+              for row in mine if row["journal_fid"] in linked)) for key, mine in by_key.items()}
+
+
+async def silent_since(conn: Any, account_id: uuid.UUID, journal_fid: str, since: datetime) -> list[str]:
+    """The PCs, by the names of their keys, on which this commander of the member's has played after
+    ``since`` without their exploration coming."""
+    return [pc.label for pc in (await of_member(conn, account_id)).values() for one in pc.commanders
+            if one.journal_fid == journal_fid and one.silent_until is not None and one.silent_until > since]
