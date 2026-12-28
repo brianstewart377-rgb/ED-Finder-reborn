@@ -223,11 +223,11 @@ it('lists them from where they are, a part of space at a time, when it is opened
   expect(first).toHaveTextContent(FIRST.name);
   // The one they are in, and one farther out: never as if it were exact.
   expect(first).toHaveTextContent(
-    `Within 29 ly or so. 14 of its first 15 are not reported. The nearest people live about ${figure(FIRST.people_ly!)} ly away.`,
+    `Within 34 ly or so. 14 of its first 15 are not reported. The nearest people live about ${figure(FIRST.people_ly!)} ly away.`,
   );
   expect(peopleLive({ ...FIRST, people_ly: null })).toBe('');
   expect(second).toHaveTextContent(
-    `About ${Math.round(SECOND.distance_ly)} ly away, give or take 20.`,
+    `About ${Math.round(SECOND.distance_ly)} ly away, give or take 25.`,
   );
   expect(names(first)).toEqual(
     FIRST.systems.slice(0, 3).map(({ name }) => name),
@@ -360,11 +360,11 @@ it('says so where there are none, where nobody was seen, and when it fails', asy
 });
 
 it('words what is known, and no more', () => {
-  expect(aboutHowFar({ ...FIRST, distance_ly: 44.6 }, 20)).toBe(
-    'About 45 ly away, give or take 20',
+  expect(aboutHowFar({ ...FIRST, distance_ly: 44.6 }, 25)).toBe(
+    'About 45 ly away, give or take 25',
   );
-  expect(aboutHowFar({ ...FIRST, distance_ly: 20.4 }, 20)).toBe(
-    'Within 40 ly or so',
+  expect(aboutHowFar({ ...FIRST, distance_ly: 25.4 }, 25)).toBe(
+    'Within 50 ly or so',
   );
   expect(howMany({ ...FIRST, missing: 1, highest: 4 })).toBe(
     '1 of its first 4 is not reported',

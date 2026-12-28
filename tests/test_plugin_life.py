@@ -17,7 +17,8 @@ from pathlib import Path
 import pytest
 
 from edfinder_api.exobiology import my_samples
-from edfinder_api.routers import plugin_download
+from edfinder_api.routers import my_route, plugin_download
+from tests.helpers import my_journal as j
 from tests.helpers import eddn_bodies
 from tests.test_edmc_plugin import (
     HOME_ADDRESS, MY_FID, OTHER_FID, PLUGIN, Clock, counted, jumped, loaded, plugin, scanned, sender, write)
@@ -423,6 +424,152 @@ def test_of_two_commanders_each_has_their_own_evening_and_the_last_three_are_rea
         played.life.follow(OTHER_FID)
         assert played.life.lines_now() == []
         assert ("1 kind left" in played.plays(jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=2), fid=OTHER_FID)[0]) is known
+
+
+# -- sampled on another PC --------------------------------------------------------------------
+
+
+OTHER_PC = ["Stratum Tectonicas", "Concha Labiata", "Frutexa Acus", "Fungoida Setisis", "Bacterium Aurasus", "Osseus Spiralis",
+            "Aleoida Laminiae"]
+BEGUN = "Tussock Cultro"
+THERE, ITS_PLANET = int(j.WU_F_A2[0]), j.WU_F_A2[1]
+MINUTE = "2026-12-24T19:{:02}:00Z".format
+
+
+def on_the_other_pc(begun: "str | None" = "Log") -> "list[dict]":
+    """Seven kinds of a planet sampled whole and an eighth begun, as the game writes it: the real line of a
+    sample (tests/helpers/my_journal.py), CHANGED to each kind, stage and minute."""
+    lines = [j.sampled(species, j.WU_F_A2, MINUTE(3 * number + step), stage, logged=False)
+             for number, species in enumerate(OTHER_PC) for step, stage in enumerate(("Log", "Sample", "Analyse"))]
+    return lines + ([j.sampled(BEGUN, j.WU_F_A2, MINUTE(40), begun, logged=False)] if begun else [])
+
+
+def site_says(*lines) -> dict:
+    """ED-Finder's answer about what is on board, by its own code, once it has these lines of the member's."""
+    mine = my_samples.carried(j.rows(list(lines)))
+    read_to = max(j.written_at(line) for line in lines)
+    answer = my_route.PluginUnsold(worth_cr=1, samples=len(mine.samples), as_of=read_to, sampled=my_route._sampled(my_samples.sampled_last(mine)))
+    return json.loads(answer.model_dump_json())
+
+
+def sits_down(*more) -> "plugin.Life":
+    """The second PC, whose game says only where they are and what the planet's map lists. PUT TOGETHER
+    from the game's field names, with the kinds of the samples."""
+    kinds = {line["Genus"]: line["Genus_Localised"] for line in on_the_other_pc()}
+    life = plugin.Life()
+    for line in (jumped(THERE, "Location", name=j.WU_F_A2[2]), {
+            **MAP, "SystemAddress": THERE, "BodyID": ITS_PLANET, "BodyName": "%s %s" % j.WU_F_A2[2:],
+            "Signals": [{"Type": plugin.BIOLOGICAL, "Count": len(kinds)}],
+            "Genuses": [{"Genus": genus, "Genus_Localised": name} for genus, name in kinds.items()]}, *more):
+        life.line(MY_FID, line)
+    return life
+
+
+def boxes(life) -> "list[tuple[str, int, bool]]":
+    here = life.spots_now(4)[0]
+    return [(kind.name, kind.taken, kind.done) for kind in here.kinds]
+
+
+def test_what_was_sampled_on_another_pc_is_done_here_and_what_was_begun_is_begun():
+    """A member samples seven of a planet's eight kinds on one PC, begins the eighth and sits down at the
+    other. Its game has written none of that."""
+    life = sits_down()
+    assert all(taken == 0 and not done for _, taken, done in boxes(life)) and life.spots_now(4)[0].left == 8
+    told = []
+    life.changed = lambda: told.append(1)
+    life.looked()
+    life.elsewhere(MY_FID, site_says(*on_the_other_pc()))
+    here = life.spots_now(4)[0]
+    assert boxes(life)[0] == (BEGUN, 1, False)
+    assert sorted(boxes(life)[1:]) == sorted((name, 3, True) for name in OTHER_PC)
+    # What is left pays what the one that is begun pays, and each that is done its own price.
+    price = {name: my_samples.PRICES[my_samples.species_code(j.sold_entry(name)["Species"])]["value_cr"] for name in [*OTHER_PC, BEGUN]}
+    assert (here.left, here.pays) == (1, plugin.Pays(price[BEGUN], price[BEGUN], 5 * price[BEGUN], 5 * price[BEGUN]).words())
+    assert {kind.name: kind.pays for kind in here.kinds} == {name: plugin.sums(5 * cr, 5 * cr) for name, cr in price.items()}
+    assert told == [1]
+    # The same answer a minute later changes nothing, and the window is not told.
+    life.looked()
+    life.elsewhere(MY_FID, site_says(*on_the_other_pc()))
+    assert told == [1] and life.spots_now(4)[0] == here
+    # They go on here: the second and third sample of the eighth, and all is done.
+    for stage in ("Sample", "Analyse"):
+        life.line(MY_FID, j.sampled(BEGUN, j.WU_F_A2, MINUTE(50), stage, logged=False))
+    assert life.lines_now() == ["\u2713 A 2: all sampled"]
+
+
+def test_one_whose_three_scans_are_taken_and_is_not_analysed_yet_is_begun_here_and_not_done():
+    """The game writes the line that ends a sample some seconds after the third scan, or when the tool is
+    next in the hand. Until then ED-Finder has three scans of it and says that it is not finished."""
+    three = [j.sampled(BEGUN, j.WU_F_A2, MINUTE(40 + step), stage, logged=False)
+             for step, stage in enumerate(("Log", "Sample", "Sample"))]
+    answer = site_says(*on_the_other_pc(begun=None), *three)
+    assert [(one["scans"], one["finished"]) for one in answer["sampled"]] == [(3, True)] * len(OTHER_PC) + [(3, False)]
+    life = sits_down()
+    life.elsewhere(MY_FID, answer)
+    assert {name: (taken, done) for name, taken, done in boxes(life)}[BEGUN] == (3, False)
+    assert sum(done for _, _, done in boxes(life)) == len(OTHER_PC) and life.spots_now(4)[0].left == 1
+    # The last line comes here, and all is done.
+    life.line(MY_FID, j.sampled(BEGUN, j.WU_F_A2, MINUTE(50), "Analyse", logged=False))
+    assert life.lines_now() == ["\u2713 A 2: all sampled"]
+    # An ED-Finder from before it said whether one is finished never gave three for one that was not.
+    older = sits_down()
+    older.elsewhere(MY_FID, {**answer, "sampled": [{name: value for name, value in one.items() if name != "finished"}
+                                                   for one in answer["sampled"][:len(OTHER_PC)]]})
+    assert sum(done for _, _, done in boxes(older)) == len(OTHER_PC)
+
+
+def test_an_answer_that_came_before_the_game_said_where_they_are_is_kept_for_the_planet():
+    life = plugin.Life()
+    life.elsewhere(MY_FID, site_says(*on_the_other_pc()))
+    assert life.lines_now() == []
+    for line in (jumped(THERE, "Location", name=j.WU_F_A2[2]), scanned("A 2", ITS_PLANET, StarSystem=j.WU_F_A2[2], SystemAddress=THERE,
+                                                                       BodyName="%s A 2" % j.WU_F_A2[2])):
+        life.line(MY_FID, line)
+    assert life.lines_now()[0].startswith("A 2: 1 kind left to sample")
+    life.line(MY_FID, near("Touchdown", ITS_PLANET) | {"SystemAddress": THERE, "OnPlanet": True})
+    assert boxes(life)[0] == (BEGUN, 1, False) and len(boxes(life)) == 8
+
+
+def test_this_pcs_own_game_goes_before_an_answer_that_is_older():
+    answer = site_says(*on_the_other_pc())
+    # A death that ED-Finder has not heard of: nothing of the answer is on board any more.
+    died = sits_down({"timestamp": MINUTE(55), "event": "Died"})
+    died.elsewhere(MY_FID, answer)
+    assert all(taken == 0 and not done for _, taken, done in boxes(died))
+    # Another kind begun here since: the tool holds that one, and what is done stays done.
+    here = sits_down(j.sampled("Stratum Tectonicas", j.WU_F_A2, MINUTE(55), "Log"))
+    here.elsewhere(MY_FID, site_says(*on_the_other_pc()[3:]))
+    assert sorted(boxes(here), key=lambda one: one[1])[:2] == [(BEGUN.split()[0], 0, False), ("Stratum Tectonicas", 1, False)]
+    assert sum(done for _, _, done in boxes(here)) == 6
+    # And nothing is ever unmarked by an answer: what this PC knows to be done stays so.
+    done = sits_down(*on_the_other_pc(begun=None))
+    done.elsewhere(MY_FID, site_says(*on_the_other_pc()[:3]))
+    assert sum(done for _, _, done in boxes(done)) == 7
+
+
+@pytest.mark.parametrize("answer", [None, {}, 5, {"sampled": "x", "as_of": MINUTE(1)}, {"sampled": [{"system": 5}], "as_of": None},
+                                    {"as_of": MINUTE(1), "sampled": [5, {}, {"system": "x", "body": 1, "genus": "g", "scans": 3},
+                                                                     {"system": str(THERE), "body": ITS_PLANET, "genus": "", "scans": 3},
+                                                                     {"system": str(THERE), "body": ITS_PLANET, "genus": "g", "scans": 4},
+                                                                     {"system": str(THERE), "body": True, "genus": "g", "scans": 1}]}])
+def test_an_answer_that_cannot_be_read_marks_nothing(answer):
+    """An older ED-Finder says nothing of it."""
+    life = sits_down()
+    before = life.spots_now(4)
+    life.elsewhere(MY_FID, answer)
+    life.elsewhere(None, site_says(*on_the_other_pc()))
+    assert life.spots_now(4) == before
+
+
+def test_the_site_tells_only_of_the_system_sampled_last_and_not_of_what_is_sold_or_lost():
+    def last(*lines):
+        return [(one.body_id, my_samples.PRICES[one.species]["name"], one.scans) for one in my_samples.sampled_last(my_samples.carried(j.rows(list(lines))))]
+    here = on_the_other_pc()
+    assert last() == [] and len(last(*here)) == 8 and last(*here)[-1] == (str(ITS_PLANET), BEGUN, 1)
+    elsewhere = j.sampled("Frutexa Acus", ("5", 3, "Sol", "3"), MINUTE(45))
+    assert last(*here, elsewhere) == [("3", "Frutexa Acus", 3)]
+    assert len(last(*here, j.sale(OTHER_PC[:2], MINUTE(50)))) == 6
+    assert last(*here, j.changed(j.DIED, MINUTE(50))) == []
 
 
 # -- nothing to remember ----------------------------------------------------------------------

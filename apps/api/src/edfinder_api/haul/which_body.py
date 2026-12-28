@@ -27,6 +27,14 @@ one was left it was the right one. (A station that circles the star itself, and 
 just as far from it as a planet, would be taken for the planet's.) Which body is NEAREST that distance in the
 galaxy file says little: moons move, and it was the wrong one half the time.
 
+**By the orbits** (``by_orbit``; for the system map, routers/v3.py). The
+distance is of one moment, and where every body was at that moment can be
+worked out (edfinder_api/orbits.py). A body that was not that far then, within
+a few of its own radii, is not the one either. On 635 stations in orbit of 96
+real colonies whose body players had typed in elsewhere: one body was left for
+376, the typed one in 354 of them; in most of the rest the typed one was among
+two or three. An asteroid base is only at a body with a ring or a belt.
+
 Nothing is guessed: ``Found.body`` is what the journals say, ``Found.likely``
 the bodies left. Where two things disagree, neither is taken.
 
@@ -39,11 +47,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 import re
 from typing import Any, Optional
 import uuid
 
 from edfinder_api.haul.standing import plain
+from edfinder_api.orbits import Orbits
 
 ORBIT, GROUND = "orbital", "surface"
 # The ends of the words the file, the feed and the game have for a station's type.
@@ -68,6 +78,11 @@ ROUND_A_PLANET_LS = 2.0
 # Round a star it is farther out: at least this, or so many of its radii.
 ROUND_A_STAR_LS, STAR_RADII = 40.0, 20.0
 AT_THE_PLANET_LS = 1.0
+# By its orbit: how many of its body's radii a station is from the middle of it
+# at the most, and how far out the sum can be, with so much of the distance.
+RADII, OUT_LS, OUT = 5.0, 0.03, 3e-7
+# Of a body whose own is not known.
+A_RADIUS_KM = 6_000.0
 
 # $1 the account, $2 the system. A docking is one line for each time.
 DOCKINGS_SQL = f"""
@@ -122,7 +137,13 @@ SELECT DISTINCT landed.name, landed.body
 BODIES_SQL = """
 SELECT body.body_pk, body.direct_parent_body_pk AS parent, body.name, body.is_main_star, body.is_landable,
        lower(body_type.display_name) AS kind, body.radius_km, body.semi_major_axis_km AS axis_km, body.eccentricity,
-       body.distance_from_arrival_ls AS ls
+       body.distance_from_arrival_ls AS ls, body.source_updated_at AS seen_at, body.frontier_body_id AS number,
+       body.orbital_period_days AS period_days, body.orbital_inclination_deg AS inclination_deg,
+       body.ascending_node_deg AS node_deg, body.argument_of_periapsis_deg AS periapsis_deg, body.mean_anomaly_deg,
+       body.axial_tilt_rad AS tilt_rad,
+       EXISTS (SELECT 1 FROM {schema}.rings ring
+                WHERE ring.system_id64 = body.system_id64 AND ring.body_pk = body.body_pk
+                  AND ring.lifecycle_state = 'ACTIVE') AS ringed
   FROM {schema}.bodies body
   LEFT JOIN v3_vocab.body_type body_type USING (body_type_id)
  WHERE body.system_id64 = $1 AND body.lifecycle_state = 'ACTIVE'
@@ -205,6 +226,10 @@ class Place:
     ls: Optional[float]
     landable: bool
     star: bool = False
+    # For ``by_orbit``: its key, its radius, and whether it has a ring or a belt.
+    key: Any = None
+    radius_ls: float = 0.0
+    ringed: bool = False
 
     def can_be(self, least: float, most: float) -> bool:
         return self.least <= least and most <= self.most
@@ -224,8 +249,35 @@ def places(bodies: Sequence[Mapping[str, Any]]) -> list[Place]:
             round_it = max(ROUND_A_STAR_LS, STAR_RADII * (body["radius_km"] or 0) / KM_PER_LS)
         least, most = reach(body, main, by_key)
         found.append(Place(body["name"], least - round_it, most + round_it, body["ls"],
-                           "planet" in kind and body["is_landable"] is not False, "star" in kind))
+                           "planet" in kind and body["is_landable"] is not False, "star" in kind, body["body_pk"],
+                           (body["radius_km"] or A_RADIUS_KM) / KM_PER_LS, bool(body.get("ringed"))))
     return found
+
+
+def by_orbit(seen: Sequence[tuple[float, datetime]], everywhere: Sequence[Place], orbits: Orbits, *,
+             ring: bool = False) -> list[Place]:
+    """The bodies a station can be at, the best first, worked out from how far
+    it was from the arrival star and when (``seen``; each time counts). One:
+    that is where it is. None: not known.
+
+    A body fits when it was that far itself at that moment. Those that fit, and
+    those whose place then cannot be worked out, are what is left; with none of
+    either it goes round a star, where only one star can be that far. ``ring``:
+    it is built in a ring or a belt (an asteroid base), so only at a body that has one."""
+    can = [place for place in everywhere
+           if (place.ringed or not ring) and all(place.can_be(far, far) for far, _ in seen)]
+    fits, unsure = [], []
+    for place in can:
+        if place.star:
+            continue
+        gaps = [None if (away := orbits.away(place.key, moment)) is None else abs(away - far) for far, moment in seen]
+        if None in gaps:
+            unsure.append((abs((place.ls or 0.0) - seen[0][0]), place))
+        elif all(gap <= RADII * place.radius_ls + OUT_LS + OUT * far for gap, (far, _) in zip(gaps, seen, strict=True)):
+            fits.append((max(gaps), place))
+    left = [place for some in (fits, unsure) for _, place in sorted(some, key=lambda one: one[0])]
+    stars = [place for place in can if place.star]
+    return left or (stars if len(stars) == 1 else [])
 
 
 def reach(body: Mapping[str, Any], main: Optional[Mapping[str, Any]],

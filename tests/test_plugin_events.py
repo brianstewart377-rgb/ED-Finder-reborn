@@ -442,20 +442,91 @@ def test_the_newest_haulers_loadout_in_a_batch_is_kept_when_a_small_ships_comes_
 
 def test_a_small_ships_hold_size_is_kept_until_a_hauler_is_seen_and_a_bigger_one_replaces_it(database):
     old, new = loadouts()
-    smaller_hauler = {**new, "timestamp": "2026-06-06T10:00:00Z", "CargoCapacity": 120}
+    smaller_hauler = {**new, "timestamp": "2026-06-06T10:00:00Z", "CargoCapacity": 140}
 
     async def scenario(client, pool, key):
         await send(client, key, [old])
         seen = [[row[1] for row in ship(database)]]
         await send(client, key, [new])
         seen.append([row[1] for row in ship(database)])
-        # A hauler with less hold than another is still a hauler: the newer one is kept.
+        # A hauler with somewhat less hold than another is still a hauler: the newer one is kept.
         await send(client, key, [smaller_hauler])
         return seen
 
     seen = through_the_address(database, scenario)
     assert seen == [[6], [257]]
-    assert [row[1] for row in ship(database)] == [120]
+    assert [row[1] for row in ship(database)] == [140]
+
+
+# A big freighter, the same after a refit, and a combat ship with a little cargo.
+FREIGHTER, REFITTED, COMBAT = 1_000, 900, 120
+BEGAN = datetime(2026, 6, 1, 10, tzinfo=timezone.utc)
+
+
+def on_day(day: float) -> datetime:
+    return BEGAN + timedelta(days=day)
+
+
+def test_a_flight_in_a_ship_with_little_cargo_does_not_take_the_freighters_place():
+    takes = readings.takes_its_place
+    # The combat ship the day after, and a fortnight after to the second; and then it does.
+    assert not takes(COMBAT, on_day(1), FREIGHTER, on_day(0))
+    assert not takes(COMBAT, on_day(14), FREIGHTER, on_day(0))
+    assert takes(COMBAT, on_day(14) + timedelta(seconds=1), FREIGHTER, on_day(0))
+    # A refit counts at once, both ways, and so does another freighter with half as much.
+    assert takes(REFITTED, on_day(1), FREIGHTER, on_day(0)) and takes(FREIGHTER, on_day(1), REFITTED, on_day(0))
+    assert takes(500, on_day(1), FREIGHTER, on_day(0)) and not takes(499, on_day(1), FREIGHTER, on_day(0))
+    # Past journals: the freighter's older line takes the combat ship's place, as it would have kept its own.
+    assert takes(FREIGHTER, on_day(0), COMBAT, on_day(14))
+    assert not takes(FREIGHTER, on_day(0), COMBAT, on_day(15))
+    assert not takes(FREIGHTER, on_day(0), REFITTED, on_day(1))
+    # The same line again changes nothing, and a ship with no cargo worth the name never does.
+    assert not takes(FREIGHTER, on_day(0), FREIGHTER, on_day(0))
+    assert not takes(99, on_day(300), COMBAT, on_day(0)) and takes(COMBAT, on_day(0), 99, on_day(300))
+
+
+def test_forwards_backwards_and_in_batches_the_ship_counted_is_the_same(two_commanders):
+    """The freighter, the combat ship twice, a refit, the combat ship again: line by line, in one batch, and
+    the later half before the earlier."""
+    database = two_commanders
+    _, line = loadouts()
+    flown = [{**line, "timestamp": on_day(day).strftime("%Y-%m-%dT%H:%M:%SZ"), "CargoCapacity": size}
+             for day, size in ((0, FREIGHTER), (1, COMBAT), (3, COMBAT), (5, REFITTED), (12, COMBAT), (19, COMBAT))]
+    ways = [[[one] for one in flown], [flown], [flown[3:], flown[:3]], [[one] for one in reversed(flown)]]
+
+    async def scenario(client, pool, key):
+        ends = []
+        for way in ways:
+            for table in ("haul_ship", "haul_commander_ship"):
+                database.execute("DELETE FROM v3_private.%s" % table)
+            for batch in way:
+                assert (await send(client, key, batch)).status_code == 200
+            ends.append((commander_holds(database)[MY_FID], [(row[1], row[2]) for row in ship(database)]))
+        return ends
+
+    assert through_the_address(database, scenario) == [((REFITTED, on_day(5)), [(REFITTED, on_day(5))])] * len(ways)
+
+
+def test_the_database_keeps_the_ship_that_the_rule_says(two_commanders):
+    database = two_commanders
+    ships = [(size, on_day(day)) for size in (6, 99, 100, 120, 499, 500, 1_000) for day in (0, 1, 14, 14.5)]
+
+    async def scenario(client, pool, key):
+        wrong = []
+        async with pool.acquire() as conn:
+            for kept, kept_at in ships:
+                for size, at in ships:
+                    database.execute("DELETE FROM v3_private.haul_ship")
+                    database.execute("DELETE FROM v3_private.haul_commander_ship")
+                    await readings._keep_hold_size(conn, MINE, kept, kept_at)
+                    await readings._keep_commander_hold_size(conn, MINE, MY_FID, kept, kept_at)
+                    said = {await readings._keep_hold_size(conn, MINE, size, at),
+                            await readings._keep_commander_hold_size(conn, MINE, MY_FID, size, at)}
+                    if said != {readings.takes_its_place(size, at, kept, kept_at)}:
+                        wrong.append((kept, kept_at, size, at))
+        return wrong
+
+    assert through_the_address(database, scenario) == []
 
 
 MIGRATION_040 = Path(__file__).resolve().parents[1] / "sql" / "v3" / "migrations" / "040_v3_haul_commander_ship.sql"

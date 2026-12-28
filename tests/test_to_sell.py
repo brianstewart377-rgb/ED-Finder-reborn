@@ -201,6 +201,53 @@ def test_only_the_last_month_of_the_commander_who_jumped_last_counts():
     assert jump_range.longest(jump_range.lately(everyone), ()).ly == math.floor(max(lengths(STORY)) * 10) / 10
 
 
+def flown(*jumps_made: tuple[float, float]) -> list[dict]:
+    """The lines of the story again, oldest first, each so long and with so much
+    fuel burnt, as ``JUMPS_SQL`` gives them. The first only says where they were."""
+    assert len(jumps_made) < len(STORY) * 3
+    lines = [{**STORY[number % len(STORY)], "timestamp": after(9 * number), "JumpDist": ly, "FuelUsed": fuel}
+             for number, (ly, fuel) in enumerate([(10.0, 1.0), *jumps_made])]
+    return [{**row, "fuel_t": str(line["FuelUsed"])} for row, line in zip(jumps(*lines), reversed(lines), strict=True)]
+
+
+# An explorer: 5.1 t for 42.3 ly, and less for a shorter jump as the game's drives burn it.
+EXPLORER = [(42.3, 5.1), (38.0, 3.93), (41.9, 4.98)]
+# One jump made twice as long with materials: about the same fuel as a whole jump without.
+BOOSTED = (84.6, 5.0)
+# A small ship with a small drive: 3 t for 15.9 ly.
+COURIER = [(15.9, 3.0), (12.0, 1.51), (15.2, 2.69)]
+
+
+def test_a_jump_made_longer_with_materials_does_not_count():
+    """It burnt a fifth of what the ship burns for that length."""
+    for story in ([*EXPLORER[:2], BOOSTED, *EXPLORER], [*EXPLORER, BOOSTED, EXPLORER[1]], [BOOSTED, *EXPLORER]):
+        assert jump_range.longest(jump_range.lately(flown(*story)), ()).ly == 42.3
+    # Without what was burnt it cannot be told, and counts as it did.
+    unknown = [{**row, "fuel_t": None} for row in flown(*EXPLORER[:2], BOOSTED, *EXPLORER)]
+    assert jump_range.longest(jump_range.lately(unknown), ()).ly == 84.6
+
+
+def test_the_jumps_of_another_ship_do_not_count():
+    """An evening in a small ship after a week in the explorer: the range is the small ship's."""
+    assert jump_range.longest(jump_range.lately(flown(*EXPLORER, BOOSTED, *COURIER)), ()).ly == 15.9
+    assert jump_range.longest(jump_range.lately(flown(*COURIER, *EXPLORER)), ()).ly == 42.3
+    # The first jump in another ship is one against two: the range is still the ship's of before.
+    assert jump_range.longest(jump_range.lately(flown(*EXPLORER, COURIER[0])), ()).ly == 42.3
+    assert jump_range.longest(jump_range.lately(flown(*EXPLORER, *COURIER[:2])), ()).ly == 15.9
+
+
+def test_one_ship_with_more_or_less_aboard_is_one_ship():
+    """A full hold or an empty tank changes what a jump burns by less than a half."""
+    story = [(30.0, 3.0), (36.0, 3.6), (24.0, 2.2), (33.0, 4.5)]
+    assert jump_range.longest(jump_range.lately(flown(*story)), ()).ly == 36.0
+
+
+@pytest.mark.parametrize("fuel", ["", "x", "nan", "0", "-1", "inf"])
+def test_fuel_that_is_none_is_not_gone_by(fuel):
+    rows = [{**row, "fuel_t": fuel} for row in flown(*EXPLORER[:2], BOOSTED, *EXPLORER)]
+    assert jump_range.longest(jump_range.lately(rows), ()).ly == 84.6
+
+
 @pytest.mark.parametrize("text", [None, "", "x", "nan", "4.99", "501", "-20"])
 def test_a_length_that_is_none_gives_nothing(text):
     row = {"commander_id": 1, "jumped_at": DAY, "system_id64": "2", "jump_ly": text}

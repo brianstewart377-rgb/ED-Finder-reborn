@@ -67,7 +67,12 @@ and exobiology, so that the site is a one-stop shop. In this order:
   Exobiology page has a second view: what a commander would lose by dying now,
   the samples on board, and income by month, from the uploaded journals. A
   planet already sampled is left off the target list. What a scan pays is an
-  estimate, and what a death takes is what players report. **After the maths
+  estimate, and what a death takes is what players report. Since the end of
+  December the answer to the plugin about what is on board also lists the
+  samples from the system where the commander sampled last, finished and begun,
+  and plugin 0.25.0 marks them on the planet in EDMC: a member who samples on
+  one PC and sits down at the other no longer sees empty boxes there. Nothing
+  new is sent for it and nothing new is kept. **After the maths
   check of 27 December:** samples sold on a PC that sends no exploration stay on
   board here. As long as such a PC was played on after the oldest of them was
   taken, the page, Home and EDMC (plugin 0.25.0) name it and say that they may be

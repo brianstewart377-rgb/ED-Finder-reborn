@@ -250,7 +250,8 @@ def _body(item: Any, where: str) -> tuple[Body, EconomyBody]:
         _count(facts.get(name), f"{where}.economy.{name}", optional=True)
     _text(facts.get("parent_ref"), f"{where}.economy.parent_ref", optional=True)
     _text(facts.get("kind"), f"{where}.economy.kind", optional=True)
-    return body, EconomyBody(body_ref, **facts)
+    # A belt's parent is its star, where its builds count.
+    return body, EconomyBody(body_ref, **facts, counts_at=facts.get("parent_ref") if body.is_belt else None)
 
 
 def problem_from_json(data: Any) -> Problem:

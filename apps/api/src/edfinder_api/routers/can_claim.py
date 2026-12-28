@@ -58,6 +58,14 @@ class ClaimSeller(BaseModel):
     seen_at: Optional[datetime] = None
 
 
+class SeenSignal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    signal: Literal["Human", "Thargoid"]
+    # When it was last seen; null where the galaxy file does not say.
+    seen_at: Optional[datetime] = None
+
+
 class SystemClaimState(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -74,9 +82,15 @@ class SystemClaimState(BaseModel):
     # Claims in a row, at the very least. 1: it is in reach now. Null: no
     # place that sells one is known, though somebody lives within reach.
     claims: Optional[int] = None
-    # Signals on its bodies that players report a claim is refused for; looked
-    # up only for a system in reach.
+    # Kinds of signal on its bodies that no colony has been made beside:
+    # Guardian, Other, and Thargoid seen since players could first claim.
+    # Looked up only for a system in reach, as the two below are.
     special_signals: list[str]
+    # Signals that do not stop a claim: Human, and Thargoid from the war.
+    seen_signals: list[SeenSignal] = Field(default_factory=list)
+    # What the game itself put there, in one of the systems known to have such
+    # a site. Nobody has a colony in any of them.
+    placed_site: Optional[Literal["inra_base", "abandoned_settlement", "generation_ship"]] = None
 
 
 class CanClaimAnswer(BaseModel):
@@ -150,6 +164,8 @@ def answer_of(states: list[can_claim.ClaimState]) -> CanClaimAnswer:
         system_id64=str(one.system_id64), status=one.status, building=one.building,
         station_seen_at=one.station_seen_at, seller=_seller(one.seller) if one.seller else None,
         inhabited_ly=one.inhabited_ly, claims=one.claims, special_signals=list(one.special_signals),
+        seen_signals=[SeenSignal(signal=kind, seen_at=seen_at) for kind, seen_at in one.seen_signals],
+        placed_site=one.placed_site,
     ) for one in states])
 
 

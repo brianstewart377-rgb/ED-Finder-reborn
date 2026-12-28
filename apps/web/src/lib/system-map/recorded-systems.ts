@@ -16,6 +16,10 @@
  *   Alpha Centauri  (15 November) two stars that circle each other, three
  *              planets that go around both, and a third star far away
  *
+ * The site did not yet say then where a station in orbit can be. For Sol and
+ * Maia those stations are from a later answer that does
+ * (stations-worked-out.json); in the other systems they are at no body.
+ *
  * And one older answer: the builder's list for LHS 3447 on 13 November,
  * when it still lacked some bodies' facts and so predicted nothing for them.
  */
@@ -35,6 +39,7 @@ import lhs3447 from './fixtures/system-lhs3447.json';
 import maia from './fixtures/system-maia.json';
 import polaris from './fixtures/system-polaris.json';
 import sol from './fixtures/system-sol.json';
+import workedOut from './fixtures/stations-worked-out.json';
 import {
   buildTree,
   systemFromDetail,
@@ -69,11 +74,16 @@ export function answersOf(name: RecordedName): Recorded {
 /** One recorded system as Inspect reads it. */
 export function detailOf(name: RecordedName): SystemDetail {
   const raw = answersOf(name);
+  const recorded = raw.stations as StationV1[];
+  const later =
+    name === 'sol' || name === 'maia' ? (workedOut[name] as StationV1[]) : null;
   return systemDetailFromV3(
     raw.system as SystemV1,
     raw.bodies as BodyV1[],
     raw.rings as RingV1[],
-    raw.stations as StationV1[],
+    later === null
+      ? recorded
+      : [...recorded.filter((station) => station.body_id !== null), ...later],
   );
 }
 

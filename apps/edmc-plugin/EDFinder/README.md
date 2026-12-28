@@ -164,7 +164,8 @@ clipboard, to paste into the game's galaxy map.
   you buy is counted on your PC and stays there.
 - **While you send your exploration** it also asks what your unsold samples are worth and where
   to sell them, and while a box is empty on this PC, whether another PC of yours sends that.
-  Nothing of yours is sent for either but the question.
+  Nothing of yours is sent for either but the question. With the first answer comes what you have
+  sampled where you sampled last, on any PC of yours, for the planets in EDMC's window.
 - **When it asks:** once a minute while the game runs, and every five minutes
   otherwise, with your key; and at once when the game starts or ends, or another
   commander enters it.
@@ -249,9 +250,15 @@ jump. If you die before you sell, what you had sampled there is to be done again
 All of it comes from the lines the game writes on this PC, but for one word: at one of
 ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology
 target**, below). The rest needs no key and no
-ED-Finder account, and nothing is sent for it. What you sampled on another PC is not known to it. When
+ED-Finder account, and nothing is sent for it. When
 EDMC is started again it looks through the journals of the last three times you played, so what you sampled
 the evening before still counts as done. What you sampled before those is not known to it.
+
+**What you sampled on another PC** is marked here too, within a minute or so of the game starting,
+if both PCs have **Send my exploration to ED-Finder** ticked, with samples, sales and deaths: the kinds you
+finished there are done, and the one you had begun shows how many samples it has. ED-Finder says it with
+its answer about your unsold samples, for the system where you sampled last, and only what is still on
+board: not what you have sold or lost. A PC with a plugin before 0.25.0 does not mark it.
 
 ### Samples on board, and where to sell them
 

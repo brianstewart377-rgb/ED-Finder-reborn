@@ -195,6 +195,8 @@ class Plugin:
         assert answer.status_code == 200, answer.text
         assert "unsold" in answer.json() and answer.json()["route"] is None and answer.json()["moved"] is False
         found = answer.json()["unsold"]
+        # Looked at by itself, in the test of it below.
+        self.sampled = found.pop("sampled") if found else None
         return found and {name: value for name, value in found.items()
                           if value not in (None, []) or not name.startswith(("sell_", "not_sent_"))}
 
@@ -267,6 +269,28 @@ def test_it_is_told_only_where_it_is_asked_for_and_of_their_own_commanders(throu
     assert mine == {"worth_cr": 5 * FRUTEXA, "samples": 1, "as_of": DAY(1)}
     # Nothing on board is an answer.
     assert second == {"worth_cr": 0, "samples": 0, "as_of": None}
+
+
+@pytest.mark.db
+def test_what_is_sampled_where_they_sampled_last_comes_with_it_for_the_other_pc(through_the_plugin):
+    """Finished and begun, by the game's own numbers and words, and no longer once it is sold."""
+    async def scenario(plugin, times):
+        async def after(*lines):
+            await plugin.sends(*lines)
+            await plugin.asks(unsold=True)
+            return [(one["system"], one["body"], one["genus"], one["species"], one["name"], one["logged"], one["scans"])
+                    for one in plugin.sampled]
+        first = await after(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), logged=False),
+                            j.sampled("Concha Labiata", j.WU_F_A3, DAY(2), "Log", logged=True))
+        await plugin.asks(SECOND_FID, unsold=True)
+        return first, plugin.sampled, await after(j.sale(["Frutexa Acus"], DAY(3)))
+
+    first, second, sold = through_the_plugin(scenario)
+    frutexa, concha = (j.sold_entry(name) for name in ("Frutexa Acus", "Concha Labiata"))
+    begun = (j.WU_F_A3[0], j.WU_F_A3[1], concha["Genus"], my_samples.species_code(concha["Species"]), "Concha Labiata", True, 1)
+    assert first == [(j.WU_F_A2[0], j.WU_F_A2[1], frutexa["Genus"], my_samples.species_code(frutexa["Species"]), "Frutexa Acus", False, 3),
+                     begun]
+    assert second == [] and sold == [begun]
 
 
 @pytest.mark.db

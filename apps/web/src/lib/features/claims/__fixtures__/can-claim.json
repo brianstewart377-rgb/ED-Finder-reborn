@@ -17,7 +17,9 @@
       },
       "inhabited_ly": 4.791553440691234,
       "claims": 1,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "3515254557027",
@@ -35,7 +37,14 @@
       },
       "inhabited_ly": 1.685473320020225,
       "claims": 1,
-      "special_signals": ["Guardian", "Human"]
+      "special_signals": ["Guardian"],
+      "seen_signals": [
+        {
+          "signal": "Human",
+          "seen_at": "2026-12-22T22:01:05Z"
+        }
+      ],
+      "placed_site": null
     },
     {
       "system_id64": "6131166483162",
@@ -53,7 +62,9 @@
       },
       "inhabited_ly": 37.8832241483615,
       "claims": 8,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "10477373803",
@@ -63,7 +74,9 @@
       "seller": null,
       "inhabited_ly": null,
       "claims": null,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     },
     {
       "system_id64": "158872029",
@@ -81,7 +94,9 @@
       },
       "inhabited_ly": 4945.4818782210195,
       "claims": 333,
-      "special_signals": []
+      "special_signals": [],
+      "seen_signals": [],
+      "placed_site": null
     }
   ]
 }

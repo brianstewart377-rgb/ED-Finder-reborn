@@ -12,4 +12,5 @@ it('puts names in a row as a sentence has them', () => {
   // As many as there is room for, and never "1 more".
   expect(inARow(names, 5)).toBe('Sol, Achenar, Maia, Alioth and Lave');
   expect(inARow(names, 4)).toBe('Sol, Achenar, Maia and 2 more');
+  expect(inARow(names.slice(0, 3), 3, 'or')).toBe('Sol, Achenar or Maia');
 });

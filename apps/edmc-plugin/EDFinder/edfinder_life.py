@@ -2,11 +2,13 @@
 has walked there, how far and how heavy it is, what the kinds of life on a mapped one
 pay, and what is left to sample. For exobiology.
 
-It is all from the game's own lines on this PC, as edfinder_follow.py reads them, so
+It is from the game's own lines on this PC, as edfinder_follow.py reads them, so
 it does not matter whether the game or EDMC was started first. Nothing here is sent,
-and no site is asked. One word is not the game's: where the system is one of ED-Finder's
-targets, the answer about those (edfinder_target.py) also says what on a planet would be
-new for the member's codex, and that stands at the end of its line.
+and no site is asked for it. Two things are not this PC's game's. Where the system is one of
+ED-Finder's targets, the answer about those (edfinder_target.py) also says what on a planet would
+be new for the member's codex, and that stands at the end of its line. And what the member sampled
+on another PC of theirs is marked from ED-Finder's answer about what is on board unsold (route.py asks
+it for edfinder_unsold.py; ``Planets.elsewhere``): finished kinds are done and the one begun is begun.
 
 Which planet comes first (``in_order``): nobody has walked there; then what the life on it
 pays; of those within a million of each other a light one before a heavy one, then the
@@ -587,6 +589,8 @@ class Planets:
         # The game has said that they are in this system. Not so where that is from a journal it has
         # done with: they may be elsewhere now, and nothing is shown.
         self.there = True
+        # When this PC's game last wrote of a sample, and of a sale or a death.
+        self.sample_at = self.gone_at = 0.0
         self._clear()
 
     def _clear(self) -> None:
@@ -618,6 +622,12 @@ class Planets:
 
     def _entry(self, entry: dict) -> bool:
         kind = entry.get("event")
+        if kind in ("ScanOrganic", "SellOrganicData", "Died"):
+            at = seconds_of(entry.get("timestamp")) or 0.0
+            if kind == "ScanOrganic":
+                self.sample_at = max(self.sample_at, at)
+            else:
+                self.gone_at = max(self.gone_at, at)
         if kind in ARRIVED:
             # A session that starts where the last one ended keeps its planets.
             came = self._now_in(entry.get("SystemAddress"), kind != "Location", entry.get("StarSystem"))
@@ -799,6 +809,47 @@ class Planets:
         if self.at is None or entry.get("ScanType") != "Analyse":
             self.at = number
         return True
+
+    def elsewhere(self, told: "list[Any]", as_of: float) -> bool:
+        """What ED-Finder has of their samples on board, from every PC of theirs, up to its newest line
+        (``as_of``): what this PC's game never wrote is marked here. A kind is only ever marked by it,
+        never unmarked, and one is done only where ED-Finder says that it is finished. After a sale or a death that ED-Finder has not heard of, nothing of it is taken;
+        and the one that is begun is not, once this PC's game has written of a sample after it."""
+        if self.gone_at > as_of:
+            return False
+        changed = False
+        for one in told:
+            if not isinstance(one, dict):
+                continue
+            system, number, genus, scans = one.get("system"), one.get("body"), one.get("genus"), one.get("scans")
+            if not (isinstance(system, str) and system.isascii() and system.isdigit() and a_body(number)
+                    and isinstance(genus, str) and genus and a_body(scans) and 1 <= scans <= SAMPLES):
+                continue
+            # The game has written it down as done. All three can be taken of one that is not yet:
+            # the game writes that line some seconds later, or when the tool is next in the hand.
+            # An ED-Finder from before it said so took the third for the end.
+            done = scans == SAMPLES and one.get("finished") is not False
+            if not done and self.sample_at > as_of:
+                continue
+            here = int(system) == self.system
+            planet = self._planet(number) if here else self.sampled.setdefault((int(system), number), Planet())
+            kind = self._kind(planet, {"Genus": genus, "Genus_Localised": one.get("genus_name")})
+            if kind.done or kind.taken >= scans:
+                continue
+            species, name, logged = one.get("species"), one.get("name"), one.get("logged")
+            if kind.species is None and isinstance(species, str) and species:
+                kind.species = species.casefold()
+                kind.title = kind.title or (name if isinstance(name, str) and name else NAMES.get(kind.species, ""))
+            if kind.logged is None and isinstance(logged, bool):
+                kind.logged = logged
+            self._count(kind, "Analyse" if done else "Log")
+            kind.taken = scans
+            if here:
+                planet.name = planet.name or "This planet"
+            changed = True
+        if changed:
+            self._choose()
+        return changed
 
     def _looked_at(self, number: int, entry: dict) -> bool:
         """The composition scanner, from the ship or an SRV, names the species and its colour:
@@ -1062,6 +1113,21 @@ class Life:
                 planets.there = False
         except Exception:  # noqa: BLE001 - as above
             logger.exception("ED-Finder: a line about planets could not be read")
+
+    def elsewhere(self, fid: Any, told: Any) -> None:
+        """ED-Finder's answer about what that commander has on board (the same one that edfinder_unsold.py
+        is told): what they sampled on another PC is marked on its planet."""
+        sampled, as_of = (told.get("sampled"), seconds_of(told.get("as_of"))) if isinstance(told, dict) else (None, None)
+        if not isinstance(fid, str) or not isinstance(sampled, list) or not sampled or as_of is None:
+            return
+        try:
+            with self.lock:
+                changed = self.each.setdefault(fid, Planets()).elsewhere(sampled, as_of)
+        except Exception:  # noqa: BLE001 - an answer that cannot be read marks nothing
+            logger.exception("ED-Finder: what was sampled elsewhere could not be read")
+            return
+        if changed:
+            self._tell()
 
     def _pass_on(self, fid: str, entry: dict, note: Optional[Note], worth: int) -> None:
         at = seconds_of(entry.get("timestamp"))
