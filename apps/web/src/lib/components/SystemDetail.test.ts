@@ -1109,6 +1109,35 @@ describe('shared system detail', () => {
     expect(onMap).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('says where each station in orbit was worked out to be, and lists the ones at no body', async () => {
+    mockedGetSystem.mockResolvedValue(detailOf('sol'));
+    render(SystemDetailTestHost, {
+      props: { id64: parseId64('10477373803') },
+    });
+    await openTab('Bodies');
+    await fireEvent.click(
+      within(screen.getByRole('list', { name: 'System bodies' })).getByRole(
+        'button',
+        { name: /^Saturn / },
+      ),
+    );
+    expect(
+      within(await screen.findByRole('article')).getByText(
+        'Titan City, orbis starport (at Titan or Saturn: its distance on 8 September 2026 does not say which)',
+      ),
+    ).toBeInTheDocument();
+    await fireEvent.click(
+      screen.getByText('What the marks mean, and where the layout comes from'),
+    );
+    expect(
+      within(
+        screen.getByRole('list', { name: 'Stations not placed at any body' }),
+      )
+        .getAllByRole('listitem')
+        .map((one) => one.textContent),
+    ).toEqual(['Daedalus, orbis starport', 'Abraham Lincoln, orbis starport']);
+  });
+
   it('clears the chosen body on the map and in the list when the next system is cached', async () => {
     const id64 = parseId64('10477373803');
     const next = parseId64('42');

@@ -45,7 +45,13 @@ galaxy map underneath.
   none of this; the line still says to check in the game.
 - **The galaxy map** (Almanac's, on Explore) and the **System Map** (drawn
   with Cosmos pictures). "Show on map" from a Find result is in: the first of
-  the map's three jobs.
+  the map's three jobs. Since 27 December the System Map works out which
+  body a station in orbit is at, from how far it was from the star on the day
+  it was seen and where every body was that day (`edfinder_api/orbits.py`).
+  The galaxy file names no body for such a station, and the body nearest in
+  the file, which the map took before, was wrong about as often as right.
+  Where two bodies fit it says both, and where it cannot be known it lists
+  the station as not placed.
 - **Plan**: ground slots are predicted by Raven Colonial's rule, which was
   right for 99.93% of the 4,599 bodies on the owner's sheet of in-game counts.
 

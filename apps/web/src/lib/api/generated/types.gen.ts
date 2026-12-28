@@ -9551,6 +9551,14 @@ export type StationV1 = {
      * Economies
      */
     economies: Array<StationEconomyV1>;
+    /**
+     * Source Updated At
+     */
+    source_updated_at?: string | null;
+    /**
+     * Could Be At
+     */
+    could_be_at?: Array<string>;
 };
 
 /**

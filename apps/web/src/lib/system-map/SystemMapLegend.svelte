@@ -37,8 +37,8 @@
       <rect class="guess" x="-5.5" y="-5.5" width="11" height="11" rx="2" />
     </svg>
     <span
-      >Dashed: placed by its distance. Our data does not say which body it is
-      at.</span
+      >Dashed: worked out from how far it was from the star on the day it was
+      seen. Our data does not name the body.</span
     >
   </li>
   <li>
