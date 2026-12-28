@@ -1076,10 +1076,11 @@ def test_only_a_linked_commanders_lines_with_a_live_key_and_only_the_account_rea
 
 def test_an_odd_line_is_refused_and_the_rest_kept_and_the_days_limit_holds(database, monkeypatch):
     events = asked()["events"]
-    odd = {**events[0], "payload": {"StarSystem": "Nowhere"}}
+    jump = next(at for at, event in enumerate(events) if event["event_type"] == "FSDJump")
+    odd = {**events[jump], "payload": {"StarSystem": "Nowhere"}}
 
     async def scenario(client, key):
-        some = await taken(client, key, asked(events=[odd, *events[1:3]]))
+        some = await taken(client, key, asked(events=[odd, *events[jump + 1:jump + 3]]))
         monkeypatch.setattr(store, "MAX_DAILY_EVENTS_PER_ACCOUNT", 5)
         return some, (await by_plugin(client, key, asked())).status_code, stored(database)
 

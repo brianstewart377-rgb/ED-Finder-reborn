@@ -357,7 +357,7 @@ START = {"timestamp": "2026-11-15T18:00:06Z", "event": "Statistics", "Organic_Da
 OLD_RULE = """
 ALTER TABLE v3_private.journal_event DROP CONSTRAINT journal_event_event_type_check;
 ALTER TABLE v3_private.journal_event ADD CONSTRAINT journal_event_event_type_check
-    CHECK (event_type <> 'Statistics') NOT VALID;
+    CHECK (event_type !~ '^Stat') NOT VALID;
 """
 
 
