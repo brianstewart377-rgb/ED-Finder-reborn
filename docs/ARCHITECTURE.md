@@ -39,6 +39,15 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   asked for, by an index and within limits. The most at once is "Your 2026"
   (`journal/year.py`): a month's lines at a time, one member at a time, and only
   what they come to is kept, for a day.
+- Reading what is stored, for the one system asked about, is no exception either.
+  "What a claim opens" (`edfinder_api/claim_opens.py`) reads the 1 to 8 cells of
+  Find's facts that a claim's reach touches, by their index: 5 seconds at most,
+  60 a minute, and nothing is kept. One system by the slots a member counted
+  (`POST /api/find/economy/system/{id64}`) is worked out from that system's own
+  bodies, 120 a minute, and neither the counts nor the answer are kept. Which
+  body a station in orbit is at (`edfinder_api/orbits.py`, through
+  `haul/which_body.py`, for the System Map and Plan's "what stands") is a sum
+  over the system's bodies, with no table of its own.
 - **Strangers' files** are opened in one place only: the pictures for My codex, by the
   nightly work, in a container that has no network, no database and no rights
   (`deploy/codex_pictures.py`). The API and the page never open or fetch one.
@@ -120,6 +129,13 @@ jobs to the backups, is in `README.md`; why it came to be so is in
 - Map checks test meaning (star classes differ, markers show, no empty
   frames), not "some pixels changed".
 - Flaky tests are quarantined and fixed, never retried until green.
+- **A fixture with real dates needs a held clock.** Haul stops counting a build
+  whose list is over two weeks old, so a recorded answer goes out of date by
+  itself: `main` went red that way on 27 December 2026. A test or a journey that
+  plays such an answer back holds the day at the fixture's own (Vitest's fake
+  `Date`; `cy.clock` in a journey), and opens the page again with `cy.visit` and
+  not `cy.reload`, which lets the held date go. The same for any test that would
+  read differently on another day of the year.
 
 ## Code layout
 

@@ -519,3 +519,27 @@ which is built around Raven Colonial's own server.
   trips it is for ("Trips left"), as on Home. On a phone the list of builds is
   one line, "Choose builds", until it is asked for: the goods come right after
   the figures.
+- **Fewest stops was not always the fewest (27 December, #803).** For each
+  good only the 50 nearest sellers are read, so a station a little further off
+  that sells everything was seen without its common goods. The 60 stations
+  with what they sell were read already, for the list further down; the stops
+  now look in them as well. Decided with it: nearer stops are mostly the
+  quicker flight, so fewer stops take their place only where they are about as
+  near (about a jump further at most, no longer flight in, no older markets).
+  Otherwise the stops stay and one line names the fewer ones and how far they
+  are. No new statement and no more rows: a sum over the rows in hand, stopped
+  after 5,000 tries, 1 or 2 ms for a usual list on the machine it was built on.
+- **One rule for which builds count (27 December, #807).** Haul stops counting
+  a build whose list is over two weeks old, because the game says "finished"
+  only to somebody docked there. The Map, a system's page and Plan had no such
+  rule, added up tonnes that nobody will ever haul, and gave other figures
+  than Haul for the same system. All of them go by `tracker.Ticks` now, with
+  the member's own ticks, and say how many builds are not counted. Plan's
+  "Being built" is by tonnes, as Haul's dial is; it was the plain middle of
+  the shares.
+- **A carrier's jump stays until the carrier leaves (27 December, #800).** A
+  carrier goes to another planet of the same system by a jump as well, so
+  "seen in the system it goes to" ended the countdown at once. A line now
+  counts as the jump made only from half a minute before the time to leave:
+  the game can write that the carrier has arrived some seconds early. With
+  the same good on two carriers, each ship is given what it can take.

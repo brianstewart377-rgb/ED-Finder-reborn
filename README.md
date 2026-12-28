@@ -463,7 +463,11 @@ Refinery". It answers 503 with the reason until the lists have been written.
 
 With `"claimable": true` it lists only what can be claimed now: near a point as
 one more rule for each system (a seller within 15 ly, no signals that the game
-refuses), across the band from the second set of lists. The answer says when
+refuses), across the band from the second set of lists. Which signals those are
+is in `apps/api/src/edfinder_api/can_claim.py`: Guardian and Other ones, and
+Thargoid ones seen since players could first claim. A Human signal hides nothing.
+The 36 systems where the game itself put an old base, an abandoned settlement or
+a generation ship are left out by name (`placed_sites.json`). The answer says when
 that was worked out (`claimable.worked_out_at`). What has been taken since is
 left out too: the live feed says so at once (`apps/api/src/edfinder_api/feed_news.py`).
 

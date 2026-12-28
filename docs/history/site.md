@@ -148,3 +148,15 @@ running when the Pi froze and restarted itself. The Pi was on a power supply
 too weak for it at the time, which is the most likely cause, but the rule
 stands on its own: small steps can stop and carry on, and one big statement
 cannot. What happened is in [`pi-move.md`](../pi-move.md), under migration `033`.
+
+## After the check of the sums (27 December)
+
+- **One count of a system's bodies (27 December, #805).** Two bodies that
+  circle each other circle an empty point. Spansh's file lists the scanned
+  ones among the bodies, and the game's own count leaves them out. Find left
+  them out already; every other page counted them, so a system all scanned
+  could read as six still to do. Every page now counts stars and planets
+  (`find_inputs.known_bodies`, and `known_bodies_sql` for the Map and a shared
+  link, held together by a test). The Map's question now counts the bodies of
+  each system asked about, 500 systems at most, under the 5 second limit it
+  had; that has not been timed on the Pi.

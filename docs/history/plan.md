@@ -291,3 +291,28 @@ Raven's code, catalogue or numbers.
 | S3 | What-ifs: leave a slot empty; may demolish | Built 23 December (#430, #436). It takes down only a build that the member names and ticks, and says what is lost with it |
 | S4 | Stat floors, such as "security at least medium" | Built 23 December (#389) |
 | S5 | The solver on the Plan page. Decided on 9 December: its main control is a slider from the cheapest layout to the strongest, not a hauling budget, with a switch to fill every free slot. Each stop leads with its number of builds and what it adds, then trips and carrier loads; tonnes are the smaller figure. (a) The solver works out that range from one request. (b) A route the page can call. (c) The slider on the page | (a) Built 9 December (`stops.py`, and `stops` on the command line). One request gives the stops, least cargo first: the cheapest layout that gives every port the market asked for; the strongest there is, with the least cargo that builds it; and the layouts between, at eight rates of cargo for strength. With the fill switch every stop uses every slot that can be used. Where a market cannot be reached, every stop comes as near it as a layout can, and says so. A stop that saves under a hundredth of the cargo of the next stronger one is left out, and the range says how many were: the owner's first range on the Pi was two layouts of 90 builds, 241 t apart in 255,918 t, which is no choice. Plan's engine confirms every stop. On the machine it was built on, the range for either real test system takes one to two seconds. (b) Built 9 December: `POST /api/v1/plan/propose` takes the plan the page sends to be checked, the market wanted at each port, and the switches for fill, keeping the member's planned sites, and predicted ground slots. It is the one thing the site works out when it is asked, so: only a signed-in member may ask; one range at a time; 20 seconds for the whole range (`PLAN_SOLVER_SECONDS`; 0 turns it off) on one processor thread; off the web server's own loop; and the solver is loaded on first use, not when the API starts. The answer says how long the range took, which is the speed trial (S0) wherever the site runs. (c) Built 9 December: the pane "Have Plan propose builds", between the port economies and the cargo. A member chooses a body's port and what it should sell first and second, for as many ports as wanted; presses the button; and gets the layouts as a table and a slider, which opens at the strongest. Each stop gives its number of builds, each asked-about port's economies, trips at the hold of the member's ship as Haul knows it, carrier loads, and tonnes; then its steps in build order, each with what it adds. Weak links are made plain, because a weak link is 5% whatever is built: each economy says how much of its figure they give, and a layout says how many of its builds add to the asked-about ports only by weak links, or not at all (in the live test on 9 December, one market on the second real system with every slot filled was 81 builds, 72 of them weak links only). "Take these steps into my plan" puts them in the plan as planned sites, after a warning where the member's planned sites are replaced. Fill every free slot is on to begin with. What was asked is kept in the browser for each system. Live on the Pi since 9 December (build `7c6295154ef0`). Timed there the same day: 0.3 to 2.1 seconds a range (S0). The two changes that followed from those first ranges (a stop that saves next to nothing left out; weak links made plain) went live that evening (build `f3326802cac2`). Not done: carrier loads are counted at a fleet carrier's whole 25,000 t until Haul knows the member's own carrier (Haul's step 7); a port on the ground below an orbital one cannot be asked about from the page, though the route takes it; and the lead a first economy must keep is the usual 0.5 |
+
+- **The solver after the check of the sums (27 December, #801, #804).** Three
+  faults in what it worked out, tried before and after on the same 1,357
+  questions about 228 public colonies. An economy that cannot be the strongest
+  was tried in second place behind one other only: on 305 bodies 37 had an
+  economy left out, now none. A port was founded for a market it may never
+  have (39 answers, now none): the solver founds a Scientific, Military or
+  criminal outpost that is not the first port only where a build that opens
+  its market stands or is built too, by the rule the body card has
+  ([what a port sells](../development/what-ports-sell.md)). With "May
+  demolish" the order was worked out as if what is taken down still stood, and
+  Plan's own check then refused the whole answer. What the page said of an
+  answer was put right apart: "Nothing more needs building" was untrue 184
+  times of 212 on those questions.
+- **A first port has its market, and a base in a star's belt counts at the
+  star (27 December, #802, #806).** Both measured on public records of real
+  colonies; the figures are in
+  [what a port sells](../development/what-ports-sell.md) and
+  [the rules against real colonies](../development/rulebook-real-colonies.md).
+- **What stands, by the orbits (27 December, #817).** For a station in orbit
+  whose body no record names, "Start from what stands here" offered every
+  body that can ever be as far from the star, up to twelve. It now offers
+  those that were that far each time the station was seen, by the sum the
+  System Map uses (`edfinder_api/orbits.py`): seen on two days it is seldom
+  more than one. The member still confirms each body.

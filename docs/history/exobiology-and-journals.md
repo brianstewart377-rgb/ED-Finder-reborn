@@ -116,3 +116,59 @@ and exobiology, so that the site is a one-stop shop. In this order:
   answer is not used for it: members agreed to that being asked for the goods
   only. A trip is a name and two days in the flight log; its route and its
   figures are worked out from the journals each time. Trips may overlap.
+
+## After the check of the sums (27 and 28 December)
+
+What the check found in Exobiology and the journals, and what the owner
+decided. The words on the page are in the pull requests.
+
+- **The right Clypeus round a brown dwarf (#809).** How far a planet is from
+  its star was measured from the brightest star, and it is the first one the
+  planet goes round that counts. Of planets 2,500 ls or more out that go round
+  a brown dwarf, and it round a brighter star, 1,067 of 1,067 on Spansh had
+  Clypeus Lacrimam, where the page had promised Speculumi. `rules.way_up` is
+  now the one walk from a planet up to its stars.
+- **From how many life signals to land (#809)** comes from the table of
+  measured chances for each kind of air, and no longer from one number for
+  all. A map that finds nothing is counted too: about 4 minutes, where a
+  planet's signals are counted and nobody has mapped it.
+- **A landing is 27 minutes (#824; the owner, 28 December).** It was 37.5, from
+  whole stops with every pause in them. The time for a system that is looked
+  at and left, for a map that finds nothing and for the jumps stays, so a
+  planet that is nearly sure gains more than a long shot. The rules are
+  `exobiology-11`, and a test holds the glossary's "An hour" to them.
+- **One counted life signal (#824)** was asked about and left as it is. Once a
+  scan has counted a planet's signals, the chance by its weight is not used.
+  Tried on 1,327 mapped planets under thin sulphur dioxide with one signal,
+  none of them in the draw the figures were made from: 17.8% said in all, and
+  18.5% had Stratum. There is no rule that one signal is only Bacterium.
+- **Small kinds of life (#825; the owner, 28 December).** In EDMC a kind that
+  pays under 40 M with the first-time bonus is marked small, and a planet
+  where only such kinds are left, none begun, is not offered again. The limit
+  can be changed on each PC, and nothing is sent for it. The panel over the
+  game hid 85 in 100 of what is behind it and now hides 50, with a darker
+  strip behind each run of words; the owner asked for that the same day,
+  because it covered the system map's own keys.
+- **A sample's late last line (#799, #800).** The game writes the last line of
+  a sample when the tool is next in the hand, which can be on the next planet
+  or in the next system, and it names the system of the plant. The plugin took
+  it for where the commander is and forgot the planets; the flight log had a
+  stop there and back with no jump. Both now put it where it was taken.
+- **Jumps by the ship as it flies (#799, #818).** The plugin's number of jumps
+  went by the game's "MaxJumpRange", which is for an empty hold and fuel for
+  one jump. It goes by a full tank and what is in the hold. The range the site
+  fills in was the longest jump of 30 days, whatever made it. Now only jumps
+  count that burnt fuel as the newest three did for their length (fuel over
+  length to the power 2.45, within 1.6 times of the middle one), which leaves
+  out a jump made longer with materials and another ship. The game's
+  `BoostUsed` would say it surely; the site does not keep that field yet.
+- **"Not reported" says "give or take 25" (#818),** not 20. A system is
+  somewhere in a box 40 ly to a side: of places and boxes within 100 ly of each
+  other, taken at random 300,000 times, 20 held 93 times in 100 and 25 holds 99.
+- **Quiet areas (the owner, 28 December): study first, change nothing yet.**
+  The owner asked whether the first-time bonus goes by how busy an area is
+  more than by a planet's weight. Journals alone could not choose between the
+  two. What may decide it is whether planets near by have been mapped, so a
+  read-only question for the Pi's own listener rows comes first, and the bonus
+  chance is not touched until its answer is in. Where it stands is in the
+  roadmap.
