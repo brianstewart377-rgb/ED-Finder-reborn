@@ -10,6 +10,7 @@ from .economy import (
     EconomySystem,
     PortEconomy,
     evaluate_economies,
+    place_of,
 )
 from .plan import Body, Plan, Site
 from .rules import RULEBOOK_RELEASE, rule
@@ -17,5 +18,5 @@ from .rules import RULEBOOK_RELEASE, rule
 __all__ = [
     'Plan', 'Site', 'Body', 'evaluate_plan', 'rule', 'RULEBOOK_RELEASE',
     'EconomyBody', 'EconomySystem', 'EconomyItem', 'Economy', 'PortEconomy',
-    'EconomyNote', 'EconomyResult', 'evaluate_economies',
+    'EconomyNote', 'EconomyResult', 'evaluate_economies', 'place_of',
 ]
