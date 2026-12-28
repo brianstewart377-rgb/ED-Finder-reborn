@@ -5,6 +5,7 @@ import {
   groundSlotsInWords,
   orbitsInWords,
   placedInWords,
+  notPlacedInWords,
   stationInWords,
 } from './words';
 
@@ -90,12 +91,25 @@ describe('what the body card says', () => {
     expect(earth.map((group) => group.where)).toEqual(['In orbit']);
     for (const station of earth[0]!.stations)
       expect(stationInWords(station)).toMatch(
-        /, .+ \(placed by its distance: our data does not say which body\)$/u,
+        /, .+ \(worked out from its distance on (8 September 2026|18 March 2021)\)$/u,
       );
     const ganymede = builtHere(nodeNamed(tree, 'Ganymede'));
     expect(ganymede.map((group) => group.where)).toEqual(['On the ground']);
     for (const station of ganymede[0]!.stations)
-      expect(stationInWords(station)).not.toContain('placed by');
+      expect(stationInWords(station)).not.toContain('distance');
     expect(builtHere(nodeNamed(tree, 'Triton'))).toEqual([]);
+  });
+
+  it('says it where more than one body fits, on the map or listed as not placed', () => {
+    const [titanCity] = nodeNamed(treeOf('sol'), 'Saturn').orbit;
+    expect(stationInWords(titanCity!)).toBe(
+      'Titan City, orbis starport (at Titan or Saturn: its distance on 8 September 2026 does not say which)',
+    );
+    expect(treeOf('sol').notPlaced.map(notPlacedInWords)).toContain(
+      'Daedalus, orbis starport',
+    );
+    expect(treeOf('maia').notPlaced.map(notPlacedInWords)).toContain(
+      'Abraxas KJ35, megaship: B 3 e, B 5 a or B 3',
+    );
   });
 });

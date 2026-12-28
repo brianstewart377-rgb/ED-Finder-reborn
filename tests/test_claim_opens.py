@@ -33,14 +33,14 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://claim-opens-test.invalid")
 
-from edfinder_api import claim_opens, feed_news, find_cells, find_economy, find_numbers  # noqa: E402
+from edfinder_api import can_claim, claim_opens, feed_news, find_cells, find_economy, find_numbers  # noqa: E402
 from edfinder_api.claim_rule import CLAIM_REACH_LY  # noqa: E402
 from edfinder_api.cpe.body_facts import ECONOMIES  # noqa: E402
 from edfinder_api.fake_systems import not_fake_sql  # noqa: E402
 from edfinder_api.routers import can_claim as route  # noqa: E402
 from tests.helpers.finder_seed import as_if_it_held, plan_nodes  # noqa: E402
 from tests.test_can_claim import (  # noqa: E402
-    FIXTURES, GUARDIANS, IN_REACH, OUTPOST_NEAR_THEM, place, records as the_sixteen, signs, that_sell)
+    FIXTURES, GUARDIANS, IN_REACH, OUTPOST_NEAR_THEM, place, records as the_sixteen, stopping, that_sell)
 from tests.test_feed_news import NOW, SHIP, seen  # noqa: E402
 from tests.test_find_economy import (  # noqa: E402, F401
     crowded_cells, pi_plan, production_sized, reach_database, under_a_subplan)
@@ -54,6 +54,8 @@ JUST_OUT, ONE_BODY, SOME_BODIES, FULL, BESIDE_THE_OUTPOST = (
 OUTPOST, IN_REACH_ALREADY, TOO_FAR = 16067070141937, 11669023630833, 13868046951921
 # Far from everybody: all that is known around it is out of reach.
 HD_52057 = 168288845
+# Col 132 Sector UG-H b25-0, 7 ly from it.
+BESIDE_HD_52057 = 688670057665
 WEB = Path(__file__).resolve().parents[1] / "apps/web/src/lib/features/opens/__fixtures__/claim-opens.json"
 
 
@@ -81,7 +83,7 @@ def opened(here: int, sellers: set[int]) -> dict[int, float]:
     return {id64: ly for id64, record in records().items() if id64 != here
             and (ly := apart(here, id64)) <= CLAIM_REACH_LY and not record.get("population")
             and all(apart(id64, one) > CLAIM_REACH_LY for one in sellers)
-            and not signs(record) & {"Guardian", "Thargoid", "Human", "Other"}}
+            and not stopping(record) and id64 not in can_claim.PLACED_SITES}
 
 
 # -- without a database -------------------------------------------------------------------------
@@ -229,7 +231,9 @@ def test_it_is_right_for_every_real_system_there_is(around):
     counted = {one: answer.json()["systems"] for one, answer in answers.items() if answer.status_code == 200}
     assert {answer.status_code for answer in answers.values()} <= {200, 404}
     assert counted == {one: len(opened(one, selling())) for one in counted}
-    assert counted.keys() >= {JUST_OUT, ONE_BODY, SOME_BODIES, FULL, IN_REACH, HD_52057}
+    assert counted.keys() >= {JUST_OUT, ONE_BODY, SOME_BODIES, FULL, IN_REACH, HD_52057, BESIDE_HD_52057}
+    # HD 52057 has one Human signal, of September 2024: a claim beside it opens it.
+    assert HD_52057 in opened(BESIDE_HD_52057, selling())
 
 
 @pytest.mark.db
@@ -285,17 +289,22 @@ def test_where_the_feed_is_not_kept_it_works_without_it(put_back, monkeypatch):
 @pytest.mark.db
 def test_what_players_report_the_game_refuses_is_not_counted(put_back):
     """Synuefe XR-H d11-102 has Guardian ruins. With its neighbour selling nothing it
-    is out of reach, and a claim there would not open it."""
+    is out of reach, and a claim there would not open it. Its Human signals stay
+    when the ruins are forgotten, and they stop nothing."""
     connection = put_back.connection
     connection.execute("DELETE FROM v3_state.claim_seller WHERE system_id64 = %s", (OUTPOST_NEAR_THEM,))
     assert apart(OUTPOST_NEAR_THEM, GUARDIANS) < 2
     assert opens(put_back, OUTPOST_NEAR_THEM)["systems"] == 0
-    ruins = f"body_pk IN (SELECT body_pk FROM {put_back.schema}.bodies WHERE system_id64 = {GUARDIANS})"
+    ruins, human = (
+        f"body_pk IN (SELECT body_pk FROM {put_back.schema}.bodies WHERE system_id64 = {GUARDIANS}) AND "
+        f"signal_type_id = (SELECT signal_type_id FROM v3_vocab.signal_type WHERE display_name = '{kind}')"
+        for kind in ("Guardian", "Human"))
     with_them = f"{put_back.schema}.body_signal_current"
     connection.execute(f"CREATE TEMP TABLE the_ruins AS SELECT * FROM {with_them} WHERE {ruins}")  # noqa: S608
     connection.execute(f"DELETE FROM {with_them} WHERE {ruins}")  # noqa: S608
     try:
         assert opens(put_back, OUTPOST_NEAR_THEM)["systems"] == 1
+        assert connection.execute(f"SELECT count(*) FROM {with_them} WHERE {human}").fetchone()[0] >= 1  # noqa: S608
     finally:
         connection.execute(f"INSERT INTO {with_them} SELECT * FROM the_ruins")  # noqa: S608
         connection.execute("DROP TABLE the_ruins")

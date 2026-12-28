@@ -658,6 +658,8 @@ def test_the_longest_jump_lately_is_the_members_own_and_no_stars(galaxy):
     day = datetime(2026, 12, 20, 19, tzinfo=timezone.utc)
     story = [flights.jump(*between, "x") for between in (
         (flights.HOME, flights.ETA), (flights.ETA, flights.UU_F), (flights.UU_F, flights.JO_N))]
+    # One ship: what a jump burns goes by its length.
+    story = [{**line, "FuelUsed": round(1.9 * (line["JumpDist"] / 30) ** 2.45, 3)} for line in story]
     for minutes, line in enumerate(story):
         jumped(galaxy, "FSDJump", str(line["SystemAddress"]), day + timedelta(minutes=minutes), line)
 
@@ -676,6 +678,11 @@ def test_the_longest_jump_lately_is_the_members_own_and_no_stars(galaxy):
     jumped(galaxy, "Scan", str(began), day, {"StarType": "G"})
     assert longest()[0] == pytest.approx(best, abs=0.1)
     jumped(galaxy, "Scan", str(began), day + timedelta(hours=1), {"StarType": "DA"})
+    assert longest()[0] == pytest.approx(min(first, second), abs=0.1)
+    # One made twice as long with materials burnt no more than a whole jump: it does not count either.
+    jumped(galaxy, "FSDJump", str(flights.jump(flights.JO_N, flights.YU_P, "x")["SystemAddress"]),
+           day + timedelta(minutes=5), {**flights.jump(flights.JO_N, flights.YU_P, "x"), "JumpDist": round(2 * best, 3),
+                                        "FuelUsed": max(line["FuelUsed"] for line in story)})
     assert longest()[0] == pytest.approx(min(first, second), abs=0.1)
     galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
 

@@ -360,7 +360,8 @@ export function loadByLoad(
   const rounds = round > 0 ? Math.floor(left / round) : 0;
   let count = now.length + rounds * empty.length;
   left -= rounds * round;
-  for (const room of empty) {
+  // The one with the most room goes first, so that no load is one too many.
+  for (const room of empty.sort((a, b) => b - a)) {
     if (left <= 0) break;
     left -= room;
     count += 1;

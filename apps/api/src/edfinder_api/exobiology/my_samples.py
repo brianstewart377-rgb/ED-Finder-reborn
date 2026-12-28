@@ -351,6 +351,10 @@ class Sample:
     # Its ``Analyse`` line is there: only then can it be sold. The game writes that
     # some seconds after the third scan, or never, where the tool was put away.
     finished: bool = True
+    # The game's own word for its kind ("$Codex_Ent_Stratum_Genus_Name;"), and what the member's
+    # game calls that: for the plugin, whose window lists a planet's life by kind.
+    genus: str = ""
+    genus_called: str | None = None
 
 
 @dataclass(frozen=True)
@@ -498,7 +502,8 @@ def _sample(row: Mapping[str, Any], scans: int, before: Sample | None, finished:
         logged = before.was_logged
     return Sample(row["system_id64"] or "", row["body_id"] or "", species_code(line.get("Species")),
                   species_code(line.get("Variant")), line.get("Species_Localised"), row["event_timestamp"],
-                  logged if isinstance(logged, bool) else None, scans, finished)
+                  logged if isinstance(logged, bool) else None, scans, finished,
+                  line["Genus"] if isinstance(line.get("Genus"), str) else "", line.get("Genus_Localised"))
 
 
 def _planet(sample: Sample) -> tuple[str, str]:
@@ -1151,6 +1156,23 @@ class OnBoard:
     read_to: datetime | None
     # When the oldest of those samples was finished.
     since: datetime | None = None
+    # Where they sampled last (``sampled_last``).
+    last: tuple[Sample, ...] = ()
+
+
+# So many kinds of life are on one planet at most, and a system has few such planets.
+LAST_MAX: Final = 60
+
+
+def sampled_last(mine: Carried) -> tuple[Sample, ...]:
+    """The samples on board from the system where the commander sampled last, with the one
+    that is begun and not finished, the oldest first. For the plugin on another PC of theirs,
+    which has none of the game's lines about them: what is sold or lost is not among them."""
+    known = [*mine.samples, *([mine.unfinished] if mine.unfinished is not None else [])]
+    if not known:
+        return ()
+    system = max(known, key=lambda one: one.at).system_id64
+    return tuple(sorted((one for one in known if one.system_id64 == system and one.genus), key=lambda one: one.at)[-LAST_MAX:])
 
 
 async def on_board(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
@@ -1174,7 +1196,7 @@ async def on_board(connection: asyncpg.Connection, account_id: uuid.UUID, comman
         read = Read({}, {}, {}, (), lived_in=await _lived_in(connection, mine.samples),
                     walked=await walked_on(connection, account_id, _planets(mine.samples)))
     return OnBoard(worth_of(mine.samples, read), len(mine.samples), newest["read_to"] if newest else None,
-                   min((one.at for one in mine.samples), default=None))
+                   min((one.at for one in mine.samples), default=None), sampled_last(mine))
 
 
 # -- what a death took, for the flight log --------------------------------------------

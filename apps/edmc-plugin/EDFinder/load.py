@@ -93,7 +93,10 @@ newer than this one the window says so, once each time EDMC runs. It only says i
 the plugin never fetches or changes a file of its own. And with it come the planets you
 marked Done or Skip on the Exobiology page of late, so that the window does not go on
 naming one of them as the next target. For that too nothing is sent: not which target
-the window shows.
+the window shows. And with the answer about the unsold samples comes what is on board from the
+system where the commander sampled last, and what is begun there, from every PC of theirs:
+the planets in the window mark it (edfinder_life.py), so that a planet begun on one PC is not
+begun anew on the other.
 
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
@@ -252,6 +255,7 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._life.hauls = wiring._route.shopping
         wiring._route.sampled = functools.partial(wiring._life.sampled_here, route.SampledThere)
         wiring._route.kinds = KIND_NAMES
+        wiring._route.on_sampled = wiring._life.elsewhere
     if wiring._over is not None:
         wiring._life.on_note = wiring._over.note
     wiring._sender.start()

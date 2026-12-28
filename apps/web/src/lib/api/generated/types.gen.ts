@@ -8526,6 +8526,51 @@ export type PluginRouteAsked = {
 };
 
 /**
+ * PluginSampled
+ *
+ * One kind of life that the commander who is flying has sampled on a planet, on any PC, and
+ * not sold or lost: finished, or begun.
+ */
+export type PluginSampled = {
+    /**
+     * System
+     */
+    system: string;
+    /**
+     * Body
+     */
+    body: number;
+    /**
+     * Genus
+     */
+    genus: string;
+    /**
+     * Genus Name
+     */
+    genus_name?: string | null;
+    /**
+     * Species
+     */
+    species: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Logged
+     */
+    logged?: boolean | null;
+    /**
+     * Scans
+     */
+    scans: number;
+    /**
+     * Finished
+     */
+    finished?: boolean;
+};
+
+/**
  * PluginSellAt
  *
  * A station that buys samples, by last night's file; or the member's own fleet carrier, as
@@ -8883,6 +8928,10 @@ export type PluginUnsold = {
      * Sell From
      */
     sell_from?: string | null;
+    /**
+     * Sampled
+     */
+    sampled?: Array<PluginSampled>;
 };
 
 /**
@@ -9395,6 +9444,20 @@ export type SeenPort = {
 };
 
 /**
+ * SeenSignal
+ */
+export type SeenSignal = {
+    /**
+     * Signal
+     */
+    signal: 'Human' | 'Thargoid';
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+};
+
+/**
  * SignIn
  */
 export type SignIn = {
@@ -9560,6 +9623,14 @@ export type StationV1 = {
      * Economies
      */
     economies: Array<StationEconomyV1>;
+    /**
+     * Source Updated At
+     */
+    source_updated_at?: string | null;
+    /**
+     * Could Be At
+     */
+    could_be_at?: Array<string>;
 };
 
 /**
@@ -9629,6 +9700,14 @@ export type SystemClaimState = {
      * Special Signals
      */
     special_signals: Array<string>;
+    /**
+     * Seen Signals
+     */
+    seen_signals?: Array<SeenSignal>;
+    /**
+     * Placed Site
+     */
+    placed_site?: 'inra_base' | 'abandoned_settlement' | 'generation_ship' | null;
 };
 
 /**

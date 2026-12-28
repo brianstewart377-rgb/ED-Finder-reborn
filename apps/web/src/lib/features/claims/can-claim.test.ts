@@ -40,7 +40,101 @@ describe('whether a system can be claimed, in words', () => {
     const line = said(RUINS);
     expect(line.tone).toBe('not-yet');
     expect(line.words).toBe('The game may refuse it');
-    expect(line.behind[0]).toMatch(/Guardian and Human signals\. Players/u);
+    expect(line.whole).toBe('The game may refuse it: Guardian signals here');
+    expect(line.behind[0]).toMatch(/^It has Guardian signals\. Players/u);
+    expect(line.mayBeRefused).toBe(true);
+  });
+
+  it('says yes where the only signal is a Human one, and what was seen behind it', () => {
+    // Wregoe DB-W b57-2: one Human signal, of October 2023, and nothing else.
+    // Bridger City in Wregoe BQ-X b56-5 sells claims 12.2 ly from it.
+    const state: SystemClaimState = {
+      ...NEAR,
+      seller: {
+        ...NEAR.seller!,
+        station_name: 'Bridger City',
+        system_name: 'Wregoe BQ-X b56-5',
+        distance_ly: 12.160934,
+      },
+      seen_signals: [{ signal: 'Human', seen_at: '2023-10-21T03:45:53Z' }],
+    };
+    const line = said(state);
+    expect(line).toMatchObject({
+      tone: 'yes',
+      words: 'You can claim it now',
+      whole: 'You can claim it now: 12.2 ly from Wregoe BQ-X b56-5',
+      inReach: NEAR.system_id64,
+    });
+    expect(line.mayBeRefused).toBeUndefined();
+    expect(line.behind).toEqual([
+      'It has a Human signal, last seen in October 2023. That is mostly a fleet carrier that was parked there, and such systems have been claimed. If the game put something there itself, it refuses the claim.',
+      'A claim reaches 15 ly. The game can still refuse one, for a permit say. Check it in the game before you fly.',
+    ]);
+    // The ruins' own Human signals are not what stops a claim there.
+    expect(RUINS.seen_signals).toEqual([
+      { signal: 'Human', seen_at: '2026-12-22T22:01:05Z' },
+    ]);
+    expect(said({ ...RUINS, special_signals: [] }).behind[0]).toMatch(
+      /^It has a Human signal, last seen in December 2026\./u,
+    );
+    // With no day on record it says so in fewer words.
+    expect(
+      said({ ...state, seen_signals: [{ signal: 'Human' }] }).behind[0],
+    ).toMatch(/^It has a Human signal\. That is mostly/u);
+  });
+
+  it('says yes where Thargoids were last seen in the war', () => {
+    // As Hyades Sector DQ-O b6-0: seen before players could claim.
+    const line = said({
+      ...NEAR,
+      seen_signals: [{ signal: 'Thargoid', seen_at: '2023-08-14T10:00:00Z' }],
+    });
+    expect(line.tone).toBe('yes');
+    expect(line.behind[0]).toBe(
+      'Thargoids were here in the war, last seen in August 2023. Such systems have been claimed since.',
+    );
+    // Seen since, the site names them among what stops a claim.
+    expect(said({ ...NEAR, special_signals: ['Thargoid'] }).whole).toBe(
+      'The game may refuse it: Thargoid signals here',
+    );
+  });
+
+  it('does not say yes where the game itself put a site, whatever the signals', () => {
+    // DG Canum Venaticorum has an old INRA base and Human signals; Charick
+    // Drift a generation ship and no signal on record.
+    const base = said({
+      ...NEAR,
+      seen_signals: [{ signal: 'Human', seen_at: '2026-12-19T18:52:50Z' }],
+      placed_site: 'inra_base',
+    });
+    expect(base).toMatchObject({
+      tone: 'not-yet',
+      words: 'The game will most likely refuse it',
+      whole: 'The game will most likely refuse it: an old base stands here',
+      mayBeRefused: true,
+      inReach: NEAR.system_id64,
+    });
+    expect(base.behind).toEqual([
+      'An old base stands here. The game put it there, and nobody has a colony in any system known to have such a site.',
+      'Check it in the game before you fly.',
+    ]);
+    expect(said({ ...NEAR, placed_site: 'generation_ship' }).whole).toBe(
+      'The game will most likely refuse it: a generation ship is here',
+    );
+    expect(said({ ...NEAR, placed_site: 'abandoned_settlement' }).whole).toBe(
+      'The game will most likely refuse it: an abandoned settlement stands here',
+    );
+    // Out of a claim's reach, that is what is said first.
+    expect(said({ ...FAR, placed_site: 'inra_base' }).words).toMatch(
+      /^Not yet/u,
+    );
+  });
+
+  it('reads an answer from a site a moment older, which names neither', () => {
+    const older = { ...NEAR };
+    delete older.seen_signals;
+    delete older.placed_site;
+    expect(said(older)).toEqual(said(NEAR));
   });
 
   it('says that somebody lives there, with nothing behind it', () => {
@@ -103,6 +197,39 @@ describe('whether a system can be claimed, in words', () => {
     expect(line.behind[1]).toBe(
       'Nobody near it is known to sell claims. The nearest inhabited system is 37.9 ly away.',
     );
+  });
+
+  it('says that it is just over what a claim reaches, where the figure alone would not', () => {
+    // Wregoe ZN-X c28-2 is 15.0008 ly from the nearest seller: 15.0 would be in
+    // reach. Each further 15 ly takes one claim more, and has the same edge.
+    const at = (distance_ly: number, claims: number) => {
+      const line = said({
+        ...FAR,
+        claims,
+        seller: { ...FAR.seller!, distance_ly },
+      });
+      return [line.whole, sellerWords(line.seller!, NOW).where];
+    };
+    expect(at(15.0008, 2)).toEqual([
+      'Not yet: at least 2 claims in a row, nearest seller just over 15 ly away',
+      'just over 15 ly away',
+    ]);
+    expect(at(30.04, 3)[1]).toBe('just over 30 ly away');
+    expect(at(105.3, 8)[1]).toBe('just over 105 ly away');
+    expect(at(15.06, 2)[1]).toBe('15.1 ly away');
+    expect(at(29.96, 2)[1]).toBe('30.0 ly away');
+    const nobody = said({
+      ...FAR,
+      seller: null,
+      claims: 2,
+      inhabited_ly: 15.0008,
+    });
+    expect(nobody.whole).toMatch(/nearest people just over 15 ly away$/u);
+    expect(nobody.behind[1]).toMatch(/system is just over 15 ly away\.$/u);
+    // In reach, to the last bit: nothing to add.
+    expect(
+      said({ ...NEAR, seller: { ...NEAR.seller!, distance_ly: 15 } }).whole,
+    ).toBe('You can claim it now: 15.0 ly from Wregoe ZN-X c28-28');
   });
 
   it('says what has changed since a system was saved, and only then', () => {

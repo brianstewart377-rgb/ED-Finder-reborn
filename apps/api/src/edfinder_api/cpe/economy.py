@@ -39,6 +39,12 @@ class EconomyBody:
     has_rings: bool = False
     geological_signals: int | None = None
     biological_signals: int | None = None
+    # Where a build here counts for the economies, if that is another body: the
+    # star, for its asteroid belt. The game has a base in a star's belt at the
+    # star: its own economies, its links and which port leads there (27
+    # December 2026, docs/development/rulebook-real-colonies.md). Slots and
+    # points know nothing of this: a belt has a slot of its own.
+    counts_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -437,13 +443,22 @@ class _Evaluation:
         return EconomyResult(tuple(ports), tuple(self.notes))
 
 
+def place_of(bodies: Sequence[EconomyBody]) -> dict[str, str]:
+    """The star at which the builds of each belt count. A belt whose star is
+    not among the bodies is not here: its builds count where they are."""
+    refs = {body.body_ref for body in bodies}
+    return {body.body_ref: body.counts_at for body in bodies if body.counts_at in refs}
+
+
 def evaluate_economies(
     sites: Sequence[Site], bodies: Sequence[EconomyBody], system: EconomySystem, view: View,
 ) -> EconomyResult:
     """Calculate complete sites now, or all non-demolished sites after the plan.
 
     Missing body references are accepted as unknown observations. Unplaced sites
-    cannot send or receive links. Site and body identifiers must be unique.
+    cannot send or receive links. Site and body identifiers must be unique. A
+    build in a star's belt counts at the star, and its port is given with the
+    place it stands at.
     """
     if view not in ('now', 'after_plan'):
         raise ValueError('Economy view must be now or after_plan.')
@@ -458,7 +473,11 @@ def evaluate_economies(
     counted = tuple(site for site in sites if site.status == 'complete' or (
         view == 'after_plan' and site.status in ('planned', 'building')
     ))
-    evaluation = _Evaluation(counted, bodies, system)
+    stands = {site.site_id: site.body_ref for site in counted}
+    at = place_of(bodies)
+    evaluation = _Evaluation(
+        tuple(replace(site, body_ref=at[site.body_ref]) if site.body_ref in at else site for site in counted),
+        bodies, system)
     # Require the routing authority to be present in the pinned release.
     rule('RB-0029')
     if system.reserve not in (None, 'pristine', 'major', 'common', 'low', 'depleted'):
@@ -476,4 +495,5 @@ def evaluate_economies(
     evaluation.initialise_own()
     evaluation.local_links()
     evaluation.weak_links()
-    return evaluation.result()
+    found = evaluation.result()
+    return replace(found, ports=tuple(replace(port, body_ref=stands[port.site_id]) for port in found.ports))
