@@ -2,6 +2,7 @@
   // The box "Your history here" on a system's page: when the member was
   // there and how much of it they have done, by their own journals.
   import type { JournalSystemFirsts } from '$lib/api/client';
+  import { starsAndPlanets } from '$lib/domain/stars-and-planets';
   import { eachOf, visitsInWords } from '$lib/galaxy-map/map-content';
   import { firstsOf, NOT_IN_JOURNALS } from './journal-firsts';
 
@@ -11,7 +12,11 @@
   }: {
     history: JournalSystemFirsts;
     /** The bodies our data has for the system. */
-    bodies: readonly { id: number | null; name: string }[];
+    bodies: readonly {
+      id: number | null;
+      name: string;
+      bodyType: string | null;
+    }[];
   } = $props();
 
   const uid = $props.id();
@@ -24,16 +29,17 @@
     each,
   });
   const known = $derived(history.bodies.map((body) => body.done));
+  const counted = $derived(starsAndPlanets(bodies));
   const scanned = $derived(
-    bodies.filter((body) => firstsOf(history.bodies, body)?.done.scanned)
+    counted.filter((body) => firstsOf(history.bodies, body)?.done.scanned)
       .length,
   );
   const facts = $derived(
     [
       history.every_body_scanned
         ? 'Every body scanned by you'
-        : bodies.length
-          ? `${scanned} of ${bodies.length} known ${bodies.length === 1 ? 'body' : 'bodies'} scanned`
+        : counted.length
+          ? `${scanned} of ${counted.length} known ${counted.length === 1 ? 'body' : 'bodies'} scanned`
           : null,
       ...(
         [

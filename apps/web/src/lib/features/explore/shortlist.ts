@@ -1,5 +1,6 @@
 import { get } from 'svelte/store';
 import type { ExploreSystem, SystemDetail } from '$lib/api/client';
+import { starsAndPlanets } from '$lib/domain/stars-and-planets';
 import type { CompareEntry, PersistedStore } from '$lib/persistence/storage';
 import { COMPARE_MAX } from './compare-metrics';
 
@@ -30,7 +31,9 @@ export function snapshotFromExplore(system: ExploreSystem): CompareEntry {
  */
 export function snapshotFromDetail(detail: SystemDetail): CompareEntry {
   const { id64, name, x, y, z, bodies, sourceBodyCount } = detail;
-  const all = sourceBodyCount !== null && bodies.length >= sourceBodyCount;
+  const all =
+    sourceBodyCount !== null &&
+    starsAndPlanets(bodies).length >= sourceBodyCount;
   const ofClass = (words: RegExp): number =>
     bodies.filter((body) => words.test(body.bodyClass ?? '')).length;
   return {

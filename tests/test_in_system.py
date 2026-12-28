@@ -86,16 +86,22 @@ def test_the_address(site, monkeypatch):  # noqa: F811
 
     async def read(_, schema, account_id, start):
         asked.append((schema, account_id, start["id64"]))
-        return real.system_alone(SEVEN, SIGHTINGS), True
+        return real.system_alone(SEVEN, SIGHTINGS), population[0]
 
     asked: list = []
+    population: list = [1_000]
     monkeypatch.setattr(targets, "start_system", start_system)
     monkeypatch.setattr(in_system, "read", read)
     address = f"/api/v1/exobiology/system/{SEVEN}"
     answer = site(address)
     assert answer.status_code == 200 and answer.headers["cache-control"] == "private, no-store"
     told = answer.json()
-    assert (told["system"], told["lived_in"]) == ({"id64": str(SEVEN), "name": "Stock 14 Sector GW-W d1-14"}, True)
+    assert told["system"] == {"id64": str(SEVEN), "name": "Stock 14 Sector GW-W d1-14"}
+    # People live there; a station or a building site and nobody yet; nothing of either.
+    for population[0], said in ((1_000, (True, False)), (0, (True, True)), (None, (False, False))):
+        here = site(address).json()
+        assert (here["lived_in"], here["nobody_lives_yet"]) == said
+    asked[1:] = []
     first, second, _ = told["planets"]
     assert (first["body_name"], first["biological_signals"], first["done"], first["sampled"]) == (f"{MARKS}A 4", 7, False, 0)
     assert first["target"]["all_life"] == first["all_life"] and first["target"]["body_id"] == first["body_id"]
@@ -118,7 +124,7 @@ def test_the_bonus_is_judged_as_for_a_target():
     assert walked.walked.state == "yes" and walked.bonus.chance < first.bonus.chance
 
 
-@pytest.mark.parametrize("name, words", [("PLANETS_SQL", "LIMIT $4"), ("LIVED_IN_SQL", "$1")])
+@pytest.mark.parametrize("name, words", [("PLANETS_SQL", "LIMIT $4"), ("PEOPLE_SQL", "$1")])
 def test_only_one_system_is_read(name, words):
     statement = getattr(in_system, name)
     assert "system_id64 = $1" in statement and words in statement
@@ -127,7 +133,7 @@ def test_only_one_system_is_read(name, words):
 def recorded(id64: int) -> dict[str, Any]:
     whole = real.system_alone(id64, SIGHTINGS)
     return route.system_answer(route.ExobiologyPlace(id64=str(id64), name=whole.systems[id64].name), real.with_people(whole),
-                               False, real.RECORDED).model_dump(mode="json")
+                               None, real.RECORDED).model_dump(mode="json")
 
 
 @pytest.mark.parametrize("name", FIXTURES)

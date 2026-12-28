@@ -39,7 +39,7 @@ life have been logged as the planet has signals of life, there is no other
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 import json
@@ -75,6 +75,7 @@ ODYSSEY: Final[datetime] = datetime.fromisoformat(RULES["odyssey_released"]["at"
 # From when on a record's "cannot be landed on" is believed.
 LANDABLE_TOLD_RIGHT: Final[datetime] = datetime.fromisoformat(RULES["landable_told_right"]["since"])
 _LEAST_CHANCE: Final[float] = RULES["least_chance"]
+_LAND_FROM_CHANCE: Final[float] = RULES["land_from_chance"]
 
 # Star classes the measured rule covers when they are not blocked: main
 # sequence, brown dwarfs and T Tauri stars. Any other (carbon stars, white
@@ -159,9 +160,6 @@ class Star:
 
     state: str
     star_class: str | None
-    # How far it is from the star they arrive at; None where that is not known, or
-    # which star decides.
-    distance_from_arrival_ls: float | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -227,8 +225,18 @@ def _brightness(star: Neighbour) -> float | None:
     return star.radius_km ** 2 * star.temperature_k ** 4
 
 
-def _stars_circled(body_pk: int, bodies: Mapping[int, Neighbour]) -> tuple[list[Neighbour], bool]:
-    """The stars a body goes round, and whether the way up to them is known.
+def way_up(body_pk: int, bodies: Mapping[int, Neighbour]) -> Iterator[Neighbour]:
+    """What a body goes round, the nearest first, as far as that is known."""
+    seen, here = {body_pk}, bodies[body_pk].parent_pk if body_pk in bodies else None
+    while here is not None and here in bodies and here not in seen:
+        seen.add(here)
+        yield bodies[here]
+        here = bodies[here].parent_pk
+
+
+def _stars_circled(body_pk: int, bodies: Mapping[int, Neighbour]) -> tuple[list[Neighbour], list[Neighbour]]:
+    """The stars a body goes round, and those of them that it comes to first: one star,
+    or those of a pair. None where the way up to them is not known.
 
     Up from the body, each star passed counts. A centre point met before any
     star is what a pair of stars and the body all go round, so the stars under
@@ -236,20 +244,14 @@ def _stars_circled(body_pk: int, bodies: Mapping[int, Neighbour]) -> tuple[list[
     star and a distant companion share.
     """
     stars: list[Neighbour] = []
-    seen = {body_pk}
-    here = bodies[body_pk].parent_pk if body_pk in bodies else None
-    known = here is not None
-    while here is not None:
-        if here in seen or here not in bodies:
-            return stars, bool(stars)
-        seen.add(here)
-        body = bodies[here]
+    first: list[Neighbour] = []
+    for body in way_up(body_pk, bodies):
         if body.kind == "star":
             stars.append(body)
         elif body.kind == "barycentre" and not stars:
-            stars.extend(_stars_under(here, bodies))
-        here = body.parent_pk
-    return stars, known and bool(stars)
+            stars.extend(_stars_under(body.body_pk, bodies))
+        first = first or list(stars)
+    return stars, first
 
 
 def _stars_under(centre: int, bodies: Mapping[int, Neighbour]) -> list[Neighbour]:
@@ -274,9 +276,10 @@ def deciding_star(body_pk: int, bodies: Mapping[int, Neighbour], blocked: Collec
     of it. Where the way up to the star is not known, every star of the
     system is taken: if they all say the same, that is the answer. A class of
     ``blocked_when_alone`` counts only where the planet goes round no other star."""
-    stars, known = _stars_circled(body_pk, bodies)
+    stars, _ = _stars_circled(body_pk, bodies)
+    known = bool(stars)
     if not known:
-        stars = [body for body in bodies.values() if body.kind == "star"]
+        stars = _all_stars(bodies)
     if not stars:
         return Star(STAR_UNKNOWN, None)
     alone = blocked_when_alone if len(stars) == 1 else ()
@@ -285,11 +288,31 @@ def deciding_star(body_pk: int, bodies: Mapping[int, Neighbour], blocked: Collec
     light = [_brightness(star) for star in stars]
     if known and (len(stars) == 1 or None not in light):
         decider = stars[light.index(max(light))] if len(stars) > 1 else stars[0]  # type: ignore[type-var]
-        return Star(_state(decider, blocked, alone), star_letter(decider.star_class),
-                    decider.distance_from_arrival_ls)
+        return Star(_state(decider, blocked, alone), star_letter(decider.star_class))
     if len(states) == 1:
         return Star(states.pop(), " or ".join(letters) or None)
     return Star(STAR_UNKNOWN, " or ".join(letters) or None)
+
+
+def _all_stars(bodies: Mapping[int, Neighbour]) -> list[Neighbour]:
+    return [body for body in bodies.values() if body.kind == "star"]
+
+
+def _from_its_star(planet: Planet, bodies: Mapping[int, Neighbour]) -> float:
+    """How far a planet is from its own star, in light seconds: the first one on the way up,
+    and not the brightest. Round a brown dwarf that goes round a brighter star it is the
+    brown dwarf. Of a pair of stars it is the brighter one.
+
+    Only how far each is from the star they arrive at is known, so it is the difference of
+    the two. Where the way up is not known, the star of the system for which that is least."""
+    far = planet.distance_from_arrival_ls or 0.0
+    _, first = _stars_circled(planet.body_pk, bodies)
+    if first:
+        its_own = max(first, key=lambda star: _brightness(star) or 0.0).distance_from_arrival_ls
+        # Where its star's own place is not known, as if it went round the one they arrive at.
+        return far if its_own is None else abs(far - its_own)
+    return min((abs(far - star.distance_from_arrival_ls) for star in _all_stars(bodies)
+                if star.distance_from_arrival_ls is not None), default=far)
 
 
 # -- the chance -----------------------------------------------------------------------
@@ -379,6 +402,24 @@ def _by_signals(bands: Collection[Mapping[str, Any]], planet: Planet, signals: i
     return next((one["chance"] for one in bands if _like_it(one, planet) and signals_fit(one, signals)), None)
 
 
+# With so many signals or more the last line of each table is the one that fits.
+_MOST_SIGNALS: Final = 9
+
+
+def signals_to_land(species: Mapping[str, Any], planet: Planet) -> tuple[int, float | None] | None:
+    """For a planet whose life nobody has counted: from how many signals of life on the species is
+    nearly sure to be there, and how likely it is with one fewer (None: that is no life at all).
+    None where no count makes it so, or the species goes by no such table."""
+    bands = species.get("chance_by_signals", ())
+    chances = [_by_signals(bands, planet, signals) or 0.0 for signals in range(1, _MOST_SIGNALS + 1)]
+    least = _MOST_SIGNALS + 1
+    while least > 1 and chances[least - 2] >= _LAND_FROM_CHANCE:
+        least -= 1
+    if least > _MOST_SIGNALS:
+        return None
+    return least, chances[least - 2] if least > 1 else None
+
+
 def _chance(species: Mapping[str, Any], planet: Planet) -> tuple[float, str, int | None] | None:
     """(chance, what it is from, biological signals), or None for no figure, or
     one too low to go there for."""
@@ -429,10 +470,8 @@ def _the_right_star(cell: Mapping[str, Any], planet: Planet,
     this line, and the star itself where the line asks for one."""
     blocked, alone = cell.get("blocked_star_classes", ()), cell.get("blocked_when_alone", ())
     star = deciding_star(planet.body_pk, bodies, blocked, alone)
-    far, theirs = planet.distance_from_arrival_ls or 0.0, star.distance_from_arrival_ls
-    # Where its star's own place is not known, as if it went round the one they arrive at.
-    away = far if theirs is None else abs(far - theirs)
-    right = (cell.get("min_ls_from_its_star", 0.0) <= away < cell.get("max_ls_from_its_star", float("inf"))
+    right = (cell.get("min_ls_from_its_star", 0.0) <= _from_its_star(planet, bodies)
+             < cell.get("max_ls_from_its_star", float("inf"))
              and star.star_class in cell.get("star_classes", (star.star_class,))
              # A map that lists the genus knows better than the star.
              and (star.state != STAR_BLOCKED or bool(planet.genera)))

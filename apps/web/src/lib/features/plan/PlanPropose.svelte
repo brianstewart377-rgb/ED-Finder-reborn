@@ -106,6 +106,7 @@
   let resultFor = $state('');
   let resultWords = $state<string[]>([]);
   let resultStats = $state<PlanStatsV1 | null>(null);
+  let resultDemolish = $state(false);
   /** The plan it was worked out for. */
   let resultPlan = $state.raw<PlannerModel | null>(null);
   /** The answer is on show; otherwise the questions are. */
@@ -324,6 +325,7 @@
       resultFor = key;
       resultWords = words;
       resultStats = before;
+      resultDemolish = sent.may_demolish ?? false;
       resultPlan = plan;
       // A stat is asked for "at least", so its answer opens at just enough.
       // For markets alone the owner builds to the strongest end.
@@ -481,6 +483,7 @@
       {systemName}
       {ships}
       shipsLoading={haul.isLoading}
+      mayDemolish={resultDemolish}
       stats={resultStats}
       {builtSoFar}
       {outOfDate}

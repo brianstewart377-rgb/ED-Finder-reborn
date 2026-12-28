@@ -1043,6 +1043,16 @@ describe('"Why here?" in short', () => {
     expect(buildWords(share(0, 1, 0))).toBe(
       `${port}, and put a Refinery hub on its 1 ground slot. No ground slot goes to Industrial.`,
     );
+    // Nobody knows how many there are: that is no choice of Find's.
+    const unknown = share(0, 0);
+    expect(
+      buildWords({
+        ...unknown,
+        body: { ...unknown.body, ground_slots: null },
+      }),
+    ).toBe(
+      `${port}. Its ground slots could not be predicted, so none is counted.`,
+    );
     for (const pick of picks) expect(buildWords(pick)).not.toMatch(/ on 0 /u);
   });
 
