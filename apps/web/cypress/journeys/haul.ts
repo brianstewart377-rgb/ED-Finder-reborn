@@ -117,6 +117,17 @@ function aMemberOpensHaul(keys: readonly object[] = []): void {
   cy.get('[data-testid=haul-table]').should('be.visible');
 }
 
+/** The page is opened again, on the same held date. Not `cy.reload()`: in
+ * Chrome that lets go of the date, and on today's the builds were read over a
+ * fortnight ago. None is then ticked, the list on a phone opens by itself,
+ * and the press that should open it shuts it. */
+function opensHaulAgain(): void {
+  cy.visit('/build/haul', { onBeforeLoad: withoutGraphics });
+  cy.window().then((page) =>
+    expect(page.Date.now(), 'the date is still held').to.equal(AN_HOUR_AFTER),
+  );
+}
+
 /** Narrow, the list of builds is one line until it is asked for. */
 function openTheList(width: number): void {
   if (width < 901) cy.get('[data-testid=haul-list-open]').click();
@@ -841,7 +852,7 @@ describe('What a member does on the Haul page', () => {
         { journal_fid: 'F1000062', commander_name: 'Test Commander Two' },
         { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
       ]);
-      cy.reload();
+      opensHaulAgain();
       cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
         const answer = told.within_150;
         cy.intercept(
@@ -1051,7 +1062,7 @@ describe('What a member does on the Haul page', () => {
       cy.window().then((page) =>
         page.localStorage.setItem('ed-finder:look:v1', look),
       );
-      cy.reload();
+      opensHaulAgain();
       cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
         const answer = told.within_150;
         cy.intercept(
