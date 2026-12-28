@@ -3,7 +3,7 @@ import 'cypress-axe';
 // SCRATCH, never merged: the journeys' own clock three weeks ahead as well.
 {
   const Real = Date;
-  const AHEAD = 21 * 86_400_000;
+  const AHEAD = 0;
   class Ahead extends Real {
     constructor(...given: unknown[]) {
       // @ts-expect-error scratch
@@ -74,7 +74,7 @@ afterEach(() => {
 Cypress.on('window:before:load', (page) => {
   const Real = page.Date as DateConstructor & { isFake?: boolean };
   if (Real.isFake) return;
-  const AHEAD = 21 * 86_400_000;
+  const AHEAD = 0;
   class Ahead extends Real {
     constructor(...given: unknown[]) {
       // @ts-expect-error scratch

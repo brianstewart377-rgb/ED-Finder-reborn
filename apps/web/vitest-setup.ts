@@ -8,7 +8,7 @@ if (typeof Element !== 'undefined')
 // SCRATCH, never merged: the real clock three weeks ahead, to see which tests go by it.
 {
   const Real = Date;
-  const AHEAD = 21 * 86_400_000;
+  const AHEAD = 0;
   class Ahead extends Real {
     constructor(...given: unknown[]) {
       // @ts-expect-error scratch
