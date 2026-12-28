@@ -118,6 +118,14 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         where = nb.Button(frame, text="Where on the screen", command=lambda: _where_on_the_screen(where))
         where.grid(row=17, column=1, sticky=tk.W, padx=10, pady=(3, 0))
     means(18, NO_OVERLAY if _ui["over_var"] is None else DRAW_HERE_SHORT)
+    _ui["solid_var"] = None
+    if _ui["over_var"] is not None:
+        # For EDMCModernOverlay's panels: the older overlay has plain lines and no ground.
+        _ui["solid_var"] = tk.StringVar(value=wiring._over.solid_typed())
+        solid = nb.Frame(frame)
+        solid.grid(row=19, column=0, columnspan=2, sticky=tk.W, padx=(30, 10), pady=(3, 0))
+        nb.Label(solid, text=wiring._over.solid_words).grid(row=0, column=0, sticky=tk.W)
+        nb.EntryMenu(solid, textvariable=_ui["solid_var"], width=7).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     return frame
 
 
@@ -202,6 +210,8 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     if _ui.get("over_var") is not None and bool(_ui["over_var"].get()) != wiring._over.on():
         # Left as it was, it goes on following the tracker's.
         wiring._over.choose(bool(_ui["over_var"].get()))
+    if _ui.get("solid_var") is not None and wiring._over is not None:
+        wiring._over.choose_solid(_ui["solid_var"].get())
     if _ui.get("place_var") is not None:
         _choice().choose(bool(_ui["place_var"].get()))
     if _ui.get("carrier_var") is not None:

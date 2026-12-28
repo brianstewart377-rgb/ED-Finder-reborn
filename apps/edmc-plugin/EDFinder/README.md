@@ -326,6 +326,10 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
+  The panel lets half of the game show through, so that the game's own keys behind it can still be seen,
+  and is darker just behind its words, so that those can be read over a bright planet.
+  **How solid the panel is** below the box changes that: 0 is dark behind the words only, 100 hides the game
+  behind it, empty is 50. The figure is kept on this PC and nothing is sent for it.
   While there is something to do in the system this has the screen, and the tracker's waits: there
   is only ever one of the two. With stops to buy at it is the other way round: the next stop stays,
   with the best planet of the system in one line below it, until you explore: until you use the full

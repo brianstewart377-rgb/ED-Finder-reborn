@@ -133,6 +133,40 @@ def test_nothing_runs_out_of_its_panel():
                 assert one.x >= 0 and one.x + one.wide <= panel.width and one.y + one.high <= high, one
 
 
+def test_the_ground_lets_half_of_the_game_through_unless_they_typed_how_solid_it_is(flying):
+    """It hid the game's own keys at the right of the system map. The overlays take "#AARRGGBB"."""
+    assert [panels.ground(solid) for solid in (0, 20, 50, 85, 100, 140, -3)] == [
+        "#000b0e13", "#330b0e13", "#800b0e13", "#d90b0e13", "#ff0b0e13", "#ff0b0e13", "#000b0e13"]
+
+    def grounds():
+        flying.look()
+        return {fill for key, (_, fill, *_) in flying.screen.boxes.items() if key.endswith("b00")}
+    assert flying.here.solid() == 50 and grounds() == {"#800b0e13"}
+    # Their own figure, for every panel of ours; one that cannot be used is not kept.
+    for typed, kept, fill in (("20", "20", "#330b0e13"), (" 100 ", "100", "#ff0b0e13"), ("0", "0", "#000b0e13"),
+                              ("101", "", "#800b0e13"), ("half", "", "#800b0e13"), ("", "", "#800b0e13")):
+        flying.here.choose_solid(typed)
+        assert (flying.choices.kept(over.SOLID_SETTING), grounds()) == (kept, {fill}), typed
+    flying.here.choose_solid("30")
+    assert flying.build.solid() == 30 and "empty: 50" in flying.here.solid_words
+    # The words and the other boxes are as they were: only the ground lets the game through.
+    drawn = panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0, 30)
+    assert drawn["x-b00"].fill == "#4c0b0e13" and drawn["x-b01"].fill == panels.ORANGE
+    # Behind each run of words it is darker, and no further: over a bright planet they are read on that.
+    said = [one for one in drawn.values() if isinstance(one, panels.Words)]
+    strips = [one for one in drawn.values() if isinstance(one, panels.Box) and one.fill == "#cc0b0e13"]
+    assert len(strips) == len(said) > 10 and list(drawn).index("x-b%02d" % (1 + len(strips))) < min(list(drawn).index(name) for name in drawn if "w" in name[2:])
+    for one in said:
+        assert any(strip.x <= one.x and strip.x + strip.wide >= min(360 - 3, one.x + panels.wide(one.text, one.size, panels._USUAL))
+                   and strip.y <= one.y and strip.y + strip.high >= one.y + panels.PIXELS[one.size] for strip in strips), one
+    covered = sum(strip.wide * strip.high for strip in strips) / (drawn["x-b00"].wide * drawn["x-b00"].high)
+    assert covered < 0.5
+    # From 80 on the whole ground is that dark, and there are none.
+    assert not [one for one in panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0, 85).values() if isinstance(one, panels.Box) and one.fill == "#cc0b0e13"]
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert "**How solid the panel is**" in guide and "empty is 50" in guide
+
+
 def test_the_example_shows_every_part_and_fits_under_its_lowest_place():
     drawn = panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0)
     assert {"C 2", "Not walked on", "23 to 31 M, or 111 to 155 M with the bonus", "each with the bonus", "Codex: new species", "Stratum Tectonicas", "95 M", "Fungoida Setisis",

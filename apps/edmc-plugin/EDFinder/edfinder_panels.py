@@ -28,7 +28,21 @@ ROW, TITLE_ROW = 23, 34
 # Of the site's look: orange on gunmetal, white for what matters most now.
 ORANGE, WHITE, QUIET = "#ff8c1a", "#ffffff", "#c9a27a"
 GREEN, BLUE, RED = "#5fd38a", "#59c8ff", "#ff7a6b"
-GROUND, EDGE, TRACK = "#d90b0e13", "#5a3a1c", "#2b2f36"
+EDGE, TRACK = "#5a3a1c", "#2b2f36"
+# A panel's ground: the site's gunmetal, and how much of what is behind it it hides, of a hundred. It was 85,
+# which hid the game's own keys at the right of the system map; with half of it they can be seen and pressed
+# by eye, and the words still stand on something dark. The member can type another (over_game.py).
+GROUND_COLOUR, SOLID_USUAL = "0b0e13", 50
+# Behind each run of words a strip that is at least this solid, and no wider than the words: over a bright
+# planet, or over the game's own text, they could not be read on half a ground. Between them the game shows.
+STRIP_SOLID, STRIP_PAD = 80, 3
+
+
+def ground(solid: int = SOLID_USUAL) -> str:
+    """The ground's colour as the overlays take one that lets the game through: "#80" and the colour for half."""
+    return "#%02x%s" % (round(255 * min(100, max(0, solid)) / 100), GROUND_COLOUR)
+
+
 GREEN_GROUND, BLUE_GROUND = "#174a2c", "#103a52"
 NOTHING = "#00000000"
 
@@ -151,15 +165,19 @@ class Panel:
             self.words(row, colour)
             self.y += ROW
 
-    def drawn(self, prefix: str, left: int, top: int) -> "dict[str, Any]":
+    def drawn(self, prefix: str, left: int, top: int, solid: int = SOLID_USUAL) -> "dict[str, Any]":
         """What to draw, by name, the ground first. A name says what sort of thing it is, as
-        a box cannot become words."""
+        a box cannot become words. ``solid``: how much of the game the ground hides, of a hundred."""
         if not self.items:
             return {}
         high = self.y + 8
-        ground = [Box(EDGE, GROUND, 0, 0, self.width, high), Box(ORANGE, ORANGE, 0, 0, 3, high)]
+        under = [Box(EDGE, ground(solid), 0, 0, self.width, high), Box(ORANGE, ORANGE, 0, 0, 3, high)]
+        if solid < STRIP_SOLID:
+            strip = ground(STRIP_SOLID)
+            under += [Box(strip, strip, item.x - STRIP_PAD, item.y, min(self.width - item.x, wide(item.text, item.size) + 2 * STRIP_PAD), round(PIXELS[item.size]) + 4)
+                      for item in self.items if isinstance(item, Words) and item.text]
         out: "dict[str, Any]" = {}
-        for number, item in enumerate([*ground, *self.items]):
+        for number, item in enumerate([*under, *self.items]):
             name = "%s%s%02d" % (prefix, "w" if isinstance(item, Words) else "b", number)
             out[name] = item._replace(x=item.x + left, y=item.y + top)
         return out
