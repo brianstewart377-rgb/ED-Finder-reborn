@@ -62,6 +62,17 @@ function tripsOf(all: number, a: number, b: number): [number, number][] {
   return best;
 }
 
+/** One commander's part of a good at a station. "All it has" is said only of
+ * all of it: half of what is there is not all the station has. */
+const partOf = (
+  good: HaulStop['goods'][number],
+  tonnes: number,
+): HaulStop['goods'][number] => ({
+  ...good,
+  tonnes,
+  short: good.short && tonnes === good.tonnes,
+});
+
 /** Which tonnes of a station's goods come out with no good shared, and the last
  * good that makes each of them. */
 function wholeGoods(goods: HaulStop['goods']): Int16Array {
@@ -196,7 +207,7 @@ export function shareOut(
       const goods = stop.goods.flatMap((good, index) => {
         const first = taken.get(index) ?? 0;
         const own = isFirst ? first : good.tonnes - first;
-        return own > 0 ? [{ ...good, tonnes: own }] : [];
+        return own > 0 ? [partOf(good, own)] : [];
       });
       return [{ ...stop, goods, tonnes: sum(goods) }];
     });
@@ -294,7 +305,7 @@ export function sharesSent(
         const at = key(market_id, symbol);
         open.set(at, (open.get(at) ?? 0) - tonnes);
         const good = stop.goods.find((one) => one.symbol === symbol);
-        return good ? [{ ...good, tonnes }] : [];
+        return good ? [partOf(good, tonnes)] : [];
       });
       own.push({ ...stop, goods: bought, tonnes: sum(bought) });
     }

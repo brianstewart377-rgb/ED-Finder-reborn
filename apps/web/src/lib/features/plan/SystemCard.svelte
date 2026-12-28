@@ -20,6 +20,7 @@
   import type { ClaimLine } from '$lib/features/claims/can-claim';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { percentDone } from '$lib/features/haul/haul';
   import { dayWords } from '$lib/features/ports/ports';
   import { planStatsWeighting } from '$lib/persistence/stores';
   import { attentionCount, attentionItems, attentionLine } from './attention';
@@ -166,8 +167,6 @@
     ...attention.map(attentionLine),
   ]);
   const finished = $derived(plan ? finishedShare(system.counts) : null);
-  const percent = (progress: number): number =>
-    Math.floor(Math.min(1, Math.max(0, progress)) * 100 + 1e-9);
 
   /** Plan's check read the plan and found something in it to put right. */
   const refused = $derived(
@@ -224,7 +223,7 @@
   {#if sites.length}
     <ul class="card-building" class:gauges aria-label="Being built">
       {#each sites.slice(0, NAMED) as site (site.market_id)}
-        {@const share = percent(site.progress)}
+        {@const share = percentDone(site.progress)}
         <li>
           <a
             href={resolve(
