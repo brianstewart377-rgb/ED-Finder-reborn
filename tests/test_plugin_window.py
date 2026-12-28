@@ -56,13 +56,25 @@ def test_the_table_says_where_to_go_first_and_what_it_pays(flying):
 def test_at_a_planet_its_kinds_with_the_samples_and_then_the_next(flying):
     flying(*SYSTEM, found(3), mapped("Stratum", "Bacterium", name="A 2", number=2), near("ApproachBody", 2))
     head, rows = flying({**sampled(scan="Log", number=2), "Species_Localised": "Stratum Tectonicas"})
-    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("21 M, or 105 M with the bonus\n2 kinds left to sample · not walked on")
+    assert head == "" and rows[0].name == "A 2" and rows[0].what.startswith("21 M, or 105 M with the bonus\n2 kinds left to sample · you walked here first")
     assert rows[1] == ("", "", "each with the bonus", "", "")
     assert (rows[2].name, rows[2].what, rows[2].pays, rows[2].far) == ("", "Stratum Tectonicas", "95 M", "1 of 3 samples")
-    assert rows[3].what.startswith("Bacterium") and rows[3].far == ""
+    # Under 40 M with the bonus: not worth the walk beside the Stratum, and it says so where "done" would stand.
+    assert rows[3].what.startswith("Bacterium") and (rows[3].pays, rows[3].far) == ("8.4 to 9.7 M", "small")
     assert rows[4].name == "then A 1" and rows[5].what == "1 more planet with life"
     _, rows = flying(sampled(number=2), sampled("Bacterium", "Bacterial_01", number=2))
-    assert rows[0].what == "Nothing left to sample here · not walked on" and {rows[2].far, rows[3].far} == {"done"}
+    assert rows[0].what == "Nothing left to sample here · you walked here first" and {rows[2].far, rows[3].far} == {"done"}
+
+
+def test_a_planet_left_with_only_small_kinds_is_no_row_and_the_line_above_says_so(flying):
+    """They took the Stratum and flew on: "then A 2" would send them back for a Bacterium."""
+    taken = [{**sampled(scan="Log", number=2), "Species_Localised": "Stratum Tectonicas"}, sampled(number=2)]
+    flying(jumped(HOME_ADDRESS, name=HOME), honk(1), *planet("A 2", 2, life=2), found(1), mapped("Stratum", "Bacterium", name="A 2", number=2),
+           near("ApproachBody", 2), *taken)
+    # While they are still at it, it stands below the planet's kinds.
+    assert flying()[1][-1].what == "Only small kinds left here: 1 on A 2, 8.4 to 9.7 M with the bonus"
+    head, rows = flying(near("LeaveBody", 2))
+    assert (head, rows) == ("Only small kinds left here: 1 on A 2, 8.4 to 9.7 M with the bonus", [])
 
 
 @pytest.mark.parametrize("spot, what", [

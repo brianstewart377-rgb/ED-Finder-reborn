@@ -124,7 +124,8 @@ def test_all_together_and_each_of_two_commanders():
 
 
 def test_with_no_commander_or_no_region_nothing_is_new():
-    system, target, around = there("Stratum Tectonicas")
+    # By its star and not by its place in the list: another system than the one under a class K star below.
+    system, target, around = there("Stratum Tectonicas", "L")
     assert said(codex_marks.Marks(), "Stratum Tectonicas") == []
     nowhere = replace(system, at=(0.0, 0.0, 90_000.0))
     assert said(have(), "Stratum Tectonicas", at=(nowhere, target, around)) == []

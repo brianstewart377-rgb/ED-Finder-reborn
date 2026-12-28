@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { EconomyCardPick } from '$lib/api/client';
+import type { SystemEconomies } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
-import {
-  RECORDED_NAMES,
-  recorded,
-  recordedSystemEconomies,
-} from '$lib/features/explore/economy-fixtures';
-import { amount } from '$lib/features/explore/economy-words';
+import { hd52057 } from '$lib/features/explore/economy-fixtures';
 import {
   allCounted,
   bodyRoomWords,
   countChangesWords,
+  countedGround,
   countedHereWords,
   countedSlots,
   countedSystemWords,
@@ -31,13 +27,6 @@ const at = (body: string, ground: number | null, orbital: number | null) =>
     projects({ [body]: { surface_slots: ground, orbital_slots: orbital } }),
     HERE,
   );
-/** Every body of the recorded answers that suits one economy, or a pair. */
-const picks: EconomyCardPick[] = RECORDED_NAMES.flatMap((name) =>
-  recorded(name).results.flatMap((system) => system.card?.picks ?? []),
-);
-const onGround = picks.filter(
-  (pick) => pick.numbers.length === 1 && pick.numbers[0].ground_slots_used > 1,
-);
 
 describe('the slots a member counted', () => {
   it('are added up over the bodies, and nothing is counted that was not typed', () => {
@@ -79,52 +68,53 @@ describe('the slots a member counted', () => {
       allCounted(counted, { landable_bodies: 0, bodies_known: 1 }),
     ).toEqual({ ground: false, orbital: true });
   });
+
+  it('stand in the place of the prediction for a body', () => {
+    const { body } = hd52057().card.picks[0];
+    expect(bodyRoomWords(body, at('1', 5, 5))).toBe(bodyRoomWords(body, null));
+    expect(bodyRoomWords(body, at(body.id, 5, 2))).toBe(
+      `You counted 5 ground slots and 2 orbital slots at ${body.name}`,
+    );
+  });
 });
 
-describe('what a count changes in Find’s advice', () => {
-  it('comes to the site’s own number with the site’s own count', () => {
-    expect(onGround.length).toBeGreaterThan(20);
-    for (const pick of onGround) {
-      const [numbers] = pick.numbers;
-      const mine = at(pick.body.id, numbers.ground_slots_used, null);
-      expect(countChangesWords(pick, mine)).toBeNull();
-      // Changed: the count Find had is taken away, to read the same sum.
-      const unknown = { ...pick, body: { ...pick.body, ground_slots: null } };
-      expect(countChangesWords(unknown, mine)).toContain(
-        `goes up to ${amount(numbers.ground_part)}, not`,
-      );
-    }
-  });
-
-  it('is said in one line, and only where it changes something', () => {
-    const [pick] = recordedSystemEconomies('lp-634-1/economies.json').card
-      .picks;
-    const { id, name } = pick.body;
-    expect(countChangesWords(pick, null)).toBeNull();
-    expect(countChangesWords(pick, at(id, null, 5))).toBeNull();
-    expect(countChangesWords(pick, at('1', 5, 5))).toBeNull();
-    expect(bodyRoomWords(pick.body, at('1', 5, 5))).toBe(
-      bodyRoomWords(pick.body, null),
+describe('what the counts change in what Find says', () => {
+  it('is the API\u2019s own answer with them, and the body it names', () => {
+    const refinery = (answer: SystemEconomies) =>
+      answer.card.picks.filter((pick) => pick.economies[0] === 'Refinery');
+    const [plain, mine] = [hd52057(), hd52057('counted')];
+    // Two of the seven slots at body 16 i: the port there would reach 3.8, and
+    // body 6 does better.
+    expect(countChangesWords(refinery(plain), refinery(mine), 'HD 52057')).toBe(
+      'Refinery up to 7.2 at body 6',
     );
-    expect(bodyRoomWords(pick.body, at(id, 5, 2))).toBe(
-      `You counted 5 ground slots and 2 orbital slots at ${name}`,
+    expect(
+      countChangesWords(
+        hd52057('pair').asked!.picks,
+        hd52057('counted_pair').asked!.picks,
+        'HD 52057',
+      ),
+    ).toBe('Industrial up to 2.4 and Refinery up to 1.4 at body 7 a');
+    expect(
+      countChangesWords(refinery(plain), refinery(plain), 'HD 52057'),
+    ).toBeNull();
+    expect(countChangesWords(refinery(plain), [], 'HD 52057')).toBe(
+      'no body suits it',
     );
   });
 
-  it('for a pair says how many there are to share', () => {
-    const pair = picks.find(
-      (pick) => pick.numbers.length === 2 && pick.body.ground_slots === 7,
-    )!;
-    expect(countChangesWords(pair, at(pair.body.id, 3, null))).toBe(
-      'With your 3 ground slots, not the 7 Find reckoned with, there are 3 to share between the two.',
-    );
-    const one = onGround.find((pick) => pick.body.ground_slots === 7)!;
-    const start = one.numbers[0].port_starts_with;
-    expect(countChangesWords(one, at(one.body.id, 0, null))).toContain(
-      `With your 0 ground slots, not the 7 Find reckoned with, `,
-    );
-    expect(countChangesWords(one, at(one.body.id, 0, null))).toContain(
-      `goes up to ${amount(start)}, not ${amount(one.numbers[0].ground_part)}.`,
-    );
+  it('is asked for with the ground slots alone, by the body', () => {
+    const slots = {
+      '1': { surface_slots: 4, orbital_slots: 3 },
+      '2': { surface_slots: null, orbital_slots: 6 },
+      // None is a count too.
+      '3': { surface_slots: 0, orbital_slots: null },
+      // Slots kept free are no count, nor is a body that Plan named itself.
+      'keep:1': { surface_slots: 2, orbital_slots: null },
+      'body:4': { surface_slots: 2, orbital_slots: null },
+    };
+    expect(countedGround(projects(slots), HERE)).toEqual({ '1': 4, '3': 0 });
+    expect(countedGround(projects({ '2': slots['2'] }), HERE)).toBeNull();
+    expect(countedGround(projects(slots), '42')).toBeNull();
   });
 });

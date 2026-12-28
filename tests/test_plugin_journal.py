@@ -429,7 +429,7 @@ def test_a_tab_that_came_on_the_screen_has_been_seen(window, monkeypatch):
     monkeypatch.setitem(sys.modules, "myNotebook", named)
     monkeypatch.setitem(sys.modules, "tkinter", types.SimpleNamespace(
         StringVar=lambda value: Box(value), IntVar=lambda value: Box(value), W="w", EW="ew", LEFT="left"))
-    for name in ("key_var", "site_var", "place_var", "carrier_var", "explore_var", "target_var", "range_var", "distance_var", "look_var",
+    for name in ("key_var", "site_var", "place_var", "carrier_var", "explore_var", "target_var", "range_var", "distance_var", "look_var", "small_var",
                  "prefs_status", "tab_seen"):
         monkeypatch.setitem(plugin._ui, name, None)
     line = window()

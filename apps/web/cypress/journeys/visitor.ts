@@ -968,6 +968,56 @@ describe('What a visitor does', () => {
         .scrollIntoView()
         .should('be.visible');
     });
+
+    // Side by side they have the numbers and the body of their own results. The
+    // site gives Compare the very card of the search (tests/
+    // test_find_economy_system.py), so here it is the one in that answer.
+    cy.fixture('journeys/economy-industrial-refinery-near-sol.json').then(
+      ({ results, facts }) =>
+        cy.intercept(
+          {
+            method: 'GET',
+            pathname: '/api/find/economy/system/*',
+          },
+          (request) => {
+            const { pathname, searchParams } = new URL(request.url);
+            expect(searchParams.getAll('economies')).to.eql([
+              'Industrial',
+              'Refinery',
+            ]);
+            const { id, card } = results.find((one: { id: string }) =>
+              pathname.endsWith(`/${one.id}`),
+            );
+            request.reply({
+              id64: id,
+              id,
+              card: { ...card, picks: [] },
+              asked: card,
+              facts,
+              query_ms: 1,
+            });
+          },
+        ),
+    );
+    cy.get('[data-system-result] [data-result-compare]').then(($keys) => {
+      cy.wrap($keys[0]).click();
+      cy.wrap($keys[2]).click();
+    });
+    cy.contains('button', 'Compare (2)').click();
+    cy.get('.compare-panel').within(() => {
+      cy.get('select')
+        .find(':selected')
+        .should('contain.text', 'Industrial + Refinery');
+      cy.contains('tbody tr', 'Industrial')
+        .should('contain.text', '5.0 at body 2')
+        .and('contain.text', '5.0 at body 8');
+      cy.contains('tbody tr', 'Refinery')
+        .should('contain.text', '6.2 at body 2')
+        .and('contain.text', '4.8 at body 8');
+      cy.contains('a', 'Plan here')
+        .should('have.attr', 'href')
+        .and('match', /&find=\d+\.Industrial\*\w+\*3\.Refinery\*\w+\*4$/u);
+    });
   });
 
   it('opens the planner for a system, and is told what its marks mean', () => {

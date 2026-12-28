@@ -45,6 +45,7 @@ ONE, TWO = uuid.uuid4(), uuid.uuid4()
 NOTHING = {
     # A question that does not fit an address.
     "POST /api/find/economy": "Find",
+    "POST /api/find/economy/system/{id64}": "one system's economies, by the slots they counted",
     "POST /api/v1/can-claim": "whether systems can be claimed",
     "POST /api/v1/plan/evaluate": "works a plan out",
     "POST /api/v1/plan/sell": "works a plan out",

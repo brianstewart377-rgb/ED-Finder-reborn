@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query';
-  import { ApiError, getSystemEconomies } from '$lib/api/client';
   import type { EconomyCardPick } from '$lib/api/client';
-  import { queryKeys } from '$lib/api/query';
+  import { page } from '$app/state';
   import type { Id64 } from '$lib/domain/id64';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import {
@@ -14,12 +12,22 @@
     nothingElseWords,
     otherBrief,
     roomWords,
+    summaryWords,
     unknownNames,
     unknownWords,
     warningWords,
     worstColour,
   } from '$lib/features/explore/economy-words';
   import EconomyWhy from '$lib/features/explore/EconomyWhy.svelte';
+  import {
+    lookedFor,
+    needsItsCard,
+    picksFor,
+  } from '$lib/features/explore/looked-for';
+  import {
+    createSystemEconomies,
+    isAbsent,
+  } from '$lib/features/explore/system-economies.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import {
     countedSlots,
@@ -58,28 +66,22 @@
     onSourceChange?: (source: FactsSourceState) => void;
   } = $props();
 
-  // 404: Find keeps no facts for the system (beyond 500 ly of inhabited
-  // space). 422: an id64 beyond the signed 64-bit key space.
-  const isAbsent = (error: unknown): boolean =>
-    error instanceof ApiError && (error.status === 404 || error.status === 422);
-
   // Asked whichever tab is open: the page's sources pop-out, on every tab,
   // says which of Find's fills they came from.
-  const economies = createQuery(() => ({
-    queryKey: queryKeys.systemEconomies(id64),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getSystemEconomies(id64, signal),
-    retry: (failureCount: number, error: unknown) =>
-      !isAbsent(error) && failureCount < 1,
-  }));
+  const economies = createSystemEconomies(() => id64);
 
   const answer = $derived(economies.data);
   const card = $derived(answer?.card);
   const picks = $derived(card?.picks ?? []);
-  const mine = $derived(
-    countedSystemWords(
-      countedSlots($colonyProjects.value.state.projects, id64),
-    ),
+  const counted = $derived(
+    countedSlots($colonyProjects.value.state.projects, id64),
+  );
+  const mine = $derived(countedSystemWords(counted));
+  // Opened from a search for a pair, or for Purest: what Find says of it for
+  // that is no row of the table, where each economy is at its strongest.
+  const looking = $derived(lookedFor(page.url.searchParams.get('from')));
+  const found = $derived(
+    answer && needsItsCard(looking) ? picksFor(answer, looking) : null,
   );
   // Economies no body here suits, in the game's order, after the others.
   const unsuited = $derived(
@@ -87,9 +89,7 @@
       (economy) => !picks.some((pick) => pick.economies[0] === economy),
     ),
   );
-  const alternatives = $derived(
-    alternativesWords(picks.map((pick) => pick.numbers[0])),
-  );
+  const alternatives = $derived(alternativesWords(picks));
   const unknown = $derived(unknownWords(unknownNames(picks)));
   /** What to take care of with the best one stands above the table; with
    * another one, in its row. */
@@ -183,6 +183,14 @@
     {#if !card.in_step}
       <p class="note take-care" data-economies-out-of-step>
         These numbers are from the newest data. Find's lists catch up tonight.
+      </p>
+    {/if}
+    {#if found}
+      <p data-economies-looked-for>
+        {looking.economies.length > 1
+          ? 'You looked for both at one body'
+          : 'You looked for the purest'}:
+        <strong>{summaryWords(found, name) || 'no body here suits it'}</strong>.
       </p>
     {/if}
     <div class="table-wrap">
@@ -288,7 +296,7 @@
     {/if}
     <p class="room" data-economies-room>
       <Term label="Room" help={HELP.room} />: {roomWords(card.room)}{mine
-        ? ` ${mine}.`
+        ? ` ${mine}.${counted?.ground.bodies ? ' The numbers above go by your count.' : ''}`
         : ''}
     </p>
     {#if picks.length}

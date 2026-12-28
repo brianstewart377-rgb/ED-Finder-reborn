@@ -54,6 +54,10 @@ HERE_SETTINGS = ("edfinder_here_over_game", "edfinder_here_over_side", "edfinder
 PANEL_SETTINGS = ("edfinder_panel_side", "edfinder_panel_moved")
 NOTES_SETTING = "edfinder_notes_over_game"
 YES, NO = "yes", "no"
+# How much of the game a panel's ground hides, of a hundred, as the member typed it; nothing for the
+# plugin's own figure. Kept on this PC like the rest, and sent nowhere.
+SOLID_SETTING = "edfinder_over_solid"
+SOLID_WORDS = "How solid the panel is, %% (empty: %d, 0: dark behind the words only, 100: hides the game)" % panels.SOLID_USUAL
 LEFT, RIGHT = "left", "right"
 
 # The overlay's canvas, whatever size the game's window has.
@@ -290,6 +294,7 @@ class OverGame:
 
     on_setting, side_setting, moved_setting = ON_SETTING, SIDE_SETTING, MOVED_SETTING
     prefix, together, a_place, side_usual = PREFIX, "Tracker", Place, LEFT
+    solid_words = SOLID_WORDS
 
     def __init__(self, tracker: Any, there: Callable[[], bool] = found, running: Callable[[], bool] = game_running,
                  clock: Callable[[], float] = time.monotonic):
@@ -358,6 +363,20 @@ class OverGame:
         moved = MOVED.fullmatch(self.choices.kept(moved_by))
         across, down = (int(moved.group(1)), int(moved.group(2))) if moved else (0, 0)
         return self._placed(self.choices.kept(side) or self._side_before(), across, down)
+
+    def solid_typed(self) -> str:
+        return self.choices.kept(SOLID_SETTING)
+
+    def solid(self) -> int:
+        """How much of the game the panels' ground hides, of a hundred: the member's figure, or ours."""
+        typed = self.solid_typed().strip()
+        return int(typed) if typed.isdigit() and int(typed) <= 100 else panels.SOLID_USUAL
+
+    def choose_solid(self, text: str) -> None:
+        """A figure that cannot be used is not kept: the box is then empty, and says which counts."""
+        text = text.strip()
+        self.choices.keep(SOLID_SETTING, text if text.isdigit() and int(text) <= 100 else "")
+        self.wake.set()
 
     def choose(self, on: bool) -> None:
         self.choices.keep(self.on_setting, YES if on else "")
@@ -494,7 +513,7 @@ class OverGame:
             return {}
         # With "Draw what to do here" switched off no planet is said here either.
         spots = (*((told.here,) if told.here else ()), *told.spots) if self.here is not None and self.here.on() else ()
-        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold).drawn(self.prefix, *place.corner())
+        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold).drawn(self.prefix, *place.corner(), self.solid())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         lines = lines_of(self.tracker.view(), place)
@@ -637,9 +656,9 @@ class HereOverGame(OverGame):
         if example:
             told = panels.EXAMPLE
         if self.has_the_screen() or not (self.beside.on() and self.beside.has):
-            out = panels.system_panel(told).drawn(self.prefix, *place.corner())
+            out = panels.system_panel(told).drawn(self.prefix, *place.corner(), self.solid())
         if note is not None:
-            out.update(panels.note_panel(note).drawn(NOTE_PREFIX, NOTE_LEFT, NOTE_TOP))
+            out.update(panels.note_panel(note).drawn(NOTE_PREFIX, NOTE_LEFT, NOTE_TOP, self.solid()))
         return out
 
     def _seen(self) -> Any:
