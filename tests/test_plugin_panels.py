@@ -111,7 +111,7 @@ def a_build(view, **more):
 
 def test_nothing_runs_out_of_its_panel():
     long = "An Extraordinarily Long Name For One Orbital Outpost WWWWWW"
-    kinds = tuple(panels.Sampled(long, n % 4, "up to 95.5 M", n == 3) for n in range(9))
+    kinds = tuple(panels.Sampled(long, n % 4, "up to 95.5 M", n == 3, n in (0, 1)) for n in range(9))
     spot = panels.Spot(long, False, 9, "387,885 ls", "12.31 g", True, "codex: new species", kinds, "123 to 1000 M, or 617 to 5000 M with the bonus", 0,
                        "likely %s and 8 more kinds" % long, "617 to 5000 M with the bonus")
     stop = types.SimpleNamespace(title=long * 3, whose=long, where=long, buy=long * 5, gone=long * 2)
@@ -134,7 +134,8 @@ def test_nothing_runs_out_of_its_panel():
 
 def test_the_example_shows_every_part_and_fits_under_its_lowest_place():
     drawn = panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0)
-    assert {"C 2", "Not walked on", "21 to 29 M, or 103 to 147 M with the bonus", "each with the bonus", "Codex: new species", "Stratum Tectonicas", "95 M", "Then D 4", "Next: Achenar",
+    assert {"C 2", "Not walked on", "23 to 31 M, or 111 to 155 M with the bonus", "each with the bonus", "Codex: new species", "Stratum Tectonicas", "95 M", "Fungoida Setisis",
+            "small · 8.4 M", "Then D 4", "Next: Achenar",
             "3 jumps, copied", "6:12", "312 M"} <= {one.text for one in drawn.values() if isinstance(one, panels.Words)}
     lowest = over.PanelPlace(over.RIGHT, 0, 99).corner()[1]
     assert lowest * 1080 / over.HIGH + drawn["x-b00"].high <= 1080
@@ -203,6 +204,45 @@ def test_the_planets_and_then_the_one_they_are_at(flying):
     said = words(flying.screen)
     assert said[0] == "A 2" and not any("4 more" in one or "map it" in one for one in said) and "Not walked on" in said and "Then A 1" in said
     assert said.index("each with the bonus") < said.index("Stratum Tectonicas") < said.index("Bacterium") and "likely 95 M" in said
+
+
+def test_a_small_kind_is_quiet_and_says_so_until_it_is_begun(flying):
+    """Read at a glance: the word before its figure, and the colour of what is done."""
+    def row(name):
+        flying.look()
+        drawn = [told for key, told in flying.screen.shown.items() if key.startswith("edfinder-here-")]
+        at = next(told for told in drawn if told[0].startswith(name))
+        return at[1], [text for text, _, _, down in drawn if down == at[3] and text != at[0]]
+    flying.say(mapped(2, "Stratum", "Bacterium"), near(2))
+    assert row("Stratum") == (panels.ORANGE, ["likely 95 M"])
+    assert row("Bacterium") == (panels.QUIET, ["small · 8.4 to 9.7 M"])
+    # They sample it after all: it is as any other that is begun, and still small.
+    flying.say(sampled(2, "Bacterium", "Log"))
+    assert row("Bacterium") == (panels.WHITE, ["small · 8.3 M"])
+    flying.say(sampled(2, "Bacterium", "Sample"), sampled(2, "Bacterium", "Sample"), sampled(2, "Bacterium", "Analyse"))
+    assert row("Bacterium") == (panels.QUIET, ["8.3 M"])
+    # With a limit of their own nothing here is small.
+    flying.life.small_under = lambda: 0
+    flying.say(sampled(2, "Stratum", "Log"))
+    flying.look()
+    assert "Stratum Tectonicas" in words(flying.screen) and not any("small" in one for one in words(flying.screen))
+
+
+def test_when_only_small_kinds_are_left_no_planet_is_offered_and_the_next_system_leads(flying):
+    flying.say(*planet("A 1", 1, life=2), *planet("A 2", 2, life=2))
+    flying.say(mapped(2, "Stratum", "Bacterium"), near(2), sampled(2, "Stratum", "Log"), sampled(2, "Stratum", "Analyse"))
+    flying.look()
+    said = words(flying.screen)
+    # At the planet its kinds are there, and it says that the bonus is theirs to sell: not "Not walked on".
+    assert said[0] == "A 2" and "You walked here first" in said and "Not walked on" not in said[:said.index("Then A 1")]
+    flying.say(lines.near("LeaveBody", 2))
+    flying.look()
+    said = words(flying.screen)
+    assert "A 2" not in said and not any(one.startswith("Then") for one in said) and said[1] == "A 1"
+    # The other one done the same way: one quiet line, and nothing is offered.
+    flying.say(mapped(1, "Stratum", "Bacterium"), near(1), sampled(1, "Stratum", "Log"), sampled(1, "Stratum", "Analyse"), lines.near("LeaveBody", 1))
+    flying.look()
+    assert " ".join(words(flying.screen)) == "Only small kinds left here: 2 on 2 planets, 17 to 19 M with the bonus"
 
 
 def test_the_samples_are_counted_as_the_games_tool_counts_them(flying):
@@ -586,6 +626,46 @@ def test_the_guide_tells_of_it():
 
 
 # -- the settings tab ---------------------------------------------------------------------------
+
+
+def test_the_limit_for_a_small_kind_is_a_box_that_ok_keeps_on_this_pc(monkeypatch):
+    from tests.test_edmc_plugin import Box, FakeConfig
+    page, config, shown = plugin.having("_save_all")[0], FakeConfig(), []
+    monkeypatch.setattr(plugin.wiring, "_config", lambda: config)
+    for name in ("_sender", "_target", "_tracker", "_route", "_over", "_this_pc"):
+        monkeypatch.setattr(plugin.wiring, name, None)
+    monkeypatch.setattr(page, "_show_planets", lambda: shown.append(plugin.SmallChoice(lambda: config).under()))
+    monkeypatch.setattr(page, "_show_this_pc", lambda: None)
+    ui = {"small_var": Box(" 25 ")}
+    for file in plugin.files:
+        for name, value in (("_ui", ui), ("_config", lambda: config)):
+            if hasattr(file, name):
+                monkeypatch.setattr(file, name, value)
+    page.prefs_changed("Test Pilot", False)
+    # The window's planets are shown again with it at once.
+    assert config.saved[plugin.SMALL_SETTING] == "25" and shown == [25_000_000]
+    ui["small_var"] = Box("a lot")
+    page.prefs_changed("Test Pilot", False)
+    assert config.saved[plugin.SMALL_SETTING] == "" and shown[-1] == 40_000_000
+    # Its words say what an empty box means, and the guide tells of it; nothing of it is among what is sent.
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert plugin.SMALL_UNDER == "Call a kind of life small under, M with the bonus (empty: 40, 0: none)"
+    assert "**Call a kind of life small under**" in guide and "less than 40 M with the bonus" in guide
+    assert "nothing is sent for it" in guide and not any("small" in words for _, words in plugin.in_full())
+
+
+@pytest.mark.parametrize("typed, kept, under", [
+    ("", "", 40_000_000), ("25", "25", 25_000_000), (" 25,5 ", "25,5", 25_500_000), ("0", "0", 0), ("500", "500", 500_000_000),
+    ("501", "", 40_000_000), ("-1", "", 40_000_000), ("lots", "", 40_000_000)])
+def test_the_limit_is_what_they_typed_and_40_million_where_that_cannot_be_used(typed, kept, under):
+    from tests.test_edmc_plugin import FakeConfig
+    config = FakeConfig()
+    choice = plugin.SmallChoice(lambda: config)
+    assert choice.under() == 40_000_000 and choice.typed() == "" and plugin.Life().small_under() == 40_000_000
+    choice.choose(typed)
+    assert (choice.typed(), choice.under()) == (kept, under)
+    # It is kept on this PC under a name of its own.
+    assert set(config.saved) == {plugin.SMALL_SETTING}
 
 
 def test_save_does_what_ok_does_and_says_what_is_ticked(monkeypatch):

@@ -16,12 +16,12 @@ import edfinder_wiring as wiring
 from edfinder_choices import (
     COPY_NEXT, COPY_NEXT_SHORT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_SHORT, KEY_SETTING, LOOK_FOR,
     NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
-    SITE_SETTING, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
+    SITE_SETTING, SMALL_UNDER, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_this_pc, explore_chosen
+from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_planets, _show_this_pc, explore_chosen
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
-    _target_choice, _taken, _tell, _ui, scaled)
+    _small_choice, _target_choice, _taken, _tell, _ui, scaled)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -106,12 +106,18 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     nb.EntryMenu(far, textvariable=_ui["distance_var"], width=7).grid(row=0, column=3, sticky=tk.W, padx=(6, 0))
     box(14, "copy_var", COPY_NEXT, _copy_choice().on())
     means(15, COPY_NEXT_SHORT)
+    # For the planets in EDMC's window and over the game: it is with the exploring, and sends nothing.
+    _ui["small_var"] = tk.StringVar(value=_small_choice().typed())
+    small = nb.Frame(frame)
+    small.grid(row=16, column=0, columnspan=2, sticky=tk.W, padx=(30, 10), pady=(3, 0))
+    nb.Label(small, text=SMALL_UNDER).grid(row=0, column=0, sticky=tk.W)
+    nb.EntryMenu(small, textvariable=_ui["small_var"], width=7).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["over_var"] = None
     if wiring._over is not None and wiring._over.there():
-        box(16, "over_var", DRAW_HERE, wiring._over.on(), 1)
+        box(17, "over_var", DRAW_HERE, wiring._over.on(), 1)
         where = nb.Button(frame, text="Where on the screen", command=lambda: _where_on_the_screen(where))
-        where.grid(row=16, column=1, sticky=tk.W, padx=10, pady=(3, 0))
-    means(17, NO_OVERLAY if _ui["over_var"] is None else DRAW_HERE_SHORT)
+        where.grid(row=17, column=1, sticky=tk.W, padx=10, pady=(3, 0))
+    means(18, NO_OVERLAY if _ui["over_var"] is None else DRAW_HERE_SHORT)
     return frame
 
 
@@ -189,6 +195,10 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     before = wiring._ticked()
     if _ui.get("copy_var") is not None:
         _copy_choice().choose(bool(_ui["copy_var"].get()))
+    if _ui.get("small_var") is not None:
+        _small_choice().choose(_ui["small_var"].get())
+        # The planets in the window say it at once; those over the game when they are next drawn.
+        _show_planets()
     if _ui.get("over_var") is not None and bool(_ui["over_var"].get()) != wiring._over.on():
         # Left as it was, it goes on following the tracker's.
         wiring._over.choose(bool(_ui["over_var"].get()))

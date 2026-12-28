@@ -239,6 +239,23 @@ could name two of three, and 99.7 of 100 of those were right. Where it can be on
 to what those pay. The figures of the kinds stand below the words **each with the bonus**. A species that somebody
 had logged there before you has none, and says **no bonus**.
 
+**small** stands beside a kind that is not worth the walk next to better ones: one that pays less
+than 40 M with the bonus, at the most it can be. On a planet with several kinds the few well paid ones bring
+most of the money in a small part of the time. To change the 40, type your own figure in **File → Settings →
+ED-Finder**, at **Call a kind of life small under**; 0 marks none. It goes by the figure with the bonus
+also where there is no bonus to be had. What the planet pays is still all of its life. The figure is kept
+on this PC and nothing is sent for it. Over the game a small kind is as quiet as one that is done, with
+**small** before its figure; the older EDMCOverlay's line says `small: Bacterium` with no figure.
+
+A planet where only small kinds are left, none of them begun, is not offered again: it is not the one
+after **Then**, and not among the `2 more planets with life`. One line says what you leave: `Only small
+kinds left here: 4 on AB 5, 37 M with the bonus`. When no planet has anything else, the system counts as
+done: your next target leads, and its name is copied if you ticked that. A planet that is not mapped
+is offered as before, as nobody knows yet what is there.
+
+Where the game said that nobody had walked on a planet and you then did, it says **You walked here
+first** in place of **Not walked on**.
+
 After your first scan of a plant the game has said which species it is, and there is one
 figure. When you have all three samples it says **done**, and the planet how many kinds are left. It
 stands on top until you leave it, and below it only the one to go to next.

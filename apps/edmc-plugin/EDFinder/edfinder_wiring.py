@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional
 from edfinder_bank import Banks
 from edfinder_carriers import Carriers
 from edfinder_choices import (
-    KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, TargetChoice, Unread)
+    KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, SmallChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
 from edfinder_journal import ARRIVED
 from edfinder_life import Life
@@ -122,6 +122,10 @@ def _target_choice() -> TargetChoice:
 
 def _copy_choice() -> CopyChoice:
     return CopyChoice(_config)
+
+
+def _small_choice() -> SmallChoice:
+    return SmallChoice(_config)
 
 
 def _ticked() -> "dict[str, bool]":

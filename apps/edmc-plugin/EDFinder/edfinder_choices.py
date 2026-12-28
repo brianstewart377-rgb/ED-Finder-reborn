@@ -54,6 +54,9 @@ DISTANCE_SETTING = "edfinder_plugin_target_distance"
 LOOK_SETTING = "edfinder_plugin_look_for"
 # Whether the member has ticked "Copy the next system's name when I am done here".
 COPY_SETTING = "edfinder_copy_next"
+# Under how many millions, with the first-time bonus, a kind of life is called small, as they
+# typed it; nothing for the plugin's own figure. It is used on this PC, and sent nowhere.
+SMALL_SETTING = "edfinder_plugin_small_under"
 YES = "yes"
 
 # What goes with none of the boxes ticked. The guide says the same, line by line.
@@ -187,6 +190,32 @@ class CopyChoice:
 
     def choose(self, on: bool) -> None:
         self.config().set(COPY_SETTING, YES if on else "")
+
+
+# In millions, with the first-time bonus: what a member found worth the walk on a planet with
+# several kinds, and the most that can be typed.
+SMALL_USUAL, SMALL_MAX = 40, 500
+SMALL_UNDER = "Call a kind of life small under, M with the bonus (empty: %d, 0: none)" % SMALL_USUAL
+
+
+class SmallChoice:
+    """Under how much a kind of life is marked as small beside the others on its planet, as EDMC
+    keeps it on this PC. Nothing is sent for it."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def typed(self) -> str:
+        return self.config().get_str(SMALL_SETTING) or ""
+
+    def under(self) -> int:
+        """In credits, with the first-time bonus."""
+        typed = as_typed(self.typed(), 0, SMALL_MAX)
+        return round((SMALL_USUAL if typed is None else typed) * 1_000_000)
+
+    def choose(self, text: str) -> None:
+        """A number that cannot be used is not kept: the box is then empty, and says which figure counts."""
+        self.config().set(SMALL_SETTING, text.strip() if as_typed(text, 0, SMALL_MAX) is not None else "")
 
 
 class PlaceChoice:

@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, NamedTuple, Optional
 
-from edfinder_panels import KINDS_SHOWN, SPOTS_SHOWN, WITH_THE_BONUS, Spot, more_to_map, signals
+from edfinder_panels import KINDS_SHOWN, SMALL, SPOTS_SHOWN, WITH_THE_BONUS, Spot, more_to_map, signals, walked_words
 
 
 class Row(NamedTuple):
@@ -22,7 +22,7 @@ class Row(NamedTuple):
 
 # The planet they are at, the word over its kinds and those, what more is there, the next one, and how many more. The
 # table is made once, and EDMC gives it its colours then.
-ROWS_MOST = 1 + 1 + KINDS_SHOWN + 1 + SPOTS_SHOWN + 1
+ROWS_MOST = 1 + 1 + KINDS_SHOWN + 1 + SPOTS_SHOWN + 1 + 1
 COLUMNS = len(Row._fields)
 # So many letters are on one line in the narrowest place they are said in.
 ON_ONE_LINE = 44
@@ -39,7 +39,8 @@ def whole_parts(text: str) -> str:
 
 def _row(spot: Spot, first: str, name: str = "") -> Row:
     """What it pays has a line of its own, above what is there and whether somebody walked."""
-    walked = "" if spot.walked is None else "walked on" if spot.walked else "not walked on"
+    walked = walked_words(spot)
+    walked = walked[:1].lower() + walked[1:]
     more = " · ".join(one for one in (first, walked, spot.new) if one)
     return Row(name or spot.name, "\n".join(one for one in (spot.pays, more[:1].upper() + more[1:]) if one), "", spot.distance,
                "heavy %s" % spot.gravity if spot.heavy else spot.gravity)
@@ -62,13 +63,17 @@ def table(here: Optional[Spot], spots: "list[Spot]", more: str, said: str) -> "t
             # Over the figures of the kinds, each of which has it.
             rows.append(Row("", "", WITH_THE_BONUS))
         for kind in here.kinds[:KINDS_SHOWN]:
-            rows.append(Row("", kind.name, kind.pays, "done" if kind.done else "%d of 3 samples" % kind.taken if kind.taken else ""))
+            rows.append(Row("", kind.name, kind.pays, "done" if kind.done else "%d of 3 samples" % kind.taken if kind.taken
+                            else SMALL if kind.small else ""))
         if here.kinds and here.unknown:
             rows.append(Row("", more_to_map(here.unknown)))
     for number, spot in enumerate(spots):
         rows.append(_row(spot, _there(spot), "then %s" % spot.name if here is not None and number == 0 else ""))
     if more:
         rows.append(Row("", more))
+    if here is not None and said and not spots:
+        # What is said where no other planet is offered, below the one they are at.
+        rows.append(Row("", said[:1].upper() + said[1:]))
     if here is not None or not spots:
         return ("" if here is not None else said), rows
     # "best planets so far" is said while bodies are still to be scanned.
