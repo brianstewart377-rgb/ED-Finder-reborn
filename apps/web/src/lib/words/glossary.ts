@@ -255,7 +255,7 @@ export const GLOSSARY = {
   ),
   'an-hour': entry(
     'An hour',
-    'The average pay for each hour, with the flight, the landing and a map that finds nothing in it. Pauses and the way to sell are not. Use it to compare, not to plan.',
+    'The average pay for each hour. A landing counts as 27 minutes, from arriving in the system to jumping out. The flight there and a map that finds nothing are counted too. Pauses and the way to sell are not. Use it to compare, not to plan.',
     'exobiology',
   ),
   'life-signals': entry(

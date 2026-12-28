@@ -32,7 +32,9 @@ export function fromHere(
           jumps,
           distance_ly: Math.round(ly * 10) / 10,
           minutes,
-          cr_per_hour: (one.pay_cr / minutes) * 60,
+          // The site's own figure, for the time from here: it says the minutes to a
+          // tenth, so dividing the pay by those would be up to 1 in 200 out.
+          cr_per_hour: (one.cr_per_hour * one.minutes) / minutes,
         };
       };
       const was = wasOf(stop);

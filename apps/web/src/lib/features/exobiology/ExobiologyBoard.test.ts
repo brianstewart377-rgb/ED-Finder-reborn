@@ -547,9 +547,9 @@ describe('the list', () => {
     ).toEqual([
       'on average 103 M',
       'all of it, with the bonus 285 M',
-      'an hour 128 M',
+      'an hour 171 M',
     ]);
-    expect(rowsShown()[0]).toHaveTextContent('128 M an hour');
+    expect(rowsShown()[0]).toHaveTextContent('171 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
     expect(planets).toHaveLength(3);
@@ -565,7 +565,7 @@ describe('the list', () => {
     const alone = screen.getAllByTestId('exo-stop')[2];
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
     expect(alone).toHaveTextContent('Planet B 6');
-    expect(alone).toHaveTextContent('80 M on average, 117 M an hour');
+    expect(alone).toHaveTextContent('80 M on average, 157 M an hour');
     cleanup();
     asked.mockResolvedValue(many);
     await openAndSearch();
@@ -1024,9 +1024,16 @@ describe('the next stop', () => {
   });
 
   it('names the life to look for, where the list is about more than one species', async () => {
-    asked.mockResolvedValue(all);
+    // The system whose first planet has two of them, and what comes after it.
+    const two = all.stops.find(({ targets: [first] }) =>
+      first.body_name.endsWith(' 1 c a'),
+    )!;
+    asked.mockResolvedValue({
+      ...all,
+      stops: all.stops.slice(all.stops.indexOf(two)),
+    });
     await openAndSearch();
-    const [{ targets }] = all.stops;
+    const { targets } = two;
     expect(whatToDo(targets[0], true)).toBe(
       'Fumerola Extremus 99%, Osseus Discus 45%. Land. It has 4 life signals.',
     );
@@ -1138,7 +1145,7 @@ describe('one target', () => {
       'The nearest people live 3,155 ly away. Of planets like this one that far from people, about 1 in 10 had been walked on.',
     );
     expect(panel).toHaveTextContent('2 more planets in this system');
-    expect(panel).toHaveTextContent('About 48 minutes on average');
+    expect(panel).toHaveTextContent('About 36 minutes on average');
     expect(within(panel).getByTestId('exo-checklist')).toHaveTextContent(
       'Check the system map says you can land',
     );
