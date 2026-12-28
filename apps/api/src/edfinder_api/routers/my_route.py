@@ -42,7 +42,7 @@ from edfinder_api import changes, my_route, playing, trip_aside
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.exobiology import own_carrier, sell_now, targets, to_sell, unsold_now
+from edfinder_api.exobiology import my_samples, own_carrier, sell_now, targets, to_sell, unsold_now
 from edfinder_api.haul import carrier_place, heard, keys, markets, sent_elsewhere
 from edfinder_api.journal import trips
 from edfinder_api.journal.commanders import verified_commanders
@@ -115,6 +115,26 @@ class PluginSellAt(BaseModel):
     largest_pad: Optional[str] = None
 
 
+class PluginSampled(BaseModel):
+    """One kind of life that the commander who is flying has sampled on a planet, on any PC, and
+    not sold or lost: finished, or begun."""
+    model_config = ConfigDict(extra="forbid")
+
+    # The system's number, as text, and the game's own number of the planet in it.
+    system: str
+    body: int
+    # The game's own word for the kind, and what their game calls it.
+    genus: str
+    genus_name: Optional[str] = None
+    # The species as the price list has it ("stratum_07"), and what their game calls it.
+    species: str
+    name: Optional[str] = None
+    # Whether the game said that it had been logged there before; None: it did not say.
+    logged: Optional[bool] = None
+    # 3 is finished; 1 or 2 is the one in the tool.
+    scans: int
+
+
 class PluginUnsold(BaseModel):
     """The samples that the commander who is flying has not sold, as the Exobiology page counts
     them: finished ones, with the bonus where it is known to be there. No scans, and none from
@@ -134,6 +154,21 @@ class PluginUnsold(BaseModel):
     sell_at_large_pad: Optional[PluginSellAt] = None
     # The number of the system that ``distance_ly`` is from. The plugin may be one jump further.
     sell_from: Optional[str] = None
+    # What they have on board from the system where they sampled last, and what is begun there:
+    # a plugin from 0.25.0 on marks it in its window, so that a planet begun on one PC is not
+    # begun anew on the other. Nothing where that cannot be read as numbers.
+    sampled: list[PluginSampled] = Field(default_factory=list)
+
+
+def _word(said: object) -> Optional[str]:
+    return said[:120] if isinstance(said, str) and said else None
+
+
+def _sampled(found: Iterable[my_samples.Sample]) -> list[PluginSampled]:
+    return [PluginSampled(system=one.system_id64, body=int(one.body_id), genus=one.genus, genus_name=_word(one.genus_called),
+                          species=one.species, name=_word(one.called), logged=one.was_logged, scans=one.scans)
+            for one in found if one.system_id64.isascii() and one.system_id64.isdigit()
+            and one.body_id.isascii() and one.body_id.isdigit()]
 
 
 class RouteMoved(BaseModel):
@@ -360,7 +395,8 @@ async def ask_plugin_route(
         unsold = None
         flying = next((one for one in linked if one["journal_fid"] == body.fid), None) if body.unsold else None
         if flying is not None and (found := await unsold_now.of(conn, account, flying["commander_id"])) is not None:
-            unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to)
+            unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to,
+                                  sampled=_sampled(found.last))
             if body.sell and found.worth_cr >= sell_now.WORTH_SAYING:
                 buys = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))
                 if buys is not None:

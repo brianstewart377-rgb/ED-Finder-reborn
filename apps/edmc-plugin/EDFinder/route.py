@@ -300,6 +300,8 @@ class Route:
         # from before plugin 0.21.0 refuses both the place to sell and that, and is asked again later.
         self.wants_elsewhere = wants_elsewhere
         self.on_elsewhere: Callable[[Any], None] = lambda told: None
+        # Who is told what the commander who is flying has sampled, by the same answer as ``on_unsold``.
+        self.on_sampled: Callable[[Any, Any], None] = lambda pilot, told: None
         self.more_not_before = 0.0
         # Whether the box for exploration is ticked on this PC.
         self.explores = explores
@@ -735,6 +737,7 @@ class Route:
                 self._take(more["route"], asked, pilot, more)
                 # Not with the lock held, whatever is done with it: the window waits for that lock.
                 self.on_elsewhere(more.get("sent_elsewhere"))
+                self.on_sampled(pilot, more.get("unsold"))
         except Exception as failure:  # noqa: BLE001 - any failure means "try later"
             logger.info("ED-Finder: asking for the stops failed: %s", failure)
             return self._failed()
