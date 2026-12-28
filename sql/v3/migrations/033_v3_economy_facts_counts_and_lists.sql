@@ -19,6 +19,12 @@
 --    row again, 500 systems at a time; Find reads nothing until that fill has
 --    finished. A count above 32,767 is stored as 32,767.
 --
+--    Since the rulebook release edfinder.4 (28 December 2026) one of the 19,
+--    landable_count, is no longer copied: it is counted when the facts row is
+--    written, by today's rules (shared_contracts/landable.py). The comment
+--    this file puts on the column in the database still says "copied"; it is
+--    left as it was applied.
+--
 --    As first written (25 November) this file also copied the counts into the
 --    rows already filled, in one UPDATE over millions of rows. On the Pi that
 --    statement was cut off when the Pi froze and restarted (it was running on

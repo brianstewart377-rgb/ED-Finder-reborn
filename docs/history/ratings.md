@@ -267,3 +267,25 @@ be done; the table it needs has to have its design agreed first.
   cannot be found says so plainly, with the search there to try again. It used
   to say "Choose a valid system" and little else. It is to be called System,
   and the map to have a page of its own.
+- **What a claim opens (27 December, #790).** A claim reaches 15 ly from a
+  system with a station that sells one, so a new colony brings systems within
+  reach that nobody could claim before. A system's page, "Why here?" and
+  Compare say how many, with the best of them for each economy. It is a fact
+  beside the others: nothing is put in order by it and Find's list does not
+  have it. It is put together from the parts of "Only what I can claim now",
+  for the one system, when it is asked (`edfinder_api/claim_opens.py`); how
+  long that takes on the Pi has not been measured.
+- **What the game has said (27 December, #798).** The game writes "no
+  volcanism" as an empty word, and Spansh's file then has no word at all. A
+  planet with a temperature has been scanned, so no word there means none; it
+  was shown as "Not known" on most planets. The sums always counted not known
+  as none, so no figure changed and no fill was needed. The filter "Walkable"
+  is called "Landable, no air", which is what it counts.
+- **Just over 15 ly (27 December, #810).** A seller 15.0008 ly away was said
+  to be "15.0 ly away" beside "a claim reaches 15 ly". Where a distance rounds
+  down onto a limit, the line says "just over".
+- **Landable by today's rules (28 December, #814).** How many planets of a
+  system can be landed on is counted when Find's facts are written, and no
+  longer copied from old records: the rulebook release `edfinder.4`, whose
+  evidence is in
+  [`rulebook-landable-and-locks.md`](../development/rulebook-landable-and-locks.md).

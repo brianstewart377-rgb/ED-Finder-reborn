@@ -1226,7 +1226,9 @@ repo holds, and what is on record:
   `cre-knowledge-v0.5.0+edfinder.4`, the layout stays `facts-2`, and there is no
   migration: a new fill starts with the first nightly run after the build is live,
   about ten runs of 2 hours, so about five days. Find answers meanwhile. How that goes day
-  by day is in the pull request.
+  by day is in the pull request. The build with it went onto the Pi on 28 December 2026.
+  Its last run puts the rows in order on disk again (`CLUSTER`), which was not timed
+  beforehand.
 
 ### The System Map look: decided (owner, 14 November)
 

@@ -48,8 +48,13 @@ the table up to date:
 
 A fill is for one ``VERSION`` (``edfinder_api.find_numbers``): the rulebook's
 release, and the layout of the numbers. When the version changes, a new fill starts from the beginning; until
-it finishes, the table holds old and new numbers side by side. So Find (build
-step 5) uses the table only once a fill of the version it runs has finished.
+it finishes, the table holds old and new numbers side by side. Find (build
+step 5) goes by the layout and not by the whole version
+(``edfinder_api.find_economy.facts_state``): it reads the table once a fill of
+the layout it runs has finished. A new layout keeps Find shut until its fill is
+done, so that no row written the old way is read. A new rulebook release under
+the same layout does not: Find answers all the while, and says that it is
+updating.
 """
 
 from __future__ import annotations

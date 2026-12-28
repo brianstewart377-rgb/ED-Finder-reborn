@@ -13,6 +13,9 @@ their own day: Explore is now Find and Map, Inspect and Look up are System.
 | [`plan.md`](plan.md) | Plan brought up to Raven Colonial's planner; steps P0 to P5 (import, the rulebook's changes, cargo, system stats, following the game) and S0 to S5 (the layout solver, with its times) |
 | [`exobiology-and-journals.md`](exobiology-and-journals.md) | Exobiology steps 1 to 5; what is made of a member's journals: colonies, history, samples, the flight log, trips; the plugin's versions 0.5.0 to 0.8.0 (migrations `042`, `043`, `046`) |
 
+Each of the five ends with what the check of the sums of 27 and 28 December
+2026 changed in its subject.
+
 Elsewhere:
 
 - [`../pi-move.md`](../pi-move.md): the move to the Raspberry Pi, what was
