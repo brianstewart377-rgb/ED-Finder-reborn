@@ -134,11 +134,11 @@ def test_the_question_counts_what_the_records_hold(galaxy, tmp_path, capsys):  #
             elif number % 4 == 1:
                 flags.append((id64, key[1], when, None, True, None))
     # Two planets whose own record is younger than what was said of them: one found before, one new to everybody.
-    early = list(dict.fromkeys(flag[:2] for flag in flags if right_kind(by_number[flag[:2]])))[-2:]
+    early = list(dict.fromkeys(flag[:2] for flag in flags if right_kind(by_number[flag[:2]])))[:2]
     assert len(early) == 2
     flags = [flag for flag in flags if flag[:2] not in early]
-    flags += [(early[0][0], early[0][1], datetime(2016, 3, 1, tzinfo=timezone.utc), True, True, True),
-              (early[1][0], early[1][1], datetime(2016, 3, 2, tzinfo=timezone.utc), False, False, False),
+    flags += [(early[0][0], early[0][1], by_number[early[0]][7] + timedelta(hours=12), True, False, True),
+              (early[1][0], early[1][1], by_number[early[1]][7] + timedelta(hours=12), False, False, False),
               (NOWHERE, 3, BASE, True, True, None)]
     anchors = list(real.stations())
     galaxy.connection.execute(sql.SQL(
@@ -203,6 +203,7 @@ def test_the_question_counts_what_the_records_hold(galaxy, tmp_path, capsys):  #
         since_odyssey = sum(when >= ODYSSEY for when in known)
         far = min(math.dist(here, home) for home in homes)
         one.update(
+            n30=len(known), ody30=since_odyssey,
             A=share_name(checked, mapped), W=share_name(checked, walked), C=share_name(in_cells, mapped_in_cells),
             B="0 under 10 known" if len(known) < 10 else "1 under half" if since_odyssey / len(known) < 0.5
             else "2 to three quarters" if since_odyssey / len(known) < 0.75 else "3 three quarters and over",
@@ -219,6 +220,20 @@ def test_the_question_counts_what_the_records_hold(galaxy, tmp_path, capsys):  #
                 line[3].add(one["s"])
         return {key: (line[0], line[1], len(line[2]), len(line[3])) for key, line in sums.items()}
 
+    # The look around each system, statement by statement: how many known systems within 30 ly, and how many since Odyssey.
+    part_sql = re.search(r"read -r -d '' PART <<'SQL'\n(.*?)\nSQL\n", TEXT.read_text(encoding="utf-8"), re.S).group(1)
+    looked = set()
+    with heard(galaxy, body_flag_sighting=[
+            {"system_id64": s, "body_id": b, "source_record_ts": when, "observed_at": when, "walked": walked,
+             "mapped": mapped, "discovered": discovered} for s, b, when, walked, mapped, discovered in flags]):
+        for part in range(10):
+            rows = subprocess.run(
+                ["psql", "-X", "-q", "-At", "-d", galaxy.conninfo, "-v", f"galaxy={schema}", "-v", "parts=10", "-v", f"part={part}"],
+                input=part_sql, capture_output=True, text=True, check=True)
+            assert rows.stderr == ""
+            looked |= {tuple(line.split("|")[10:12]) for line in rows.stdout.splitlines() if line.startswith("P|")}
+    assert looked == {(str(one["n30"]), str(one["ody30"])) for one in found}
+    assert len(looked) >= 4 and any(int(since) for _, since in looked)
     assert tables(printed) == {
         "G": expected("A", "weight"), "G2": expected("A"), "N": expected("C", "weight"), "W": expected("W", "weight"),
         "H": expected("B", "weight"), "I": expected("A", "B"), "J": expected("A", "people", "weight"),
