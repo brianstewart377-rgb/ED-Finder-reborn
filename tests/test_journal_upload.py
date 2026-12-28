@@ -35,6 +35,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -50,7 +51,7 @@ from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.journal import store  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
-from edfinder_api.journal.event_contract import JOURNAL_READER  # noqa: E402
+from edfinder_api.journal.event_contract import JOURNAL_EVENT_ALLOWLIST, JOURNAL_READER  # noqa: E402
 from edfinder_api.main import connection_settings, init_connection  # noqa: E402
 from edfinder_api.routers import v3_journal as journal_route  # noqa: E402
 from tests.helpers.eddn_bodies import AIRLESS, line as real_line  # noqa: E402
@@ -346,6 +347,83 @@ def test_an_event_the_site_does_not_take_is_refused_and_nothing_is_kept(database
     answer = through_the_routes(database, scenario)
     assert answer.status_code == 422
     assert stored(database) == 0, "not the seven good events either: a batch is taken whole or not at all"
+
+
+# -- the line of a start of the game, which the table takes since migration 068 -----------
+
+# As the page sends it: three numbers of the game's line, side by side. The numbers are nobody's.
+START = {"timestamp": "2026-11-15T18:00:06Z", "event": "Statistics", "Organic_Data": 2,
+         "Organic_Data_Profits": 13350500, "Insurance_Claims": 2}
+OLD_RULE = """
+ALTER TABLE v3_private.journal_event DROP CONSTRAINT journal_event_event_type_check;
+ALTER TABLE v3_private.journal_event ADD CONSTRAINT journal_event_event_type_check
+    CHECK (event_type !~ '^Stat') NOT VALID;
+"""
+
+
+def with_a_start() -> tuple[dict, list[dict]]:
+    whose = {"timestamp": "2026-11-15T18:00:05Z", "event": "Commander", "FID": MY_FID, "Name": "Test Pilot"}
+    jump = {"timestamp": "2026-11-15T18:02:10Z", "event": "FSDJump", "StarSystem": "LP 634-1", "SystemAddress": 6131166483162,
+            "StarPos": [-23.34375, -9.78125, 28.1875], "JumpDist": 11.2, "FuelUsed": 1.9, "FuelLevel": 14.1}
+    return as_the_page_sends_it([whose, {**START, "Current_Wealth": 1000000, "Bank_Account": {"Insurance_Claims": 9}}, jump])
+
+
+def starts(connection) -> list:
+    return connection.execute(
+        "SELECT event_payload, event_key ? 'source_record_hash' FROM v3_private.journal_event WHERE event_type = 'Statistics'").fetchall()
+
+
+def test_of_the_line_of_a_start_three_numbers_are_kept_once(database, monkeypatch):
+    monkeypatch.setattr(store, "_takes_statistics", False)
+    file, events = with_a_start()
+
+    async def scenario(client):
+        return [(await client.post(UPLOAD, json=upload(file, events), headers=me())).json() for _ in range(2)]
+
+    first, second = through_the_routes(database, scenario)
+    assert (first["events_inserted"], second["events_inserted"]) == (3, 0)
+    assert starts(database) == [({"Organic_Data": 2, "Organic_Data_Profits": 13350500, "Insurance_Claims": 2}, True)]
+
+
+def test_before_migration_068_the_line_of_a_start_is_left_out_and_the_rest_is_kept(database, monkeypatch):
+    """The build may go on before the migration: one such line must not lose a member's upload."""
+    from tests.helpers import finder_seed
+
+    monkeypatch.setattr(store, "_takes_statistics", False)
+    file, events = with_a_start()
+
+    async def scenario(client):
+        sent = await client.post(UPLOAD, json=upload(file, events), headers=me())
+        assert sent.status_code == 200, sent.text
+        return sent.json()
+
+    database.execute(OLD_RULE)
+    try:
+        before = through_the_routes(database, scenario)
+        assert before["events_inserted"] == 2 and stored(database) == 2 and starts(database) == []
+        assert store._takes_statistics is False
+    finally:
+        finder_seed.apply_migration(database, 68)
+    # With the migration in, the same file sent again brings the line, and from then on it is not asked.
+    after = through_the_routes(database, scenario)
+    assert (after["files_skipped"], after["events_inserted"]) == (1, 1) and len(starts(database)) == 1
+    assert store._takes_statistics is True
+
+
+def test_migration_068_reads_no_row_and_can_be_run_again(database):
+    from tests.helpers import finder_seed
+
+    for _ in range(2):
+        finder_seed.apply_migration(database, 68)
+    rule, checked = database.execute(
+        "SELECT pg_get_constraintdef(oid), convalidated FROM pg_constraint "
+        "WHERE conrelid = 'v3_private.journal_event'::regclass AND conname = 'journal_event_event_type_check'").fetchone()
+    # Every kind the site takes, and no other; and added without looking at the rows there.
+    assert set(re.findall(r"'([A-Za-z]+)'", rule)) == set(JOURNAL_EVENT_ALLOWLIST) and len(JOURNAL_EVENT_ALLOWLIST) == 31
+    assert checked is False
+    text = (ROOT / "sql/v3/migrations/068_v3_journal_statistics.sql").read_text(encoding="utf-8")
+    assert "lock_timeout" in text and "NOT VALID" in text
+    assert not re.search(r"^\s*(UPDATE|INSERT|DELETE|SELECT|VALIDATE)\b", text, re.MULTILINE | re.IGNORECASE)
 
 
 # -- sending old journals again ------------------------------------------------------

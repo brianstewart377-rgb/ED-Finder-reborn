@@ -403,11 +403,13 @@ def sampled_here(connection) -> dict:
     return on_a_pool(connection, work)
 
 
-@pytest.mark.parametrize("lines, on_board", [(LOST_AND_AGAIN, 2), (AGAIN_AND_SOLD, 1)])
-def test_a_species_lost_with_a_death_and_sampled_again_is_on_board_again(site, lines, on_board):
+# What a sale leaves out is told apart: it may be sold or lost on another PC.
+@pytest.mark.parametrize("lines, on_board, apart", [(LOST_AND_AGAIN, 2, 0), (AGAIN_AND_SOLD, 0, 1)])
+def test_a_species_lost_with_a_death_and_sampled_again_is_on_board_again(site, lines, on_board, apart):
     send(site, {j.FIRST: lines})
     found = of_the_first(site)
     assert found == of_the_first(lines) and found["samples_total"] == on_board
+    assert [(one["why"], one["samples_total"]) for one in found["older"]] == [("not_in_sale", apart)] * apart
     # "You sampled it here on ...": the day of the one that was not lost.
     (done,) = sampled_here(site).values()
     assert {at.day for at in done.values()} == {7} and len(done) == 2
@@ -417,8 +419,9 @@ def test_a_species_lost_with_a_death_and_sampled_again_is_on_board_again(site, l
     assert upload.everything(site) == settled and of_the_first(site) == found
 
 
-@pytest.mark.parametrize("lines, on_board", [(LOST_AND_AGAIN, 2), (AGAIN_AND_SOLD, 1)])
-def test_lines_kept_before_and_sent_again_count_once_and_those_left_out_then_come_in(site, monkeypatch, lines, on_board):
+# What a sale leaves out is told apart: it may be sold or lost on another PC.
+@pytest.mark.parametrize("lines, on_board, apart", [(LOST_AND_AGAIN, 2, 0), (AGAIN_AND_SOLD, 0, 1)])
+def test_lines_kept_before_and_sent_again_count_once_and_those_left_out_then_come_in(site, monkeypatch, lines, on_board, apart):
     """Until December 2026 the second sampling was left out. The journal is sent again: what was
     kept stays the very row it was, and what was left out is added beside it."""
     with monkeypatch.context() as until_december:
@@ -432,6 +435,7 @@ def test_lines_kept_before_and_sent_again_count_once_and_those_left_out_then_com
     send(site, {j.FIRST: lines})
     found, mixed = of_the_first(site), rows_of(site)
     assert found == of_the_first(lines) and found["samples_total"] == on_board
+    assert [(one["why"], one["samples_total"]) for one in found["older"]] == [("not_in_sale", apart)] * apart
     assert set(kept) < set(mixed) and len(mixed) == len(set(mixed)) == len(lines) + 1
     assert set(written) < set(site.execute("SELECT xmin::text, event_key::text FROM v3_private.journal_event").fetchall())
     done, settled = sampled_here(site), upload.everything(site)

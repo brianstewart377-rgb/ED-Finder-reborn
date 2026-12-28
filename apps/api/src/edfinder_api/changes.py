@@ -70,9 +70,10 @@ class Changes(BaseModel):
     playing: str = ""
 
 
-# Lines of a journal after which something is on board no longer.
+# Lines of a journal after which something is on board no longer. The last is the game's
+# own count at a start, which can say that samples were sold or lost on another PC.
 OFF_THE_SHIP: Final = frozenset({
-    "SellOrganicData", "SellExplorationData", "MultiSellExplorationData", "Died", "Resurrect"})
+    "SellOrganicData", "SellExplorationData", "MultiSellExplorationData", "Died", "Resurrect", "Statistics"})
 
 
 def by_journal(lines: Iterable[str]) -> set[str]:

@@ -604,6 +604,13 @@ def test_one_whose_three_scans_are_taken_and_is_not_analysed_yet_is_begun_here_a
     life.elsewhere(MY_FID, answer)
     assert {name: (taken, done) for name, taken, done in boxes(life)}[BEGUN] == (3, False)
     assert sum(done for _, _, done in boxes(life)) == len(OTHER_PC) and life.spots_now(4)[0].left == 1
+    # The same answer again changes nothing; one that says it is finished ends it here too.
+    assert life.elsewhere(MY_FID, answer) in (None, False)
+    there = sits_down()
+    there.elsewhere(MY_FID, answer)
+    assert there.lines_now()[0] == "A 2: 1 kind left to sample"
+    there.elsewhere(MY_FID, site_says(*on_the_other_pc(begun=None), *three, j.sampled(BEGUN, j.WU_F_A2, MINUTE(45), "Analyse", logged=False)))
+    assert there.spots_now(4)[0] is None and not any("left to sample" in line for line in there.lines_now())
     # The last line comes here, and all is done.
     life.line(MY_FID, j.sampled(BEGUN, j.WU_F_A2, MINUTE(50), "Analyse", logged=False))
     assert life.lines_now() == ["\u2713 A 2: all sampled"]
@@ -664,7 +671,9 @@ def test_the_site_tells_only_of_the_system_sampled_last_and_not_of_what_is_sold_
     assert last() == [] and len(last(*here)) == 8 and last(*here)[-1] == (str(ITS_PLANET), BEGUN, 1)
     elsewhere = j.sampled("Frutexa Acus", ("5", 3, "Sol", "3"), MINUTE(45))
     assert last(*here, elsewhere) == [("3", "Frutexa Acus", 3)]
-    assert len(last(*here, j.sale(OTHER_PC[:2], MINUTE(50)))) == 6
+    # What a sale left out may be sold on another PC, and is told apart: only what is in the tool is sure.
+    assert last(*here, j.sale(OTHER_PC[:2], MINUTE(50))) == [(str(ITS_PLANET), BEGUN, 1)]
+    assert len(last(*here[6:], j.sale(OTHER_PC[:2], MINUTE(5)))) == 6
     assert last(*here, j.changed(j.DIED, MINUTE(50))) == []
 
 

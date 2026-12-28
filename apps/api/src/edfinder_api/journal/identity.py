@@ -27,7 +27,7 @@ _UINT64_MAX = (1 << 64) - 1
 _CONTENT_ADDRESSED_EVENTS = frozenset({
     'Fileheader', 'LoadGame', 'Commander', 'Died', 'Resurrect',
     'SellExplorationData', 'MultiSellExplorationData', 'FSDTarget',
-    'NavRoute', 'NavRouteClear',
+    'NavRoute', 'NavRouteClear', 'Statistics',
 })
 
 # Travel-chronology exception: repeated jumps to one system are distinct

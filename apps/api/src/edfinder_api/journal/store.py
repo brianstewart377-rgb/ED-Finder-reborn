@@ -26,7 +26,7 @@ from datetime import date, datetime, timezone
 
 import asyncpg
 
-from edfinder_api.journal.event_contract import JOURNAL_READER, strip_payload
+from edfinder_api.journal.event_contract import JOURNAL_READER, STATISTICS, strip_payload
 from edfinder_api.journal.identity import event_identity
 
 MAX_DAILY_EVENTS_PER_ACCOUNT = 200_000
@@ -541,6 +541,25 @@ async def _record_import(
     return private_import_id, source_run_id
 
 
+# Whether the table takes a ``Statistics`` line: migration 068 widens the rule on the kinds
+# of line, and before it the database would refuse the whole batch for one such line. So
+# until then that line is left out, and the rest is kept. The same question as in the
+# migration's heading. Asked until the answer is yes, and then never again.
+TAKES_STATISTICS_SQL = """
+SELECT EXISTS (SELECT 1 FROM pg_constraint
+                WHERE conrelid = to_regclass('v3_private.journal_event') AND contype = 'c'
+                  AND pg_get_constraintdef(oid) LIKE '%''Statistics''%')
+"""
+_takes_statistics = False
+
+
+async def takes_statistics(conn: asyncpg.Connection) -> bool:
+    global _takes_statistics
+    if not _takes_statistics:
+        _takes_statistics = bool(await conn.fetchval(TAKES_STATISTICS_SQL))
+    return _takes_statistics
+
+
 async def import_journal_batch(
     pool: asyncpg.Pool,
     *,
@@ -600,6 +619,8 @@ async def import_journal_batch(
                 'SELECT pg_advisory_xact_lock(hashtext($1::text)::bigint)',
                 str(account_id),
             )
+            if any(item.get('event_type') == STATISTICS for item in events) and not await takes_statistics(conn):
+                events = [item for item in events if item.get('event_type') != STATISTICS]
             known_today = kept_today.known(account_id)
             stored_today = known_today if known_today is not None else int(
                 await conn.fetchval(_KEPT_TODAY_SQL, account_id) or 0)

@@ -30,6 +30,9 @@ import {
   chartTop,
   credits,
   everyMonth,
+  goneElsewhereLine,
+  olderHeading,
+  olderInShort,
   lastMonths,
   isFinished,
   placeOf,
@@ -1025,6 +1028,123 @@ describe('a part of the journals that is missing', () => {
     bodies: 2,
     worth_cr: 812_400_000,
   };
+
+  it('tells apart what a sale left out, and says that it may be sold on another PC', async () => {
+    const left = {
+      why: 'not_in_sale' as const,
+      at: '2026-12-21T11:02:00Z',
+      samples: SECOND.samples,
+      samples_total: 3,
+      bodies: 0,
+      worth_cr: 152_300_000,
+    };
+    asked.mockResolvedValue(only({ older: [left], by_plugin: true }));
+    await openAndRead();
+    expect(
+      screen.getByRole('heading', {
+        name: 'If you die now you lose at least 108 M',
+      }),
+    ).toBeVisible();
+    expect(said('exo-lose')).not.toContain('since');
+    expect(said('exo-older')).toBe(
+      '3 older samples, 152 M, were not in your sale of 21 December, 11:02. They may be sold or lost on another PC. Bring it up to date',
+    );
+    expect(screen.getByTestId('exo-older-samples')).toHaveTextContent(
+      'Not in your last sale: sold or lost, perhaps',
+    );
+    // No part of these journals is missing, so it asks for the other PC's.
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Bring it up to date' }),
+    );
+    const panel = document.querySelector('#bring-up-to-date')!;
+    expect(panel).toBeVisible();
+    expect(panel).not.toHaveTextContent('Fill in what is missing');
+    expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it('says how many of them the game counted as sold elsewhere, and what it took off the board', async () => {
+    asked.mockResolvedValue(
+      only({
+        older: [
+          {
+            why: 'sold_elsewhere' as const,
+            at: '2026-12-21T11:02:00Z',
+            sold: 2,
+            samples: SECOND.samples,
+            samples_total: 5,
+            bodies: 0,
+            worth_cr: 300_000_000,
+          },
+        ],
+      }),
+    );
+    await openAndRead();
+    expect(said('exo-older')).toBe(
+      'You sold 2 of these 5 samples elsewhere before 21 December, 11:02. Which ones is not known, so none is in the sum. Bring it up to date',
+    );
+    expect(screen.getByTestId('exo-older-samples')).toHaveTextContent(
+      'Some of these were sold elsewhere: which is not known',
+    );
+    cleanup();
+    asked.mockResolvedValue(
+      only({
+        elsewhere: [
+          {
+            at: '2026-12-21T11:02:00Z',
+            samples: 6,
+            sold: 9,
+            paid_cr: 412_000_000,
+            ship_lost: false,
+          },
+        ],
+      }),
+    );
+    await openAndRead();
+    expect(said('exo-elsewhere')).toBe(
+      'You sold 9 samples for 412 M elsewhere before 21 December, 11:02. The 6 samples you had here are off the board. Bring it up to date',
+    );
+  });
+
+  it.each([
+    [
+      { samples: 8, sold: 0, ship_lost: true },
+      'You lost your ship elsewhere before 21 December, 11:02, and the 8 samples you had here with it.',
+    ],
+    [
+      { samples: 1, sold: 4, ship_lost: true },
+      'You sold 4 samples elsewhere and lost your ship before 21 December, 11:02. The 1 sample you had here is off the board.',
+    ],
+    [
+      { samples: 3, sold: 1, ship_lost: false, commander: 'Test Pilot' },
+      'Test Pilot sold 1 sample elsewhere before 21 December, 11:02. The 3 samples they had here are off the board.',
+    ],
+  ])('words what the game counted elsewhere: %j', (gone, words) => {
+    expect(
+      goneElsewhereLine(
+        { at: '2026-12-21T11:02:00Z', ...gone },
+        new Date('2026-12-22T12:00:00Z'),
+      ),
+    ).toBe(words);
+  });
+
+  it('says on Home in one line why older samples are in no sum', () => {
+    const one = { samples: [], samples_total: 2, bodies: 0, worth_cr: 1 };
+    const hole = { ...one, hole_from: 'x', hole_to: 'y' };
+    const left = { ...one, why: 'not_in_sale' as const, at: 'x' };
+    expect(olderInShort([hole, { ...hole, why: 'hole' }])).toBe(
+      '4 older samples may be sold or lost: part of your journals is missing.',
+    );
+    expect(olderInShort([left])).toBe(
+      '2 older samples may be sold or lost on another PC.',
+    );
+    expect(olderInShort([hole, left])).toBe(
+      '4 older samples may be sold or lost on another PC.',
+    );
+    expect(olderHeading([hole])).toBe(
+      'From before the part that is missing: sold or lost, perhaps',
+    );
+    expect(olderHeading([hole, left])).toBe('Sold or lost, perhaps');
+  });
 
   it('leaves what was there before it out of the sum, and says why', async () => {
     asked.mockResolvedValue(only({ older: [OLDER], by_plugin: true }));

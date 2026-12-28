@@ -308,14 +308,16 @@ def test_it_follows_what_comes_in_and_is_not_worked_out_for_anything_else(throug
             await after(plugin.sends(j.sampled("Concha Labiata", j.WU_F_A3, DAY(2), logged=True))),
             # A jump and a scan.
             await after(plugin.sends(f.jump(f.YU_P, f.ETA, DAY(3)), j.scanned(j.YR_U_3, DAY(3)))),
-            await after(plugin.sends(j.sale(["Frutexa Acus"], DAY(4)))),
             await after(plugin.says_nothing()),
             await after(plugin.says_nothing(False)),
-            await after(plugin.sends(j.changed(j.DIED, DAY(5))))]
+            # What a sale leaves out is told apart, and in no sum.
+            await after(plugin.sends(j.sale(["Frutexa Acus"], DAY(4)))),
+            await after(plugin.sends(j.sampled("Concha Labiata", j.WU_F_A2, DAY(5), logged=True))),
+            await after(plugin.sends(j.changed(j.DIED, DAY(6))))]
 
     assert through_the_plugin(scenario) == [
-        (5 * FRUTEXA, 1, 1), (5 * FRUTEXA + CONCHA, 2, 1), (5 * FRUTEXA + CONCHA, 2, 0), (CONCHA, 1, 1), (0, 0, 1),
-        (CONCHA, 1, 1), (0, 0, 1)]
+        (5 * FRUTEXA, 1, 1), (5 * FRUTEXA + CONCHA, 2, 1), (5 * FRUTEXA + CONCHA, 2, 0), (0, 0, 1),
+        (5 * FRUTEXA + CONCHA, 2, 1), (0, 0, 1), (CONCHA, 1, 1), (0, 0, 1)]
 
 
 @pytest.mark.db
@@ -393,8 +395,8 @@ def test_a_pc_that_did_not_send_what_they_did_there_is_named_as_the_pages_name_i
         # The other commander has something on board too, and was not there.
         await plugin.sends(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(2)), fid=SECOND_FID)
         found.append(await said(SECOND_FID))
-        # What is left was all taken since.
-        await plugin.sends(j.sale(["Frutexa Acus"], DAY(6)))
+        # What is left was all taken since: the sale was before it.
+        await plugin.sends(j.sale(["Frutexa Acus"], "2026-12-04T13:00:00Z"))
         found.append(await said())
         # Its box is ticked, and the evening comes.
         await plays(DAY(7))

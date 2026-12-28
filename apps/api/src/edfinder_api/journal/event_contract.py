@@ -1,4 +1,4 @@
-"""V3 journal event contract: the frozen 30-event allowlist and payload strips.
+"""V3 journal event contract: the frozen 31-event allowlist and payload strips.
 
 This server-side contract is authoritative. The web app's journal reader keeps
 a matching client-side allowlist (SUPPORTED_JOURNAL_EVENTS and EVENT_PAYLOAD_FIELDS in
@@ -15,6 +15,10 @@ from __future__ import annotations
 # journalParser.ts, and the two must be the same. Raise both whenever a field
 # is added. A file the site holds from any other reader then counts as one
 # worth sending again (journal/send_again.py), until it has been.
+#
+# Not raised for ``Statistics`` (December 2026): only the newest of those lines says
+# anything (exobiology/my_samples.py), and the next journal a member sends has one. It
+# was no reason to ask every member for all their files again.
 JOURNAL_READER = 'journal-import-worker-v4'
 
 # The same fields as read by ED-Finder's EDMC plugin (EXPLORATION_READER in
@@ -23,14 +27,19 @@ JOURNAL_READER = 'journal-import-worker-v4'
 # because it reads fewer kinds: only EXPLORATION_KINDS, which is what the owner
 # agreed the plugin may send, and only for members who tick the box. A file read
 # by the plugin alone still gains from an upload.
-EXPLORATION_READER = 'edmc-plugin-exploration-v6'
+EXPLORATION_READER = 'edmc-plugin-exploration-v7'
 # The plugin's readers that keep today's fields. v4 (plugin 0.6.0) and v5 (0.7.0)
 # kept the same ones and only left kinds out, deaths and codex entries, which the
 # plugin adds by itself or with "Send past journals": their files are no reason to
-# ask a member to upload (journal/send_again.py). When a field is added, only the
-# new reader belongs here.
+# ask a member to upload (journal/send_again.py). Nor are those of v6 (0.8.0 to 0.24.0),
+# which left out the game's count of samples sold: the next start of the game writes it
+# again. When a field is added, only the new reader belongs here.
 EXPLORATION_READERS_TODAY: frozenset[str] = frozenset({
-    'edmc-plugin-exploration-v4', 'edmc-plugin-exploration-v5', EXPLORATION_READER})
+    'edmc-plugin-exploration-v4', 'edmc-plugin-exploration-v5', 'edmc-plugin-exploration-v6', EXPLORATION_READER})
+STATISTICS = 'Statistics'
+# What is kept of it. The game writes each inside a part of the line (``Exobiology``,
+# ``Bank_Account``); whoever sends the line sends these three alone, side by side.
+STATISTICS_FIELDS = ('Organic_Data', 'Organic_Data_Profits', 'Insurance_Claims')
 EXPLORATION_KINDS: frozenset[str] = frozenset({
     # Jumps.
     'FSDJump', 'CarrierJump',
@@ -45,6 +54,11 @@ EXPLORATION_KINDS: frozenset[str] = frozenset({
     # Deaths, and how the commander came back: what is not sold is lost with
     # them. The plugin sends that it happened, and never who did it or the cost.
     'Died', 'Resurrect',
+    # Three numbers of the line the game writes at each start: how many samples the
+    # commander has ever sold, what those paid, and how many ships they have lost.
+    # They say what was sold or lost on a PC that sends nothing. Nothing else of that
+    # line is sent or kept: it also holds their money, fines and crimes.
+    STATISTICS,
 })
 
 JOURNAL_EVENT_ALLOWLIST: frozenset[str] = frozenset({
@@ -54,7 +68,7 @@ JOURNAL_EVENT_ALLOWLIST: frozenset[str] = frozenset({
     'Liftoff', 'LoadGame', 'Location', 'MultiSellExplorationData',
     'NavRoute', 'NavRouteClear', 'Resurrect', 'SAAScanComplete',
     'SAASignalsFound', 'Scan', 'ScanOrganic', 'Screenshot',
-    'SellExplorationData', 'SellOrganicData', 'Touchdown',
+    'SellExplorationData', 'SellOrganicData', 'Statistics', 'Touchdown',
 })
 
 # Per-event allowed payload fields — verbatim mirror of the client parser's
@@ -149,6 +163,7 @@ _PARSER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     'SellExplorationData': ('Systems', 'Discovered', 'BaseValue', 'Bonus', 'TotalEarnings'),
     'SellOrganicData': ('MarketID', 'BioData'),
+    STATISTICS: STATISTICS_FIELDS,
     'Touchdown': (
         'StarSystem', 'SystemAddress', 'Body', 'BodyID', 'BodyName', 'Latitude',
         'Longitude', 'PlayerControlled', 'NearestDestination',

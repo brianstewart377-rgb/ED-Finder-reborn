@@ -6,7 +6,7 @@ export interface JournalImportObservationInput {
   observation_key: string;
   source_file: string;
   source_offset?: number;
-  event_type: 'ApproachBody' | 'CarrierJump' | 'CodexEntry' | 'Commander' | 'Died' | 'Disembark' | 'Docked' | 'Embark' | 'Fileheader' | 'FSDJump' | 'FSDTarget' | 'FSSAllBodiesFound' | 'FSSBodySignals' | 'FSSDiscoveryScan' | 'LeaveBody' | 'Liftoff' | 'LoadGame' | 'Location' | 'MultiSellExplorationData' | 'NavRoute' | 'NavRouteClear' | 'Resurrect' | 'SAAScanComplete' | 'SAASignalsFound' | 'Scan' | 'ScanOrganic' | 'Screenshot' | 'SellExplorationData' | 'SellOrganicData' | 'Touchdown';
+  event_type: 'ApproachBody' | 'CarrierJump' | 'CodexEntry' | 'Commander' | 'Died' | 'Disembark' | 'Docked' | 'Embark' | 'Fileheader' | 'FSDJump' | 'FSDTarget' | 'FSSAllBodiesFound' | 'FSSBodySignals' | 'FSSDiscoveryScan' | 'LeaveBody' | 'Liftoff' | 'LoadGame' | 'Location' | 'MultiSellExplorationData' | 'NavRoute' | 'NavRouteClear' | 'Resurrect' | 'SAAScanComplete' | 'SAASignalsFound' | 'Scan' | 'ScanOrganic' | 'Screenshot' | 'SellExplorationData' | 'SellOrganicData' | 'Statistics' | 'Touchdown';
   observed_at?: string | null;
   system_id64?: string | null;
   system_name?: string | null;

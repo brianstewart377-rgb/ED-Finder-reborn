@@ -54,7 +54,7 @@ def test_only_what_another_pc_sends_and_this_one_does_not_is_offered():
     assert pc.missing() == ["exploration"]
     assert pc.offer(pc.missing()) == (
         "In the last 30 days ED-Finder was also sent your exploration (jumps, scans, mapping, samples, codex entries, "
-        "sales and deaths). This PC does not send that now.")
+        "sales, deaths, and the game's count of samples sold and ships lost). This PC does not send that now.")
     pc.told(["exploration", "carrier"])
     assert pc.offer(pc.missing()).count(" and where your fleet carrier is. This PC") == 1
     for nothing in (None, "exploration", {}, []):

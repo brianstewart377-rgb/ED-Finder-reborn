@@ -163,15 +163,20 @@ class ExobiologyIncome(_Model):
 
 
 class ExobiologyOlder(_Model):
-    """What one commander had on board before a hole in their journals: a time
-    of play that never reached the site. It may be sold or lost since, so it is
-    in no sum."""
+    """What one commander has that may be sold or lost already, so it is in no
+    sum. ``why``: "hole", it was on board before a time of play that never reached
+    the site; "not_in_sale", it was not in their sale at ``at``, and a sale is of
+    everything; "sold_elsewhere", the game's own count at its start at ``at`` says
+    that ``sold`` of these were sold in no sale that is here."""
 
     # For a member with more than one.
     commander: Optional[str] = None
-    # From the last line before the hole to the first after it.
-    hole_from: datetime
-    hole_to: datetime
+    why: Literal["hole", "not_in_sale", "sold_elsewhere"] = "hole"
+    # From the last line before the hole to the first after it. Only for "hole".
+    hole_from: Optional[datetime] = None
+    hole_to: Optional[datetime] = None
+    at: Optional[datetime] = None
+    sold: Optional[int] = None
     # The best paid of them, and how many there are.
     samples: list[ExobiologySample]
     samples_total: int
@@ -191,6 +196,24 @@ class ExobiologyUnseen(_Model):
     # When that was, probably. None where it cannot be told.
     hole_from: Optional[datetime] = None
     hole_to: Optional[datetime] = None
+
+
+class ExobiologyElsewhere(_Model):
+    """The game's own count, at its start at ``at``, said that the samples this
+    commander had on board here were sold or lost before it, on a PC that sent
+    nothing of it. They are off the board."""
+
+    # For a member with more than one.
+    commander: Optional[str] = None
+    at: datetime
+    # How many were on board here.
+    samples: int
+    # How many the game counted as sold that are in no sale here, and what they
+    # paid, where it said.
+    sold: int
+    paid_cr: Optional[int] = None
+    # A ship was lost there, and what was on board with it.
+    ship_lost: bool
 
 
 class ExobiologyHolding(_Model):
@@ -230,6 +253,8 @@ class ExobiologyHolding(_Model):
     total_cr: int
     # Not in any figure above.
     older: list[ExobiologyOlder] = []
+    # Told for two weeks.
+    elsewhere: list[ExobiologyElsewhere] = []
     # The newest such sale of each commander, for two weeks of play after it.
     unseen: list[ExobiologyUnseen] = []
     last_death: Optional[ExobiologyDeath] = None
@@ -278,12 +303,16 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
             worth_cr=view.scans.worth_cr, complete=view.scans.complete),
         total_cr=view.total_cr,
         older=[ExobiologyOlder(
-            commander=one.commander, hole_from=one.hole.start, hole_to=one.hole.end,
+            commander=one.commander, why=one.why, hole_from=one.hole and one.hole.start,
+            hole_to=one.hole and one.hole.end, at=one.at, sold=one.sold,
             samples=[_sample(sample) for sample in one.samples[:my_samples.LISTED_MAX]],
             samples_total=len(one.samples), bodies=one.bodies, worth_cr=one.worth_cr) for one in view.older],
         unseen=[ExobiologyUnseen(
             commander=one.commander, sold_at=one.sold_at, samples=one.samples,
             hole_from=one.hole and one.hole.start, hole_to=one.hole and one.hole.end) for one in view.unseen],
+        elsewhere=[ExobiologyElsewhere(
+            commander=one.commander, at=one.at, samples=one.samples, sold=one.sold, paid_cr=one.paid_cr,
+            ship_lost=one.ship_lost) for one in view.elsewhere],
         last_death=view.last_death and ExobiologyDeath(at=view.last_death.at, ship_lost=view.last_death.ship_lost),
         income=[ExobiologyIncome(month=month, samples_cr=samples, scans_cr=scans)
                 for month, (samples, scans) in view.months.items()])

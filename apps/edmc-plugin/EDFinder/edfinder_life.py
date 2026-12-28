@@ -837,8 +837,8 @@ class Planets:
     def elsewhere(self, told: "list[Any]", as_of: float) -> bool:
         """What ED-Finder has of their samples on board, from every PC of theirs, up to its newest line
         (``as_of``): what this PC's game never wrote is marked here. A kind is only ever marked by it,
-        never unmarked, and one is done only where ED-Finder says that it is finished. After a sale or a death that ED-Finder has not heard of, nothing of it is taken;
-        and the one that is begun is not, once this PC's game has written of a sample after it."""
+        never unmarked, and one is done only where ED-Finder says that it is finished. After a sale or
+        a death that ED-Finder has not heard of, nothing of it is taken; and the one that is begun is not, once this PC's game has written of a sample after it."""
         if self.gone_at > as_of:
             return False
         changed = False
@@ -858,7 +858,8 @@ class Planets:
             here = int(system) == self.system
             planet = self._planet(number) if here else self.sampled.setdefault((int(system), number), Planet())
             kind = self._kind(planet, {"Genus": genus, "Genus_Localised": one.get("genus_name")})
-            if kind.done or kind.taken >= scans:
+            # One with all three taken here, and since written down as done there, is done.
+            if kind.done or (kind.taken >= scans and not done):
                 continue
             species, name, logged = one.get("species"), one.get("name"), one.get("logged")
             if kind.species is None and isinstance(species, str) and species:

@@ -2272,6 +2272,40 @@ export type ExobiologyDeath = {
 };
 
 /**
+ * ExobiologyElsewhere
+ *
+ * The game's own count, at its start at ``at``, said that the samples this
+ * commander had on board here were sold or lost before it, on a PC that sent
+ * nothing of it. They are off the board.
+ */
+export type ExobiologyElsewhere = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Sold
+     */
+    sold: number;
+    /**
+     * Paid Cr
+     */
+    paid_cr?: number | null;
+    /**
+     * Ship Lost
+     */
+    ship_lost: boolean;
+};
+
+/**
  * ExobiologyFind
  *
  * One species on one planet.
@@ -2449,6 +2483,10 @@ export type ExobiologyHolding = {
      * Older
      */
     older?: Array<ExobiologyOlder>;
+    /**
+     * Elsewhere
+     */
+    elsewhere?: Array<ExobiologyElsewhere>;
     /**
      * Unseen
      */
@@ -2687,9 +2725,11 @@ export type ExobiologyNothingOnBoard = {
 /**
  * ExobiologyOlder
  *
- * What one commander had on board before a hole in their journals: a time
- * of play that never reached the site. It may be sold or lost since, so it is
- * in no sum.
+ * What one commander has that may be sold or lost already, so it is in no
+ * sum. ``why``: "hole", it was on board before a time of play that never reached
+ * the site; "not_in_sale", it was not in their sale at ``at``, and a sale is of
+ * everything; "sold_elsewhere", the game's own count at its start at ``at`` says
+ * that ``sold`` of these were sold in no sale that is here.
  */
 export type ExobiologyOlder = {
     /**
@@ -2697,13 +2737,25 @@ export type ExobiologyOlder = {
      */
     commander?: string | null;
     /**
+     * Why
+     */
+    why?: 'hole' | 'not_in_sale' | 'sold_elsewhere';
+    /**
      * Hole From
      */
-    hole_from: string;
+    hole_from?: string | null;
     /**
      * Hole To
      */
-    hole_to: string;
+    hole_to?: string | null;
+    /**
+     * At
+     */
+    at?: string | null;
+    /**
+     * Sold
+     */
+    sold?: number | null;
     /**
      * Samples
      */

@@ -124,11 +124,16 @@ def test_the_plugin_and_the_site_agree_on_the_kinds_and_the_fields():
     assert set(plugin.EXPLORED) == KINDS
     assert plugin.EXPLORATION_READER == event_contract.EXPLORATION_READER
     assert plugin.EXPLORATION_READER in event_contract.EXPLORATION_READERS_TODAY
-    # The plugin sends deaths since v5 and codex entries since v6. The fields of the others are
-    # those of v4, so nobody is asked to upload everything again: the page's reader keeps its number.
-    assert {"edmc-plugin-exploration-v4", "edmc-plugin-exploration-v5"} < event_contract.EXPLORATION_READERS_TODAY
+    # The plugin sends deaths since v5, codex entries since v6 and the game's own count since v7.
+    # The fields of the others are those of v4, so nobody is asked to upload everything again: the
+    # page's reader keeps its number.
+    assert {"edmc-plugin-exploration-v4", "edmc-plugin-exploration-v5", "edmc-plugin-exploration-v6"} < (
+        event_contract.EXPLORATION_READERS_TODAY)
     assert (event_contract.EXPLORATION_READER, event_contract.JOURNAL_READER) == (
-        "edmc-plugin-exploration-v6", "journal-import-worker-v4")
+        "edmc-plugin-exploration-v7", "journal-import-worker-v4")
+    # Of the line of a start of the game: three numbers, each from inside one part of it.
+    assert plugin.EXPLORED[plugin.STATISTICS] == event_contract.STATISTICS_FIELDS == tuple(plugin.COUNTED_IN)
+    assert set(plugin.COUNTED_IN.values()) == {"Exobiology", "Bank_Account"}
     for kind, fields in plugin.EXPLORED.items():
         if kind not in plugin.SENT_IN_PART:
             assert {*fields, "GameVersion", "GameBuild"} == event_contract.EVENT_PAYLOAD_ALLOWLIST[kind], kind
@@ -144,7 +149,7 @@ def test_the_plugin_and_the_site_agree_on_the_kinds_and_the_fields():
 
 def test_every_line_is_sent_as_the_page_sends_it(tmp_path):
     """The same fingerprint, time, place in the file and fields, line by line."""
-    assert {event["event_type"] for event in SHARED} == KINDS and len(SHARED) == ALL == 30
+    assert {event["event_type"] for event in SHARED} == KINDS and len(SHARED) == ALL == 31
     page = [as_kept(event) for event in SHARED]
     live, whole = Site(), Site()
     out, _, _, clock = pc(tmp_path, live, Settings(True))
@@ -456,7 +461,8 @@ def test_a_member_from_before_is_asked_first_and_no_death_goes_until_then(tmp_pa
     for _ in range(3):
         out.one_round()
         clock.now += 1000
-    assert sum(len(body["events"]) for body in bodies(site)) == 2 * (ALL - 7) and deaths_sent(site) == []
+    # Nor a codex entry, nor the game's count, which the box did not cover then either.
+    assert sum(len(body["events"]) for body in bodies(site)) == 2 * (ALL - 8) and deaths_sent(site) == []
     # OK in the settings, pressed for something else with the box as it was, does not answer it.
     choice.choose(True)
     assert choice.must_say()
@@ -506,6 +512,68 @@ def test_after_a_death_from_the_plugin_nothing_is_left_to_lose(tmp_path):
                 for one in read]
         found = my_samples.carried(rows)
         assert found.last_death.ship_lost is ship_lost and (found.ship_lost_at is not None) is ship_lost
+
+
+# -- the game's own count, which it did not cover before 0.25.0 ------------------------------------
+
+START_OF_THE_GAME = next(line for line in JOURNAL.split(b"\r\n") if b'"Statistics"' in line)
+
+
+def counts_sent(site) -> list[dict]:
+    return [event["payload"] for body in bodies(site) for event in body["events"] if event["event_type"] == plugin.STATISTICS]
+
+
+def test_of_the_line_of_a_start_three_numbers_are_sent_and_nothing_else():
+    whole = json.loads(START_OF_THE_GAME)
+    assert {"Bank_Account", "Crime", "Combat", "Exploration", "Exobiology"} < set(whole) and whole["Bank_Account"]["Current_Wealth"]
+    (line,) = [one.event for one in plugin.ExplorationFile(NAME).read_all(JOURNAL) if one.event["event_type"] == plugin.STATISTICS]
+    assert line["payload"] == {"Organic_Data": 2, "Organic_Data_Profits": 13350500, "Insurance_Claims": 2}
+    assert line == next(event for event in SHARED if event["event_type"] == plugin.STATISTICS)
+    # And the site keeps no more of it, whatever it is sent.
+    assert event_contract.strip_payload("Statistics", {**line["payload"], "Current_Wealth": 5, "Bank_Account": {"x": 1}})[0] == line["payload"]
+    assert plugin.counts_of({"Exobiology": {"Organic_Data": 0}}) == {"Organic_Data": 0}
+    # A line that does not say how many samples were sold is not sent.
+    for odd in ({}, {"Bank_Account": {"Insurance_Claims": 2}}, {"Exobiology": {"Organic_Data": "2"}}, {"Exobiology": {"Organic_Data": True}},
+                {"Exobiology": {"Organic_Data": -1}}, {"Exobiology": [2]}, {"Organic_Data": 2}):
+        assert plugin.counts_of(odd) is None, odd
+
+
+def test_who_ticked_the_box_before_its_words_named_the_count_sends_none_until_they_say_yes(tmp_path, monkeypatch, window):
+    site, config = Site(), FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: "3", plugin.EXPLORE_SETTING: plugin.YES,
+                                         plugin.DEATHS_SETTING: plugin.YES, plugin.CODEX_SETTING: plugin.YES})
+    choice, unread = plugin.ExploreChoice(lambda: config), plugin.Unread(lambda: config)
+    assert choice.on() and choice.codex() and not choice.counts()
+    plugin.tell_of_the_new(config, unread)
+    assert unread.text() == plugin.NEW_LINE_COUNTS
+    out, _, _, clock = pc(tmp_path, site, config)
+    out.one_round()
+    assert sum(len(body["events"]) for body in bodies(site)) == ALL - 1 and counts_sent(site) == []
+    # OK pressed for another tab says nothing of it; with this one before them it does.
+    choice.choose(True, seen=False)
+    assert not choice.counts()
+    choice.choose(True)
+    assert choice.counts()
+    clock.now += 1000
+    plugin.queue_past_exploration([tmp_path / NAME], out, lambda text: None)
+    out.one_round()
+    assert counts_sent(site) == [{"Organic_Data": 2, "Organic_Data_Profits": 13350500, "Insurance_Claims": 2}]
+    # Taking the tick out takes the yes with it, and one who ticks it anew has read the words.
+    choice.choose(False)
+    assert not choice.counts() and config.get_str(plugin.COUNTS_SETTING) == ""
+    choice.choose(True)
+    assert choice.counts()
+
+
+def test_ok_in_the_settings_puts_the_line_about_the_count_away(window, monkeypatch):
+    config = window.config
+    config.set(plugin.EXPLORE_SETTING, plugin.YES)
+    unread, choice = plugin.Unread(lambda: config), plugin.ExploreChoice(lambda: config)
+    plugin.tell_of_the_new(config, unread)
+    assert plugin.NEW_LINE_COUNTS in unread.text() and not choice.counts()
+    press_ok(monkeypatch, True, seen=False)
+    assert plugin.NEW_LINE_COUNTS in unread.text() and not choice.counts()
+    press_ok(monkeypatch, True)
+    assert plugin.NEW_LINE_COUNTS not in unread.text() and choice.counts()
 
 
 # -- codex entries, which it did not cover before 0.17.0 -----------------------------------------
@@ -812,7 +880,8 @@ def test_the_address_takes_only_what_the_plugin_sends():
 
 def test_one_odd_line_does_not_lose_the_rest():
     events = [event.model_dump() for event in route.PluginJournalLines(**asked()).events]
-    jump, odd = events[0], [{"StarSystem": "Nowhere"}, {"SystemAddress": "-5"}, {"SystemAddress": SYSTEM, "x": "a\0b"}]
+    jump = next(event for event in events if event["event_type"] == "FSDJump")
+    odd = [{"StarSystem": "Nowhere"}, {"SystemAddress": "-5"}, {"SystemAddress": SYSTEM, "x": "a\0b"}]
     good, reasons = route.readable([*({**jump, "payload": payload} for payload in odd), *events])
     assert good == events and len(reasons) == 3
 
@@ -1007,10 +1076,11 @@ def test_only_a_linked_commanders_lines_with_a_live_key_and_only_the_account_rea
 
 def test_an_odd_line_is_refused_and_the_rest_kept_and_the_days_limit_holds(database, monkeypatch):
     events = asked()["events"]
-    odd = {**events[0], "payload": {"StarSystem": "Nowhere"}}
+    jump = next(at for at, event in enumerate(events) if event["event_type"] == "FSDJump")
+    odd = {**events[jump], "payload": {"StarSystem": "Nowhere"}}
 
     async def scenario(client, key):
-        some = await taken(client, key, asked(events=[odd, *events[1:3]]))
+        some = await taken(client, key, asked(events=[odd, *events[jump + 1:jump + 3]]))
         monkeypatch.setattr(store, "MAX_DAILY_EVENTS_PER_ACCOUNT", 5)
         return some, (await by_plugin(client, key, asked())).status_code, stored(database)
 

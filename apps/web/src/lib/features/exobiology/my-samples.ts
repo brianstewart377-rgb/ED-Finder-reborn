@@ -3,6 +3,7 @@
 // the months the chart shows.
 import { counted, figure, LANGUAGE } from '$lib/words/figures';
 import type {
+  ExobiologyElsewhere,
   ExobiologyHolding,
   ExobiologyIncome,
   ExobiologyOlder,
@@ -67,8 +68,15 @@ export function freshLine(
     : 'ED-Finder has no journals of this commander yet.';
 }
 
-/** What was on board before a hole in the journals, and why it is in no sum. */
+/** What may be sold or lost already, and why it is in no sum: it was on board
+ * before a hole in the journals, or a sale left it out, or the game counted
+ * some of it as sold where no sale is known. */
 export function olderLine(older: ExobiologyOlder, now: Date): string {
+  const samples = counted(older.samples_total, 'older sample');
+  if (older.why === 'not_in_sale' && older.at)
+    return `${samples}, ${credits(older.worth_cr)}, ${older.samples_total === 1 ? 'was' : 'were'} not in ${older.commander ? `${older.commander}’s` : 'your'} sale of ${atTime(older.at, now)}. ${older.samples_total === 1 ? 'It' : 'They'} may be sold or lost on another PC.`;
+  if (older.why === 'sold_elsewhere' && older.at)
+    return `${older.commander ?? 'You'} sold ${figure(older.sold ?? 0, 0)} of these ${counted(older.samples_total, 'sample')} elsewhere before ${atTime(older.at, now)}. Which ${older.sold === 1 ? 'one' : 'ones'} is not known, so none is in the sum.`;
   const what = [
     ...(older.samples_total > 0
       ? [counted(older.samples_total, 'older sample')]
@@ -86,7 +94,51 @@ export function olderLine(older: ExobiologyOlder, now: Date): string {
       : []),
   ].join(' and ');
   const whose = older.commander ? `${older.commander}’s` : 'your';
-  return `${what}, ${credits(older.worth_cr)}, may be sold or lost: part of ${whose} journals is missing, from ${atTime(older.hole_from, now)} to ${atTime(older.hole_to, now)}.`;
+  const when =
+    older.hole_from && older.hole_to
+      ? `, from ${atTime(older.hole_from, now)} to ${atTime(older.hole_to, now)}`
+      : '';
+  return `${what}, ${credits(older.worth_cr)}, may be sold or lost: part of ${whose} journals is missing${when}.`;
+}
+
+/** The heading over those samples in the list. */
+export function olderHeading(older: readonly ExobiologyOlder[]): string {
+  const why = new Set(older.map((one) => one.why ?? 'hole'));
+  if (why.size !== 1) return 'Sold or lost, perhaps';
+  if (why.has('not_in_sale'))
+    return 'Not in your last sale: sold or lost, perhaps';
+  if (why.has('sold_elsewhere'))
+    return 'Some of these were sold elsewhere: which is not known';
+  return 'From before the part that is missing: sold or lost, perhaps';
+}
+
+/** The same in one line, for Home. */
+export function olderInShort(older: readonly ExobiologyOlder[]): string {
+  const samples = counted(
+    older.reduce((sum, one) => sum + one.samples_total, 0),
+    'older sample',
+  );
+  return older.every((one) => (one.why ?? 'hole') === 'hole')
+    ? `${samples} may be sold or lost: part of your journals is missing.`
+    : `${samples} may be sold or lost on another PC.`;
+}
+
+/** What the game's own count took off the board: sold or lost on a PC that
+ * sent nothing of it. */
+export function goneElsewhereLine(
+  gone: ExobiologyElsewhere,
+  now: Date,
+): string {
+  const who = gone.commander ?? 'You';
+  const their = gone.commander ? 'their' : 'your';
+  const before = `before ${atTime(gone.at, now)}`;
+  const here = `${counted(gone.samples, 'sample')} ${who === 'You' ? 'you' : 'they'} had here`;
+  if (gone.sold === 0)
+    return `${who} lost ${their} ship elsewhere ${before}, and the ${here} with it.`;
+  const sold = `${who} sold ${counted(gone.sold, 'sample')}${gone.paid_cr ? ` for ${credits(gone.paid_cr)}` : ''} elsewhere`;
+  return gone.ship_lost
+    ? `${sold} and lost ${their} ship ${before}. The ${here} ${gone.samples === 1 ? 'is' : 'are'} off the board.`
+    : `${sold} ${before}. The ${here} ${gone.samples === 1 ? 'is' : 'are'} off the board.`;
 }
 
 /** Samples that were sold and never seen here, and when they are from. */
@@ -108,7 +160,9 @@ export function stillMissing(
 ): MissingPart | undefined {
   return 'sold_at' in part
     ? holding?.unseen?.find((one) => one.sold_at === part.sold_at)
-    : holding?.older?.find((one) => one.hole_from === part.hole_from);
+    : holding?.older?.find(
+        (one) => one.hole_from && one.hole_from === part.hole_from,
+      );
 }
 
 /** The game has written the sample down as done. An answer from before the
