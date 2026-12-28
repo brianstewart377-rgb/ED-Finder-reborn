@@ -1597,7 +1597,9 @@ describe('the front page of a member', () => {
   });
 
   it('says how far that is from where they are now, and whose place it is', async () => {
-    const [, { system }] = TARGETS.stops;
+    // A system of the list that is neither its first nor where it was looked for.
+    const [, , { system }] = TARGETS.stops;
+    expect(system.id64).not.toBe(TARGETS.start.id64);
     const seen = (one: { id64: string; name: string }, minutesAgo: number) => ({
       system: one,
       place: TARGETS.places[one.id64],

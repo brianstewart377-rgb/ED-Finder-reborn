@@ -103,9 +103,9 @@
       "evidence": "known",
       "pay_cr": 154498578,
       "pay_if_there_cr": 183000400,
-      "minutes": 95.0,
+      "minutes": 84.5,
       "minutes_if_nothing": 3.47,
-      "cr_per_hour": 97560383,
+      "cr_per_hour": 109680804,
       "targets": [
         {
           "body_id": "684547772010989795",
@@ -256,7 +256,7 @@
             "least_with_bonus_cr": 106217000,
             "most_with_bonus_cr": 328459500
           },
-          "minutes": 93.69,
+          "minutes": 83.19,
           "far_minutes": null,
           "gravity_g": 0.202514530437443,
           "temperature_k": 193.912018,
