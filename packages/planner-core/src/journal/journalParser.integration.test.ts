@@ -73,6 +73,7 @@ describe('BigInt-safe streaming journal parser', () => {
       } : {}),
       ...(bodyEvent(event) ? { BodyName: 'Coverage A 1', BodyID: 0 } : {}),
       ...(event === 'ScanOrganic' ? { ScanType: 'Analyse', Species: '$Species_Bacterium_01;' } : {}),
+      ...(event === 'Statistics' ? { Exobiology: { Organic_Data: 2 } } : {}),
       ...(event === 'Screenshot' ? {
         Filename: 'C:\\Users\\Commander\\Pictures\\Screenshot_0001.bmp',
         Width: 3840,

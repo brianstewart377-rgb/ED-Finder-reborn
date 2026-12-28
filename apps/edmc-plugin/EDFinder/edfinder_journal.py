@@ -41,8 +41,15 @@ CARRIER_WHERE = frozenset({"CarrierLocation", "CarrierJumpRequest", "CarrierJump
 # fields sent of each. The same fields as the Account page's upload sends
 # (apps/api/src/edfinder_api/journal/event_contract.py), but for SENT_IN_PART; a test
 # checks it. The reader's number goes up with every field or kind added.
-EXPLORATION_READER = "edmc-plugin-exploration-v6"
+EXPLORATION_READER = "edmc-plugin-exploration-v7"
 CODEX = "CodexEntry"
+# The line the game writes at each start, with all it counts of a commander: their money,
+# fines, crimes, trade, kills. Three of its numbers are sent, and nothing else of it is read:
+# how many samples they have ever sold, what those paid, and how many ships they have lost.
+# ED-Finder sees from them what was sold or lost on a PC that sends nothing. Each is inside
+# a part of the line; they are sent side by side, under their own names.
+STATISTICS = "Statistics"
+COUNTED_IN = {"Organic_Data": "Exobiology", "Organic_Data_Profits": "Exobiology", "Insurance_Claims": "Bank_Account"}
 EXPLORED = {
     "FSDJump": ("StarSystem", "SystemAddress", "StarPos", "StarClass", "JumpDist", "FuelUsed", "FuelLevel"),
     "CarrierJump": ("StarSystem", "SystemAddress", "StarPos", "Body", "BodyID", "BodyType", "Docked",
@@ -75,6 +82,7 @@ EXPLORED = {
     # another player's name, and what coming back cost stay on this PC.
     "Died": (),
     "Resurrect": ("Option",),
+    STATISTICS: tuple(COUNTED_IN),
 }
 DEATHS = frozenset({"Died", "Resurrect"})
 # Of these the page's upload sends more than the plugin.
@@ -235,6 +243,18 @@ def as_the_page_writes(value: Any, key: str = "") -> Any:
     return value
 
 
+def counts_of(entry: dict) -> Optional[dict]:
+    """The three numbers of a ``Statistics`` line; None where it does not say how many samples
+    were sold, as then it says nothing that ED-Finder uses."""
+    out = {}
+    for name, part in COUNTED_IN.items():
+        inside = entry.get(part)
+        value = inside.get(name) if isinstance(inside, dict) else None
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            out[name] = value
+    return out if "Organic_Data" in out else None
+
+
 def _words(value: Any) -> Optional[str]:
     return value.strip(JS_SPACE) or None if isinstance(value, str) else None
 
@@ -333,7 +353,12 @@ class ExplorationFile:
         if (fields is None or self.fid is None or self.unclear
                 or not isinstance(at, str) or not JOURNAL_TIME.fullmatch(at)):
             return None
-        payload = {name: as_the_page_writes(entry[name], name) for name in fields if entry.get(name) is not None}
+        if kind == STATISTICS:
+            payload = counts_of(entry)
+            if payload is None:
+                return None
+        else:
+            payload = {name: as_the_page_writes(entry[name], name) for name in fields if entry.get(name) is not None}
         if kind in WITH_GAME_VERSION:
             if self.version:
                 payload["GameVersion"] = self.version

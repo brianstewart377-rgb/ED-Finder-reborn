@@ -483,7 +483,8 @@ you switch it on:
    **not** sent, until you press **OK, read**.
 
 - **What is sent:** your jumps (and your fleet carrier's, with you aboard), your
-  scans, mapping, samples, codex entries, your sales of scans and samples, and your deaths. Each
+  scans, mapping, samples, codex entries, your sales of scans and samples, your deaths, and
+  the game's own count of samples sold and ships lost. Each
   has its time and place, the name of the journal file, and your commander's
   Frontier ID. They go every couple of minutes; a sale or a death, and what
   waits before it, at once; and the rest when you close the game.
@@ -492,6 +493,11 @@ you switch it on:
   what coming back cost.
 - **Of a codex entry:** what you found, the region, the system and the planet, and where
   on the planet if the game says. Not what it paid.
+- **Of the game's own count:** at each start the game writes a line with all it counts of
+  you. Three numbers of it are sent: how many samples you have ever sold, what they paid, and
+  how many ships you have lost. If you sold or died on a PC that sends nothing, ED-Finder
+  sees it from those, and stops counting samples that are gone. Nothing else of that line
+  is sent: not your money, your fines or your crimes.
 - **What is not:** where you land.
 - **Who sees it:** Only you can see them, signed in to ED-Finder. They are kept
   with the journals you upload. A line that comes both ways counts once, so you
@@ -509,6 +515,11 @@ window says so once. Those of the flights the plugin has sent by itself, up to 6
 then go at once. For all the older ones press **Send past journals** once after that: it sends
 everything again, and what ED-Finder has already is not counted twice. Entries in journals you
 uploaded are there already.
+
+If you ticked it before version 0.25.0, its words left the game's own count out. So it is not
+sent until you open **File → Settings**, look at the **ED-Finder** tab and press **Save** with
+the box ticked. EDMC's main window says so once. Nothing older needs sending: the next start of
+the game writes the count again.
 
 **While the box is empty**, ED-Finder does not know what you sell or lose, and its
 Exobiology page goes on showing what your last journals said. So EDMC's main window

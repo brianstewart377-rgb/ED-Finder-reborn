@@ -3,10 +3,10 @@
  "files": [
   {
    "name": "Journal.2026-11-15T180000.01.log",
-   "content_sha256": "1c2137882a0b71fccf496f5b2b645ba5c13f1dcb291d1418f9caa8b3a23d0fab",
-   "size_bytes": 30089,
-   "event_count": 33,
-   "line_count": 34
+   "content_sha256": "a7602a11bfa6839c0d4571b90eac13b26757b7126152c2662ccf19093aedcb33",
+   "size_bytes": 30642,
+   "event_count": 34,
+   "line_count": 35
   }
  ],
  "events": [
@@ -38,11 +38,23 @@
    }
   },
   {
+   "event_type": "Statistics",
+   "event_timestamp": "2026-11-15T18:00:06Z",
+   "source_record_hash": "ea341884c66cf4f1ffc1af3d09d4b03ebfdd4bc453e3afd0aa25a2fe2926c018",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 261,
+   "payload": {
+    "Organic_Data": 2,
+    "Organic_Data_Profits": 13350500,
+    "Insurance_Claims": 2
+   }
+  },
+  {
    "event_type": "FSDJump",
    "event_timestamp": "2026-11-15T18:02:10Z",
    "source_record_hash": "6809fa9e07c7ad7d997edde2b3e0474f2c9012e13203ab9b6303cf7ff199eea9",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 261,
+   "source_offset": 814,
    "payload": {
     "StarSystem": "LP 634-1",
     "SystemAddress": "6131166483162",
@@ -63,7 +75,7 @@
    "event_timestamp": "2026-11-15T18:02:20Z",
    "source_record_hash": "585b21ff7402f1963eac21ef8e0ab5adca414ebd4be5df4cba7aa2c5358c2ea5",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 479,
+   "source_offset": 1032,
    "payload": {
     "SystemAddress": "6131166483162",
     "Progress": 1,
@@ -80,7 +92,7 @@
    "event_timestamp": "2026-11-15T18:02:21Z",
    "source_record_hash": "acce670300a7d02fea707f7256aa0df114a546d993f68dc2e409aa54f15e6030",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 657,
+   "source_offset": 1210,
    "payload": {
     "SystemAddress": "6131166483162",
     "Count": 5,
@@ -95,7 +107,7 @@
    "event_timestamp": "2026-11-15T19:02:10Z",
    "source_record_hash": "dda603ab00840b590cf7bca08c9b42047a6e8128ff953156a1d1693684dbf277",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 793,
+   "source_offset": 1346,
    "payload": {
     "StarSystem": "LP 634-1",
     "SystemAddress": "6131166483162",
@@ -117,7 +129,7 @@
    "event_timestamp": "2023-07-22T04:10:26Z",
    "source_record_hash": "73a1ca78f66c0412fa23caec113ef32eea1d6cb302e9a736e655969e49d3783a",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 1017,
+   "source_offset": 1570,
    "payload": {
     "EntryID": "2440503",
     "Name": "$Codex_Ent_Shrubs_05_F_Name;",
@@ -144,7 +156,7 @@
    "event_timestamp": "2025-07-07T01:58:57Z",
    "source_record_hash": "c3f97dd381502d2a421b022752499292d6e5fb764d0dccca4b722564e96441e9",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 1582,
+   "source_offset": 2135,
    "payload": {
     "EntryID": "1400306",
     "Name": "$Codex_Ent_Lava_Spouts_SilicateMagma_Name;",
@@ -171,7 +183,7 @@
    "event_timestamp": "2024-03-17T07:39:39Z",
    "source_record_hash": "21ad67b528c5f642646b70f25f487192370f1feeba2b88b723e56c2fb0da22ea",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 2188,
+   "source_offset": 2741,
    "payload": {
     "EntryID": "1200601",
     "Name": "$Codex_Ent_Standard_Sudarsky_Class_II_Name;",
@@ -196,7 +208,7 @@
    "event_timestamp": "2019-07-02T03:02:31Z",
    "source_record_hash": "8c4a925ee6295aee96c346da0099ffa2fbf1e1bd0ed1afb7a9f93d2a6fa107fd",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 2706,
+   "source_offset": 3259,
    "payload": {
     "EntryID": "2301801",
     "Name": "$Codex_Ent_L_Org_Moll03_V3_Def_Name;",
@@ -222,7 +234,7 @@
    "event_timestamp": "2023-07-22T04:01:18Z",
    "source_record_hash": "7eacc21d7776031195054c0b5a7df56383c8d63a050ffb2484734abef94f2336",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 3266,
+   "source_offset": 3819,
    "payload": {
     "ScanType": "Sample",
     "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
@@ -244,7 +256,7 @@
    "event_timestamp": "2026-01-17T09:10:43Z",
    "source_record_hash": "9529f234d9c30dc7f89f4d0a3a693e4edef6f5129c0dab3b4d69366f94ac8193",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 3625,
+   "source_offset": 4178,
    "payload": {
     "ScanType": "Log",
     "Genus": "$Codex_Ent_Ingensradices_Genus_Name;",
@@ -267,7 +279,7 @@
    "event_timestamp": "2025-04-04T21:05:27Z",
    "source_record_hash": "3b8910c1fbba34594e0146b127334b9220299e38ec82a57c5b259093291134a3",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 4024,
+   "source_offset": 4577,
    "payload": {
     "ScanType": "Sample",
     "Genus": "$Codex_Ent_Cone_Name;",
@@ -289,7 +301,7 @@
    "event_timestamp": "2025-03-08T21:38:23Z",
    "source_record_hash": "db222676829b26ff2fb33d86c9c5d4c071b44b4d9e3d2baf2c2ebc6fb19fb341",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 4356,
+   "source_offset": 4909,
    "payload": {
     "ScanType": "Analyse",
     "Genus": "$Codex_Ent_Brancae_Name;",
@@ -311,7 +323,7 @@
    "event_timestamp": "2019-08-19T00:36:40Z",
    "source_record_hash": "9c0ae433dcc850e509e14e9047b113cddc350b0f34add3b7818f5875a4f7b26a",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 4721,
+   "source_offset": 5274,
    "payload": {
     "SystemAddress": "3721345878371",
     "BodyName": "Oponner 6 a",
@@ -334,7 +346,7 @@
    "event_timestamp": "2025-05-26T05:23:29Z",
    "source_record_hash": "386a3d4e2ae1992e14c802819cb2cebbe851526e9b87b340c9f0498b3c80a63c",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 4957,
+   "source_offset": 5510,
    "payload": {
     "SystemAddress": "1184102126066",
     "BodyName": "Col 69 Sector TP-E c12-4 B 11",
@@ -363,7 +375,7 @@
    "event_timestamp": "2022-12-08T04:32:21Z",
    "source_record_hash": "16d8e749c9bed902157108206eea2ea8f08b5e0b3c1ad7b3bcaa8207105978b2",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 5303,
+   "source_offset": 5856,
    "payload": {
     "SystemAddress": "2553098013019",
     "BodyName": "Gurabru 4 a",
@@ -420,7 +432,7 @@
    "event_timestamp": "2025-05-04T08:00:23Z",
    "source_record_hash": "f333f9f546b6a2f1efbd7139df70a53fe54c92c7d8d8dcd5049a7d8117eb457b",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 6156,
+   "source_offset": 6709,
    "payload": {
     "SystemAddress": "525974046971",
     "BodyName": "Col 69 Sector ZK-O d6-15 7 B Ring",
@@ -459,7 +471,7 @@
    "event_timestamp": "2022-03-17T18:20:53Z",
    "source_record_hash": "d57e3a0806b986f67cd2a073d5ed8bf205124365852df3fce7239f30c6d8332c",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 6523,
+   "source_offset": 7076,
    "payload": {
     "SystemAddress": "36293555558035",
     "BodyName": "Phroi Blou EW-W d1-1056 2 a",
@@ -482,7 +494,7 @@
    "event_timestamp": "2022-07-01T09:14:32Z",
    "source_record_hash": "96b623b67d2f55c3c6a2745e016e96087b268d54d5da4f02e1e87e3ef1db24b9",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 6774,
+   "source_offset": 7327,
    "payload": {
     "SystemAddress": "1144348739947",
     "BodyName": "Asellus 3a",
@@ -525,7 +537,7 @@
    "event_timestamp": "2019-09-24T02:40:34Z",
    "source_record_hash": "7c7527774798782f49ac21e542a0800b81c40c124b88a709252e42fd694e284f",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 7334,
+   "source_offset": 7887,
    "payload": {
     "SystemAddress": "61461226668",
     "BodyName": "HIP 41908 AB 1 c a",
@@ -558,7 +570,7 @@
    "event_timestamp": "2023-03-25T15:50:57Z",
    "source_record_hash": "7ea38c6b442c662289cb1cba4b688c4439f3a0abe440e9aaa28aea8eb509c057",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 7734,
+   "source_offset": 8287,
    "payload": {
     "ScanType": "AutoScan",
     "StarSystem": "TestSystem",
@@ -660,7 +672,7 @@
    "event_timestamp": "2016-09-23T18:57:55Z",
    "source_record_hash": "0c92ca180efdda5f0893d9e072bb40fcb282414c9fcb31a4804e499e800fedcb",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 9136,
+   "source_offset": 9689,
    "payload": {
     "Systems": [
      "Gamma Tucanae",
@@ -690,7 +702,7 @@
    "event_timestamp": "2021-05-02T22:52:25Z",
    "source_record_hash": "3c697b92da18068c22b359ea6636e9c788820072cfa12a1bd0d591b004a4e56a",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 9529,
+   "source_offset": 10082,
    "payload": {
     "SRV": true,
     "Taxi": false,
@@ -710,7 +722,7 @@
    "event_timestamp": "2026-01-17T10:26:04Z",
    "source_record_hash": "004bec53fe30899a458752cf0a1c907eaac3b9e85707b16d941526ce6fda9d4b",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 9766,
+   "source_offset": 10319,
    "payload": {
     "MarketID": "4289150467",
     "BioData": [
@@ -746,7 +758,7 @@
    "event_timestamp": "2023-08-29T19:15:06Z",
    "source_record_hash": "63fa4ef556bfadb1199b14a09740d908761769e183037419b126b5e0f70c8466",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 10444,
+   "source_offset": 10997,
    "payload": {
     "MarketID": "3704044544",
     "BioData": [
@@ -1362,7 +1374,7 @@
    "event_timestamp": "2018-11-14T10:35:35Z",
    "source_record_hash": "6ee95ff01487b869bc67756bf4a0105246698677d32c848dabfa1a069755ee35",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 27557,
+   "source_offset": 28110,
    "payload": {
     "Discovered": [
      {
@@ -1386,7 +1398,7 @@
    "event_timestamp": "2018-10-05T15:06:12Z",
    "source_record_hash": "70592cff73badb6b1a3e46003fb4123a1f69c76615d307a29b86aeac4659e3b9",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 27819,
+   "source_offset": 28372,
    "payload": {
     "SystemAddress": "2832631632594",
     "BodyName": "Eranin 5",
@@ -1404,7 +1416,7 @@
    "event_timestamp": "2019-04-12T04:49:10Z",
    "source_record_hash": "3cf879643054d7bb486f31364320d034a13aca4b7e1cb16a79404137d66db4d2",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 27990,
+   "source_offset": 28543,
    "payload": {
     "ScanType": "Detailed",
     "StarSystem": "Pleiades Sector MN-T c3-14",
@@ -1445,7 +1457,7 @@
    "event_timestamp": "2019-04-12T04:42:10Z",
    "source_record_hash": "65cc326af931c54a8287bb631a7864f05670e46403f27dc73a4ed525661d4d4b",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 28694,
+   "source_offset": 29247,
    "payload": {
     "ScanType": "AutoScan",
     "StarSystem": "HR 1185",
@@ -1507,7 +1519,7 @@
    "event_timestamp": "2021-05-07T12:08:29Z",
    "source_record_hash": "ce89ba27c02688d26c70d3d0b924a2360cadd697ed0b897af4fa9ed5888ea151",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 29711,
+   "source_offset": 30264,
    "payload": {
     "KillerShip": "ps_turretbasesmall_3m",
     "gameversion": "4.2.0.0",
@@ -1519,7 +1531,7 @@
    "event_timestamp": "2016-09-20T12:27:59Z",
    "source_record_hash": "be6839fae9e223c888e21507df5c78a27fd3ff8c003bb5e6632bd611adb18d30",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 29805,
+   "source_offset": 30358,
    "payload": {
     "Option": "rebuy",
     "Cost": 36479,
@@ -1533,7 +1545,7 @@
    "event_timestamp": "2026-06-01T04:01:39Z",
    "source_record_hash": "fee0da1f7536e88b11be9749a4b311414024bfff168e8109925b67320cd0df3d",
    "source_file": "Journal.2026-11-15T180000.01.log",
-   "source_offset": 29916,
+   "source_offset": 30469,
    "payload": {
     "Option": "recover",
     "Cost": 14500,

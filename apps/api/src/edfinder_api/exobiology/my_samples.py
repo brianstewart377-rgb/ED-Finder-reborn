@@ -35,6 +35,33 @@ board before such a hole may have been sold or lost in it, so it is told apart
 (``Older``) and is in no sum. The next sale of samples settles it: those that
 were still there would have been sold then too.
 
+**Left out of a sale.** A sale is of everything, as far as anybody has seen: no
+player keeps some back. So a sample that is still here after one was most
+likely sold or lost on a PC that sent nothing, and it is told apart in the same
+way (``Apart``, "not_in_sale"), until the next visit to sell or a death. The game
+writes a line for each planet's samples, seconds apart; lines less than
+``ONE_VISIT`` apart are one sale.
+
+**The game's own count.** At each start the game writes how many samples the
+commander has ever sold, what those paid, and how many ships they have lost
+(``Statistics``; only these three numbers of it are kept). Between two such
+lines here the first rises by the samples in the sales here, and the third by
+the times they came back with a new ship here. Where either rose by more, they
+sold or died on a PC that sent nothing, with ``n`` samples of here on board:
+
+  * a ship more was lost, or at least ``n`` more were sold: all are off the
+    board (``Elsewhere``), and what was told apart too;
+  * fewer than ``n`` more were sold: all are told apart (``Apart``,
+    "sold_elsewhere"), as which of them it was is not known. What later
+    starts count is added to it;
+  * the count fell, or there is no such line before it: nothing.
+
+With every PC sending, neither rises by more and nothing changes. While another
+PC's lines are still on their way the samples are off for that while, and back
+once its sales are here. A line with no count of samples says nothing. The site
+has such lines once migration 068 is in and the member's plugin or upload
+sends them; without them all is as before.
+
 **Sold, and never seen here.** A sale names every sample in it. One with more
 of a species than was ever finished in the journals here and not sold since
 proves that lines are missing (``Unseen``), whatever the reason: EDMC was not
@@ -126,8 +153,9 @@ LOOKED_FOR: Final = timedelta(days=30)
 ON_FOOT: Final = frozenset({"recover", "rejoin"})
 BEFORE_ANY_JOURNAL: Final = datetime(2014, 1, 1, tzinfo=timezone.utc)
 BIGGEST_ID: Final = (1 << 63) - 1
+STATISTICS: Final = "Statistics"
 _EVENTS: Final = ("ScanOrganic", "SellOrganicData", "Died", "Resurrect", "SellExplorationData",
-                  "MultiSellExplorationData", "SAAScanComplete")
+                  "MultiSellExplorationData", "SAAScanComplete", STATISTICS)
 
 BONUS_YES, BONUS_NO, BONUS_UNKNOWN = "yes", "no", "unknown"
 
@@ -261,6 +289,8 @@ SELECT e.owner_commander_id AS commander_id,
 """
 # And what says whether they were sold before the commander died.
 _SOLD_OR_LOST: Final = ("ScanOrganic", "SellOrganicData", "Died")
+# And what says that some were sold or lost elsewhere.
+_ON_BOARD: Final = (*_SOLD_OR_LOST, "Resurrect", STATISTICS)
 
 
 class TooManyLines(RuntimeError):
@@ -344,6 +374,55 @@ class Unseen:
     commander: str | None = None
 
 
+NOT_IN_SALE, SOLD_ELSEWHERE, IN_A_HOLE = "not_in_sale", "sold_elsewhere", "hole"
+
+
+@dataclass(frozen=True)
+class Apart:
+    """Why samples are told apart, where it is not a hole in the journals."""
+
+    why: str
+    # The sale they were not in, or the start of the game that told of the others.
+    at: datetime
+    # "sold_elsewhere": how many of them were sold. Which ones is not known.
+    sold: int | None = None
+
+
+@dataclass(frozen=True)
+class Elsewhere:
+    """What the game's own count said at a start: the samples that were on board
+    here are gone, sold or lost on a PC that sent nothing."""
+
+    # The start of the game that told of it: it happened before that.
+    at: datetime
+    # How many were on board here, and so are off.
+    samples: int
+    # How many the game counted as sold in that time and that are in no sale here,
+    # and what they paid, where it said.
+    sold: int
+    paid_cr: int | None
+    # A ship was lost there: what was on board went with it.
+    ship_lost: bool
+    # Whose, for a member with more than one commander.
+    commander: str | None = None
+
+
+@dataclass(frozen=True)
+class _Count:
+    """The game's count at a start, and what the lines here have added since."""
+
+    sold: int
+    paid_cr: int | None
+    ships: int | None
+
+
+def _count(line: Mapping[str, Any]) -> _Count | None:
+    def whole(value: object) -> int | None:
+        return value if type(value) is int and value >= 0 else None
+    sold = whole(line.get("Organic_Data"))
+    return None if sold is None else _Count(sold, whole(line.get("Organic_Data_Profits")), whole(line.get("Insurance_Claims")))
+
+
 @dataclass
 class Carried:
     """What one commander's lines come to."""
@@ -367,6 +446,10 @@ class Carried:
     # among ``samples``.
     hole: Hole | None = None
     older: list[Sample] = field(default_factory=list)
+    # Why ``older`` are told apart, where it was not for the hole.
+    apart: Apart | None = None
+    # The newest time the game's own count took samples off the board.
+    elsewhere: Elsewhere | None = None
     scans_sold_at: datetime | None = None
     # When the member last said that nothing was on board: what is from before
     # it is off. And the same while they can still take it back.
@@ -492,17 +575,27 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
     older: dict[tuple[str, str, str], Sample] = {}
     ahead, saying = hole, sorted(said)
 
+    # The last line of a sale of samples; and the game's count at its last start,
+    # with the samples sold, their price and the ships bought back here since.
+    last_sale: datetime | None = None
+    counted: _Count | None = None
+    sold_here = paid_here = rebought = 0
+
     def off_the_board() -> None:
         nonlocal samples, older
-        samples, older, found.unfinished, found.since = {}, {}, None, None
+        samples, older, found.unfinished, found.since, found.apart = {}, {}, None, None, None
         found.cleared_at = found.said_at = saying.pop(0)
+
+    def tell_apart(why: Apart) -> None:
+        nonlocal samples, older
+        older, samples, found.apart = {**older, **samples}, {}, why
 
     for place, row in enumerate(rows):
         kind, at, line = row["event_type"], row["event_timestamp"], row["payload"]
         while saying and at > saying[0]:
             off_the_board()
         if ahead is not None and at >= ahead.end:
-            samples, older, found.unfinished, ahead = {}, samples, None, None
+            samples, older, found.unfinished, ahead = {}, {**older, **samples}, None, None
         month = found.months.setdefault(at.astimezone(timezone.utc).strftime("%Y-%m"), [0, 0]) if (
             kind in SALES) else [0, 0]
         if kind == "ScanOrganic":
@@ -519,12 +612,39 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
                 taken = 1 if line.get("ScanType") == "Log" else min(3, going.scans + 1) if going else 2
                 found.unfinished = _sample(row, taken, going, finished=False)
         elif kind == "SellOrganicData":
-            month[0] += sale_income(kind, line)
+            income = sale_income(kind, line)
+            month[0] += income
+            sold_here, paid_here = sold_here + len(_records(line.get("BioData"))), paid_here + income
             for entry in _records(line.get("BioData")):
                 if not _take_sold(samples, entry):
                     _take_sold(older, entry)
-            older = {}
-            found.since, found.said_at = found.since if samples else None, None
+            if last_sale is None or at - last_sale >= ONE_VISIT:
+                # What was told apart before this visit would have been sold in it too.
+                older = {}
+            last_sale = at
+            if samples:
+                tell_apart(Apart(NOT_IN_SALE, at))
+            found.since, found.said_at = found.since if older else None, None
+        elif kind == STATISTICS:
+            now = _count(line)
+            if now is None:
+                continue
+            if counted is not None:
+                more = now.sold - counted.sold - sold_here
+                ship = None not in (now.ships, counted.ships) and now.ships - counted.ships - rebought > 0  # type: ignore[operator]
+                had = len(samples) + len(older)
+                # Those that an earlier start counted as sold among the same samples.
+                before = found.apart.sold or 0 if found.apart and found.apart.why == SOLD_ELSEWHERE else 0
+                if more >= 0 and had and (ship or more + before >= had):
+                    paid = None if before or None in (now.paid_cr, counted.paid_cr) else (
+                        now.paid_cr - counted.paid_cr - paid_here)  # type: ignore[operator]
+                    found.elsewhere = Elsewhere(at, had, more + before, paid if more and paid and paid > 0 else None, ship)
+                    samples, older, found.since, found.apart = {}, {}, None, None
+                elif more > 0 and had:
+                    tell_apart(Apart(SOLD_ELSEWHERE, at, more + before))
+            counted, sold_here, paid_here, rebought = now, 0, 0, 0
+        elif kind == "Resurrect":
+            rebought += str(line.get("Option")).casefold() == "rebuy"
         elif kind == "Died":
             lost = _ship_lost(rows, place)
             if at in deaths:
@@ -534,7 +654,7 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
                                           older=list(older.values()), scans_sold_at=found.scans_sold_at,
                                           cleared_at=found.cleared_at)
             samples, older, found.unfinished, found.last_death, found.since = {}, {}, None, Death(at, lost), None
-            found.said_at = None
+            found.said_at, found.apart, last_sale = None, None, None
             if lost:
                 found.ship_lost_at = at
         elif kind in ("SellExplorationData", "MultiSellExplorationData"):
@@ -550,10 +670,12 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
             found.mapped[(row["system_id64"], row["body_id"])] = (at, few)
     if ahead is not None:
         # Nothing this page reads came after it.
-        samples, older, found.unfinished = {}, samples, None
+        samples, older, found.unfinished = {}, {**older, **samples}, None
     while saying:
         off_the_board()
     found.samples, found.older = list(samples.values()), list(older.values())
+    if not older:
+        found.apart = None
     return found
 
 
@@ -648,14 +770,21 @@ class Seen:
 
 @dataclass(frozen=True)
 class Older:
-    """What one commander had on board before a hole in their journals. It may be
-    sold or lost since, so it is in no sum."""
+    """What one commander had on board before a hole in their journals, or what a
+    sale left out, or what the game's count says was sold in part. It may be sold
+    or lost since, so it is in no sum."""
 
     commander: str | None
-    hole: Hole
+    # Only where ``why`` is IN_A_HOLE.
+    hole: Hole | None
     samples: Sequence[Unsold]
     bodies: int
     worth_cr: int
+    why: str = IN_A_HOLE
+    # The sale, or the start of the game, that set them apart; and how many of them
+    # the game counted as sold (``Apart``).
+    at: datetime | None = None
+    sold: int | None = None
 
 
 @dataclass(frozen=True)
@@ -682,6 +811,9 @@ class View:
     # The newest sale of each commander with samples in it that were never seen
     # here, while that is told of.
     unseen: Sequence[Unseen] = ()
+    # The newest time the game's own count took each commander's samples off the
+    # board, while that is told of.
+    elsewhere: Sequence[Elsewhere] = ()
 
     @property
     def samples_cr(self) -> int:
@@ -754,7 +886,12 @@ def _older(mine: Carried, rows: Rows, read: Read, whose: str | None) -> tuple[Ro
     A body that was scanned again after it pays only if it was not sold in it."""
     hole = mine.hole
     if hole is None:
-        return rows, []
+        apart = mine.apart
+        if apart is None or not mine.older:
+            return rows, []
+        left = sorted((_unsold(one, read, whose) for one in mine.older),
+                      key=lambda one: (-one.worth_cr, one.name, one.sample.at))
+        return rows, [Older(whose, None, left, 0, sum(one.worth_cr for one in left), apart.why, apart.at, apart.sold)]
     before = [row for row in rows if row["scanned_at"] < hole.end]
     after = [row for row in rows if row["scanned_at"] >= hole.end]
     if mine.scans_sold_at is not None and mine.scans_sold_at >= hole.end:
@@ -788,7 +925,8 @@ def views(read: Read) -> list[View]:
             None if read.scans is None else _scans(sure, mine, complete), mine.last_death,
             {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)},
             older, read.seen.get(number, Seen()), mine.said_at,
-            [replace(read.unseen[number], commander=whose)] if number in read.unseen else []))
+            [replace(read.unseen[number], commander=whose)] if number in read.unseen else [],
+            [replace(gone, commander=whose)] if (gone := to_tell_elsewhere(mine, read.read_to.get(number))) else []))
     return [_together(each), *each] if len(each) > 1 else each
 
 
@@ -809,7 +947,8 @@ def _together(each: Sequence[View]) -> View:
             sum(one.worth_cr for one in scans), all(one.complete for one in scans)),
         # One commander's death says nothing of what another carries.
         last_death=None, months=dict(sorted(months.items())), older=[one for view in each for one in view.older],
-        unseen=[one for view in each for one in view.unseen])
+        unseen=[one for view in each for one in view.unseen],
+        elsewhere=[one for view in each for one in view.elsewhere])
 
 
 # -- nothing on board any more --------------------------------------------------------
@@ -895,6 +1034,12 @@ def to_tell(mine: Carried, read_to: datetime | None) -> Unseen | None:
     """The newest sale with samples never seen here, for as long as it is told of."""
     newest = mine.unseen[-1] if mine.unseen else None
     return newest if newest and read_to and read_to - newest.sold_at <= TOLD_FOR else None
+
+
+def to_tell_elsewhere(mine: Carried, read_to: datetime | None) -> Elsewhere | None:
+    """What the game's count took off the board, for as long as it is told of."""
+    gone = mine.elsewhere
+    return gone if gone and read_to and read_to - gone.at <= TOLD_FOR else None
 
 
 async def _when_missing(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
@@ -1017,7 +1162,7 @@ async def on_board(connection: asyncpg.Connection, account_id: uuid.UUID, comman
     too long nothing is said, as what was sold in a hole would be counted."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(timeout_ms))
-        rows = await connection.fetch(EVENTS_SQL, account_id, [commander_id], list(_SOLD_OR_LOST), EVENTS_MAX + 1)
+        rows = await connection.fetch(EVENTS_SQL, account_id, [commander_id], list(_ON_BOARD), EVENTS_MAX + 1)
         if len(rows) > EVENTS_MAX:
             raise TooManyLines
         newest = await connection.fetchrow(READ_TO_SQL, account_id, [commander_id])

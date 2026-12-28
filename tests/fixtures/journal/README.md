@@ -20,7 +20,8 @@ says so.
 the page's upload (`packages/planner-core/src/journal/journalParser.test.ts`) and
 by the EDMC plugin (`tests/test_plugin_journal.py`). Its middle is every line of
 the two files above and of `../eddn_bodies`, unchanged. PUT TOGETHER for the test
-are the first six lines and the last: a made-up commander, and a jump, a fleet
+are the first seven lines and the last: a made-up commander, the line of a start of the game
+(`Statistics`, in the game's shape and cut short, with numbers that are nobody's), and a jump, a fleet
 carrier's jump, a discovery scan and an "all bodies found" in LP 634-1, whose name,
 number, position and count of bodies are real (from the live site's own answer).
 `both-ways.json` is what the page sends of it, recorded from the page's own reader:

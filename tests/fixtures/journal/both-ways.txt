@@ -1,5 +1,6 @@
 { "timestamp":"2026-11-15T18:00:00Z", "event":"Fileheader", "part":1, "language":"English/UK", "Odyssey":true, "gameversion":"4.2.0.0", "build":"r312744/r0 " }
 { "timestamp":"2026-11-15T18:00:05Z", "event":"Commander", "FID":"F1000001", "Name":"Test Pilot" }
+{ "timestamp":"2026-11-15T18:00:06Z", "event":"Statistics", "Bank_Account":{ "Current_Wealth":1000000, "Spent_On_Ships":250000, "Insurance_Claims":2, "Spent_On_Insurance":50000 }, "Combat":{ "Bounties_Claimed":0 }, "Crime":{ "Notoriety":0, "Fines":3, "Total_Fines":1500 }, "Exploration":{ "Systems_Visited":12, "Total_Hyperspace_Jumps":40 }, "Exobiology":{ "Organic_Genus_Encountered":3, "Organic_Species_Encountered":4, "Organic_Variant_Encountered":4, "Organic_Data_Profits":13350500, "Organic_Data":2, "First_Logged_Profits":0, "First_Logged":0 } }
 { "timestamp":"2026-11-15T18:02:10Z", "event":"FSDJump", "StarSystem":"LP 634-1", "SystemAddress":6131166483162, "StarPos":[-23.34375,-9.78125,28.1875], "JumpDist":11.200, "FuelUsed":1.900000, "FuelLevel":14.000000 }
 { "timestamp":"2026-11-15T18:02:20Z", "event":"FSSDiscoveryScan", "Progress":1.000000, "BodyCount":5, "NonBodyCount":0, "SystemName":"LP 634-1", "SystemAddress":6131166483162 }
 { "timestamp":"2026-11-15T18:02:21Z", "event":"FSSAllBodiesFound", "SystemName":"LP 634-1", "SystemAddress":6131166483162, "Count":5 }

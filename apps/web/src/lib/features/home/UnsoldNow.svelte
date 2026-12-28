@@ -6,7 +6,7 @@
   import { onDay } from '$lib/words/on-day';
   import { knowing, onBoard, type AsOf } from '$lib/features/exobiology/as-of';
   import {
-    counted,
+    olderInShort,
     credits,
     moreThanTheSum,
   } from '$lib/features/exobiology/my-samples';
@@ -52,7 +52,7 @@
   /** They have just said so here, and can take it back. */
   const nothing = $derived(holding.total_cr === 0);
   const older = $derived(
-    (holding.older ?? []).reduce((sum, one) => sum + one.samples_total, 0),
+    (holding.older ?? []).filter((one) => one.samples_total > 0),
   );
   const title = $derived(
     `${
@@ -79,10 +79,9 @@
     </p>
     <p>{unsoldParts(holding)}</p>
   {/if}
-  {#if older > 0}
+  {#if older.length > 0}
     <p data-testid="now-older">
-      {counted(older, 'older sample')} may be sold or lost: part of your journals
-      is missing.
+      {olderInShort(older)}
     </p>
   {/if}
   {#if saying.said}<SaidEmpty {answer} {holding} {saying} {now} />{/if}

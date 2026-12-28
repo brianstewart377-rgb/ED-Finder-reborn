@@ -218,38 +218,208 @@ THREE = (j.sampled("Concha Labiata", j.WU_F_A2, DAY(1), logged=True),
          j.sampled("Frutexa Acus", j.YR_U_3, DAY(3)))
 
 
+def left(*lines) -> list[tuple[str, str]]:
+    """The species and the planet of each sample that a sale did not name. Those are told apart."""
+    found = carried(*lines)
+    assert found.samples == []
+    return [(my_samples.PRICES[one.species]["name"], one.body_id) for one in found.older]
+
+
 def test_a_sale_takes_what_it_names_and_leaves_the_rest():
-    assert on_board(*THREE, j.sale(["Concha Labiata", "Concha Labiata"], DAY(4))) == [("Frutexa Acus", "4")]
-    assert on_board(*THREE, j.sale(["Stratum Tectonicas"], DAY(4))) == [
+    assert left(*THREE, j.sale(["Concha Labiata", "Concha Labiata"], DAY(4))) == [("Frutexa Acus", "4")]
+    assert left(*THREE, j.sale(["Stratum Tectonicas"], DAY(4))) == [
         ("Concha Labiata", "19"), ("Concha Labiata", "20"), ("Frutexa Acus", "4")]
 
 
 def test_a_sale_before_the_sample_takes_nothing():
-    assert len(on_board(*THREE, j.sale(["Frutexa Acus"], DAY(2)))) == 3
+    assert on_board(*THREE, j.sale(["Frutexa Acus"], "2026-12-02T11:00:00Z")) == [("Concha Labiata", "20"), ("Frutexa Acus", "4")]
+
+
+# -- what a sale left out ---------------------------------------------------------------
+
+MINUTE = "2026-12-04T12:{:02}:00Z".format
+
+
+def apart(*lines) -> tuple[list[str], list[str], tuple | None]:
+    """The names of what is on board, of what is told apart, and why."""
+    found = carried(*lines)
+    why = found.apart and (found.apart.why, found.apart.at.strftime("%d %H:%M"), found.apart.sold)
+    return ([my_samples.PRICES[one.species]["name"] for one in found.samples],
+            [my_samples.PRICES[one.species]["name"] for one in found.older], why)
+
+
+def test_what_a_sale_left_out_is_told_apart_and_in_no_sum():
+    """A sale is of everything: what is still here after one was most likely sold or lost on
+    a PC that sent nothing."""
+    sold = j.sale(["Concha Labiata", "Concha Labiata"], MINUTE(0))
+    assert apart(*THREE, sold) == ([], ["Frutexa Acus"], ("not_in_sale", "04 12:00", None))
+    found = view(*THREE, sold)
+    (older,) = found.older
+    assert (found.samples, found.samples_cr, found.samples_since) == ([], 0, None)
+    assert (older.why, older.hole, older.at, older.sold, older.bodies) == ("not_in_sale", None, j.written_at(sold), None, 0)
+    assert [one.name for one in older.samples] == ["Frutexa Acus"] and older.worth_cr == older.samples[0].worth_cr > 0
+    told = route._holding(found).older[0]
+    assert (told.why, told.hole_from, told.hole_to, told.at, told.samples_total) == ("not_in_sale", None, None, j.written_at(sold), 1)
+    # What is sampled after it is on board as ever.
+    after = j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(5))
+    assert apart(*THREE, sold, after) == (["Osseus Spiralis"], ["Frutexa Acus"], ("not_in_sale", "04 12:00", None))
+    # Taken again on its planet, it is there for sure.
+    again = j.sampled("Frutexa Acus", j.YR_U_3, DAY(5))
+    assert apart(*THREE, sold, again) == (["Frutexa Acus"], [], None)
+
+
+def test_the_lines_of_one_visit_are_one_sale():
+    """The game writes a line for each planet's samples, seconds apart."""
+    first, second = j.sale(["Concha Labiata", "Concha Labiata"], MINUTE(0)), j.sale(["Frutexa Acus"], MINUTE(1))
+    assert apart(*THREE, first, second) == ([], [], None)
+    # And what none of its lines names stays told apart through all of them.
+    four = (*THREE, j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(3)))
+    assert apart(*four, j.sale(["Concha Labiata"], MINUTE(0)), j.sale(["Concha Labiata"], MINUTE(1))) == (
+        [], ["Frutexa Acus", "Osseus Spiralis"], ("not_in_sale", "04 12:00", None))
+
+
+def test_the_next_visit_a_death_or_their_word_settles_what_was_left_out():
+    sold = j.sale(["Concha Labiata", "Concha Labiata"], MINUTE(0))
+    after = j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(5))
+    # They would have sold it then too.
+    assert apart(*THREE, sold, after, j.sale(["Osseus Spiralis"], DAY(6))) == ([], [], None)
+    assert apart(*THREE, sold, after, j.sale(["Stratum Tectonicas"], DAY(6))) == (
+        [], ["Osseus Spiralis"], ("not_in_sale", "06 12:00", None))
+    assert apart(*THREE, sold, after, j.changed(j.DIED, DAY(6))) == ([], [], None)
+    said = my_samples.carried(j.rows([*THREE, sold, after]), said=[j.written_at(after) + timedelta(hours=1)])
+    assert (said.samples, said.older, said.apart) == ([], [], None)
+
+
+def test_what_was_left_out_stays_so_through_a_hole():
+    sold = j.sale(["Concha Labiata", "Concha Labiata"], MINUTE(0))
+    after = j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(5))
+    hole = my_samples.Hole(j.written_at(after) + timedelta(hours=1), j.written_at(after) + timedelta(hours=9), True)
+    found = my_samples.carried(j.rows([*THREE, sold, after, j.sampled("Tubus Compagibus", j.WU_F_A2, DAY(7))]), hole=hole)
+    assert [my_samples.PRICES[one.species]["name"] for one in found.older] == ["Frutexa Acus", "Osseus Spiralis"]
+    assert [my_samples.PRICES[one.species]["name"] for one in found.samples] == ["Tubus Compagibus"]
+
+
+# -- the game's own count ---------------------------------------------------------------
+
+
+def counted(at: str, sold: int, paid: int | None = None, ships: int | None = 0) -> dict:
+    """The line of a start of the game, as it is kept: three numbers of it."""
+    line = {"timestamp": at, "event": "Statistics", "Organic_Data": sold, "Organic_Data_Profits": paid, "Insurance_Claims": ships}
+    return {name: value for name, value in line.items() if value is not None}
+
+
+def gone(*lines) -> tuple | None:
+    found = carried(*lines).elsewhere
+    return found and (found.at.strftime("%d %H:%M"), found.samples, found.sold, found.paid_cr, found.ship_lost)
+
+
+START = counted(DAY(1), 40, 900_000_000, 3)
+
+
+def test_with_every_line_here_the_games_count_changes_nothing():
+    sold = j.sale(["Concha Labiata", "Concha Labiata"], MINUTE(0))
+    paid = my_samples.sale_income("SellOrganicData", sold)
+    lines = [START, *THREE, sold, j.sale(["Frutexa Acus"], MINUTE(1)), j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(5)),
+             j.changed(j.DIED, DAY(6)), j.changed(j.RECOVER, DAY(6), Option="rebuy"),
+             j.sampled("Tubus Compagibus", j.WU_F_A2, DAY(7))]
+    without = carried(*lines)
+    for at in (2, 5, 8):
+        end = counted(DAY(at) if at != 5 else "2026-12-05T13:00:00Z", 40 if at == 2 else 43, None if at == 2 else 900_000_000 + paid + 1,
+                      3 if at < 8 else 4)
+        found = carried(*lines, end)
+        assert (found.samples, found.older, found.apart, found.elsewhere) == (without.samples, without.older, None, None), at
+
+
+def test_more_sold_than_was_on_board_here_takes_all_of_it_off():
+    """Sold on a PC that sent nothing: the game counted them."""
+    assert apart(START, *THREE) == (["Concha Labiata", "Concha Labiata", "Frutexa Acus"], [], None)
+    for sold, paid in ((43, 950_000_000), (60, 950_000_000), (43, None)):
+        lines = [START, *THREE, counted(DAY(9), sold, paid, 3)]
+        assert apart(*lines) == ([], [], None)
+        assert gone(*lines) == ("09 12:00", 3, sold - 40, paid and 50_000_000, False)
+    # What was told apart goes with them, and what is sampled after is on board.
+    sale = j.sale(["Concha Labiata"], MINUTE(0))
+    lines = [START, *THREE, sale, counted(DAY(9), 43, None, 3), j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(10))]
+    assert apart(*lines) == (["Osseus Spiralis"], [], None) and gone(*lines) == ("09 12:00", 2, 2, None, False)
+    # The sales that are here are not counted twice.
+    assert gone(START, *THREE, sale, counted(DAY(9), 41, None, 3)) is None
+
+
+def test_fewer_sold_than_was_on_board_tells_all_of_it_apart():
+    lines = [START, *THREE, counted(DAY(9), 42, 950_000_000, 3)]
+    assert apart(*lines) == ([], ["Concha Labiata", "Concha Labiata", "Frutexa Acus"], ("sold_elsewhere", "09 12:00", 2))
+    assert gone(*lines) is None
+    (older,) = view(*lines).older
+    assert (older.why, older.sold, len(older.samples), older.hole) == ("sold_elsewhere", 2, 3, None)
+    # The next start counts the rest.
+    assert apart(*lines, counted(DAY(10), 42, None, 3))[2] == ("sold_elsewhere", "09 12:00", 2)
+    assert apart(*lines, counted(DAY(10), 43, None, 3)) == ([], [], None)
+    assert gone(*lines, counted(DAY(10), 43, 999_000_000, 3)) == ("10 12:00", 3, 3, None, False)
+    # With one more taken since, one more sold still leaves it open which.
+    more = j.sampled("Osseus Spiralis", j.YU_P_D4, "2026-12-09T13:00:00Z")
+    assert apart(*lines, more, counted(DAY(10), 43, None, 3)) == (
+        [], ["Concha Labiata", "Concha Labiata", "Frutexa Acus", "Osseus Spiralis"], ("sold_elsewhere", "10 12:00", 3))
+
+
+def test_a_ship_lost_elsewhere_takes_the_samples_with_it():
+    lines = [START, *THREE, counted(DAY(9), 40, 900_000_000, 4)]
+    assert apart(*lines) == ([], [], None) and gone(*lines) == ("09 12:00", 3, 0, None, True)
+    # One that was lost here is in these lines, and one more is not.
+    died = [j.changed(j.DIED, DAY(2)), j.changed(j.RECOVER, DAY(2), Option="rebuy"), j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(5))]
+    assert gone(START, *THREE[:1], *died, counted(DAY(9), 40, None, 4)) is None
+    assert gone(START, *THREE[:1], *died, counted(DAY(9), 40, None, 5)) == ("09 12:00", 1, 0, None, True)
+    # Dying on foot costs no ship, and the game does not count one.
+    on_foot = [j.changed(j.DIED, DAY(2)), j.changed(j.RECOVER, DAY(2)), j.sampled("Osseus Spiralis", j.YU_P_D4, DAY(5))]
+    assert gone(START, *on_foot, counted(DAY(9), 40, None, 3)) is None
+
+
+@pytest.mark.parametrize("first, second", [
+    # No line before it; one that does not say; a count that fell; nothing on board.
+    (None, counted(DAY(9), 60, None, 9)), (START, {"timestamp": DAY(9), "event": "Statistics", "Insurance_Claims": 9}),
+    (START, counted(DAY(9), 39, None, 3)), (START, counted(DAY(9), 39, None, 4)),
+    (counted(DAY(1), 40, None, None), counted(DAY(9), 40, None, 9)),
+], ids=["the first", "says nothing", "fell", "fell, and a ship", "no count of ships before"])
+def test_in_doubt_the_games_count_says_nothing(first, second):
+    lines = [*([first] if first else []), *THREE, second]
+    assert apart(*lines) == (["Concha Labiata", "Concha Labiata", "Frutexa Acus"], [], None) and gone(*lines) is None
+
+
+def test_with_nothing_on_board_here_it_says_nothing():
+    assert gone(START, counted(DAY(9), 60, None, 9)) is None
+
+
+def test_what_the_count_took_is_told_for_two_weeks_and_by_name():
+    lines = [START, *THREE, counted(DAY(9), 43, 950_000_000, 3)]
+    (told,) = route._holding(view(*lines)).elsewhere
+    assert (told.at, told.samples, told.sold, told.paid_cr, told.ship_lost, told.commander) == (
+        j.written_at(lines[-1]), 3, 3, 50_000_000, False, None)
+    assert view(*lines, j.scanned(j.WU_F_A2, "2026-12-23T11:00:00Z")).elsewhere != []
+    assert view(*lines, j.scanned(j.WU_F_A2, "2026-12-23T13:00:00Z")).elsewhere == []
+    together, first, _ = my_samples.views(j.read_from({**j.STORY, j.FIRST: lines}))
+    assert [one.commander for one in (*together.elsewhere, *first.elsewhere)] == ["Test Pilot", "Test Pilot"]
 
 
 def test_one_of_two_alike_is_told_by_its_bonus():
     """The real sale paid the bonus for this one, so the planet where the
     species had been logged before is not the one that was sold."""
     assert j.sold_entry("Concha Labiata")["Bonus"] > 0
-    left = on_board(*THREE, j.sale(["Concha Labiata"], DAY(4)))
-    assert left == [("Concha Labiata", "19"), ("Frutexa Acus", "4")]
+    assert left(*THREE, j.sale(["Concha Labiata"], DAY(4))) == [("Concha Labiata", "19"), ("Frutexa Acus", "4")]
     none = {**j.sold_entry("Concha Labiata"), "Bonus": 0}
-    assert on_board(*THREE, j.changed(j.BIG_SALE, DAY(4), BioData=[none])) == [
+    assert left(*THREE, j.changed(j.BIG_SALE, DAY(4), BioData=[none])) == [
         ("Concha Labiata", "20"), ("Frutexa Acus", "4")]
 
 
 def test_with_nothing_to_tell_two_alike_by_the_oldest_goes():
     alike = [j.sampled("Concha Labiata", place, DAY(day)) for day, place in ((2, j.WU_F_A2), (1, j.WU_F_A3))]
-    assert on_board(*alike, j.sale(["Concha Labiata"], DAY(4))) == [("Concha Labiata", "19")]
+    assert left(*alike, j.sale(["Concha Labiata"], DAY(4))) == [("Concha Labiata", "19")]
 
 
 def test_another_colour_of_the_species_is_taken_only_when_there_is_no_better():
     grey, other = (j.changed(j.sampled("Concha Labiata", place, DAY(day)), DAY(day), Variant=variant)
                    for day, place, variant in ((2, j.WU_F_A2, j.sold_entry("Concha Labiata")["Variant"]),
                                                (1, j.WU_F_A3, "$Codex_Ent_Conchas_03_K_Name;")))
-    assert on_board(grey, other, j.sale(["Concha Labiata"], DAY(4))) == [("Concha Labiata", "20")]
-    assert on_board(other, j.sale(["Concha Labiata"], DAY(4))) == []
+    assert left(grey, other, j.sale(["Concha Labiata"], DAY(4))) == [("Concha Labiata", "20")]
+    assert left(other, j.sale(["Concha Labiata"], DAY(4))) == []
 
 
 # -- a death --------------------------------------------------------------------------
@@ -605,7 +775,9 @@ def test_the_answer_says_when_the_oldest_sample_on_board_was_taken():
     def since(*more):
         return route._holding(view(*lines, *more)).samples_since
     assert since() == j.written_at(lines[0])
-    assert since(j.sale(["Frutexa Acus"], DAY(5))) == j.written_at(lines[1])
+    # What a sale left out is told apart, and is not among them.
+    assert since(j.sale(["Frutexa Acus"], DAY(5))) is None
+    assert since(j.sale(["Frutexa Acus"], "2026-12-02T12:00:00Z")) == j.written_at(lines[1])
     assert since(j.changed(j.DIED, DAY(5))) is None
     # Of all of them together it is the oldest of any.
     together, first, second = recorded()["holdings"]

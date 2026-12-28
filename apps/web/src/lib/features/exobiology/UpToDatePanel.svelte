@@ -67,7 +67,7 @@
       <p>
         {#if missing && 'sold_at' in missing}
           {unseenLine(missing, now)}
-        {:else if missing}
+        {:else if missing?.hole_from && missing.hole_to}
           Your journals here have nothing from
           <strong>{atTime(missing.hole_from, now)}</strong> to
           <strong>{atTime(missing.hole_to, now)}</strong>.

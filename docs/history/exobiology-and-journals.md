@@ -76,6 +76,17 @@ and exobiology, so that the site is a one-stop shop. In this order:
   as one that could be in a later sale, so more sales of samples "not in your
   journals" are found. Scans are counted before a hired pilot's share, as samples
   are. One whose three scans are taken and which the game has not analysed yet says so.
+  **The game's own count (the owner said yes on 27 December):** at each start the
+  game writes how many samples a commander has ever sold, what those paid, and how
+  many ships they have lost. The plugin (0.25.0, reader v7) and the upload send those
+  three numbers of the `Statistics` line and nothing else of it; the plugin holds
+  them back until a member who ticked the box before has pressed Save with the new
+  words before them. Migration `068` lets the journal table take that kind of line;
+  until it is in, the build leaves the line out. Where the count rose by more than
+  the sales that are here, the samples that were on board here are off, or told
+  apart where fewer were sold than were there; the same where a ship more was
+  lost. And what a sale of samples left out is told apart ("Not in your last sale"),
+  as a sale is of everything: it is in no sum until the next sale or a death.
 - **5. The flight log (22 December, built).** The sending (plugin 0.6.0):
   a tick-box, "Send my exploration to ED-Finder", off until the member ticks
   it. It sends jumps, scans, mapping, samples, and sales of both, about every

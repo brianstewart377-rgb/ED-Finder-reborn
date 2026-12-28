@@ -13,7 +13,9 @@ import type {
 
 // Raise this whenever a field is added to EVENT_PAYLOAD_FIELDS, together with
 // JOURNAL_READER in the API's journal/event_contract.py: the Account page then
-// asks members to send their old journals once more.
+// asks members to send their old journals once more. Not raised for
+// `Statistics` (December 2026): only the newest of those lines says anything,
+// and the next journal a member sends has one.
 export const JOURNAL_PARSER_VERSION = 'journal-import-worker-v4';
 
 export const SUPPORTED_JOURNAL_EVENTS = [
@@ -46,6 +48,7 @@ export const SUPPORTED_JOURNAL_EVENTS = [
   'Screenshot',
   'SellExplorationData',
   'SellOrganicData',
+  'Statistics',
   'Touchdown',
 ] as const;
 
@@ -130,6 +133,8 @@ export const EVENT_PAYLOAD_FIELDS: Record<JournalEventType, readonly string[]> =
   Screenshot: ['Filename', 'Width', 'Height', 'System', 'SystemAddress', 'Body', 'BodyID', 'Latitude', 'Longitude', 'Altitude', 'Heading'],
   SellExplorationData: ['Systems', 'Discovered', 'BaseValue', 'Bonus', 'TotalEarnings'],
   SellOrganicData: ['MarketID', 'BioData'],
+  // Not fields of the line itself: see STATISTICS_PARTS.
+  Statistics: ['Organic_Data', 'Organic_Data_Profits', 'Insurance_Claims'],
   Touchdown: ['StarSystem', 'SystemAddress', 'Body', 'BodyID', 'BodyName', 'Latitude', 'Longitude', 'PlayerControlled', 'NearestDestination', 'NearestDestination_Localised'],
 };
 
@@ -348,7 +353,8 @@ function normaliseObservation(
     : BODY_EVENTS.has(eventType) && (bodyId != null || bodyName != null)
       ? 'body'
       : 'system';
-  const payload = payloadForEvent(eventType, raw, state);
+  const payload = eventType === 'Statistics' ? countsOf(raw) : payloadForEvent(eventType, raw, state);
+  if (payload === null) return null;
 
   return {
     observation_key: sourceRecordHash,
@@ -364,6 +370,30 @@ function normaliseObservation(
     payload,
     privacy_boundary: PRIVACY_BOUNDARY,
   };
+}
+
+// The line the game writes at each start, with all it counts of a commander:
+// their money, fines, crimes, trade, kills. Three of its numbers are sent, side
+// by side, and nothing else of it is read: how many samples they have ever
+// sold, what those paid, and how many ships they have lost. The site sees from
+// them what was sold or lost on a PC whose journals it never had. The plugin
+// sends the same three (COUNTED_IN in its edfinder_journal.py).
+const STATISTICS_PARTS: Record<string, string> = {
+  Organic_Data: 'Exobiology',
+  Organic_Data_Profits: 'Exobiology',
+  Insurance_Claims: 'Bank_Account',
+};
+
+/** Null where the line does not say how many samples were sold: it then says
+ * nothing that is used. */
+function countsOf(raw: Record<string, unknown>): Record<string, unknown> | null {
+  const payload: Record<string, unknown> = {};
+  for (const [name, part] of Object.entries(STATISTICS_PARTS)) {
+    const inside = raw[part];
+    const value = inside && typeof inside === 'object' ? (inside as Record<string, unknown>)[name] : null;
+    if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) payload[name] = value;
+  }
+  return 'Organic_Data' in payload ? payload : null;
 }
 
 function payloadForEvent(
@@ -455,6 +485,7 @@ function summaryForEvent(eventType: JournalEventType, raw: Record<string, unknow
     Screenshot: 'Screenshot metadata observed from local journal.',
     SellExplorationData: 'Exploration data sale observed.',
     SellOrganicData: 'Organic data sale observed.',
+    Statistics: "The game's count of samples sold and ships lost.",
     Touchdown: `Touchdown observed on ${body}.`,
   };
   return summaries[eventType] ?? `${eventType} observed from local journal.`;

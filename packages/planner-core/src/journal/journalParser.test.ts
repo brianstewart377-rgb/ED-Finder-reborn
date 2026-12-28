@@ -159,6 +159,26 @@ describe('V3 journal parser extensions', () => {
     }
   });
 
+  it('sends three numbers of the line of a start of the game, and nothing else of it', async () => {
+    const at = '"timestamp":"2026-11-15T18:00:06Z", "event":"Statistics"';
+    const whole = `{ ${at}, "Bank_Account":{ "Current_Wealth":1000000, "Insurance_Claims":2, "Spent_On_Insurance":50000 }, "Crime":{ "Fines":3 }, "Exobiology":{ "Organic_Species_Encountered":4, "Organic_Data_Profits":13350500, "Organic_Data":2, "First_Logged":0 } }`;
+    const read = async (line: string) =>
+      (await parseJournalFilesStreaming([streamingFile(line, 'Journal.2026-11-15T180000.01.log')])).observations
+        .filter((row) => row.event_type === 'Statistics')
+        .map((row) => row.payload);
+    expect(await read(whole)).toEqual([{ Organic_Data: 2, Organic_Data_Profits: 13350500, Insurance_Claims: 2 }]);
+    // As the game wrote it before it counted what samples paid, and one with no ship lost said.
+    expect(await read(`{ ${at}, "Exobiology":{ "Organic_Data":0 } }`)).toEqual([{ Organic_Data: 0 }]);
+    // A line that does not say how many samples were sold says nothing that is used.
+    for (const line of [
+      `{ ${at}, "Bank_Account":{ "Insurance_Claims":2 } }`,
+      `{ ${at}, "Exobiology":{ "Organic_Data":"2" } }`,
+      `{ ${at}, "Exobiology":{ "Organic_Data":-1 } }`,
+      `{ ${at}, "Organic_Data":2 }`,
+    ])
+      expect(await read(line)).toEqual([]);
+  });
+
   it('reads a journal as the EDMC plugin does (both-ways.json)', async () => {
     // tests/test_plugin_journal.py reads the same journal with the plugin and
     // holds it to the same record, so that a line sent both ways counts once.

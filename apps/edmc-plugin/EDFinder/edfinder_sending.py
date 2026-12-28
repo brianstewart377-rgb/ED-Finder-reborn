@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from edfinder_choices import (
     AGAIN_AT_START, AGAIN_BY_BUTTON, PAST_NOT_SENT, REFUSED_BATCH, CarrierChoice, ExploreChoice, PlaceChoice, Unread)
-from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, CODEX, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, Exploration, Place
+from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, CODEX, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, STATISTICS, Exploration, Place
 
 if TYPE_CHECKING:
     from edfinder_bank import Banks
@@ -373,8 +373,9 @@ class Sender:
         cover when they ticked it."""
         deaths = self.explore is not None and self.explore.deaths()
         codex = self.explore is not None and self.explore.codex()
+        counts = self.explore is not None and self.explore.counts()
         return [one for one in lines if (deaths or one.event["event_type"] not in DEATHS)
-                and (codex or one.event["event_type"] != CODEX)]
+                and (codex or one.event["event_type"] != CODEX) and (counts or one.event["event_type"] != STATISTICS)]
 
     # Called from the journals' thread, or from the past-journals thread.
     def add_exploration(self, lines: "list[Exploration]", hurry: bool = False, again: bool = False) -> None:

@@ -133,7 +133,7 @@ def test_lines_of_a_journal_say_what_they_change():
     kinds = {line: changes.by_journal([line]) for line in JOURNAL_EVENT_ALLOWLIST}
     assert all({changes.PLACE, changes.FLOWN} <= one for one in kinds.values())
     assert {line for line, one in kinds.items() if changes.SOLD in one} == {
-        "SellOrganicData", "SellExplorationData", "MultiSellExplorationData", "Died", "Resurrect"}
+        "SellOrganicData", "SellExplorationData", "MultiSellExplorationData", "Died", "Resurrect", "Statistics"}
     assert {line for line, one in kinds.items() if changes.CARRIERS in one} == {"CarrierJump"}
 
 

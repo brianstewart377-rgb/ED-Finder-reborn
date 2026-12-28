@@ -31,6 +31,8 @@
     FIRST_SAMPLES,
     freshLine,
     moreThanTheSum,
+    goneElsewhereLine,
+    olderHeading,
     olderLine,
     placeOf,
     restOf,
@@ -231,13 +233,30 @@
           {now}
           onbring={(whose) => onbring(fidOf({ commander: whose }))}
         />
+        {#each holding.elsewhere ?? [] as one (one.commander)}
+          <p class="words" data-testid="exo-elsewhere">
+            {goneElsewhereLine(one, now)}
+            <BringButton
+              words="Bring it up to date"
+              onpress={() => onbring(fidOf(one))}
+            />
+          </p>
+        {/each}
         {#each older as one (one.commander)}
           <p class="older" data-testid="exo-older">
             {olderLine(one, now)}
-            <BringButton
-              words="Fill it in"
-              onpress={() => onbring(fidOf(one), one)}
-            />
+            {#if one.hole_from}
+              <BringButton
+                words="Fill it in"
+                onpress={() => onbring(fidOf(one), one)}
+              />
+            {:else}
+              <!-- No part of the journals here is missing: another PC's are. -->
+              <BringButton
+                words="Bring it up to date"
+                onpress={() => onbring(fidOf(one))}
+              />
+            {/if}
           </p>
         {/each}
         {#each holding.unseen ?? [] as one (one.commander)}
@@ -272,7 +291,7 @@
                 <small
                   >{counted(holding.samples_total, 'sample')}{bonusWords(
                     holding,
-                  )}{#if older.length === 1 && !everybodys && holding.samples_total > 0},
+                  )}{#if older.length === 1 && older[0].hole_to && !everybodys && holding.samples_total > 0},
                     since {onDay(older[0].hole_to)}{/if}</small
                 >
               </dd>
@@ -347,9 +366,7 @@
             {#if olderSamples.length > 0 && (everySample || every <= FIRST_SAMPLES)}
               <tbody class="may-be-gone" data-testid="exo-older-samples">
                 <tr>
-                  <th colspan="4" scope="rowgroup"
-                    >From before the part that is missing: sold or lost, perhaps</th
-                  >
+                  <th colspan="4" scope="rowgroup">{olderHeading(older)}</th>
                 </tr>
                 {#each olderSamples as sample, place (place)}
                   {@render line(sample)}
