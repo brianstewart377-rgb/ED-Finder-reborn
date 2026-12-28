@@ -1167,7 +1167,8 @@ LAST_MAX: Final = 60
 def sampled_last(mine: Carried) -> tuple[Sample, ...]:
     """The samples on board from the system where the commander sampled last, with the one
     that is begun and not finished, the oldest first. For the plugin on another PC of theirs,
-    which has none of the game's lines about them: what is sold or lost is not among them."""
+    which has none of the game's lines about them: what is sold or lost is not among them, nor
+    what is told apart because it may be."""
     known = [*mine.samples, *([mine.unfinished] if mine.unfinished is not None else [])]
     if not known:
         return ()

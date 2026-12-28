@@ -568,7 +568,9 @@ def test_the_site_tells_only_of_the_system_sampled_last_and_not_of_what_is_sold_
     assert last() == [] and len(last(*here)) == 8 and last(*here)[-1] == (str(ITS_PLANET), BEGUN, 1)
     elsewhere = j.sampled("Frutexa Acus", ("5", 3, "Sol", "3"), MINUTE(45))
     assert last(*here, elsewhere) == [("3", "Frutexa Acus", 3)]
-    assert len(last(*here, j.sale(OTHER_PC[:2], MINUTE(50)))) == 6
+    # What a sale left out may be sold on another PC, and is told apart: only what is in the tool is sure.
+    assert last(*here, j.sale(OTHER_PC[:2], MINUTE(50))) == [(str(ITS_PLANET), BEGUN, 1)]
+    assert len(last(*here[6:], j.sale(OTHER_PC[:2], MINUTE(5)))) == 6
     assert last(*here, j.changed(j.DIED, MINUTE(50))) == []
 
 
