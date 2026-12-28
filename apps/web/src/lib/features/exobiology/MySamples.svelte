@@ -25,6 +25,7 @@
   import IncomeChart from './IncomeChart.svelte';
   import {
     bonusWords,
+    isFinished,
     carries,
     counted,
     credits,
@@ -407,7 +408,7 @@
           >{/each}</span
       >
       <small>{place.planet}</small>
-      {#if !sample.finished && sample.system_name}
+      {#if !isFinished(sample) && sample.system_name}
         <!-- It is worth nothing before the rest of it is taken. -->
         <NextInEdmc
           small
@@ -427,7 +428,7 @@
         >{#each [1, 2, 3] as pip (pip)}<i class:on={sample.scans >= pip}
           ></i>{/each}</span
       >
-      {sample.finished
+      {isFinished(sample)
         ? 'All 3'
         : `${sample.scans} of 3${sample.scans === 3 ? ', not analysed yet' : ''}`}
     </td>
