@@ -553,11 +553,16 @@ describe('shared system detail', () => {
       [...dialog.querySelectorAll('[data-source-product]')].map((row) =>
         row.getAttribute('data-source-product'),
       ),
-    ).toEqual(['canonical', 'find-facts', 'station-observations']);
+    ).toEqual([
+      'canonical',
+      'body-scans',
+      'find-facts',
+      'station-observations',
+    ]);
     // The day each is from, and no more words than that needs. Which copy of
     // the galaxy and which rulebook is for whoever looks for a fault.
     const canonical = sourceRow(dialog, 'canonical');
-    expect(canonical).toHaveTextContent('Bodies and stations');
+    expect(canonical).toHaveTextContent('Somebody was last here');
     expect(canonical).toHaveAttribute('data-generation', 'canonical-november');
     expect(canonical.querySelector('time')).toHaveAttribute(
       'datetime',
@@ -603,9 +608,71 @@ describe('shared system detail', () => {
         [...dialog.querySelectorAll('[data-source-product]')].map((row) =>
           row.getAttribute('data-source-product'),
         ),
-      ).toEqual(['canonical', 'find-facts']);
+      ).toEqual(['canonical', 'body-scans', 'find-facts']);
     },
   );
+
+  it('gives the age of the scans as their own, and not as the last visit', async () => {
+    const detail = referenceSystemDetail();
+    const [body] = detail.bodies;
+    const scanned = (sourceUpdatedAt: string | null, bodyType = 'planet') => ({
+      ...body!,
+      bodyKey: String(sourceUpdatedAt),
+      bodyType,
+      sourceUpdatedAt,
+    });
+    mockedGetSystem.mockResolvedValue({
+      ...detail,
+      sourceUpdatedAt: '2026-09-22T23:12:30Z',
+      bodies: [
+        scanned('2026-09-22T23:12:04Z', 'star'),
+        scanned('2021-08-31T17:21:19Z'),
+        scanned('2024-07-07T09:19:14Z'),
+        // An empty point two bodies circle is no scan of a body.
+        scanned('2019-01-01T00:00:00Z', 'barycentre'),
+      ],
+    });
+    render(SystemDetailTestHost, { props: { id64: detail.id64 } });
+    const dialog = await openSources();
+    expect(sourceRow(dialog, 'canonical')).toHaveTextContent(
+      '22 September 2026',
+    );
+    const scans = sourceRow(dialog, 'body-scans');
+    expect(scans).toHaveTextContent('31 August 2021 to 22 September 2026');
+    expect(scans).not.toHaveTextContent('2019');
+  });
+
+  it('says how it knows that a planet with an old scan can be landed on', async () => {
+    const detail = referenceSystemDetail();
+    const planet = detail.bodies.findLast(
+      (body) => body.bodyType === 'planet',
+    )!;
+    mockedGetSystem.mockResolvedValue({
+      ...detail,
+      bodies: detail.bodies.map((body) =>
+        body === planet
+          ? {
+              ...body,
+              isLandable: true,
+              landableByTodaysRules: true,
+              sourceUpdatedAt: '2021-08-31T17:21:19Z',
+            }
+          : body,
+      ),
+    });
+    render(SystemDetailTestHost, { props: { id64: detail.id64 } });
+    await openTab('Bodies');
+    await fireEvent.click(
+      within(screen.getByRole('list', { name: 'System bodies' })).getByRole(
+        'button',
+        { name: new RegExp(planet.name, 'u') },
+      ),
+    );
+    const word = screen.getByRole('button', { name: 'Landable' });
+    expect(word.closest('dt')!.nextElementSibling).toHaveTextContent(
+      'Yes, by today’s rules. Last scanned in 2021.',
+    );
+  });
 
   it('says that a day is not known, and makes none up', async () => {
     mockedGetSystem.mockResolvedValue(

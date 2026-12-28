@@ -207,6 +207,11 @@ class CardBody(BaseModel):
     body_class: Optional[str] = None
     is_main_star: Optional[bool] = None
     is_landable:  Optional[bool] = None
+    # Today's rule and not its record, which says that it cannot be landed on
+    # and is from before planets with thin air could be. And when it was last
+    # scanned.
+    landable_by_todays_rules: bool = False
+    source_updated_at: Optional[str] = None
     radius_km:    Optional[float] = None
     gravity_g:    Optional[float] = None
     distance_from_arrival_ls: Optional[float] = None
@@ -350,7 +355,8 @@ class EconomySearchRow(BaseModel):
     # systems a page of the site shows), and for a system whose card could
     # not be worked out.
     card:          Optional[EconomyCard] = None
-    # The search row's counts.
+    # The search row's counts; the landable bodies as the facts row or the ranked
+    # list has them, which is what the filter goes by (shared_contracts/landable.py).
     body_count:          Optional[int] = None
     station_count:       Optional[int] = None
     elw_count:           Optional[int] = None

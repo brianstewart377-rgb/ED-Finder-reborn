@@ -24,7 +24,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** plugin 0.25.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.25.0; rulebook `cre-knowledge-v0.5.0+edfinder.4`.
 
 ## What each page does today
 
@@ -76,9 +76,9 @@ to land, and a sample taken late or the evening before.
    own carrier, and the map's mark for where you are.
 2. **What its use shows.** Much was built in a few days; some evenings of flying with it will say what is in the way.
 3. **The build after it**: what a claim opens, the systems known by name only, and the mends of 27 December's
-   check of the sums, with plugin 0.25.0 on every PC. It has no migration so far. Still to come for it: the
-   rulebook release `edfinder.4`, after which the Pi writes Find's facts again for about five days, and
-   migration `068`.
+   check of the sums, with plugin 0.25.0 on every PC. It has the rulebook release `edfinder.4`: from the first
+   nightly run after it is live the Pi writes Find's facts again, for about five days, and Find answers all the
+   while. It has no migration so far; migration `068` is still to come for it.
 
 ## Waits for the owner
 

@@ -388,7 +388,9 @@ galaxy update (`score`) keeps Find's facts for each system in reach up to date
 predicted ground slots, one number per economy and pair that puts it in Find's
 order, where the system is (its coordinates and the 32 ly cube of space,
 "cell", it is in), and the 19 counts Find's body filters use, copied from the
-system's search row whenever the facts row is written. Systems whose galaxy
+system's search row whenever the facts row is written (all but how many bodies can be
+landed on, which is counted by today's rules and not by old records:
+`shared_contracts/landable.py`). Systems whose galaxy
 rows changed get new rows, beside
 their Find rows. The first fill of every system in reach goes on for up to
 2 hours after each run, carrying on where it stopped, until it is done;

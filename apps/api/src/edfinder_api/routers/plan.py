@@ -60,6 +60,7 @@ from edfinder_api.routers.v3 import (
     _numeric_system_id,
     current_canonical_generation,
 )
+from shared_contracts.landable import as_of_today
 from shared_contracts.ring_radius import true_kilometres
 
 router = APIRouter(prefix="/api/v1/plan", tags=["v3-plan"])
@@ -201,6 +202,11 @@ class PlanSystemBodyV1(PlanModel):
     # from them; an older API sends neither.
     body_class: str | None = None
     spectral_class: str | None = None
+    # When it was last scanned; and whether ``is_landable`` is today's rule and
+    # not its record, which is from before planets with thin air could be landed
+    # on (shared_contracts/landable.py).
+    source_updated_at: str | None = None
+    landable_by_todays_rules: bool = False
 
 
 class PlanSystemBeltV1(PlanModel):
@@ -645,7 +651,8 @@ async def bodies(
                    terraforming.display_name AS terraforming_state,
                    volcanism.display_name AS volcanism,body.distance_from_arrival_ls,
                    body.signals_complete,body.lifecycle_state,
-                   body.is_tidally_locked,body.body_class,body.spectral_class
+                   body.is_tidally_locked,body.body_class,body.spectral_class,
+                   body.source_updated_at
               FROM {schema}.bodies body
               LEFT JOIN v3_vocab.body_type body_type USING(body_type_id)
               LEFT JOIN v3_vocab.atmosphere_classification atmosphere
@@ -655,6 +662,7 @@ async def bodies(
              WHERE body.system_id64=$1 ORDER BY body.body_pk""",
         numeric_id,
     ))
+    rows = [as_of_today(row) for row in rows]
     # Every ring and belt, for the bodies that have rings and for each body's
     # reserve (galaxy_body_facts).
     ring_rows = await _bounded(pool.fetch(
@@ -747,6 +755,8 @@ async def bodies(
             **asdict(predict_surface_slots(row, mechanics, signal)),
             body_class=own_class(row["body_class"], row["body_type"]),
             spectral_class=row["spectral_class"],
+            source_updated_at=row["source_updated_at"].isoformat() if row["source_updated_at"] else None,
+            landable_by_todays_rules=row["landable_by_todays_rules"],
         ))
     return PlanBodiesV1(
         generation_id=generation.generation_id,

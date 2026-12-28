@@ -3,7 +3,7 @@
   // copy of the galaxy it is and which rulebook, for finding a fault, is in the
   // pop-out's attributes and not in its words.
   import InspectPopout from './InspectPopout.svelte';
-  import type { SystemDetailStation } from '$lib/api/client';
+  import type { SystemDetailBody, SystemDetailStation } from '$lib/api/client';
   import type { Id64 } from '$lib/domain/id64';
   import { ago } from '$lib/words/ago';
   import { onDay } from '$lib/words/on-day';
@@ -12,6 +12,7 @@
   let {
     systemId,
     sourceUpdatedAt,
+    bodies = [],
     canonicalGenerationId,
     canonicalGenerationLabel,
     facts,
@@ -19,7 +20,10 @@
     active = true,
   }: {
     systemId: Id64;
+    /** When somebody was last there: a visit, and no scan of its bodies. */
     sourceUpdatedAt?: string | null;
+    /** Each with the day it was last scanned, which can be years before. */
+    bodies?: readonly Pick<SystemDetailBody, 'bodyType' | 'sourceUpdatedAt'>[];
     canonicalGenerationId?: string;
     canonicalGenerationLabel?: string;
     facts: FactsSourceState | null;
@@ -36,6 +40,16 @@
   const howOld = (when: string) => `${onDay(when)}, ${ago(when, Date.now())}`;
   const dated = (when: string | null | undefined): when is string =>
     !!when && !Number.isNaN(Date.parse(when));
+  /** The scans of its stars, planets and moons, the oldest first. */
+  const scans = $derived(
+    bodies
+      .filter(({ bodyType }) => bodyType === 'star' || bodyType === 'planet')
+      .map((body) => body.sourceUpdatedAt)
+      .filter(dated)
+      .sort((a, b) => Date.parse(a) - Date.parse(b)),
+  );
+  const oldest = $derived(scans.at(0));
+  const newest = $derived(scans.at(-1));
   const lastSeen = $derived(
     stations
       .map((station) => station.lastObservedAt)
@@ -87,13 +101,27 @@
       data-source-product="canonical"
       data-generation={canonicalGenerationLabel ?? canonicalGenerationId}
     >
-      <dt>Bodies and stations</dt>
+      <dt>Somebody was last here</dt>
       <dd>
         {#if dated(sourceUpdatedAt)}{@render day(sourceUpdatedAt)}{:else}<span
             data-unavailable-fields
             data-availability="unknown">Not known</span
           >{/if}
         <small>From Spansh, where players’ programs send what they see.</small>
+      </dd>
+    </div>
+    <div data-source-product="body-scans">
+      <dt>Its bodies were scanned</dt>
+      <dd>
+        {#if oldest && newest}
+          {#if onDay(oldest) === onDay(newest)}{@render day(newest)}{:else}
+            <time datetime={oldest}>{onDay(oldest)}</time> to
+            <time datetime={newest}>{onDay(newest)}</time>
+            <small>Each is as its last scan had it, the oldest too.</small>
+          {/if}
+        {:else}<span data-unavailable-fields data-availability="unknown"
+            >Not known</span
+          >{/if}
       </dd>
     </div>
     <div data-source-product="find-facts" data-rulebook={facts?.facts?.version}>

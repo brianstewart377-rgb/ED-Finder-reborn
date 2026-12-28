@@ -109,7 +109,8 @@ def test_near_the_star_it_may_circle_the_star():
 
 def body(key: int, name: str, kind="planet", parent=None, **more) -> dict:
     return {"body_pk": key, "parent": parent, "name": name, "is_main_star": key == 1, "is_landable": True, "kind": kind,
-            "radius_km": 1000.0, "axis_km": None, "eccentricity": 0.0, "ls": None, **more}
+            "radius_km": 1000.0, "axis_km": None, "eccentricity": 0.0, "ls": None, "body_class": None,
+            "atmosphere": None, "source_updated_at": None, **more}
 
 
 def test_an_orbit_that_is_not_known_leaves_the_body_in():

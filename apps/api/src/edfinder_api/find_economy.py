@@ -393,15 +393,15 @@ def page_query(search: EconomySearch) -> tuple[str, list[Any]]:
     limit, offset = params.add(search.size), params.add(search.offset)
     order = _order_sql(search)
     return (
-        "SELECT k.system_id64, k.number, k.bodies_known, k.ground_slots,\n"
+        "SELECT k.system_id64, k.number, k.bodies_known, k.ground_slots, k.landable_count,\n"
         "       k.x_ly, k.y_ly, k.z_ly, k.distance\n"
         "FROM (\n"
-        "    SELECT c.system_id64, c.number, c.bodies_known, c.ground_slots,\n"
+        "    SELECT c.system_id64, c.number, c.bodies_known, c.ground_slots, c.landable_count,\n"
         "           c.x_ly, c.y_ly, c.z_ly, c.distance,\n"
         f"           (   {rules}) AS kept\n"
         "    FROM (\n"
         f"        SELECT f.system_id64, {_number_sql(search)} AS number,\n"
-        "               f.bodies_known, f.ground_slots, f.x_ly, f.y_ly, f.z_ly,\n"
+        "               f.bodies_known, f.ground_slots, f.landable_count, f.x_ly, f.y_ly, f.z_ly,\n"
         f"               {distance} AS distance\n"
         f"        FROM {FACTS} f\n"
         f"        WHERE {where}\n"
@@ -468,12 +468,12 @@ def band_page_query(search: EconomySearch, build_id: int, depth: int) -> tuple[s
     rules = "\n               AND ".join([*_rules(search, params, "c."), *_news_rules(search, "c.")])
     limit, offset = params.add(search.size), params.add(search.offset)
     return (
-        "SELECT k.system_id64, k.number, k.bodies_known, k.ground_slots, k.place\n"
+        "SELECT k.system_id64, k.number, k.bodies_known, k.ground_slots, k.landable_count, k.place\n"
         "FROM (\n"
-        "    SELECT c.system_id64, c.number, c.bodies_known, c.ground_slots, c.place,\n"
+        "    SELECT c.system_id64, c.number, c.bodies_known, c.ground_slots, c.landable_count, c.place,\n"
         f"           (   {rules}) AS kept\n"
         "    FROM (\n"
-        "        SELECT t.system_id64, t.number, t.bodies_known, t.ground_slots, t.place\n"
+        "        SELECT t.system_id64, t.number, t.bodies_known, t.ground_slots, t.landable_count, t.place\n"
         f"        FROM {LISTS} t\n"
         f"        WHERE {where}\n"
         "        ORDER BY t.place\n"
@@ -713,6 +713,9 @@ def _record(row: asyncpg.Record, details: asyncpg.Record, search: EconomySearch,
         "distance": distance,
         "main_star": details["main_star_class"],
         **{column: details[column] for column in _COUNTS},
+        # Counted as they are today, which is what the filter goes by; the search
+        # row has them as their records say (shared_contracts/landable.py).
+        "landable_count": row["landable_count"],
         "bodies_known": int(row["bodies_known"]),
         "ground_slots": int(row["ground_slots"]),
         "order_number": number,

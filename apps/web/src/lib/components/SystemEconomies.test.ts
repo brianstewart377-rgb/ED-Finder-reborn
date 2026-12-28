@@ -137,6 +137,31 @@ describe("Inspect's economies", () => {
     );
   });
 
+  it("says when Find's lists catch up: tonight, or within the week a refill takes", async () => {
+    const behind = (updating: boolean) => {
+      const answer = sol();
+      return {
+        ...answer,
+        card: { ...answer.card, in_step: false },
+        context: {
+          ...answer.context,
+          facts: { ...answer.context.facts, updating },
+        },
+      };
+    };
+    for (const [updating, words] of [
+      [false, 'catch up tonight.'],
+      [true, 'catch up within a week.'],
+    ] as const) {
+      await table(SOL, behind(updating));
+      expect(
+        document.querySelector('[data-economies-out-of-step]'),
+      ).toHaveTextContent(words);
+      cleanup();
+      queryClient.clear();
+    }
+  });
+
   const upToHelp = async () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Up to' }));
     return screen.getByRole('tooltip').textContent;

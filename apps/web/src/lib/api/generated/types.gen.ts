@@ -237,6 +237,14 @@ export type BodyV1 = {
      * Signals
      */
     signals: Array<BodySignalV1>;
+    /**
+     * Source Updated At
+     */
+    source_updated_at?: string | null;
+    /**
+     * Landable By Todays Rules
+     */
+    landable_by_todays_rules?: boolean;
 };
 
 /**
@@ -291,6 +299,14 @@ export type CardBody = {
      * Is Landable
      */
     is_landable?: boolean | null;
+    /**
+     * Landable By Todays Rules
+     */
+    landable_by_todays_rules?: boolean;
+    /**
+     * Source Updated At
+     */
+    source_updated_at?: string | null;
     /**
      * Radius Km
      */
@@ -8006,6 +8022,14 @@ export type PlanSystemBodyV1 = {
      * Spectral Class
      */
     spectral_class?: string | null;
+    /**
+     * Source Updated At
+     */
+    source_updated_at?: string | null;
+    /**
+     * Landable By Todays Rules
+     */
+    landable_by_todays_rules?: boolean;
 };
 
 /**

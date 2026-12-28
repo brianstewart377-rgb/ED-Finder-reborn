@@ -208,6 +208,24 @@ describe('what the body is', () => {
     });
   });
 
+  it('says where it can be landed on by today’s rules and not by its last scan', () => {
+    const moon = place('10 b');
+    show({
+      ...moon,
+      body: {
+        ...moon.body!,
+        landable_by_todays_rules: true,
+        source_updated_at: '2021-03-09T10:00:00+00:00',
+      },
+    });
+    expect(facts().Landable).toBe(
+      'Yes, by today’s rules. Last scanned in 2021.',
+    );
+    expect(
+      within(card()).getByRole('button', { name: 'Landable' }),
+    ).toBeVisible();
+  });
+
   it('says Not known for what the galaxy data lacks, rather than leaving it out', () => {
     show(place('3'));
     expect(features()).toMatchObject({

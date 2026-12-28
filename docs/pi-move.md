@@ -1218,6 +1218,15 @@ repo holds, and what is on record:
   every system in reach. The layout of the rows (`facts-2`) stays, because no
   column or number means anything new: with a new layout name Find would answer
   nothing until the fill had finished.
+- The fourth set (`docs/development/rulebook-landable-and-locks.md`): planets under
+  thin air whose last scan is from before 29 November 2022 count as landable, a
+  locked planet that goes round several stars takes the farm loss, and a moon takes
+  none. The first is no rule of the rulebook's, but it changes what Find has
+  stored, so it goes out with the other two. The release tag is
+  `cre-knowledge-v0.5.0+edfinder.4`, the layout stays `facts-2`, and there is no
+  migration: a new fill starts with the first nightly run after the build is live,
+  about ten runs of 2 hours, so about five days. Find answers meanwhile. How that goes day
+  by day is in the pull request.
 
 ### The System Map look: decided (owner, 14 November)
 

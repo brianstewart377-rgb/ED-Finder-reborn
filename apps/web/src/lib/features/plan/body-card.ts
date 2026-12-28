@@ -4,6 +4,7 @@
 // an economy or adds a rule of its own.
 import { figure } from '$lib/words/figures';
 import type { WordId } from '$lib/words/glossary';
+import { landingWords } from '$lib/words/landing';
 import type {
   EconomyNoteV1,
   PlanBodiesV1,
@@ -390,7 +391,15 @@ export function bodyFacts(
     ...(star
       ? []
       : [
-          { label: 'Landable', value: yesNo(body.is_landable) },
+          {
+            label: 'Landable',
+            means: 'landable' as const,
+            value: landingWords({
+              landable: body.is_landable,
+              byTodaysRules: body.landable_by_todays_rules,
+              scannedAt: body.source_updated_at,
+            }),
+          },
           ...(isGiant(body)
             ? []
             : [
@@ -521,10 +530,6 @@ const CONDITION_WORDS: Readonly<Record<string, string>> = {
   on_or_orbiting_icy_body: 'an icy body',
   on_or_orbiting_rocky_ice_body: 'a rocky ice body',
   on_or_orbiting_planet_tidally_locked_to_star: 'tidally locked to its star',
-  orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star:
-    'a moon tidally locked to a planet that is tidally locked to its star',
-  on_moon_tidally_locked_to_planet_tidally_locked_to_star:
-    'a moon tidally locked to a planet that is tidally locked to its star',
   on_or_orbiting_terraformable_body: 'terraformable',
   system_major_or_pristine_resources:
     "the system's reserves are major or pristine",

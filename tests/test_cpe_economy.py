@@ -542,24 +542,26 @@ def test_reserve_modifiers_and_strong_link_floor(reserve, strength) -> None:
     assert {'RB-0015', 'RB-0018', 'RB-0019'} <= set(link.rule_ids)
 
 
-@pytest.mark.parametrize(('slot', 'facility_id', 'condition'), [
-    ('orbital', 'orbital_installation_space_farm',
-     'orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star'),
-    ('surface', 'surface_settlement_agriculture_t1_s',
-     'on_moon_tidally_locked_to_planet_tidally_locked_to_star'),
-])
-def test_moon_tidal_decrease_uses_source_slot_and_its_parent_chain(slot, facility_id, condition) -> None:
+@pytest.mark.parametrize(('slot', 'facility_id'), [
+    ('orbital', 'orbital_installation_space_farm'), ('surface', 'surface_settlement_agriculture_t1_s')])
+def test_a_moon_loses_nothing_for_being_locked_to_a_locked_planet(slot, facility_id) -> None:
+    """Until release edfinder.4 it did, by the guide and Frontier's list. The
+    game does not take it (EV-0010), from a farm's link or from the port's own."""
     hosts = (body('star', 'other_star'),
              body('parent', 'gas_giant', parent_ref='star', tidally_locked=True),
-             body(parent_ref='parent', tidally_locked=True))
-    sites = (site('port'), site('farm', facility_id, slot_kind=slot))
-    result = evaluate_economies(sites, hosts, EconomySystem('common'), 'now')
-    link = economy(result.ports[0], 'Agriculture').items[0]
-    assert link.modifiers == ((condition, -0.4),)
-    assert link.value == 0.1 and link.floored
-    unlocked = (hosts[0], replace(hosts[1], tidally_locked=False), hosts[2])
-    without_chain = evaluate_economies(sites, unlocked, EconomySystem('common'), 'now')
-    assert economy(without_chain.ports[0], 'Agriculture').items[0].value == 0.4
+             body(kind='water_world', parent_ref='parent', tidally_locked=True))
+    for port in ('coriolis_station', 'planetary_port'):
+        result = evaluate_economies(
+            (site('port', port), site('farm', facility_id, slot_kind=slot)), hosts, EconomySystem('common'), 'now')
+        own, link = economy(result.ports[0], 'Agriculture').items[:2]
+        assert (own.value, own.modifiers) == (1.4, (('orbiting_water_world', 0.4),))
+        assert (link.value, link.modifiers) == (0.8, (('orbiting_water_world', 0.4),))
+    # The planet itself does lose it.
+    at_the_planet = evaluate_economies(
+        (site('port'), site('farm', facility_id, slot_kind=slot)),
+        (hosts[0], body(parent_ref='star', tidally_locked=True)), EconomySystem('common'), 'now')
+    assert economy(at_the_planet.ports[0], 'Agriculture').items[0].modifiers == (
+        ('on_or_orbiting_planet_tidally_locked_to_star', -0.4),)
 
 
 def test_tourism_stellar_boosts_and_signals_follow_pinned_condition_order() -> None:
@@ -714,21 +716,6 @@ def test_binary_flag_changes_link_provenance_only() -> None:
     binary_link = economy(binary.ports[0], 'Agriculture').items[1]
     assert ordinary_link.modifiers == binary_link.modifiers
     assert 'RB-0028' not in ordinary_link.rule_ids and 'RB-0028' in binary_link.rule_ids
-
-
-@pytest.mark.parametrize(('facility_id', 'condition'), [
-    ('coriolis_station', 'orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star'),
-    ('planetary_port', 'on_moon_tidally_locked_to_planet_tidally_locked_to_star'),
-])
-def test_own_agriculture_uses_port_slot_for_moon_tidal_condition(facility_id, condition) -> None:
-    hosts = (
-        body('star', 'other_star'), body('parent', 'gas_giant', parent_ref='star', tidally_locked=True),
-        body(kind='water_world', parent_ref='parent', tidally_locked=True),
-    )
-    result = evaluate_economies((site('port', facility_id),), hosts, EconomySystem('common'), 'now')
-    item = economy(result.ports[0], 'Agriculture').items[0]
-    assert item.value == 1.0
-    assert item.modifiers == (('orbiting_water_world', 0.4), (condition, -0.4))
 
 
 def test_passed_on_floored_link_keeps_value_and_records_one_source_note() -> None:

@@ -182,8 +182,8 @@ def test_a_rule_is_explained_with_every_page_its_sources_name():
 
 def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
     """The facts table on the Pi is filled over a week by the code as it
-    stands in release ``edfinder.3`` (before it, ``edfinder.2`` of 9 December
-    2026, and ``edfinder.1``, which filled it as of 2 December). This is the fingerprint of what that code
+    stands in release ``edfinder.4`` (before it, ``edfinder.3`` of 23 December
+    2026, ``edfinder.2`` of the 9th and ``edfinder.1`` of the 2nd). This is the fingerprint of what that code
     stores for the real fixture systems. If it changes, the planner's code
     gives other numbers than the rows on the Pi hold, and every card would
     be out of step with its place in the list.
@@ -193,13 +193,17 @@ def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
     ``edfinder.3`` changes systems with no reserve level on record, those
     with an Earth-like world or a water giant, and icy bodies with life that
     are locked to their star (docs/development/rulebook-real-colonies.md).
+    ``edfinder.4`` changed two again, and only Agriculture's: a moon loses nothing
+    for being locked to a locked planet. (None of the eight has a planet whose
+    record is too old to say that it can be landed on:
+    docs/development/rulebook-landable-and-locks.md.)
 
     So: do not put a new fingerprint here on its own. A change to what
     ``cpe/body_facts.py`` gives needs a new layout name
     (``find_numbers.LAYOUT``) or a new rulebook release, which starts a new
     fill; the fingerprint is changed in that same pull request.
     """
-    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.3/facts-2"
+    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.4/facts-2"
     stored = near.all("SELECT system_id64, bodies_known, ground_slots, strongest, purest, pairs "
                       "FROM v3_state.economy_facts ORDER BY 1")
     assert len(stored) == 8
@@ -208,7 +212,7 @@ def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
           [int(n) for n in by_pair]] for system, known, ground, by_strength, by_purity, by_pair in stored],
         separators=(",", ":"))
     assert hashlib.sha256(written.encode()).hexdigest() == \
-        "5df55c5cb8ac9028abf26bdfd888cf1860d32588331a0e687cf8122d8a796a51"
+        "514853701e76d328ca637f5d2ec7d886d54222ee40ab6091cbf54aeb8dd9a06e"
 
 
 # -- what a card says, worked out by hand ---------------------------------------------------------
@@ -343,7 +347,8 @@ def made_up(bodies, *, reserve=None, slots=None, can_land=()) -> PlannerInputs:
     system happens to show. Not a fixture: a sum to check the code against."""
     rows = {body.body_ref: {"is_landable": body.body_ref in can_land, "signals_complete": True,
                             "name": body.body_ref, "body_class": None, "is_main_star": None,
-                            "radius_km": None, "surface_gravity_g": None, "distance_from_arrival_ls": None}
+                            "radius_km": None, "surface_gravity_g": None, "distance_from_arrival_ls": None,
+                            "landable_by_todays_rules": False, "source_updated_at": None}
             for body in bodies}
     return PlannerInputs(tuple(bodies), EconomySystem(reserve=reserve), slots or {}, rows)
 
@@ -388,7 +393,7 @@ def test_nothing_is_called_unknown_that_could_not_apply():
     giant = EconomyBody("giant", parent_ref="star", kind="gas_giant")
     planet = EconomyBody("planet", parent_ref="star", kind="rocky_body")
     moon = EconomyBody("moon", parent_ref="planet", kind="rocky_body", tidally_locked=True)
-    loose = EconomyBody("loose", parent_ref="planet", kind="rocky_body", tidally_locked=False)
+    loose = EconomyBody("loose", parent_ref="planet", kind="rocky_body")
 
     def unknowns(economies, body_ref, *bodies, reserve="common"):
         return find_card._unknowns(economies, made_up(bodies, reserve=reserve), body_ref)
@@ -401,12 +406,9 @@ def test_nothing_is_called_unknown_that_could_not_apply():
     assert unknowns(("Military",), "planet", star, planet) == []
     assert unknowns(both, "planet", star, replace(planet, volcanism=False, tidally_locked=False)) == []
     assert unknowns(both, "planet", star, planet, reserve=None) == ["reserve", "volcanism", "tidal_lock"]
-    # A moon locked to its planet: the penalty needs the planet locked to
-    # its star too, and that is what is not known.
-    assert unknowns(("Agriculture",), "moon", star, planet, moon) == ["tidal_lock"]
-    assert unknowns(("Agriculture",), "moon", star, replace(planet, tidally_locked=True), moon) == []
-    assert unknowns(("Agriculture",), "moon", star, replace(planet, tidally_locked=False), moon) == []
-    # A moon known not to be locked: nothing its planet does can change that.
+    # A moon loses nothing for a lock, so whether it or its planet has one does
+    # not matter to it.
+    assert unknowns(("Agriculture",), "moon", star, planet, moon) == []
     assert unknowns(("Agriculture",), "loose", star, planet, loose) == []
 
 

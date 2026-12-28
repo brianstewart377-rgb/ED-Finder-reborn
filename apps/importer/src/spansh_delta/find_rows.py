@@ -106,6 +106,8 @@ EXAMPLES = 10
 # taken from the galaxy tables.
 # Only {schema} is an identifier; the systems and the generation are named
 # parameters.
+# ``landable_count`` is as the records have it, old ones too. What a member sees and
+# filters on is counted by today's rules, in the facts row (economy_facts.py).
 QUERY = """
 WITH target AS MATERIALIZED (
     SELECT s.id64 AS system_id64, s.loaded_body_count

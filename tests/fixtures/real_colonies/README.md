@@ -13,6 +13,10 @@ system, a station, a faction or a commander. Economy figures are in hundredths:
   bodies with life that are locked to their star, read since 1 July 2026.
 - `readings.reserve_level_not_recorded`: the body's kind, the economy it gives and
   its figure, at 120 big ports in systems where no reserve level is on record.
+- `farms.json`: what 715 farms read by themselves within about ten days of being
+  built (Spansh, May 2025 to December 2026), counted by the body they stand on: what
+  it goes round, whether it is locked, and for a moon whether its planet is locked to
+  its star. How they were read: `docs/development/rulebook-landable-and-locks.md`.
 - `systems`: eight whole systems, with every build and the markets read since
   1 July 2026. They are not a sample: they were taken because every figure
   matches, and because they hold the cases this release changed.

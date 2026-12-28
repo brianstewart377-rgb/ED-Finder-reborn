@@ -82,7 +82,9 @@ belt whose star is not on record stays a place of its own.
 
 ## Seen once, and left alone
 
-One port each is too little to change a rule on. Both are noted in RB-0018.
+One port each is too little to change a rule on. Both were noted in RB-0018, and
+release `edfinder.4` settled them
+([`rulebook-landable-and-locks.md`](rulebook-landable-and-locks.md)).
 
 - A locked planet that goes around a **pair** of stars takes the Agriculture
   decrease. The engine looks for one star and gives it none.

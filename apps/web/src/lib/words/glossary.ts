@@ -204,6 +204,12 @@ export const GLOSSARY = {
     'find',
     'plan',
   ),
+  landable: entry(
+    'Landable',
+    'Whether you can land there. “By today’s rules”: its last scan is from before anybody could land on a planet with thin air, so the scan says no. Nearly all of those can be landed on now.',
+    'find',
+    'plan',
+  ),
   reserves: entry(
     'Reserves',
     'How rich the system’s rings are. Pristine and Major make Extraction, Industrial and Refinery stronger. Low and Depleted make them weaker.',
@@ -212,7 +218,7 @@ export const GLOSSARY = {
   ),
   'tidally-locked': entry(
     'Tidally locked',
-    'The same side always faces the star. That makes Agriculture weaker.',
+    'The same side always faces what it goes round. For a planet that is its star, or a pair of stars, and it makes Agriculture weaker there. A moon loses nothing.',
     'find',
     'plan',
   ),
