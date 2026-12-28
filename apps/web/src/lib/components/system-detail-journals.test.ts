@@ -17,6 +17,7 @@ import { queryClient } from '$lib/api/query';
 import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { detailOf } from '$lib/system-map/recorded-systems';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
@@ -142,6 +143,25 @@ describe('who was first at each body, on the system page', () => {
       '1 species sampled',
     ]);
     expect(getSystemFirsts).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves nothing to scan that cannot be scanned: the point a pair circles', async () => {
+    const maia = detailOf('maia');
+    vi.mocked(getSystem).mockResolvedValue(maia);
+    vi.mocked(getSystemFirsts).mockResolvedValue({
+      system_id64: String(maia.id64),
+      visits: 1,
+      first_visited_at: '2023-03-25T15:40:00Z',
+      last_visited_at: '2023-03-25T15:40:00Z',
+      every_body_scanned: false,
+      bodies: [],
+    });
+    signedIn('one');
+    render(SystemDetailTestHost, {
+      props: { id64: maia.id64, tab: 'overview' },
+    });
+    // 56 rows, six of them such points.
+    expect(await box()).toHaveTextContent('0 of 50 known bodies scanned');
   });
 
   it('counts each of two commanders by name', async () => {

@@ -36,8 +36,12 @@
   import { systemPeople } from './population';
   import { PLAN_WORDS } from './presentation';
   import {
+    earnsWords,
+    fallsShort,
     marketText,
+    missedLines,
     percent,
+    secondPlace,
     statLabel,
     takeProposal,
     weakLinkNote,
@@ -56,6 +60,7 @@
     systemName,
     ships,
     shipsLoading,
+    mayDemolish,
     stats,
     builtSoFar,
     outOfDate,
@@ -78,6 +83,8 @@
      * and loads. */
     ships: (Ships & Carriers) | null;
     shipsLoading: boolean;
+    /** Whether this answer was allowed to take builds down. */
+    mayDemolish: boolean;
     /** The stats of the whole plan as it was when this was worked out. */
     stats: PlanStatsV1 | null;
     /** The points built so far, as the Summary shows them. */
@@ -108,6 +115,7 @@
   const forStats = $derived(stop.targets.length === 0);
   const floors = $derived(stop.floors ?? []);
   const weakNote = $derived(weakLinkNote(stop));
+  const missed = $derived(missedLines(result, mayDemolish));
   // Plan's notes on the layout, each said once.
   const notes = $derived([...new Set(stop.notes.map((note) => note.message))]);
   // The layout's own sites, to name a new port that a later step adds to.
@@ -211,13 +219,7 @@
   }
   /** Why a step is there that does nothing asked for by itself. */
   function pays(site: PlanProposalV1['new_sites'][number]): string {
-    const earns = [
-      site.t2 > 0 ? `${site.t2} Tier 2` : '',
-      site.t3 > 0 ? `${site.t3} Tier 3` : '',
-    ].filter(Boolean);
-    return earns.length > 0
-      ? `Earns ${earns.join(' and ')} point${site.t2 + site.t3 === 1 ? '' : 's'}.`
-      : 'Adds nothing to what you asked for.';
+    return earnsWords(site) ?? 'Adds nothing to what you asked for.';
   }
   /** A stat's figure in a layout, for the table. */
   function reached(item: PlanProposalV1, stat: StatName): string {
@@ -241,15 +243,14 @@
   class:stale={outOfDate && !taken}
   data-testid="plan-propose-result"
 >
-  {#if (result.missed_floors ?? 0) > 0}
+  {#if missed.stats}
     <p class="plan-error" data-testid="plan-propose-missed-stats">
-      No layout gets there. These come as near as any can.
+      {missed.stats}
     </p>
   {/if}
-  {#if result.missed > 0}
+  {#if missed.markets}
     <p class="plan-error" data-testid="plan-propose-missed">
-      No layout gives every port the economy you asked for. These come as near
-      as any can.
+      {missed.markets}
     </p>
   {/if}
   {#if stops.length > 1}
@@ -330,14 +331,11 @@
     {#if stop.targets.length > 0}
       <ul class="plan-propose-markets" aria-label="The ports you asked about">
         {#each stop.targets as target (target.site_id)}
+          {@const second = secondPlace(target)}
           <li>
             <strong>{portName(target.site_id)}:</strong>
             {marketText(target.economies)}
-            {#if target.second_to}<small data-propose-second
-                >{ratingEconomyLabel(target.first)} can only be second here, behind
-                {ratingEconomyLabel(target.second_to)}. That is enough: a port
-                sells what its two strongest economies make.</small
-              >{/if}
+            {#if second}<small data-propose-second>{second}</small>{/if}
             {#each target.short_by as short (short.lead)}
               <span class="plan-error"
                 >Not reached: {short.lead}, short by {percent(short.by)}.</span
@@ -378,6 +376,10 @@
         data-testid="plan-propose-taken"
       >
         {taken}
+      </p>
+    {:else if stop.new_sites.length + down === 0 && fallsShort(stop)}
+      <p class="plan-muted" data-testid="plan-propose-nothing">
+        This layout adds nothing to your plan.
       </p>
     {:else if stop.new_sites.length + down === 0}
       <p class="done" data-testid="plan-propose-nothing">
@@ -511,7 +513,7 @@
   <p class="plan-muted small-print" data-testid="plan-propose-small-print">
     <Term
       label={`Worked out in ${result.seconds.toFixed(1)} s`}
-      help={`A maths solver tried every layout your slots, points and links allow, and Plan checked each one it shows. Cargo figures are estimates, as under Cargo for planned builds. ${roomHelp(ships)}`}
+      help={`A maths solver looked for the best layouts your slots, points and links allow, and Plan checked each one it shows. It never puts a second port in orbit, or on the ground, at one body. Cargo figures are estimates, as under Cargo for planned builds. ${roomHelp(ships)}`}
     />
   </p>
 </div>

@@ -22,6 +22,7 @@ from typing import Any
 
 import asyncpg
 
+from edfinder_api.find_inputs import known_bodies_sql
 from edfinder_api.journal.firsts import JUMPS, QUERY_TIMEOUT_SECONDS, TRAVEL, names_to_tell_apart
 
 MAX_SYSTEMS = 500
@@ -54,7 +55,10 @@ HISTORY_SQL = '''
 
 
 def bodies_on_record_sql(schema: str) -> str:
-    return f'SELECT id64, loaded_body_count FROM {schema}.systems WHERE id64 = ANY($1::bigint[])'
+    """The stars and planets the site has of each system, to stand beside those the
+    member scanned."""
+    return (f"SELECT s.id64, {known_bodies_sql(schema, 's.id64')} AS bodies "
+            f"FROM {schema}.systems s WHERE s.id64 = ANY($1::bigint[])")
 
 
 def history_values(account_id: uuid.UUID, systems: Sequence[str]) -> list[Any]:
@@ -85,7 +89,7 @@ async def systems_history(
             'bodies_scanned': int(row['bodies_scanned']),
             'every_body_scanned': row['all_found'] > 0,
         } for row in rows if row['whole']],
-        'bodies_on_record': {str(row['id64']): int(row['loaded_body_count']) for row in known},
+        'bodies_on_record': {str(row['id64']): int(row['bodies']) for row in known},
     }
 
 

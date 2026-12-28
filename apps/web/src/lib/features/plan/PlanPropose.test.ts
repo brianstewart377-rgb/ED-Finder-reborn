@@ -37,6 +37,7 @@ import goodsFile from './__fixtures__/plan-goods-real.json';
 import { GLOSSARY } from '$lib/words/glossary';
 import real from './__fixtures__/plan-propose-real.json';
 import { goodsTable, type GoodsTable } from './goods';
+import placesReal from './__fixtures__/plan-second-place-real.json';
 import statGoals from './__fixtures__/plan-stat-goals-real.json';
 import PlanPropose from './PlanProposeTestHost.svelte';
 import { resolvePlanLocations } from './locations';
@@ -788,7 +789,50 @@ describe('the layouts', () => {
     expect(screen.queryByTestId('plan-propose-incomplete')).toBeNull();
   });
 
-  it('says when an economy can only be second there, and that second is enough', async () => {
+  it('does not say the plan has it where nothing can be built for it', async () => {
+    const [{ body_ref, first }] = placesReal.full.request.targets;
+    asked([{ body_ref, first, second: '' }]);
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(
+      placesReal.full.answer as PlanProposalsV1,
+    );
+    show();
+    await proposed();
+    expect(stopHeading()).toHaveTextContent('0 new builds');
+    expect(screen.getByTestId('plan-propose-missed')).toHaveTextContent(
+      'No layout gives every port the economy you asked for.',
+    );
+    expect(screen.getByTestId('plan-propose-stop')).toHaveTextContent(
+      'Not reached: Military over Agriculture',
+    );
+    const nothing = screen.getByTestId('plan-propose-nothing');
+    expect(nothing).toHaveTextContent('This layout adds nothing to your plan.');
+    expect(nothing).not.toHaveClass('done');
+  });
+
+  it('says of each layout what is so in that layout: second, first or level', async () => {
+    const [{ body_ref, first }] = placesReal.demolish.request.targets;
+    asked([{ body_ref, first, second: '' }]);
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(
+      placesReal.demolish.answer as PlanProposalsV1,
+    );
+    show();
+    await proposed();
+    const said: (string | null)[] = [];
+    for (const at of ['0', '1', '2', '3']) {
+      await fireEvent.input(slider(), { target: { value: at } });
+      const line = document.querySelector('[data-propose-second]');
+      said.push(line && words(line as HTMLElement).split('.')[0]);
+    }
+    expect(said).toEqual([
+      'Agriculture comes second here, behind Industrial',
+      'Agriculture comes second here, behind Industrial',
+      // Agriculture 120%, Industrial 90%.
+      null,
+      'Agriculture is level with Industrial here',
+    ]);
+  });
+
+  it('says when an economy is second there, and that second is enough', async () => {
     const request = statGoals.second_place.request;
     const [{ body_ref, first }] = request.targets;
     asked([{ body_ref, first, second: '' }]);
@@ -806,7 +850,7 @@ describe('the layouts', () => {
       name: 'The ports you asked about',
     });
     expect(port).toHaveTextContent(
-      'Tourism can only be second here, behind High Tech. That is enough: a port sells what its two strongest economies make.',
+      'Tourism comes second here, behind High Tech. That is enough: a port sells what its two strongest economies make.',
     );
     expect(port).not.toHaveTextContent('Not reached');
     expect(screen.queryByTestId('plan-propose-missed')).toBeNull();
@@ -858,7 +902,7 @@ describe('the layouts', () => {
       '498,359 t of cargo',
     );
     expect(screen.getByTestId('plan-propose-weak')).toHaveTextContent(
-      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 do nothing for them.',
+      '77 of 81 builds help the ports you asked about only by weak links (5% each). 4 of 81 only earn points.',
     );
   });
 
@@ -877,6 +921,10 @@ describe('the layouts', () => {
     await proposed();
     expect(screen.getByTestId('plan-propose-stop')).toHaveTextContent(
       'The time ran out on this layout: it is the best found so far, not proven the best.',
+    );
+    // Nor does it say that no layout does better.
+    expect(screen.getByTestId('plan-propose-missed')).toHaveTextContent(
+      'The time ran out before a layout was found that gives every port the economy you asked for. These came nearest.',
     );
   });
 });

@@ -3,7 +3,7 @@
 For the System page, and for any name a member hears or passes. It is the target list's own
 reading (targets.py) of one system, with two things that a list of targets leaves out: the
 planets where none of the well paid species is likely, by what all the life on them pays
-(all_life.py), and a system people live in, where the first-time bonus is gone.
+(all_life.py), and a system people live or build in, where the first-time bonus is gone or may be.
 
 Worked out when a member opens the page, and small: the bodies of one system
 (``bodies_system_idx``), at most ``PLANETS_MAX`` of them, and what is known of those. Each
@@ -27,7 +27,8 @@ SPECIES: Final = rules.CHOICES[rules.HIGH_VALUE].species
 # The kinds of planet anything lives on under thin air, in the galaxy tables' words.
 CLASSES: Final = ("High metal content world", "Icy body", "Rocky body", "Rocky Ice world")
 
-LIVED_IN_SQL = "SELECT EXISTS (SELECT 1 FROM v3_state.system_state lived_in WHERE lived_in.system_id64 = $1)"
+# None: nobody lives or builds there. 0: there is a station or a building site, and nobody lives there yet.
+PEOPLE_SQL = "SELECT population FROM v3_state.system_state WHERE system_id64 = $1"
 # $1 the system, $2 the kinds of planet, $3 the thin atmospheres, $4 the most planets.
 PLANETS_SQL = """
 SELECT b.body_pk, b.system_id64, b.frontier_body_id, b.name, b.body_class, b.atmosphere_classification_id,
@@ -62,21 +63,21 @@ class Planet:
 
 
 async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID,
-               start: Mapping[str, Any]) -> tuple[targets.Found, bool]:
-    """The planets, and whether people live in the system, in one read-only picture of the
+               start: Mapping[str, Any]) -> tuple[targets.Found, int | None]:
+    """The planets, and how many people live in the system (``PEOPLE_SQL``), in one read-only picture of the
     database. ``start``: the system's own row (``targets.start_system``)."""
     id64 = start["id64"]
     at = (start["x_ly"], start["y_ly"], start["z_ly"])
     systems = {id64: targets.System(id64, start["name"], 0.0, at)}
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
-        lived_in = await connection.fetchval(LIVED_IN_SQL, id64)
+        population = await connection.fetchval(PEOPLE_SQL, id64)
         atmospheres, volcanism, _ = await targets.words(connection)
         rows = await connection.fetch(PLANETS_SQL.format(schema=schema), id64, list(CLASSES),
                                       [number for number, name in atmospheres.items() if cells.thin_gas(name)], PLANETS_MAX)
         parts = await targets.about(connection, schema, SPECIES, rows, systems, atmospheres, volcanism, account_id,
                                     flown_past.own_life(await flown_past.passed_in(connection, account_id, [id64])))
-    return targets.Found(centre=at, systems_looked_at=1, searched_ly=0.0, systems=systems, **parts), bool(lived_in)
+    return targets.Found(centre=at, systems_looked_at=1, searched_ly=0.0, systems=systems, **parts), population
 
 
 def planets(found: targets.Found, now: datetime) -> list[Planet]:

@@ -847,7 +847,8 @@ function toBuild(numbers: EconomyCardNumbers, way: EconomyCardWay): string {
 }
 
 /** Whether what would build this economy up stands on the ground, where it gets
- * no slot: the other economy of a pair has them all. */
+ * no slot: the other economy of a pair has them all, or nobody knows how many
+ * there are. */
 export const getsNoSlot = (numbers: EconomyCardNumbers): boolean =>
   numbers.ground_slots_used === 0 && mainWay(numbers)?.where === 'surface';
 
@@ -881,10 +882,12 @@ export function buildWords(
   const port = `Build your port at ${pick.body.name}`;
   return [
     ground.length ? `${port}, and put ${inWords(ground, 'and')}.` : `${port}.`,
-    ...without.map(
-      (numbers) =>
-        `${noSlotWords(numbers.economy)}${numbers.port_starts_with > 0 ? ': it is only what the port starts with' : ''}.`,
-    ),
+    ...(without.length && pick.body.ground_slots == null
+      ? ['Its ground slots could not be predicted, so none is counted.']
+      : without.map(
+          (numbers) =>
+            `${noSlotWords(numbers.economy)}${numbers.port_starts_with > 0 ? ': it is only what the port starts with' : ''}.`,
+        )),
   ].join(' ');
 }
 
