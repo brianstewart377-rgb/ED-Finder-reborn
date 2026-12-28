@@ -134,11 +134,18 @@ def pay(value_cr: int, still_there: Bonus) -> float:
     return value_cr * (1 + (_BONUS["multiplier"] - 1) * still_there.chance)
 
 
-def landing_minutes(chances: Iterable[float]) -> float:
+# A planet that is mapped, has nothing to land for and is left.
+_MAP_FOR_NOTHING: Final[float] = _TIME["minutes_mapped_and_left"] - _TIME["minutes_looked_at_and_left"]
+_NO_MAP_NEEDED: Final[float] = _TIME["no_map_needed_from_chance"]
+
+
+def landing_minutes(chances: Iterable[float], to_map: bool = False) -> float:
     """The time on one planet, by how likely each of its species is there: a
-    whole landing for the likeliest, and for each more what it adds."""
+    whole landing for the likeliest, and for each more what it adds. ``to_map``:
+    only a map can tell, which takes its time where none of them is there too."""
     first, *more = sorted(chances, reverse=True)
-    return _TIME["minutes_per_landing"] * first + _TIME["minutes_per_species_more"] * sum(more)
+    for_nothing = _MAP_FOR_NOTHING * none_there([first, *more]) if to_map and first < _NO_MAP_NEEDED else 0.0
+    return _TIME["minutes_per_landing"] * first + _TIME["minutes_per_species_more"] * sum(more) + for_nothing
 
 
 def is_far(distance_ls: float | None) -> bool:

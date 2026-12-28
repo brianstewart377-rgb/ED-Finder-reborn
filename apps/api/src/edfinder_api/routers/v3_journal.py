@@ -199,8 +199,8 @@ class JournalSystemHistory(V1Model):
 class JournalSystemsHistory(V1Model):
     # Only the systems the member's journals mention.
     systems: list[JournalSystemHistory]
-    # How many bodies the site knows of, by the system's number, for each
-    # system asked about that it has.
+    # How many stars and planets the site knows of, by the system's number, for
+    # each system asked about that it has.
     bodies_on_record: dict[str, int]
 
 
