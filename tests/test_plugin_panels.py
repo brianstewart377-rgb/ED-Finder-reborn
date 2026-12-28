@@ -49,8 +49,8 @@ class Kept(dict):
 
 
 @pytest.fixture
-def modern(monkeypatch):
-    return Overlay(monkeypatch)
+def modern(monkeypatch, tmp_path):
+    return Overlay(monkeypatch, folder=tmp_path)
 
 
 @pytest.fixture
@@ -673,6 +673,91 @@ def test_the_example_has_the_screen_for_half_a_minute(flying):
     assert not words(flying.screen, "edfinder-tracker-")
     flying.look(over.EXAMPLE_SECONDS)
     assert not words(flying.screen) and not notes(flying.screen) and words(flying.screen, "edfinder-tracker-")
+
+
+def test_the_example_comes_although_what_to_do_here_cannot_be_worked_out(flying, monkeypatch, caplog):
+    """Plugin 0.25.0 asked for the system first: an error there hid the example, and began the long waits."""
+    def broken():
+        raise KeyError("a planet")
+    monkeypatch.setattr(flying.here, "panel_told", broken)
+    monkeypatch.setattr(flying.here, "new_notes", broken)
+    with caplog.at_level("WARNING"):
+        flying.look()
+        assert not words(flying.screen) and flying.here.not_before == 0.0
+        flying.here.show_example()
+        flying.look()
+    assert "Stratum Tectonicas" in words(flying.screen) and notes(flying.screen)[0] == "An example, for 30 seconds"
+    said = [record.getMessage() for record in caplog.records]
+    assert "ED-Finder could not work out the panel: what to do in this system, KeyError: 'a planet'" in said
+    # Once each, however often it is drawn; and Settings says the same without the log.
+    assert len(said) == len(set(said)) == 2
+    assert flying.here.state().startswith("ED-Finder could not work out the panel: ")
+    # The tracker's panel asks the same, and is drawn all the same.
+    flying.look(over.EXAMPLE_SECONDS)
+    a_build(flying.view)
+    flying.look()
+    assert words(flying.screen, "edfinder-tracker-")
+
+
+def test_a_refusal_is_one_line_that_says_what_was_sent_and_the_example_waits_for_nothing(flying, caplog):
+    flying.screen.fails = ConnectionError("it is busy")
+    with caplog.at_level("WARNING"):
+        assert flying.here.one_round() == over.AFTER_FAILURE_SECONDS[0]
+    line, = [record.getMessage() for record in caplog.records]
+    assert line.startswith("ED-Finder: The overlay did not take the panel: sent edfinder-here-b00, a box 360 by ")
+    assert "fill #800b0e13" in line and line.endswith("; it answered ConnectionError: it is busy")
+    assert flying.here.state() == line[len("ED-Finder: "):]
+    # While they wait for the example it is tried again soon; and once the overlay takes it, at once.
+    flying.here.show_example()
+    assert flying.here.one_round() == over.EXAMPLE_AGAIN_SECONDS
+    flying.screen.fails = None
+    flying.here.show_example()
+    assert flying.here.one_round() == over.LOOK_EVERY_SECONDS and "Stratum Tectonicas" in words(flying.screen)
+    # Nothing went wrong in a whole round: Settings says when it was sent instead.
+    flying.look()
+    assert flying.here.state().startswith("Sent to the overlay at ") and ": 80 pieces. " in flying.here.state()
+
+
+def test_settings_say_which_of_ours_the_member_switched_off_in_the_overlay(flying, tmp_path):
+    """The real one (0.9.2) then drops what it is sent, and tells the sender nothing."""
+    flying.look()
+    assert flying.here.state().startswith("Sent to the overlay at ")
+    (tmp_path / "overlay_groupings.user.json").write_text(
+        '{"_plugin_group_state": {"enabled": {"Here": false, "Note": false, "Tracker": true, "Somebody Else": false}}}', encoding="utf-8")
+    assert flying.here.state() == ('EDMCModernOverlay has "Here" and "Note" switched off, so it draws none of it. '
+                                   "To switch it on, type !ovr on in the game's chat")
+    for kept in ("not json", '{"_plugin_group_state": []}', '{"_plugin_group_state": {"enabled": {"Here": "no"}}}'):
+        (tmp_path / "overlay_groupings.user.json").write_text(kept, encoding="utf-8")
+        assert flying.here.state().startswith("Sent to the overlay at ")
+
+
+def test_settings_say_that_the_overlay_takes_nothing_and_that_edmc_does_not_see_the_game(flying, monkeypatch):
+    flying.screen.takes = False
+    flying.look()
+    assert flying.screen.asked[0]["id"] == over.ASKED and not flying.screen.asked[0]["text"]
+    assert flying.here.state() == "The overlay did not take the panel: EDMCModernOverlay says that it is not running. Close EDMC and start it again"
+    flying.screen.takes = True
+    flying.look(over.AGAIN_SECONDS)
+    flying.look()
+    assert flying.here.state().startswith("Sent to the overlay at ")
+    for one in (flying.here, flying.build):
+        monkeypatch.setattr(one, "running", lambda: False)
+    flying.look()
+    assert flying.here.state() == over.NO_GAME and not flying.here.drawn
+    # The example is sent all the same: the overlay may see a game that EDMC does not.
+    flying.here.show_example()
+    flying.look()
+    assert "Stratum Tectonicas" in words(flying.screen) and len(flying.here.drawn) == 80
+
+
+def test_the_example_starts_a_thread_that_has_ended(flying):
+    flying.here.thread = types.SimpleNamespace(is_alive=lambda: False)
+    flying.here.show_example()
+    try:
+        assert flying.here.thread.is_alive()
+    finally:
+        flying.here.stop()
+        flying.here.thread.join(5)
 
 
 def test_the_guide_tells_of_it():

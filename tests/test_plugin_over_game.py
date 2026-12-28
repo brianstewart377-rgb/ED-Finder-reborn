@@ -31,8 +31,10 @@ class Overlay:
     """An overlay as it answers: each line by its id until it is emptied."""
     MODERN = {"plugin": "EDMCModernOverlay", "version": "0.8.0"}
 
-    def __init__(self, monkeypatch, modern=True):
+    def __init__(self, monkeypatch, modern=True, folder=None):
         self.shown, self.boxes, self.calls, self.made, self.groups, self.fails = {}, {}, [], 0, [], None
+        # Every call as it came, for the contract (test_plugin_overlay_contract.py).
+        self.came = []
         self.modern = modern
         module = types.ModuleType("edmcoverlay")
         module.Overlay = self.client
@@ -44,6 +46,10 @@ class Overlay:
             monkeypatch.setitem(sys.modules, "EDMCOverlay.edmcoverlay", inner)
             api = types.ModuleType("overlay_plugin.overlay_api")
             api.define_plugin_group = lambda **told: self.groups.append(told)
+            # Its own call, which says whether a message was taken; and the folder its files are in.
+            self.asked, self.takes = [], True
+            api.send_overlay_message = lambda message: self.asked.append(dict(message)) or self.takes
+            api.__file__ = str(folder / "overlay_plugin" / "overlay_api.py") if folder is not None else "nowhere/overlay_plugin/overlay_api.py"
             monkeypatch.setitem(sys.modules, "overlay_plugin", types.ModuleType("overlay_plugin"))
             monkeypatch.setitem(sys.modules, "overlay_plugin.overlay_api", api)
         monkeypatch.setitem(sys.modules, "edmcoverlay", module)
@@ -57,6 +63,7 @@ class Overlay:
             raise self.fails
         assert (size == "normal" or self.modern and size == "large") and 0 < ttl <= 60 and color.startswith("#")
         self.calls.append(msgid)
+        self.came.append(("message", {"id": msgid, "text": text, "color": color, "x": x, "y": y, "ttl": ttl, "size": size}))
         if text:
             self.shown[msgid] = (text, color, x, y)
         else:
@@ -69,6 +76,7 @@ class Overlay:
         assert self.modern and shape == "rect" and 0 < ttl <= 60 and w > 0 and h > 0
         assert all(type(one) is int for one in (x, y, w, h))
         self.calls.append(shapeid)
+        self.came.append(("shape", {"id": shapeid, "shape": shape, "color": color, "fill": fill, "x": x, "y": y, "w": w, "h": h, "ttl": ttl}))
         self.boxes[shapeid] = (color, fill, x, y, w, h)
 
     def rows(self):

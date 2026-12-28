@@ -22,6 +22,13 @@ have the screen; otherwise the tracker's have, where they are switched on. With 
 at the tracker's keep it, but for a planet that they have mapped or sampled: one that is only
 passed, or that the site is on, hides no stop.
 
+EDMCModernOverlay (0.9.2, seen with the program itself on 28 December 2026) tells a sender
+nothing: a message it will not take, and one for a group that its user has switched off
+("!ovr off" in the game's chat, its own settings, a key), are dropped without a word. So
+what can be known here is kept for the plugin's Settings, in one line (``state``): what went
+wrong last, that a group of ours is switched off there, that EDMC does not see the game, or
+when the panel was last sent. And every trouble is written to EDMC's log in one line.
+
 Each works on a thread of its own, because the overlay can keep a caller waiting
 (the older one starts a program and connects to it). Only lines that changed are
 sent, and all of them again now and then, since the overlay takes a line away by
@@ -33,6 +40,7 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import json
 import logging
 import os
 import re
@@ -92,6 +100,10 @@ COLUMNS = (0, 182, 234, 280)
 # and must be seen before a white planet and black space.
 ON_NOTHING = ("#f07000", "#0095ff", "#f07000")
 GROUP, PREFIX, HERE_PREFIX, NOTE_PREFIX = "ED-Finder", "edfinder-tracker-", "edfinder-here-", "edfinder-note-"
+# The names the overlay keeps our pieces together by, as its user sees them: by the first part of a piece's name.
+GROUPS = ((PREFIX, "Tracker"), (HERE_PREFIX, "Here"), (NOTE_PREFIX, "Note"))
+# A name of none of the groups: for asking EDMCModernOverlay whether it takes a message at all.
+ASKED = "edfinder-asked"
 
 LOOK_EVERY_SECONDS = 0.5
 LINE_SECONDS = 30
@@ -100,6 +112,19 @@ NO_GAME_SECONDS = 5.0
 # With the game shut EDMC looks through all programs of the PC each time it is asked: so often at most.
 LOOK_FOR_GAME_SECONDS = 15.0
 AFTER_FAILURE_SECONDS = (30, 60, 300)
+# While the example is asked for it is tried again so soon.
+EXAMPLE_AGAIN_SECONDS = 2.0
+# A trouble is said in Settings for so long: longer than the longest wait after a failure. And the
+# same one is written to EDMC's log again only after so long.
+TROUBLE_SECONDS, LOG_AGAIN_SECONDS = 330.0, 600.0
+# What Settings says, and EDMC's log with "ED-Finder: " before it.
+NOT_TAKEN = "The overlay did not take the panel: %s"
+NOT_WORKED_OUT = "ED-Finder could not work out the panel: %s"
+SWITCHED_OFF = "EDMCModernOverlay has %s switched off, so it draws none of it. To switch it on, type !ovr on in the game's chat"
+NO_GAME = "EDMC does not see the game running. Nothing is drawn until it does"
+NOT_RUNNING = "EDMCModernOverlay says that it is not running. Close EDMC and start it again"
+SENT = "Sent to the overlay at %s: %d pieces. If you see none of them, type !ovr status in the game's chat"
+NOT_SENT_YET = "Nothing has been sent to the overlay yet"
 MOVED = re.compile(r"(-?\d{1,2}),(-?\d{1,2})\Z")
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
@@ -148,6 +173,39 @@ def game_running() -> bool:
         return True
     _shut_at = float("-inf") if runs else time.monotonic()
     return runs
+
+
+def said_by(failure: BaseException) -> str:
+    """An error as one line: its kind, and what it says."""
+    return " ".join(("%s: %s" % (type(failure).__name__, failure)).split())[:300]
+
+
+def piece(name: str, line: Any) -> str:
+    """One piece as it is sent, for a line in EDMC's log."""
+    if isinstance(line, panels.Box):
+        return "%s, a box %d by %d at %d,%d, colour %s, fill %s" % (name, line.wide, line.high, line.x, line.y, line.colour, line.fill)
+    text, colour, x, y, *size = line
+    return "%s, the words %r at %s,%s, colour %s%s" % (name, text, x, y, colour, ", size %s" % size[0] if size else "")
+
+
+def switched_off() -> "list[str]":
+    """Which of our groups the member has switched off in EDMCModernOverlay. Version 0.9.2 keeps that
+    in a file beside its own, ``overlay_groupings.user.json``: under "_plugin_group_state" and then
+    "enabled", the name of a group with false. It is only read. Where it is not there, or another
+    version keeps it otherwise, nothing is said."""
+    try:
+        api = sys.modules.get("overlay_plugin.overlay_api")
+        folder = os.path.dirname(os.path.dirname(os.path.abspath(str(api.__file__))))
+        with open(os.path.join(folder, "overlay_groupings.user.json"), encoding="utf-8") as file:
+            kept = json.load(file)["_plugin_group_state"]["enabled"]
+        return [name for _, name in GROUPS if kept.get(name) is False]
+    except Exception:  # noqa: BLE001 - not told
+        return []
+
+
+def in_words(names: "list[str]") -> str:
+    quoted = ['"%s"' % name for name in names]
+    return quoted[0] if len(quoted) == 1 else "%s and %s" % (", ".join(quoted[:-1]), quoted[-1])
 
 
 def held_to(value: int, least: int, most: int) -> int:
@@ -293,7 +351,7 @@ class OverGame:
     are given in so that it can be tested without an overlay and the game."""
 
     on_setting, side_setting, moved_setting = ON_SETTING, SIDE_SETTING, MOVED_SETTING
-    prefix, together, a_place, side_usual = PREFIX, "Tracker", Place, LEFT
+    prefix, a_place, side_usual = PREFIX, Place, LEFT
     solid_words = SOLID_WORDS
 
     def __init__(self, tracker: Any, there: Callable[[], bool] = found, running: Callable[[], bool] = game_running,
@@ -323,6 +381,15 @@ class OverGame:
         self.has = False
         self.failures = 0
         self.not_before = 0.0
+        # For Settings and EDMC's log: the piece that is being sent, the last trouble with when it was,
+        # which were written to the log and when, and how many pieces were sent last and at what time of day.
+        self.sending: Any = None
+        self.rounds = 0
+        self.trouble: "Optional[tuple[str, float, int]]" = None
+        # EDMCModernOverlay said that it took nothing, when it was last asked.
+        self.unheard = False
+        self.logged: "dict[str, float]" = {}
+        self.sent: "Optional[tuple[int, str]]" = None
         self.stopping = threading.Event()
         self.wake = threading.Event()
         self.thread: Optional[threading.Thread] = None
@@ -454,22 +521,55 @@ class OverGame:
         now = self.clock()
         if now < self.not_before:
             return self.not_before - now
+        self.sending = None
+        self.rounds += 1
         try:
-            if not self.running():
-                # The overlay goes with the game, and what it drew with it.
+            if not self.running() and not self.example():
+                # The overlay goes with the game, and what it drew with it. An example that was asked
+                # for is sent all the same: the overlay may see the game where EDMC does not.
                 self.drawn = {}
                 return NO_GAME_SECONDS
             self.draw(now)
             self.failures = 0
+            if self.trouble is not None and self.trouble[2] < self.rounds:
+                # A whole round since, and nothing went wrong in it.
+                self.trouble = None
         except Exception as failure:  # noqa: BLE001 - whatever an overlay does, EDMC goes on
             self.failures += 1
-            if self.failures == 1:
-                logger.info("ED-Finder: the overlay did not take the tracker's lines: %s", failure)
+            if self.sending is None:
+                self.troubled(NOT_WORKED_OUT % said_by(failure))
+            else:
+                self.troubled(NOT_TAKEN % ("sent %s; it answered %s" % (piece(*self.sending), said_by(failure))))
             self.client, self.drawn = None, {}
-            wait = AFTER_FAILURE_SECONDS[min(self.failures, len(AFTER_FAILURE_SECONDS)) - 1]
+            wait = self._wait_after(self.failures)
             self.not_before = self.clock() + wait
             return float(wait)
         return LOOK_EVERY_SECONDS
+
+    def example(self) -> bool:
+        """Only what to do here has one."""
+        return False
+
+    def _wait_after(self, failures: int) -> float:
+        """An example that was asked for is tried again soon: the member is looking for it."""
+        return EXAMPLE_AGAIN_SECONDS if self.example() else AFTER_FAILURE_SECONDS[min(failures, len(AFTER_FAILURE_SECONDS)) - 1]
+
+    def troubled(self, words: str) -> None:
+        """Kept for Settings, and written to EDMC's log in one line: the same one not again for ten minutes."""
+        now = self.clock()
+        self.trouble = (words, now, self.rounds)
+        if now - self.logged.get(words, float("-inf")) >= LOG_AGAIN_SECONDS:
+            if len(self.logged) >= 50:
+                self.logged.clear()
+            self.logged[words] = now
+            logger.warning("%s", words if words.startswith("ED-Finder") else "ED-Finder: %s" % words)
+
+    def trouble_now(self) -> str:
+        """The last trouble, while it is new enough to be the reason that nothing is seen."""
+        trouble = self.trouble
+        if trouble is not None and self.clock() - trouble[1] < TROUBLE_SECONDS:
+            return trouble[0]
+        return NOT_TAKEN % NOT_RUNNING if self.unheard else ""
 
     def draw(self, now: float) -> None:
         if self.draws_panels():
@@ -489,10 +589,31 @@ class OverGame:
         for name in [name for name in self.drawn if name not in self.lines]:
             self._take_away(name, self.drawn[name])
             del self.drawn[name]
+        some = False
         for name, line in self.lines.items():
             if again or self.drawn.get(name) != line:
                 self._send(name, line)
                 self.drawn[name] = line
+                some = True
+        if some:
+            self.sent = (len(self.lines), time.strftime("%H:%M:%S"))
+            if again:
+                self._ask()
+
+    def _ask(self) -> None:
+        """EDMCModernOverlay's own call says whether it took a message; the older calls, which draw, say
+        nothing. So it is asked now and then with one that takes away a name that was never drawn."""
+        if not self.draws_panels():
+            return
+        try:
+            from overlay_plugin.overlay_api import send_overlay_message
+            took = send_overlay_message({"event": "LegacyOverlay", "type": "message", "id": ASKED, "text": "",
+                                         "color": ON_NOTHING[0], "x": 0, "y": 0, "ttl": 1})
+        except Exception:  # noqa: BLE001 - not told
+            return
+        self.unheard = took is False
+        if self.unheard:
+            self.troubled(NOT_TAKEN % NOT_RUNNING)
 
     def _changed_lines(self) -> None:
         seen = (self._seen(), self.choices.kept(self.side_setting), self.choices.kept(self.moved_setting))
@@ -506,7 +627,7 @@ class OverGame:
 
     def _panel(self, place: Place) -> "dict[str, Any]":
         view = self.tracker.view()
-        told = self.here.panel_told() if self.here is not None else panels.Told()
+        told = self.here.told_safely() if self.here is not None else panels.Told()
         self.has = view.stop is not None or not (view.other or view.progress is None or not view.rows)
         if self.here is not None and self.here.on() and (not self.has or self.here.has_the_screen()):
             # Without a build or a stop the rest, the clocks, is the other's to say.
@@ -530,6 +651,7 @@ class OverGame:
         self._send(name, ("", line.colour if isinstance(line, panels.Box) else line[1], line[2], line[3]))
 
     def _send(self, name: str, line: Any) -> None:
+        self.sending = (name, line)
         if self.client is None:
             import edmcoverlay
             self.client = edmcoverlay.Overlay()
@@ -545,13 +667,19 @@ class OverGame:
         try:
             self._define(side)
         except Exception as failure:  # noqa: BLE001 - it is drawn without
-            logger.info("ED-Finder: the overlay did not take the place of the panel: %s", failure)
+            self.troubled(NOT_TAKEN % ("asked it to keep the panel on the %s; it answered %s" % (side, said_by(failure))))
 
     def _define(self, side: str) -> None:
         """A panel on the right keeps its right edge on every screen: a size does not grow
         with the screen, and a place does. The overlay puts the point it is told where the
-        left edge was given, so the width goes on top (edfinder_panels.py)."""
-        self._together(self.prefix, self.together, "nw" if side == LEFT else "ne", 0 if side == LEFT else panels.WIDTH)
+        left edge was given, so the width goes on top (edfinder_panels.py).
+
+        All three of ours are named each time, whichever is drawn first. The overlay switches off and on
+        the groups it knows of at that moment ("!ovr off"): one that it first hears of later would stay on
+        while the others are off, or the other way round."""
+        for prefix, name in GROUPS[:2]:
+            self._together(prefix, name, "nw" if side == LEFT else "ne", 0 if side == LEFT else panels.WIDTH)
+        self._together(NOTE_PREFIX, GROUPS[2][1], "top", 0)
 
     def _together(self, prefix: str, name: str, anchor: str, offset: int) -> None:
         from overlay_plugin.overlay_api import define_plugin_group
@@ -570,7 +698,7 @@ class HereOverGame(OverGame):
     give way to the tracker's. Which of the two is there depends on nothing else."""
 
     on_setting, side_setting, moved_setting = HERE_SETTINGS
-    prefix, together, a_place, side_usual = HERE_PREFIX, "Here", HerePlace, RIGHT
+    prefix, a_place, side_usual = HERE_PREFIX, HerePlace, RIGHT
 
     def __init__(self, beside: OverGame, told: "Callable[[], tuple[list[str], bool]]",
                  panel_told: "Callable[[], panels.Told]" = panels.Told,
@@ -610,9 +738,48 @@ class HereOverGame(OverGame):
             self.wake.set()
 
     def show_example(self) -> None:
-        """So that the member sees where it is, and can move it, with nothing else to show."""
+        """So that the member sees where it is, and can move it, with nothing else to show. It waits for
+        nothing: not for the end of a wait after a failure, and not for a thread that has ended."""
         self.example_until = self.clock() + EXAMPLE_SECONDS
+        self.failures, self.not_before = 0, 0.0
+        if self.begun:
+            self.begin()
         self.wake.set()
+
+    def told_safely(self) -> "panels.Told":
+        """What there is to say here. If that cannot be worked out, nothing is said here; the example,
+        the notes and the tracker's panel are drawn all the same, and Settings says what went wrong."""
+        try:
+            return self.panel_told()
+        except Exception as failure:  # noqa: BLE001 - whatever it is, the rest is drawn
+            self.troubled(NOT_WORKED_OUT % ("what to do in this system, %s" % said_by(failure)))
+            return panels.Told()
+
+    def _notes_safely(self) -> "list[panels.Note]":
+        try:
+            return self.new_notes()
+        except Exception as failure:  # noqa: BLE001 - the panel is drawn without them
+            self.troubled(NOT_WORKED_OUT % ("the short notes, %s" % said_by(failure)))
+            return []
+
+    def state(self) -> str:
+        """One line for Settings: what stands in the way of the panels, or when one was last sent."""
+        for one in (self, self.beside):
+            if one.trouble_now():
+                return one.trouble_now()
+        if not self.on() and not self.beside.on():
+            return ""
+        if self.draws_panels():
+            off = switched_off()
+            if off:
+                return SWITCHED_OFF % in_words(off)
+        if not self.running():
+            return NO_GAME
+        sent = [one.sent for one in (self, self.beside) if one.sent is not None]
+        if not sent:
+            return NOT_SENT_YET
+        count, at = max(sent, key=lambda one: one[1])
+        return SENT % (at[:5], count)
 
     def example(self) -> bool:
         return self.clock() < self.example_until
@@ -625,8 +792,12 @@ class HereOverGame(OverGame):
     def has_the_screen(self) -> bool:
         if not self.on():
             return False
-        told, modern = self.panel_told(), self.draws_panels()
-        if (modern and self.example()) or (told.here is not None and told.here.kinds):
+        modern = self.draws_panels()
+        if modern and self.example():
+            # Before anything is asked of the system: the example depends on nothing but the overlay.
+            return True
+        told = self.told_safely()
+        if told.here is not None and told.here.kinds:
             return True
         # That bodies are still to be scanned, or that there is no life, hides no build.
         much = told.here is not None or bool(told.spots) if modern else self.told()[1]
@@ -643,19 +814,14 @@ class HereOverGame(OverGame):
                              command=safely(lambda: self.choose_notes(bool(notes.get()))))
         menu.add_command(label="Show an example for 30 seconds", command=safely(self.show_example))
 
-    def _define(self, side: str) -> None:
-        super()._define(side)
-        self._together(NOTE_PREFIX, "Note", "top", 0)
-
     def _panel(self, place: Place) -> "dict[str, Any]":
-        for one in self.new_notes():
+        for one in self._notes_safely():
             self.note(one)
-        example, told = self.example(), self.panel_told()
+        example = self.example()
+        told = panels.EXAMPLE if example else self.told_safely()
         note = panels.EXAMPLE_NOTE if example else self.notes.now() if self.says_notes() else None
         out: "dict[str, Any]" = {}
-        if example:
-            told = panels.EXAMPLE
-        if self.has_the_screen() or not (self.beside.on() and self.beside.has):
+        if example or self.has_the_screen() or not (self.beside.on() and self.beside.has):
             out = panels.system_panel(told).drawn(self.prefix, *place.corner(), self.solid())
         if note is not None:
             out.update(panels.note_panel(note).drawn(NOTE_PREFIX, NOTE_LEFT, NOTE_TOP, self.solid()))

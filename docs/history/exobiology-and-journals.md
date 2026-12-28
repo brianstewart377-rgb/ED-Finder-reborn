@@ -149,6 +149,22 @@ decided. The words on the page are in the pull requests.
   game hid 85 in 100 of what is behind it and now hides 50, with a darker
   strip behind each run of words; the owner asked for that the same day,
   because it covered the system map's own keys.
+- **A panel that was not there (plugin 0.25.1; the owner, 28 December).** On
+  one PC the system's panel and its example had gone, while the tracker's
+  panel came. Run in EDMC beside EDMCModernOverlay 0.9.2 itself, plugin 0.25.0
+  did the same after `!ovr off` in the game's chat: the overlay switches off
+  the groups of panels it knows of at that moment, drops what is sent for
+  them, and tells the sender nothing. The plugin named the tracker's group
+  only when a build was first drawn, so that one stayed on. Whether that is
+  what happened on his PC was not known when this was written. Now all three
+  groups are named together; the example asks nothing of the system first and
+  waits for nothing; and the Settings tab says in one line what stands in the
+  way (switched off in the overlay, the game not seen, what the overlay
+  refused, or when the panel was last sent). The same line goes to EDMC's log.
+  To know what is switched off the plugin reads one file in the overlay's
+  folder on the PC; nothing is sent. What the overlay takes is written down in
+  our own words in `tests/test_plugin_overlay_contract.py`, which holds every
+  piece of the panels to it.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took

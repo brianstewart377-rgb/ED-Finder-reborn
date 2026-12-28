@@ -126,7 +126,25 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         solid.grid(row=19, column=0, columnspan=2, sticky=tk.W, padx=(30, 10), pady=(3, 0))
         nb.Label(solid, text=wiring._over.solid_words).grid(row=0, column=0, sticky=tk.W)
         nb.EntryMenu(solid, textvariable=_ui["solid_var"], width=7).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+        # What stands in the way of the panel, or when it was last sent: so that nobody has to read EDMC's log.
+        state = nb.Label(frame, text="", justify=tk.LEFT, wraplength=wide)
+        state.grid(row=20, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
+        _say_over(state)
     return frame
+
+
+OVER_STATE_EVERY_MS = 1000
+
+
+def _say_over(label: Any) -> None:
+    """The overlay's line in this tab, again each second while the tab is there: it changes as an example is shown."""
+    try:
+        if not label.winfo_exists():
+            return
+        label["text"] = wiring._over.state() if wiring._over is not None else ""
+        label.after(OVER_STATE_EVERY_MS, lambda: _say_over(label))
+    except Exception:  # noqa: BLE001 - the settings were closed, or EDMC is closing
+        return
 
 
 def _save_all(cmdr: str, is_beta: bool) -> None:
