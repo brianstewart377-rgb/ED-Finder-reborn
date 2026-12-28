@@ -4,14 +4,10 @@
   // to build on), over its bodies in the order they stand from the star. Where
   // people live already, or the member has a colony, it says what stands there
   // instead.
-  import { createQuery } from '@tanstack/svelte-query';
-  import {
-    getSystemEconomies,
-    type SystemDetail as SystemDetailData,
-  } from '$lib/api/client';
-  import { queryKeys } from '$lib/api/query';
+  import type { SystemDetail as SystemDetailData } from '$lib/api/client';
   import { starsAndPlanets } from '$lib/domain/stars-and-planets';
   import { amount, economyLabel } from '$lib/features/explore/economy-words';
+  import { createSystemEconomies } from '$lib/features/explore/system-economies.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import {
     allCounted,
@@ -61,12 +57,7 @@
   } = $props();
 
   // SystemEconomies asks; this only watches the same answer.
-  const economies = createQuery(() => ({
-    queryKey: queryKeys.systemEconomies(detail.id64),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getSystemEconomies(detail.id64, signal),
-    enabled: false,
-  }));
+  const economies = createSystemEconomies(() => detail.id64, { watch: true });
   const card = $derived(economies.data?.card ?? null);
   const best = $derived(card?.picks[0] ?? null);
   const upTo = $derived(best?.numbers[0]?.ground_part ?? null);

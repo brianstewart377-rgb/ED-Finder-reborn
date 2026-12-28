@@ -1990,6 +1990,29 @@ export type EconomyStrongestBody = {
 };
 
 /**
+ * EconomySystemRequest
+ *
+ * One system's economies by the slots a member counted there in the game.
+ * Worked out and answered; kept nowhere.
+ */
+export type EconomySystemRequest = {
+    /**
+     * Economies
+     */
+    economies?: Array<'Agriculture' | 'Refinery' | 'Industrial' | 'HighTech' | 'Military' | 'Tourism' | 'Extraction'>;
+    /**
+     * Order
+     */
+    order?: 'strongest' | 'purest' | 'pair' | null;
+    /**
+     * Ground Slots
+     */
+    ground_slots: {
+        [key: string]: unknown | number;
+    };
+};
+
+/**
  * EconomySystemResponse
  *
  * One system, for its own page (Inspect) and for Compare: every economy
@@ -2006,6 +2029,7 @@ export type EconomySystemResponse = {
      */
     id: string;
     card: EconomyCard;
+    asked?: EconomyCard | null;
     facts: EconomyFactsState;
     /**
      * Query Ms
@@ -2380,6 +2404,10 @@ export type ExobiologyHolding = {
      * Samples Cr
      */
     samples_cr: number;
+    /**
+     * Samples Since
+     */
+    samples_since?: string | null;
     /**
      * Samples With Bonus
      */
@@ -2848,6 +2876,10 @@ export type ExobiologySample = {
      * Scans
      */
     scans: number;
+    /**
+     * Finished
+     */
+    finished: boolean;
     /**
      * Scanned At
      */
@@ -8166,6 +8198,10 @@ export type PluginCommander = {
      * Sends No Exploration
      */
     sends_no_exploration?: boolean;
+    /**
+     * Silent Until
+     */
+    silent_until?: string | null;
 };
 
 /**
@@ -8500,6 +8536,10 @@ export type PluginSampled = {
      * Scans
      */
     scans: number;
+    /**
+     * Finished
+     */
+    finished?: boolean;
 };
 
 /**
@@ -8850,6 +8890,10 @@ export type PluginUnsold = {
      * As Of
      */
     as_of?: string | null;
+    /**
+     * Not Sent From
+     */
+    not_sent_from?: Array<string>;
     sell_at?: PluginSellAt | null;
     sell_at_large_pad?: PluginSellAt | null;
     /**
@@ -11197,7 +11241,16 @@ export type FindEconomySystemApiFindEconomySystemId64GetData = {
          */
         id64: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Economies
+         */
+        economies?: Array<'Agriculture' | 'Refinery' | 'Industrial' | 'HighTech' | 'Military' | 'Tourism' | 'Extraction'>;
+        /**
+         * Order
+         */
+        order?: 'strongest' | 'purest' | 'pair' | null;
+    };
     url: '/api/find/economy/system/{id64}';
 };
 
@@ -11218,6 +11271,36 @@ export type FindEconomySystemApiFindEconomySystemId64GetResponses = {
 };
 
 export type FindEconomySystemApiFindEconomySystemId64GetResponse = FindEconomySystemApiFindEconomySystemId64GetResponses[keyof FindEconomySystemApiFindEconomySystemId64GetResponses];
+
+export type FindEconomySystemByCountsApiFindEconomySystemId64PostData = {
+    body: EconomySystemRequest;
+    path: {
+        /**
+         * Id64
+         */
+        id64: number;
+    };
+    query?: never;
+    url: '/api/find/economy/system/{id64}';
+};
+
+export type FindEconomySystemByCountsApiFindEconomySystemId64PostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FindEconomySystemByCountsApiFindEconomySystemId64PostError = FindEconomySystemByCountsApiFindEconomySystemId64PostErrors[keyof FindEconomySystemByCountsApiFindEconomySystemId64PostErrors];
+
+export type FindEconomySystemByCountsApiFindEconomySystemId64PostResponses = {
+    /**
+     * Successful Response
+     */
+    200: EconomySystemResponse;
+};
+
+export type FindEconomySystemByCountsApiFindEconomySystemId64PostResponse = FindEconomySystemByCountsApiFindEconomySystemId64PostResponses[keyof FindEconomySystemByCountsApiFindEconomySystemId64PostResponses];
 
 export type MapSystemsApiMapSystemsGetData = {
     body?: never;

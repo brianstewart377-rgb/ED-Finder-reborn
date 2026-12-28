@@ -2,20 +2,19 @@
   // What can be done with a system besides going there: set it beside others,
   // send it to a friend, or look it up elsewhere.
   import { onDestroy } from 'svelte';
-  import { createQuery } from '@tanstack/svelte-query';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { Check, Columns3, Copy } from '@lucide/svelte';
-  import { getSystemEconomies, type SystemDetail } from '$lib/api/client';
-  import { queryKeys } from '$lib/api/query';
+  import type { SystemDetail } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
   import { compare } from '$lib/persistence/stores';
   import { COMPARE_MAX } from './compare-metrics';
   import { compareHref } from './find-link';
   import { forAFriend } from './for-a-friend';
-  import { lookedFor, pickFor } from './looked-for';
+  import { lookedFor, picksFor } from './looked-for';
   import { snapshotFromDetail, toggleComparison } from './shortlist';
+  import { createSystemEconomies } from './system-economies.svelte';
 
   let { detail }: { detail: SystemDetail } = $props();
   const id64 = $derived(detail.id64);
@@ -25,12 +24,15 @@
   compare.hydrate();
   const compared = $derived($compare.value.some((one) => one.id64 === id64));
   // Both are asked by the page already: the same answers.
-  const economies = createQuery(() => ({
-    queryKey: queryKeys.systemEconomies(id64),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getSystemEconomies(id64, signal),
-    enabled: false,
-  }));
+  const economies = createSystemEconomies(() => id64, { watch: true });
+  const found = $derived(
+    economies.data
+      ? picksFor(
+          economies.data,
+          lookedFor(page.url.searchParams.get('from')),
+        )?.[0]
+      : null,
+  );
   const claims = createCanClaim(() => [id64], { mine: true });
 
   let copied = $state<'yes' | 'no' | null>(null);
@@ -41,10 +43,7 @@
       await navigator.clipboard.writeText(
         forAFriend({
           name,
-          pick: pickFor(
-            economies.data?.card.picks ?? [],
-            lookedFor(page.url.searchParams.get('from')),
-          ),
+          pick: found ?? null,
           claim: claims.mine(id64) ? null : claims.ofIt(id64),
           page: `${location.origin}${resolve(`/system?system=${id64}`)}`,
         }),

@@ -16,7 +16,6 @@
   import {
     ApiError,
     getSystem,
-    getSystemEconomies,
     type SystemDetail as SystemDetailData,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
@@ -24,11 +23,12 @@
   import MyPlace from '$lib/features/claims/MyPlace.svelte';
   import SystemStands from '$lib/features/claims/SystemStands.svelte';
   import { findOptions } from '$lib/features/explore/find-home';
-  import { lookedFor, pickFor } from '$lib/features/explore/looked-for';
+  import { lookedFor, picksFor } from '$lib/features/explore/looked-for';
   import {
     navigateWithAnchor,
     readExploreAnchor,
   } from '$lib/features/explore/navigation';
+  import { createSystemEconomies } from '$lib/features/explore/system-economies.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import { planHereQuery } from '$lib/features/plan/find-advice';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
@@ -98,18 +98,17 @@
 
   // What Find advises here goes along to an empty plan, as from Find itself: for
   // the economy that was looked for, or else the one it is strongest in.
-  const facts = createQuery(() => ({
-    queryKey: queryKeys.systemEconomies(systemId ?? ('' as Id64)),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getSystemEconomies(systemId!, signal),
-    enabled: false,
-  }));
+  const facts = createSystemEconomies(() => systemId ?? ('' as Id64), {
+    watch: true,
+  });
   const planHref = $derived.by((): string => {
-    const picks = mine.planned ? [] : (facts.data?.card.picks ?? []);
-    const pick = pickFor(picks, lookedFor(from));
+    const picks =
+      facts.data && !mine.planned
+        ? picksFor(facts.data, lookedFor(from))
+        : null;
     return `/build/plan?${planHereQuery({
       id64: systemId ?? '',
-      card: { picks: pick ? [pick] : [] },
+      card: { picks: picks ?? [] },
     })}`;
   });
 

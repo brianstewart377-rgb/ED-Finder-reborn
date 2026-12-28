@@ -117,8 +117,11 @@ class ExobiologySample(_Model):
     # None where the member's journals do not say what it is called.
     system_name: Optional[str] = None
     body_name: Optional[str] = None
-    # Of three. Only a whole sample can be sold.
+    # Of three.
     scans: int
+    # The game has written it down as done: only then can it be sold. Of one that is not
+    # all three may be taken, and the last seconds of the analysis be missing.
+    finished: bool
     scanned_at: datetime
     # Without the first-time bonus, and with it. None where the price is not
     # known.
@@ -211,6 +214,9 @@ class ExobiologyHolding(_Model):
     samples: list[ExobiologySample]
     samples_total: int
     samples_cr: int
+    # When the oldest of them was finished: what the commander did after that on a PC that
+    # sends no exploration (``PluginCommander.silent_until``) may have been to sell it.
+    samples_since: Optional[datetime] = None
     # Samples that are counted with the bonus, and those whose bonus is not
     # known; and those whose price is not known, which are not in the sum.
     samples_with_bonus: int
@@ -262,7 +268,7 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
         commander=view.commander, journal_fid=view.journal_fid, read_to=view.read_to,
         by_plugin=view.seen.by_plugin, seen_at=view.seen.at, said_empty_at=view.said_at,
         samples=[_sample(one) for one in view.samples[:my_samples.LISTED_MAX]],
-        samples_total=len(view.samples), samples_cr=view.samples_cr,
+        samples_total=len(view.samples), samples_cr=view.samples_cr, samples_since=view.samples_since,
         samples_with_bonus=sum(one.bonus == my_samples.BONUS_YES for one in priced),
         samples_bonus_unknown=sum(one.bonus == my_samples.BONUS_UNKNOWN for one in priced),
         samples_without_price=len(view.samples) - len(priced),
@@ -286,7 +292,7 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
 def _sample(one: my_samples.Unsold) -> ExobiologySample:
     return ExobiologySample(
         name=one.name, system_id64=one.sample.system_id64, system_name=one.system_name, body_name=one.body_name,
-        scans=one.sample.scans, scanned_at=one.sample.at, value_cr=one.value_cr,
+        scans=one.sample.scans, finished=one.sample.finished, scanned_at=one.sample.at, value_cr=one.value_cr,
         value_with_bonus_cr=None if one.value_cr is None else ranking.with_bonus(one.value_cr),
         bonus=one.bonus, worth_cr=one.worth_cr, commander=one.commander)
 

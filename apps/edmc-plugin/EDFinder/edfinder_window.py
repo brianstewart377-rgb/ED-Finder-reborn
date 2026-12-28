@@ -124,7 +124,7 @@ def _show_unsold() -> None:
     _show_or_hide("unsold", bool(worth))
     if not worth:
         return
-    said = "Samples on board: %s" % worth
+    said = "\n".join(filter(None, ("Samples on board: %s" % worth, wiring._perhaps_sold())))
     if wiring._watcher is not None and wiring._watcher.buys_samples:
         said, buyers = said + "\nSell them here", ()
     # Where the trip's stop above says where, that has the key.

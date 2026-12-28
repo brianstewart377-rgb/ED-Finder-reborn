@@ -118,7 +118,8 @@ def test_nothing_runs_out_of_its_panel():
     clocks = (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", -1.0))
     view = plugin.tracker.View()
     a_build(view, title=long, planned=long * 2, loads=[(long, 100000)] * 6, rows=[row(long, 123456, 1234, 25000)] * 9)
-    told = panels.Told(spot, (spot,) * 6, "12 more planets with life", long, stop, (long, "about 123 jumps"), True, clocks, "12345 M")
+    told = panels.Told(spot, (spot,) * 6, "12 more planets with life", long, stop, (long, "about 123 jumps"), True, clocks, "12345 M", None,
+                       'Some may be sold: what you did on "%s" was not sent' % ("W" * 30))
     unmapped = spot._replace(kinds=())
     for panel in (panels.system_panel(told), panels.system_panel(told._replace(here=unmapped, spots=(unmapped,) * 6)), panels.build_panel(view, clocks, "312 M"), panels.note_panel(panels.Note(long, long)),
                   panels.system_panel(told._replace(here=None, stop=None))):
@@ -601,6 +602,29 @@ def test_it_is_asked_for_only_where_the_exploration_is_sent_and_the_panel_says_w
     flying.unsold.told(MY_FID, told(312_000_000))
     flying.look()
     assert "Samples on board" not in words(flying.screen)
+
+
+def test_the_pc_that_did_not_send_is_named_beside_the_sum_and_the_sum_stays(flying):
+    flying.unsold.told(MY_FID, {**told(312_000_000), "not_sent_from": ["laptop"]})
+    line = 'Some may be sold: what you did on "laptop" was not sent'
+    assert flying.unsold.perhaps_sold(MY_FID) == line and flying.unsold.words(MY_FID) == "312 M"
+    flying.look()
+    said = words(flying.screen)
+    at = said.index("Samples on board")
+    assert said[at + 1] == "312 M" and " ".join(said[at + 2:]).startswith(line)
+    # Over a build's panel too.
+    a_build(flying.view)
+    drawn = panels.build_panel(flying.view, (), "312 M", (), line).items
+    assert line in " ".join(one.text for one in drawn if isinstance(one, panels.Words))
+    # Gone with the sum, and with an answer that names none.
+    flying.unsold.told(MY_FID, {**told(99_000_000), "not_sent_from": ["laptop"]})
+    assert flying.unsold.perhaps_sold(MY_FID) == ""
+    for names in ([], None, "laptop", [5, " "]):
+        flying.unsold.told(MY_FID, {**told(312_000_000), "not_sent_from": names})
+        assert flying.unsold.perhaps_sold(MY_FID) == "" and flying.unsold.words(MY_FID) == "312 M"
+    assert flying.unsold.perhaps_sold(None) == plugin.Unsold().perhaps_sold(MY_FID) == ""
+    flying.unsold.told(MY_FID, {**told(312_000_000), "not_sent_from": ["a", "x" * 90, "c", "d"]})
+    assert flying.unsold.perhaps_sold(MY_FID) == 'Some may be sold: what you did on "a", "%s", "c" was not sent' % ("x" * 30)
 
 
 # -- the example, and the menu ------------------------------------------------------------------

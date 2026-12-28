@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EconomyCardPick, EconomySystem } from '$lib/api/client';
 import {
+  hd52057,
   RECORDED_NAMES,
   recorded,
   recordedSystemEconomies,
@@ -353,7 +354,7 @@ describe('how a number is made up', () => {
       const oneBody =
         new Set(card.picks.map((pick) => pick.body.id)).size === 1;
       if (card.picks.length < 2 || !oneBody) continue;
-      const words = alternativesWords(lines);
+      const words = alternativesWords(card.picks);
       const onGround = lines.some((each) => each.ground_slots_used > 0);
       expect(words).toBe(onGround ? either : null);
       // Each of the two was given every ground slot the body has.
@@ -364,7 +365,20 @@ describe('how a number is made up', () => {
     }
     expect(said).toBeGreaterThan(0);
     // One line has nothing to be the other of.
-    expect(alternativesWords([pickAt('HD 52057 16 i').numbers[0]])).toBeNull();
+    expect(alternativesWords([pickAt('HD 52057 16 i')])).toBeNull();
+  });
+
+  it('says so of two at the same body only, where the others are elsewhere', () => {
+    const { picks: seven } = hd52057().card;
+    const at = (body: string) =>
+      seven.filter((pick) => pick.body.name === `HD 52057 ${body}`);
+    expect(at('6').length + at('16 i').length).toBe(7);
+    // Body 6 and body 16 i can both be built up.
+    expect(alternativesWords([at('6')[0], at('16 i')[0]])).toBeNull();
+    expect(alternativesWords(seven)).toBe(
+      'Each "up to" takes every ground slot of its body. Of two at the same body it is one or the other, not both.',
+    );
+    expect(alternativesWords(at('6'))).toMatch(/slot there: it is one or/u);
   });
 
   it('gives the numbers both ways where reserves are not known', () => {

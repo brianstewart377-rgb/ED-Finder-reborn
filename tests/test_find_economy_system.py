@@ -1,10 +1,12 @@
 """One system's economies, for its own page (Inspect) and Compare:
 ``GET /api/find/economy/system/{id64}`` (``find_economy.system_answer``,
-``find_card.system_card``). Ratings rebuild, step 7.
+``find_card.system_card``), and ``POST`` for the slots a member counted.
+Ratings rebuild, step 7.
 
 Every economy a body of the system suits, strongest first, each with its
 best body, worked out from the galaxy tables by the planner's own code, as a
-card is. The galaxy is the twelve real fixture systems with Sol inhabited, as
+card is; and beside them the card a search has of the system, for the economies
+and the order that are asked for. The galaxy is the twelve real fixture systems with Sol inhabited, as
 in tests/test_find_economy.py; Find keeps facts for eight of them, the ones
 within 500 ly of Sol.
 
@@ -25,22 +27,23 @@ from fastapi import HTTPException  # noqa: E402
 
 from edfinder_api import find_card, find_economy  # noqa: E402
 from edfinder_api import models_find_economy as models  # noqa: E402
-from edfinder_api.cpe.body_facts import ECONOMIES, strongest, strongest_key  # noqa: E402
+from edfinder_api.cpe.body_facts import ECONOMIES, best_for_pair, purest, strongest, strongest_key  # noqa: E402
+from edfinder_api.find_inputs import facts_for, with_counts  # noqa: E402
 from spansh_delta import speed_trial  # noqa: E402
 from tests.test_economy_facts import body_facts_of  # noqa: E402
-from tests.test_find_card import card_of  # noqa: E402
-from tests.test_find_economy import near  # noqa: E402,F401
+from tests.test_find_card import card_of, inputs_of  # noqa: E402
+from tests.test_find_economy import EVERY_ORDER, ask, near, request  # noqa: E402,F401
 from tests.helpers.find_database import _api_pool, reach_database  # noqa: E402,F401
 from tests.test_galaxy_scores import template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL  # noqa: E402
 from tests.test_reach import FAR_AWAY, WITHIN_500_OF_SOL, copy_of  # noqa: E402
 
 
-def system(galaxy, id64: int) -> dict:
+def system(galaxy, id64: int, *asked) -> dict:
     async def scenario():
         pool = await _api_pool(galaxy.connection)
         try:
-            return await find_economy.system_answer(id64, pool)
+            return await find_economy.system_answer(id64, pool, *asked)
         finally:
             await pool.close()
     return asyncio.run(scenario())
@@ -106,6 +109,74 @@ def test_every_system_find_keeps_facts_for_has_its_page(near):
         assert answer["guide_pages"] == {name: list(pages) for name, pages in find_card.GUIDE_PAGES.items()}
 
 
+def test_what_is_asked_for_is_the_card_a_search_has(near):
+    """Compare gave each economy of a pair the whole of its own best body, and
+    after Purest the strongest body. For every system, economy, pair and order
+    the answer now has the card of the search itself."""
+    bodies = {id64: near.all("SELECT source_body_count FROM {s}.systems WHERE id64 = %s", id64)[0][0]
+              for id64 in WITHIN_500_OF_SOL}
+    apart = 0
+    for economies, order in EVERY_ORDER:
+        found = {row["id64"]: row["card"] for row in ask(near, request(economies, order))["results"]}
+        for id64 in sorted(WITHIN_500_OF_SOL):
+            answer = system(near, id64, economies, order)
+            models.EconomySystemResponse.model_validate(answer)
+            assert answer["asked"] == card_of(near, id64, economies, order, bodies_total=bodies[id64])
+            assert answer["asked"] == found.get(id64, answer["asked"])
+            assert set(answer["rules"]) == (
+                find_card.rule_ids_of(answer["card"]) | find_card.rule_ids_of(answer["asked"]))
+            # One of the seven, by itself, is the best body for that alone.
+            alone = {pick["economies"][0]: pick for pick in answer["card"]["picks"]}
+            for pick in answer["asked"]["picks"]:
+                same = [alone[economy]["body"]["id"] == pick["body"]["id"] for economy in economies]
+                if order == "strongest":
+                    assert {**pick, "level_with_previous": None} == {
+                        **alone[economies[0]], "level_with_previous": None}
+                apart += not all(same)
+        assert found
+    assert apart > 100
+    # With nothing asked for, nothing more is said.
+    assert system(near, SOL)["asked"] is None
+
+
+def test_the_slots_a_member_counted_can_make_another_body_the_best(near):
+    """By hand, Extraction at Sol: Persephone starts a port with 1.4, and each
+    of its ground slots adds 1.2: 7.4 with the five that are predicted, and 3.8
+    with two. Europa reaches 5.0 with its three."""
+    (persephone, europa) = (
+        near.all("SELECT body_pk::text FROM {s}.bodies WHERE system_id64 = %s AND name = %s", SOL, name)[0][0]
+        for name in ("Persephone", "Europa"))
+
+    def brief(card: dict) -> list:
+        return [(pick["body"]["id"], [each["ground_part"] for each in pick["numbers"]]) for pick in card["picks"]]
+
+    plain = system(near, SOL, ("Extraction",), "strongest")
+    assert brief(plain["asked"]) == [(persephone, [7.4])]
+    counted = system(near, SOL, ("Extraction",), "strongest", {persephone: 2})
+    assert brief(counted["asked"]) == [(europa, [5.0])]
+    # Nothing counted, and a body it does not have: as predicted.
+    for nothing in ({}, {"1": 3}):
+        assert brief(system(near, SOL, ("Extraction",), "strongest", nothing)["asked"]) == brief(plain["asked"])
+    # The room is by the count too. Find's own facts are not, and are in step.
+    assert counted["card"]["room"]["ground_slots"] == plain["card"]["room"]["ground_slots"] - 3
+    assert counted["card"]["in_step"] is counted["asked"]["in_step"] is True
+    # With no economy named it has the card of such a search too.
+    assert brief(system(near, SOL, (), None, {persephone: 5})["asked"]) == brief(card_of(near, SOL))
+    # A count of seven is seven, and not "seven or more".
+    seven = system(near, SOL, ("Extraction",), "strongest", {persephone: 7})["asked"]
+    assert brief(seven) == [(persephone, [9.8])]
+    assert (seven["picks"][0]["body"]["ground_slots"], seven["picks"][0]["body"]["ground_slots_at_limit"],
+            seven["room"]["ground_slots_at_limit"]) == (7, False, False)
+    # Everywhere the best body is the planner's own, by those counts.
+    for economies, order in EVERY_ORDER:
+        facts = facts_for(with_counts(inputs_of(near, SOL), {persephone: 1}))
+        best = {"strongest": strongest, "purest": purest, "pair": best_for_pair}[order](facts, *economies)
+        (pick,) = system(near, SOL, economies, order, {persephone: 1})["asked"]["picks"]
+        assert pick["body"]["id"] == best.body_ref
+        if order != "pair":
+            assert pick["numbers"][0]["ground_part"] == best.total(economies[0])
+
+
 def test_a_page_says_when_the_galaxy_tables_have_moved_on(near):
     rows = speed_trial.read(near.connection, near.schema, [SOL])[SOL]
     known = card_of(near, SOL)["room"]["bodies_known"]
@@ -134,7 +205,7 @@ def test_before_the_facts_are_worked_out_the_page_is_told_so(template):  # noqa:
 # -- the route ---------------------------------------------------------------------------
 
 
-def get(monkeypatch, path: str, answer=None, cached=None) -> tuple[int, dict, list, list]:
+def get(monkeypatch, path: str, answer=None, cached=None, post=None) -> tuple[int, dict, list, list]:
     """Ask the route through the API itself; the database step is replaced."""
     import httpx
 
@@ -144,8 +215,8 @@ def get(monkeypatch, path: str, answer=None, cached=None) -> tuple[int, dict, li
     asked: list = []
     kept: list = []
 
-    async def stand_in(id64, pool):
-        asked.append(id64)
+    async def stand_in(id64, pool, **what):
+        asked.append((id64, *what.values()))
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -166,7 +237,7 @@ def get(monkeypatch, path: str, answer=None, cached=None) -> tuple[int, dict, li
     async def scenario():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://finder.test") as client:
-            return await client.get(path)
+            return await (client.get(path) if post is None else client.post(path, json=post))
 
     try:
         response = asyncio.run(scenario())
@@ -180,7 +251,7 @@ def test_the_route_answers_one_system_and_keeps_the_answer_an_hour(near, monkeyp
 
     real = system(near, SOL)
     status, body, asked, kept = get(monkeypatch, f"/api/find/economy/system/{SOL}", real)
-    assert (status, body, asked) == (200, json.loads(json.dumps(real)), [SOL])
+    assert (status, body, asked) == (200, json.loads(json.dumps(real)), [(SOL, (), None)])
     key = f"find-economy-system:v3:{find_economy.VERSION}:{SOL}"
     assert kept == [("get", key), ("set", key, settings.ttl_search)]
     # A kept answer is given without asking the database.
@@ -189,9 +260,42 @@ def test_the_route_answers_one_system_and_keeps_the_answer_an_hour(near, monkeyp
     # The largest id64 the database's key can hold is asked; beyond it, or
     # not a number, is refused before the database.
     _, _, asked, _ = get(monkeypatch, "/api/find/economy/system/9223372036854775807", real)
-    assert asked == [9223372036854775807]
+    assert asked == [(9223372036854775807, (), None)]
     for bad in ("9223372036854775808", "-1", "Sol", "1.5"):
         status, _, asked, _ = get(monkeypatch, f"/api/find/economy/system/{bad}", real)
+        assert (status, asked) == (422, []), bad
+
+
+def test_the_route_takes_the_economies_and_the_order_of_a_search(near, monkeypatch):
+    path = f"/api/find/economy/system/{SOL}"
+    real = system(near, SOL, ("Industrial", "Refinery"), "pair")
+    # A pair has one order, whichever way round it is asked for.
+    for asked_for in ("economies=Refinery&economies=Industrial", "economies=Industrial&economies=Refinery&order=pair"):
+        status, body, asked, kept = get(monkeypatch, f"{path}?{asked_for}", real)
+        assert (status, body, asked) == (200, json.loads(json.dumps(real)), [(SOL, ("Industrial", "Refinery"), "pair")])
+        assert [entry[1] for entry in kept] == [
+            f"find-economy-system:v3:{find_economy.VERSION}:{SOL}:Industrial+Refinery:pair"] * 2
+    _, _, asked, kept = get(monkeypatch, f"{path}?economies=Tourism&order=purest", real)
+    assert asked == [(SOL, ("Tourism",), "purest")] and kept[0][1].endswith(":Tourism:purest")
+    # What no search could be is refused before the database, both ways.
+    for economies, order in ((["Tourism"], "pair"), (["Tourism", "Refinery"], "purest"), (["Tourism"] * 2, None),
+                             (["Contraband"], None), (["Tourism", "Refinery", "Military"], None), ([], "purest"),
+                             (["Tourism"], "nearest")):
+        query = "&".join([*(f"economies={one}" for one in economies), *([f"order={order}"] if order else [])])
+        for post in (None, {"economies": economies, "order": order, "ground_slots": {}}):
+            status, _, asked, kept = get(monkeypatch, f"{path}?{query}" if post is None else path, real, post=post)
+            assert (status, asked, kept) == (422, [], []), (economies, order, post)
+
+
+def test_the_slots_a_member_counted_are_kept_nowhere(near, monkeypatch):
+    path = f"/api/find/economy/system/{SOL}"
+    real = system(near, SOL, ("Tourism",), "purest", {})
+    post = {"economies": ["Tourism"], "order": "purest", "ground_slots": {"1657324673349716331": 2}}
+    status, body, asked, kept = get(monkeypatch, path, real, post=post)
+    assert (status, body, kept) == (200, json.loads(json.dumps(real)), [])
+    assert asked == [(SOL, ("Tourism",), "purest", {"1657324673349716331": 2})]
+    for bad in ({"Persephone": 2}, {"1": -1}, {"1": 65}, {"1": 1.5}, {str(n): 1 for n in range(1001)}, None):
+        status, _, asked, _ = get(monkeypatch, path, real, post={**post, "ground_slots": bad})
         assert (status, asked) == (422, []), bad
 
 

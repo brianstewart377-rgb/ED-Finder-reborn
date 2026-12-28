@@ -51,6 +51,9 @@ class PluginCommander(BaseModel):
     # 0.14.1, they have flown on since and no exploration of it came. False also
     # means that it is not known yet.
     sends_no_exploration: bool = False
+    # Up to when they played there and none of what they explored or sold has come, by the
+    # plugin or by an upload. Empty where it has. It stays while they play on at another PC.
+    silent_until: Optional[datetime] = None
 
 
 class PluginKey(BaseModel):
@@ -112,7 +115,7 @@ def _shown(row: dict, pc: Optional[heard.PC], names: dict[str, str]) -> PluginKe
         newer_version=newest if heard.is_older(pc.plugin_version, newest) else None,
         commanders=[PluginCommander(
             name=one.name, game_at=one.game_at, explored_at=one.explored_at,
-            sends_no_exploration=one.sends_no_exploration) for one in pc.commanders])
+            sends_no_exploration=one.sends_no_exploration, silent_until=one.silent_until) for one in pc.commanders])
 
 
 @router.get("", response_model=list[PluginKey], operation_id="listPluginKeys")

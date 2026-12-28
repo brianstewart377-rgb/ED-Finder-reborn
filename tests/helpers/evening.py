@@ -201,7 +201,8 @@ class Site:
         from edfinder_api.journal import store
 
         self.close()
-        self.monkeypatch.setattr(heard, "_berths", {})
+        for name in ("_berths", "_boxes"):
+            self.monkeypatch.setattr(heard, name, {})
         self.monkeypatch.setattr(tracker.kept, "clock", self.clock.seconds)
         tracker.kept.members.clear()
         self.monkeypatch.setattr(changes, "START", uuid.uuid4().hex[:12])

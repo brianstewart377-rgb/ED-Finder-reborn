@@ -22,6 +22,8 @@ import {
   type SystemEconomies,
 } from '$lib/api/client';
 import type { EconomySystemResponse } from '$lib/api/generated/types.gen';
+import { plannerToRecord } from '$lib/features/plan/model';
+import { colonyProjects } from '$lib/persistence/stores';
 
 // Tests run from the web app's folder, as the design kit's test relies on.
 const ANSWERS = resolve(process.cwd(), 'cypress/fixtures/journeys');
@@ -221,3 +223,51 @@ export const recordedSystemEconomies = (file: string): SystemEconomies =>
       readFileSync(resolve(ANSWERS, file), 'utf8'),
     ) as EconomySystemResponse,
   );
+
+/** What HD 52057 answers each question with. */
+interface HdAnswer extends EconomySystemResponse {
+  by_question: Record<
+    'pair' | 'purest' | 'counted' | 'counted_pair',
+    Partial<Pick<EconomySystemResponse, 'card' | 'asked'>>
+  >;
+}
+/** HD 52057's body 16 i, where Find sends a member for Refinery. */
+export const HD_16_I = '3602879702064685645';
+/**
+ * HD 52057's economies by the API's own card maker, from Spansh's record of it on
+ * 27 December 2026 (`hd-52057-economies.json`): its seven; with Find's card for
+ * Industrial and Refinery together, or for the purest Extraction; and by a
+ * member's count of two ground slots at body 16 i, alone and for the pair.
+ */
+export function hd52057(
+  question?: keyof HdAnswer['by_question'],
+): SystemEconomies {
+  const answer = parseLosslessJson(
+    readFileSync(resolve(ANSWERS, 'hd-52057-economies.json'), 'utf8'),
+  ) as HdAnswer;
+  const { counted } = answer.by_question;
+  const { asked } = question ? answer.by_question[question] : answer;
+  const card = question?.startsWith('counted') ? counted.card : answer.card;
+  return normalizeSystemEconomies({
+    ...answer,
+    card: card ?? answer.card,
+    asked,
+  });
+}
+
+export const HD_52057 = parseId64('168288845');
+/** As if the member typed in Plan how many ground slots they counted at 16 i. */
+export function countedAtHd52057(surface_slots: number): void {
+  const record = plannerToRecord({
+    system_id64: HD_52057,
+    sites: [],
+    slots: { [HD_16_I]: { orbital_slots: null, surface_slots } },
+  });
+  colonyProjects.set({
+    version: 3,
+    state: { projects: { [record.id]: record } },
+  });
+}
+export function countedNothing(): void {
+  colonyProjects.set({ version: 3, state: { projects: {} } });
+}

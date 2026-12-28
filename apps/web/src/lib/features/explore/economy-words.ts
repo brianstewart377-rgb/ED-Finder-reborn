@@ -616,14 +616,23 @@ export function keyWords(
 
 /**
  * With no economy asked for, two economies at one body each count every
- * ground slot it has: the two "up to" numbers cannot both be had.
+ * ground slot it has: the two "up to" numbers cannot both be had. At two
+ * bodies they can. (A pair is one pick, and shares the slots out.)
  */
 export function alternativesWords(
-  numbers: readonly Pick<EconomyCardNumbers, 'ground_slots_used'>[],
+  picks: readonly {
+    body: Pick<EconomyCardBody, 'id'>;
+    numbers: readonly Pick<EconomyCardNumbers, 'ground_slots_used'>[];
+  }[],
 ): string | null {
-  if (numbers.length < 2) return null;
-  if (!numbers.some((each) => each.ground_slots_used > 0)) return null;
-  return 'Each "up to" takes every ground slot there: it is one or the other, not both.';
+  const taken = picks.filter(({ numbers }) => numbers[0].ground_slots_used > 0);
+  const bodies = new Set(taken.map(({ body }) => body.id));
+  if (picks.length < 2 || !taken.length) return null;
+  if (picks.every(({ body }) => body.id === picks[0].body.id))
+    return 'Each "up to" takes every ground slot there: it is one or the other, not both.';
+  return bodies.size < taken.length
+    ? 'Each "up to" takes every ground slot of its body. Of two at the same body it is one or the other, not both.'
+    : null;
 }
 
 /** "Why here?": which ports "port starts with" is true of. */
@@ -772,6 +781,22 @@ export function summaryPlaces(
       });
   }
   return places;
+}
+
+/** A result's line in plain text: "Refinery up to 7.2 at body 6". */
+export function summaryWords(
+  picks: Parameters<typeof summaryPlaces>[0],
+  system: string | null | undefined,
+): string {
+  return summaryPlaces(picks)
+    .map(({ body, items }) => {
+      const upTo = items.map(
+        (item) =>
+          `${item.economies.map(economyLabel).join(' or ')} up to ${amount(item.upTo)}`,
+      );
+      return `${inWords(upTo, 'and')} at ${bodyOfThis(body.name, system)}`;
+    })
+    .join(', ');
 }
 
 /**

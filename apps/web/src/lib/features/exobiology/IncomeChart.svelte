@@ -112,7 +112,10 @@
         tabindex="0"
       >
         <table data-testid="exo-income-table">
-          <caption>What it was sold for, by the month of the sale</caption>
+          <caption
+            >What it was sold for, by the month of the sale. A hired pilot’s
+            share is not taken off</caption
+          >
           <thead>
             <tr>
               <th scope="col">Month</th>

@@ -12,6 +12,7 @@ import type {
   ExobiologyTargets,
 } from '$lib/api/client';
 import { SPECIES, unsampled } from './exobiology';
+import { isFinished } from './my-samples';
 import { renewedStop } from './what-is-left';
 
 /** What is known now of one species on a planet: when it was sampled there, 'none'
@@ -91,14 +92,14 @@ function withTargets(
   };
 }
 
-/** The list less what they have on board of it by now, all three scans, from any
+/** The list less what they have on board of it by now, finished, from any
  * system of it: they may have flown on while no page was open. A planet has one
  * species of a kind, so one of them is all of that kind. */
 export function lessSampled(
   answer: ExobiologyTargets,
   samples: readonly ExobiologySample[],
 ): ExobiologyTargets {
-  const whole = samples.filter(({ scans }) => scans === 3);
+  const whole = samples.filter(isFinished);
   if (whole.length === 0) return answer;
   let less = answer;
   for (const stop of answer.stops) {

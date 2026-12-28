@@ -14,7 +14,22 @@ import {
   type CompareMetricOptions,
 } from './compare-metrics';
 import type { CountedSlots } from '$lib/features/plan/counted-slots';
-import { recordedSystemEconomies } from './economy-fixtures';
+import {
+  HD_16_I,
+  hd52057,
+  recorded,
+  recordedSystemEconomies,
+} from './economy-fixtures';
+import type { LookedFor } from './looked-for';
+
+const EXTRACTION: LookedFor = {
+  economies: ['Extraction'],
+  order: 'strongest',
+};
+const PAIR: LookedFor = {
+  economies: ['Industrial', 'Refinery'],
+  order: 'strongest',
+};
 
 const entry = (
   id: string,
@@ -166,7 +181,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
   it('says first of the economy that is looked for how far in it is, and the room and the company there', () => {
     const rows = buildCompareRows(entries, {
       ...economiesOfAll,
-      asked: ['Extraction'],
+      looking: EXTRACTION,
     });
     expect(rows.map((row) => row.label)).toEqual([
       'Can I claim it?',
@@ -239,22 +254,135 @@ describe("Compare with Find by economy: each system's economies side by side", (
       expect(labels(economiesOfAll)).not.toContain(gone);
   });
 
-  it('says of a pair which of the two each row is about', () => {
+  const hd = entry('168288845', { name: 'HD 52057' });
+  const hdRows = (answer: SystemEconomies, options: CompareMetricOptions) =>
+    buildCompareRows([hd], {
+      economies: { [hd.id64]: available(answer) },
+      ...options,
+    })
+      .slice(1, 7)
+      .map(({ label, cells }) => `${label}: ${cells[0].display}`);
+
+  it('says of a pair what Find says: both at one body, with its ground slots shared', () => {
+    // By itself each had all the slots of its own best body: 8.6 at body 6 and
+    // 9.8 at body 16 i, which cannot both be had.
+    expect(hdRows(hd52057('pair'), { looking: PAIR })).toEqual([
+      'Industrial: 4.8 at body 16 i',
+      'Refinery: 5.0 at body 16 i',
+      'From the main star: 5,921 ls',
+      'Ground slots there: 7+',
+      'Also at that port: Nothing: pure',
+      'Ground slots, whole system: 81+',
+    ]);
+    // The others stay as they are by themselves.
     expect(
-      labels({ ...economiesOfAll, asked: ['Industrial', 'Refinery'] }).slice(
-        1,
-        9,
+      buildCompareRows([hd], {
+        economies: { [hd.id64]: available(hd52057('pair')) },
+        looking: PAIR,
+      }).find(({ label }) => label === 'Extraction')?.cells[0].display,
+    ).toBe('11.4 at body 6');
+    // Every system Find listed for the pair, by the numbers on its card.
+    const found = recorded('industrial-refinery-near-sol').results;
+    const rows = buildCompareRows(
+      found.map(({ id64, name }) => entry(id64, { name })),
+      {
+        looking: PAIR,
+        economies: Object.fromEntries(
+          found.map(({ id64, card }) => [
+            id64,
+            available({ ...LP_634_1_ECONOMIES, asked: card }),
+          ]),
+        ),
+      },
+    );
+    found.forEach(({ card }, at) =>
+      expect(rows.slice(1, 3).map(({ cells }) => cells[at].csvValue)).toEqual(
+        card!.picks[0].numbers.map((numbers) => numbers.ground_part),
+      ),
+    );
+  });
+
+  it('after Purest names the purest body, and calls none the best that has more beside it', () => {
+    const looking: LookedFor = { ...EXTRACTION, order: 'purest' };
+    // By Strongest it is 11.4 at body 6, with two more economies at the port.
+    expect(hdRows(hd52057('purest'), { looking }).slice(0, 2)).toEqual([
+      'Extraction, purest: 7.4 at body 7',
+      expect.stringMatching(/^From the main star: /u),
+    ]);
+    // Find puts the fewest other economies first. As if another system went as
+    // far as body 6 does, with what it has beside it.
+    const [strongest] = hd52057().card.picks;
+    expect(strongest.numbers[0].ground_part).toBe(11.4);
+    const best = (third_economies: number, starts = true) =>
+      buildCompareRows([hd, solEntry], {
+        looking,
+        economies: {
+          [hd.id64]: available(hd52057('purest')),
+          [solEntry.id64]: available({
+            ...SOL_ECONOMIES,
+            asked: {
+              ...SOL_ECONOMIES.card,
+              picks: [
+                {
+                  ...strongest,
+                  third_economies,
+                  numbers: strongest.numbers.map((numbers) => ({
+                    ...numbers,
+                    port_start: starts ? numbers.port_start : null,
+                  })),
+                },
+              ],
+            },
+          }),
+        },
+      })[1].cells.map((cell) => cell.best);
+    expect(strongest.third_economies).toBeGreaterThan(0);
+    expect(best(strongest.third_economies)).toEqual([false, false]);
+    expect(best(0)).toEqual([false, true]);
+    // Then a port that starts with it, before one that has to be given it.
+    expect(best(0, false)).toEqual([false, false]);
+  });
+
+  it('says nothing of what an answer does not hold, and that no body suits a pair', () => {
+    expect(hdRows(hd52057(), { looking: PAIR }).slice(0, 2)).toEqual([
+      'Industrial: Unknown',
+      'Refinery: Unknown',
+    ]);
+    const none = { ...LHS_1047_ECONOMIES.card, picks: [] };
+    expect(
+      hdRows({ ...LHS_1047_ECONOMIES, asked: none }, { looking: PAIR }).slice(
+        0,
+        2,
       ),
     ).toEqual([
-      'Industrial',
-      'From the main star, Industrial',
-      'Ground slots there, Industrial',
-      'Also at that port, Industrial',
-      'Refinery',
-      'From the main star, Refinery',
-      'Ground slots there, Refinery',
-      'Also at that port, Refinery',
+      'Industrial: No body suits both',
+      'Refinery: No body suits both',
     ]);
+  });
+
+  it('goes by the slots the member counted, and the best body with it', () => {
+    const counted: CompareMetricOptions['counted'] = {
+      [hd.id64]: {
+        ground: { slots: 2, bodies: 1 },
+        orbital: { slots: 0, bodies: 0 },
+        at: (id) => ({ ground: id === HD_16_I ? 2 : null, orbital: null }),
+      },
+    };
+    // 9.8 at body 16 i with the seven slots that are predicted there, 3.8 with
+    // two: body 6 is now the better one, and what is said is of that.
+    expect(
+      hdRows(hd52057('counted'), {
+        counted,
+        looking: { economies: ['Refinery'], order: 'strongest' },
+      }).slice(0, 3),
+    ).toEqual([
+      'Refinery: 7.2 at body 6',
+      expect.stringMatching(/^From the main star: /u),
+      'Ground slots there: 6',
+    ]);
+    expect(
+      hdRows(hd52057('counted_pair'), { counted, looking: PAIR }).slice(0, 2),
+    ).toEqual(['Industrial: 2.4 at body 7 a', 'Refinery: 1.4 at body 7 a']);
   });
 
   it('gives the room as the cards do, and no body for an economy none suits', () => {
@@ -445,7 +573,7 @@ describe('what is set out, and what is left out', () => {
     modern('13865093965225', { ...same, name: 'LHS 1047', ww_count: 0 }),
   ];
   const set = setOut(
-    buildCompareRows(three, { ...economiesOfAll, asked: ['Extraction'] }),
+    buildCompareRows(three, { ...economiesOfAll, looking: EXTRACTION }),
   );
 
   it('says once what is the same for all, and leaves it out of the rows', () => {
@@ -480,7 +608,7 @@ describe('what is set out, and what is left out', () => {
     const twins = setOut(
       buildCompareRows([three[1], { ...three[1] }], {
         ...economiesOfAll,
-        asked: ['Extraction'],
+        looking: EXTRACTION,
       }),
     );
     expect(twins.rows.map((row) => row.label)).toEqual([

@@ -61,6 +61,7 @@ from edfinder_api.find_inputs import (
     landable,
     planner_inputs,
     system_ground_slots,
+    with_counts,
 )
 from edfinder_api.find_numbers import PAIR_STEPS, PUREST_STEPS, STRONGEST_STEPS, PackError, pack
 from edfinder_api.find_room import MIN_BODIES, orbital_range
@@ -367,6 +368,13 @@ def _also_at_that_port(reasons: BodyReasons, economies: Sequence[str]) -> list[d
     return out
 
 
+def _at_limit(inputs: PlannerInputs, ref: str) -> bool:
+    """Whether a body may have more ground slots than the rule can predict. A
+    count is what there is, and no more."""
+    return (inputs.rows[ref]["is_landable"] is True and ref not in inputs.counted
+            and (inputs.slots.get(ref) or 0) >= GROUND_SLOTS_LIMIT)
+
+
 def _body(inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
     row = inputs.rows[body.body_ref]
     can_land = row["is_landable"]
@@ -381,10 +389,11 @@ def _body(inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
         "radius_km": row["radius_km"],
         "gravity_g": row["surface_gravity_g"],
         "distance_from_arrival_ls": row["distance_from_arrival_ls"],
-        # Predicted, on a body that can be landed on; None where no
-        # prediction could be made, or the body cannot be landed on.
+        # Predicted, or the member's own count where the card is made with one,
+        # on a body that can be landed on; None where no prediction could be
+        # made, or the body cannot be landed on.
         "ground_slots": slots,
-        "ground_slots_at_limit": slots is not None and slots >= GROUND_SLOTS_LIMIT,
+        "ground_slots_at_limit": _at_limit(inputs, body.body_ref),
         # Rings or an asteroid belt: room for an asteroid base.
         "has_rings": body.ringed,
         # The galaxy file has signals for it. Without them, either it has
@@ -466,9 +475,7 @@ def _room(inputs: PlannerInputs | None, rows: SystemRows, known: int, bodies_tot
         # Predicted, all the system's bodies together; and whether any body
         # is at the rule's limit of 7, so that the sum is "or more".
         "ground_slots": 0 if inputs is None else system_ground_slots(inputs),
-        "ground_slots_at_limit": inputs is not None and any(
-            (slots or 0) >= GROUND_SLOTS_LIMIT and inputs.rows[ref]["is_landable"] is True
-            for ref, slots in inputs.slots.items()),
+        "ground_slots_at_limit": inputs is not None and any(_at_limit(inputs, ref) for ref in inputs.slots),
         # Of the whole system, for the bodies known; None under
         # ``orbital_min_bodies``: too uncertain.
         "orbital_slots": None if span is None else {"low": span[0], "high": span[1]},
@@ -551,6 +558,7 @@ def build_card(
     stored_bodies_known: int | None = None,
     stored_ground_slots: int | None = None,
     bodies_total: int | None = None,
+    counts: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     """The card for one system.
 
@@ -563,10 +571,16 @@ def build_card(
     nightly scoring last read the system, or where the row was written
     under another rulebook while a new fill is under way; the system's
     place in the list is then not up to date. ``bodies_total`` is the game's
-    count of the system's bodies.
+    count of the system's bodies. ``counts`` are the ground slots a member
+    counted in the game, body by body: every number is then worked out with
+    them, and the body to build on may be another one.
     """
     known = known_bodies(rows)
     inputs = planner_inputs(rows) if known else None
+    # What is stored is as predicted, whatever a member counted.
+    ground = 0 if inputs is None else system_ground_slots(inputs)
+    if inputs is not None and counts:
+        inputs = with_counts(inputs, counts)
     facts = facts_for(inputs) if inputs is not None else []
     picks: list[dict[str, Any]] = []
     number: int | None = None
@@ -578,8 +592,7 @@ def build_card(
         shown, level = strongest_economies(facts)
         for (economy, found), is_level in zip(shown, level, strict=True):
             picks.append({**_pick((economy,), inputs, found), "level_with_previous": is_level})
-        number = None if inputs is None else system_ground_slots(inputs)
-    ground = 0 if inputs is None else system_ground_slots(inputs)
+        number = None if inputs is None else ground
     in_step = ((stored_bodies_known is None or stored_bodies_known == known)
                and (stored_ground_slots is None or stored_ground_slots == ground)
                and (stored_number is None or stored_number == number))
@@ -600,6 +613,7 @@ def system_card(
     stored_bodies_known: int | None = None,
     stored_ground_slots: int | None = None,
     bodies_total: int | None = None,
+    counts: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     """One system for its own page (Inspect) and for Compare: every economy a
     body of it suits, strongest first, each with its best body, as a card
@@ -609,15 +623,17 @@ def system_card(
 
     ``stored_bodies_known`` and ``stored_ground_slots`` are the system's row
     of Find's facts: ``in_step`` says whether the galaxy tables, read now,
-    give the same.
+    give the same. ``counts`` are a member's own, as for ``build_card``.
     """
     known = known_bodies(rows)
     inputs = planner_inputs(rows) if known else None
+    ground = 0 if inputs is None else system_ground_slots(inputs)
+    if inputs is not None and counts:
+        inputs = with_counts(inputs, counts)
     facts = facts_for(inputs) if inputs is not None else []
     shown, level = every_economy(facts)
     picks = [{**_pick((economy,), inputs, found), "level_with_previous": is_level}
              for (economy, found), is_level in zip(shown, level, strict=True)]
-    ground = 0 if inputs is None else system_ground_slots(inputs)
     return {
         "picks": picks,
         "also_level": [],

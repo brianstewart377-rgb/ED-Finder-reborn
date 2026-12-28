@@ -225,6 +225,8 @@ class Told(NamedTuple):
     unsold: str = ""
     # edfinder_unsold.py's ``Buyer``: the nearest that buys them.
     buyer: Any = None
+    # Why that sum may be too much, in words.
+    perhaps_sold: str = ""
 
 
 KINDS_SHOWN = 7
@@ -326,7 +328,7 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: str, beside: bool) -> 
     panel.lines(more, QUIET)
 
 
-def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None) -> None:
+def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None, perhaps_sold: str = "") -> None:
     for clock in clocks:
         panel.rule()
         panel.pair(clock.words, clock.left, ORANGE, WHITE)
@@ -336,6 +338,7 @@ def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = N
     if unsold:
         panel.rule()
         panel.pair("Samples on board", unsold, QUIET, RED)
+        panel.lines(perhaps_sold, QUIET, 3)
         if buyer is not None:
             panel.pair("Sell them in %s" % buyer.system, buyer.far, QUIET)
 
@@ -367,7 +370,7 @@ def system_panel(told: Told) -> Panel:
         panel.rule()
         name, far = told.after
         panel.pair("Next: %s" % name, "%s, copied" % far if told.copied and far else "copied" if told.copied else far)
-    _foot(panel, told.clocks, told.unsold, told.buyer)
+    _foot(panel, told.clocks, told.unsold, told.buyer, told.perhaps_sold)
     return panel
 
 
@@ -376,7 +379,8 @@ def system_panel(told: Told) -> Panel:
 GOODS_SHOWN, LOADS_SHOWN = 5, 4
 
 
-def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", spots: "tuple[Spot, ...]" = ()) -> Panel:
+def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", spots: "tuple[Spot, ...]" = (),
+                perhaps_sold: str = "") -> Panel:
     """``view`` is tracker.py's ``View``; ``spots``: planets with life that wait for this, in a line."""
     panel, stop = Panel(), view.stop
     done = view.other or view.progress is None or not view.rows
@@ -402,7 +406,7 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", s
     if spots and spots[0].left:
         panel.rule()
         panel.lines("Planet with life: %s, %s" % (spots[0].name, spots[0].short or signals(spots[0].left)), QUIET, 2)
-    _foot(panel, clocks, unsold)
+    _foot(panel, clocks, unsold, perhaps_sold=perhaps_sold)
     return panel
 
 

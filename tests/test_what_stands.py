@@ -211,6 +211,44 @@ def on_the_ground(number: int, **more) -> what_stands.Build:
     return what_stands.Build(number, None, "Test Site", False, "surface", **more)
 
 
+def test_a_build_in_orbit_is_likely_where_the_orbits_say_it_was_each_time_it_was_seen():
+    """Sol on 8 September 2026: Titan and Saturn were both as far out as Titan
+    City was. Five days later only one of them is."""
+    from edfinder_api.orbits import Orbits
+    from tests.test_galaxy_update import SOL
+
+    rows = rows_of(record_of(SOL))
+    everywhere, orbits = which_body.places(rows), Orbits(rows)
+    keys = {row["name"]: row["body_pk"] for row in rows}
+    at = datetime(2026, 9, 8, 19, 40, 15, tzinfo=timezone.utc)
+    later = at + timedelta(days=5)
+
+    def likely(moments, **more):
+        one = what_stands.Build(None, 7, "Test Port", True, more.pop("place", which_body.ORBIT), **more)
+        what_stands.find_each([one], {7: [(far, far) for far, _ in moments]}, which_body.Journeys(), everywhere)
+        by_the_reach = list(one.likely)
+        what_stands.by_the_orbits([one], {7: moments}, everywhere, orbits)
+        return by_the_reach, one.likely, one.body
+
+    reach, left, body = likely([(4724.136961, at)])
+    # By how far each can ever be: Saturn and six of its moons. By where they were: two.
+    assert len(reach) == 7 and left == ["Titan", "Saturn"] and body is None
+    for name in ("Titan", "Saturn"):
+        assert likely([(4724.136961, at), (orbits.away(keys[name], later), later)])[1] == [name]
+    # An asteroid base is in a ring, and Titan has none.
+    assert likely([(4724.136961, at)], kind="Asteroid base")[1] == ["Saturn"]
+    # Seen where no body was: as it was. And nothing of it for a build on the ground, or one whose place nobody says.
+    reach, left, _ = likely([(4724.136961, at), (4724.136961, later)])
+    assert left == reach
+    for place in (which_body.GROUND, None):
+        reach, left, _ = likely([(4724.136961, at)], place=place)
+        assert left == reach
+    # A body the record names stays.
+    known = what_stands.Build(None, 7, "Test Port", True, which_body.ORBIT, body="Earth")
+    what_stands.by_the_orbits([known], {7: [(4724.136961, at)]}, everywhere, orbits)
+    assert (known.body, known.likely) == ("Earth", [])
+
+
 def test_the_planet_the_feed_heard_is_known_unless_the_members_journals_say_another():
     site, port = on_the_ground(7), on_the_ground(8, body="X 1")
     port.port_id = 9

@@ -6,7 +6,15 @@ import type {
   PluginKey,
 } from '$lib/api/client';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
-import { asOf, atTime, knowing, onBoard, sampledUpTo, whoseEnd } from './as-of';
+import {
+  asOf,
+  atTime,
+  elsewhereLine,
+  knowing,
+  onBoard,
+  sampledUpTo,
+  whoseEnd,
+} from './as-of';
 
 const [TOGETHER, FIRST, SECOND] = (recorded as ExobiologyMySamples).holdings;
 const NOW = new Date('2026-12-23T18:00:00Z');
@@ -203,6 +211,137 @@ describe('what each PC sends, where the site knows it', () => {
   });
 });
 
+describe('samples that may be sold on a PC that did not send it', () => {
+  const pc = (
+    label: string,
+    silent_until: string | null,
+    change: Partial<PluginKey> = {},
+    name = 'Test Pilot',
+  ): PluginKey => ({
+    plugin_key_id: label,
+    label,
+    created_at: ago(900),
+    commanders: [
+      {
+        name,
+        game_at: silent_until ?? ago(0.1),
+        explored_at: silent_until ? null : ago(0.1),
+        sends_no_exploration: silent_until !== null,
+        silent_until,
+      },
+    ],
+    ...change,
+  });
+  // They play here now, and every line comes.
+  const gaming = pc('gaming PC', null);
+  const today = {
+    read_to: ago(0.1),
+    by_plugin: true,
+    samples_since: ago(40),
+  } as const;
+  const sends = { plugin_heard_at: ago(0), plugin_sends: true };
+  const of = (
+    pcs: readonly PluginKey[],
+    change: Partial<ExobiologyHolding> = {},
+  ) => {
+    const one = first({ ...today, ...change });
+    const found = asOf({ holdings: [one], ...sends }, one, NOW, pcs);
+    return {
+      now: found.now,
+      upToDate: found.upToDate,
+      silent: found.silent.map(({ label }) => label),
+      elsewhere: found.elsewhere.map(({ whose, pcs: those, until }) => [
+        whose,
+        ...those.map(({ label }) => label),
+        until,
+      ]),
+    };
+  };
+
+  it('is said while the figure is today’s, for as long as the oldest is on board', () => {
+    const found = of([gaming, pc('laptop', ago(30))]);
+    expect(found).toEqual({
+      now: true,
+      upToDate: true,
+      silent: [],
+      elsewhere: [[null, 'laptop', ago(30)]],
+    });
+    // The oldest was taken after that, or none is left.
+    for (const samples_since of [ago(30), ago(29), null])
+      expect(
+        of([gaming, pc('laptop', ago(30))], { samples_since }).elsewhere,
+      ).toEqual([]);
+    // A minute is enough: nobody samples and is on another PC at once.
+    expect(
+      of([pc('laptop', ago(30))], { samples_since: ago(30.02) }).elsewhere,
+    ).toHaveLength(1);
+  });
+
+  it('is not said of a PC that sends, of another commander’s, or of a key that is cancelled', () => {
+    expect(of([gaming]).elsewhere).toEqual([]);
+    expect(
+      of([gaming, pc('laptop', ago(30), {}, 'Second Pilot')]).elsewhere,
+    ).toEqual([]);
+    expect(
+      of([pc('laptop', ago(30), { revoked_at: ago(1) })]).elsewhere,
+    ).toEqual([]);
+    // Before a site that knows it.
+    expect(of([pc('laptop', null)]).elsewhere).toEqual([]);
+  });
+
+  it('names the one they played on last first, and none twice', () => {
+    expect(
+      of([pc('laptop', ago(30)), pc('old PC', ago(20))]).elsewhere,
+    ).toEqual([[null, 'old PC', 'laptop', ago(20)]]);
+    // They are at the laptop now: the line under the figure names it.
+    const there = of([pc('laptop', ago(0.1)), pc('old PC', ago(20))], {
+      read_to: ago(10),
+    });
+    expect(there).toMatchObject({
+      now: false,
+      silent: ['laptop'],
+      elsewhere: [[null, 'old PC', ago(20)]],
+    });
+  });
+
+  it('goes for each of several commanders by itself, and says whose', () => {
+    const answer: ExobiologyMySamples = {
+      holdings: [
+        TOGETHER,
+        first({ ...today, samples_since: ago(10) }),
+        second({ ...today, samples_since: ago(60) }),
+      ],
+      ...sends,
+    };
+    const laptop = pc('laptop', ago(30), {
+      commanders: [
+        ...pc('', ago(30)).commanders!,
+        ...pc('', ago(20), {}, 'Second Pilot').commanders!,
+      ],
+    });
+    const found = asOf(answer, answer.holdings[0], NOW, [gaming, laptop]);
+    expect(found.elsewhere).toEqual([
+      { whose: 'Second Pilot', pcs: [laptop], until: ago(20) },
+    ]);
+    expect(knowing(found, [gaming], NOW).elsewhere).toEqual([]);
+  });
+
+  it('is said in words that a member can follow', () => {
+    const until = '2026-12-21T21:30:00Z';
+    const [laptop, old] = [pc('laptop', until), pc('Test Pilot', until)];
+    expect(elsewhereLine({ whose: null, pcs: [laptop], until }, NOW)).toBe(
+      'You played on the laptop until 21 December, 21:30, and it sent no exploration. What you sampled before that may be sold.',
+    );
+    expect(
+      elsewhereLine({ whose: 'Test Pilot', pcs: [laptop, old], until }, NOW, [
+        'Test Pilot',
+      ]),
+    ).toBe(
+      'Test Pilot played on the laptop and the PC called Test Pilot until 21 December, 21:30, and they sent no exploration. What they sampled before that may be sold.',
+    );
+  });
+});
+
 describe('that the plugin does not send it', () => {
   const known = (
     answer: Partial<ExobiologyMySamples>,
@@ -379,6 +518,7 @@ describe('with two commanders', () => {
       how: 'upload',
       notSent: false,
       silent: [],
+      elsewhere: [],
       from: expect.anything(),
     });
   });

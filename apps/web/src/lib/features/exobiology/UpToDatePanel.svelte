@@ -8,7 +8,7 @@
   import { auth } from '$lib/auth/auth';
   import { silentLine } from '$lib/features/pcs/who-sends';
   import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
-  import { atTime, knowing, type AsOf } from './as-of';
+  import { atTime, elsewhereLine, knowing, type AsOf } from './as-of';
   import { unseenLine, type MissingPart } from './my-samples';
 
   let {
@@ -34,7 +34,10 @@
 
   let reading = $state(false);
   let read = $state(false);
-  const done = $derived(missing === null && asOf.upToDate);
+  const elsewhere = $derived(missing === null ? asOf.elsewhere : []);
+  /** Something is missing at the end of the journals, or it is about a part. */
+  const behind = $derived(missing !== null || !asOf.upToDate);
+  const done = $derived(!behind && elsewhere.length === 0);
 
   async function again(): Promise<void> {
     reading = true;
@@ -60,7 +63,7 @@
   <div class="steps">
     {#if done}
       <p role="status">It is up to date now.</p>
-    {:else}
+    {:else if behind}
       <p>
         {#if missing && 'sold_at' in missing}
           {unseenLine(missing, now)}
@@ -105,6 +108,14 @@
             : 'Then the older samples leave this page when you next sell some.'}
         </p>
       {/if}
+    {/if}
+    {#if elsewhere.length > 0}
+      {#each elsewhere as one (one.whose)}
+        <p>{elsewhereLine(one, now, $auth.user?.commander_names)}</p>
+      {/each}
+      <TickSteps pcs={[...new Set(elsewhere.flatMap(({ pcs }) => pcs))]} />
+    {/if}
+    {#if !done}
       <div class="again">
         <Key kind="main" disabled={reading} onclick={() => void again()}
           >{reading ? 'Reading your journals…' : 'I have done that'}</Key

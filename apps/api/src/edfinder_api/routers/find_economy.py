@@ -1,6 +1,6 @@
 """Find by economy: ``POST /api/find/economy`` (``find_economy.py``), and
 ``GET /api/find/economy/system/{id64}``, one system's economies for its own
-page and Compare.
+page and Compare; ``POST`` the same, by the slots a member counted there.
 
 Ratings rebuild, build steps 5 to 7. Since step 8 (5 December 2026) it is
 the only Find: the old ``/api/local/search`` is gone.
@@ -18,11 +18,11 @@ band, in the ranked lists the nightly scoring writes.
 """
 import json
 import time
-from typing import Optional
+from typing import Annotated, Optional
 
 import asyncpg
 import redis.asyncio as aioredis
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request
 
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
@@ -32,8 +32,11 @@ from edfinder_api.find_turns import FindBusy, a_turn
 from edfinder_api.models_find_economy import (
     EconomySearchRequest,
     EconomySearchResponse,
+    EconomySystemRequest,
     EconomySystemResponse,
+    SystemOrder,
 )
+from edfinder_api.models_economy import EconomyName
 from edfinder_api.routers.search import _count_budget_ms, _search_unavailable
 
 router = APIRouter(tags=['search'])
@@ -44,6 +47,15 @@ CACHE_VERSION = 'v3'
 
 # What the page shows, as it stands, when no place came free (find_turns.py).
 BUSY = 'Several searches are running at once. Try again in a moment.'
+
+
+def _asked(economies: list[str], order: Optional[str]) -> tuple[tuple[str, ...], Optional[str]]:
+    """What is asked for of one system: one economy, a pair, or nothing."""
+    if not economies:
+        if order is not None:
+            raise HTTPException(422, 'order is for the economies that are asked for.')
+        return (), None
+    return _find.named_in_order(economies, order)
 
 
 def _cache_key(body: dict) -> str:
@@ -111,26 +123,14 @@ async def find_by_economy(
     return result
 
 
-@router.get('/api/find/economy/system/{id64}', response_model=EconomySystemResponse)
-@limiter.limit('120/minute')
-async def find_economy_system(
-    request: Request,
-    background_tasks: BackgroundTasks,
-    id64: int = Path(ge=0, le=9_223_372_036_854_775_807),
-    pool: asyncpg.Pool = Depends(get_pool),
-    redis: Optional[aioredis.Redis] = Depends(get_redis),
-):
-    """Every economy a body of the system suits, strongest first: 404 for a
-    system Find keeps no facts for (beyond 500 ly of inhabited space)."""
-    background_tasks.add_task(inc_metric, 'db_queries')
+SystemId = Annotated[int, Path(ge=0, le=9_223_372_036_854_775_807)]
+
+
+async def _one_system(id64: int, pool: asyncpg.Pool, background_tasks: BackgroundTasks, **asked):
+    """The answer, or 503 in Find's own words where it cannot be given."""
     started = time.time()
-    # Kept for an hour, as a search's answer is.
-    cache_key = f"find-economy-system:{CACHE_VERSION}:{_find.VERSION}:{id64}"
-    cached = await cache_get(cache_key, redis)
-    if cached:
-        return cached
     try:
-        result = await _find.system_answer(id64, pool)
+        result = await _find.system_answer(id64, pool, **asked)
     except HTTPException:
         raise
     except Exception as exc:
@@ -139,6 +139,53 @@ async def find_economy_system(
         return _search_unavailable(
             f'find by economy, one system: {type(exc).__name__}: {exc}',
             hint='If it keeps happening, retry shortly.')
-    await cache_set(cache_key, result, settings.ttl_search, redis)
     background_tasks.add_task(log_slow, 'find_economy_system', (time.time() - started) * 1000)
     return result
+
+
+@router.get('/api/find/economy/system/{id64}', response_model=EconomySystemResponse)
+@limiter.limit('120/minute')
+async def find_economy_system(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    id64: SystemId,
+    economies: Annotated[list[EconomyName], Query(default_factory=list, max_length=2)],
+    order: Optional[SystemOrder] = None,
+    pool: asyncpg.Pool = Depends(get_pool),
+    redis: Optional[aioredis.Redis] = Depends(get_redis),
+):
+    """Every economy a body of the system suits, strongest first: 404 for a
+    system Find keeps no facts for (beyond 500 ly of inhabited space). With
+    ``economies`` and ``order``, as a search has them, also the card that
+    search has of this system."""
+    background_tasks.add_task(inc_metric, 'db_queries')
+    # 422 before any database access.
+    named, order = _asked(economies, order)
+    # Kept for an hour, as a search's answer is.
+    cache_key = f"find-economy-system:{CACHE_VERSION}:{_find.VERSION}:{id64}"
+    if named:
+        cache_key += f":{'+'.join(named)}:{order}"
+    cached = await cache_get(cache_key, redis)
+    if cached:
+        return cached
+    result = await _one_system(id64, pool, background_tasks, economies=named, order=order)
+    if isinstance(result, dict):
+        await cache_set(cache_key, result, settings.ttl_search, redis)
+    return result
+
+
+@router.post('/api/find/economy/system/{id64}', response_model=EconomySystemResponse)
+@limiter.limit('120/minute')
+async def find_economy_system_by_counts(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    id64: SystemId,
+    req: EconomySystemRequest,
+    pool: asyncpg.Pool = Depends(get_pool),
+):
+    """The same, by the ground slots a member counted there in the game: the
+    best body for an economy may then be another one. Kept nowhere."""
+    background_tasks.add_task(inc_metric, 'db_queries')
+    named, order = _asked(req.economies, req.order)
+    return await _one_system(id64, pool, background_tasks,
+                             economies=named, order=order, counts=req.ground_slots)
