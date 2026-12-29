@@ -188,12 +188,14 @@ class Panel:
 
 class Sampled(NamedTuple):
     """One kind of life on a planet: its name, how many of the three samples are taken, and
-    what it pays, in words. ``small``: it pays less than the member's limit, and is not done."""
+    what it pays, in words. ``small``: it pays less than the member's limit, and is not done.
+    ``said``: a word that stands before or in the place of the figure: "sold", "lost before"."""
     name: str
     taken: int
     pays: str
     done: bool
     small: bool = False
+    said: str = ""
 
 
 class Spot(NamedTuple):
@@ -316,7 +318,7 @@ def _planet(panel: Panel, spot: Spot) -> None:
     for kind in spot.kinds[:KINDS_SHOWN]:
         # A small one is as quiet as one that is done, until they begin it after all.
         colour = QUIET if kind.done else WHITE if kind.taken else QUIET if kind.small else ORANGE
-        pays = " · ".join(one for one in (SMALL if kind.small else "", kind.pays) if one)
+        pays = " · ".join(one for one in (SMALL if kind.small else "", kind.said, kind.pays) if one)
         _pips(panel, kind.taken, kind.done, kind.small)
         panel.words(fitted(kind.name, panel.inner - 48 - wide(pays) - 10), colour, PAD + 48)
         panel.at_right(pays, colour)

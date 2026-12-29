@@ -63,8 +63,8 @@ def table(here: Optional[Spot], spots: "list[Spot]", more: str, said: str) -> "t
             # Over the figures of the kinds, each of which has it.
             rows.append(Row("", "", WITH_THE_BONUS))
         for kind in here.kinds[:KINDS_SHOWN]:
-            rows.append(Row("", kind.name, kind.pays, "done" if kind.done else "%d of 3 samples" % kind.taken if kind.taken
-                            else SMALL if kind.small else ""))
+            rows.append(Row("", kind.name, kind.pays, " · ".join(one for one in (
+                "done" if kind.done else "%d of 3 samples" % kind.taken if kind.taken else SMALL if kind.small else "", kind.said) if one)))
         if here.kinds and here.unknown:
             rows.append(Row("", more_to_map(here.unknown)))
     for number, spot in enumerate(spots):
