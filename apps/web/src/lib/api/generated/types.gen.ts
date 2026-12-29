@@ -2896,6 +2896,10 @@ export type ExobiologyPlanetLife = {
      * Done
      */
     done: boolean;
+    /**
+     * Sampled Kinds
+     */
+    sampled_kinds?: Array<ExobiologySampledKind>;
 };
 
 /**
@@ -2972,6 +2976,22 @@ export type ExobiologySample = {
      * Commander
      */
     commander?: string | null;
+};
+
+/**
+ * ExobiologySampledKind
+ *
+ * A species the member finished on a planet, and what became of the sample.
+ */
+export type ExobiologySampledKind = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Fate
+     */
+    fate: 'on_board' | 'sold' | 'lost' | 'gone';
 };
 
 /**
@@ -8619,6 +8639,51 @@ export type PluginSampled = {
 };
 
 /**
+ * PluginSampledBefore
+ *
+ * A sample the commander who is flying finished before in the system they are in, on any PC of
+ * theirs, and what became of it.
+ */
+export type PluginSampledBefore = {
+    /**
+     * System
+     */
+    system: string;
+    /**
+     * Body
+     */
+    body: number;
+    /**
+     * Body Name
+     */
+    body_name?: string | null;
+    /**
+     * Genus
+     */
+    genus: string;
+    /**
+     * Genus Name
+     */
+    genus_name?: string | null;
+    /**
+     * Species
+     */
+    species: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Logged
+     */
+    logged?: boolean | null;
+    /**
+     * Fate
+     */
+    fate: 'on_board' | 'sold' | 'lost' | 'gone';
+};
+
+/**
  * PluginSellAt
  *
  * A station that buys samples, by last night's file; or the member's own fleet carrier, as
@@ -8980,6 +9045,18 @@ export type PluginUnsold = {
      * Sampled
      */
     sampled?: Array<PluginSampled>;
+    /**
+     * Before In
+     */
+    before_in?: string | null;
+    /**
+     * Before
+     */
+    before?: Array<PluginSampledBefore>;
+    /**
+     * Left Before
+     */
+    left_before?: number;
 };
 
 /**

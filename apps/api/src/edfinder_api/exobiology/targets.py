@@ -37,6 +37,11 @@ How it is read, by indexes the database already has:
 
 Planets of one system share the way there, so the list is one of systems: a
 ``Stop`` is a system with its targets, ranked as one trip.
+
+A system where a commander has sampled, on any PC, sold or not, and which they
+have left, is not offered again for what is only a chance there (``left_behind``,
+``after_a_visit``). While they are in it every planet is offered as ever. One they
+only flew through is, too; and so is a planet where they died with a sample unsold.
 """
 from __future__ import annotations
 
@@ -54,6 +59,7 @@ from edfinder_api.exobiology import (
     all_life, cells, my_samples, own_visits, people, position, ranking, regions, rules, sightings)
 from edfinder_api.fake_systems import not_fake_sql
 from edfinder_api.helpers import SOL_ID64
+from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.holes import position_of
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -119,6 +125,11 @@ class Found:
     walks_recorded: bool = False
     # What the member has sampled themself, by planet: the species, and when.
     sampled: Mapping[int, Mapping[str, datetime]] = field(default_factory=dict)
+    # The systems where a commander has finished a sample that they did not lose, and is no
+    # longer: they have been there, and what they left they left (``left_behind``, ``after_a_visit``).
+    been: Collection[int] = frozenset()
+    # The planets where the member lost a sample by dying: there to be sampled again.
+    lost: Collection[int] = frozenset()
     # Of the planets the member has been to, how others left them: what they
     # counted or mapped themself is no sign of somebody else.
     others: Mapping[int, rules.Planet] = field(default_factory=dict)
@@ -127,6 +138,17 @@ class Found:
     # How far it is to the nearest inhabited system, by system; one left out is
     # not known.
     people_ly: Mapping[int, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Asked:
+    """Who asks for a list, as far as that is known: it is the commander who sampled in a system
+    who has been there, and not the member's other one."""
+
+    # The commanders it is for; None: any of the member's.
+    whose: Collection[uuid.UUID] | None = None
+    # The system that the one who asks says they are in (the plugin does): newer than any line.
+    at: int | None = None
 
 
 class Window(NamedTuple):
@@ -525,8 +547,8 @@ def neighbours_from(rows: Sequence[Mapping[str, Any]]) -> dict[int, dict[int, ru
 
 
 async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
-               centre: Sequence[float], radius_ly: float, account_id: uuid.UUID) -> Found:
-    """Everything one search needs, in one read-only picture of the database."""
+               centre: Sequence[float], radius_ly: float, account_id: uuid.UUID, asked: Asked = Asked()) -> Found:
+    """Everything one search needs, in one read-only picture of the database. ``asked``: who asks."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         rows = await connection.fetch(
@@ -541,7 +563,7 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
                                              regions.within(centre, radius_ly), atmospheres, quiet, account_id)
         if left_out is not None:
             searched = systems[left_out].distance_ly
-        parts = await about(connection, schema, species, planets, systems, atmospheres, volcanism, account_id)
+        parts = await about(connection, schema, species, planets, systems, atmospheres, volcanism, account_id, who=asked)
     return Found(centre=(centre[0], centre[1], centre[2]), systems_looked_at=len(systems), searched_ly=searched,
                  systems=systems, **parts)
 
@@ -582,10 +604,11 @@ async def words(connection: asyncpg.Connection) -> tuple[dict[int, str], dict[in
 
 async def about(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
                 rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System], atmospheres: Mapping[int, str],
-                volcanism: Mapping[int, str], account_id: uuid.UUID, own_life: sightings.Rows = ()) -> dict[str, Any]:
+                volcanism: Mapping[int, str], account_id: uuid.UUID, own_life: sightings.Rows = (),
+                who: Asked = Asked()) -> dict[str, Any]:
     """All else that is read of the planets in ``rows``, as ``Found`` has it.
     ``own_life`` is what the member's own journals count there, as the
-    listener's rows are."""
+    listener's rows are. ``who``: who asks, for the systems they have left."""
     bodies = [row["body_pk"] for row in rows]
     homes = list(dict.fromkeys(row["system_id64"] for row in rows))
     signals = await connection.fetch(SIGNALS_SQL.format(schema=schema), bodies)
@@ -595,7 +618,8 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
     neighbours = await connection.fetch(NEIGHBOURS_SQL.format(schema=schema), homes)
     recorded = await sightings.ready(connection)
     seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
-    mine = await my_samples.sampled_in(connection, account_id, homes)
+    there = await my_samples.sampled_there(connection, account_id, homes)
+    mine = there.kept
     own = await own_visits.read(connection, account_id, homes)
     planets = planets_from(rows, systems, atmospheres, volcanism, signals, genera, air)
     known, walked = sightings.apply(planets, replace(seen, life=[*seen.life, *own_life]), own)
@@ -605,6 +629,8 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
             "people_ly": await people.nearest(connection, {id64: systems[id64].at for id64 in homes}),
             "own_reports": frozenset[int]().union(*(own_visits.reported_by_them(system, around, own)
                                                     for system, around in bodies_of.items())),
+            "been": await _left_behind(connection, account_id, there.by, who),
+            "lost": frozenset(one.body_pk for one in known if (one.system_id64, one.frontier_body_id) in there.lost),
             "sampled": {one.body_pk: mine[place] for one in known
                         if (place := (one.system_id64, one.frontier_body_id)) in mine}}
 
@@ -715,11 +741,74 @@ def surest_first(one: Target) -> tuple:
     return one.sampled_at is not None, _EVIDENCE.index(one.evidence), -one.pay_cr, one.planet.body_pk
 
 
+_SAID_TO_BE_THERE: Final = (rules.BASIS_GENUS, rules.BASIS_SEEN)
+
+
+def after_a_visit(one: Target, lost: Collection[int] = ()) -> bool:
+    """Whether a planet is still on a list, in a system where a commander sampled and which they
+    have left (``left_behind``).
+
+    They were there, counted its life and chose what to land for. So what they sampled stays, as
+    sampled; and of the rest, a planet they left or a kind they left on one they landed on, only
+    what a map or a sighting says is there. What is no more than a chance, by the planet's kind
+    or its count of signals, is not offered again: that is what sent a member back to a system
+    they had sampled and sold (29 December 2026). Such a planet is on the system's own page as
+    ever, and under "Life you flew past" where their journals count life on it. One of ``lost``,
+    where they died with a sample unsold, is offered: that kind is there, and to be had again.
+
+    While they are still in the system nothing of this holds, and every planet is offered."""
+    return (one.sampled_at is not None or one.planet.body_pk in lost
+            or all(find.likely.basis in _SAID_TO_BE_THERE for find in one.finds if find.counted))
+
+
+def left_behind(by: Mapping[uuid.UUID | None, Collection[int]], positions: Mapping[uuid.UUID | None, int | None],
+                whose: Collection[uuid.UUID] | None = None) -> frozenset[int]:
+    """The systems that a commander sampled in and has left. ``by``: the systems each commander has a
+    sample of theirs in; ``positions``: the system each was last seen in, None where no line says;
+    ``whose``: only these commanders', None for any of the member's.
+
+    One who is still there has left nothing: during a visit every planet is offered. Where it is not
+    known where they are, nothing is taken as left either."""
+    return frozenset(system for commander, systems in by.items() if whose is None or commander in whose
+                     for system in systems if positions.get(commander) not in (None, system))
+
+
+async def _left_behind(connection: asyncpg.Connection, account_id: uuid.UUID,
+                       by: Mapping[uuid.UUID | None, Collection[int]], asked: Asked) -> frozenset[int]:
+    """``left_behind`` from the journals: for each commander with a sample in these systems the newest
+    line that names a system, one row each (``JOURNAL_OF_ONE_SQL``). Nothing is read where nobody of
+    theirs has sampled there. With more than one commander the plugin's own system says who asks only
+    once their line of the jump is here; until then any of them counts, but for that system itself."""
+    if not by:
+        return frozenset()
+    whose, everyone = asked.whose, list(by)
+    if whose is None and asked.at is not None:
+        # The plugin does not say who flies. With one commander it is them; with more, whoever is there.
+        everyone = [one["commander_id"] for one in await verified_commanders(connection, account_id)] or everyone
+    positions: dict[uuid.UUID | None, int | None] = {}
+    for commander in dict.fromkeys([*by, *everyone]):
+        row = await (connection.fetchrow(JOURNAL_SQL, account_id, list(_TRAVELLED)) if commander is None
+                     else connection.fetchrow(JOURNAL_OF_ONE_SQL, account_id, list(_TRAVELLED), commander))
+        text = (row["system_id64"] if row else None) or ""
+        positions[commander] = int(text) if text.isascii() and text.isdigit() else None
+    if whose is None and asked.at is not None:
+        there = [commander for commander in everyone if len(everyone) == 1 or positions.get(commander) == asked.at]
+        if there:
+            whose = there
+            positions.update(dict.fromkeys(there, asked.at))
+    left = left_behind(by, positions, whose)
+    # A system the plugin says it is in is never left, whoever flies and however far behind their lines are:
+    # it sends a jump's line up to two minutes after it asks. Nor, where no commander is named, one that any
+    # of theirs is in now.
+    return left - {asked.at} - (frozenset(positions.values()) if asked.whose is None else frozenset())
+
+
 def _stops(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:
     """The systems with a target, in no order."""
     in_system: dict[int, list[Target]] = {}
     for one in judged(species, found, now):
-        in_system.setdefault(one.planet.system_id64, []).append(one)
+        if one.planet.system_id64 not in found.been or after_a_visit(one, found.lost):
+            in_system.setdefault(one.planet.system_id64, []).append(one)
     stops = []
     for id64, targets in in_system.items():
         system = found.systems[id64]

@@ -66,6 +66,8 @@ IDLE_EVERY_SECONDS = 300.0
 # After a jump, for how far it is now to where their samples are bought: ED-Finder is told of
 # the jump by another thread, and has it by then.
 JUMPED_SECONDS = 10.0
+# While ED-Finder still has them in the system before, it is asked so soon again this often.
+BEHIND_TIMES = 3
 AGAIN_SECONDS = (60, 120)
 WAIT_MOST_SECONDS = 60 * 60
 # How often the window looks for something new to draw.
@@ -338,6 +340,8 @@ class Route:
         self.dock: Optional[int] = None
         # The number of the system it is in, for a trip.
         self.system: Optional[int] = None
+        # The system in which ED-Finder was found to be a jump behind, and how often in a row.
+        self.behind: "tuple[Optional[int], int]" = (None, 0)
         self.here = False
         # Whose ship that is, and whose stops are asked for.
         self.pilot: Any = None
@@ -770,6 +774,13 @@ class Route:
             again = bool(self.owed) or self.pilot != pilot or self.playing != playing or (
                 self.route is not None and self.route.done != self.known)
             jumped = "unsold" in body and self.system != system
+            # ED-Finder still has them in the system before: the jump's own line is on its way there. What they
+            # sampled here before comes with the next answer, so that is asked for soon, a few times at most.
+            unsold = more.get("unsold") if isinstance(more, dict) else None
+            seen_in = unsold.get("before_in") if isinstance(unsold, dict) else None
+            behind = not jumped and isinstance(seen_in, str) and self.system is not None and seen_in != str(self.system)
+            self.behind = (self.behind[0], self.behind[1] + 1) if behind and self.behind[0] == self.system else (self.system, 1 if behind else 0)
+            jumped = jumped or (behind and self.behind[1] <= BEHIND_TIMES)
         return 0.0 if again else self._later(
             JUMPED_SECONDS if jumped else GAME_EVERY_SECONDS if self.running() else IDLE_EVERY_SECONDS)
 

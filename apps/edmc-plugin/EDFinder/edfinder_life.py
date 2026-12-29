@@ -9,6 +9,9 @@ ED-Finder's targets, the answer about those (edfinder_target.py) also says what 
 be new for the member's codex, and that stands at the end of its line. And what the member sampled
 on another PC of theirs is marked from ED-Finder's answer about what is on board unsold (route.py asks
 it for edfinder_unsold.py; ``Planets.elsewhere``): finished kinds are done and the one begun is begun.
+With the same answer comes what they sampled before in the system they are in, on any PC, whatever
+became of it (``Planets.before``): what is sold is done and says "sold", what a death took is there to
+take again and says "lost before", and where nothing else is left the system says so in one line.
 
 Which planet comes first (``in_order``): nobody has walked there; then what the life on it
 pays; of those within a million of each other a light one before a heavy one, then the
@@ -87,6 +90,15 @@ SAMPLES = 3
 LEFT_BEHIND = 50.0
 # A line of the game's is news for so long: for a note at the top of the screen.
 NEWS_SECONDS = 60.0
+
+# What ED-Finder says became of a sample from before, and the words for each.
+ON_BOARD, SOLD, LOST, GONE = "on_board", "sold", "lost", "gone"
+# "no longer on board" is the site's word for it too (the web's system-life.ts).
+BEFORE = {SOLD: SOLD, GONE: "no longer on board"}
+LOST_BEFORE = "lost before"
+ALL_BEFORE = "You sampled all of it here before"
+# Of so many systems ED-Finder's last word of that is kept.
+HEARD_KEPT = 50
 
 GENUS = re.compile(r"\$Codex_Ent_(\w+?)_Genus_Name;?", re.IGNORECASE)
 CODE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
@@ -263,6 +275,12 @@ class Kind:
         self.done = False
         # Sold: a death does not bring it back.
         self.sold = False
+        # What ED-Finder says became of a sample of it from before, of which this PC's game has no
+        # line: "sold"; "gone", which is off the board with nothing to say how; or "lost", which a
+        # death took, so that it is not done. "": this PC's game, or what is on board, says it all.
+        self.before = ""
+        # Done by ED-Finder's word alone: a later answer may take that back, as this PC's game never said it.
+        self.told = False
         # Whether somebody had logged this species there before, by the game's word on a sample.
         # None: it has not said.
         self.logged: Optional[bool] = None
@@ -314,9 +332,19 @@ class Kind:
         pays, times = self.pays(), self.times(planets)
         return Pays(pays[0], pays[-1], pays[0] * times, pays[-1] * times) if pays else None
 
+    def said(self) -> str:
+        """A word of what became of it, for one that was sampled before: in the place of what it pays where
+        nothing of it is to be had any more, and before the figure where it is there to take again."""
+        if self.done:
+            return BEFORE.get(self.before, SOLD if self.sold else "")
+        return LOST_BEFORE if self.before == LOST else ""
+
     def in_a_row(self, planets: int) -> str:
         """For a row below the words "with the bonus": "95 M", "8.4 to 33 M"; "likely 8.3 M" where
-        the game has not said yet which species it is, but it is nearly sure."""
+        the game has not said yet which species it is, but it is nearly sure. Nothing of one that is
+        sold: its word stands there (``said``)."""
+        if self.done and self.said():
+            return ""
         paid = self.paid(planets)
         if paid is None:
             return ""
@@ -327,11 +355,11 @@ class Kind:
         """For the older overlay's line of kinds, which ends with the word of the bonus. A small one
         has no figure there, like one that is done: the line has room for few words."""
         if self.done:
-            return "✓ %s" % self.name
+            return " ".join(one for one in ("✓ %s" % self.name, self.said()) if one)
         if self.small(under):
             return "%s: %s" % (SMALL, self.named())
         paid = self.in_a_row(planets).removeprefix("likely ")
-        return " ".join(one for one in ("likely %s" % self.named() if self.likely() else self.name, paid) if one)
+        return " ".join(one for one in ("likely %s" % self.named() if self.likely() else self.name, self.said(), paid) if one)
 
 
 class Planet:
@@ -541,15 +569,18 @@ class Planet:
             self.name, self.walked, self.left(),
             "" if self.distance_ls is None else "%s ls" % "{:,.0f}".format(self.distance_ls),
             "" if self.gravity_g is None else "%.2f g" % self.gravity_g, self.heavy(), new if self.left() != 0 else "",
-            tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.in_a_row(times), kind.done, kind.small(under))
-                  for kind in self.sorted_kinds()) if kinds else (), pays, self.unknown(),
+            tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.in_a_row(times), kind.done, kind.small(under),
+                          kind.said()) for kind in self.sorted_kinds()) if kinds else (), pays, self.unknown(),
             said.words if said is not None else "", short, said is not None and said.of_one, times > 1, self.own)
 
     def kinds_line(self, under: int = 0) -> str:
         """For the older overlay."""
-        said = " · ".join(kind.words(self.bonus(), under) for kind in self.sorted_kinds())
+        # What is sold or was sampled before stands behind the word of the bonus, which is not about it.
+        gone = [kind for kind in self.sorted_kinds() if kind.done and kind.said()]
+        said = " · ".join(kind.words(self.bonus(), under) for kind in self.sorted_kinds() if kind not in gone)
         figures = any(kind.pays() and not kind.done and not kind.small(under) for kind in self.kinds.values())
-        return "%s, with the bonus" % said if not self.people and figures else said
+        return " · ".join(one for one in ("%s, with the bonus" % said if not self.people and figures else said,
+                                          *(kind.words(self.bonus(), under) for kind in gone)) if one)
 
 
 def in_order(planets: "list[Planet]") -> "list[Planet]":
@@ -615,6 +646,9 @@ class Planets:
         self.sample_at = self.gone_at = 0.0
         # Under how many credits, with the first-time bonus, a kind of life is small: the member's own limit.
         self.under = SMALL_USUAL * 1_000_000
+        # ED-Finder's last word of what they sampled before in each system: for when the game says that they are
+        # there, and for when they come back. The newest few.
+        self.heard_before: "dict[int, tuple[list[Any], int, float]]" = {}
         self._clear()
 
     def _clear(self) -> None:
@@ -636,6 +670,10 @@ class Planets:
         # The bodies they were told of when they came near, and whether of the one they leave behind.
         self.neared: "set[int]" = set()
         self.said_left = False
+        # ED-Finder says that they finished a sample here that this PC's game has no line of, and did not lose it; and on how
+        # many planets here their journals count more life than they took.
+        self.been = False
+        self.left_before = 0
 
     def entry(self, entry: dict) -> bool:
         """Take one journal line. True when it was about planets."""
@@ -719,6 +757,8 @@ class Planets:
                 self.sampled[self.system, number] = planet
         self.system = system
         self._clear()
+        if system in self.heard_before:
+            self._before(*self.heard_before[system])
         return True
 
     def _at(self, number: Optional[int]) -> bool:
@@ -821,6 +861,12 @@ class Planets:
         late = self._late(entry)
         planet = self.sampled.setdefault((entry["SystemAddress"], number), Planet()) if late else self._planet(number)
         kind = self._kind(planet, entry)
+        if kind.before or kind.told:
+            # This PC's game says that they are taking it: whatever ED-Finder said of an older one.
+            if kind.before in BEFORE:
+                kind.done = kind.sold = False
+                kind.taken = 0
+            kind.before, kind.told = "", False
         kind.species = code_of(entry.get("Species")) or kind.species
         said = entry.get("Species_Localised")
         kind.title = said if isinstance(said, str) and said else kind.title
@@ -868,12 +914,82 @@ class Planets:
             if kind.logged is None and isinstance(logged, bool):
                 kind.logged = logged
             self._count(kind, "Analyse" if done else "Log")
-            kind.taken = scans
+            kind.taken, kind.told = scans, done
             if here:
                 planet.name = planet.name or "This planet"
             changed = True
         if changed:
             self._choose()
+        return changed
+
+    def before(self, system: Any, told: Any, left: Any, as_of: float) -> bool:
+        """What ED-Finder has of every sample they finished before in ``system``, the one it last saw
+        them in, from every PC of theirs, with what became of each; and on how many planets there
+        they counted more life than they took. Kept until this PC's game says that they are there."""
+        if not (isinstance(system, str) and system.isascii() and system.isdigit() and isinstance(told, list)):
+            return False
+        where, heard = int(system), (told, left if a_body(left) and left > 0 else 0, as_of)
+        if self.heard_before.get(where) == heard:
+            return False
+        self.heard_before.pop(where, None)
+        self.heard_before[where] = heard
+        for oldest in list(self.heard_before)[:-HEARD_KEPT]:
+            del self.heard_before[oldest]
+        if where != self.system:
+            return False
+        changed = self._before(*heard)
+        if changed:
+            self._choose()
+        return changed
+
+    def _before(self, told: "list[Any]", left: int, as_of: float) -> bool:
+        """Marks what this PC's game never wrote. One that is sold or gone is done: nothing of it is to be had.
+        One that a death took is not, and says so. What this PC's game says of a kind stands: one it has
+        done or begun is not touched, but that a done one is said to be sold; and only what an earlier
+        answer marked is ever unmarked, where ED-Finder now says that a death took it."""
+        changed, been = False, False
+        for one in told:
+            if not isinstance(one, dict):
+                continue
+            number, genus, fate = one.get("body"), one.get("genus"), one.get("fate")
+            if one.get("system") != str(self.system) or not a_body(number) or not isinstance(genus, str) or not genus \
+                    or fate not in (ON_BOARD, SOLD, LOST, GONE):
+                continue
+            planet = self._planet(number)
+            fresh = genus.casefold() not in planet.kinds
+            kind = self._kind(planet, {"Genus": genus, "Genus_Localised": one.get("genus_name")})
+            was = (kind.done, kind.sold, kind.before, kind.taken)
+            # This PC's game wrote of a sample, a sale or a death after ED-Finder's newest line: it knows better.
+            newer = max(self.sample_at, self.gone_at) > as_of
+            if fate == LOST:
+                if kind.done and kind.told and not newer:
+                    kind.done = kind.sold = kind.told = False
+                    kind.taken = 0
+                if not kind.done and not kind.taken:
+                    kind.before = LOST
+            elif fate == ON_BOARD:
+                if not kind.done and not kind.taken and not newer:
+                    self._count(kind, "Analyse")
+                    kind.told, kind.before = True, ""
+            elif kind.done:
+                if (kind.told or not newer) and not kind.sold:
+                    kind.sold, kind.before = True, fate
+            elif not kind.taken:
+                kind.done, kind.sold, kind.taken, kind.told, kind.before = True, True, SAMPLES, True, fate
+            # Before: by ED-Finder's word and not by this PC's game, which has the visit they are on now.
+            been = been or (kind.done and (kind.told or kind.before in BEFORE))
+            if (kind.done, kind.sold, kind.before, kind.taken) == was and not fresh:
+                continue
+            species, name, logged, called = one.get("species"), one.get("name"), one.get("logged"), one.get("body_name")
+            if kind.species is None and isinstance(species, str) and species:
+                kind.species = species.casefold()
+                kind.title = kind.title or (name if isinstance(name, str) and name else NAMES.get(kind.species, ""))
+            if kind.logged is None and isinstance(logged, bool):
+                kind.logged = logged
+            planet.name = planet.name or (self._own_name(called) if isinstance(called, str) and called else "This planet")
+            changed = True
+        changed = changed or (been, left) != (self.been, self.left_before)
+        self.been, self.left_before = been, left
         return changed
 
     def _looked_at(self, number: int, entry: dict) -> bool:
@@ -1079,7 +1195,13 @@ class Planets:
         if self.count is not None and not self.all_found:
             left = self.count - len(self.heard)
             return [*(["%d of %d bodies still to scan" % (left, self.count)] if left > 0 else []), *small]
-        if small or not self._final():
+        if small:
+            return small
+        if self.been:
+            # Of what ED-Finder has of every PC: this one's game may never have scanned here.
+            return [ALL_BEFORE if not self.left_before else "You sampled here before, and left life on %d planet%s" % (
+                self.left_before, "" if self.left_before == 1 else "s")]
+        if not self._final():
             return small
         if any(planet.done() for planet in self.bodies.values()):
             return ["Nothing left to sample in this system"]
@@ -1156,13 +1278,17 @@ class Life:
 
     def elsewhere(self, fid: Any, told: Any) -> None:
         """ED-Finder's answer about what that commander has on board (the same one that edfinder_unsold.py
-        is told): what they sampled on another PC is marked on its planet."""
-        sampled, as_of = (told.get("sampled"), seconds_of(told.get("as_of"))) if isinstance(told, dict) else (None, None)
-        if not isinstance(fid, str) or not isinstance(sampled, list) or not sampled or as_of is None:
+        is told): what they sampled on another PC is marked on its planet, and what they sampled before in
+        the system they are in, sold or lost as it is."""
+        if not isinstance(fid, str) or not isinstance(told, dict):
             return
+        sampled, as_of = told.get("sampled"), seconds_of(told.get("as_of"))
         try:
             with self.lock:
-                changed = self._of(fid).elsewhere(sampled, as_of)
+                planets = self._of(fid)
+                changed = isinstance(sampled, list) and bool(sampled) and as_of is not None and planets.elsewhere(sampled, as_of)
+                # And what they sampled before where they are now: an ED-Finder from before 0.25.2 says nothing of it.
+                changed = planets.before(told.get("before_in"), told.get("before"), told.get("left_before"), as_of or 0.0) or changed
         except Exception:  # noqa: BLE001 - an answer that cannot be read marks nothing
             logger.exception("ED-Finder: what was sampled elsewhere could not be read")
             return

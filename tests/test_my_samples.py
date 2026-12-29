@@ -465,6 +465,52 @@ def test_a_death_takes_what_was_not_sold_and_the_planet_can_be_sampled_again(aft
     assert my_samples.went_with_a_death(j.rows([*LOST, *after])) == lost
 
 
+def became(*lines, said=()) -> dict[tuple[str, str], str]:
+    """The species and planet of every sample they ever finished, and what became of it."""
+    rows = j.rows(list(lines))
+    found = my_samples.became(rows, my_samples.carried(rows, said=said).samples, said)
+    assert list(found) == sorted(found, key=lambda system: found[system][0].sample.at)
+    return {(my_samples.PRICES[one.sample.species]["name"], one.sample.body_id): one.fate
+            for each in found.values() for one in each}
+
+
+FRUTEXA_19, CONCHA_19, CONCHA_20 = ("Frutexa Acus", "19"), ("Concha Labiata", "19"), ("Concha Labiata", "20")
+
+
+@pytest.mark.parametrize("after, fates", [
+    ([], {CONCHA_19: "on_board", CONCHA_20: "on_board"}),
+    # A sale is of everything: both are sold.
+    ([j.sale(["Concha Labiata", "Concha Labiata"], DAY(3))], {CONCHA_19: "sold", CONCHA_20: "sold"}),
+    # One that a sale left out may be sold on a PC that sent nothing: no line says so.
+    ([j.sale(["Concha Labiata"], DAY(3))], {CONCHA_19: "sold", CONCHA_20: "gone"}),
+    ([j.changed(j.DIED, DAY(4))], {CONCHA_19: "lost", CONCHA_20: "lost"}),
+    ([j.sale(["Concha Labiata"], DAY(3)), j.changed(j.DIED, DAY(4))], {CONCHA_19: "sold", CONCHA_20: "lost"}),
+    # Lost, and taken again: on board, and then sold.
+    ([j.changed(j.DIED, DAY(4)), j.sampled("Concha Labiata", j.WU_F_A3, DAY(5))], {CONCHA_19: "lost", CONCHA_20: "on_board"}),
+    ([j.changed(j.DIED, DAY(4)), j.sampled("Concha Labiata", j.WU_F_A3, DAY(5)), j.sale(["Concha Labiata"], DAY(6))],
+     {CONCHA_19: "lost", CONCHA_20: "sold"}),
+    # A sale of one that a death had taken: it was taken again, where the table kept one line (went_with_a_death).
+    ([j.changed(j.DIED, DAY(4)), j.sale(["Concha Labiata"], DAY(6))], {CONCHA_19: "sold", CONCHA_20: "lost"}),
+    # Another species beside them, from the same planet.
+    ([j.sampled("Frutexa Acus", j.WU_F_A2, DAY(3)), j.sale(["Concha Labiata", "Concha Labiata", "Frutexa Acus"], DAY(4)),
+      j.sampled("Frutexa Acus", j.YR_U_3, DAY(5))],
+     {CONCHA_19: "sold", CONCHA_20: "sold", FRUTEXA_19: "sold", ("Frutexa Acus", "4"): "on_board"}),
+], ids=["on board", "sold", "left out of a sale", "lost", "one sold, one lost", "taken again", "taken again and sold",
+        "sold after a death", "another species"])
+def test_what_became_of_every_sample_they_ever_finished(after, fates):
+    assert became(*LOST, *after) == fates
+    # What a death took is what the target list offers again.
+    lost = {(my_samples.PRICES[species]["name"], body) for _, body, species in my_samples.went_with_a_death(j.rows([*LOST, *after]))}
+    assert lost == {place for place, fate in fates.items() if fate == "lost"}
+
+
+def test_what_they_said_was_not_on_board_is_gone_and_no_death_after_it_takes_it():
+    said = [j.written_at(j.changed(j.DIED, "2026-12-03T00:00:00Z"))]
+    assert became(*LOST, j.changed(j.DIED, DAY(4)), said=said) == {CONCHA_19: "gone", CONCHA_20: "gone"}
+    # One that is begun and not finished is no sample yet.
+    assert became(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), "Log")) == {}
+
+
 def test_only_a_sale_of_the_very_same_colour_says_that_a_lost_one_was_taken_again():
     other = j.changed(LOST[0], DAY(1), Variant="$Codex_Ent_Conchas_03_K_Name;")
     assert my_samples.went_with_a_death(

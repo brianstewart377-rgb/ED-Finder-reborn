@@ -110,11 +110,17 @@ def site(monkeypatch):
         record = real.records().get(id64)
         return record and {"id64": id64, "name": record["name"], **{f"{a}_ly": record["coords"][a] for a in "xyz"}}
 
-    async def read(_, schema, species, centre, radius_ly, account_id):
+    async def read(_, schema, species, centre, radius_ly, account_id, asked):
         start = next(id64 for id64, record in real.records().items()
                      if tuple(record["coords"][a] for a in "xyz") == tuple(centre))
         looked_up.append((start, [one["id"] for one in species], radius_ly, account_id))
-        return replace(real.found_near(species, start=start, radius_ly=radius_ly), sampled=ask.sampled)
+        found = real.found_near(species, start=start, radius_ly=radius_ly)
+        # As ``targets.about`` has it: the systems of the planets they sampled, less the one that
+        # the plugin says they are in. It does not say who flies.
+        assert asked == targets.Asked(at=start)
+        mine = uuid.UUID(int=7)
+        return replace(found, sampled=ask.sampled, lost=frozenset(ask.lost), been=targets.left_behind(
+            {mine: {one.system_id64 for one in found.planets if one.body_pk in ask.sampled}}, {mine: asked.at}))
 
     async def places(_, schema, systems):
         return {id64: tuple(real.records()[id64]["coords"][a] for a in "xyz") for id64 in systems}
@@ -158,7 +164,7 @@ def site(monkeypatch):
                 return [await client.post(address, json=body, headers=headers) for _ in range(times)]
         answers = asyncio.run(run())
         return answers[0] if times == 1 else answers
-    ask.read, ask.sampled, ask.marked = looked_up, {}, set()
+    ask.read, ask.sampled, ask.marked, ask.lost = looked_up, {}, set(), set()
     ask.told, ask.has_marks, ask.codex = [], True, codex_marks.Marks()
     yield ask
     limiter.reset()
@@ -243,16 +249,142 @@ def test_the_system_they_are_in_is_told_apart_and_the_ones_passed_are_left_out(s
     assert listed == expected[:route.STOPS_MAX] and listed
 
 
-def test_what_the_member_has_sampled_is_left_out(site):
+def test_a_system_they_sampled_in_and_left_is_not_offered_again_for_a_chance(site):
+    """The case of 29 December 2026: sampled and sold on one PC, and sent there again on the other.
+    The planet they sampled was left out as ever; the system came back for the planets beside it,
+    on which the same kind was no more than likely."""
     found = real.found_near(rules.CHOICES[rules.STRATUM].species, radius_ly=50)
     at = datetime(2026, 12, 1, tzinfo=timezone.utc)
     planets = {one.name: one.body_pk for one in found.planets}
     name = real.records()[FIRST]["name"]
+    before = site(ASKED).json()
+    assert before["stops"][0]["id64"] == str(FIRST)
+    assert [one["name"] for one in before["stops"][0]["planets"]] == ["D 4", "D 6"]
     site.sampled = {planets[name + " D 4"]: {"stratum_07": at}}
-    first = next(one for one in site(ASKED).json()["stops"] if one["id64"] == str(FIRST))
-    assert [one["name"] for one in first["planets"]] == ["D 6"]
-    site.sampled[planets[name + " D 6"]] = {"stratum_07": at}
-    assert str(FIRST) not in [one["id64"] for one in site(ASKED).json()["stops"]]
+    after = site(ASKED).json()
+    assert str(FIRST) not in [one["id64"] for one in after["stops"]]
+    # The next one leads, and the list is as long as ever.
+    assert after["stops"][0]["id64"] == before["stops"][1]["id64"] and len(after["stops"]) == route.STOPS_MAX
+    # Whatever the species they took of that kind, and whatever they look for.
+    site.sampled = {planets[name + " D 4"]: {"stratum_01": at}}
+    for look_for in (rules.STRATUM, rules.HIGH_VALUE):
+        assert str(FIRST) not in [one["id64"] for one in site({**ASKED, "look_for": look_for}).json()["stops"]]
+
+
+def test_while_they_are_still_in_that_system_every_planet_is_offered_as_ever(site):
+    """During a visit nothing is left behind: the planet beside the one they have just sampled is the
+    next thing to do. Only once the plugin says that they are elsewhere is the system done with."""
+    found = real.found_near(rules.CHOICES[rules.STRATUM].species, radius_ly=50)
+    planets = {one.name: one.body_pk for one in found.planets}
+    name = real.records()[FIRST]["name"]
+    site.sampled = {planets[name + " D 4"]: {"stratum_07": datetime(2026, 12, 1, tzinfo=timezone.utc)}}
+    there = site({**ASKED, "system": FIRST}).json()
+    assert there["here"]["id64"] == str(FIRST) and [one["name"] for one in there["here"]["planets"]] == ["D 6"]
+    # One jump on, and it is not offered: neither where they are now nor as a stop.
+    left = site({**ASKED, "system": SECOND}).json()
+    assert str(FIRST) not in [one["id64"] for one in [*left["stops"], *([left["here"]] if left["here"] else [])]]
+    assert left["stops"] and left["here"] is not None
+
+
+def test_a_commander_has_left_a_system_once_they_are_seen_elsewhere_and_only_that_commander():
+    one, other, nobody = uuid.UUID(int=1), uuid.UUID(int=2), None
+    by = {one: {FIRST, SECOND}, other: {MANY}}
+    # Still there: nothing is left. Elsewhere: all of it. Not known where: nothing is taken as left.
+    assert targets.left_behind(by, {one: FIRST, other: MANY}) == {SECOND}
+    assert targets.left_behind(by, {one: HOME, other: HOME}) == {FIRST, SECOND, MANY}
+    assert targets.left_behind(by, {one: None}) == frozenset() == targets.left_behind({}, {one: HOME})
+    # The member's other commander has not been where this one sampled.
+    assert targets.left_behind(by, {one: HOME, other: HOME}, [other]) == {MANY}
+    assert targets.left_behind(by, {one: HOME, other: HOME}, [one]) == {FIRST, SECOND}
+    assert targets.left_behind(by, {one: HOME, other: HOME}, []) == frozenset()
+    # Lines of no commander go by the member's newest place.
+    assert targets.left_behind({nobody: {FIRST}}, {nobody: SECOND}) == {FIRST}
+
+
+class Lines:
+    """The journals as ``targets._left_behind`` asks them: each commander's newest line that names a system."""
+
+    def __init__(self, at: dict):
+        self.at, self.asked = at, []
+
+    async def fetchrow(self, sql, account_id, travelled, commander=None):
+        assert sql == (targets.JOURNAL_SQL if commander is None else targets.JOURNAL_OF_ONE_SQL) and account_id == MEMBER
+        self.asked.append(commander)
+        return {"system_id64": str(self.at[commander])} if self.at.get(commander) else None
+
+
+def left(by, lines, asked=targets.Asked()) -> frozenset:
+    return asyncio.run(targets._left_behind(lines, MEMBER, by, asked))
+
+
+def test_with_two_commanders_the_system_the_plugin_is_in_is_never_left_though_the_line_is_a_jump_behind(monkeypatch):
+    """The plugin asks three seconds after a jump and sends the jump's line up to two minutes later. A member
+    with two commanders is back in a system that the one who flies sampled in before: its planets stay."""
+    one, other = uuid.UUID(int=1), uuid.UUID(int=2)
+
+    async def commanders(_, account_id):
+        return [{"commander_id": one}, {"commander_id": other}]
+    monkeypatch.setattr(targets, "verified_commanders", commanders)
+    by = {one: {FIRST, SECOND}}
+    behind = Lines({one: HOME, other: MANY})
+    assert left(by, behind, targets.Asked(at=FIRST)) == {SECOND}
+    assert sorted(behind.asked, key=str) == [one, other]
+    # Once the line is there it is them, exactly: one jump on, the system is left.
+    assert left(by, Lines({one: FIRST, other: MANY}), targets.Asked(at=FIRST)) == {SECOND}
+    assert left(by, Lines({one: SECOND, other: MANY}), targets.Asked(at=SECOND)) == {FIRST}
+    # The other commander, with their line there, is offered what this one sampled and left.
+    assert left(by, Lines({one: HOME, other: MANY}), targets.Asked(at=MANY)) == frozenset()
+    # Nothing is read where nobody of theirs sampled.
+    nothing = Lines({})
+    assert left({}, nothing, targets.Asked(at=FIRST)) == frozenset() and nothing.asked == []
+
+
+def test_on_the_page_with_no_commander_named_a_system_one_of_them_is_in_now_is_not_left():
+    one, other = uuid.UUID(int=1), uuid.UUID(int=2)
+    by = {one: {FIRST, SECOND}, other: {MANY}}
+    # The second commander stands where the first sampled and left.
+    assert left(by, Lines({one: HOME, other: FIRST})) == {SECOND, MANY}
+    # With a commander named it is theirs alone, wherever the other is.
+    assert left(by, Lines({one: HOME, other: FIRST}), targets.Asked(whose=[one])) == {FIRST, SECOND}
+    assert left(by, Lines({one: HOME, other: FIRST}), targets.Asked(whose=[other])) == {MANY}
+
+
+def test_in_such_a_system_only_what_a_map_or_a_sighting_names_is_left(site):
+    species = rules.CHOICES[rules.STRATUM].species
+    found = real.found_near(species, radius_ly=50)
+    d4, d6 = (next(one for one in found.planets if one.system_id64 == FIRST and one.name.endswith(end)) for end in (" D 4", " D 6"))
+    at, now = datetime(2026, 12, 1, tzinfo=timezone.utc), datetime.now(timezone.utc)
+
+    def offered(planet: rules.Planet, been: bool = True, mine=None, lost=()) -> list[str]:
+        there = replace(found, planets=[d4, planet], sampled={d4.body_pk: {"stratum_07": at}, **(mine or {})},
+                        been=frozenset({FIRST} if been else ()), lost=frozenset(lost))
+        return [one.planet.name[-3:] for stop in targets.ranked(species, there, 30, now) for one in stop.targets
+                if one.sampled_at is None]
+
+    assert offered(d6, been=False) == ["D 6"] and offered(d6) == []
+    # Counted, and still only a chance.
+    assert offered(replace(d6, signals={"Biological": 2}, signals_at=at)) == []
+    # A map lists the kind there, or somebody logged it: that is no chance.
+    assert offered(replace(d6, signals={"Biological": 2}, signals_at=at, genera=frozenset({"Stratum", "Bacterium"}))) == ["D 6"]
+    assert offered(replace(d6, seen={"Stratum_07_K": at})) == ["D 6"]
+    # They died with its sample unsold, and sold the other planet's: it is there to take again, and offered.
+    assert offered(d6, lost={d6.body_pk}) == ["D 6"]
+    # What they sampled there themselves stays on the page's list, as sampled.
+    both = replace(found, planets=[d4, d6], sampled={d4.body_pk: {"stratum_07": at}}, been=frozenset({FIRST}))
+    [stop] = [one for one in targets.ranked(species, both, 30, now) if one.system.id64 == FIRST]
+    assert [one.planet.name[-3:] for one in stop.targets] == ["D 4"] and stop.sampled
+    # Along a planned trip it is the same list.
+    assert FIRST not in [one.system.id64 for one in targets.best_paid(species, both, now)]
+    assert FIRST in [one.system.id64 for one in targets.best_paid(species, replace(both, been=frozenset()), now)]
+
+
+def test_a_system_they_only_flew_through_is_offered_as_ever(site):
+    """Nothing of theirs was sampled there: whatever else they did, it stays."""
+    assert site(ASKED).json()["stops"][0]["id64"] == str(FIRST)
+    found = real.found_near(rules.CHOICES[rules.STRATUM].species, radius_ly=50)
+    elsewhere = next(one for one in found.planets if one.system_id64 == SECOND)
+    site.sampled = {elsewhere.body_pk: {"stratum_07": datetime(2026, 12, 1, tzinfo=timezone.utc)}}
+    assert site(ASKED).json()["stops"][0]["id64"] == str(FIRST)
 
 
 def test_what_the_member_marked_on_the_page_is_left_out(site):

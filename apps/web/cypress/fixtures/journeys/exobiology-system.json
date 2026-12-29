@@ -201,7 +201,8 @@
         "sampled_at": null
       },
       "sampled": 0,
-      "done": false
+      "done": false,
+      "sampled_kinds": []
     },
     {
       "body_id": "540432448140331675",
@@ -234,7 +235,8 @@
       },
       "target": null,
       "sampled": 0,
-      "done": false
+      "done": false,
+      "sampled_kinds": []
     },
     {
       "body_id": "576461245159295643",
@@ -267,7 +269,8 @@
       },
       "target": null,
       "sampled": 0,
-      "done": false
+      "done": false,
+      "sampled_kinds": []
     }
   ]
 }
