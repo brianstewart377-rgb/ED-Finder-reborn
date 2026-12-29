@@ -82,8 +82,9 @@ describe('the words', () => {
 
   it('say what became of what they sampled there, on whichever PC', () => {
     const stratum = { name: 'Stratum Tectonicas', fate: 'sold' as const };
-    const of = (...sampled_kinds: (typeof THREE)['sampled_kinds']) =>
-      sampledBefore({ ...THREE, sampled_kinds });
+    const of = (
+      ...sampled_kinds: NonNullable<(typeof THREE)['sampled_kinds']>
+    ) => sampledBefore({ ...THREE, sampled_kinds });
     expect(sampledBefore(THREE)).toBeNull();
     expect(of(stratum)).toBe('You sampled Stratum Tectonicas: sold');
     expect(of(stratum, { name: 'Bacterium Aurasus', fate: 'sold' })).toBe(

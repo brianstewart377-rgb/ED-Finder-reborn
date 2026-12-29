@@ -100,8 +100,8 @@ class Here(NamedTuple):
     samples: tuple[my_samples.Before, ...] = ()
     # What their journals call each of those planets, by the game's number of it.
     names: Mapping[str, str] = {}
-    # On how many other planets there the member's journals count life, with no sample of this
-    # commander's that they still have or sold.
+    # On how many planets there the member's journals count more life than this commander has
+    # taken and still has or sold: one they never sampled, or one with a kind left.
     left: int = 0
 
 
@@ -125,15 +125,20 @@ async def before_here(connection: asyncpg.Connection, account_id: uuid.UUID, who
             if not samples:
                 return Here(system)
             kept = _here.get((account_id, whose.commander_id))
-            if kept is not None and kept[0] == stands and time.monotonic() < kept[1] and kept[2].system_id64 == system:
+            if kept is not None and kept[0] == stands and time.monotonic() < kept[1] and (
+                    kept[2].system_id64, kept[2].samples) == (system, samples):
                 return kept[2]
             planets = sorted({one.sample.body_id for one in samples})
             names = {named["body_id"]: named["body_name"] for named in await connection.fetch(
                 my_samples.NAMES_SQL, account_id, [system] * len(planets), planets) if named["body_name"]}
-            taken = {one.sample.body_id for one in samples if one.fate != my_samples.LOST}
+            # A signal is one kind of life: a planet with more of them than kinds taken has some left.
+            taken: dict[str, set[str]] = {}
+            for one in samples:
+                if one.fate != my_samples.LOST:
+                    taken.setdefault(one.sample.body_id, set()).add(one.sample.genus or one.sample.species.split("_")[0])
             counted = await flown_past.passed_in(connection, account_id, [int(system)]) if system.isascii() and system.isdigit() \
                 and int(system) <= targets.BIGGEST_ID else []
-            here = Here(system, samples, names, sum(str(one.body_id) not in taken for one in counted))
+            here = Here(system, samples, names, sum(one.biological > len(taken.get(str(one.body_id), ())) for one in counted))
     except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError) as error:
         log.warning("exobiology: what was sampled before could not be read for the plugin: %s", type(error).__name__)
         return None

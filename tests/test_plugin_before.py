@@ -42,7 +42,7 @@ def sampled(species: str, place=j.WU_F_A2, minute: int = 0, at=MINUTE) -> "list[
 
 def site_says(*lines, seen_in: int = THERE, left: int = 0, said=()) -> dict:
     """ED-Finder's answer with the stops, by its own code, once it has these lines of every PC of the member's
-    and has seen them in ``seen_in``. ``left``: on so many other planets there they counted life."""
+    and has seen them in ``seen_in``. ``left``: on so many planets there they counted more life than they took."""
     rows = j.rows(list(lines))
     mine = my_samples.carried(rows, said=said)
     before = my_samples.became(rows, mine.samples, said)

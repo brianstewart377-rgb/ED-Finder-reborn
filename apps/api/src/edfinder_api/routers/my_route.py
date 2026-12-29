@@ -187,8 +187,8 @@ class PluginUnsold(BaseModel):
     sampled: list[PluginSampled] = Field(default_factory=list)
     # The system the site last saw them in, by its number, and every sample they finished there
     # before, from every PC, with what became of it: a plugin from 0.25.2 on marks those too, sold
-    # or lost as they are. And on how many other planets there their journals count life that they
-    # never sampled. Nothing where the site does not know where they are.
+    # or lost as they are. And on how many planets there their journals count more life than they
+    # took. Nothing where the site does not know where they are.
     before_in: Optional[str] = None
     before: list[PluginSampledBefore] = Field(default_factory=list)
     left_before: int = 0

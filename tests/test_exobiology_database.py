@@ -234,7 +234,7 @@ def test_what_the_member_has_sampled_is_read_with_the_planets_for_them_alone(gal
         assert read(galaxy).sampled == {first.body_pk: {"stratum_07": day}}
         assert read(galaxy, account=THEIRS).sampled == {}
         # And so they have been in that system, and nobody else has for it.
-        assert read(galaxy).been == frozenset({first.system_id64}) != frozenset({second.system_id64})
+        assert read(galaxy).been == frozenset({first.system_id64})
         assert read(galaxy, account=THEIRS).been == frozenset()
     finally:
         with galaxy.connection.transaction():

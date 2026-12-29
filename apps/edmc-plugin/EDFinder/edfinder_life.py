@@ -670,7 +670,7 @@ class Planets:
         self.neared: "set[int]" = set()
         self.said_left = False
         # ED-Finder says that they finished a sample here before and did not lose it; and on how
-        # many other planets here their journals count life that they never sampled.
+        # many planets here their journals count more life than they took.
         self.been = False
         self.left_before = 0
 
@@ -923,8 +923,8 @@ class Planets:
 
     def before(self, system: Any, told: Any, left: Any, as_of: float) -> bool:
         """What ED-Finder has of every sample they finished before in ``system``, the one it last saw
-        them in, from every PC of theirs, with what became of each; and on how many other planets there
-        they counted life and took nothing. Kept until this PC's game says that they are there."""
+        them in, from every PC of theirs, with what became of each; and on how many planets there
+        they counted more life than they took. Kept until this PC's game says that they are there."""
         if not (isinstance(system, str) and system.isascii() and system.isdigit() and isinstance(told, list)):
             return False
         where, heard = int(system), (told, left if a_body(left) and left > 0 else 0, as_of)

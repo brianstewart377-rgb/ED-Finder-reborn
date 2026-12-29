@@ -305,8 +305,8 @@ sampled before in the system you are in now, on any PC and however long ago, and
 
 What is sold is not in the sum at the top, and its planet is not named after **Then** or counted among
 the planets that are left. Where nothing else is left in the system, one line says **You sampled all of
-it here before**, or **You sampled here before, and left life on 1 planet** where you counted life then
-on a planet that you never sampled, and the next system's name is offered as when a system is done.
+it here before**, or **You sampled here before, and left life on 1 planet** where you counted more life
+then than you took, and the next system's name is offered as when a system is done.
 What your own game writes on this PC goes first: a kind it says you have begun or finished stays as it is.
 
 ED-Finder goes by the journals it has of you. So this needs **Send my exploration to ED-Finder** ticked,
