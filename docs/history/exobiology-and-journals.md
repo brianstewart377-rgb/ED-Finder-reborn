@@ -170,15 +170,17 @@ decided. The words on the page are in the pull requests.
   minutes of sitting in it, with the unsold samples; the ship does not fill
   it, so one put away nearly empty comes out nearly empty. The plugin now
   reads Status.json (`dashboard_entry`), where the fuel is the SRV's own tank
-  while "In SRV" is set, and warns in amber under a quarter of a full tank,
-  from the launch on, and in red when the shields drop in the seat
-  (`edfinder_srv.py`). The count goes by two losses in the game: five minutes
+  while "In SRV" is set, and warns in a small amber line at half a tank, in
+  red at a tenth, and with a timer when the shields drop in the seat
+  (`edfinder_srv.py`); the owner chose half and a tenth after reading 0.19
+  tonnes an hour off a parked Scorpion, which is also the most that is ever
+  said of how long the fuel lasts. The count goes by two losses in the game: five minutes
   in the seat without a break, and four minutes in the seat over twenty on
   the clock, in and out. So it stops on foot, starts at four minutes, and
   says "GET OUT NOW" with 30 seconds left; on foot the samples are safe, as
   the SRV can be left behind. Shields drop from a knock too, so what is said
-  goes by the tank's reading: low or empty is "SRV OUT OF FUEL" with the
-  timer, well above low is one amber line that the fuel is fine, and with no
+  goes by the tank's reading: a tenth or less is "SRV OUT OF FUEL" with the
+  timer, more is one amber line that there is fuel, and with no
   reading it says to check. Every line names what it is about: the owner
   found "if you're out of fuel" and "of sitting in it left" no use. No game
   file says how

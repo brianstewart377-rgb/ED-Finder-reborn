@@ -248,7 +248,7 @@ def _show_srv() -> None:
         return
     found = wiring._srv_warning()
     _show_lines("srv", found.line() if found is not None else "")
-    if found is not None and found.red and not _ui.get("srv_again"):
+    if found is not None and found.counts and not _ui.get("srv_again"):
         _ui["srv_again"] = True
 
         def again() -> None:

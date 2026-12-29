@@ -18,7 +18,7 @@ from edfinder_choices import (
     NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
     SITE_SETTING, SMALL_UNDER, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_srv import LOW_WORDS as SRV_LOW, WARN as SRV_WARN
+from edfinder_srv import LOW_WORDS as SRV_LOW, RED_WORDS as SRV_RED, WARN as SRV_WARN
 from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_planets, _show_this_pc, explore_chosen
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
@@ -140,6 +140,9 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         low.grid(row=21, column=1, sticky=tk.W, padx=10, pady=(3, 0))
         nb.Label(low, text=SRV_LOW).grid(row=0, column=0, sticky=tk.W)
         nb.EntryMenu(low, textvariable=_ui["srv_low_var"], width=5).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+        _ui["srv_red_var"] = tk.StringVar(value=wiring._srv.red_typed())
+        nb.Label(low, text=SRV_RED).grid(row=0, column=2, sticky=tk.W, padx=(12, 0))
+        nb.EntryMenu(low, textvariable=_ui["srv_red_var"], width=5).grid(row=0, column=3, sticky=tk.W, padx=(6, 0))
     return frame
 
 
@@ -241,7 +244,7 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     if _ui.get("solid_var") is not None and wiring._over is not None:
         wiring._over.choose_solid(_ui["solid_var"].get())
     if _ui.get("srv_var") is not None and wiring._srv is not None:
-        wiring._srv.choose(bool(_ui["srv_var"].get()), _ui["srv_low_var"].get())
+        wiring._srv.choose(bool(_ui["srv_var"].get()), _ui["srv_low_var"].get(), _ui["srv_red_var"].get())
     if _ui.get("place_var") is not None:
         _choice().choose(bool(_ui["place_var"].get()))
     if _ui.get("carrier_var") is not None:

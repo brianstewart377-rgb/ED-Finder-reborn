@@ -15,7 +15,12 @@ What it goes by, all of it the game's own, on this PC:
 What the game writes nowhere is how much a full tank holds, and what players wrote down differs.
 So the fullest reading ever seen for a type of SRV is kept, and a tank is never taken to be smaller
 than ``FULL_AT_LEAST``: too large a guess only warns sooner. "Low" is a share of that, the member's
-own or ``LOW_USUAL`` of a hundred.
+own or ``LOW_USUAL`` of a hundred: a quiet line that can stand for an hour. "Nearly gone" is a
+smaller share, theirs or ``RED_USUAL``: large and red, but with no count, which begins only when
+the shields drop or the tank reads empty.
+
+How long the fuel lasts is said by how fast it went while they sat there, and never longer than
+``PARKED_TONNES_AN_HOUR`` allows: what one player read off a parked Scorpion's own dashboard.
 
 The count runs while they sit in the SRV and waits while they are on foot, as two losses in the
 game showed: five minutes in the seat without a break, and four minutes in the seat over twenty
@@ -50,10 +55,13 @@ import edfinder_panels as panels
 # Kept by EDMC on this PC: "no" where the member wants no warning, the share they typed, and the
 # fullest tank seen of each type of SRV.
 ON_SETTING, LOW_SETTING, FULL_SETTING = "edfinder_srv_warn", "edfinder_srv_low", "edfinder_srv_full"
+RED_SETTING = "edfinder_srv_red"
 NO = "no"
 WARN = "Warn me when my SRV's fuel is low, and when its shields drop"
-LOW_USUAL, LOW_LEAST, LOW_MOST = 25, 5, 90
-LOW_WORDS = "Fuel is low under, %% of a full tank (empty: %d)" % LOW_USUAL
+LOW_USUAL, LOW_LEAST, LOW_MOST = 50, 5, 90
+RED_USUAL, RED_LEAST, RED_MOST = 10, 1, 50
+LOW_WORDS = "Low under, %% of a tank (empty: %d)" % LOW_USUAL
+RED_WORDS = "Nearly gone under, %% (empty: %d)" % RED_USUAL
 
 # Of Status.json's "Flags" and "Flags2", as Frontier's journal manual numbers them.
 SHIELDS_UP, IN_SHIP, IN_FIGHTER, IN_SRV = 1 << 3, 1 << 24, 1 << 25, 1 << 26
@@ -71,18 +79,26 @@ SECONDS, GET_OUT_SECONDS = 240.0, 30.0
 # How fast the fuel goes is said only after so long in the seat and so much burnt; and that is low
 # too when it leaves fewer minutes than this.
 RATE_AFTER_SECONDS, RATE_AFTER_TONNES, LOW_MINUTES = 120.0, 0.004, 10.0
+# What a parked Scorpion's own dashboard showed one player. Driving burns more: no tank is said to
+# last longer than this allows.
+PARKED_TONNES_AN_HOUR = 0.19
 
 AMBER, ALARM = "#ffd54a", "#ff3d2e"
 # What is said: the fuel is low; the shields are down and the tank is fine; the shields are down
 # or the tank reads empty, and the tank is low; the shields are down and no reading says how the
 # tank is.
 LOW, KNOCK, OUT, CHECK = "low", "knock", "out", "check"
+# And before any of the shields: so little fuel that it is large and red, with no count yet.
+NEARLY = "nearly"
 WHERE = "Right panel > Inventory > Synthesis"
 # The name the game gives it there, and what its plainest kind takes.
 RECIPE = "SRV Refuel: 1 sulphur and 1 phosphorus"
-LOW_TITLE = "SRV fuel low: make fuel"
+LOW_TITLE = "SRV fuel low: make fuel (right panel > Inventory > Synthesis)"
+NEARLY_TITLE = "SRV FUEL NEARLY GONE"
+MINUTES_LEFT = "about %d minute%s left"
 STORED_LOW = "This SRV was put away nearly empty"
 KNOCK_LINE = "SRV shields down. Fuel is fine (%d%% of a tank)"
+KNOCK_LOW_LINE = "SRV shields down. Fuel is low but not out (%d%% of a tank)"
 OUT_TITLE, OUT_ON_FOOT = "SRV OUT OF FUEL: %s until it blows up", "SRV out of fuel. Timer stopped: %s left"
 CHECK_TITLE, CHECK_ON_FOOT = "SRV shields down: check its fuel", "SRV shields down. Timer stopped: %s left"
 GET_OUT_TITLE = "GET OUT NOW: %s until the SRV blows up"
@@ -117,14 +133,26 @@ class Alert(NamedTuple):
     minutes: Optional[float] = None
     worth: str = ""
     stored: bool = False
+    # Of a knock: the tank is above the member's "low" too.
+    fine: bool = True
 
     @property
     def red(self) -> bool:
+        return self.kind in (NEARLY, OUT, CHECK)
+
+    @property
+    def counts(self) -> bool:
+        """A count to the end runs, or waits."""
         return self.kind in (OUT, CHECK)
 
     def hurry(self) -> bool:
         """In the seat with the count nearly over."""
-        return self.red and not self.waits and self.left <= GET_OUT_SECONDS
+        return self.counts and not self.waits and self.left <= GET_OUT_SECONDS
+
+    def lasts(self) -> str:
+        if self.minutes is None:
+            return ""
+        return MINUTES_LEFT % (round(self.minutes), "" if round(self.minutes) == 1 else "s")
 
     def title(self) -> str:
         """In the largest letters, with the time left: what is seen first on getting back in."""
@@ -132,7 +160,9 @@ class Alert(NamedTuple):
         if self.kind == LOW:
             return LOW_TITLE
         if self.kind == KNOCK:
-            return KNOCK_LINE % round((self.share or 0.0) * 100)
+            return (KNOCK_LINE if self.fine else KNOCK_LOW_LINE) % round((self.share or 0.0) * 100)
+        if self.kind == NEARLY:
+            return ": ".join(filter(None, (NEARLY_TITLE, self.lasts())))
         if self.hurry():
             return GET_OUT_TITLE % left
         if self.kind == OUT:
@@ -141,10 +171,10 @@ class Alert(NamedTuple):
 
     def do(self) -> "tuple[str, ...]":
         """What to do, a line for each thing."""
-        if self.kind == LOW:
-            return (WHERE, RECIPE)
-        if self.kind == KNOCK:
+        if self.kind in (LOW, KNOCK):
             return ()
+        if self.kind == NEARLY:
+            return (MAKE, RECIPE)
         if self.hurry():
             return (GET_OUT_LINE,)
         if self.kind == OUT:
@@ -172,10 +202,7 @@ class Alert(NamedTuple):
 
     def line(self) -> str:
         """One line for EDMC's window, in the same words."""
-        if self.kind == LOW:
-            said = ("%s (%s)" % (LOW_TITLE, WHERE[:1].lower() + WHERE[1:]), *self.after())
-        else:
-            said = (self.title(), *self.do(), *self.after(), self.samples())
+        said = (self.title(), *self.do(), *self.after(), self.samples())
         return ". ".join(one.rstrip(".") for one in said if one)
 
     def lines(self) -> "list[tuple[str, str]]":
@@ -187,23 +214,18 @@ class Alert(NamedTuple):
         """For EDMCModernOverlay: the title in the largest letters, and for a count a bar that empties.
         As wide as its longest line, up to ``ABOVE_WIDEST``."""
         colour = panels.RED if self.red else AMBER
-        large = panels.LARGE if self.kind in (LOW, KNOCK) else panels.NORMAL
-        size = panels.LARGE if self.kind == KNOCK else panels.HUGE
-        needed = max([panels.wide(self.title(), size), *(panels.wide(row, large) for row in self.do()[:1]),
-                      *(panels.wide(row) for row in (*self.do()[1:], *self.after()))])
+        # Low fuel can stand there for an hour: small and quiet, in two rows. The rest is large.
+        size = panels.NORMAL if self.kind == LOW else panels.LARGE if self.kind == KNOCK else panels.HUGE
+        needed = max([panels.wide(self.title(), size), *(panels.wide(row) for row in (*self.do(), *self.after()))])
         panel = Above(ALARM if self.red else AMBER, min(ABOVE_WIDEST, max(panels.NOTE_WIDTH, needed + 2 * panels.PAD + 2)))
         for row in panels.wrapped(self.title(), panel.inner, 2, size):
             panel.words(row, colour, size=size)
-            panel.y += 40 if size == panels.HUGE else 29
-        if self.red:
+            panel.y += {panels.HUGE: 40, panels.LARGE: 29}.get(size, panels.ROW)
+        if self.counts:
             panel.bar(self.left / SECONDS, high=8, colour=ALARM, down=2)
             panel.y += 16
-        for number, text in enumerate(self.do()):
-            if self.kind == LOW and number == 0:
-                panel.words(text, panels.WHITE, size=panels.LARGE)
-                panel.y += 29
-            else:
-                panel.lines(text, panels.QUIET if self.kind == LOW else panels.WHITE, 2)
+        for text in self.do():
+            panel.lines(text, panels.WHITE, 2)
         for text in self.after():
             panel.lines(text, panels.WHITE if text == STORED_LOW else panels.QUIET, 2)
         if self.worth:
@@ -230,10 +252,10 @@ class Above(panels.Panel):
         return out
 
 
-def as_share(text: Any) -> Optional[int]:
-    """What a member typed for "low", of a hundred; None when it is no such figure."""
+def as_share(text: Any, least: int = LOW_LEAST, most: int = LOW_MOST) -> Optional[int]:
+    """What a member typed for "low" or for "nearly gone", of a hundred; None when it is no such figure."""
     text = str(text or "").strip().rstrip("%").strip()
-    return int(text) if text.isascii() and text.isdigit() and LOW_LEAST <= int(text) <= LOW_MOST else None
+    return int(text) if text.isascii() and text.isdigit() and least <= int(text) <= most else None
 
 
 class Srv:
@@ -249,6 +271,7 @@ class Srv:
         # The member's choices, read once and when they are changed: not at every reading.
         self.wanted = True
         self.low = LOW_USUAL / 100
+        self.nearly = RED_USUAL / 100
         self.fullest: "dict[str, float]" = {}
         self.read_choices()
         # What Status.json last said of what counts here: the same again is dropped.
@@ -284,6 +307,9 @@ class Srv:
         self.wanted = config.get_str(ON_SETTING) != NO
         share = as_share(config.get_str(LOW_SETTING))
         self.low = (LOW_USUAL if share is None else share) / 100
+        share = as_share(config.get_str(RED_SETTING), RED_LEAST, RED_MOST)
+        # Never above "low": it is the worse of the two.
+        self.nearly = min(self.low, (RED_USUAL if share is None else share) / 100)
         try:
             kept = json.loads(config.get_str(FULL_SETTING) or "{}")
             self.fullest = {str(kind)[:60]: float(tonnes) for kind, tonnes in kept.items()
@@ -297,11 +323,15 @@ class Srv:
     def low_typed(self) -> str:
         return self.config().get_str(LOW_SETTING) or ""
 
-    def choose(self, on: bool, low: str) -> None:
+    def red_typed(self) -> str:
+        return self.config().get_str(RED_SETTING) or ""
+
+    def choose(self, on: bool, low: str, red: str = "") -> None:
         """A share that cannot be used is not kept: the box is then empty, and says which counts."""
         config = self.config()
         config.set(ON_SETTING, "" if on else NO)
         config.set(LOW_SETTING, str(as_share(low)) if as_share(low) is not None else "")
+        config.set(RED_SETTING, str(as_share(red, RED_LEAST, RED_MOST)) if as_share(red, RED_LEAST, RED_MOST) is not None else "")
         with self.lock:
             self.read_choices()
         self._tell()
@@ -360,7 +390,7 @@ class Srv:
             self.fullest[self.kind] = tonnes
             self.config().set(FULL_SETTING, json.dumps(self.fullest, sort_keys=True))
         if self.fresh:
-            self.fresh, self.stored = False, tonnes / self.full() < self.low
+            self.fresh, self.stored = False, tonnes / self.full() <= self.nearly
         if self.mark is None:
             self.mark = (tonnes, self._sat(now))
         if tonnes <= 0 and before and not self.why:
@@ -445,8 +475,8 @@ class Srv:
     def full(self) -> float:
         return max(FULL_AT_LEAST, self.fullest.get(self.kind, 0.0))
 
-    def _minutes(self, now: float) -> Optional[float]:
-        """How long the tank lasts as it went since ``mark``; None until enough was seen."""
+    def _measured(self, now: float) -> Optional[float]:
+        """Minutes the tank lasts as it went since ``mark``; None until enough was seen."""
         if self.mark is None or self.fuel is None:
             return None
         burnt, sat = self.mark[0] - self.fuel, self._sat(now) - self.mark[1]
@@ -454,31 +484,44 @@ class Srv:
             return None
         return self.fuel / (burnt / sat) / 60
 
+    def _minutes(self, now: float) -> Optional[float]:
+        """The same to say: never longer than the tank lasts while the SRV only stands there."""
+        if self.fuel is None:
+            return None
+        parked, measured = self.fuel / PARKED_TONNES_AN_HOUR * 60, self._measured(now)
+        return parked if measured is None else min(parked, measured)
+
     def warning(self, worth: Callable[[], str] = lambda: "") -> Optional[Alert]:
-        """What to say now; None for nothing. ``worth`` is asked only while a count runs."""
+        """What to say now; None for nothing. ``worth`` is asked only for what is red."""
         with self.lock:
             if not self.wanted:
                 return None
             now = self.clock()
             share = None if self.fuel is None else min(1.0, self.fuel / self.full())
-            minutes = self._minutes(now)
-            low = share is not None and (share <= self.low or (minutes is not None and minutes < LOW_MINUTES))
+            minutes, measured = self._minutes(now), self._measured(now)
+            low = share is not None and share <= self.low
+            nearly = share is not None and (share <= self.nearly or (measured is not None and measured < LOW_MINUTES))
             near = self.inside or (self.out and self.on_foot)
-            if self.why and (share is None or low or self.why == FUEL):
+            found = None
+            if self.why and (share is None or nearly or self.why == FUEL):
                 # It says what the tank's reading says: out of fuel, or that nothing is known of it.
                 left = self.left - (now - self.since if self.inside and self.since is not None else 0.0)
                 found = Alert(CHECK if share is None else OUT, max(0.0, left), not self.inside, share, stored=self.stored)
+            elif not near:
+                pass
             elif self.why:
-                # A knock: the tank is fine, and nothing is counted.
-                found = Alert(KNOCK, share=share) if near else None
-            else:
-                found = Alert(LOW, share=share, minutes=minutes, stored=self.stored) if near and low else None
+                # A knock: there is fuel, and nothing is counted.
+                found = Alert(KNOCK, share=share, fine=not low)
+            elif nearly:
+                found = Alert(NEARLY, share=share, minutes=minutes, stored=self.stored)
+            elif low:
+                found = Alert(LOW, share=share, minutes=minutes)
         return found._replace(worth=worth()) if found is not None and found.red else found
 
     def _tell(self) -> None:
         """Only when what is said has changed, but for the seconds of the count."""
         found = self.warning()
-        said = None if found is None else (found.kind, found.waits, found.hurry(), found.tank(), found.stored)
+        said = None if found is None else (found.kind, found.waits, found.hurry(), found.title() if not found.counts else "", found.tank())
         if said != self.said:
             self.said = said
             self.changed()

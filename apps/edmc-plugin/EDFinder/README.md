@@ -382,18 +382,23 @@ you can fill it: in the SRV, **right panel**, **Inventory**, **Synthesis**, **SR
 plainest kind takes 1 sulphur and 1 phosphorus). From version 0.25.3 the plugin says so in
 time, in EDMC's main window and at the top of the screen over the game:
 
-- **SRV fuel low: make fuel**, in amber, while you are in the SRV or on foot beside it and the
-  tank reads under a quarter of a full one. It is there from the moment the SRV leaves the ship,
-  with **This SRV was put away nearly empty** where that is so. Once it has seen how fast the
-  fuel goes it adds how long that lasts ("About 22% of a tank of fuel left, enough for some 12
-  minutes"), and it is low too when that is under 10 minutes.
+- **SRV fuel low: make fuel (right panel > Inventory > Synthesis)**, a small amber line, while
+  you are in the SRV or on foot beside it and the tank reads half of a full one or less. Below
+  it: "About 48% of a tank of fuel left, enough for some 76 minutes". It is small because it may
+  stand there for an hour.
+- **SRV FUEL NEARLY GONE: about 9 minutes left**, large and red, at a tenth of a tank or
+  less, or when the fuel lasts under 10 minutes as it went: "Make fuel now: right panel >
+  Inventory > Synthesis > SRV Refuel", "SRV Refuel: 1 sulphur and 1 phosphorus", what the tank
+  reads, and what your samples on board would pay. No timer yet. Where the SRV left the ship in
+  that state it adds **This SRV was put away nearly empty**.
 - When the shields drop while you are in the SRV's seat, it says what the tank's reading says:
-  - the tank is low or reads empty: **SRV OUT OF FUEL: 3:32 until it blows up**, in red, with
+  - a tenth of a tank or less: **SRV OUT OF FUEL: 3:32 until it blows up**, in red, with
     "Make fuel now: right panel > Inventory > Synthesis > SRV Refuel" and "Or get out and walk to
     your ship. The timer stops while you are on foot." With samples on board, what they would
     pay stands below.
-  - the tank is well above low: one amber line, **SRV shields down. Fuel is fine (62% of a
-    tank)**. That was a knock. No timer; it goes when the shields are back.
+  - more than that: one amber line, **SRV shields down. Fuel is fine (62% of a tank)**, or
+    "Fuel is low but not out (30% of a tank)". That was a knock. No timer; it goes when the
+    shields are back.
   - no reading of the tank yet: **SRV shields down: check its fuel**, in red, with "If the tank
     is empty the SRV blows up in 3:32" and the two lines above.
 - A tank that reads empty is **SRV OUT OF FUEL** at once, whatever the shields do.
@@ -415,10 +420,16 @@ So the plugin keeps the fullest reading it has seen for each type of SRV, on thi
 no tank to be smaller than half a tonne: a guess that is too large only warns sooner. A new
 SRV's shields come up a few minutes after it leaves the ship; nothing is said of that.
 
+**How long the fuel lasts** goes by how fast it went while you sat in the SRV, once the plugin
+has seen two minutes of that. It never says longer than 0.19 tonnes an hour allows: that is one
+player's reading off a parked Scorpion's own dashboard in December 2026, which makes a full tank
+about two and a half hours. Driving burns more. It is always "about".
+
 In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is low, and when its
-shields drop** to have none of it, or type another share than 25 beside it. Over the game it
-needs **Draw what to do here over the game**. It goes by the game's Status.json and journal on
-this PC, and nothing is sent for it.
+shields drop** to have none of it. Beside it are the two shares: **Low under** (empty: 50) and
+**Nearly gone under** (empty: 10), each of a hundred of a full tank. Over the game it needs
+**Draw what to do here over the game**. It goes by the game's Status.json and journal on this
+PC, and nothing is sent for it.
 
 ### When your carrier jumps
 
