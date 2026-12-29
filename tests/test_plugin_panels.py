@@ -263,6 +263,37 @@ def test_a_small_kind_is_quiet_and_says_so_until_it_is_begun(flying):
     assert "Stratum Tectonicas" in words(flying.screen) and not any("small" in one for one in words(flying.screen))
 
 
+def test_a_kind_sampled_before_has_full_boxes_and_a_word_where_its_pay_stood(flying):
+    """What ED-Finder says they sampled here before, on whichever PC (tests/test_plugin_before.py)."""
+    def row(name):
+        flying.look()
+        drawn = [told for key, told in flying.screen.shown.items() if key.startswith("edfinder-here-")]
+        at = next(told for told in drawn if told[0].startswith(name))
+        return at[1], [text for text, _, _, down in drawn if down == at[3] and text != at[0]]
+
+    def site_says(fate, genus="Stratum", species="stratum_07", name="Stratum Tectonicas"):
+        flying.life.elsewhere(MY_FID, {"as_of": AT, "sampled": [], "before_in": str(HOME_ADDRESS), "left_before": 0, "before": [
+            {"system": str(HOME_ADDRESS), "body": 2, "genus": "$Codex_Ent_%s_Genus_Name;" % genus, "genus_name": genus,
+             "species": species, "name": name, "logged": False, "fate": fate}]})
+    flying.say(mapped(2, "Stratum", "Bacterium"), near(2))
+    assert row("Stratum") == (panels.ORANGE, ["likely 95 M"])
+    whole = next(one for one in words(flying.screen) if "with the bonus" in one and one != "each with the bonus")
+    site_says("lost")
+    assert row("Stratum") == (panels.ORANGE, ["lost before · 95 M"])
+    site_says("sold")
+    assert row("Stratum") == (panels.QUIET, ["sold"])
+    # The sum at the top is of what is left; and the three boxes are full, in the colour of what is done.
+    left = next(one for one in words(flying.screen) if "with the bonus" in one and one != "each with the bonus")
+    assert left != whole and "8.4" in left
+    here = flying.life.spots_now(4)[0]
+    assert [(kind.taken, kind.done) for kind in here.kinds if kind.name.startswith("Stratum")] == [(3, True)]
+    # With the small one sold too nothing here pays anything: no word of a bonus stands over them.
+    site_says("sold", "Bacterial", "bacterial_06", "Bacterium Alcyoneum")
+    assert row("Bacterium") == (panels.QUIET, ["sold"]) and "each with the bonus" not in words(flying.screen)
+    # A planet that this PC's game has scanned and they never sampled is offered as ever.
+    assert "Then A 1" in words(flying.screen) and "You sampled all of it here before" not in words(flying.screen)
+
+
 def test_when_only_small_kinds_are_left_no_planet_is_offered_and_the_next_system_leads(flying):
     flying.say(*planet("A 1", 1, life=2), *planet("A 2", 2, life=2))
     flying.say(mapped(2, "Stratum", "Bacterium"), near(2), sampled(2, "Stratum", "Log"), sampled(2, "Stratum", "Analyse"))

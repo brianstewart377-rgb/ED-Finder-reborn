@@ -293,7 +293,30 @@ the evening before still counts as done. What you sampled before those is not kn
 if both PCs have **Send my exploration to ED-Finder** ticked, with samples, sales and deaths: the kinds you
 finished there are done, and the one you had begun shows how many samples it has. ED-Finder says it with
 its answer about your unsold samples, for the system where you sampled last, and only what is still on
-board: not what you have sold or lost. A PC with a plugin before 0.25.0 does not mark it.
+board. A PC with a plugin before 0.25.0 does not mark it.
+
+**A system you have been in before** (version 0.25.2 on). With the same answer ED-Finder says what you
+sampled before in the system you are in now, on any PC and however long ago, and what became of it:
+
+- a kind you **sold** has its three boxes full and says **sold** where its pay stood. So does one that is
+  on board no longer for a reason no journal gives, which says **sampled before**;
+- a kind that is still **on board** is done, as above;
+- a kind you died with before you could sell it says **lost before**, and is there to take again.
+
+What is sold is not in the sum at the top, and its planet is not named after **Then** or counted among
+the planets that are left. Where nothing else is left in the system, one line says **You sampled all of
+it here before**, or **You sampled here before, and left life on 1 planet** where you counted life then
+on a planet that you never sampled, and the next system's name is offered as when a system is done.
+What your own game writes on this PC goes first: a kind it says you have begun or finished stays as it is.
+
+ED-Finder goes by the journals it has of you. So this needs **Send my exploration to ED-Finder** ticked,
+with samples, sales and deaths, on the PC where you sampled and on this one, or those journals uploaded
+on the Account page. Nothing more is sent for it: ED-Finder knows the system from the jump you send
+anyway. It can be a few seconds behind a jump, and then the plugin asks once more.
+
+On the Exobiology page the same holds for the list of targets: a system where you sampled before is not
+offered again for a kind that is only likely there. It comes back only where a map or a sighting names
+a well paid kind that you left.
 
 ### Samples on board, and where to sell them
 

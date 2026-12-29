@@ -149,6 +149,24 @@ decided. The words on the page are in the pull requests.
   game hid 85 in 100 of what is behind it and now hides 50, with a darker
   strip behind each run of words; the owner asked for that the same day,
   because it covered the system map's own keys.
+- **Sent back to a system already sampled and sold (plugin 0.25.2; the owner,
+  29 December).** "Next" named a system he had sampled in and sold on his
+  other PC, and there the plugin showed the kinds with empty boxes. Two
+  causes. The list of targets left out the planet he had sampled, as ever, but
+  not the planets beside it, where the same kind was only likely by their make
+  or their count of signals: so the system came back for them. Now a system
+  where a member has finished a sample and not lost it is offered again only
+  for what a map or a sighting names there (`targets._after_a_visit`); such
+  planets stay on the system's own page and under "Life you flew past". And
+  the plugin was told only of samples still on board, of the system sampled
+  last. Now ED-Finder's answer with the stops also says what the commander
+  sampled before in the system it last saw them in, with what became of each:
+  on board, sold, lost with a death, or gone with no line to say how
+  (`my_samples.became`, worked out with what is on board and kept in memory
+  with it; for it one row of the journals is read, the newest that names a
+  system). The plugin marks them and says "sold" or "lost before", and "You
+  sampled all of it here before" where nothing else is left. Nothing new is
+  sent or stored. The system's page says the same of each planet.
 - **A panel that was not there (plugin 0.25.1; the owner, 28 December).** On
   one PC the system's panel and its example had gone, while the tracker's
   panel came. Run in EDMC beside EDMCModernOverlay 0.9.2 itself, plugin 0.25.0

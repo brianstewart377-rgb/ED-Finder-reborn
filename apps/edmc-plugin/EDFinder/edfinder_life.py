@@ -574,9 +574,12 @@ class Planet:
 
     def kinds_line(self, under: int = 0) -> str:
         """For the older overlay."""
-        said = " · ".join(kind.words(self.bonus(), under) for kind in self.sorted_kinds())
+        # What is sold or was sampled before stands behind the word of the bonus, which is not about it.
+        gone = [kind for kind in self.sorted_kinds() if kind.done and kind.said()]
+        said = " · ".join(kind.words(self.bonus(), under) for kind in self.sorted_kinds() if kind not in gone)
         figures = any(kind.pays() and not kind.done and not kind.small(under) for kind in self.kinds.values())
-        return "%s, with the bonus" % said if not self.people and figures else said
+        return " · ".join(one for one in ("%s, with the bonus" % said if not self.people and figures else said,
+                                          *(kind.words(self.bonus(), under) for kind in gone)) if one)
 
 
 def in_order(planets: "list[Planet]") -> "list[Planet]":
