@@ -191,7 +191,7 @@ def test_the_right_edge_is_kept_by_the_width_as_an_offset(flying):
     assert left + panels.WIDTH == over.WIDE - over.EDGE
     flying.here.move_to(over.PanelPlace(over.LEFT))
     flying.look()
-    assert flying.screen.groups[-2]["id_prefix_group_anchor"] == "nw" and flying.screen.groups[-2]["id_prefix_offset_x"] == 0
+    assert flying.screen.groups[-3]["id_prefix_group_anchor"] == "nw" and flying.screen.groups[-3]["id_prefix_offset_x"] == 0
     assert flying.screen.boxes["edfinder-here-b00"][2] == over.EDGE
     # One place for both: the build's is there too.
     a_build(flying.view)

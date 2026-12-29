@@ -239,6 +239,24 @@ def _look_at_the_carriers() -> None:
     _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
 
+SRV_EVERY_MS = 1_000
+
+
+def _show_srv() -> None:
+    """The SRV's fuel and shields, in one line; and again now and then while a count runs, for its minutes."""
+    if _ui.get("srv") is None:
+        return
+    found = wiring._srv_warning()
+    _show_lines("srv", found.line() if found is not None else "")
+    if found is not None and found.counts and not _ui.get("srv_again"):
+        _ui["srv_again"] = True
+
+        def again() -> None:
+            _ui["srv_again"] = False
+            _show_srv()
+        _ui["frame"].after(SRV_EVERY_MS, again)
+
+
 def _show_or_hide(name: str, shown: bool) -> None:
     if shown:
         _ui[name].grid()
@@ -401,43 +419,45 @@ def plugin_app(parent: Any) -> Any:
     key(keys, "Open Haul page", _open_haul_page, 1)
     if wiring._tracker is not None:
         wiring._tracker.attach(key(keys, "", lambda: None, 2), _ui["status"])
-    words("sends", 2)
+    # Below the keys, which it does not move, and above all that can wait.
+    words("srv", 2)
+    words("sends", 3)
     if wiring._route is not None:
-        wiring._route.attach(frame, 3, wide)
-    target = part("target", 4)
+        wiring._route.attach(frame, 4, wide)
+    target = part("target", 5)
     words("target_text", 0, inside=target)
     beside = part("target_buttons", 1, target)
     _ui["target_copy"] = key(beside, "", _copy_target)
     key(beside, "Skip", _skip_target, 1)
-    unsold = part("unsold", 5)
+    unsold = part("unsold", 6)
     words("unsold_text", 0, inside=unsold)
     beside = part("unsold_keys", 1, unsold)
     _ui["unsold_copy"] = key(beside, "", lambda: _copy_buyer(0, "unsold_copy"))
     _ui["unsold_copy_large"] = key(beside, "", lambda: _copy_buyer(1, "unsold_copy_large"), 1)
-    words("carriers", 6)
-    words("bank", 7)
-    words("site", 8)
-    words("goods", 9)
+    words("carriers", 7)
+    words("bank", 8)
+    words("site", 9)
+    words("goods", 10)
     _ui["planets"] = Table(tk, frame, wide)
-    _ui["planets"].frame.grid(row=10, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"].frame.grid(row=11, column=0, columnspan=2, sticky=tk.EW)
     # What asks for an answer comes seldom, and is at the foot: nothing moves for it.
-    deaths = part("deaths", 11)
+    deaths = part("deaths", 12)
     words("deaths_text", 0, DEATHS_LINE, deaths)
     key(part("deaths_keys", 1, deaths), "OK, send deaths too", _agree_to_deaths)
     # In the same place: that one is for a ticked box, and this one for an empty one.
-    words("not_sent", 11, NOT_SENT_LINE)
+    words("not_sent", 12, NOT_SENT_LINE)
     _ui["not_sent"].grid_remove()
-    offer = part("offer", 12)
+    offer = part("offer", 13)
     words("offer_text", 0, inside=offer)
     beside = part("offer_keys", 1, offer)
     key(beside, TICK_HERE, _tick_here_too)
     key(beside, LEAVE_IT, _leave_it, 1)
-    newer = part("newer", 13)
+    newer = part("newer", 14)
     words("newer_text", 0, inside=newer)
     beside = part("newer_keys", 1, newer)
     key(beside, "Open Account page", _get_newer)
     key(beside, "Not now", _put_newer_away, 1)
-    unread = part("unread", 14)
+    unread = part("unread", 15)
     words("unread_text", 0, inside=unread)
     key(part("unread_keys", 1, unread), "OK, read", _put_unread_away)
     _ui["frame"] = frame
@@ -447,7 +467,7 @@ def plugin_app(parent: Any) -> Any:
     frame.bind("<<EDFinderPlanets>>", _show_planets)
     # An event from a thread is lost while the window is not on the screen yet.
     frame.bind("<Map>", _on_the_screen)
-    for name in ("site", "goods"):
+    for name in ("site", "goods", "srv"):
         _show_lines(name, "")
     _ui["planets"].show("", [])
     _show_this_pc()

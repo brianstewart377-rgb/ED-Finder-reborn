@@ -46,8 +46,8 @@ def ground(solid: int = SOLID_USUAL) -> str:
 GREEN_GROUND, BLUE_GROUND = "#174a2c", "#103a52"
 NOTHING = "#00000000"
 
-NORMAL, LARGE = "normal", "large"
-PIXELS = {NORMAL: 16, LARGE: 21.5}
+NORMAL, LARGE, HUGE = "normal", "large", "huge"
+PIXELS = {NORMAL: 16, LARGE: 21.5, HUGE: 27}
 # How wide each letter is, in hundredths of its height, from the space to "~": the wider of
 # the overlay's two fonts for each, so that words never run out of a panel; and by the
 # first of them, which is the usual one, for figures that end at an edge.

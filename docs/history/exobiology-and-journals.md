@@ -191,6 +191,33 @@ decided. The words on the page are in the pull requests.
   folder on the PC; nothing is sent. What the overlay takes is written down in
   our own words in `tests/test_plugin_overlay_contract.py`, which holds every
   piece of the panels to it.
+- **Before the SRV runs dry (plugin 0.25.3; the owner, 29 December).** An SRV
+  out of fuel loses its power and shields and blows up after four or five
+  minutes of sitting in it, with the unsold samples; the ship does not fill
+  it, so one put away nearly empty comes out nearly empty. The plugin now
+  reads Status.json (`dashboard_entry`), where the fuel is the SRV's own tank
+  while "In SRV" is set, and warns in a small amber line at half a tank, in
+  red at a tenth, and with a timer when the shields drop in the seat
+  (`edfinder_srv.py`); the owner chose half and a tenth after reading 0.19
+  tonnes an hour off a parked Scorpion, which is also the most that is ever
+  said of how long the fuel lasts. The count goes by two losses in the game: five minutes
+  in the seat without a break, and four minutes in the seat over twenty on
+  the clock, in and out. So it stops on foot, starts at four minutes, and
+  says "GET OUT NOW" with 30 seconds left; on foot the samples are safe, as
+  the SRV can be left behind. Shields drop from a knock too, so what is said
+  goes by the tank's reading: a tenth or less is "SRV OUT OF FUEL" with the
+  timer, more is one amber line that there is fuel, and with no
+  reading it says to check. Every line names what it is about: the owner
+  found "if you're out of fuel" and "of sitting in it left" no use. No game
+  file says how
+  large a tank is, and players' figures differ, so the fullest reading seen
+  for a type is kept on the PC and no tank is taken to be under half a tonne.
+  The journal's `ShieldState` does not say whose shields, and a fresh SRV
+  writes that they are up some minutes after the launch with no line before
+  it; whether Status.json's "Shields Up" is kept for an SRV was not seen. The
+  first counts only in the seat, the second only when it changes there. Not
+  checked in the game when this was written: what a full tank of each type
+  reads. Nothing is sent for it.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took

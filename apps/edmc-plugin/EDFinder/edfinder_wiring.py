@@ -45,6 +45,8 @@ _carriers: Optional[Carriers] = None
 _banks: Optional[Banks] = None
 _unsold: Optional[Unsold] = None
 _this_pc: Optional[ThisPC] = None
+# edfinder_srv.py's: the warning before an SRV runs dry. None until the plugin has started.
+_srv: Any = None
 _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
@@ -196,6 +198,11 @@ def _not_the_stop(buyers: "tuple[Buyer, ...]") -> "tuple[Buyer, ...]":
     if said is not None and any(said.system == one.system and one.station.split(" (")[0].casefold() in said.buy.casefold() for one in buyers):
         return ()
     return buyers
+
+
+def _srv_warning() -> Any:
+    """What to say of the SRV's fuel and shields now, with what the samples on board would pay; None for nothing."""
+    return _srv.warning(lambda: _on_board()[0]) if _srv is not None else None
 
 
 def _new_notes() -> "list[Note]":
