@@ -153,13 +153,15 @@ def test_nothing_is_offered_there_and_one_line_says_why_so_that_the_next_system_
 def test_on_the_visit_they_are_on_nothing_is_said_to_be_from_before():
     """This PC's game wrote the sample itself: ED-Finder's word of it, a minute later, is no news of an earlier visit."""
     now = sampled(GOOD, at=LATER, minute=20)
-    life = arrives(*AT_THE_PLANET, *now, {"timestamp": LATER(30), "event": "LeaveBody", "SystemAddress": THERE, "BodyID": FIRST})
+    life = arrives(mapped(FIRST, "A 2", "Stratum"), landed(FIRST), *now,
+                   {"timestamp": LATER(30), "event": "LeaveBody", "SystemAddress": THERE, "BodyID": FIRST})
     before = life.lines_now()
     life.elsewhere(MY_FID, site_says(*now))
-    assert life.lines_now() == before and not any("before" in line for line in before)
-    assert [(name, said) for name, _, done, said, _ in kinds(life) if done] == []
-    life.line(MY_FID, landed(FIRST))
-    assert [(name, said) for name, _, done, said, _ in kinds(life) if done] == [(GOOD, "")]
+    assert life.lines_now() == before == [] and life.done_in() is None
+    # On the other PC the same answer is of a visit that its game never saw.
+    other = arrives()
+    other.elsewhere(MY_FID, site_says(*now))
+    assert other.lines_now() == ["You sampled all of it here before"]
 
 
 def test_without_the_sites_word_of_it_the_planet_was_offered_whole():
