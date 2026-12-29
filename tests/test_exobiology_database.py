@@ -761,7 +761,12 @@ def test_a_system_is_left_behind_once_the_commander_who_sampled_there_is_seen_el
     # They die with it unsold: nothing of theirs is kept there, and the planet is there to sample again.
     assert read(no_lines).lost == frozenset()
     uploaded(no_lines, j.changed(j.DIED, "2026-12-03T12:00:00Z"), MINE, j.FIRST)
-    found = read(no_lines)
+
+    async def after_the_death(connection):
+        await as_the_sites_own(connection)
+        start = await targets.start_system(connection, no_lines.schema, real.ETA_CARINAE)
+        return await targets.read(connection, no_lines.schema, STRATUM, (start["x_ly"], start["y_ly"], start["z_ly"]), 60, MINE)
+    found = on_the_database(no_lines, after_the_death)
     assert (found.been, found.lost, found.sampled) == (frozenset(), {first.body_pk}, {})
 
 
