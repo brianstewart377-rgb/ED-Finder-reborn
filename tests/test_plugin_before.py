@@ -150,6 +150,18 @@ def test_nothing_is_offered_there_and_one_line_says_why_so_that_the_next_system_
     assert life.spots_now(4)[1] == []
 
 
+def test_on_the_visit_they_are_on_nothing_is_said_to_be_from_before():
+    """This PC's game wrote the sample itself: ED-Finder's word of it, a minute later, is no news of an earlier visit."""
+    now = sampled(GOOD, at=LATER, minute=20)
+    life = arrives(*AT_THE_PLANET, *now, {"timestamp": LATER(30), "event": "LeaveBody", "SystemAddress": THERE, "BodyID": FIRST})
+    before = life.lines_now()
+    life.elsewhere(MY_FID, site_says(*now))
+    assert life.lines_now() == before and not any("before" in line for line in before)
+    assert [(name, said) for name, _, done, said, _ in kinds(life) if done] == []
+    life.line(MY_FID, landed(FIRST))
+    assert [(name, said) for name, _, done, said, _ in kinds(life) if done] == [(GOOD, "")]
+
+
 def test_without_the_sites_word_of_it_the_planet_was_offered_whole():
     """What a plugin did until 0.25.2, and what this one does where ED-Finder cannot say."""
     life = arrives(*AT_THE_PLANET)
@@ -180,7 +192,7 @@ def test_what_a_death_took_is_there_to_take_again_and_says_so():
     assert {name: (taken, done, said) for name, taken, done, said, _ in kinds(life)}[GOOD] == (3, True, "")
 
 
-def test_what_is_on_board_is_done_and_what_nobody_can_say_of_is_sampled_before():
+def test_what_is_on_board_is_done_and_what_nobody_can_say_of_is_no_longer_on_board():
     life = arrives(*AT_THE_PLANET)
     life.elsewhere(MY_FID, site_says(*sampled(GOOD)))
     name, taken, done, said, pays = kinds(life)[-1]
@@ -192,7 +204,7 @@ def test_what_is_on_board_is_done_and_what_nobody_can_say_of_is_sampled_before()
     said_at = [j.written_at(j.changed(j.DIED, MINUTE(40)))]
     gone = arrives(*AT_THE_PLANET)
     gone.elsewhere(MY_FID, site_says(*sampled(GOOD), said=said_at))
-    assert kinds(gone)[-1] == (GOOD, 3, True, "sampled before", "")
+    assert kinds(gone)[-1] == (GOOD, 3, True, "no longer on board", "")
     # A death that ED-Finder hears of later takes what its own word had marked, and nothing else.
     died = arrives(*AT_THE_PLANET)
     died.elsewhere(MY_FID, site_says(*sampled(GOOD)))

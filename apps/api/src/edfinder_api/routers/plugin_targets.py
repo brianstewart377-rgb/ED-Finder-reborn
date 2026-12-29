@@ -260,7 +260,7 @@ async def ask_plugin_targets(
                 if start is None:
                     return PluginTargets(known=False, stops=[])
                 found = await targets.read(conn, schema, species, (start["x_ly"], start["y_ly"], start["z_ly"]),
-                                           body.radius_ly, account)
+                                           body.radius_ly, account, targets.Asked(at=body.system))
                 best = chosen(targets.ranked(species, found, body.jump_range_ly, datetime.now(timezone.utc)),
                               body.system, frozenset(body.leave_out), marked)
                 places = await targets.places(conn, schema, [one.system.id64 for one in best])

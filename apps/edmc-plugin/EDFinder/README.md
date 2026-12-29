@@ -299,7 +299,7 @@ board. A PC with a plugin before 0.25.0 does not mark it.
 sampled before in the system you are in now, on any PC and however long ago, and what became of it:
 
 - a kind you **sold** has its three boxes full and says **sold** where its pay stood. So does one that is
-  on board no longer for a reason no journal gives, which says **sampled before**;
+  on board no longer for a reason no journal gives, which says **no longer on board**;
 - a kind that is still **on board** is done, as above;
 - a kind you died with before you could sell it says **lost before**, and is there to take again.
 
@@ -314,9 +314,13 @@ with samples, sales and deaths, on the PC where you sampled and on this one, or 
 on the Account page. Nothing more is sent for it: ED-Finder knows the system from the jump you send
 anyway. It can be a few seconds behind a jump, and then the plugin asks once more.
 
-On the Exobiology page the same holds for the list of targets: a system where you sampled before is not
-offered again for a kind that is only likely there. It comes back only where a map or a sighting names
-a well paid kind that you left.
+The list of targets on the Exobiology page, and **Next** here, follow the same thought. While you are
+in a system every planet is offered, as ever. Once you have sampled there and left, the system is not
+offered again for a kind that is only likely on a planet, however likely. It comes back where a map or
+a sighting names a well paid kind that you left, or where you died with a sample unsold. A planet you
+never mapped beside the one you sampled is hidden by that: it is still on the system's own page, and
+under **Life you flew past** if you counted its life. This goes by the commander who sampled there:
+your other commander is still offered it.
 
 ### Samples on board, and where to sell them
 

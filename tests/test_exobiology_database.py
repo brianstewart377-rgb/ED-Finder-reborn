@@ -76,11 +76,11 @@ def galaxy(tmp_path_factory):
 
 
 def read(galaxy: Galaxy, radius_ly: float = 60, account: uuid.UUID = MINE, species=STRATUM,
-         start_at: int = real.ETA_CARINAE) -> targets.Found:
+         start_at: int = real.ETA_CARINAE, asked: targets.Asked = targets.Asked()) -> targets.Found:
     async def work(connection):
         start = await targets.start_system(connection, galaxy.schema, start_at)
         return await targets.read(connection, galaxy.schema, species, (start["x_ly"], start["y_ly"], start["z_ly"]),
-                                  radius_ly, account)
+                                  radius_ly, account, asked)
     return on_the_database(galaxy, work)
 
 
@@ -233,9 +233,6 @@ def test_what_the_member_has_sampled_is_read_with_the_planets_for_them_alone(gal
         sampled(second, "Log")
         assert read(galaxy).sampled == {first.body_pk: {"stratum_07": day}}
         assert read(galaxy, account=THEIRS).sampled == {}
-        # And so they have been in that system, and nobody else has for it.
-        assert read(galaxy).been == frozenset({first.system_id64})
-        assert read(galaxy, account=THEIRS).been == frozenset()
     finally:
         with galaxy.connection.transaction():
             galaxy.connection.execute("SET LOCAL session_replication_role = replica")
@@ -741,6 +738,31 @@ def no_lines(galaxy):
     clear()
     yield galaxy
     clear()
+
+
+def test_a_system_is_left_behind_once_the_commander_who_sampled_there_is_seen_elsewhere(no_lines):
+    """During a visit every planet is offered; after it, only what a map or a sighting names (targets.after_a_visit)."""
+    first = read(no_lines).planets[0]
+    system, name = first.system_id64, read(no_lines).systems[first.system_id64].name
+    place = (str(system), first.frontier_body_id, "", "")
+
+    def been(**who) -> frozenset[int]:
+        return read(no_lines, **who).been
+    uploaded(no_lines, j.sampled("Stratum Tectonicas", place, "2026-12-01T12:00:00Z"), MINE, j.FIRST)
+    # Their newest line has them there still. The plugin may say that they are elsewhere before a line does.
+    assert been() == frozenset() == been(asked=targets.Asked(at=system))
+    assert been(asked=targets.Asked(at=real.ETA_CARINAE)) == {system}
+    uploaded(no_lines, flights.jump(name, flights.ETA, "2026-12-02T12:00:00Z"), MINE, j.FIRST)
+    assert been() == {system} == been(asked=targets.Asked(whose=[j.FIRST]))
+    # Nobody else has been there for it: not another member, and not the member's other commander.
+    assert been(account=THEIRS) == frozenset() == been(asked=targets.Asked(whose=[j.SECOND]))
+    # Back there, by the plugin's word.
+    assert been(asked=targets.Asked(at=system)) == frozenset()
+    # They die with it unsold: nothing of theirs is kept there, and the planet is there to sample again.
+    assert read(no_lines).lost == frozenset()
+    uploaded(no_lines, j.changed(j.DIED, "2026-12-03T12:00:00Z"), MINE, j.FIRST)
+    found = read(no_lines)
+    assert (found.been, found.lost, found.sampled) == (frozenset(), {first.body_pk}, {})
 
 
 async def as_the_sites_own(connection) -> None:

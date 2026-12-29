@@ -637,8 +637,11 @@ async def exobiology_targets(
             start = await targets.start_system(connection, schema, id64, user.account_id)
             if start is None:
                 raise HTTPException(404, "ED-Finder does not have that system.")
+            # A system is left behind by the commander who sampled there: the one it is asked for, where one is named.
+            whose = await _whose(connection, user.account_id, commander)
             found = await targets.read(connection, schema, chosen.species,
-                                       (start["x_ly"], start["y_ly"], start["z_ly"]), radius_ly, user.account_id)
+                                       (start["x_ly"], start["y_ly"], start["z_ly"]), radius_ly, user.account_id,
+                                       targets.Asked(whose=[whose.commander_id] if whose else None))
             marks = await codex_marks.read(connection, schema, user.account_id, chosen.species, found)
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a search of %s ly was ended after %s ms", radius_ly, targets.STATEMENT_TIMEOUT_MS)
@@ -694,10 +697,10 @@ async def exobiology_system(request: Request, response: Response,
                 raise HTTPException(404, "ED-Finder does not have that system.", headers=PRIVATE)
             found, population = await in_system.read(connection, schema, user.account_id, start)
             marks = await codex_marks.read(connection, schema, user.account_id, in_system.SPECIES, found)
-            # Only where they have sampled there, and then mostly from memory.
+            # Only where they have sampled on one of these planets, and then mostly from memory.
             before = await unsold_now.before_in(
                 connection, user.account_id, [one["commander_id"] for one in await verified_commanders(connection, user.account_id)],
-                id64) if found.been else {}
+                id64) if found.sampled or found.lost else {}
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: the life of a system could not be read in time")
         raise HTTPException(503, WAY_TOO_SLOW, headers=PRIVATE) from error

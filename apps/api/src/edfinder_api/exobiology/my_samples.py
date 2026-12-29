@@ -1352,22 +1352,46 @@ async def _lived_in(connection: asyncpg.Connection, samples: Iterable[Sample]) -
     return frozenset(str(row["system_id64"]) for row in await connection.fetch(LIVED_IN_SQL, systems))
 
 
+@dataclass(frozen=True)
+class SampledThere:
+    """What the member has sampled in some systems."""
+
+    # For each planet, by the game's own numbers, the species and when. Not what a commander
+    # lost before selling it.
+    kept: dict[tuple[int, int], dict[str, datetime]] = field(default_factory=dict)
+    # The systems where each commander has one of those; None for lines of no commander.
+    by: dict[uuid.UUID | None, frozenset[int]] = field(default_factory=dict)
+    # The planets where a commander lost one: it is there to be sampled again.
+    lost: frozenset[tuple[int, int]] = frozenset()
+
+
+async def sampled_there(connection: asyncpg.Connection, account_id: uuid.UUID, systems: Sequence[int]) -> SampledThere:
+    """What the member has already sampled in these systems, whose it was, and what they lost."""
+    found: dict[tuple[int, int], dict[str, datetime]] = {}
+    by: dict[uuid.UUID | None, set[int]] = {}
+    gone: set[tuple[int, int]] = set()
+    sampled = await connection.fetch(SAMPLED_SQL, account_id, [str(one) for one in systems])
+    lost = await _lost_unsold(connection, account_id, sampled)
+    for row in sampled:
+        code = species_code(row["species"])
+        if not code or row["body_id"] is None:
+            continue
+        place = (int(row["system_id64"]), int(row["body_id"]))
+        if (row["system_id64"], row["body_id"], code) in lost.get(row["commander_id"], ()):
+            gone.add(place)
+            continue
+        done = found.setdefault(place, {})
+        done[code] = min(row["sampled_at"], done.get(code, row["sampled_at"]))
+        by.setdefault(row["commander_id"], set()).add(place[0])
+    return SampledThere(found, {whose: frozenset(each) for whose, each in by.items()}, frozenset(gone))
+
+
 async def sampled_in(connection: asyncpg.Connection, account_id: uuid.UUID,
                      systems: Sequence[int]) -> dict[tuple[int, int], dict[str, datetime]]:
     """What the member has already sampled in these systems: for each planet,
     by the game's own numbers, the species and when. Not what a commander lost
     before selling it: that is there to be sampled again."""
-    found: dict[tuple[int, int], dict[str, datetime]] = {}
-    sampled = await connection.fetch(SAMPLED_SQL, account_id, [str(one) for one in systems])
-    lost = await _lost_unsold(connection, account_id, sampled)
-    for row in sampled:
-        code = species_code(row["species"])
-        if (row["system_id64"], row["body_id"], code) in lost.get(row["commander_id"], ()):
-            continue
-        if code and row["body_id"] is not None:
-            done = found.setdefault((int(row["system_id64"]), int(row["body_id"])), {})
-            done[code] = min(row["sampled_at"], done.get(code, row["sampled_at"]))
-    return found
+    return (await sampled_there(connection, account_id, systems)).kept
 
 
 async def _lost_unsold(connection: asyncpg.Connection, account_id: uuid.UUID,

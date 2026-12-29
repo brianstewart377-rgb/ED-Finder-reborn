@@ -155,9 +155,17 @@ decided. The words on the page are in the pull requests.
   causes. The list of targets left out the planet he had sampled, as ever, but
   not the planets beside it, where the same kind was only likely by their make
   or their count of signals: so the system came back for them. Now a system
-  where a member has finished a sample and not lost it is offered again only
-  for what a map or a sighting names there (`targets.after_a_visit`); such
-  planets stay on the system's own page and under "Life you flew past". And
+  where a commander has finished a sample and not lost it, and which that
+  commander has left, is offered again only for what a map or a sighting
+  names there, or for a planet where they died with a sample unsold
+  (`targets.left_behind`, `after_a_visit`). While they are in it every planet
+  is offered as before: the owner chose that softer rule the same day, as the
+  harder one took the planet beside the one just sampled off the list during
+  the visit. Run over the 61 public systems of the tests, it hides 43 of 54
+  likely planets once one sample is finished there and the system is left,
+  19 of them at 95 in 100 or more; those stay on the system's own page and
+  under "Life you flew past". It goes by commander, and by a sample of any
+  age. And
   the plugin was told only of samples still on board, of the system sampled
   last. Now ED-Finder's answer with the stops also says what the commander
   sampled before in the system it last saw them in, with what became of each:

@@ -1372,7 +1372,7 @@ def site(monkeypatch, found):
 
     asked = []
 
-    async def read(_, schema, species, centre, radius_ly, account_id):
+    async def read(_, schema, species, centre, radius_ly, account_id, whose=None):
         asked.append((schema, [one["id"] for one in species], centre, radius_ly, account_id))
         return found if len(species) == 1 else real.found_near(species)
 
