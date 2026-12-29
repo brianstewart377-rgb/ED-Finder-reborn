@@ -137,6 +137,10 @@ def test_where_they_sampled_before_a_planet_they_left_is_no_target_and_its_life_
     named = life_of(BY_CHANCE, DUMPS, been=frozenset({BY_CHANCE}), sampled={taken.body_pk: {"stratum_07": real.RECORDED}},
                     planets=[mapped if one.body_pk == mapped.body_pk else one for one in found_.planets])
     assert named["D 6"].target is not None and named["D 6"].target.sampled_at is None
+    # And so does a planet where they died with a sample unsold: it is there to take again.
+    lost = life_of(BY_CHANCE, DUMPS, been=frozenset({BY_CHANCE}), sampled={taken.body_pk: {"stratum_07": real.RECORDED}},
+                   lost=frozenset({before["D 6"].planet.body_pk}))
+    assert lost["D 6"].target == before["D 6"].target
 
 
 def test_the_address(site, monkeypatch):  # noqa: F811

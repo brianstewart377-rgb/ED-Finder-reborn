@@ -777,7 +777,8 @@ async def _left_behind(connection: asyncpg.Connection, account_id: uuid.UUID,
                        by: Mapping[uuid.UUID | None, Collection[int]], asked: Asked) -> frozenset[int]:
     """``left_behind`` from the journals: for each commander with a sample in these systems the newest
     line that names a system, one row each (``JOURNAL_OF_ONE_SQL``). Nothing is read where nobody of
-    theirs has sampled there."""
+    theirs has sampled there. With more than one commander the plugin's own system says who asks only
+    once their line of the jump is here; until then any of them counts, but for that system itself."""
     if not by:
         return frozenset()
     whose, everyone = asked.whose, list(by)
@@ -795,7 +796,11 @@ async def _left_behind(connection: asyncpg.Connection, account_id: uuid.UUID,
         if there:
             whose = there
             positions.update(dict.fromkeys(there, asked.at))
-    return left_behind(by, positions, whose)
+    left = left_behind(by, positions, whose)
+    # A system the plugin says it is in is never left, whoever flies and however far behind their lines are:
+    # it sends a jump's line up to two minutes after it asks. Nor, where no commander is named, one that any
+    # of theirs is in now.
+    return left - {asked.at} - (frozenset(positions.values()) if asked.whose is None else frozenset())
 
 
 def _stops(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:

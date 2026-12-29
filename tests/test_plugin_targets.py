@@ -301,6 +301,54 @@ def test_a_commander_has_left_a_system_once_they_are_seen_elsewhere_and_only_tha
     assert targets.left_behind({nobody: {FIRST}}, {nobody: SECOND}) == {FIRST}
 
 
+class Lines:
+    """The journals as ``targets._left_behind`` asks them: each commander's newest line that names a system."""
+
+    def __init__(self, at: dict):
+        self.at, self.asked = at, []
+
+    async def fetchrow(self, sql, account_id, travelled, commander=None):
+        assert sql == (targets.JOURNAL_SQL if commander is None else targets.JOURNAL_OF_ONE_SQL) and account_id == MEMBER
+        self.asked.append(commander)
+        return {"system_id64": str(self.at[commander])} if self.at.get(commander) else None
+
+
+def left(by, lines, asked=targets.Asked()) -> frozenset:
+    return asyncio.run(targets._left_behind(lines, MEMBER, by, asked))
+
+
+def test_with_two_commanders_the_system_the_plugin_is_in_is_never_left_though_the_line_is_a_jump_behind(monkeypatch):
+    """The plugin asks three seconds after a jump and sends the jump's line up to two minutes later. A member
+    with two commanders is back in a system that the one who flies sampled in before: its planets stay."""
+    one, other = uuid.UUID(int=1), uuid.UUID(int=2)
+
+    async def commanders(_, account_id):
+        return [{"commander_id": one}, {"commander_id": other}]
+    monkeypatch.setattr(targets, "verified_commanders", commanders)
+    by = {one: {FIRST, SECOND}}
+    behind = Lines({one: HOME, other: MANY})
+    assert left(by, behind, targets.Asked(at=FIRST)) == {SECOND}
+    assert sorted(behind.asked, key=str) == [one, other]
+    # Once the line is there it is them, exactly: one jump on, the system is left.
+    assert left(by, Lines({one: FIRST, other: MANY}), targets.Asked(at=FIRST)) == {SECOND}
+    assert left(by, Lines({one: SECOND, other: MANY}), targets.Asked(at=SECOND)) == {FIRST}
+    # The other commander, with their line there, is offered what this one sampled and left.
+    assert left(by, Lines({one: HOME, other: MANY}), targets.Asked(at=MANY)) == frozenset()
+    # Nothing is read where nobody of theirs sampled.
+    nothing = Lines({})
+    assert left({}, nothing, targets.Asked(at=FIRST)) == frozenset() and nothing.asked == []
+
+
+def test_on_the_page_with_no_commander_named_a_system_one_of_them_is_in_now_is_not_left():
+    one, other = uuid.UUID(int=1), uuid.UUID(int=2)
+    by = {one: {FIRST, SECOND}, other: {MANY}}
+    # The second commander stands where the first sampled and left.
+    assert left(by, Lines({one: HOME, other: FIRST})) == {SECOND, MANY}
+    # With a commander named it is theirs alone, wherever the other is.
+    assert left(by, Lines({one: HOME, other: FIRST}), targets.Asked(whose=[one])) == {FIRST, SECOND}
+    assert left(by, Lines({one: HOME, other: FIRST}), targets.Asked(whose=[other])) == {MANY}
+
+
 def test_in_such_a_system_only_what_a_map_or_a_sighting_names_is_left(site):
     species = rules.CHOICES[rules.STRATUM].species
     found = real.found_near(species, radius_ly=50)

@@ -320,7 +320,8 @@ offered again for a kind that is only likely on a planet, however likely. It com
 a sighting names a well paid kind that you left, or where you died with a sample unsold. A planet you
 never mapped beside the one you sampled is hidden by that: it is still on the system's own page, and
 under **Life you flew past** if you counted its life. This goes by the commander who sampled there:
-your other commander is still offered it.
+your other commander is still offered it. With two commanders that can take a couple of minutes after
+a jump, until ED-Finder has the line of it.
 
 ### Samples on board, and where to sell them
 
