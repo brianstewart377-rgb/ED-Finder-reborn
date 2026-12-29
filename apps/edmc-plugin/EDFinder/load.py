@@ -338,7 +338,10 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
             wiring._life.follow(fid)
     wiring._now_in(entry)
     if wiring._srv is not None and not is_beta:
-        wiring._srv.entry(entry)
+        try:
+            wiring._srv.entry(entry)
+        except Exception:  # noqa: BLE001 - whatever it is, the line goes on to the rest of the plugin
+            logger.exception("ED-Finder: could not read the line for the SRV's warning")
     if wiring._tracker is not None:
         wiring._tracker.entry(entry, state, is_beta)
     if wiring._route is not None:
@@ -357,7 +360,7 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
 def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
     """Status.json, each time the game has written it anew. Only the SRV's warning reads it, and
     nothing of it is sent. It comes often: edfinder_srv.py drops at once what says nothing new."""
-    if wiring._srv is not None and not is_beta:
+    if wiring._srv is not None:
         try:
             wiring._srv.status(entry)
         except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this

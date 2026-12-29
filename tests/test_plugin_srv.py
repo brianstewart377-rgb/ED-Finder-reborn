@@ -529,6 +529,28 @@ def test_edmc_hands_over_status_and_journal_and_the_window_says_one_line(monkeyp
     plugin.dashboard_entry("Test Commander One", False, {"Flags": srv.IN_SRV, "Fuel": {"FuelMain": "x", "FuelReservoir": None}})
 
 
+def test_whatever_goes_wrong_with_it_the_line_goes_on_to_the_rest_and_edmc_sees_nothing(monkeypatch, caplog):
+    """Not one kind of error, any: the tracker, the trip and the sending come after it in the same call."""
+    heard = []
+
+    class Broken:
+        def entry(self, entry):
+            raise RuntimeError("not a kind anybody thought of")
+
+        def status(self, entry):
+            raise KeyError("nor this one")
+    watcher = types.SimpleNamespace(entry=lambda entry, is_beta: heard.append(entry["event"]) and False, in_dock=False, buys_samples=False)
+    for name, value in (("_srv", Broken()), ("_watcher", watcher), ("_tracker", None), ("_route", None), ("_target", None), ("_life", None)):
+        monkeypatch.setattr(plugin.wiring, name, value)
+    monkeypatch.setattr(plugin, "_ui", {})
+    with caplog.at_level("ERROR"):
+        assert plugin.journal_entry("Test Commander One", False, "Sol", None, LAUNCH, {}) is None
+        assert plugin.dashboard_entry("Test Commander One", False, status(tonnes=0.1)) is None
+    assert heard == ["LaunchSRV"], "the rest of the plugin had the line"
+    said = [record.getMessage() for record in caplog.records]
+    assert said == ["ED-Finder: could not read the line for the SRV's warning", "ED-Finder: could not read the SRV's fuel"]
+
+
 def test_nothing_of_it_is_sent():
     """The lines it reads alone are none that the plugin sends, and its file has no way to ED-Finder."""
     kinds = sys.modules["edfinder_journal"].KINDS
