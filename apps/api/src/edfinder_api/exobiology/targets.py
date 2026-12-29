@@ -563,7 +563,7 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
                                              regions.within(centre, radius_ly), atmospheres, quiet, account_id)
         if left_out is not None:
             searched = systems[left_out].distance_ly
-        parts = await about(connection, schema, species, planets, systems, atmospheres, volcanism, account_id, asked=asked)
+        parts = await about(connection, schema, species, planets, systems, atmospheres, volcanism, account_id, who=asked)
     return Found(centre=(centre[0], centre[1], centre[2]), systems_looked_at=len(systems), searched_ly=searched,
                  systems=systems, **parts)
 
@@ -605,10 +605,10 @@ async def words(connection: asyncpg.Connection) -> tuple[dict[int, str], dict[in
 async def about(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
                 rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System], atmospheres: Mapping[int, str],
                 volcanism: Mapping[int, str], account_id: uuid.UUID, own_life: sightings.Rows = (),
-                asked: Asked = Asked()) -> dict[str, Any]:
+                who: Asked = Asked()) -> dict[str, Any]:
     """All else that is read of the planets in ``rows``, as ``Found`` has it.
     ``own_life`` is what the member's own journals count there, as the
-    listener's rows are. ``asked``: who asks, for the systems they have left."""
+    listener's rows are. ``who``: who asks, for the systems they have left."""
     bodies = [row["body_pk"] for row in rows]
     homes = list(dict.fromkeys(row["system_id64"] for row in rows))
     signals = await connection.fetch(SIGNALS_SQL.format(schema=schema), bodies)
@@ -629,7 +629,7 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
             "people_ly": await people.nearest(connection, {id64: systems[id64].at for id64 in homes}),
             "own_reports": frozenset[int]().union(*(own_visits.reported_by_them(system, around, own)
                                                     for system, around in bodies_of.items())),
-            "been": await _left_behind(connection, account_id, there.by, asked),
+            "been": await _left_behind(connection, account_id, there.by, who),
             "lost": frozenset(one.body_pk for one in known if (one.system_id64, one.frontier_body_id) in there.lost),
             "sampled": {one.body_pk: mine[place] for one in known
                         if (place := (one.system_id64, one.frontier_body_id)) in mine}}
