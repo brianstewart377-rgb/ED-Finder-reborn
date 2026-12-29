@@ -239,7 +239,7 @@ def _look_at_the_carriers() -> None:
     _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
 
-SRV_EVERY_MS = 5_000
+SRV_EVERY_MS = 1_000
 
 
 def _show_srv() -> None:

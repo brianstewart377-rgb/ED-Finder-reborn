@@ -2,12 +2,14 @@
 edfinder_srv.py, and what over_game.py, edfinder_window.py and load.py do with it).
 
 What must hold: amber only near the SRV and only under the member's share of a full tank, which
-is never taken to be smaller than half a tonne nor than the fullest reading seen; red when the
-shields drop in the SRV's seat, by the journal or by Status.json, and never for the ship's; the
-count of four minutes runs in the seat and waits on foot, and says to get out near its end; an
-SRV that leaves the ship nearly empty is said to; it ends with the shields up, a tank that
-fills, the SRV docked or gone, and a death; the worth of the samples stands beside the red one;
-nothing is sent; and a Status.json that says nothing new costs nothing.
+is never taken to be smaller than half a tonne nor than the fullest reading seen; when the shields
+drop in the SRV's seat, by the journal or by Status.json and never for the ship's, it says what the
+tank's reading says: out of fuel with a count, fuel is fine with none, or to check where no reading
+is known; a tank that reads empty is out of fuel at once; the count of four minutes runs in the
+seat and stops on foot, and says to get out near its end; every line is understood by itself; an
+SRV that leaves the ship nearly empty is said to; it ends with the shields up, a tank that fills,
+the SRV docked or gone, and a death; the worth of the samples stands beside the count; nothing is
+sent; and a Status.json that says nothing new costs nothing.
 
 The lines are made up, in the shape the game writes them: no flight of anybody's.
 """
@@ -86,22 +88,23 @@ def test_amber_under_a_quarter_of_half_a_tonne_until_a_fuller_tank_was_seen(car)
     assert car.now() is None
     car.say(status(tonnes=0.124))
     found = car.now()
-    assert not found.red and found.title() == "SRV fuel low: make fuel" and found.do() == "Right panel > Inventory > Synthesis"
-    assert found.tank() == "About 25% of a tank left" and found.worth == ""
-    assert found.line() == "SRV fuel low: make fuel (right panel > Inventory > Synthesis). About 25% of a tank left"
+    assert found.kind == srv.LOW and not found.red and found.title() == "SRV fuel low: make fuel"
+    assert found.do() == ("Right panel > Inventory > Synthesis", "SRV Refuel: 1 sulphur and 1 phosphorus")
+    assert found.tank() == "About 25% of a tank of fuel left" and found.worth == ""
+    assert found.line() == "SRV fuel low: make fuel (right panel > Inventory > Synthesis). About 25% of a tank of fuel left"
     # A tank of this type once read 0.8: a quarter of that is 0.2, and the same reading is low sooner.
     other = srv.Srv(lambda: FakeConfig(**{srv.FULL_SETTING: '{"%s": 0.8}' % SCORPION}), Clock(0.0))
     for said in (LAUNCH,):
         other.entry(said)
     other.status(status(tonnes=0.19))
-    assert other.warning().tank() == "About 24% of a tank left"
+    assert other.warning().tank() == "About 24% of a tank of fuel left"
 
 
 def test_the_fullest_reading_of_each_type_is_kept_on_this_pc_and_a_ships_is_not(car):
     car.say(status(tonnes=0.62), status(tonnes=0.61))
     assert car.config.saved[srv.FULL_SETTING] == '{"%s": 0.62}' % SCORPION
     car.say(status(tonnes=0.1))
-    assert car.now().tank() == "About 16% of a tank left"
+    assert car.now().tank() == "About 16% of a tank of fuel left"
     # A ship's tank with the SRV's flag, as the game is switching between the two: no tank of an SRV.
     car.say(status(tonnes=32.0))
     assert car.config.saved[srv.FULL_SETTING] == '{"%s": 0.62}' % SCORPION
@@ -111,7 +114,7 @@ def test_the_members_own_share_and_none_at_all(car):
     car.say(status(tonnes=0.2))
     assert car.now() is None
     car.srv.choose(True, "50")
-    assert car.now().tank() == "About 40% of a tank left" and car.config.saved[srv.LOW_SETTING] == "50"
+    assert car.now().tank() == "About 40% of a tank of fuel left" and car.config.saved[srv.LOW_SETTING] == "50"
     # What is no share is not kept, and the usual one counts.
     car.srv.choose(True, "a lot")
     assert car.now() is None and car.config.saved[srv.LOW_SETTING] == "" and car.srv.low_typed() == ""
@@ -146,39 +149,48 @@ def test_how_long_it_lasts_is_said_once_enough_was_burnt_and_few_minutes_are_low
     car.wait(60)
     car.say(status(tonnes=0.130))
     found = car.now()
-    assert found is not None and found.tank() == "About 26% of a tank left, some 2 minutes"
+    assert found is not None and found.tank() == "About 26% of a tank of fuel left, enough for some 2 minutes"
     # The time on foot is not counted as driving.
     car.say(OUT, WALKING)
     car.wait(600)
-    assert car.now().tank() == "About 26% of a tank left, some 2 minutes"
+    assert car.now().tank() == "About 26% of a tank of fuel left, enough for some 2 minutes"
 
 
 # -- red ----------------------------------------------------------------------------------------
 
 
-def test_red_when_the_shields_drop_in_the_seat_with_five_minutes_and_the_samples(car):
+def test_out_of_fuel_when_the_shields_drop_on_a_low_tank_with_four_minutes_and_the_samples(car):
     car.say(status(tonnes=0.3), status(tonnes=0.0004), DOWN)
     found = car.now()
-    assert found.red and found.title() == "SRV shields down" and found.worth == "312 M"
-    assert found.do() == "If you're out of fuel, make some now: about 4:00 of sitting in it left"
-    assert found.large() == "SRV shields down: 4:00 left"
+    assert found.kind == srv.OUT and found.red and found.worth == "312 M"
+    assert found.title() == "SRV OUT OF FUEL: 4:00 until it blows up"
+    assert found.do() == ("Make fuel now: right panel > Inventory > Synthesis > SRV Refuel",
+                          "Or get out and walk to your ship. The timer stops while you are on foot.")
     car.wait(28)
-    assert car.now().do() == "If you're out of fuel, make some now: about 3:32 of sitting in it left"
-    assert car.now().line() == ("SRV shields down. If you're out of fuel, make some now: about 4 minutes of sitting in it left. "
-                                "About 0% of a tank left. Samples on board: 312 M")
-    # Never more than was seen to be enough; and near the end, the one thing that makes it wait.
+    assert car.now().title() == "SRV OUT OF FUEL: 3:32 until it blows up"
+    assert car.now().line() == ("SRV OUT OF FUEL: 3:32 until it blows up. Make fuel now: right panel > Inventory > Synthesis > SRV Refuel. "
+                                "Or get out and walk to your ship. The timer stops while you are on foot. "
+                                "About 0% of a tank of fuel left. Samples on board: 312 M")
+    # Never more than was seen to be enough; and near the end, the one thing that stops it.
     car.wait(181)
-    assert car.now().do() == "If you're out of fuel, make some now: about 0:31 of sitting in it left"
+    assert car.now().title() == "SRV OUT OF FUEL: 0:31 until it blows up"
     car.wait(1)
-    assert car.now().do() == "Get out now: the count waits while you are on foot" and car.now().large() == "SRV shields down: 0:30 left"
-    assert car.now().line().startswith("SRV shields down. Get out now: the count waits while you are on foot. About 0%")
+    assert car.now().title() == "GET OUT NOW: 0:30 until the SRV blows up"
+    assert car.now().do() == ("The timer stops while you are on foot. Walk to your ship.",)
+    assert car.now().line().startswith("GET OUT NOW: 0:30 until the SRV blows up. The timer stops while you are on foot. Walk to your ship. About 0%")
     car.wait(30)
-    assert car.now().large() == "SRV shields down: no time left" and car.now().left == 0
-    # On foot nothing says that they are safe: only how much sitting is left.
-    car.say(UP, DOWN)
-    car.wait(215)
-    car.say(OUT, WALKING)
-    assert car.now().do() == "If it's out of fuel, make some as soon as you get in: about 0:25 of sitting in it left"
+    assert car.now().title() == "GET OUT NOW: 0:00 until the SRV blows up" and car.now().left == 0
+
+
+def test_no_line_leaves_it_to_the_reader_what_is_meant():
+    """Each line by itself: no "it" without the SRV named in the same line, and no "if" where the tank was read."""
+    for found in (srv.Alert(srv.LOW, share=0.2, minutes=7.0, stored=True), srv.Alert(srv.KNOCK, share=0.62),
+                  srv.Alert(srv.OUT, 212.0, False, 0.0, None, "312 M", True), srv.Alert(srv.OUT, 212.0, True, 0.1, None, "312 M"),
+                  srv.Alert(srv.OUT, 20.0, False, 0.0), srv.Alert(srv.CHECK, 212.0), srv.Alert(srv.CHECK, 212.0, True)):
+        for text, _ in found.lines():
+            words = text.lower().replace(".", " ").replace(":", " ").split()
+            assert "sitting" not in words and ("it" not in words and "its" not in words or "srv" in words), text
+            assert found.kind == srv.CHECK or "if" not in words, text
 
 
 def test_the_ships_shields_are_not_the_srvs(car):
@@ -189,23 +201,72 @@ def test_the_ships_shields_are_not_the_srvs(car):
     assert car.now() is None
 
 
-def test_the_count_waits_on_foot_and_goes_on_in_the_seat(car):
-    car.say(status(), DOWN)
+def test_shields_down_on_a_tank_that_is_fine_is_one_amber_line_without_a_count(car):
+    car.say(status(tonnes=0.31), DOWN)
+    found = car.now()
+    assert found.kind == srv.KNOCK and not found.red and found.worth == ""
+    assert found.lines() == [("SRV shields down. Fuel is fine (62% of a tank)", srv.AMBER)]
+    assert found.line() == "SRV shields down. Fuel is fine (62% of a tank)"
+    car.wait(900)
+    assert car.now().lines() == [("SRV shields down. Fuel is fine (62% of a tank)", srv.AMBER)]
+    # On foot beside the SRV it stays; in the ship, with the SRV left outside, it is no matter.
+    car.say(OUT, WALKING)
+    assert car.now().kind == srv.KNOCK
+    car.say(line("Embark", SRV=False, Taxi=False, Multicrew=False, ID=34), status(SHIP))
+    assert car.now() is None
+    car.say(line("Disembark", SRV=False, Taxi=False, Multicrew=False, ID=34), WALKING, IN, status(NO_SHIELDS, 0.31))
+    assert car.now().kind == srv.KNOCK
+    car.say(UP)
+    assert car.now() is None
+    # At the amber level itself it is out of fuel: a quarter of half a tonne.
+    car.say(status(tonnes=0.125), DOWN)
+    assert car.now().kind == srv.OUT
+
+
+def test_shields_down_and_no_reading_of_the_tank_says_to_check_with_the_count(car):
+    car.say(DOWN)
+    car.wait(28)
+    found = car.now()
+    assert found.kind == srv.CHECK and found.red and found.title() == "SRV shields down: check its fuel"
+    assert found.do() == ("If the tank is empty the SRV blows up in 3:32",
+                          "Make fuel now: right panel > Inventory > Synthesis > SRV Refuel",
+                          "Or get out and walk to your ship. The timer stops while you are on foot.")
+    car.say(OUT, WALKING)
+    found = car.now()
+    assert found.title() == "SRV shields down. Timer stopped: 3:32 left"
+    assert found.do() == ("If the tank is empty, do not get back in unless you make fuel at once",
+                          "Walk to your ship: your samples are safe on foot")
+    # A reading comes, and says which it is.
+    car.say(IN, status(NO_SHIELDS, 0.3))
+    assert car.now().kind == srv.KNOCK
+    car.say(status(NO_SHIELDS, 0.02))
+    assert car.now().kind == srv.OUT and car.now().title() == "SRV OUT OF FUEL: 3:32 until it blows up"
+
+
+def test_the_count_stops_on_foot_and_goes_on_in_the_seat(car):
+    car.say(status(tonnes=0.3), status(tonnes=0.01), DOWN)
     car.wait(60)
     car.say(OUT, WALKING)
     car.wait(500)
     found = car.now()
-    assert found.red and found.waits and found.do() == "If it's out of fuel, make some as soon as you get in: about 3:00 of sitting in it left"
+    assert found.red and found.waits and found.title() == "SRV out of fuel. Timer stopped: 3:00 left"
+    assert found.do() == ("Do not get back in unless you make fuel at once", "Walk to your ship: your samples are safe on foot")
+    assert found.line() == ("SRV out of fuel. Timer stopped: 3:00 left. Do not get back in unless you make fuel at once. "
+                            "Walk to your ship: your samples are safe on foot. About 2% of a tank of fuel left. Samples on board: 312 M")
     # Back in: the time left is the first thing they see, in the largest letters.
-    car.say(IN, status(NO_SHIELDS))
-    assert car.now().large() == "SRV shields down: 3:00 left" and car.now().panel().items[0].size == panels.HUGE
+    car.say(IN, status(NO_SHIELDS, 0.01))
+    assert car.now().title() == "SRV OUT OF FUEL: 3:00 until it blows up" and car.now().panel().items[0].size == panels.HUGE
     car.wait(30)
-    assert not car.now().waits and car.now().do() == "If you're out of fuel, make some now: about 2:30 of sitting in it left"
-    # The game shut and started again: it waited.
+    assert not car.now().waits and car.now().title() == "SRV OUT OF FUEL: 2:30 until it blows up"
+    # The game shut and started again: it stopped meanwhile.
     car.say(line("Shutdown"), status(0))
     car.wait(3600)
-    car.say(status(NO_SHIELDS))
-    assert car.now().do() == "If you're out of fuel, make some now: about 2:30 of sitting in it left"
+    car.say(status(NO_SHIELDS, 0.01))
+    assert car.now().title() == "SRV OUT OF FUEL: 2:30 until it blows up"
+    # With little left and on foot, nothing tells them to get out of a seat they are not in.
+    car.wait(125)
+    car.say(OUT, WALKING)
+    assert car.now().title() == "SRV out of fuel. Timer stopped: 0:25 left"
 
 
 @pytest.mark.parametrize("ends", [(UP,), (DOCK,), (GONE,), (line("Died"),), (MADE,), (status(NO_SHIELDS, 0.0), status(NO_SHIELDS, 0.5)),
@@ -215,7 +276,8 @@ def test_it_ends_with_the_shields_up_a_full_tank_the_srv_docked_or_gone_and_a_de
     car.say(status(tonnes=0.0), DOWN)
     assert car.now().red
     car.say(*ends)
-    assert car.now() is None or not car.now().red
+    # Nothing of the shields is left; the tank may still read low until its next reading.
+    assert car.now() is None or car.now().kind == srv.LOW
 
 
 def test_a_reading_that_wobbles_is_no_tank_that_fills(car):
@@ -225,14 +287,15 @@ def test_a_reading_that_wobbles_is_no_tank_that_fills(car):
 
 def test_status_alone_says_it_where_the_journal_does_not(car):
     """The flag falls while they sit there; and a tank that reads empty after it read more."""
-    car.say(status(DRIVING, 0.2), status(NO_SHIELDS, 0.2))
-    assert car.now().red and car.now().why == srv.SHIELDS and car.now().tank() == "About 40% of a tank left"
-    car.say(status(DRIVING, 0.2))
-    assert car.now() is None
+    car.say(status(DRIVING, 0.1), status(NO_SHIELDS, 0.1))
+    assert car.now().kind == srv.OUT and car.now().tank() == "About 20% of a tank of fuel left"
+    car.say(status(DRIVING, 0.1))
+    assert car.now().kind == srv.LOW
+    # No line of the shields at all: the tank reads empty, and that is out of fuel at once.
     car.say(status(DRIVING, 0.0))
     found = car.now()
-    assert found.red and found.title() == "SRV fuel has run out" and found.do() == "Make some now: about 4:00 of sitting in it left"
-    assert found.tank() == "The tank reads empty"
+    assert found.kind == srv.OUT and found.title() == "SRV OUT OF FUEL: 4:00 until it blows up"
+    assert found.tank() == "The SRV's fuel tank reads empty"
 
 
 def test_a_flag_that_was_never_up_in_this_seat_begins_nothing(car):
@@ -241,15 +304,15 @@ def test_a_flag_that_was_never_up_in_this_seat_begins_nothing(car):
     assert car.now() is None
     # And one that is always on ends none that the journal began.
     car.say(status(DRIVING, 0.39), DOWN, status(DRIVING, 0.38))
-    assert car.now().red
+    assert car.now().kind == srv.KNOCK
 
 
 def test_an_srv_put_away_nearly_empty_says_so_at_once_and_a_fresh_ones_shields_are_no_news(car):
     """A docked SRV keeps the fuel it had: the first reading after the launch is low already."""
     car.say(status(NO_SHIELDS, 0.03))
     found = car.now()
-    assert not found.red and found.stored
-    assert found.line() == "SRV fuel low: make fuel (right panel > Inventory > Synthesis). This SRV was put away nearly empty. About 6% of a tank left"
+    assert found.kind == srv.LOW and found.stored
+    assert found.line() == "SRV fuel low: make fuel (right panel > Inventory > Synthesis). This SRV was put away nearly empty. About 6% of a tank of fuel left"
     assert ("This SRV was put away nearly empty", srv.AMBER) in found.lines()
     car.say(status(NO_SHIELDS, 0.0))
     assert car.now().red and car.now().stored and "put away nearly empty" in car.now().line()
@@ -290,26 +353,34 @@ def test_the_window_is_told_only_when_there_is_something_else_to_say(car):
     car.wait(5)
     car.say(status(NO_SHIELDS, 0.1))
     assert len(car.told) == 2
+    # The seconds are the window's own to count; that it is time to get out is news.
+    car.wait(206)
+    car.say(status(NO_SHIELDS, 0.099))
+    assert len(car.told) == 3
 
 
 # -- drawn --------------------------------------------------------------------------------------
 
 
 def test_nothing_runs_out_of_the_panel_and_its_edges_have_the_colour():
-    for found in (srv.Alert(False, share=0.22, minutes=12.0, stored=True), srv.Alert(True, srv.SHIELDS, 232.0, False, 0.0, None, "1,312 M", True),
-                  srv.Alert(True, srv.FUEL, 20.0, False, 0.0, None, "312 M"),
-                  srv.Alert(True, srv.SHIELDS, 100.0, True, 0.4, None, "312 M"), srv.Alert(True, srv.FUEL, 0.0, True, 0.0)):
+    for found in (srv.Alert(srv.LOW, share=0.22, minutes=12.0, stored=True), srv.Alert(srv.KNOCK, share=0.62),
+                  srv.Alert(srv.OUT, 232.0, False, 0.0, None, "1,312 M", True), srv.Alert(srv.OUT, 20.0, False, 0.0, None, "312 M"),
+                  srv.Alert(srv.OUT, 100.0, True, 0.1, None, "312 M"), srv.Alert(srv.CHECK, 232.0), srv.Alert(srv.CHECK, 0.0, True)):
         panel = found.panel()
         drawn = panel.drawn("edfinder-above-", 640, 100, 0)
         ground, bar = list(drawn.values())[:2]
         colour = srv.ALARM if found.red else srv.AMBER
         assert ground.colour == colour and bar.fill == colour and ground.fill == panels.ground(panels.STRIP_SOLID)
-        assert ground.high == panel.high()
+        assert ground.high == panel.high() and panels.NOTE_WIDTH <= ground.wide <= srv.ABOVE_WIDEST
+        # The overlay cuts a box at the edge of its canvas, and the panel begins in the middle of it.
+        assert over.NOTE_LEFT + ground.wide <= over.WIDE
         for item in drawn.values():
             across = panels.wide(item.text, item.size) if isinstance(item, panels.Words) else item.wide
-            assert item.x - 640 + across <= panels.NOTE_WIDTH, item
+            assert item.x - 640 + across <= ground.wide, item
         said = [item.text for item in drawn.values() if isinstance(item, panels.Words)]
-        assert said[0] == found.large() and (not found.worth or said[-2:] == ["Samples on board", found.worth])
+        # Whole: nothing is cut, and all of every line is there.
+        assert not any("…" in text for text in said) and said[0] == found.title()
+        assert all(text in " ".join(said) for text, _ in found.lines() if not text.startswith("Samples"))
 
 
 def test_over_the_game_it_is_at_the_top_with_its_own_group_and_a_note_goes_below(flying):  # noqa: F811
@@ -317,12 +388,13 @@ def test_over_the_game_it_is_at_the_top_with_its_own_group_and_a_note_goes_below
     flying.here.above = lambda: found[0]
     flying.look()
     assert words(flying.screen, over.ABOVE_PREFIX) == []
-    found[0] = srv.Alert(True, srv.SHIELDS, 212.0, False, 0.0, None, "312 M")
+    found[0] = srv.Alert(srv.OUT, 212.0, False, 0.0, None, "312 M")
     flying.here.note(panels.Note("A note", "of something else"))
     flying.look()
     assert words(flying.screen, over.ABOVE_PREFIX) == [
-        "SRV shields down: 3:32 left", "If you're out of fuel, make some now:", "about 3:32 of sitting in it left",
-        "Right panel > Inventory > Synthesis > SRV Refuel", "The tank reads empty", "Samples on board", "312 M"]
+        "SRV OUT OF FUEL: 3:32 until it blows up", "Make fuel now: right panel > Inventory > Synthesis > SRV Refuel",
+        "Or get out and walk to your ship. The timer stops while you are on foot.", "The SRV's fuel tank reads empty",
+        "Samples on board", "312 M"]
     top = flying.screen.boxes["edfinder-above-b00"]
     assert (top[2], top[3]) == (over.NOTE_LEFT, over.NOTE_TOP)
     assert flying.screen.boxes["edfinder-note-b00"][3] == over.NOTE_TOP + found[0].panel().high() + over.ABOVE_GAP
@@ -347,12 +419,12 @@ def test_the_older_overlay_gets_plain_lines_in_the_colour(monkeypatch):
                                     view=lambda: plugin.tracker.View(), seen=lambda: 0, wanted=lambda: None)
     here = over.HereOverGame(over.OverGame(tracker, lambda: True, lambda: True, clock), lambda: ([], False))
     here.begun, here.thread = True, types.SimpleNamespace(is_alive=lambda: True)
-    here.above = lambda: srv.Alert(False, share=0.2)
+    here.above = lambda: srv.Alert(srv.LOW, share=0.2)
     here.one_round()
     assert not here.failures
     assert [(text, colour) for text, colour, *_ in screen.shown.values()] == [
         ("SRV fuel low: make fuel", srv.AMBER), ("Right panel > Inventory > Synthesis", srv.AMBER),
-        ("SRV Refuel: 1 sulphur and 1 phosphorus", srv.AMBER), ("About 20% of a tank left", srv.AMBER)]
+        ("SRV Refuel: 1 sulphur and 1 phosphorus", srv.AMBER), ("About 20% of a tank of fuel left", srv.AMBER)]
 
 
 # -- EDMC's hooks -------------------------------------------------------------------------------
@@ -382,8 +454,9 @@ def test_edmc_hands_over_status_and_journal_and_the_window_says_one_line(monkeyp
     plugin.dashboard_entry("Test Commander One", False, status(tonnes=0.1))
     assert shown == {"there": True} and line_["text"].startswith("SRV fuel low: make fuel (right panel > Inventory > Synthesis)")
     plugin.dashboard_entry("Test Commander One", False, status(NO_SHIELDS, 0.1))
-    assert line_["text"] == ("SRV shields down. If you're out of fuel, make some now: about 4 minutes of sitting in it left. "
-                             "About 20% of a tank left. Samples on board: 312 M")
+    assert line_["text"] == ("SRV OUT OF FUEL: 4:00 until it blows up. Make fuel now: right panel > Inventory > Synthesis > SRV Refuel. "
+                             "Or get out and walk to your ship. The timer stops while you are on foot. "
+                             "About 20% of a tank of fuel left. Samples on board: 312 M")
     assert len(after) == 1, "the minutes are said again while the count runs, by one timer"
     plugin.journal_entry("Test Commander One", False, "Sol", None, DOCK, {})
     assert shown == {"there": False}

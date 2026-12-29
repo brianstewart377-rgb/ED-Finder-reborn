@@ -20,14 +20,18 @@ own or ``LOW_USUAL`` of a hundred.
 The count runs while they sit in the SRV and waits while they are on foot, as two losses in the
 game showed: five minutes in the seat without a break, and four minutes in the seat over twenty
 on the clock, in and out. So four minutes are counted, and no more is promised; near its end it
-says to get out, since on foot it waits. Whether a count that ran out on foot spares them is not
-known, and is not said. It ends when the shields are up again, when the tank's reading goes up,
+says to get out. On foot the samples are safe: they can walk to the ship and leave the SRV behind.
+It ends when the shields are up again, when the tank's reading goes up,
 when the SRV is docked or gone, and with a death.
 
 An SRV that is docked keeps the fuel it had, so one that was put away nearly empty comes out
 nearly empty: the first reading after a launch says so. A fresh SRV's shields come up some
 minutes after it leaves the ship, with a line that they are up and none before it that they were
 down: nothing is made of that.
+
+Shields drop from a knock too. So what is said goes by the tank's reading: low or empty, it is
+out of fuel and the count is shown; well above low, one quiet line says that the fuel is fine;
+not known, it says to check, with the count.
 
 Nothing of this is sent anywhere. Status.json comes often: a reading that says nothing new is
 dropped at once.
@@ -69,40 +73,44 @@ SECONDS, GET_OUT_SECONDS = 240.0, 30.0
 RATE_AFTER_SECONDS, RATE_AFTER_TONNES, LOW_MINUTES = 120.0, 0.004, 10.0
 
 AMBER, ALARM = "#ffd54a", "#ff3d2e"
+# What is said: the fuel is low; the shields are down and the tank is fine; the shields are down
+# or the tank reads empty, and the tank is low; the shields are down and no reading says how the
+# tank is.
+LOW, KNOCK, OUT, CHECK = "low", "knock", "out", "check"
 WHERE = "Right panel > Inventory > Synthesis"
 # The name the game gives it there, and what its plainest kind takes.
 RECIPE = "SRV Refuel: 1 sulphur and 1 phosphorus"
 LOW_TITLE = "SRV fuel low: make fuel"
-DOWN_TITLE = "SRV shields down"
-EMPTY_TITLE = "SRV fuel has run out"
-IF_OUT, MAKE_NOW = "If you're out of fuel, make some now", "Make some now"
-GET_OUT = "Get out now: the count waits while you are on foot"
-LEFT_WORDS = "about %s of sitting in it left"
-NO_TIME = "no time left"
 STORED_LOW = "This SRV was put away nearly empty"
-IF_OUT_ON_FOOT, MAKE_ON_FOOT = "If it's out of fuel, make some as soon as you get in", "Make some as soon as you get in"
+KNOCK_LINE = "SRV shields down. Fuel is fine (%d%% of a tank)"
+OUT_TITLE, OUT_ON_FOOT = "SRV OUT OF FUEL: %s until it blows up", "SRV out of fuel. Timer stopped: %s left"
+CHECK_TITLE, CHECK_ON_FOOT = "SRV shields down: check its fuel", "SRV shields down. Timer stopped: %s left"
+GET_OUT_TITLE = "GET OUT NOW: %s until the SRV blows up"
+MAKE = "Make fuel now: right panel > Inventory > Synthesis > SRV Refuel"
+WALK = "Or get out and walk to your ship. The timer stops while you are on foot."
+STAY_OUT = "Do not get back in unless you make fuel at once"
+SAFE = "Walk to your ship: your samples are safe on foot"
+GET_OUT_LINE = "The timer stops while you are on foot. Walk to your ship."
+IF_EMPTY = "If the tank is empty the SRV blows up in %s"
+IF_EMPTY_ON_FOOT = "If the tank is empty, do not get back in unless you make fuel at once"
 SHIELDS, FUEL = "shields", "fuel"
+# A panel at the top is given by the middle of the overlay's canvas, which is 1280 across: a box that
+# reaches past the canvas is cut there, as the real overlay was seen to do. So no wider than this.
+ABOVE_WIDEST = 620
 
 
 def clock_words(seconds: float) -> str:
-    """"4:32", and "0:00" from the end on."""
+    """"3:32", and "0:00" from the end on."""
     whole = max(0, int(seconds + 0.999))
     return "%d:%02d" % divmod(whole, 60)
 
 
-def minutes_words(seconds: float) -> str:
-    """For a line that is not drawn again each second: "about 4 minutes of sitting in it left"."""
-    minutes = max(0, int(seconds + 59) // 60)
-    return NO_TIME if seconds <= 0 else LEFT_WORDS % ("%d minute%s" % (minutes, "" if minutes == 1 else "s"))
-
-
 class Alert(NamedTuple):
-    """What to say now. ``red``: the shields are down, or the tank is empty; else the fuel is low.
-    ``left``: seconds of the count, and ``waits`` while they are on foot. ``share``: how full the
-    tank is, of one; ``minutes``: how long that lasts as it went until now; ``worth``: what the
+    """What to say now, each line so that it is understood by itself. ``kind``: LOW, KNOCK, OUT or
+    CHECK. ``left``: seconds of the count, and ``waits`` while they are on foot. ``share``: how full
+    the tank is, of one; ``minutes``: how long that lasts as it went until now; ``worth``: what the
     samples on board would pay, in words; ``stored``: it left the ship with a tank that was low already."""
-    red: bool
-    why: str = FUEL
+    kind: str
     left: float = 0.0
     waits: bool = False
     share: Optional[float] = None
@@ -110,80 +118,94 @@ class Alert(NamedTuple):
     worth: str = ""
     stored: bool = False
 
-    def title(self) -> str:
-        return LOW_TITLE if not self.red else DOWN_TITLE if self.why == SHIELDS else EMPTY_TITLE
-
-    def large(self) -> str:
-        """The title with the time left, in the largest letters: what is seen first on getting back in."""
-        if not self.red:
-            return self.title()
-        return "%s: %s" % (self.title(), NO_TIME if self.left <= 0 else "%s left" % clock_words(self.left))
+    @property
+    def red(self) -> bool:
+        return self.kind in (OUT, CHECK)
 
     def hurry(self) -> bool:
-        """Sitting in it with the count nearly over."""
+        """In the seat with the count nearly over."""
         return self.red and not self.waits and self.left <= GET_OUT_SECONDS
 
-    def what(self) -> str:
-        """What to do. On foot nothing can be made: it is made in the SRV."""
-        if not self.red:
-            return WHERE
+    def title(self) -> str:
+        """In the largest letters, with the time left: what is seen first on getting back in."""
+        left = clock_words(self.left)
+        if self.kind == LOW:
+            return LOW_TITLE
+        if self.kind == KNOCK:
+            return KNOCK_LINE % round((self.share or 0.0) * 100)
         if self.hurry():
-            return GET_OUT
-        if self.why == SHIELDS:
-            return IF_OUT_ON_FOOT if self.waits else IF_OUT
-        return MAKE_ON_FOOT if self.waits else MAKE_NOW
+            return GET_OUT_TITLE % left
+        if self.kind == OUT:
+            return OUT_ON_FOOT % left if self.waits else OUT_TITLE % left
+        return CHECK_ON_FOOT % left if self.waits else CHECK_TITLE
 
-    def do(self) -> str:
-        """The same, with the time left to the second."""
-        if not self.red:
-            return WHERE
+    def do(self) -> "tuple[str, ...]":
+        """What to do, a line for each thing."""
+        if self.kind == LOW:
+            return (WHERE, RECIPE)
+        if self.kind == KNOCK:
+            return ()
         if self.hurry():
-            return GET_OUT
-        return "%s: %s" % (self.what(), NO_TIME if self.left <= 0 else LEFT_WORDS % clock_words(self.left))
+            return (GET_OUT_LINE,)
+        if self.kind == OUT:
+            return (STAY_OUT, SAFE) if self.waits else (MAKE, WALK)
+        return (IF_EMPTY_ON_FOOT, SAFE) if self.waits else (IF_EMPTY % clock_words(self.left), MAKE, WALK)
 
     def tank(self) -> str:
-        """"About 22% of a tank left, some 12 minutes"; nothing where no reading says it."""
-        if self.share is None:
+        """"About 22% of a tank of fuel left, enough for some 12 minutes"; nothing where no reading
+        says it, or the title has said it."""
+        if self.share is None or self.kind == KNOCK:
             return ""
-        if self.red and self.share <= 0:
-            return "The tank reads empty"
-        said = "About %d%% of a tank left" % round(self.share * 100)
-        if self.minutes is not None:
-            said += ", some %d minute%s" % (round(self.minutes), "" if round(self.minutes) == 1 else "s")
+        if self.share <= 0:
+            return "The SRV's fuel tank reads empty"
+        said = "About %d%% of a tank of fuel left" % round(self.share * 100)
+        if self.minutes is not None and self.kind == LOW:
+            said += ", enough for some %d minute%s" % (round(self.minutes), "" if round(self.minutes) == 1 else "s")
         return said
 
     def samples(self) -> str:
         return "Samples on board: %s" % self.worth if self.worth else ""
 
+    def after(self) -> "tuple[str, ...]":
+        """Below what to do: how the tank came to be so, and what it reads."""
+        return tuple(filter(None, (STORED_LOW if self.stored else "", self.tank())))
+
     def line(self) -> str:
-        """One line for EDMC's window, in the member's own words for it."""
-        stored = STORED_LOW if self.stored else ""
-        if not self.red:
-            return ". ".join(filter(None, ("SRV fuel low: make fuel (right panel > Inventory > Synthesis)", stored, self.tank())))
-        first = "%s. %s" % (self.title(), GET_OUT if self.hurry() else "%s: %s" % (self.what(), minutes_words(self.left)))
-        return ". ".join(filter(None, (first, stored, self.tank(), self.samples())))
+        """One line for EDMC's window, in the same words."""
+        if self.kind == LOW:
+            said = ("%s (%s)" % (LOW_TITLE, WHERE[:1].lower() + WHERE[1:]), *self.after())
+        else:
+            said = (self.title(), *self.do(), *self.after(), self.samples())
+        return ". ".join(one.rstrip(".") for one in said if one)
 
     def lines(self) -> "list[tuple[str, str]]":
         """For an overlay that draws plain lines: each with its colour."""
         colour = ALARM if self.red else AMBER
-        return [(text, colour) for text in (self.large(), self.do(), "" if self.red else RECIPE, STORED_LOW if self.stored else "",
-                                            self.tank(), self.samples()) if text]
+        return [(text, colour) for text in (self.title(), *self.do(), *self.after(), self.samples()) if text]
 
     def panel(self) -> "Above":
-        """For EDMCModernOverlay: large, with a bar that empties as the count goes."""
-        panel = Above(ALARM if self.red else AMBER)
-        panel.words(self.large(), panels.RED if self.red else AMBER, size=panels.HUGE)
-        panel.y += 40
-        for row in panels.wrapped(self.do(), panel.inner, 2, panels.LARGE):
-            panel.words(row, panels.WHITE, size=panels.LARGE)
-            panel.y += 29
+        """For EDMCModernOverlay: the title in the largest letters, and for a count a bar that empties.
+        As wide as its longest line, up to ``ABOVE_WIDEST``."""
+        colour = panels.RED if self.red else AMBER
+        large = panels.LARGE if self.kind in (LOW, KNOCK) else panels.NORMAL
+        size = panels.LARGE if self.kind == KNOCK else panels.HUGE
+        needed = max([panels.wide(self.title(), size), *(panels.wide(row, large) for row in self.do()[:1]),
+                      *(panels.wide(row) for row in (*self.do()[1:], *self.after()))])
+        panel = Above(ALARM if self.red else AMBER, min(ABOVE_WIDEST, max(panels.NOTE_WIDTH, needed + 2 * panels.PAD + 2)))
+        for row in panels.wrapped(self.title(), panel.inner, 2, size):
+            panel.words(row, colour, size=size)
+            panel.y += 40 if size == panels.HUGE else 29
         if self.red:
             panel.bar(self.left / SECONDS, high=8, colour=ALARM, down=2)
             panel.y += 16
-        panel.lines(RECIPE if not self.red else "%s > %s" % (WHERE, RECIPE.split(":")[0]), panels.QUIET)
-        if self.stored:
-            panel.lines(STORED_LOW, panels.WHITE)
-        panel.lines(self.tank(), panels.QUIET)
+        for number, text in enumerate(self.do()):
+            if self.kind == LOW and number == 0:
+                panel.words(text, panels.WHITE, size=panels.LARGE)
+                panel.y += 29
+            else:
+                panel.lines(text, panels.QUIET if self.kind == LOW else panels.WHITE, 2)
+        for text in self.after():
+            panel.lines(text, panels.WHITE if text == STORED_LOW else panels.QUIET, 2)
         if self.worth:
             panel.pair("Samples on board", self.worth, panels.QUIET, panels.RED)
         return panel
@@ -192,8 +214,8 @@ class Alert(NamedTuple):
 class Above(panels.Panel):
     """A panel at the top of the screen, in the colour of what it warns of at its edges."""
 
-    def __init__(self, colour: str):
-        super().__init__(panels.NOTE_WIDTH)
+    def __init__(self, colour: str, width: int = panels.NOTE_WIDTH):
+        super().__init__(width)
         self.colour = colour
 
     def high(self) -> int:
@@ -433,27 +455,30 @@ class Srv:
         return self.fuel / (burnt / sat) / 60
 
     def warning(self, worth: Callable[[], str] = lambda: "") -> Optional[Alert]:
-        """What to say now; None for nothing. ``worth`` is asked only while it is red."""
+        """What to say now; None for nothing. ``worth`` is asked only while a count runs."""
         with self.lock:
             if not self.wanted:
                 return None
             now = self.clock()
             share = None if self.fuel is None else min(1.0, self.fuel / self.full())
-            if self.why:
+            minutes = self._minutes(now)
+            low = share is not None and (share <= self.low or (minutes is not None and minutes < LOW_MINUTES))
+            near = self.inside or (self.out and self.on_foot)
+            if self.why and (share is None or low or self.why == FUEL):
+                # It says what the tank's reading says: out of fuel, or that nothing is known of it.
                 left = self.left - (now - self.since if self.inside and self.since is not None else 0.0)
-                found = Alert(True, self.why, max(0.0, left), not self.inside, share, stored=self.stored)
+                found = Alert(CHECK if share is None else OUT, max(0.0, left), not self.inside, share, stored=self.stored)
+            elif self.why:
+                # A knock: the tank is fine, and nothing is counted.
+                found = Alert(KNOCK, share=share) if near else None
             else:
-                minutes = self._minutes(now)
-                near = self.inside or (self.out and self.on_foot)
-                if not near or share is None or (share >= self.low and (minutes is None or minutes >= LOW_MINUTES)):
-                    return None
-                found = Alert(False, share=share, minutes=minutes, stored=self.stored)
-        return found._replace(worth=worth()) if found.red else found
+                found = Alert(LOW, share=share, minutes=minutes, stored=self.stored) if near and low else None
+        return found._replace(worth=worth()) if found is not None and found.red else found
 
     def _tell(self) -> None:
         """Only when what is said has changed, but for the seconds of the count."""
         found = self.warning()
-        said = None if found is None else (found.red, found.why, found.waits, found.tank(), found.stored)
+        said = None if found is None else (found.kind, found.waits, found.hurry(), found.tank(), found.stored)
         if said != self.said:
             self.said = said
             self.changed()

@@ -174,9 +174,14 @@ decided. The words on the page are in the pull requests.
   from the launch on, and in red when the shields drop in the seat
   (`edfinder_srv.py`). The count goes by two losses in the game: five minutes
   in the seat without a break, and four minutes in the seat over twenty on
-  the clock, in and out. So it waits on foot, starts at four minutes, and
-  says "Get out now" with 30 seconds left; whether a count that ran out on
-  foot spares anyone was not seen, and is not said. No game file says how
+  the clock, in and out. So it stops on foot, starts at four minutes, and
+  says "GET OUT NOW" with 30 seconds left; on foot the samples are safe, as
+  the SRV can be left behind. Shields drop from a knock too, so what is said
+  goes by the tank's reading: low or empty is "SRV OUT OF FUEL" with the
+  timer, well above low is one amber line that the fuel is fine, and with no
+  reading it says to check. Every line names what it is about: the owner
+  found "if you're out of fuel" and "of sitting in it left" no use. No game
+  file says how
   large a tank is, and players' figures differ, so the fullest reading seen
   for a type is kept on the PC and no tank is taken to be under half a tonne.
   The journal's `ShieldState` does not say whose shields, and a fresh SRV
