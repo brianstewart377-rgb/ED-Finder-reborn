@@ -373,6 +373,36 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     while you have stops to buy at); and as you dock with samples worth 100 million or more where they
     are bought, your own carrier among them. Untick them under **Where on the screen**.
 
+### Before your SRV runs out of fuel
+
+An SRV with an empty tank has no power. Its shields go, and about five minutes later it blows
+up with you in it, and with every sample you have not sold. Docking it with your ship does not
+fill it. Only you can: in the SRV, **right panel**, **Inventory**, **Synthesis**, **SRV Refuel**
+(the plainest kind takes 1 sulphur and 1 phosphorus). From version 0.25.3 the plugin says so in
+time, in EDMC's main window and at the top of the screen over the game:
+
+- **SRV fuel low: make fuel**, in amber, while you are in the SRV or on foot beside it and the
+  tank reads under a quarter of a full one. Once it has seen how fast the fuel goes it adds
+  how long that lasts ("About 22% of a tank left, some 12 minutes"), and it is low too when
+  that is under 10 minutes.
+- **SRV shields down**, in red, when the shields drop while you sit in the SRV: "If you're out
+  of fuel, make some now: about 4:32 left". Shields also drop from a knock, hence the "if"; the
+  line below says what the tank reads. The count runs while you sit in the SRV and waits while
+  you are on foot. It goes when the shields are up again, when the tank fills, when the SRV is
+  docked or gone, and with a death. With samples on board, what they would pay stands beside it.
+- **SRV fuel has run out**, in red, the same way, when the tank reads empty.
+
+The game does not write how large an SRV's tank is, and what players have written down differs.
+So the plugin keeps the fullest reading it has seen for each type of SRV, on this PC, and takes
+no tank to be smaller than half a tonne: a guess that is too large only warns sooner. The five
+minutes are what the game was seen to count in December 2026, once; go by the game's own
+warnings where they differ.
+
+In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is low, and when its
+shields drop** to have none of it, or type another share than 25 beside it. Over the game it
+needs **Draw what to do here over the game**. It goes by the game's Status.json and journal on
+this PC, and nothing is sent for it.
+
 ### When your carrier jumps
 
 Once you have asked for a jump, EDMC's main window counts down: "Your carrier leaves in 6

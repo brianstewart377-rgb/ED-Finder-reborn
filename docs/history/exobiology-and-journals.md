@@ -165,6 +165,20 @@ decided. The words on the page are in the pull requests.
   folder on the PC; nothing is sent. What the overlay takes is written down in
   our own words in `tests/test_plugin_overlay_contract.py`, which holds every
   piece of the panels to it.
+- **Before the SRV runs dry (plugin 0.25.3; the owner, 29 December).** An SRV
+  out of fuel loses its power and shields and blows up some five minutes
+  later, with the unsold samples; the ship does not fill it. The plugin now
+  reads Status.json (`dashboard_entry`), where the fuel is the SRV's own tank
+  while "In SRV" is set, and warns in amber under a quarter of a full tank and
+  in red when the shields drop in the seat, with a count that waits on foot
+  (`edfinder_srv.py`). No game file says how large a tank is, and players'
+  figures differ, so the fullest reading seen for a type is kept on the PC
+  and no tank is taken to be under half a tonne. The journal's `ShieldState`
+  does not say whose shields, and whether Status.json's "Shields Up" is kept
+  for an SRV was not seen: the first counts only in the seat, the second only
+  when it changes there. Not checked in the game when this was written: the
+  count's wait on foot, and what a full tank of each type reads. Nothing is
+  sent for it.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took

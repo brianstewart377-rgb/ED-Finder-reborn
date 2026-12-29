@@ -128,6 +128,9 @@ def test_amber_stays_while_they_walk_beside_it_and_goes_in_the_ship(car):
     # On foot with the SRV in the ship: nothing.
     car.say(WALKING)
     assert car.now() is None
+    # And in the ship with the SRV left outside: it is not where they are.
+    car.say(LAUNCH, status(tonnes=0.05), OUT, WALKING, line("Embark", SRV=False, Taxi=False, Multicrew=False, ID=34), status(SHIP))
+    assert car.now() is None
 
 
 def test_how_long_it_lasts_is_said_once_enough_was_burnt_and_few_minutes_are_low_too(car):
@@ -350,6 +353,10 @@ def test_edmc_hands_over_status_and_journal_and_the_window_says_one_line(monkeyp
     plugin.dashboard_entry("Test Commander One", True, status(tonnes=0.01))
     plugin.journal_entry("Test Commander One", True, "Sol", None, LAUNCH, {})
     assert shown == {"there": False}
+    plugin.journal_entry("Test Commander One", False, "Sol", None, LAUNCH, {})
+    plugin.dashboard_entry("Test Commander One", False, status(tonnes=0.1))
+    plugin.journal_entry("Test Commander One", True, "Sol", None, DOCK, {})
+    assert shown == {"there": True}
     # Whatever Status.json holds, EDMC never sees it fail.
     plugin.dashboard_entry("Test Commander One", False, {"Flags": srv.IN_SRV, "Fuel": {"FuelMain": "x", "FuelReservoir": None}})
 
