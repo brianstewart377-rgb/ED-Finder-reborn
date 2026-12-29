@@ -40,7 +40,7 @@ Planets of one system share the way there, so the list is one of systems: a
 
 A system where the member has sampled before, on any PC and with any of their
 commanders, sold or not, is not offered again for what is only a chance there
-(``_after_a_visit``). One they only flew through is, as ever; and so is one where
+(``after_a_visit``). One they only flew through is, as ever; and so is one where
 they died with every sample unsold.
 """
 from __future__ import annotations
@@ -125,7 +125,7 @@ class Found:
     # What the member has sampled themself, by planet: the species, and when.
     sampled: Mapping[int, Mapping[str, datetime]] = field(default_factory=dict)
     # The systems where the member has finished a sample that they did not lose: they have been
-    # there, and what they left they left (``_after_a_visit``).
+    # there, and what they left they left (``after_a_visit``).
     been: Collection[int] = frozenset()
     # Of the planets the member has been to, how others left them: what they
     # counted or mapped themself is no sign of somebody else.
@@ -727,7 +727,7 @@ def surest_first(one: Target) -> tuple:
 _SAID_TO_BE_THERE: Final = (rules.BASIS_GENUS, rules.BASIS_SEEN)
 
 
-def _after_a_visit(one: Target) -> bool:
+def after_a_visit(one: Target) -> bool:
     """Whether a planet is still on a list, in a system where the member has sampled before.
 
     They were there, counted its life and chose what to land for. So what they sampled stays, as
@@ -743,7 +743,7 @@ def _stops(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: fl
     """The systems with a target, in no order."""
     in_system: dict[int, list[Target]] = {}
     for one in judged(species, found, now):
-        if one.planet.system_id64 not in found.been or _after_a_visit(one):
+        if one.planet.system_id64 not in found.been or after_a_visit(one):
             in_system.setdefault(one.planet.system_id64, []).append(one)
     stops = []
     for id64, targets in in_system.items():

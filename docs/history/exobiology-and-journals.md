@@ -156,7 +156,7 @@ decided. The words on the page are in the pull requests.
   not the planets beside it, where the same kind was only likely by their make
   or their count of signals: so the system came back for them. Now a system
   where a member has finished a sample and not lost it is offered again only
-  for what a map or a sighting names there (`targets._after_a_visit`); such
+  for what a map or a sighting names there (`targets.after_a_visit`); such
   planets stay on the system's own page and under "Life you flew past". And
   the plugin was told only of samples still on board, of the system sampled
   last. Now ED-Finder's answer with the stops also says what the commander

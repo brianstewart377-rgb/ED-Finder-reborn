@@ -115,6 +115,30 @@ def test_of_two_commanders_the_surest_word_is_said_of_a_species(monkeypatch):
     assert asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first], SEVEN + 1)) == {}
 
 
+# The first system on the page's list near Eta Carinae: two planets where Stratum Tectonicas is likely by their make.
+BY_CHANCE, DUMPS = int(j.YU_P_D4[0]), "spansh-system-dumps"
+
+
+def test_where_they_sampled_before_a_planet_they_left_is_no_target_and_its_life_is_told_as_ever():
+    """As on the list of targets (tests/test_plugin_targets.py): they were there, and what was only a chance
+    then is not offered now."""
+    before = life_of(BY_CHANCE, DUMPS)
+    assert sorted(name for name, one in before.items() if one.target is not None) == ["D 4", "D 6"]
+    assert not any(targets.after_a_visit(before[name].target) for name in ("D 4", "D 6"))
+    taken = before["D 4"].planet
+    after = life_of(BY_CHANCE, DUMPS, been=frozenset({BY_CHANCE}), sampled={taken.body_pk: {"stratum_07": real.RECORDED}})
+    assert list(after) == list(before)
+    # The one they sampled says so; the one they left is no target, and is told as before.
+    assert after["D 4"].target.sampled_at == real.RECORDED and after["D 6"].target is None
+    assert (after["D 6"].signals, after["D 6"].kinds, after["D 6"].walked) == (before["D 6"].signals, before["D 6"].kinds, before["D 6"].walked)
+    # What a map names there stays a target.
+    mapped = replace(before["D 6"].planet, signals={"Biological": 2}, signals_at=real.RECORDED, genera=frozenset({"Stratum", "Bacterium"}))
+    found_ = real.system_alone(BY_CHANCE, DUMPS)
+    named = life_of(BY_CHANCE, DUMPS, been=frozenset({BY_CHANCE}), sampled={taken.body_pk: {"stratum_07": real.RECORDED}},
+                    planets=[mapped if one.body_pk == mapped.body_pk else one for one in found_.planets])
+    assert named["D 6"].target is not None and named["D 6"].target.sampled_at is None
+
+
 def test_the_address(site, monkeypatch):  # noqa: F811
     async def start_system(_, _schema, id64):
         return {"id64": id64, "name": "Stock 14 Sector GW-W d1-14", "x_ly": 1.0, "y_ly": 2.0, "z_ly": 3.0} if id64 == SEVEN else None

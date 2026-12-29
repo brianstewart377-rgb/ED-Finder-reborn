@@ -4,6 +4,8 @@ For the System page, and for any name a member hears or passes. It is the target
 reading (targets.py) of one system, with two things that a list of targets leaves out: the
 planets where none of the well paid species is likely, by what all the life on them pays
 (all_life.py), and a system people live or build in, where the first-time bonus is gone or may be.
+In a system where the member has sampled before, a planet is a target only as the list has it
+(``targets.after_a_visit``); what all its life pays is said as ever.
 
 Worked out when a member opens the page, and small: the bodies of one system
 (``bodies_system_idx``), at most ``PLANETS_MAX`` of them, and what is known of those. Each
@@ -87,6 +89,9 @@ def planets(found: targets.Found, now: datetime) -> list[Planet]:
     told = []
     for planet in found.planets:
         signals, target = rules.life_signals(planet), likely.get(planet.body_pk)
+        if target is not None and planet.system_id64 in found.been and not targets.after_a_visit(target):
+            # They sampled in this system before: what was only a chance then is no target now, as on the list.
+            target = None
         if not rules.can_be_landed_on(planet) or signals == 0 and target is None and not planet.genera:
             continue
         bodies, mine = found.neighbours.get(planet.system_id64, {}), found.sampled.get(planet.body_pk, {})
