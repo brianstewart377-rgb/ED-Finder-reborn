@@ -84,6 +84,8 @@ HERE_ROWS = 10
 PANEL_TOP, PANEL_UP_MOST, PANEL_DOWN_MOST = 150, -3, 11
 NOTE_LEFT, NOTE_TOP = WIDE // 2, 100
 NOTE_SECONDS = 8.0
+# Between a warning and the note below it; and how far left of the middle its plain lines begin.
+ABOVE_GAP, ABOVE_PLAIN_LEFT = 10, 200
 # One that waited so long is not said any more.
 NOTE_OLD_SECONDS = 30.0
 EXAMPLE_SECONDS = 30.0
@@ -100,8 +102,10 @@ COLUMNS = (0, 182, 234, 280)
 # and must be seen before a white planet and black space.
 ON_NOTHING = ("#f07000", "#0095ff", "#f07000")
 GROUP, PREFIX, HERE_PREFIX, NOTE_PREFIX = "ED-Finder", "edfinder-tracker-", "edfinder-here-", "edfinder-note-"
+# A warning that stands over everything else, at the top: the SRV's fuel (edfinder_srv.py).
+ABOVE_PREFIX = "edfinder-above-"
 # The names the overlay keeps our pieces together by, as its user sees them: by the first part of a piece's name.
-GROUPS = ((PREFIX, "Tracker"), (HERE_PREFIX, "Here"), (NOTE_PREFIX, "Note"))
+GROUPS = ((PREFIX, "Tracker"), (HERE_PREFIX, "Here"), (NOTE_PREFIX, "Note"), (ABOVE_PREFIX, "Warning"))
 # A name of none of the groups: for asking EDMCModernOverlay whether it takes a message at all.
 ASKED = "edfinder-asked"
 
@@ -674,18 +678,19 @@ class OverGame:
         with the screen, and a place does. The overlay puts the point it is told where the
         left edge was given, so the width goes on top (edfinder_panels.py).
 
-        All three of ours are named each time, whichever is drawn first. The overlay switches off and on
+        All of ours are named each time, whichever is drawn first. The overlay switches off and on
         the groups it knows of at that moment ("!ovr off"): one that it first hears of later would stay on
         while the others are off, or the other way round."""
         for prefix, name in GROUPS[:2]:
             self._together(prefix, name, "nw" if side == LEFT else "ne", 0 if side == LEFT else panels.WIDTH)
-        self._together(NOTE_PREFIX, GROUPS[2][1], "top", 0)
+        for prefix, name in GROUPS[2:]:
+            self._together(prefix, name, "top", 0)
 
     def _together(self, prefix: str, name: str, anchor: str, offset: int) -> None:
         from overlay_plugin.overlay_api import define_plugin_group
         # The panels have a ground of their own; plugins before 0.19.0 asked for one.
         # All that are ours, each time: what is given takes the place of what was there.
-        define_plugin_group(plugin_group=GROUP, matching_prefixes=[PREFIX, HERE_PREFIX, NOTE_PREFIX], id_prefix_group=name, id_prefixes=[prefix],
+        define_plugin_group(plugin_group=GROUP, matching_prefixes=[prefix for prefix, _ in GROUPS], id_prefix_group=name, id_prefixes=[prefix],
                             id_prefix_group_anchor=anchor, id_prefix_offset_x=offset, id_prefix_offset_y=0,
                             background_color=panels.NOTHING, background_border_width=0)
 
@@ -710,6 +715,8 @@ class HereOverGame(OverGame):
         self.panel_told = panel_told
         self.new_notes = new_notes
         self.notes = Notes(self.clock)
+        # A warning to draw over all else, or None: something with ``panel()`` and ``lines()``.
+        self.above: "Callable[[], Any]" = lambda: None
         self.example_until = 0.0
         beside.here = self
 
@@ -761,6 +768,13 @@ class HereOverGame(OverGame):
         except Exception as failure:  # noqa: BLE001 - the panel is drawn without them
             self.troubled(NOT_WORKED_OUT % ("the short notes, %s" % said_by(failure)))
             return []
+
+    def _above_safely(self) -> Any:
+        try:
+            return self.above()
+        except Exception as failure:  # noqa: BLE001 - the rest is drawn without it
+            self.troubled(NOT_WORKED_OUT % ("the warning at the top, %s" % said_by(failure)))
+            return None
 
     def state(self) -> str:
         """One line for Settings: what stands in the way of the panels, or when one was last sent."""
@@ -823,14 +837,27 @@ class HereOverGame(OverGame):
         out: "dict[str, Any]" = {}
         if example or self.has_the_screen() or not (self.beside.on() and self.beside.has):
             out = panels.system_panel(told).drawn(self.prefix, *place.corner(), self.solid())
+        above = None if example else self._above_safely()
+        warned = above.panel() if above is not None else None
         if note is not None:
-            out.update(panels.note_panel(note).drawn(NOTE_PREFIX, NOTE_LEFT, NOTE_TOP, self.solid()))
+            # Below a warning, which has the top.
+            top = NOTE_TOP + (warned.high() + ABOVE_GAP if warned is not None else 0)
+            out.update(panels.note_panel(note).drawn(NOTE_PREFIX, NOTE_LEFT, top, self.solid()))
+        if warned is not None:
+            out.update(warned.drawn(ABOVE_PREFIX, NOTE_LEFT, NOTE_TOP, self.solid()))
         return out
 
+    def _above_lines(self) -> "list[tuple[str, str]]":
+        above = self._above_safely()
+        return above.lines() if above is not None else []
+
     def _seen(self) -> Any:
-        return tuple(self.told()[0]), self.has_the_screen(), self.beside.on() and self.beside.has
+        return tuple(self.told()[0]), self.has_the_screen(), self.beside.on() and self.beside.has, tuple(self._above_lines())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
+        """The older overlay's plain lines: a warning at the top in the middle, whichever has the screen."""
+        out = {"%s%d" % (ABOVE_PREFIX, number): (text, colour, NOTE_LEFT - ABOVE_PLAIN_LEFT, NOTE_TOP + number * LINE_HIGH)
+               for number, (text, colour) in enumerate(self._above_lines())}
         if not self.has_the_screen() and self.beside.on() and self.beside.has:
-            return {}
-        return lines_here(self.told()[0], place)
+            return out
+        return {**lines_here(self.told()[0], place), **out}

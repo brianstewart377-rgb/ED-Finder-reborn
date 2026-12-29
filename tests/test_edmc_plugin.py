@@ -1751,7 +1751,7 @@ HOOKS = {"plugin_start3", "plugin_stop", "plugin_app", "plugin_prefs", "prefs_ch
          "journal_entry", "journal_entry_cqc", "dashboard_entry", "cmdr_data", "cmdr_data_legacy", "capi_fleetcarrier",
          "capi_squadron", "critical_error", "shipyard_url", "system_url", "station_url", "inara_notify_location",
          "inara_notify_ship", "edsm_notify_system"}
-OURS = {"plugin_start3", "plugin_stop", "plugin_app", "plugin_prefs", "prefs_changed", "journal_entry", "cmdr_data",
+OURS = {"plugin_start3", "plugin_stop", "plugin_app", "plugin_prefs", "prefs_changed", "journal_entry", "dashboard_entry", "cmdr_data",
         "capi_fleetcarrier", "system_url"}
 
 

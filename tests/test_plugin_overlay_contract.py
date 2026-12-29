@@ -15,7 +15,7 @@ breaks one of these rules is a piece that a member never sees, with no error any
    switched the overlay off in between then saw the tracker's panel and never the system's or
    the example, and nothing said why.
 3. Words: a text that is not empty (an empty one takes the name away), a colour as "#RRGGBB",
-   the size "normal" or "large", whole numbers for the place.
+   the size "normal", "large" or "huge", whole numbers for the place.
 4. A box: the shape "rect", whole numbers for the place and a size above nothing, a colour and
    a fill as "#RRGGBB", or "#AARRGGBB" where the first two say how solid it is.
 5. A place is on the program's canvas of 1280 by 960, which it stretches to the game's window; a
@@ -39,7 +39,7 @@ from tests.test_edmc_plugin import plugin
 
 over = plugin.over_game
 COLOUR, SOLID_COLOUR = re.compile(r"#[0-9a-f]{6}\Z"), re.compile(r"#[0-9a-f]{6}([0-9a-f]{2})?\Z")
-SIZES, BYTES_MOST = ("normal", "large"), 16_384
+SIZES, BYTES_MOST = ("normal", "large", "huge"), 16_384
 PLACES = ("nw", "ne", "top")
 
 
@@ -105,7 +105,7 @@ def test_the_groups_are_all_named_before_the_first_piece_whichever_panel_is_firs
     flying.choices[over.ON_SETTING] = ""
     flying.here.one_round()
     assert flying.screen.came and not flying.build.drawn
-    assert [told["id_prefix_group"] for told in flying.screen.groups] == ["Tracker", "Here", "Note"]
+    assert [told["id_prefix_group"] for told in flying.screen.groups] == ["Tracker", "Here", "Note", "Warning"]
     assert broken(flying.screen) == []
 
 
@@ -115,7 +115,7 @@ def test_the_contract_catches_what_the_overlay_would_drop(flying):  # noqa: F811
     for kind, change, why in (
             ("shape", {"fill": "0b0e13"}, "no box"), ("shape", {"fill": "#0b0e1380ff"}, "no box"), ("shape", {"w": 0}, "no box"),
             ("shape", {"x": 1300}, "off the canvas"), ("message", {"x": 12.5}, "no whole number"), ("message", {"y": 2000}, "off the canvas"),
-            ("message", {"color": "orange"}, "no words"), ("message", {"size": "huge"}, "no words"), ("message", {"ttl": 0}, "no whole number"),
+            ("message", {"color": "orange"}, "no words"), ("message", {"size": "giant"}, "no words"), ("message", {"ttl": 0}, "no whole number"),
             ("message", {"text": "x" * 17_000}, "too long"), ("message", {"id": "edfinder-other-w01"}, "belongs to no group")):
         first = next(sent for one, sent in good if one == kind and (kind == "shape" or sent["text"]))
         flying.screen.came = [*good, (kind, {**first, **change})]
