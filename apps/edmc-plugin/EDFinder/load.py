@@ -115,6 +115,7 @@ it uses:
 - edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
 - edfinder_bank.py: how long your carrier's bank lasts: never sent;
 - edfinder_unsold.py: what the samples on board would pay, and where to sell them;
+- edfinder_srv.py: the warning before an SRV runs out of fuel: never sent;
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
@@ -174,7 +175,7 @@ def _own_file(name: str) -> Any:
 
 # The files nothing works without, each after those it uses: it finds them loaded.
 NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
-          "edfinder_unsold", "edfinder_sending",
+          "edfinder_unsold", "edfinder_srv", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
 # After the first that is not there, no other is tried.
@@ -192,10 +193,11 @@ if WHOLE:
     from edfinder_missed import Missed, Taken
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
+    from edfinder_srv import Srv
     from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
-    from edfinder_window import _at_the_map, _say_not_sent, _show_newer, _show_site, _stops_changed
+    from edfinder_window import _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _life_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
@@ -218,6 +220,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._carriers = Carriers()
     wiring._unsold = Unsold()
     wiring._this_pc = ThisPC(_config, wiring._ticked)
+    wiring._srv = Srv(_config, changed=_show_srv)
     if route is not None:
         wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running,
                                     explores=lambda: _explore_choice().on(), wants_unsold=wiring._wants_unsold,
@@ -232,6 +235,7 @@ def plugin_start3(plugin_dir: str) -> str:
         if over_game is not None:
             wiring._tracker.over = over_game.OverGame(wiring._tracker)
             wiring._over = over_game.HereOverGame(wiring._tracker.over, wiring._over_here, wiring._over_panel, wiring._new_notes)
+            wiring._over.above = wiring._srv_warning
         wiring._tracker.route = wiring._route
         if wiring._route is not None:
             wiring._route.shown_elsewhere = wiring._tracker.is_open
@@ -333,6 +337,8 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         if wiring._life is not None:
             wiring._life.follow(fid)
     wiring._now_in(entry)
+    if wiring._srv is not None and not is_beta:
+        wiring._srv.entry(entry)
     if wiring._tracker is not None:
         wiring._tracker.entry(entry, state, is_beta)
     if wiring._route is not None:
@@ -346,6 +352,16 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
     # Heard of while they were docking.
     _show_newer()
     return None
+
+
+def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
+    """Status.json, each time the game has written it anew. Only the SRV's warning reads it, and
+    nothing of it is sent. It comes often: edfinder_srv.py drops at once what says nothing new."""
+    if wiring._srv is not None and not is_beta:
+        try:
+            wiring._srv.status(entry)
+        except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
+            logger.exception("ED-Finder: could not read the SRV's fuel")
 
 
 def system_url(system_name: str) -> Optional[str]:
@@ -365,7 +381,7 @@ def cmdr_data(data: Any, is_beta: bool) -> Optional[str]:
 if not WHOLE:
     # Only load.py was copied over an older version, say. EDMC calls the hooks it finds
     # here: then only these two, which say what to do.
-    del plugin_stop, plugin_prefs, prefs_changed, capi_fleetcarrier, journal_entry, cmdr_data, system_url
+    del plugin_stop, plugin_prefs, prefs_changed, capi_fleetcarrier, journal_entry, dashboard_entry, cmdr_data, system_url
 
     def plugin_start3(plugin_dir: str) -> str:
         return PLUGIN_NAME

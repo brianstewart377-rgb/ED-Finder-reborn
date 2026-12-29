@@ -61,7 +61,7 @@ class Overlay:
     def send_message(self, msgid, text, color, x, y, ttl=4, size="normal"):
         if self.fails:
             raise self.fails
-        assert (size == "normal" or self.modern and size == "large") and 0 < ttl <= 60 and color.startswith("#")
+        assert (size == "normal" or self.modern and size in ("large", "huge")) and 0 < ttl <= 60 and color.startswith("#")
         self.calls.append(msgid)
         self.came.append(("message", {"id": msgid, "text": text, "color": color, "x": x, "y": y, "ttl": ttl, "size": size}))
         if text:
