@@ -14,6 +14,7 @@
     lifePays,
     namesOf,
     notCounted,
+    sampledBefore,
     withLife,
   } from './system-life';
   import type { SystemLife } from './system-life.svelte';
@@ -55,6 +56,7 @@
         {#each planets as one (one.body_id)}
           {@const name = shortBody(one, life.system.name)}
           {@const pays = lifePays(one, life.lived_in)}
+          {@const before = sampledBefore(one)}
           <li class:done={one.done}>
             {#if onbody}
               <button type="button" onclick={() => onbody(one.body_id)}
@@ -62,7 +64,10 @@
               >
             {:else}<strong>{name}</strong>{/if}
             <span class="what"
-              >{lifeOnPlanet(one)}{#if pays}<small>{pays}</small>{/if}</span
+              >{lifeOnPlanet(one)}{#if pays}<small>{pays}</small
+                >{/if}{#if before}<small data-testid="system-life-before"
+                  >{before}</small
+                >{/if}</span
             >
             {#if one.done}
               <Badge tone="quiet">Sampled</Badge>

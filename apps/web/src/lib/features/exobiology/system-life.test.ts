@@ -15,7 +15,12 @@ import type { ExobiologySystemLife } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-system.json';
 import recordedOpen from '../../../../cypress/fixtures/journeys/exobiology-system-not-counted.json';
-import { lifeInAll, lifeOfBody, lifeOnPlanet } from './system-life';
+import {
+  lifeInAll,
+  lifeOfBody,
+  lifeOnPlanet,
+  sampledBefore,
+} from './system-life';
 import SystemLife from './SystemLifeTestHost.svelte';
 
 vi.mock('$lib/api/client', () => ({ getExobiologySystem: vi.fn() }));
@@ -75,6 +80,30 @@ describe('the words', () => {
     expect(lifeOnPlanet({ ...THREE, kinds: [] })).toBe('3 life signals');
   });
 
+  it('say what became of what they sampled there, on whichever PC', () => {
+    const stratum = { name: 'Stratum Tectonicas', fate: 'sold' as const };
+    const of = (...sampled_kinds: (typeof THREE)['sampled_kinds']) =>
+      sampledBefore({ ...THREE, sampled_kinds });
+    expect(sampledBefore(THREE)).toBeNull();
+    expect(of(stratum)).toBe('You sampled Stratum Tectonicas: sold');
+    expect(of(stratum, { name: 'Bacterium Aurasus', fate: 'sold' })).toBe(
+      'You sampled Stratum Tectonicas and Bacterium Aurasus: sold',
+    );
+    expect(
+      of(
+        stratum,
+        { name: 'Bacterium Aurasus', fate: 'on_board' },
+        { name: 'Tussock Ventusa', fate: 'lost' },
+        { name: 'Frutexa Acus', fate: 'gone' },
+      ),
+    ).toBe(
+      'You sampled Stratum Tectonicas: sold; Bacterium Aurasus: on board; Tussock Ventusa: lost, so it is there to sample again; Frutexa Acus: no longer on board',
+    );
+    // An answer from before the site said it.
+    const older = { ...THREE, sampled_kinds: undefined };
+    expect(sampledBefore(older)).toBeNull();
+  });
+
   it("have one line for a body's own row, and none where nothing is known", () => {
     expect(lifeOfBody(open, open.planets[0].body_id)).toBe(
       'Stratum Tectonicas and 1 more, 21 M, or 103 M with the bonus',
@@ -116,9 +145,28 @@ describe('the panel', () => {
     });
     render(SystemLife, { id64: open.system.id64 });
     expect(await panel()).toHaveTextContent('1 of 2 sampled');
+    expect(screen.queryByTestId('system-life-before')).toBeNull();
     expect(screen.getByTestId('system-life-open')).toHaveTextContent(
       'Nobody has counted the life on 3 and 4.',
     );
+  });
+
+  it('says on a planet what became of the samples they took there before', async () => {
+    const [first, ...rest] = open.planets;
+    const sampled_kinds = [
+      { name: 'Stratum Tectonicas', fate: 'sold' as const },
+    ];
+    asked.mockResolvedValue({
+      ...open,
+      planets: [{ ...first, sampled: 1, sampled_kinds }, ...rest],
+    });
+    render(SystemLife, { id64: open.system.id64 });
+    const [row] = within(await panel()).getAllByRole('listitem');
+    expect(within(row).getByTestId('system-life-before')).toHaveTextContent(
+      'You sampled Stratum Tectonicas: sold',
+    );
+    expect(row).toHaveTextContent('1 of 2 sampled');
+    expect((await axe.run(document.body)).violations).toEqual([]);
   });
 
   it('says that the bonus is gone where people live, on no planet of its own', async () => {
