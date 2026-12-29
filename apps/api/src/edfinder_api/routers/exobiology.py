@@ -35,14 +35,15 @@ import uuid
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api import playing
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import (
-    all_life, along, cells, codex, codex_marks, flown_past, in_system, jump_range, ranking, rules, targets)
+    all_life, along, cells, codex, codex_marks, flown_past, in_system, jump_range, my_samples, ranking, rules, targets,
+    unsold_now)
 from edfinder_api.haul import heard, keys
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
@@ -256,6 +257,15 @@ class ExobiologyKindHere(_Model):
     known: bool
 
 
+class ExobiologySampledKind(_Model):
+    """A species the member finished on a planet, and what became of the sample."""
+
+    name: str
+    # "on_board"; "sold"; "lost": they died with it unsold, so it is there to be sampled again;
+    # "gone": it is off the board and no line says how (my_samples.Before).
+    fate: Literal["on_board", "sold", "lost", "gone"]
+
+
 class ExobiologyPlanetLife(_Model):
     """What lives on one planet of a system."""
 
@@ -274,6 +284,9 @@ class ExobiologyPlanetLife(_Model):
     # How many kinds the member has sampled there, and whether that is all of them.
     sampled: int
     done: bool
+    # Each of those, and what became of it, with what a death took beside them; empty where that
+    # could not be worked out in a moment.
+    sampled_kinds: list[ExobiologySampledKind] = Field(default_factory=list)
 
 
 class ExobiologySystemLife(_Model):
@@ -624,8 +637,11 @@ async def exobiology_targets(
             start = await targets.start_system(connection, schema, id64, user.account_id)
             if start is None:
                 raise HTTPException(404, "ED-Finder does not have that system.")
+            # A system is left behind by the commander who sampled there: the one it is asked for, where one is named.
+            whose = await _whose(connection, user.account_id, commander)
             found = await targets.read(connection, schema, chosen.species,
-                                       (start["x_ly"], start["y_ly"], start["z_ly"]), radius_ly, user.account_id)
+                                       (start["x_ly"], start["y_ly"], start["z_ly"]), radius_ly, user.account_id,
+                                       targets.Asked(whose=[whose.commander_id] if whose else None))
             marks = await codex_marks.read(connection, schema, user.account_id, chosen.species, found)
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a search of %s ly was ended after %s ms", radius_ly, targets.STATEMENT_TIMEOUT_MS)
@@ -638,9 +654,17 @@ async def exobiology_targets(
     return result
 
 
+def _sampled_kinds(before: Sequence[my_samples.Before]) -> list[ExobiologySampledKind]:
+    return [ExobiologySampledKind(
+        name=str(my_samples.PRICES.get(one.sample.species, {}).get("name") or one.sample.called or one.sample.species)[:120],
+        fate=one.fate) for one in before]  # type: ignore[arg-type]
+
+
 def system_answer(start: ExobiologyPlace, found: targets.Found, population: int | None, now: datetime,
-                  marks: codex_marks.Marks = NO_MARKS) -> ExobiologySystemLife:
-    """The answer, from what was read."""
+                  marks: codex_marks.Marks = NO_MARKS,
+                  before: Mapping[str, Sequence[my_samples.Before]] | None = None) -> ExobiologySystemLife:
+    """The answer, from what was read. ``before``: what the member sampled there, by the game's number
+    of the planet (``unsold_now.before_in``)."""
     marked = _marked(marks, found)
     return ExobiologySystemLife(system=start, lived_in=population is not None, nobody_lives_yet=population == 0,
                                 planets=[ExobiologyPlanetLife(
@@ -648,7 +672,9 @@ def system_answer(start: ExobiologyPlace, found: targets.Found, population: int 
         kinds=[ExobiologyKindHere(name=kind.name, known=kind.known) for kind in one.kinds], all_life=_all_life(one.all_life),
         walked=_walked(one.walked), bonus=_bonus(one.bonus),
         target=one.target and _target(one.target, found.systems[one.planet.system_id64], marked),
-        sampled=len(one.sampled), done=one.done) for one in in_system.planets(found, now)])
+        sampled=len(one.sampled), done=one.done,
+        sampled_kinds=_sampled_kinds((before or {}).get(str(one.planet.frontier_body_id), ())))
+        for one in in_system.planets(found, now)])
 
 
 @router.get("/system/{system}", response_model=ExobiologySystemLife, operation_id="getExobiologySystem")
@@ -671,11 +697,15 @@ async def exobiology_system(request: Request, response: Response,
                 raise HTTPException(404, "ED-Finder does not have that system.", headers=PRIVATE)
             found, population = await in_system.read(connection, schema, user.account_id, start)
             marks = await codex_marks.read(connection, schema, user.account_id, in_system.SPECIES, found)
+            # Only where they have sampled on one of these planets, and then mostly from memory.
+            before = await unsold_now.before_in(
+                connection, user.account_id, [one["commander_id"] for one in await verified_commanders(connection, user.account_id)],
+                id64) if found.sampled or found.lost else {}
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: the life of a system could not be read in time")
         raise HTTPException(503, WAY_TOO_SLOW, headers=PRIVATE) from error
     result = system_answer(ExobiologyPlace(id64=str(start["id64"]), name=start["name"]), found, population,
-                           datetime.now(timezone.utc), marks)
+                           datetime.now(timezone.utc), marks, before)
     log_slow("exobiology_system", (time.monotonic() - started) * 1000)
     return result
 

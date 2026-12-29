@@ -655,6 +655,28 @@ def test_soon_after_a_jump_it_is_asked_how_far_the_samples_have_to_go_now(pilot)
     assert pilot.later(1) == waits - 1
 
 
+def test_while_the_site_has_them_a_jump_behind_it_is_asked_soon_again_a_few_times(pilot):
+    """What they sampled before in a system comes for the one ED-Finder last saw them in, and the jump's own
+    line may still be on its way there."""
+    soon, every, here, before = plugin.route.JUMPED_SECONDS, plugin.route.GAME_EVERY_SECONDS, 10477373803, 164098653
+
+    def seen_in(system):
+        return lambda: (200, {"moved": False, "route": None, "unsold": {"worth_cr": 0, "samples": 0, "before_in": system}})
+    pilot.route.wants_unsold = lambda: True
+    pilot.line("Music", {"FID": ONE})
+    pilot.line("FSDJump", {"FID": ONE}, SystemAddress=here)
+    pilot.site.answers = [seen_in(str(before)), seen_in(str(here))]
+    assert pilot.later() == soon and pilot.later(soon) == every
+    # One that never catches up is asked so a few times and then every minute, as ever.
+    pilot.site.answers = [seen_in(str(before))] * (plugin.route.BEHIND_TIMES + 2)
+    assert [pilot.later(every)] + [pilot.later(soon) for _ in range(plugin.route.BEHIND_TIMES)] == \
+        [soon] * plugin.route.BEHIND_TIMES + [every]
+    assert pilot.later(every) == every and pilot.site.answers == []
+    # One that does not say where it saw them, as before 0.25.2, is asked no sooner.
+    pilot.site.answers = [seen_in(None)]
+    assert pilot.later(every) == every
+
+
 def test_failing_again_and_again_waits_longer_and_a_refused_key_waits_for_the_settings(pilot):
     pilot.site.answers = [OSError("no way")] * 4 + [401]
     waits = [pilot.later()]

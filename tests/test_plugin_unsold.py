@@ -33,6 +33,7 @@ from edfinder_api.journal import holes  # noqa: E402
 from edfinder_api.journal.commanders import verified_commanders  # noqa: E402
 from edfinder_api.journal.event_contract import EXPLORATION_READER  # noqa: E402
 from edfinder_api.routers import exobiology, exobiology_samples, my_route, plugin_events, plugin_journal, v3_journal  # noqa: E402
+from tests import test_flown_past as flown  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 from tests.test_my_samples import WALKED_BEFORE  # noqa: E402
@@ -46,6 +47,7 @@ MILLION = my_samples.OnBoard(1_000_000, 1, datetime(2026, 12, 20, tzinfo=timezon
 @pytest.fixture(autouse=True)
 def nothing_is_known_yet(monkeypatch):
     monkeypatch.setattr(unsold_now, "_kept", {})
+    monkeypatch.setattr(unsold_now, "_here", {})
     monkeypatch.setattr(unsold_now, "_sampled", type(unsold_now._sampled)())
     monkeypatch.setattr(changes, "_counts", {})
 
@@ -197,6 +199,8 @@ class Plugin:
         found = answer.json()["unsold"]
         # Looked at by itself, in the test of it below.
         self.sampled = found.pop("sampled") if found else None
+        # And what they sampled before where they are now.
+        self.before = (found.pop("before_in"), found.pop("before"), found.pop("left_before")) if found else None
         return found and {name: value for name, value in found.items()
                           if value not in (None, []) or not name.startswith(("sell_", "not_sent_"))}
 
@@ -291,6 +295,50 @@ def test_what_is_sampled_where_they_sampled_last_comes_with_it_for_the_other_pc(
     assert first == [(j.WU_F_A2[0], j.WU_F_A2[1], frutexa["Genus"], my_samples.species_code(frutexa["Species"]), "Frutexa Acus", False, 3),
                      begun]
     assert second == [] and sold == [begun]
+
+
+@pytest.mark.db
+def test_what_they_sampled_before_where_they_are_now_comes_with_it_whatever_became_of_it(through_the_plugin):
+    """The case of 29 December 2026: sampled and sold on one PC, and back in that system on the other,
+    whose game has no line of it. Both PCs send, so the site has it all."""
+    there, away = (str(f.BY_NAME[name]["id64"]) for name in (f.WU_F, f.YU_P))
+    frutexa, concha = (j.sold_entry(name) for name in ("Frutexa Acus", "Concha Labiata"))
+
+    async def scenario(plugin, times):
+        async def after(*lines):
+            await plugin.sends(*lines)
+            await plugin.asks(unsold=True)
+            system, samples, left = plugin.before
+            return system, [(one["system"], one["body"], one["body_name"], one["species"], one["fate"]) for one in samples], left
+        counted = j.changed(flown.FROM_AFAR, DAY(1), SystemAddress=int(there), BodyID=j.WU_F_A3[1],
+                            Signals=[{**flown.LIFE, "Count": 2}])
+        first = await after(f.jump(f.ETA, f.WU_F, DAY(1)), j.scanned(j.WU_F_A2, DAY(1)), counted,
+                            j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), logged=False))
+        whole = plugin.before[1]
+        begun = await after(j.sampled("Concha Labiata", j.WU_F_A3, DAY(2), "Log", logged=True))
+        left = await after(f.jump(f.WU_F, f.YU_P, DAY(3)), j.sale(["Frutexa Acus"], DAY(3)))
+        back = await after(f.jump(f.YU_P, f.WU_F, DAY(4)))
+        # Nobody else's commander is told of it, and not their own other one.
+        await plugin.asks(SECOND_FID, unsold=True)
+        other = plugin.before
+        # The other planet's, taken now and lost: that one is there to be sampled again.
+        died = await after(j.sampled("Concha Labiata", j.WU_F_A3, DAY(5)), j.changed(j.DIED, DAY(6)))
+        return first, whole, begun, left, back, other, died
+
+    first, whole, begun, left, back, other, died = through_the_plugin(scenario)
+    a2 = (there, j.WU_F_A2[1], "%s %s" % (j.WU_F_A2[2], j.WU_F_A2[3]), my_samples.species_code(frutexa["Species"]))
+    assert first == (there, [(*a2, "on_board")], 1)
+    assert whole == [{"system": there, "body": j.WU_F_A2[1], "body_name": a2[2], "genus": frutexa["Genus"],
+                      "genus_name": frutexa["Genus_Localised"], "species": a2[3], "name": "Frutexa Acus", "logged": False,
+                      "fate": "on_board"}]
+    # One that is begun is not finished: it comes as before, with what is on board.
+    assert begun == first
+    # Somewhere else there is nothing to say; and back there it is sold.
+    assert left == (away, [], 0)
+    assert back == (there, [(*a2, "sold")], 1)
+    assert other == (None, [], 0)
+    # No scan named the other planet: the plugin has the game's number of it.
+    assert died == (there, [(*a2, "sold"), (there, j.WU_F_A3[1], None, my_samples.species_code(concha["Species"]), "lost")], 1)
 
 
 @pytest.mark.db

@@ -96,7 +96,9 @@ naming one of them as the next target. For that too nothing is sent: not which t
 the window shows. And with the answer about the unsold samples comes what is on board from the
 system where the commander sampled last, and what is begun there, from every PC of theirs:
 the planets in the window mark it (edfinder_life.py), so that a planet begun on one PC is not
-begun anew on the other.
+begun anew on the other. And what they sampled before in the system that ED-Finder last saw them
+in, whatever became of it: sold, lost or on board (version 0.25.2). ED-Finder knows that system
+from the jump that is sent to it anyway, where exploration is sent; nothing is sent for this.
 
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.

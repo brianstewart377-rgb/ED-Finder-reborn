@@ -97,6 +97,27 @@ export function lifePays(
   return pays && paysInWords(pays, livedIn);
 }
 
+const FATES = {
+  on_board: 'on board',
+  sold: 'sold',
+  lost: 'lost, so it is there to sample again',
+  gone: 'no longer on board',
+} as const;
+
+/** What became of what they sampled there, on whichever PC: "You sampled Stratum
+ * Tectonicas: sold", "You sampled Stratum Tectonicas and Bacterium Aurasus: on
+ * board". Kinds that went different ways are said apart. Null where nothing says. */
+export function sampledBefore(one: ExobiologyPlanetLife): string | null {
+  const kinds = one.sampled_kinds ?? [];
+  if (kinds.length === 0) return null;
+  const fates = [...new Set(kinds.map(({ fate }) => fate))];
+  const each = fates.map(
+    (fate) =>
+      `${inARow(kinds.filter((kind) => kind.fate === fate).map(({ name }) => name))}: ${FATES[fate]}`,
+  );
+  return `You sampled ${each.join('; ')}`;
+}
+
 /** One planet in a line, for a body's own row: "Stratum Tectonicas and 1 more, 21 M,
  * or 104 M with the bonus". Null where there is no life on it to speak of. */
 export function lifeOfBody(
