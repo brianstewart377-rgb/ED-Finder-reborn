@@ -93,7 +93,8 @@ NEWS_SECONDS = 60.0
 
 # What ED-Finder says became of a sample from before, and the words for each.
 ON_BOARD, SOLD, LOST, GONE = "on_board", "sold", "lost", "gone"
-BEFORE = {SOLD: SOLD, GONE: "sampled before"}
+# "no longer on board" is the site's word for it too (the web's system-life.ts).
+BEFORE = {SOLD: SOLD, GONE: "no longer on board"}
 LOST_BEFORE = "lost before"
 ALL_BEFORE = "You sampled all of it here before"
 # Of so many systems ED-Finder's last word of that is kept.
@@ -669,7 +670,7 @@ class Planets:
         # The bodies they were told of when they came near, and whether of the one they leave behind.
         self.neared: "set[int]" = set()
         self.said_left = False
-        # ED-Finder says that they finished a sample here before and did not lose it; and on how
+        # ED-Finder says that they finished a sample here that this PC's game has no line of, and did not lose it; and on how
         # many planets here their journals count more life than they took.
         self.been = False
         self.left_before = 0
@@ -954,7 +955,6 @@ class Planets:
             if one.get("system") != str(self.system) or not a_body(number) or not isinstance(genus, str) or not genus \
                     or fate not in (ON_BOARD, SOLD, LOST, GONE):
                 continue
-            been = been or fate != LOST
             planet = self._planet(number)
             fresh = genus.casefold() not in planet.kinds
             kind = self._kind(planet, {"Genus": genus, "Genus_Localised": one.get("genus_name")})
@@ -976,6 +976,8 @@ class Planets:
                     kind.sold, kind.before = True, fate
             elif not kind.taken:
                 kind.done, kind.sold, kind.taken, kind.told, kind.before = True, True, SAMPLES, True, fate
+            # Before: by ED-Finder's word and not by this PC's game, which has the visit they are on now.
+            been = been or (kind.done and (kind.told or kind.before in BEFORE))
             if (kind.done, kind.sold, kind.before, kind.taken) == was and not fresh:
                 continue
             species, name, logged, called = one.get("species"), one.get("name"), one.get("logged"), one.get("body_name")
