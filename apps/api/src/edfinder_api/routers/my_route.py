@@ -22,7 +22,8 @@ its PC sends exploration (haul/heard.py), asks for their stops, or moves on and 
 the next stop, and which plugin the site gives out and which targets were marked on
 the page, and which of the member's carriers is about to jump. Where it asks, also what the samples that
 the commander who is flying has not sold are worth (exobiology/unsold_now.py) and the nearest place to
-sell them (exobiology/sell_now.py), and what another PC of the member's sends (haul/sent_elsewhere.py). When it does not say who is flying it is given the list sent last, and
+sell them (exobiology/sell_now.py), with what they sampled before in the system they are in and what became
+of it (``unsold_now.before_here``), and what another PC of the member's sends (haul/sent_elsewhere.py). When it does not say who is flying it is given the list sent last, and
 whose that is. Only the member's own, always. Nothing is here unless they pressed
 "Send to EDMC".
 """
@@ -31,7 +32,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timezone
 import math
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 import uuid
 
 import asyncpg
@@ -137,6 +138,27 @@ class PluginSampled(BaseModel):
     finished: bool = True
 
 
+class PluginSampledBefore(BaseModel):
+    """A sample the commander who is flying finished before in the system they are in, on any PC of
+    theirs, and what became of it."""
+    model_config = ConfigDict(extra="forbid")
+
+    # The system's number, as text, the game's own number of the planet in it, and what their
+    # journals call the planet.
+    system: str
+    body: int
+    body_name: Optional[str] = None
+    # As in ``PluginSampled``.
+    genus: str
+    genus_name: Optional[str] = None
+    species: str
+    name: Optional[str] = None
+    logged: Optional[bool] = None
+    # "on_board"; "sold": a sale names it; "lost": they died with it unsold, so it is there to be
+    # sampled again; "gone": it is off the board and no line says how (my_samples.Before).
+    fate: Literal["on_board", "sold", "lost", "gone"]
+
+
 class PluginUnsold(BaseModel):
     """The samples that the commander who is flying has not sold, as the Exobiology page counts
     them: finished ones, with the bonus where it is known to be there. No scans, and none from
@@ -163,6 +185,13 @@ class PluginUnsold(BaseModel):
     # a plugin from 0.25.0 on marks it in its window, so that a planet begun on one PC is not
     # begun anew on the other. Nothing where that cannot be read as numbers.
     sampled: list[PluginSampled] = Field(default_factory=list)
+    # The system the site last saw them in, by its number, and every sample they finished there
+    # before, from every PC, with what became of it: a plugin from 0.25.2 on marks those too, sold
+    # or lost as they are. And on how many other planets there their journals count life that they
+    # never sampled. Nothing where the site does not know where they are.
+    before_in: Optional[str] = None
+    before: list[PluginSampledBefore] = Field(default_factory=list)
+    left_before: int = 0
 
 
 def _word(said: object) -> Optional[str]:
@@ -174,6 +203,15 @@ def _sampled(found: Iterable[my_samples.Sample]) -> list[PluginSampled]:
                           species=one.species, name=_word(one.called), logged=one.was_logged, scans=one.scans,
                           finished=one.finished)
             for one in found if one.system_id64.isascii() and one.system_id64.isdigit()
+            and one.body_id.isascii() and one.body_id.isdigit()]
+
+
+def _before(here: unsold_now.Here) -> list[PluginSampledBefore]:
+    return [PluginSampledBefore(system=one.system_id64, body=int(one.body_id), body_name=_word(here.names.get(one.body_id)),
+                                genus=one.genus, genus_name=_word(one.genus_called), species=one.species,
+                                name=_word(one.called), logged=one.was_logged, fate=before.fate)  # type: ignore[arg-type]
+            for before in here.samples for one in [before.sample]
+            if one.genus and one.system_id64.isascii() and one.system_id64.isdigit()
             and one.body_id.isascii() and one.body_id.isdigit()]
 
 
@@ -404,6 +442,9 @@ async def ask_plugin_route(
             unsold = PluginUnsold(worth_cr=found.worth_cr, samples=found.samples, as_of=found.read_to,
                                   not_sent_from=await unsold_now.not_sent_from(conn, account, flying["journal_fid"], found),
                                   sampled=_sampled(found.last))
+            here = await unsold_now.before_here(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]), found)
+            if here is not None:
+                unsold.before_in, unsold.before, unsold.left_before = here.system_id64, _before(here), here.left
             if body.sell and found.worth_cr >= sell_now.WORTH_SAYING:
                 buys = await sell_now.of(conn, account, targets.Whose(flying["commander_id"], flying["journal_fid"]))
                 if buys is not None:

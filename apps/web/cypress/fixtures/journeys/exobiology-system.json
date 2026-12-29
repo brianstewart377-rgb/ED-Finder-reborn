@@ -137,25 +137,33 @@
         "kinds": [
           {
             "genus": "Stratum",
-            "species": ["Stratum Tectonicas"],
+            "species": [
+              "Stratum Tectonicas"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           },
           {
             "genus": "Cactoida",
-            "species": ["Cactoida Vermis"],
+            "species": [
+              "Cactoida Vermis"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           },
           {
             "genus": "Tussock",
-            "species": ["Tussock Virgam"],
+            "species": [
+              "Tussock Virgam"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           },
           {
             "genus": "Clypeus",
-            "species": ["Clypeus Margaritus"],
+            "species": [
+              "Clypeus Margaritus"
+            ],
             "chance": 1.0,
             "new_for_codex": []
           }
@@ -201,7 +209,8 @@
         "sampled_at": null
       },
       "sampled": 0,
-      "done": false
+      "done": false,
+      "sampled_kinds": []
     },
     {
       "body_id": "540432448140331675",
@@ -234,7 +243,8 @@
       },
       "target": null,
       "sampled": 0,
-      "done": false
+      "done": false,
+      "sampled_kinds": []
     },
     {
       "body_id": "576461245159295643",
@@ -267,7 +277,8 @@
       },
       "target": null,
       "sampled": 0,
-      "done": false
+      "done": false,
+      "sampled_kinds": []
     }
   ]
 }

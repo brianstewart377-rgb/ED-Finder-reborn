@@ -21,6 +21,14 @@ It may take ``LONGEST_SECONDS``, and a statement ``STATEMENT_TIMEOUT_MS``. Where
 not enough, or the database refuses, nothing is said, and it is not tried again for
 ``AFTER_TROUBLE``: the stops are what the plugin asks for, and they wait for nothing.
 
+``before_here``: what the commander sampled before in the system they are in now, on any
+PC, and what became of it, so that the plugin on a PC that never saw it marks it. It is in
+what was worked out already (``my_samples.became``), so for it only the newest line of theirs
+that names a system is read, one row by the index of their lines in order of time. Where
+they did sample there before, which is seldom, two more small reads tell what their own
+journals call those planets and on how many others there they counted life; those are kept
+until they move or sample.
+
 ``not_sent_from``: some of them may be sold, on a PC from which that never came. The sum
 stays as it is, and the pages say the same beside it. That is read each time, as it changes
 with what a PC sends and with nothing else.
@@ -29,6 +37,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
+from collections.abc import Mapping, Sequence
 import logging
 import time
 from typing import Final, NamedTuple, Optional
@@ -37,7 +46,7 @@ import uuid
 import asyncpg
 
 from edfinder_api import changes
-from edfinder_api.exobiology import my_samples
+from edfinder_api.exobiology import flown_past, my_samples, targets
 from edfinder_api.haul import heard
 
 log = logging.getLogger("ed_finder")
@@ -81,6 +90,77 @@ async def of(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id
         log.warning("exobiology: what is unsold could not be read for the plugin: %s", type(error).__name__)
     _kept[account_id, commander_id] = _Kept(stands, now + lasts, what)
     return what
+
+
+class Here(NamedTuple):
+    """The system the site last saw a commander in, and what they sampled there before."""
+
+    system_id64: str
+    # The oldest first, at most ``my_samples.LAST_MAX``.
+    samples: tuple[my_samples.Before, ...] = ()
+    # What their journals call each of those planets, by the game's number of it.
+    names: Mapping[str, str] = {}
+    # On how many other planets there the member's journals count life, with no sample of this
+    # commander's that they still have or sold.
+    left: int = 0
+
+
+_here: dict[tuple[uuid.UUID, uuid.UUID], tuple[tuple[int, int], float, Here]] = {}
+
+
+async def before_here(connection: asyncpg.Connection, account_id: uuid.UUID, whose: targets.Whose,
+                      found: my_samples.OnBoard) -> Optional[Here]:
+    """For one of the member's own commanders; the caller knows that. None where the site does not
+    know where they are, or that could not be read in a moment. Call it outside a transaction."""
+    stands = (changes.count(account_id, changes.SOLD), _sampled[account_id])
+    try:
+        async with asyncio.timeout(LONGEST_SECONDS), connection.transaction(readonly=True):
+            await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
+            row = await connection.fetchrow(targets.JOURNAL_OF_ONE_SQL, account_id, list(targets._TRAVELLED),
+                                            whose.commander_id)
+            system = row and row["system_id64"]
+            if not system:
+                return None
+            samples = found.before.get(system, ())[-my_samples.LAST_MAX:]
+            if not samples:
+                return Here(system)
+            kept = _here.get((account_id, whose.commander_id))
+            if kept is not None and kept[0] == stands and time.monotonic() < kept[1] and kept[2].system_id64 == system:
+                return kept[2]
+            planets = sorted({one.sample.body_id for one in samples})
+            names = {named["body_id"]: named["body_name"] for named in await connection.fetch(
+                my_samples.NAMES_SQL, account_id, [system] * len(planets), planets) if named["body_name"]}
+            taken = {one.sample.body_id for one in samples if one.fate != my_samples.LOST}
+            counted = await flown_past.passed_in(connection, account_id, [int(system)]) if system.isascii() and system.isdigit() \
+                and int(system) <= targets.BIGGEST_ID else []
+            here = Here(system, samples, names, sum(str(one.body_id) not in taken for one in counted))
+    except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError) as error:
+        log.warning("exobiology: what was sampled before could not be read for the plugin: %s", type(error).__name__)
+        return None
+    _here[account_id, whose.commander_id] = (stands, time.monotonic() + LASTS, here)
+    return here
+
+
+# The surest first: what one commander still has says more than what another sold.
+_SUREST: Final = (my_samples.ON_BOARD, my_samples.SOLD, my_samples.GONE, my_samples.LOST)
+
+
+async def before_in(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
+                    system_id64: int) -> dict[str, list[my_samples.Before]]:
+    """For a system's own page: what these commanders of the member's sampled there, by the game's
+    number of the planet, each species once with the surest of what became of it. Nothing new is
+    read where ``of`` has it in memory. Call it outside a transaction."""
+    each: dict[tuple[str, str], my_samples.Before] = {}
+    for commander_id in commanders:
+        found = await of(connection, account_id, commander_id)
+        for one in found.before.get(str(system_id64), ()) if found is not None else ():
+            place = (one.sample.body_id, one.sample.species)
+            if place not in each or _SUREST.index(one.fate) < _SUREST.index(each[place].fate):
+                each[place] = one
+    planets: dict[str, list[my_samples.Before]] = {}
+    for (body, _), one in sorted(each.items(), key=lambda kept: kept[1].sample.at):
+        planets.setdefault(body, []).append(one)
+    return planets
 
 
 async def not_sent_from(connection: asyncpg.Connection, account_id: uuid.UUID, journal_fid: str,

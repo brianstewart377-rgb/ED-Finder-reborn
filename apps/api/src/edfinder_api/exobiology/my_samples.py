@@ -514,18 +514,23 @@ def _place(sample: Sample) -> tuple[str, str, str]:
     return sample.system_id64, sample.body_id, sample.species
 
 
-def _take_sold(samples: dict[tuple[str, str, str], Sample], entry: Mapping[str, Any], exactly: bool = False) -> bool:
-    """Takes the sample a line of a sale is about out of ``samples``, if it is
-    there. ``exactly``: not one of another colour, where there is none of its own."""
+def _sold_of(samples: dict[tuple[str, str, str], Sample], entry: Mapping[str, Any], exactly: bool = False) -> Sample | None:
+    """Takes the sample a line of a sale is about out of ``samples``, and gives it; None
+    where it is not there. ``exactly``: not one of another colour, where there is none of its own."""
     species, variant = species_code(entry.get("Species")), species_code(entry.get("Variant"))
     alike = [one for one in samples.values() if one.species == species]
     alike = [one for one in alike if one.variant == variant] or ([] if exactly else alike)
     if not alike:
-        return False
+        return None
     paid_bonus = _credits(entry.get("Bonus")) > 0
     sold = min(alike, key=lambda one: (one.was_logged is paid_bonus, one.was_logged is None, one.at))
     del samples[_place(sold)]
-    return True
+    return sold
+
+
+def _take_sold(samples: dict[tuple[str, str, str], Sample], entry: Mapping[str, Any], exactly: bool = False) -> bool:
+    """The same, for who only asks whether it was there."""
+    return _sold_of(samples, entry, exactly) is not None
 
 
 def went_with_a_death(rows: Rows, said: Sequence[datetime] = ()) -> set[tuple[str, str, str]]:
@@ -557,6 +562,60 @@ def went_with_a_death(rows: Rows, said: Sequence[datetime] = ()) -> set[tuple[st
             lost.update(samples)
             samples = {}
     return set(lost)
+
+
+ON_BOARD, SOLD, LOST, GONE = "on_board", "sold", "lost", "gone"
+
+
+@dataclass(frozen=True)
+class Before:
+    """A sample one commander finished, and what became of it."""
+
+    sample: Sample
+    # ``ON_BOARD``: it is among those the page counts as unsold. ``SOLD``: a sale in these lines
+    # names it. ``LOST``: they died with it unsold, so it is there to be sampled again. ``GONE``:
+    # it is off the board and no line says how: sold or lost on a PC that sent nothing, taken
+    # before a hole in the journals, or from before they said that nothing was on board.
+    fate: str
+
+
+def became(rows: Rows, on_board: Iterable[Sample], said: Sequence[datetime] = ()) -> dict[str, tuple[Before, ...]]:
+    """Every sample one commander ever finished, by system, the oldest first, with what became
+    of it: for a system they come back to, on whichever PC. ``rows`` are their samples, sales
+    and deaths, oldest first, as for ``went_with_a_death``, which this agrees with on what was
+    lost; ``on_board`` what ``carried`` has left of them, which alone says that one is still there.
+
+    A species taken again on the same planet takes the place of the one before it."""
+    samples: dict[tuple[str, str, str], Sample] = {}
+    lost: dict[tuple[str, str, str], Sample] = {}
+    ever: dict[tuple[str, str, str], Before] = {}
+    ahead = sorted(said)
+    for row in rows:
+        kind, line = row["event_type"], row["payload"]
+        while ahead and row["event_timestamp"] > ahead[0]:
+            samples = {}
+            del ahead[0]
+        if kind == "ScanOrganic" and line.get("ScanType") == "Analyse":
+            one = _sample(row, 3, None)
+            samples[_place(one)] = one
+            lost.pop(_place(one), None)
+            ever[_place(one)] = Before(one, GONE)
+        elif kind == "SellOrganicData":
+            for entry in _records(line.get("BioData")):
+                sold = _sold_of(samples, entry) or _sold_of(lost, entry, exactly=True)
+                if sold is not None:
+                    ever[_place(sold)] = Before(sold, SOLD)
+        elif kind == "Died":
+            lost.update(samples)
+            ever.update({place: Before(one, LOST) for place, one in samples.items()})
+            samples = {}
+    for one in on_board:
+        if _place(one) in ever:
+            ever[_place(one)] = Before(one, ON_BOARD)
+    found: dict[str, list[Before]] = {}
+    for one in sorted(ever.values(), key=lambda one: one.sample.at):
+        found.setdefault(one.sample.system_id64, []).append(one)
+    return {system: tuple(each) for system, each in found.items()}
 
 
 def _ship_lost(rows: Rows, after: int) -> bool:
@@ -1158,6 +1217,8 @@ class OnBoard:
     since: datetime | None = None
     # Where they sampled last (``sampled_last``).
     last: tuple[Sample, ...] = ()
+    # Every sample they ever finished, by system, and what became of it (``became``).
+    before: Mapping[str, tuple[Before, ...]] = field(default_factory=dict)
 
 
 # So many kinds of life are on one planet at most, and a system has few such planets.
@@ -1197,7 +1258,8 @@ async def on_board(connection: asyncpg.Connection, account_id: uuid.UUID, comman
         read = Read({}, {}, {}, (), lived_in=await _lived_in(connection, mine.samples),
                     walked=await walked_on(connection, account_id, _planets(mine.samples)))
     return OnBoard(worth_of(mine.samples, read), len(mine.samples), newest["read_to"] if newest else None,
-                   min((one.at for one in mine.samples), default=None), sampled_last(mine))
+                   min((one.at for one in mine.samples), default=None), sampled_last(mine),
+                   became(rows, mine.samples, said))
 
 
 # -- what a death took, for the flight log --------------------------------------------
