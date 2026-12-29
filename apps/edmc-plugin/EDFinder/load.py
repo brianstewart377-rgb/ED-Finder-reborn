@@ -360,7 +360,7 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
 def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
     """Status.json, each time the game has written it anew. Only the SRV's warning reads it, and
     nothing of it is sent. It comes often: edfinder_srv.py drops at once what says nothing new."""
-    if wiring._srv is not None:
+    if wiring._srv is not None and not is_beta:
         try:
             wiring._srv.status(entry)
         except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
