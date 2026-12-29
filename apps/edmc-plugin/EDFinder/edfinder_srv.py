@@ -1,5 +1,5 @@
 """A warning before an SRV runs out of fuel, and when its shields drop: an SRV without fuel has
-no power, its shields go, and it blows up some five minutes later with whoever sits in it, and with
+no power, its shields go, and it blows up after four or five minutes with whoever sits in it, and with
 every sample that was not sold. Docking it with the ship does not fill it; only "SRV Refuel" does,
 made in the SRV itself (right panel, Inventory, Synthesis: one sulphur and one phosphorus).
 
@@ -17,9 +17,17 @@ So the fullest reading ever seen for a type of SRV is kept, and a tank is never 
 than ``FULL_AT_LEAST``: too large a guess only warns sooner. "Low" is a share of that, the member's
 own or ``LOW_USUAL`` of a hundred.
 
-The count of five minutes runs while they sit in the SRV and waits while they are on foot, as it
-was seen to do in the game. It ends when the shields are up again, when the tank's reading goes
-up, when the SRV is docked or gone, and with a death.
+The count runs while they sit in the SRV and waits while they are on foot, as two losses in the
+game showed: five minutes in the seat without a break, and four minutes in the seat over twenty
+on the clock, in and out. So four minutes are counted, and no more is promised; near its end it
+says to get out, since on foot it waits. Whether a count that ran out on foot spares them is not
+known, and is not said. It ends when the shields are up again, when the tank's reading goes up,
+when the SRV is docked or gone, and with a death.
+
+An SRV that is docked keeps the fuel it had, so one that was put away nearly empty comes out
+nearly empty: the first reading after a launch says so. A fresh SRV's shields come up some
+minutes after it leaves the ship, with a line that they are up and none before it that they were
+down: nothing is made of that.
 
 Nothing of this is sent anywhere. Status.json comes often: a reading that says nothing new is
 dropped at once.
@@ -53,8 +61,9 @@ WATCHED = SHIELDS_UP | IN_SHIP | IN_FIGHTER | IN_SRV
 FULL_AT_LEAST, RISE = 0.5, 0.01
 # A tank that cannot be: a ship's reading that came with an SRV's flag.
 TANK_MOST = 5.0
-# From the shields' drop to the end, as the game was seen to count it; and what is said of it.
-SECONDS = 300.0
+# From the shields' drop to the end, in the seat: the shorter of the two that were seen. With so
+# few seconds left it says to get out.
+SECONDS, GET_OUT_SECONDS = 240.0, 30.0
 # How fast the fuel goes is said only after so long in the seat and so much burnt; and that is low
 # too when it leaves fewer minutes than this.
 RATE_AFTER_SECONDS, RATE_AFTER_TONNES, LOW_MINUTES = 120.0, 0.004, 10.0
@@ -67,6 +76,10 @@ LOW_TITLE = "SRV fuel low: make fuel"
 DOWN_TITLE = "SRV shields down"
 EMPTY_TITLE = "SRV fuel has run out"
 IF_OUT, MAKE_NOW = "If you're out of fuel, make some now", "Make some now"
+GET_OUT = "Get out now: the count waits while you are on foot"
+LEFT_WORDS = "about %s of sitting in it left"
+NO_TIME = "no time left"
+STORED_LOW = "This SRV was put away nearly empty"
 IF_OUT_ON_FOOT, MAKE_ON_FOOT = "If it's out of fuel, make some as soon as you get in", "Make some as soon as you get in"
 SHIELDS, FUEL = "shields", "fuel"
 
@@ -78,16 +91,16 @@ def clock_words(seconds: float) -> str:
 
 
 def minutes_words(seconds: float) -> str:
-    """For a line that is not drawn again each second: "about 5 minutes left"."""
+    """For a line that is not drawn again each second: "about 4 minutes of sitting in it left"."""
     minutes = max(0, int(seconds + 59) // 60)
-    return "no time left" if seconds <= 0 else "about %d minute%s left" % (minutes, "" if minutes == 1 else "s")
+    return NO_TIME if seconds <= 0 else LEFT_WORDS % ("%d minute%s" % (minutes, "" if minutes == 1 else "s"))
 
 
 class Alert(NamedTuple):
     """What to say now. ``red``: the shields are down, or the tank is empty; else the fuel is low.
     ``left``: seconds of the count, and ``waits`` while they are on foot. ``share``: how full the
     tank is, of one; ``minutes``: how long that lasts as it went until now; ``worth``: what the
-    samples on board would pay, in words."""
+    samples on board would pay, in words; ``stored``: it left the ship with a tank that was low already."""
     red: bool
     why: str = FUEL
     left: float = 0.0
@@ -95,14 +108,27 @@ class Alert(NamedTuple):
     share: Optional[float] = None
     minutes: Optional[float] = None
     worth: str = ""
+    stored: bool = False
 
     def title(self) -> str:
         return LOW_TITLE if not self.red else DOWN_TITLE if self.why == SHIELDS else EMPTY_TITLE
+
+    def large(self) -> str:
+        """The title with the time left, in the largest letters: what is seen first on getting back in."""
+        if not self.red:
+            return self.title()
+        return "%s: %s" % (self.title(), NO_TIME if self.left <= 0 else "%s left" % clock_words(self.left))
+
+    def hurry(self) -> bool:
+        """Sitting in it with the count nearly over."""
+        return self.red and not self.waits and self.left <= GET_OUT_SECONDS
 
     def what(self) -> str:
         """What to do. On foot nothing can be made: it is made in the SRV."""
         if not self.red:
             return WHERE
+        if self.hurry():
+            return GET_OUT
         if self.why == SHIELDS:
             return IF_OUT_ON_FOOT if self.waits else IF_OUT
         return MAKE_ON_FOOT if self.waits else MAKE_NOW
@@ -111,7 +137,9 @@ class Alert(NamedTuple):
         """The same, with the time left to the second."""
         if not self.red:
             return WHERE
-        return "%s: %s" % (self.what(), "no time left" if self.left <= 0 else "about %s left" % clock_words(self.left))
+        if self.hurry():
+            return GET_OUT
+        return "%s: %s" % (self.what(), NO_TIME if self.left <= 0 else LEFT_WORDS % clock_words(self.left))
 
     def tank(self) -> str:
         """"About 22% of a tank left, some 12 minutes"; nothing where no reading says it."""
@@ -129,20 +157,22 @@ class Alert(NamedTuple):
 
     def line(self) -> str:
         """One line for EDMC's window, in the member's own words for it."""
+        stored = STORED_LOW if self.stored else ""
         if not self.red:
-            return ". ".join(filter(None, ("SRV fuel low: make fuel (right panel > Inventory > Synthesis)", self.tank())))
-        first = "%s. %s: %s" % (self.title(), self.what(), minutes_words(self.left))
-        return ". ".join(filter(None, (first, self.tank(), self.samples())))
+            return ". ".join(filter(None, ("SRV fuel low: make fuel (right panel > Inventory > Synthesis)", stored, self.tank())))
+        first = "%s. %s" % (self.title(), GET_OUT if self.hurry() else "%s: %s" % (self.what(), minutes_words(self.left)))
+        return ". ".join(filter(None, (first, stored, self.tank(), self.samples())))
 
     def lines(self) -> "list[tuple[str, str]]":
         """For an overlay that draws plain lines: each with its colour."""
         colour = ALARM if self.red else AMBER
-        return [(text, colour) for text in (self.title(), self.do(), "" if self.red else RECIPE, self.tank(), self.samples()) if text]
+        return [(text, colour) for text in (self.large(), self.do(), "" if self.red else RECIPE, STORED_LOW if self.stored else "",
+                                            self.tank(), self.samples()) if text]
 
     def panel(self) -> "Above":
         """For EDMCModernOverlay: large, with a bar that empties as the count goes."""
         panel = Above(ALARM if self.red else AMBER)
-        panel.words(self.title(), panels.RED if self.red else AMBER, size=panels.HUGE)
+        panel.words(self.large(), panels.RED if self.red else AMBER, size=panels.HUGE)
         panel.y += 40
         for row in panels.wrapped(self.do(), panel.inner, 2, panels.LARGE):
             panel.words(row, panels.WHITE, size=panels.LARGE)
@@ -151,6 +181,8 @@ class Alert(NamedTuple):
             panel.bar(self.left / SECONDS, high=8, colour=ALARM, down=2)
             panel.y += 16
         panel.lines(RECIPE if not self.red else "%s > %s" % (WHERE, RECIPE.split(":")[0]), panels.QUIET)
+        if self.stored:
+            panel.lines(STORED_LOW, panels.WHITE)
         panel.lines(self.tank(), panels.QUIET)
         if self.worth:
             panel.pair("Samples on board", self.worth, panels.QUIET, panels.RED)
@@ -208,6 +240,9 @@ class Srv:
         self.fuel: Optional[float] = None
         # The next reading is of a tank that was filled this moment.
         self.filled = False
+        # The next reading is the first since it left the ship; and that one was low already.
+        self.fresh = False
+        self.stored = False
         # The "Shields Up" of the last reading in this seat; None until one came.
         self.shields: Optional[bool] = None
         # Seconds in the seat, until ``since``, from which they are sitting in it now.
@@ -296,12 +331,14 @@ class Srv:
         before, self.fuel = self.fuel, tonnes
         if self.filled or (before is not None and tonnes > before + RISE):
             # Made, or filled by a station: whatever was counted is over, and the burning is measured anew.
-            self.filled, self.mark = False, None
+            self.filled, self.mark, self.stored = False, None, False
             self._over()
         if tonnes > self.fullest.get(self.kind, 0.0):
             # Seldom: only a reading above every one before it.
             self.fullest[self.kind] = tonnes
             self.config().set(FULL_SETTING, json.dumps(self.fullest, sort_keys=True))
+        if self.fresh:
+            self.fresh, self.stored = False, tonnes / self.full() < self.low
         if self.mark is None:
             self.mark = (tonnes, self._sat(now))
         if tonnes <= 0 and before and not self.why:
@@ -321,7 +358,7 @@ class Srv:
     def _entry(self, event: str, entry: dict, now: float) -> None:
         if event == "LaunchSRV":
             self._gone(now)
-            self.out, self.kind = True, str(entry.get("SRVType") or "")[:60]
+            self.out, self.fresh, self.kind = True, True, str(entry.get("SRVType") or "")[:60]
             self._sits(entry.get("PlayerControlled") is not False, now)
         elif event in ("DockSRV", "SRVDestroyed", "Died"):
             self._gone(now)
@@ -381,6 +418,7 @@ class Srv:
         self._sits(False, now)
         self._over()
         self.out, self.on_foot, self.fuel, self.mark, self.filled, self.sat = False, False, None, None, False, 0.0
+        self.fresh = self.stored = False
 
     def full(self) -> float:
         return max(FULL_AT_LEAST, self.fullest.get(self.kind, 0.0))
@@ -403,19 +441,19 @@ class Srv:
             share = None if self.fuel is None else min(1.0, self.fuel / self.full())
             if self.why:
                 left = self.left - (now - self.since if self.inside and self.since is not None else 0.0)
-                found = Alert(True, self.why, max(0.0, left), not self.inside, share)
+                found = Alert(True, self.why, max(0.0, left), not self.inside, share, stored=self.stored)
             else:
                 minutes = self._minutes(now)
                 near = self.inside or (self.out and self.on_foot)
                 if not near or share is None or (share >= self.low and (minutes is None or minutes >= LOW_MINUTES)):
                     return None
-                found = Alert(False, share=share, minutes=minutes)
+                found = Alert(False, share=share, minutes=minutes, stored=self.stored)
         return found._replace(worth=worth()) if found.red else found
 
     def _tell(self) -> None:
         """Only when what is said has changed, but for the seconds of the count."""
         found = self.warning()
-        said = None if found is None else (found.red, found.why, found.waits, found.tank())
+        said = None if found is None else (found.red, found.why, found.waits, found.tank(), found.stored)
         if said != self.said:
             self.said = said
             self.changed()

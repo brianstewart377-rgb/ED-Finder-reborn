@@ -4,7 +4,8 @@ edfinder_srv.py, and what over_game.py, edfinder_window.py and load.py do with i
 What must hold: amber only near the SRV and only under the member's share of a full tank, which
 is never taken to be smaller than half a tonne nor than the fullest reading seen; red when the
 shields drop in the SRV's seat, by the journal or by Status.json, and never for the ship's; the
-count of five minutes runs in the seat and waits on foot; it ends with the shields up, a tank that
+count of four minutes runs in the seat and waits on foot, and says to get out near its end; an
+SRV that leaves the ship nearly empty is said to; it ends with the shields up, a tank that
 fills, the SRV docked or gone, and a death; the worth of the samples stands beside the red one;
 nothing is sent; and a Status.json that says nothing new costs nothing.
 
@@ -156,16 +157,28 @@ def test_how_long_it_lasts_is_said_once_enough_was_burnt_and_few_minutes_are_low
 
 
 def test_red_when_the_shields_drop_in_the_seat_with_five_minutes_and_the_samples(car):
-    car.say(status(tonnes=0.0004), DOWN)
+    car.say(status(tonnes=0.3), status(tonnes=0.0004), DOWN)
     found = car.now()
     assert found.red and found.title() == "SRV shields down" and found.worth == "312 M"
-    assert found.do() == "If you're out of fuel, make some now: about 5:00 left"
+    assert found.do() == "If you're out of fuel, make some now: about 4:00 of sitting in it left"
+    assert found.large() == "SRV shields down: 4:00 left"
     car.wait(28)
-    assert car.now().do() == "If you're out of fuel, make some now: about 4:32 left"
-    assert car.now().line() == ("SRV shields down. If you're out of fuel, make some now: about 5 minutes left. "
+    assert car.now().do() == "If you're out of fuel, make some now: about 3:32 of sitting in it left"
+    assert car.now().line() == ("SRV shields down. If you're out of fuel, make some now: about 4 minutes of sitting in it left. "
                                 "About 0% of a tank left. Samples on board: 312 M")
-    car.wait(272)
-    assert car.now().do() == "If you're out of fuel, make some now: no time left" and car.now().left == 0
+    # Never more than was seen to be enough; and near the end, the one thing that makes it wait.
+    car.wait(181)
+    assert car.now().do() == "If you're out of fuel, make some now: about 0:31 of sitting in it left"
+    car.wait(1)
+    assert car.now().do() == "Get out now: the count waits while you are on foot" and car.now().large() == "SRV shields down: 0:30 left"
+    assert car.now().line().startswith("SRV shields down. Get out now: the count waits while you are on foot. About 0%")
+    car.wait(30)
+    assert car.now().large() == "SRV shields down: no time left" and car.now().left == 0
+    # On foot nothing says that they are safe: only how much sitting is left.
+    car.say(UP, DOWN)
+    car.wait(215)
+    car.say(OUT, WALKING)
+    assert car.now().do() == "If it's out of fuel, make some as soon as you get in: about 0:25 of sitting in it left"
 
 
 def test_the_ships_shields_are_not_the_srvs(car):
@@ -182,15 +195,17 @@ def test_the_count_waits_on_foot_and_goes_on_in_the_seat(car):
     car.say(OUT, WALKING)
     car.wait(500)
     found = car.now()
-    assert found.red and found.waits and found.do() == "If it's out of fuel, make some as soon as you get in: about 4:00 left"
+    assert found.red and found.waits and found.do() == "If it's out of fuel, make some as soon as you get in: about 3:00 of sitting in it left"
+    # Back in: the time left is the first thing they see, in the largest letters.
     car.say(IN, status(NO_SHIELDS))
+    assert car.now().large() == "SRV shields down: 3:00 left" and car.now().panel().items[0].size == panels.HUGE
     car.wait(30)
-    assert not car.now().waits and car.now().do() == "If you're out of fuel, make some now: about 3:30 left"
+    assert not car.now().waits and car.now().do() == "If you're out of fuel, make some now: about 2:30 of sitting in it left"
     # The game shut and started again: it waited.
     car.say(line("Shutdown"), status(0))
     car.wait(3600)
     car.say(status(NO_SHIELDS))
-    assert car.now().do() == "If you're out of fuel, make some now: about 3:30 left"
+    assert car.now().do() == "If you're out of fuel, make some now: about 2:30 of sitting in it left"
 
 
 @pytest.mark.parametrize("ends", [(UP,), (DOCK,), (GONE,), (line("Died"),), (MADE,), (status(NO_SHIELDS, 0.0), status(NO_SHIELDS, 0.5)),
@@ -216,7 +231,7 @@ def test_status_alone_says_it_where_the_journal_does_not(car):
     assert car.now() is None
     car.say(status(DRIVING, 0.0))
     found = car.now()
-    assert found.red and found.title() == "SRV fuel has run out" and found.do() == "Make some now: about 5:00 left"
+    assert found.red and found.title() == "SRV fuel has run out" and found.do() == "Make some now: about 4:00 of sitting in it left"
     assert found.tank() == "The tank reads empty"
 
 
@@ -227,6 +242,27 @@ def test_a_flag_that_was_never_up_in_this_seat_begins_nothing(car):
     # And one that is always on ends none that the journal began.
     car.say(status(DRIVING, 0.39), DOWN, status(DRIVING, 0.38))
     assert car.now().red
+
+
+def test_an_srv_put_away_nearly_empty_says_so_at_once_and_a_fresh_ones_shields_are_no_news(car):
+    """A docked SRV keeps the fuel it had: the first reading after the launch is low already."""
+    car.say(status(NO_SHIELDS, 0.03))
+    found = car.now()
+    assert not found.red and found.stored
+    assert found.line() == "SRV fuel low: make fuel (right panel > Inventory > Synthesis). This SRV was put away nearly empty. About 6% of a tank left"
+    assert ("This SRV was put away nearly empty", srv.AMBER) in found.lines()
+    car.say(status(NO_SHIELDS, 0.0))
+    assert car.now().red and car.now().stored and "put away nearly empty" in car.now().line()
+    car.say(MADE, status(NO_SHIELDS, 0.5))
+    assert car.now() is None
+    # One that ran low while they drove was not put away so; nor the next, which leaves the ship full.
+    car.say(status(NO_SHIELDS, 0.1))
+    assert not car.now().stored
+    car.say(DOCK, LAUNCH, status(NO_SHIELDS, 0.5), status(NO_SHIELDS, 0.1))
+    assert not car.now().stored
+    # A fresh SRV's shields come up minutes after the launch, with no line before that they were down.
+    car.say(DOCK, LAUNCH, status(NO_SHIELDS, 0.5), UP, status(DRIVING, 0.5))
+    assert car.now() is None
 
 
 def test_the_next_reading_after_fuel_is_made_is_a_full_tank(car):
@@ -260,7 +296,8 @@ def test_the_window_is_told_only_when_there_is_something_else_to_say(car):
 
 
 def test_nothing_runs_out_of_the_panel_and_its_edges_have_the_colour():
-    for found in (srv.Alert(False, share=0.22, minutes=12.0), srv.Alert(True, srv.SHIELDS, 272.0, False, 0.0, None, "1,312 M"),
+    for found in (srv.Alert(False, share=0.22, minutes=12.0, stored=True), srv.Alert(True, srv.SHIELDS, 232.0, False, 0.0, None, "1,312 M", True),
+                  srv.Alert(True, srv.FUEL, 20.0, False, 0.0, None, "312 M"),
                   srv.Alert(True, srv.SHIELDS, 100.0, True, 0.4, None, "312 M"), srv.Alert(True, srv.FUEL, 0.0, True, 0.0)):
         panel = found.panel()
         drawn = panel.drawn("edfinder-above-", 640, 100, 0)
@@ -272,7 +309,7 @@ def test_nothing_runs_out_of_the_panel_and_its_edges_have_the_colour():
             across = panels.wide(item.text, item.size) if isinstance(item, panels.Words) else item.wide
             assert item.x - 640 + across <= panels.NOTE_WIDTH, item
         said = [item.text for item in drawn.values() if isinstance(item, panels.Words)]
-        assert said[0] == found.title() and (not found.worth or said[-2:] == ["Samples on board", found.worth])
+        assert said[0] == found.large() and (not found.worth or said[-2:] == ["Samples on board", found.worth])
 
 
 def test_over_the_game_it_is_at_the_top_with_its_own_group_and_a_note_goes_below(flying):  # noqa: F811
@@ -280,11 +317,11 @@ def test_over_the_game_it_is_at_the_top_with_its_own_group_and_a_note_goes_below
     flying.here.above = lambda: found[0]
     flying.look()
     assert words(flying.screen, over.ABOVE_PREFIX) == []
-    found[0] = srv.Alert(True, srv.SHIELDS, 272.0, False, 0.0, None, "312 M")
+    found[0] = srv.Alert(True, srv.SHIELDS, 212.0, False, 0.0, None, "312 M")
     flying.here.note(panels.Note("A note", "of something else"))
     flying.look()
     assert words(flying.screen, over.ABOVE_PREFIX) == [
-        "SRV shields down", "If you're out of fuel, make some now:", "about 4:32 left",
+        "SRV shields down: 3:32 left", "If you're out of fuel, make some now:", "about 3:32 of sitting in it left",
         "Right panel > Inventory > Synthesis > SRV Refuel", "The tank reads empty", "Samples on board", "312 M"]
     top = flying.screen.boxes["edfinder-above-b00"]
     assert (top[2], top[3]) == (over.NOTE_LEFT, over.NOTE_TOP)
@@ -341,10 +378,11 @@ def test_edmc_hands_over_status_and_journal_and_the_window_says_one_line(monkeyp
         monkeypatch.setattr(plugin.wiring, name, value)
     unsold.told(MY_FID, {"worth_cr": 312_000_000, "as_of": "2026-12-01T11:00:00Z"})
     plugin.journal_entry("Test Commander One", False, "Sol", None, LAUNCH, {})
+    plugin.dashboard_entry("Test Commander One", False, status(tonnes=0.4))
     plugin.dashboard_entry("Test Commander One", False, status(tonnes=0.1))
     assert shown == {"there": True} and line_["text"].startswith("SRV fuel low: make fuel (right panel > Inventory > Synthesis)")
     plugin.dashboard_entry("Test Commander One", False, status(NO_SHIELDS, 0.1))
-    assert line_["text"] == ("SRV shields down. If you're out of fuel, make some now: about 5 minutes left. "
+    assert line_["text"] == ("SRV shields down. If you're out of fuel, make some now: about 4 minutes of sitting in it left. "
                              "About 20% of a tank left. Samples on board: 312 M")
     assert len(after) == 1, "the minutes are said again while the count runs, by one timer"
     plugin.journal_entry("Test Commander One", False, "Sol", None, DOCK, {})
