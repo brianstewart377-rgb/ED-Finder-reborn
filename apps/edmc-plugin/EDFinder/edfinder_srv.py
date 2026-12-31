@@ -26,7 +26,10 @@ How long the fuel lasts goes by how fast the reading really fell over the last m
 that is filled starts the measuring again. Until enough was measured it is a first guess, and says
 so: ``PARKED_TONNES_AN_HOUR``, or ``PREMIUM_TONNES_AN_HOUR`` where the fuel last made in this SRV
 was the premium kind (the journal's ``Synthesis`` with the name "Fuel Premium"). Both are what one
-player read off a parked Scorpion.
+player read off a parked Scorpion. Docking does not fill the tank, so the premium fuel is still in
+it afterwards: it is forgotten when other fuel is made, when the SRV is destroyed, with a death,
+and when the SRV that leaves the ship has another type or another ``ID`` than the one that was
+docked, of which nothing is known.
 
 The count runs while they sit in the SRV and waits while they are on foot, as two losses in the
 game showed: five minutes in the seat without a break, and four minutes in the seat over twenty
@@ -328,8 +331,10 @@ class Srv:
         # tonnes a second: None until enough was measured since the tank was last filled.
         self.readings: "deque[tuple[float, float]]" = deque()
         self.rate: Optional[float] = None
-        # The fuel last made in this SRV was the premium kind.
+        # The fuel last made in this SRV was the premium kind; and which SRV that is, by the ID the
+        # journal gives it at the launch: None where it gave none.
         self.premium = False
+        self.ident: Optional[int] = None
         # Why it is red, and the seconds that were left when they last sat down or it began.
         self.why = ""
         self.left = 0.0
@@ -446,10 +451,16 @@ class Srv:
     def _entry(self, event: str, entry: dict, now: float) -> None:
         if event == "LaunchSRV":
             self._gone(now)
+            before, ident = (self.kind, self.ident), entry.get("ID")
             self.out, self.fresh, self.kind = True, True, str(entry.get("SRVType") or "")[:60]
+            self.ident = ident if isinstance(ident, int) and not isinstance(ident, bool) else None
+            # Premium fuel is in the tank of the one SRV it was made in.
+            self.premium = self.premium and self.ident is not None and before == (self.kind, self.ident)
             self._sits(entry.get("PlayerControlled") is not False, now)
         elif event in ("DockSRV", "SRVDestroyed", "Died"):
             self._gone(now)
+            # Docked, it keeps the fuel it had. Destroyed, or after a death, the next is another.
+            self.premium = self.premium and event == "DockSRV"
         elif event == "ShieldState" and self.inside:
             # Status.json's flag is left as it last read: only its own change counts for it.
             if entry.get("ShieldsUp") is False:
@@ -510,7 +521,7 @@ class Srv:
         self._sits(False, now)
         self._over()
         self.out, self.on_foot, self.fuel, self.filled, self.sat = False, False, None, False, 0.0
-        self.fresh = self.stored = self.premium = False
+        self.fresh = self.stored = False
         self._anew()
 
     def full(self) -> float:
@@ -526,6 +537,11 @@ class Srv:
     def _burnt(self, tonnes: float, sat: float) -> None:
         """A reading in the seat: how fast the fuel went since the one ``WINDOW_SECONDS`` before it."""
         kept = self.readings
+        if kept and sat - kept[-1][0] > WINDOW_SECONDS:
+            # So long with no reading, in the seat by all that was said: the PC slept, or the game
+            # stood still. That time is not divided into the next fall; what was measured before
+            # stands until enough is measured anew.
+            kept.clear()
         kept.append((sat, tonnes))
         while len(kept) > 2 and kept[1][0] <= sat - WINDOW_SECONDS:
             kept.popleft()
@@ -555,20 +571,24 @@ class Srv:
             measured = self._measured()
             minutes, guessed = (self._guessed(), True) if measured is None else (measured, False)
             low = share is not None and share <= self.low
-            nearly = share is not None and (share <= self.nearly or (measured is not None and measured < LOW_MINUTES))
+            # Nearly gone by what the tank reads; or only by how fast it goes, which is red too but
+            # never begins the count: hard driving and a knock is no empty tank.
+            gone = share is not None and share <= self.nearly
+            nearly = gone or (measured is not None and measured < LOW_MINUTES)
             near = self.inside or (self.out and self.on_foot)
             found = None
-            if self.why and (share is None or nearly or self.why == FUEL):
+            if self.why and (share is None or gone or self.why == FUEL):
                 # It says what the tank's reading says: out of fuel, or that nothing is known of it.
                 left = self.left - (now - self.since if self.inside and self.since is not None else 0.0)
                 found = Alert(CHECK if share is None else OUT, max(0.0, left), not self.inside, share, stored=self.stored)
             elif not near:
                 pass
+            elif nearly:
+                # Before the knock's line: "fuel is fine" is not said of a tank with ten minutes in it.
+                found = Alert(NEARLY, share=share, minutes=minutes, stored=self.stored, guessed=guessed)
             elif self.why:
                 # A knock: there is fuel, and nothing is counted.
                 found = Alert(KNOCK, share=share, fine=not low)
-            elif nearly:
-                found = Alert(NEARLY, share=share, minutes=minutes, stored=self.stored, guessed=guessed)
             elif low:
                 found = Alert(LOW, share=share, minutes=minutes, guessed=guessed)
         return found._replace(worth=worth()) if found is not None and found.red else found

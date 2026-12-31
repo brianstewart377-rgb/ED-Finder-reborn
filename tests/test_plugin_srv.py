@@ -295,6 +295,35 @@ def test_under_ten_minutes_as_it_went_is_red_whatever_the_share_and_time_on_foot
     assert car.now().tank() == "About 43% of a tank of fuel left, enough for some 61 minutes"
 
 
+def test_a_long_time_with_no_reading_is_not_divided_into_the_next_fall(car):
+    """The PC slept with the game open, or the game stood still: in the seat by all that was said."""
+    left = car.burn(0.2, 0.19, 300)
+    assert car.now().tank() == "About 41% of a tank of fuel left, enough for some 58 minutes"
+    car.wait(7200)
+    left = car.burn(left, 0.19, 10)
+    # What was measured before stands; and not 0.0005 t in two hours, which would say days.
+    assert car.now().tank() == "About 41% of a tank of fuel left, enough for some 58 minutes"
+    car.burn(left, 0.19, 120)
+    assert car.now().tank() == "About 39% of a tank of fuel left, enough for some 56 minutes"
+
+
+def test_the_count_begins_only_by_what_the_tank_reads_and_never_by_how_fast_it_goes_alone(car):
+    """Driven hard, then a knock: under ten minutes at that pace, with half a tank. Red, and no count."""
+    left = car.burn(0.4, 3.0, 200)
+    found = car.now()
+    assert found.kind == srv.NEARLY and found.title() == "SRV FUEL NEARLY GONE: about 5 minutes left"
+    car.say(DOWN)
+    found = car.now()
+    assert found.kind == srv.NEARLY and not found.counts and found.title() == "SRV FUEL NEARLY GONE: about 5 minutes left"
+    assert "About 52% of a tank of fuel left" in found.line() and "blows up" not in found.line()
+    # The pace eases: it was a knock, and says so. The tank reads nearly gone: now the count shows,
+    # from when the shields dropped, as it always went.
+    left = car.burn(left, 0.19, 180, NO_SHIELDS)
+    assert car.now().title() == "SRV shields down. Fuel is fine (50% of a tank)"
+    car.say(status(NO_SHIELDS, 0.05))
+    assert car.now().kind == srv.OUT and car.now().title() == "SRV OUT OF FUEL: 1:00 until it blows up"
+
+
 def test_a_tank_that_is_filled_starts_the_measuring_again(car):
     left = car.burn(0.1, 0.57, 180)
     assert car.now().tank() == "About 16% of a tank of fuel left" and car.now().title() == "SRV FUEL NEARLY GONE: about 8 minutes left"
@@ -318,9 +347,26 @@ def test_the_first_guess_after_premium_fuel_was_made_is_0_07_tonnes_an_hour(car)
     # Ordinary fuel made after it: the guess is the ordinary one again.
     car.say(MADE, status(tonnes=0.22))
     assert car.now().tank() == "About 49% of a tank of fuel left, enough for maybe 69 minutes"
-    # Premium fuel is this SRV's: the next one out of the ship begins with the ordinary guess.
-    car.say(MADE_PREMIUM, status(tonnes=0.2), DOCK, LAUNCH, status(tonnes=0.199))
+    # Docking does not fill it: the premium fuel is still in the tank when the same SRV comes out again.
+    car.say(MADE_PREMIUM, status(tonnes=0.2), DOCK, status(SHIP), LAUNCH, status(tonnes=0.2))
+    assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 171 minutes"
+    # Another SRV out of the ship, by its type or by its ID: nothing is known of its fuel.
+    other = {**LAUNCH, "ID": 46}
+    car.say(DOCK, status(SHIP), other, status(tonnes=0.2))
     assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 63 minutes"
+    car.say(MADE_PREMIUM, status(tonnes=0.21), line("DockSRV", SRVType=SCORPION, ID=46), status(SHIP), {**LAUNCH_SCARAB, "ID": 46}, status(tonnes=0.2))
+    assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 63 minutes"
+    # A launch that names no ID is no SRV that is known.
+    car.say(DOCK, status(SHIP), LAUNCH, status(tonnes=0.2), MADE_PREMIUM, status(tonnes=0.21), DOCK, status(SHIP))
+    car.say({key: value for key, value in LAUNCH.items() if key != "ID"}, status(tonnes=0.2))
+    assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 63 minutes"
+    # Destroyed, or a death: the next SRV is another, whatever its ID.
+    for end in (GONE, line("Died")):
+        car.say(DOCK, status(SHIP), LAUNCH, status(tonnes=0.2), MADE_PREMIUM, status(tonnes=0.21))
+        assert "maybe 180 minutes" in car.now().tank()
+        car.say(end, status(SHIP), LAUNCH, status(tonnes=0.2))
+        assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 63 minutes", end
+    car.say(status(tonnes=0.199))
     # Only that name is premium fuel, and only fuel made in the seat.
     car.say(line("Synthesis", Name="Ammo Premium", Materials=[]), status(tonnes=0.19))
     assert car.now().tank() == "About 42% of a tank of fuel left, enough for maybe 60 minutes"
