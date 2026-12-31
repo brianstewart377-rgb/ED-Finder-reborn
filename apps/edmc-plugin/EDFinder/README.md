@@ -408,19 +408,25 @@ sitting in it it blows up with you, and with every sample you have not sold. Doc
 your ship does not fill it: an SRV that is put away nearly empty comes out nearly empty. Only
 you can fill it: in the SRV, **right panel**, **Inventory**, **Synthesis**, **SRV Refuel** (the
 plainest kind takes 1 sulphur and 1 phosphorus). From version 0.25.3 the plugin says so in
-time, in EDMC's main window and at the top of the screen over the game:
+time, in EDMC's main window and at the top of the screen over the game.
+
+New in version 0.25.4: a full Scorpion counts as a full tank (it reads 0.45 tonnes, and the
+plugin took half a tonne before); with the two boxes empty it is low at a reading of 0.22 and
+nearly gone at 0.05; how long the fuel lasts is measured over the last three minutes, and says
+"maybe" until it has been; and the red blocks with a timer no longer say what the tank reads.
 
 - **SRV fuel low: make fuel (right panel > Inventory > Synthesis)**, a small amber line, while
-  you are in the SRV or on foot beside it and the tank reads half of a full one or less. Below
-  it: "About 48% of a tank of fuel left, enough for some 76 minutes". It is small because it may
-  stand there for an hour.
-- **SRV FUEL NEARLY GONE: about 9 minutes left**, large and red, at a tenth of a tank or
-  less, or when the fuel lasts under 10 minutes as it went: "Make fuel now: right panel >
+  you are in the SRV or on foot beside it and the tank reads about half of a full one or less
+  (a Scorpion's: 0.22 tonnes). Below it: "About 48% of a tank of fuel left, enough for some 76
+  minutes". It is small because it may stand there for an hour.
+- **SRV FUEL NEARLY GONE: about 9 minutes left**, large and red, at about a ninth of a tank or
+  less (a Scorpion's: 0.05 tonnes), or when the fuel lasts under 10 minutes as it went: "Make fuel now: right panel >
   Inventory > Synthesis > SRV Refuel", "SRV Refuel: 1 sulphur and 1 phosphorus", what the tank
   reads, and what your samples on board would pay. No timer yet. Where the SRV left the ship in
   that state it adds **This SRV was put away nearly empty**.
 - When the shields drop while you are in the SRV's seat, it says what the tank's reading says:
-  - a tenth of a tank or less: **SRV OUT OF FUEL: 3:32 until it blows up**, in red, with
+  - the tank reads nearly gone (the share above, or nothing; how fast the fuel goes never starts
+    a timer by itself): **SRV OUT OF FUEL: 3:32 until it blows up**, in red, with
     "Make fuel now: right panel > Inventory > Synthesis > SRV Refuel" and "Or get out and walk to
     your ship. The timer stops while you are on foot." With samples on board, what they would
     pay stands below.
@@ -437,25 +443,36 @@ unless you make fuel at once" and "Walk to your ship: your samples are safe on f
 leave the SRV behind and fetch another. Each time you get back in, the time left is the largest
 thing on the screen. With 30 seconds left in the seat: **GET OUT NOW: 0:30 until the SRV blows
 up**. It all goes when the shields are up again, when the tank fills, when the SRV is docked or
-gone, and with a death.
+gone, and with a death. While a timer shows, running or stopped, nothing is said of what the
+tank reads: "About 8% of a tank of fuel left" under "SRV OUT OF FUEL" read as the opposite.
 
 Four minutes is the shorter of two losses in the game in December 2026: one after five minutes
 in the seat without a break, one after four minutes in the seat spread over twenty, in and out
 of it. Go by the game's own warnings where they differ.
 
-The game does not write how large an SRV's tank is, and what players have written down differs.
-So the plugin keeps the fullest reading it has seen for each type of SRV, on this PC, and takes
-no tank to be smaller than half a tonne: a guess that is too large only warns sooner. A new
-SRV's shields come up a few minutes after it leaves the ship; nothing is said of that.
+The game does not write how large an SRV's tank is. A full Scorpion reads 0.45 tonnes: one
+player's reading in the game in December 2026. For any other type of SRV the plugin keeps the
+fullest reading it has seen, on this PC, and takes its tank to be no smaller than 0.45 tonnes: a
+guess that is too large only warns sooner. A new SRV's shields come up a few minutes after it
+leaves the ship; nothing is said of that.
 
-**How long the fuel lasts** goes by how fast it went while you sat in the SRV, once the plugin
-has seen two minutes of that. It never says longer than 0.19 tonnes an hour allows: that is one
-player's reading off a parked Scorpion's own dashboard in December 2026, which makes a full tank
-about two and a half hours. Driving burns more. It is always "about".
+**How long the fuel lasts** goes by how fast the tank's reading really fell over your last three
+minutes in the SRV's seat. So it follows what you do: driving burns more than standing, and it
+shows within a few minutes. When the tank is filled the measuring starts again. Until the plugin
+has measured two minutes it gives a first guess and says "maybe" instead of "about" or "some":
+"enough for maybe 69 minutes", "SRV FUEL NEARLY GONE: maybe 16 minutes left". The guess is 0.19
+tonnes an hour, or 0.07 after you made premium fuel in this SRV (the journal's Synthesis line
+named "Fuel Premium"): the same player's readings off a parked Scorpion, which make a full tank
+about 2.4 hours and about 6.4 hours. Docking the SRV does not fill it, so the guess stays at 0.07
+when the same SRV comes out of the ship again; it goes back to 0.19 when you make other fuel,
+when the SRV is destroyed, when you die, and when another SRV comes out. After you get back in,
+or after three minutes with no reading at all, what was measured before stands until two minutes
+have been measured anew.
 
 In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is low, and when its
-shields drop** to have none of it. Beside it are the two shares: **Low under** (empty: 50) and
-**Nearly gone under** (empty: 10), each of a hundred of a full tank. Over the game it needs
+shields drop** to have none of it. Beside it are the two shares: **Low under** (empty: 49) and
+**Nearly gone under** (empty: 11), each of a hundred of a full tank. Left empty they are exactly
+0.22 and 0.05 tonnes on a Scorpion, and the same shares of another SRV's tank. Over the game it needs
 **Draw what to do here over the game**. It goes by the game's Status.json and journal on this
 PC, and nothing is sent for it.
 
