@@ -413,7 +413,7 @@ time, in EDMC's main window and at the top of the screen over the game.
 New in version 0.25.4: a full Scorpion counts as a full tank (it reads 0.45 tonnes, and the
 plugin took half a tonne before); with the two boxes empty it is low at a reading of 0.22 and
 nearly gone at 0.05; how long the fuel lasts is measured over the last three minutes, and says
-"maybe" until it has been; and the red blocks with a timer no longer say what the tank reads.
+"approx" until it has been; and the red blocks with a timer no longer say what the tank reads.
 
 - **SRV fuel low: make fuel (right panel > Inventory > Synthesis)**, a small amber line, while
   you are in the SRV or on foot beside it and the tank reads about half of a full one or less
@@ -459,8 +459,8 @@ leaves the ship; nothing is said of that.
 **How long the fuel lasts** goes by how fast the tank's reading really fell over your last three
 minutes in the SRV's seat. So it follows what you do: driving burns more than standing, and it
 shows within a few minutes. When the tank is filled the measuring starts again. Until the plugin
-has measured two minutes it gives a first guess and says "maybe" instead of "about" or "some":
-"enough for maybe 69 minutes", "SRV FUEL NEARLY GONE: maybe 16 minutes left". The guess is 0.19
+has measured two minutes it gives a first guess and says "approx" instead of "about" or "some":
+"enough for approx 69 minutes", "SRV FUEL NEARLY GONE: approx 16 minutes left". The guess is 0.19
 tonnes an hour, or 0.07 after you made premium fuel in this SRV (the journal's Synthesis line
 named "Fuel Premium"): the same player's readings off a parked Scorpion, which make a full tank
 about 2.4 hours and about 6.4 hours. Docking the SRV does not fill it, so the guess stays at 0.07

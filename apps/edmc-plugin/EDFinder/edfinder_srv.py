@@ -124,8 +124,8 @@ MINUTES_LEFT = "about %d minute%s left"
 ENOUGH = ", enough for some %d minute%s"
 # The same where the minutes are the first guess and nothing was measured yet: no longer, so that
 # each still has its one row.
-MINUTES_GUESSED = "maybe %d minute%s left"
-ENOUGH_GUESSED = ", enough for maybe %d minute%s"
+MINUTES_GUESSED = "approx %d minute%s left"
+ENOUGH_GUESSED = ", enough for approx %d minute%s"
 STORED_LOW = "This SRV was put away nearly empty"
 KNOCK_LINE = "SRV shields down. Fuel is fine (%d%% of a tank)"
 KNOCK_LOW_LINE = "SRV shields down. Fuel is low but not out (%d%% of a tank)"
@@ -142,7 +142,7 @@ IF_EMPTY_ON_FOOT = "If the tank is empty, do not get back in unless you make fue
 SHIELDS, FUEL = "shields", "fuel"
 # A panel at the top is given by the middle of the overlay's canvas, which is 1280 across: a box that
 # reaches past the canvas is cut there, as the real overlay was seen to do. So no wider than this.
-ABOVE_WIDEST = 620
+ABOVE_WIDEST = 640
 
 
 def clock_words(seconds: float) -> str:
