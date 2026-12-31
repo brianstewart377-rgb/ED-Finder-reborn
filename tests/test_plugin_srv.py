@@ -356,9 +356,10 @@ def test_the_first_guess_after_premium_fuel_was_made_is_0_07_tonnes_an_hour(car)
     assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 63 minutes"
     car.say(MADE_PREMIUM, status(tonnes=0.21), line("DockSRV", SRVType=SCORPION, ID=46), status(SHIP), {**LAUNCH_SCARAB, "ID": 46}, status(tonnes=0.2))
     assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 63 minutes"
-    # A launch that names no ID is no SRV that is known.
-    car.say(DOCK, status(SHIP), LAUNCH, status(tonnes=0.2), MADE_PREMIUM, status(tonnes=0.21), DOCK, status(SHIP))
-    car.say({key: value for key, value in LAUNCH.items() if key != "ID"}, status(tonnes=0.2))
+    # Launches that name no ID: no telling whether it is the same one.
+    unnamed = {key: value for key, value in LAUNCH.items() if key != "ID"}
+    car.say(DOCK, status(SHIP), unnamed, status(tonnes=0.2), MADE_PREMIUM, status(tonnes=0.21), DOCK, status(SHIP))
+    car.say(unnamed, status(tonnes=0.2))
     assert car.now().tank() == "About 44% of a tank of fuel left, enough for maybe 63 minutes"
     # Destroyed, or a death: the next SRV is another, whatever its ID.
     for end in (GONE, line("Died")):

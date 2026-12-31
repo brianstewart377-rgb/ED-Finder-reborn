@@ -229,7 +229,11 @@ decided. The words on the page are in the pull requests.
   rate: it is measured over the last three minutes in the seat, starts again
   when the tank is filled, and until two minutes were measured is a first
   guess (0.19, or 0.07 after a `Synthesis` named "Fuel Premium") that says
-  "maybe" where the measured one says "about" or "some". And the blocks with a
+  "maybe" where the measured one says "about" or "some". Premium fuel stays
+  in a docked SRV, so that guess holds for the same SRV (the type and `ID` of
+  `LaunchSRV`) until other fuel is made or the SRV is lost. The timer begins
+  only by what the tank reads; under ten minutes by the pace alone is red
+  with no timer. And the blocks with a
   timer no longer say what the tank reads: under "SRV OUT OF FUEL", "About 8%
   of a tank of fuel left" read as the opposite. Not tried in the game: any of
   it. Not known: what a full Scarab reads, whether premium fuel fills a tank

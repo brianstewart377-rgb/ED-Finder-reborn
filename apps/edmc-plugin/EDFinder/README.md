@@ -425,7 +425,8 @@ nearly gone at 0.05; how long the fuel lasts is measured over the last three min
   reads, and what your samples on board would pay. No timer yet. Where the SRV left the ship in
   that state it adds **This SRV was put away nearly empty**.
 - When the shields drop while you are in the SRV's seat, it says what the tank's reading says:
-  - nearly gone, as above: **SRV OUT OF FUEL: 3:32 until it blows up**, in red, with
+  - the tank reads nearly gone (the share above, or nothing; how fast the fuel goes never starts
+    a timer by itself): **SRV OUT OF FUEL: 3:32 until it blows up**, in red, with
     "Make fuel now: right panel > Inventory > Synthesis > SRV Refuel" and "Or get out and walk to
     your ship. The timer stops while you are on foot." With samples on board, what they would
     pay stands below.
@@ -462,8 +463,11 @@ has measured two minutes it gives a first guess and says "maybe" instead of "abo
 "enough for maybe 69 minutes", "SRV FUEL NEARLY GONE: maybe 16 minutes left". The guess is 0.19
 tonnes an hour, or 0.07 after you made premium fuel in this SRV (the journal's Synthesis line
 named "Fuel Premium"): the same player's readings off a parked Scorpion, which make a full tank
-about 2.4 hours and about 6.4 hours. After you get back in, what was measured before stands
-until two minutes have been measured anew.
+about 2.4 hours and about 6.4 hours. Docking the SRV does not fill it, so the guess stays at 0.07
+when the same SRV comes out of the ship again; it goes back to 0.19 when you make other fuel,
+when the SRV is destroyed, when you die, and when another SRV comes out. After you get back in,
+or after three minutes with no reading at all, what was measured before stands until two minutes
+have been measured anew.
 
 In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is low, and when its
 shields drop** to have none of it. Beside it are the two shares: **Low under** (empty: 49) and
