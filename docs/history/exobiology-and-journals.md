@@ -229,7 +229,7 @@ decided. The words on the page are in the pull requests.
   rate: it is measured over the last three minutes in the seat, starts again
   when the tank is filled, and until two minutes were measured is a first
   guess (0.19, or 0.07 after a `Synthesis` named "Fuel Premium") that says
-  "approx" where the measured one says "about" or "some". Premium fuel stays
+  "up to" where the measured one says "about" or "some". Premium fuel stays
   in a docked SRV, so that guess holds for the same SRV (the type and `ID` of
   `LaunchSRV`) until other fuel is made or the SRV is lost. The timer begins
   only by what the tank reads; under ten minutes by the pace alone is red
