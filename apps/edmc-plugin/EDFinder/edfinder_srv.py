@@ -124,8 +124,8 @@ MINUTES_LEFT = "about %d minute%s left"
 ENOUGH = ", enough for some %d minute%s"
 # The same where the minutes are the first guess and nothing was measured yet: no longer, so that
 # each still has its one row.
-MINUTES_GUESSED = "maybe %d minute%s left"
-ENOUGH_GUESSED = ", enough for maybe %d minute%s"
+MINUTES_GUESSED = "up to %d minute%s left"
+ENOUGH_GUESSED = ", enough for up to %d minute%s"
 STORED_LOW = "This SRV was put away nearly empty"
 KNOCK_LINE = "SRV shields down. Fuel is fine (%d%% of a tank)"
 KNOCK_LOW_LINE = "SRV shields down. Fuel is low but not out (%d%% of a tank)"
