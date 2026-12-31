@@ -12,15 +12,21 @@ What it goes by, all of it the game's own, on this PC:
   ``Embark`` and ``Disembark`` with ``SRV`` true, ``Synthesis`` of fuel, and ``ShieldState``. That
   line does not say whose shields: it counts while they sit in the SRV, by the two above.
 
-What the game writes nowhere is how much a full tank holds, and what players wrote down differs.
-So the fullest reading ever seen for a type of SRV is kept, and a tank is never taken to be smaller
-than ``FULL_AT_LEAST``: too large a guess only warns sooner. "Low" is a share of that, the member's
-own or ``LOW_USUAL`` of a hundred: a quiet line that can stand for an hour. "Nearly gone" is a
-smaller share, theirs or ``RED_USUAL``: large and red, but with no count, which begins only when
-the shields drop or the tank reads empty.
+What the game writes nowhere is how much a full tank holds. A Scorpion's reads ``FULL_KNOWN``
+when it is full, as one player read it in the game. For a type that is not in that list the fullest
+reading ever seen is kept, and its tank is never taken to be smaller than ``FULL_AT_LEAST``: too
+large a guess only warns sooner. "Low" is a share of a full tank: the member's own, or with the box
+empty ``LOW_TONNES`` of a Scorpion's tank, so that a Scorpion is low at exactly that reading: a
+quiet line that can stand for an hour. "Nearly gone" is a smaller share, theirs or ``RED_TONNES``
+of a Scorpion's tank: large and red, but with no count, which begins only when the shields drop or
+the tank reads empty.
 
-How long the fuel lasts is said by how fast it went while they sat there, and never longer than
-``PARKED_TONNES_AN_HOUR`` allows: what one player read off a parked Scorpion's own dashboard.
+How long the fuel lasts goes by how fast the reading really fell over the last minutes in the seat
+(``WINDOW_SECONDS``), so that driving after standing, or standing after driving, shows soon. A tank
+that is filled starts the measuring again. Until enough was measured it is a first guess, and says
+so: ``PARKED_TONNES_AN_HOUR``, or ``PREMIUM_TONNES_AN_HOUR`` where the fuel last made in this SRV
+was the premium kind (the journal's ``Synthesis`` with the name "Fuel Premium"). Both are what one
+player read off a parked Scorpion.
 
 The count runs while they sit in the SRV and waits while they are on foot, as two losses in the
 game showed: five minutes in the seat without a break, and four minutes in the seat over twenty
@@ -48,6 +54,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from collections import deque
 from typing import Any, Callable, NamedTuple, Optional
 
 import edfinder_panels as panels
@@ -58,30 +65,45 @@ ON_SETTING, LOW_SETTING, FULL_SETTING = "edfinder_srv_warn", "edfinder_srv_low",
 RED_SETTING = "edfinder_srv_red"
 NO = "no"
 WARN = "Warn me when my SRV's fuel is low, and when its shields drop"
-LOW_USUAL, LOW_LEAST, LOW_MOST = 50, 5, 90
-RED_USUAL, RED_LEAST, RED_MOST = 10, 1, 50
-LOW_WORDS = "Low under, %% of a tank (empty: %d)" % LOW_USUAL
-RED_WORDS = "Nearly gone under, %% (empty: %d)" % RED_USUAL
+LOW_LEAST, LOW_MOST = 5, 90
+RED_LEAST, RED_MOST = 1, 50
+# Tonnes, as Status.json reads them. A full tank of each type that was read in the game, by the
+# name the journal's LaunchSRV gives the type: the Scorpion's.
+SCORPION_FULL = 0.45
+FULL_KNOWN = {"combat_multicrew_srv_01": SCORPION_FULL}
+# With the boxes empty a Scorpion is low at this reading or under, and nearly gone at this one:
+# about half of its tank and about a ninth. Kept as shares of a tank, so that another type of SRV
+# is low at the same share of its own.
+LOW_TONNES, RED_TONNES = 0.22, 0.05
+LOW_USUAL, RED_USUAL = LOW_TONNES / SCORPION_FULL, RED_TONNES / SCORPION_FULL
+LOW_WORDS = "Low under, %% of a tank (empty: %d)" % round(LOW_USUAL * 100)
+RED_WORDS = "Nearly gone under, %% (empty: %d)" % round(RED_USUAL * 100)
 
 # Of Status.json's "Flags" and "Flags2", as Frontier's journal manual numbers them.
 SHIELDS_UP, IN_SHIP, IN_FIGHTER, IN_SRV = 1 << 3, 1 << 24, 1 << 25, 1 << 26
 ON_FOOT = 1 << 0
 WATCHED = SHIELDS_UP | IN_SHIP | IN_FIGHTER | IN_SRV
 
-# Tonnes. No tank is taken to be smaller than this; and one reading higher than the one before by
-# this much is a tank that was filled, not the last figure of a reading.
-FULL_AT_LEAST, RISE = 0.5, 0.01
+# Tonnes. No tank of a type that is not in FULL_KNOWN is taken to be smaller than this; and one
+# reading higher than the one before by this much is a tank that was filled, not the last figure
+# of a reading.
+FULL_AT_LEAST, RISE = SCORPION_FULL, 0.01
 # A tank that cannot be: a ship's reading that came with an SRV's flag.
 TANK_MOST = 5.0
 # From the shields' drop to the end, in the seat: the shorter of the two that were seen. With so
 # few seconds left it says to get out.
 SECONDS, GET_OUT_SECONDS = 240.0, 30.0
-# How fast the fuel goes is said only after so long in the seat and so much burnt; and that is low
-# too when it leaves fewer minutes than this.
-RATE_AFTER_SECONDS, RATE_AFTER_TONNES, LOW_MINUTES = 120.0, 0.004, 10.0
-# What a parked Scorpion's own dashboard showed one player. Driving burns more: no tank is said to
-# last longer than this allows.
-PARKED_TONNES_AN_HOUR = 0.19
+# How fast the fuel goes is measured only after so long in the seat and so much burnt; and that is
+# low too when it leaves fewer minutes than this.
+RATE_AFTER_SECONDS, RATE_AFTER_TONNES, LOW_MINUTES = 120.0, 0.001, 10.0
+# It is measured over the last so many seconds in the seat, and not since the launch: what the SRV
+# burns now, driving or standing, with this fuel.
+WINDOW_SECONDS = 180.0
+# The first guess, until that much was measured: what a parked Scorpion burnt for one player, with
+# ordinary fuel and with the premium kind.
+PARKED_TONNES_AN_HOUR, PREMIUM_TONNES_AN_HOUR = 0.19, 0.07
+# The journal's name for the premium kind, in its Synthesis line.
+PREMIUM_FUEL = "Fuel Premium"
 
 AMBER, ALARM = "#ffd54a", "#ff3d2e"
 # What is said: the fuel is low; the shields are down and the tank is fine; the shields are down
@@ -96,6 +118,11 @@ RECIPE = "SRV Refuel: 1 sulphur and 1 phosphorus"
 LOW_TITLE = "SRV fuel low: make fuel (right panel > Inventory > Synthesis)"
 NEARLY_TITLE = "SRV FUEL NEARLY GONE"
 MINUTES_LEFT = "about %d minute%s left"
+ENOUGH = ", enough for some %d minute%s"
+# The same where the minutes are the first guess and nothing was measured yet: no longer, so that
+# each still has its one row.
+MINUTES_GUESSED = "maybe %d minute%s left"
+ENOUGH_GUESSED = ", enough for maybe %d minute%s"
 STORED_LOW = "This SRV was put away nearly empty"
 KNOCK_LINE = "SRV shields down. Fuel is fine (%d%% of a tank)"
 KNOCK_LOW_LINE = "SRV shields down. Fuel is low but not out (%d%% of a tank)"
@@ -124,8 +151,9 @@ def clock_words(seconds: float) -> str:
 class Alert(NamedTuple):
     """What to say now, each line so that it is understood by itself. ``kind``: LOW, KNOCK, OUT or
     CHECK. ``left``: seconds of the count, and ``waits`` while they are on foot. ``share``: how full
-    the tank is, of one; ``minutes``: how long that lasts as it went until now; ``worth``: what the
-    samples on board would pay, in words; ``stored``: it left the ship with a tank that was low already."""
+    the tank is, of one; ``minutes``: how long that lasts, and ``guessed`` where that is the first
+    guess and not what was measured; ``worth``: what the samples on board would pay, in words;
+    ``stored``: it left the ship with a tank that was low already."""
     kind: str
     left: float = 0.0
     waits: bool = False
@@ -135,6 +163,7 @@ class Alert(NamedTuple):
     stored: bool = False
     # Of a knock: the tank is above the member's "low" too.
     fine: bool = True
+    guessed: bool = False
 
     @property
     def red(self) -> bool:
@@ -152,7 +181,7 @@ class Alert(NamedTuple):
     def lasts(self) -> str:
         if self.minutes is None:
             return ""
-        return MINUTES_LEFT % (round(self.minutes), "" if round(self.minutes) == 1 else "s")
+        return (MINUTES_GUESSED if self.guessed else MINUTES_LEFT) % (round(self.minutes), "" if round(self.minutes) == 1 else "s")
 
     def title(self) -> str:
         """In the largest letters, with the time left: what is seen first on getting back in."""
@@ -183,14 +212,15 @@ class Alert(NamedTuple):
 
     def tank(self) -> str:
         """"About 22% of a tank of fuel left, enough for some 12 minutes"; nothing where no reading
-        says it, or the title has said it."""
-        if self.share is None or self.kind == KNOCK:
+        says it, or the title has said it, or a count runs or waits: under "SRV OUT OF FUEL" a
+        share of a tank that is left reads as the opposite."""
+        if self.share is None or self.kind == KNOCK or self.counts:
             return ""
         if self.share <= 0:
             return "The SRV's fuel tank reads empty"
         said = "About %d%% of a tank of fuel left" % round(self.share * 100)
         if self.minutes is not None and self.kind == LOW:
-            said += ", enough for some %d minute%s" % (round(self.minutes), "" if round(self.minutes) == 1 else "s")
+            said += (ENOUGH_GUESSED if self.guessed else ENOUGH) % (round(self.minutes), "" if round(self.minutes) == 1 else "s")
         return said
 
     def samples(self) -> str:
@@ -270,8 +300,8 @@ class Srv:
         self.lock = threading.Lock()
         # The member's choices, read once and when they are changed: not at every reading.
         self.wanted = True
-        self.low = LOW_USUAL / 100
-        self.nearly = RED_USUAL / 100
+        self.low = LOW_USUAL
+        self.nearly = RED_USUAL
         self.fullest: "dict[str, float]" = {}
         self.read_choices()
         # What Status.json last said of what counts here: the same again is dropped.
@@ -293,8 +323,13 @@ class Srv:
         # Seconds in the seat, until ``since``, from which they are sitting in it now.
         self.sat = 0.0
         self.since: Optional[float] = None
-        # A reading to measure from: its tonnes, and the seconds in the seat then.
-        self.mark: "Optional[tuple[float, float]]" = None
+        # The readings since they last sat down or the tank was filled, each with the seconds in the
+        # seat then: the newest, and one that is ``WINDOW_SECONDS`` old. And what those last gave, in
+        # tonnes a second: None until enough was measured since the tank was last filled.
+        self.readings: "deque[tuple[float, float]]" = deque()
+        self.rate: Optional[float] = None
+        # The fuel last made in this SRV was the premium kind.
+        self.premium = False
         # Why it is red, and the seconds that were left when they last sat down or it began.
         self.why = ""
         self.left = 0.0
@@ -306,10 +341,10 @@ class Srv:
         config = self.config()
         self.wanted = config.get_str(ON_SETTING) != NO
         share = as_share(config.get_str(LOW_SETTING))
-        self.low = (LOW_USUAL if share is None else share) / 100
+        self.low = LOW_USUAL if share is None else share / 100
         share = as_share(config.get_str(RED_SETTING), RED_LEAST, RED_MOST)
         # Never above "low": it is the worse of the two.
-        self.nearly = min(self.low, (RED_USUAL if share is None else share) / 100)
+        self.nearly = min(self.low, RED_USUAL if share is None else share / 100)
         try:
             kept = json.loads(config.get_str(FULL_SETTING) or "{}")
             self.fullest = {str(kind)[:60]: float(tonnes) for kind, tonnes in kept.items()
@@ -383,16 +418,17 @@ class Srv:
         before, self.fuel = self.fuel, tonnes
         if self.filled or (before is not None and tonnes > before + RISE):
             # Made, or filled by a station: whatever was counted is over, and the burning is measured anew.
-            self.filled, self.mark, self.stored = False, None, False
+            self.filled, self.stored = False, False
+            self._anew()
             self._over()
         if tonnes > self.fullest.get(self.kind, 0.0):
-            # Seldom: only a reading above every one before it.
+            # Seldom: only a reading above every one before it. Kept for a type in FULL_KNOWN too:
+            # it costs nothing, and is there should that list ever be found wrong.
             self.fullest[self.kind] = tonnes
             self.config().set(FULL_SETTING, json.dumps(self.fullest, sort_keys=True))
         if self.fresh:
             self.fresh, self.stored = False, tonnes / self.full() <= self.nearly
-        if self.mark is None:
-            self.mark = (tonnes, self._sat(now))
+        self._burnt(tonnes, self._sat(now))
         if tonnes <= 0 and before and not self.why:
             self._begin(FUEL, now)
 
@@ -429,7 +465,8 @@ class Srv:
                 self._sits(False, now)
                 self.on_foot = event == "Disembark"
         elif event == "Synthesis" and self.inside and str(entry.get("Name") or "").startswith("Fuel"):
-            self.filled, self.mark = True, None
+            self.filled, self.premium = True, entry.get("Name") == PREMIUM_FUEL
+            self._anew()
             self._over()
         elif event == "Shutdown":
             self._sits(False, now)
@@ -446,6 +483,9 @@ class Srv:
             return
         if inside:
             self.since, self.shields = now, None
+            # What it burnt while they were away is not known to have gone at the pace of the seat:
+            # measured from here on, and what was measured before stands until then.
+            self.readings.clear()
         else:
             gone = now - self.since if self.since is not None else 0.0
             self.sat += gone
@@ -469,27 +509,41 @@ class Srv:
         """The SRV is in the ship again, or is no more: the next one is another matter."""
         self._sits(False, now)
         self._over()
-        self.out, self.on_foot, self.fuel, self.mark, self.filled, self.sat = False, False, None, None, False, 0.0
-        self.fresh = self.stored = False
+        self.out, self.on_foot, self.fuel, self.filled, self.sat = False, False, None, False, 0.0
+        self.fresh = self.stored = self.premium = False
+        self._anew()
 
     def full(self) -> float:
-        return max(FULL_AT_LEAST, self.fullest.get(self.kind, 0.0))
+        """What a full tank of this type reads: known, or else the fullest seen."""
+        known = FULL_KNOWN.get(self.kind)
+        return known if known is not None else max(FULL_AT_LEAST, self.fullest.get(self.kind, 0.0))
 
-    def _measured(self, now: float) -> Optional[float]:
-        """Minutes the tank lasts as it went since ``mark``; None until enough was seen."""
-        if self.mark is None or self.fuel is None:
-            return None
-        burnt, sat = self.mark[0] - self.fuel, self._sat(now) - self.mark[1]
-        if burnt < RATE_AFTER_TONNES or sat < RATE_AFTER_SECONDS:
-            return None
-        return self.fuel / (burnt / sat) / 60
+    def _anew(self) -> None:
+        """The tank was filled, or this is another SRV: nothing measured before says how this goes."""
+        self.readings.clear()
+        self.rate = None
 
-    def _minutes(self, now: float) -> Optional[float]:
-        """The same to say: never longer than the tank lasts while the SRV only stands there."""
+    def _burnt(self, tonnes: float, sat: float) -> None:
+        """A reading in the seat: how fast the fuel went since the one ``WINDOW_SECONDS`` before it."""
+        kept = self.readings
+        kept.append((sat, tonnes))
+        while len(kept) > 2 and kept[1][0] <= sat - WINDOW_SECONDS:
+            kept.popleft()
+        since, before = kept[0]
+        if sat - since >= RATE_AFTER_SECONDS and before - tonnes >= RATE_AFTER_TONNES:
+            self.rate = (before - tonnes) / (sat - since)
+
+    def _measured(self) -> Optional[float]:
+        """Minutes the tank lasts as it went of late; None until enough was seen."""
+        if self.rate is None or self.fuel is None:
+            return None
+        return self.fuel / self.rate / 60
+
+    def _guessed(self) -> Optional[float]:
+        """The same as a first guess: as a parked SRV burns the fuel that was last made in it."""
         if self.fuel is None:
             return None
-        parked, measured = self.fuel / PARKED_TONNES_AN_HOUR * 60, self._measured(now)
-        return parked if measured is None else min(parked, measured)
+        return self.fuel / (PREMIUM_TONNES_AN_HOUR if self.premium else PARKED_TONNES_AN_HOUR) * 60
 
     def warning(self, worth: Callable[[], str] = lambda: "") -> Optional[Alert]:
         """What to say now; None for nothing. ``worth`` is asked only for what is red."""
@@ -498,7 +552,8 @@ class Srv:
                 return None
             now = self.clock()
             share = None if self.fuel is None else min(1.0, self.fuel / self.full())
-            minutes, measured = self._minutes(now), self._measured(now)
+            measured = self._measured()
+            minutes, guessed = (self._guessed(), True) if measured is None else (measured, False)
             low = share is not None and share <= self.low
             nearly = share is not None and (share <= self.nearly or (measured is not None and measured < LOW_MINUTES))
             near = self.inside or (self.out and self.on_foot)
@@ -513,9 +568,9 @@ class Srv:
                 # A knock: there is fuel, and nothing is counted.
                 found = Alert(KNOCK, share=share, fine=not low)
             elif nearly:
-                found = Alert(NEARLY, share=share, minutes=minutes, stored=self.stored)
+                found = Alert(NEARLY, share=share, minutes=minutes, stored=self.stored, guessed=guessed)
             elif low:
-                found = Alert(LOW, share=share, minutes=minutes)
+                found = Alert(LOW, share=share, minutes=minutes, guessed=guessed)
         return found._replace(worth=worth()) if found is not None and found.red else found
 
     def _tell(self) -> None:

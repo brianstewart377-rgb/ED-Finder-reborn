@@ -218,6 +218,22 @@ decided. The words on the page are in the pull requests.
   first counts only in the seat, the second only when it changes there. Not
   checked in the game when this was written: what a full tank of each type
   reads. Nothing is sent for it.
+- **The SRV's real tank (plugin 0.25.4; the owner, 31 December).** He read
+  the figures in the game: a full Scorpion reads 0.45 tonnes, a parked one
+  burns about 0.19 tonnes an hour, and about 0.07 with premium fuel. With half
+  a tonne as the least, a full Scorpion had read 90%. Now a Scorpion's tank is
+  0.45, and a type nobody has read goes by the fullest reading seen and never
+  by less than 0.45. With the boxes empty the levels are his: low at a reading
+  of 0.22 and nearly gone at 0.05, kept as those shares of 0.45 so that the
+  boxes stay in %. How long the fuel lasts is no longer capped by a fixed
+  rate: it is measured over the last three minutes in the seat, starts again
+  when the tank is filled, and until two minutes were measured is a first
+  guess (0.19, or 0.07 after a `Synthesis` named "Fuel Premium") that says
+  "maybe" where the measured one says "about" or "some". And the blocks with a
+  timer no longer say what the tank reads: under "SRV OUT OF FUEL", "About 8%
+  of a tank of fuel left" read as the opposite. Not tried in the game: any of
+  it. Not known: what a full Scarab reads, whether premium fuel fills a tank
+  to the same reading, and what an SRV burns while nobody sits in it.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took

@@ -26,7 +26,7 @@ underneath, Exobiology alongside, and BGS to come.
   runs for good is not settled: a gaming PC or a small server was the idea.
 - **On the Pi since 28 December:** build `5b32e917`, with the rulebook release
   `cre-knowledge-v0.5.0+edfinder.4`. Plugin 0.25.0 is the one the Account page hands out;
-  0.25.2 is on `main` and comes with the next build.
+  0.25.4 is on `main` and comes with the next build.
 
 ## What each page does today
 
@@ -59,7 +59,7 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 Nothing is half done: everything built so far is on `main`, and on the Pi since 28 December. On 26 and 27 December the whole site was walked
 through page by page, as an explorer, a colonist, a hauler and a newly invited friend, and mended where it was in
-the way; the parts were joined up; the plugin went from 0.21.0 to 0.25.2. Messages on a member's phone came last; no real
+the way; the parts were joined up; the plugin went from 0.21.0 to 0.25.2, and to 0.25.4 since. Messages on a member's phone came last; no real
 phone has had one yet. The nightly work and the listener now
 send an email when they run well but bring or save nothing.
 
@@ -77,7 +77,7 @@ what was decided and measured is in [`history`](history/README.md).
 
 ## Next, in this order
 
-1. **Plugin 0.25.2 on every PC**, once the build with it is on the Pi. On each, a member who ticked "Send
+1. **Plugin 0.25.4 on every PC**, once the build with it is on the Pi. On each, a member who ticked "Send
    my exploration" before presses Save once, so that the game's count of samples sold is sent too. Nobody
    has run it in EDMC, in the game, with a real second PC or with the real overlay program yet.
 2. **The refill of Find's facts**, for the rulebook release `edfinder.4`: it began by itself with the first
@@ -88,7 +88,9 @@ what was decided and measured is in [`history`](history/README.md).
    stops and a trip in EDMC; the next name when the galaxy map opens; selling at one's own carrier; the map's
    mark for where you are; and of plugin 0.25.2 the kinds marked small, the panel that lets the game show
    through, what was sampled on the other PC, and a system sampled and sold before, which says "sold" and
-   is not the next target again.
+   is not the next target again; and of plugin 0.25.3 and 0.25.4 the SRV's warning: the amber line at a
+   reading of 0.22 in a Scorpion, the red one at 0.05, the minutes left while standing and while driving,
+   and the timer when the shields drop.
 4. **The question for the Pi on quiet areas.** The first-time bonus may be nearly sure wherever few planets
    near by have been mapped, whatever a planet weighs. A read-only question, tried in CI, asks the listener's
    own rows on the Pi whether that holds. Only if its answer supports the rule: a small nightly table,
