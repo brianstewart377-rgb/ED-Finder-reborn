@@ -770,6 +770,39 @@ def test_a_system_is_left_behind_once_the_commander_who_sampled_there_is_seen_el
     assert (found.been, found.lost, found.sampled) == (frozenset(), {first.body_pk}, {})
 
 
+def test_their_own_map_of_a_planet_in_a_system_they_left_is_read_and_for_them_alone(no_lines):
+    """They mapped two planets, sampled the Stratum of one and left. The other's is on their own map, so it is no
+    chance and is offered again (targets._own_maps). While they are there their own map is not read."""
+    d4, d6 = flown.D_4, flown.D_6
+
+    def read_as_the_site(account: uuid.UUID = MINE) -> targets.Found:
+        async def work(connection):
+            await as_the_sites_own(connection)
+            start = await targets.start_system(connection, no_lines.schema, real.ETA_CARINAE)
+            return await targets.read(connection, no_lines.schema, STRATUM, (start["x_ly"], start["y_ly"], start["z_ly"]), 60, account)
+        return on_the_database(no_lines, work)
+
+    def the_other(found: targets.Found) -> tuple[frozenset[str], list[str]]:
+        """What is said to be on the planet beside the one sampled, and whether it is on the list."""
+        planet = next(one for one in found.planets if (one.system_id64, one.frontier_body_id) == d6)
+        return planet.genera, [one.planet.name for stop in targets.ranked(STRATUM, found, 30, real.RECORDED)
+                               for one in stop.targets if one.planet.body_pk == planet.body_pk]
+
+    nobodys = the_other(read_as_the_site())
+    assert nobodys[0] == frozenset() and len(nobodys[1]) == 1
+    for line in (flown.line(d6, "2026-12-01T11:00:00Z", mapped=True),
+                 j.sampled("Stratum Tectonicas", (str(d4[0]), d4[1], "", ""), "2026-12-01T12:00:00Z")):
+        uploaded(no_lines, line, MINE, j.FIRST)
+    # Still there: every planet is offered as ever, and their own map is not asked for.
+    assert read_as_the_site().been == frozenset() and the_other(read_as_the_site()) == nobodys
+    uploaded(no_lines, flights.jump(flights.YU_P, flights.ETA, "2026-12-02T12:00:00Z"), MINE, j.FIRST)
+    left = read_as_the_site()
+    assert left.been == {d4[0]}
+    assert the_other(left) == (frozenset({"Bacterium", "Stratum"}), nobodys[1])
+    # Somebody else's map is nothing to another member.
+    assert the_other(read_as_the_site(THEIRS)) == nobodys
+
+
 async def as_the_sites_own(connection) -> None:
     """Read JSON columns as the running site's connections do (main.py)."""
     await connection.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
