@@ -25,6 +25,7 @@ import {
 } from './haul';
 import type { HaulAsking } from './haul-asking.svelte';
 import {
+  aboardCountsTwice,
   firstGroup,
   isPlanned,
   withPlanned,
@@ -225,6 +226,23 @@ export function createHaulLooking({
         countingPlanned,
         answer.hold_size_t,
       ),
+  );
+  /** What is aboard is taken off for this system alone, and the ticked builds
+   * left out want some of the same. */
+  const aboardWantedElsewhere = $derived(
+    !!together &&
+      aboardCountsTwice([
+        { needs: together },
+        {
+          needs: togetherTable([
+            ...[...builds, ...shared].filter(
+              ({ market_id }) =>
+                counted.includes(market_id) && !counting.includes(market_id),
+            ),
+            ...planned.counted.filter((one) => !countingPlanned.includes(one)),
+          ]),
+        },
+      ]),
   );
   const chosenShared = $derived(
     chosenBuild && isSharedWithMe(chosenBuild) ? chosenBuild : null,
@@ -554,6 +572,9 @@ export function createHaulLooking({
     /** Only this system's ticked builds are added up, and others are ticked. */
     get hereAlone() {
       return hereAlone;
+    },
+    get aboardWantedElsewhere() {
+      return aboardWantedElsewhere;
     },
     get countedHere() {
       return countedHere;
