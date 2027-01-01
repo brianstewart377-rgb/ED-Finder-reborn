@@ -696,7 +696,10 @@ describe('What a member does on the Haul page', () => {
           'aria-pressed',
           'true',
         );
-        cy.get('#map-tools ol.next').first().find('li').should('have.length', 4);
+        cy.get('#map-tools ol.next')
+          .first()
+          .find('li')
+          .should('have.length', 4);
         cy.contains('#map-tools button', 'All layers').click();
         cy.get('[data-buying-stop]').should('have.length', 4);
         cy.contains('[data-buying-stop=4]', last.station.station_name)
