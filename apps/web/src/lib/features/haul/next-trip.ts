@@ -394,16 +394,20 @@ export function carrierLoad(
 
 /** "One load of your carrier finishes it. 12 goods, 15,661 t, are still to
  * buy. It has 24,660 t free." The words are the ones for a ship's last trip.
- * What is on another carrier has to come too, and that is said. */
-export function carrierWords(load: CarrierLoad | null): TripWords | null {
+ * What is on another carrier has to come too, and that is said. `it` is what
+ * is finished, where the top is about more than one build. */
+export function carrierWords(
+  load: CarrierLoad | null,
+  it = 'it',
+): TripWords | null {
   if (!load) return null;
   const { carriers, only, buy, buy_t, elsewhere } = load;
   const room = carriers.reduce((total, one) => total + one.room_t, 0);
   return {
     what:
       carriers.length > 1
-        ? 'One load of each carrier finishes it.'
-        : `One load of ${only ? 'your carrier' : carriers[0].name} finishes it.`,
+        ? `One load of each carrier finishes ${it}.`
+        : `One load of ${only ? 'your carrier' : carriers[0].name} finishes ${it}.`,
     where: `${stillToBuy(buy, buy_t)}. ${
       carriers.length > 1
         ? `They have ${tonnes(room)} free together.`

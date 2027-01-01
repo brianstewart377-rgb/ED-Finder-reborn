@@ -1249,6 +1249,139 @@ describe('What a member does on the Haul page', () => {
     });
   }
 
+  // One load of the carrier for the build that is going on, and the plan's next
+  // one bought for at the same time.
+  for (const [width, height, look] of [
+    [1568, 1000, 'hud'],
+    [390, 844, 'steel'],
+  ] as const) {
+    it(`puts the plan's next build on the same carrier load, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      cy.intercept('GET', '/api/v1/plan/catalogue', {
+        fixture: 'journeys/plan-catalogue.json',
+      });
+      cy.intercept('GET', `/api/v1/plan/systems/${LP_634_1}/bodies`, {
+        fixture: 'journeys/lp-634-1/plan-bodies.json',
+      });
+      theCargoFigures();
+      // The outpost that is being built, as if it were in the plan's system.
+      cy.fixture('journeys/haul/haul.json').then((haul) =>
+        cy.intercept('GET', /^\/api\/v1\/haul(\?counted=.*)?$/u, {
+          ...haul,
+          builds: [
+            {
+              ...haul.builds[0],
+              system_id64: LP_634_1,
+              system_name: 'LP 634-1',
+            },
+            haul.builds[1],
+          ],
+        }),
+      );
+      cy.fixture('journeys/haul/loads.json').then((told) =>
+        cy
+          .intercept(
+            'GET',
+            '/api/v1/haul/sellers/goods*',
+            told.loads.one.answer,
+          )
+          .as('search'),
+      );
+      cy.visit(`/build/haul?system=${LP_634_1}`, {
+        onBeforeLoad: (page) => {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+          const { state, version } = A_SMALL_PLAN;
+          const [plan] = Object.values(state.projects);
+          const [port, next] = plan.build_plan_placements;
+          const projects = {
+            [plan.id]: {
+              ...plan,
+              build_plan_placements: [port, { ...next, status: 'planned' }],
+            },
+          };
+          page.localStorage.setItem(
+            'ed_colony_projects_v1',
+            JSON.stringify({ version, state: { projects } }),
+          );
+        },
+      });
+      // 24,660 t free, and 15,661 t for the build: 8,999 t are left.
+      cy.get('[data-testid=haul-next]').should(
+        'contain.text',
+        'carrier finishes it.',
+      );
+      cy.get('[data-testid=haul-room-for-next]').should(
+        'have.text',
+        "There is room for your plan's next too: step 2, Mining installation, 6,723 t more.",
+      );
+      cy.injectAxe();
+      cy.checkA11y('[data-testid=haul-now]');
+      nothingScrollsSideways();
+
+      cy.get('[data-testid=haul-fit-open]').click();
+      cy.get('[data-testid=haul-fit-next]')
+        .should('contain.text', 'Step 2: Mining installation')
+        .and('contain.text', '6,723 t more to load');
+      const fitsThePanel = () =>
+        cy
+          .get('#haul-fit-panel .side-panel-body')
+          .should(([body]) =>
+            expect(body.scrollWidth, "the panel's width").to.be.at.most(
+              body.clientWidth,
+            ),
+          );
+      fitsThePanel();
+      cy.checkA11y('#haul-fit-panel');
+      cy.get('[data-testid=haul-fit-add]').click();
+      cy.get('[data-testid=haul-fit-result]').should(
+        'contain.text',
+        'Load 22,384 t to finish the site and bring 1 planned build. That leaves 2,276 t of room.',
+      );
+      cy.get('[data-testid=haul-fit-load-total]').should(
+        'have.text',
+        '22,384 t',
+      );
+      fitsThePanel();
+      cy.checkA11y('#haul-fit-panel');
+
+      // One list to buy, for both of them. (The recorded answer is for other
+      // goods, so its stops cannot be sent here: HaulBoard.next-build.test.ts.)
+      cy.get('[data-testid=haul-fit-where]').click();
+      cy.wait('@search').then(({ request }) => {
+        const goods = new URL(request.url).searchParams.get('goods')!;
+        expect(
+          goods
+            .split(',')
+            .reduce((sum, one) => sum + Number(one.split(':')[1]), 0),
+          'tonnes asked for',
+        ).to.equal(22_384);
+      });
+      cy.get('[data-testid=haul-where-load-note]')
+        .should('contain.text', 'Confessor Prospect')
+        .and('contain.text', 'Step 2: Mining installation');
+      cy.get('[data-testid=haul-where-panel-close]').click();
+
+      // The page goes on with the same load: its top, and the list's tick.
+      cy.get('[data-testid=haul-next]').should(
+        'contain.text',
+        'finishes Confessor Prospect and brings 1 planned build.',
+      );
+      cy.get('[data-testid=haul-buy-total]').should('have.text', '22,384 t');
+      nothingScrollsSideways();
+      cy.get('[data-testid=haul-fit-open]').click();
+      cy.get('[data-testid=haul-fit-off-mining-outpost]').click();
+      cy.get('[data-testid=haul-fit-load-total]').should(
+        'have.text',
+        '15,661 t',
+      );
+      cy.get('[data-testid=haul-fit-next]')
+        .scrollIntoView()
+        .should('be.visible');
+    });
+  }
+
   it('works out a load for a carrier and opens Where to buy for that load', () => {
     cy.viewport(1280, 800);
     aMemberOpensHaul();

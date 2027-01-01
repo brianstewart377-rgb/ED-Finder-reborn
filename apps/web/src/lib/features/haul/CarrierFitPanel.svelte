@@ -14,7 +14,9 @@
   import { asOf, buildNames, carrierLabel, siteType, tonnes } from './haul';
   import { Check } from '@lucide/svelte';
   import { inARow } from '$lib/words/in-a-row';
+  import Term from '$lib/features/explore/Term.svelte';
   import { carrierToBringTo } from './bring-to';
+  import { plannedCount } from './carrier-ahead';
   import { jumpsTo } from './carrier-fuel';
   import CarrierFuelLine from './CarrierFuelLine.svelte';
   import { loadTable, type LoadToBuy } from './load-to-buy';
@@ -23,12 +25,15 @@
   import {
     aboardAll,
     carrierRoom,
-    carrierStock,
     fillRest,
     fitCarrier,
     fitSites,
     isUnfinished,
+    nextOn,
+    stockOn,
+    withPlannedOn,
   } from './carrier-fit';
+  import { isPlanned, type PlannedBuild } from './planned';
 
   // `builds` are the sites in the system being looked at that the member is
   // counting; a carrier is in one system, so the sites of other systems are
@@ -36,6 +41,10 @@
   // whose own is not known.
   // `onwhere` opens Where to buy for the sites of the load, by market number, and
   // says for which carrier it is.
+  // `plan` is every step of the system's plan still to start, in its order. The
+  // ticked ones are among `builds` too, and go on once the real sites are in.
+  // `onplan` ticks them, or takes the tick off: so the page, Where to buy and
+  // EDMC's tracker go on with the same load.
   // `places` says where the carriers are from this system, with their fuel.
   let {
     builds,
@@ -45,6 +54,9 @@
     places = [],
     shown = true,
     named = null,
+    plan = [],
+    placeOf = () => null,
+    onplan,
     onwhere,
     onload,
   }: {
@@ -55,7 +67,11 @@
     places?: readonly HaulCarrierPlace[];
     /** Whether the panel is open. */
     shown?: boolean;
-    /** What the page's top says one load finishes: the build, by market
+    plan?: readonly PlannedBuild[];
+    /** "Body 2", once it is known. */
+    placeOf?: (build: PlannedBuild) => string | null;
+    onplan?: (builds: readonly PlannedBuild[], on: boolean) => void;
+    /** What the page's top says one load finishes: a build, by market
      * number, and the carrier to load, or each of them. The panel opens on
      * that, so that the two say the same. */
     named?: { build: number; carriers: readonly string[] } | null;
@@ -77,8 +93,26 @@
     for: string;
     carrier: string | null;
     apart: number | null;
+    /** The ticks there are once Add it or Take it off has done its work. */
+    ticks?: string;
   }>({ for: '', carrier: null, apart: null });
-  const now = $derived(pressed.for === namedKey ? pressed : null);
+  const ticksOf = (ids: readonly string[]): string => [...ids].sort().join(',');
+  const ticks = $derived(
+    ticksOf(builds.filter(isPlanned).map((build) => build.planned.id)),
+  );
+  const now = $derived(
+    pressed.for === namedKey || pressed.ticks === ticks ? pressed : null,
+  );
+  // Those keys change what the top names, and not which carrier is asked about:
+  // what was picked holds for what the top names after them.
+  $effect(() => {
+    if (pressed.ticks === ticks)
+      pressed = {
+        for: namedKey,
+        carrier: pressed.carrier,
+        apart: pressed.apart,
+      };
+  });
   const picked = $derived(now?.carrier ?? null);
   const apart = $derived(now?.apart ?? null);
   /** One load of each carrier finishes the build, and nothing was picked. */
@@ -105,24 +139,64 @@
   const room = $derived(carrier ? carrierRoom(carrier) : null);
   const readAt = $derived(carrier?.read_at ?? carrierAt);
   const open = $derived(builds.filter(isUnfinished));
+  // What is being built, and what is ticked of the plan.
+  const real = $derived(open.filter((build) => !isPlanned(build)));
+  const later = $derived(open.filter(isPlanned));
   /** What of each good is on these carriers, together. */
-  const held = (these: readonly HaulCarrier[]): Record<string, number> => {
-    const sum: Record<string, number> = {};
-    for (const one of these)
-      for (const [symbol, count] of Object.entries(carrierStock(open, one)))
-        sum[symbol] = (sum[symbol] ?? 0) + count;
-    return sum;
-  };
+  const held = (these: readonly HaulCarrier[]): Record<string, number> =>
+    stockOn([...open, ...plan], these);
   const stock = $derived(held(carriers));
   const fit = $derived(
     carrier && room !== null && open.length > 0
-      ? fitCarrier(fitSites(open), stock, room, undefined, named?.build)
+      ? withPlannedOn(
+          fitCarrier(fitSites(real), stock, room, undefined, named?.build),
+          fitSites(real),
+          fitSites(later),
+          stock,
+        )
       : null,
   );
-  const rows = $derived(
-    fit ? fit.sites.map((site, index) => ({ site, build: open[index] })) : [],
-  );
+  const rows = $derived.by(() => {
+    const byId = new Map(open.map((build) => [build.market_id, build]));
+    return (fit?.sites ?? []).map((site) => ({
+      site,
+      build: byId.get(site.id)!,
+    }));
+  });
   const inLoad = $derived(rows.filter((row) => row.site.state === 'in'));
+  /** How many of them are being built, and how many are only planned. */
+  const plannedIn = $derived(
+    inLoad.filter((row) => isPlanned(row.build)).length,
+  );
+  const realIn = $derived(inLoad.length - plannedIn);
+  // The plan's next builds for the room that is left, once every real site is
+  // in: as long as one is not, the room is for that.
+  const steps = $derived(
+    plan.filter(
+      (step) => !inLoad.some((row) => row.site.id === step.market_id),
+    ),
+  );
+  const next = $derived(
+    room === null || realIn < real.length
+      ? null
+      : nextOn(
+          fitSites(inLoad.map((row) => row.build)),
+          fitSites(steps),
+          stock,
+          fit?.spareT ?? room,
+        ),
+  );
+  const offers = $derived(
+    (next?.fits ?? []).map((one, index) => ({ ...one, step: steps[index] })),
+  );
+  const offersT = $derived(offers.reduce((sum, one) => sum + one.addsT, 0));
+  /** The plan's very next one, where it is too big for the room. A ticked one
+   * is in the list of what is left out. */
+  const tooBig = $derived(
+    next?.short && !later.some((build) => build.market_id === next.short!.id)
+      ? { ...next.short, step: steps[0] }
+      : null,
+  );
   const leftOut = $derived(rows.filter((row) => row.site.state !== 'in'));
   // "Fill the rest": goods of the sites that were left out, for the room the
   // whole sites leave, in the order the sites have on the page. Offered where
@@ -207,6 +281,22 @@
     ),
   );
 
+  /** "to finish all 3 sites and bring 1 planned build": what a load does. */
+  const doesText = $derived.by((): string => {
+    const parts = [
+      ...(real.length > 0 ? [`finish ${sitesText(realIn, real.length)}`] : []),
+      ...(plannedIn > 0 ? [`bring ${plannedCount(plannedIn)}`] : []),
+      ...(filled ? ['fill the rest'] : []),
+    ];
+    return `to ${inARow(parts)}`;
+  });
+  const coversText = $derived(
+    inARow([
+      ...(real.length > 0 ? [sitesText(realIn, real.length)] : []),
+      ...(plannedIn > 0 ? [plannedCount(plannedIn)] : []),
+    ]),
+  );
+
   /** "the site", "all 3 sites" or "2 of the 3 sites". */
   function sitesText(count: number, of: number): string {
     if (count === of) return of === 1 ? 'the site' : `all ${of} sites`;
@@ -219,6 +309,23 @@
   }
   function takeApart(which: number | null): void {
     pressed = { for: namedKey, carrier: picked, apart: which };
+  }
+
+  /** Puts planned builds on the load shown, or takes them off: on the carrier
+   * that is shown. */
+  function tick(these: readonly PlannedBuild[], on: boolean): void {
+    const moved = these.map(({ planned }) => planned.id);
+    const others = builds
+      .filter(isPlanned)
+      .map((build) => build.planned.id)
+      .filter((id) => !moved.includes(id));
+    pressed = {
+      for: namedKey,
+      carrier: carrier?.carrier_id ?? null,
+      apart: null,
+      ticks: ticksOf(on ? [...others, ...moved] : others),
+    };
+    onplan?.(these, on);
   }
 
   /** Where to buy for the whole sites and the rest together: the goods of
@@ -249,6 +356,69 @@
     {shown}
     onwhere={onload}
   />
+{/snippet}
+
+{#snippet fromThePlan()}
+  {#if onplan && offers.length > 0}
+    <div class="fit-next" data-testid="haul-fit-next">
+      <p>
+        {offers.length === 1
+          ? "Your plan's next build fits whole in the room that is left:"
+          : "Your plan's next 2 builds fit whole in the room that is left:"}
+      </p>
+      <ul class="fit-sites">
+        {#each offers as { step, addsT }, index (step.market_id)}
+          {@const where = placeOf(step)}
+          <li data-testid={`haul-fit-next-${step.planned.id}`}>
+            <strong>{step.site_name}</strong>
+            {#if where}<span class="fit-meta">{where}</span>{/if}
+            <span class="fit-meta"
+              >{addsT === 0
+                ? 'already aboard'
+                : `${tonnes(addsT)} more to load`}</span
+            >
+            {#if index === 0}
+              <button
+                type="button"
+                class="secondary-button fit-step-key"
+                aria-label={`Add it: ${step.site_name}`}
+                onclick={() => tick([step], true)}
+                data-testid="haul-fit-add">Add it</button
+              >
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if offers.length > 1}
+        <p>
+          <button
+            type="button"
+            class="secondary-button"
+            onclick={() =>
+              tick(
+                offers.map(({ step }) => step),
+                true,
+              )}
+            data-testid="haul-fit-add-all"
+            >Add the next {offers.length}: {tonnes(offersT)}</button
+          >
+        </p>
+      {/if}
+    </div>
+  {:else if onplan && tooBig}
+    <p class="state-copy" data-testid="haul-fit-next-too-big">
+      The next build of your plan does not fit whole: {tooBig.step.site_name} takes
+      {tonnes(tooBig.addsT)} more, and {tonnes(fit?.spareT ?? room ?? 0)} of room
+      is left.
+    </p>
+  {/if}
+  {#if onplan && (offers.length > 0 || plannedIn > 0)}
+    <p class="state-copy" data-testid="haul-fit-planned-note">
+      <Term of="estimate" />: the usual tonnes, not the game's own list yet. A
+      planned build's goods cannot be unloaded until you have placed its site in
+      the game, so they stay on the carrier until then.
+    </p>
+  {/if}
 {/snippet}
 
 <section class="fit" aria-label="Fill a carrier" data-testid="haul-fit">
@@ -363,24 +533,19 @@
           No ticked build in {systemName} still needs anything. Tick the builds you
           are working on, on the left.
         </p>
+        {@render fromThePlan()}
       {:else if fit}
         <p class="fit-result" role="status" data-testid="haul-fit-result">
           {#if filled}
-            Load <strong>{tonnes(filled.loadT)}</strong> to finish
-            {sitesText(inLoad.length, open.length)} and fill the rest: {restText}.
-            That leaves {tonnes(filled.spareT)} of room.
+            Load <strong>{tonnes(filled.loadT)}</strong>
+            {doesText}: {restText}. That leaves {tonnes(filled.spareT)} of room.
           {:else if fit.loadT === 0}
             Nothing to load: {onOthers
               ? 'what is on your carriers'
-              : 'what is already aboard'} covers {sitesText(
-              inLoad.length,
-              open.length,
-            )}.
+              : 'what is already aboard'} covers {coversText}.
           {:else}
-            Load <strong>{tonnes(fit.loadT)}</strong> to finish
-            {sitesText(inLoad.length, open.length)}. That leaves {tonnes(
-              fit.spareT,
-            )} of room.
+            Load <strong>{tonnes(fit.loadT)}</strong>
+            {doesText}. That leaves {tonnes(fit.spareT)} of room.
           {/if}
           {onOthers ?? ''}
         </p>
@@ -419,6 +584,7 @@
             good load, not proved the best.
           </p>
         {/if}
+        {@render fromThePlan()}
         {#if inLoad.length > 0}
           <h3>In the load</h3>
           <ul class="fit-sites fit-in" data-testid="haul-fit-in">
@@ -432,6 +598,17 @@
                 {#if row.site.loadT === 0}<span class="fit-mark"
                     >Already aboard</span
                   >{/if}
+                {#if onplan && isPlanned(row.build)}
+                  {@const step = row.build}
+                  <button
+                    type="button"
+                    class="secondary-button fit-step-key"
+                    aria-label={`Take it off: ${siteName(step)}`}
+                    onclick={() => tick([step], false)}
+                    data-testid={`haul-fit-off-${step.planned.id}`}
+                    >Take it off</button
+                  >
+                {/if}
               </li>
             {/each}
           </ul>
@@ -541,7 +718,10 @@
             ticked or not. Apart from that one, only the ticked builds in {systemName}
             are looked at. Fill the rest puts goods of the sites that were left out
             into the room that remains, in the order of the list and the most of a
-            good first.
+            good first. The next builds of your plan are offered once every site is
+            in, two at a time and in the plan's order, because that is the order to
+            build in. Where the next one does not fit whole, a smaller one after it
+            is not offered. You can still tick any of them in the list.
           </p>
         </details>
       {/if}
@@ -619,6 +799,15 @@
     align-items: center;
     gap: 0.5rem 0.9rem;
   }
+  .fit-next {
+    display: grid;
+    gap: 0.5rem;
+  }
+  /* At the end of its row, and no taller than the row was. */
+  .fit-step-key {
+    align-self: center;
+    margin-left: auto;
+  }
   .fit-sites {
     display: grid;
     gap: 0.4rem;
@@ -635,6 +824,12 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--row-face);
+  }
+  .fit-sites li:has(.fit-step-key) {
+    align-items: center;
+  }
+  .fit-next li {
+    border-left: 3px dashed var(--field-line);
   }
   .fit-in li {
     border-left: 3px solid var(--ok);

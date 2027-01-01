@@ -33,6 +33,7 @@ import {
   type HaulGroup,
   type PlannedBuild,
 } from './planned';
+import { carrierAhead } from './carrier-ahead';
 import { carrierLoad, nextTrip, tripWords } from './next-trip';
 import { createPlannedBuilds } from './planned-builds.svelte';
 import { bothOf, fetchedIn, isSharedWithMe, onTheWay } from './sharing';
@@ -289,9 +290,9 @@ export function createHaulLooking({
       ? carrierLoad(table, answer, owner)
       : null,
   );
-  /** What the top has named then, for Fill a carrier to open on: the build, and
-   * the carrier to load, or each of them. */
-  const named = $derived(
+  /** The one build that is finished so, and the carrier to load, or each of
+   * them. */
+  const finishes = $derived(
     carrierFirst && about
       ? {
           build: about.market_id,
@@ -314,9 +315,9 @@ export function createHaulLooking({
       sharedGroups.find((group) =>
         group.builds.some((build) => build.market_id === market),
       ) ?? null;
-    const own = named
+    const own = finishes
       ? everyGroup.find((group) =>
-          group.builds.some((build) => build.market_id === named.build),
+          group.builds.some((build) => build.market_id === finishes.build),
         )
       : null;
     if (own) return own;
@@ -330,18 +331,58 @@ export function createHaulLooking({
     return [
       ...[...(own?.builds ?? []), ...(theirs?.builds ?? [])].filter(
         (build) =>
-          counted.includes(build.market_id) || build.market_id === named?.build,
+          counted.includes(build.market_id) ||
+          build.market_id === finishes?.build,
       ),
       ...(own?.planned ?? []).filter((build) =>
         planned.counted.includes(build),
       ),
     ];
   });
+  /** Every step of that system's plan still to start, in the plan's order. */
+  const fitPlan = $derived(
+    everyGroup.find((group) => group.key === fitGroup?.key)?.planned ?? [],
+  );
+  /** What one load of a carrier does for all that Fill a carrier is for, with
+   * the next of the plan: where the top is about that one build, or adds up
+   * those and no others, and no ship's trip finishes it. */
+  const ahead = $derived.by(() => {
+    if (!answer || allPlanned.length > 0 || (about && !finishes)) return null;
+    const real = fitBuilds.filter((build) => !isPlanned(build));
+    const ticks = fitPlan.filter((step) => planned.counted.includes(step));
+    if (
+      !about &&
+      (ticks.length < countingPlanned.length ||
+        !counting.every((market) =>
+          real.some((build) => build.market_id === market),
+        ))
+    )
+      return null;
+    return carrierAhead({
+      sites: real,
+      ticked: ticks,
+      plan: fitPlan,
+      known: answer,
+      owner:
+        real.length === 1
+          ? answer.my_commanders?.find(
+              (one) => one.journal_fid === real[0].journal_fid,
+            )?.commander_name
+          : null,
+      one: finishes?.carriers[0],
+    });
+  });
+  /** What the top has named, for Fill a carrier to open on: the carrier to
+   * load, or each of them, and the build, where it is one. */
+  const named = $derived(
+    finishes ?? (ahead && { build: ahead.build, carriers: [ahead.carrier_id] }),
+  );
   /** "the ticked builds", with the one that is looked at and not ticked. */
   const fitAbout = $derived.by((): string => {
     const more = fitBuilds.find(
       (build) =>
-        build.market_id === named?.build && !counted.includes(build.market_id),
+        build.market_id === finishes?.build &&
+        !counted.includes(build.market_id),
     );
     if (!more) return 'the ticked builds';
     const site = buildNames(more).site;
@@ -524,6 +565,9 @@ export function createHaulLooking({
     get carrierFirst() {
       return carrierFirst;
     },
+    get ahead() {
+      return ahead;
+    },
     get named() {
       return named;
     },
@@ -544,6 +588,9 @@ export function createHaulLooking({
     },
     get fitBuilds() {
       return fitBuilds;
+    },
+    get fitPlan() {
+      return fitPlan;
     },
     get fitAbout() {
       return fitAbout;

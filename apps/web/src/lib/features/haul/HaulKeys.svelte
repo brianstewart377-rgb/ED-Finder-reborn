@@ -30,10 +30,10 @@
     onwhere: () => void;
   } = $props();
 
-  // `carrierFirst`: the top says that one load of a carrier finishes the
-  // build. The one orange key is the step the top names, so it is Fill a
+  // `named`: the top says that one load of a carrier finishes the build, or
+  // all that are ticked. The one orange key is the step the top names, so it is Fill a
   // carrier then, and otherwise Where to buy.
-  const { chosenBuild, allPlanned, active, somethingToBuy, carrierFirst } =
+  const { chosenBuild, allPlanned, active, somethingToBuy, named } =
     $derived(at);
   const whereTitle = $derived(
     chosenBuild
@@ -69,7 +69,7 @@
       >{/if}
   </Key>
   <Key
-    kind={carrierFirst && !shopping ? 'main' : 'quiet'}
+    kind={named && !shopping ? 'main' : 'quiet'}
     aria-expanded={panel === 'fit'}
     title="Which whole sites one load of a carrier could finish"
     onclick={() => (panel = 'fit')}
@@ -79,7 +79,7 @@
     Fill a carrier
   </Key>
   <Key
-    kind={somethingToBuy && !shopping && !carrierFirst ? 'main' : 'quiet'}
+    kind={somethingToBuy && !shopping && !named ? 'main' : 'quiet'}
     aria-expanded={panel === 'where'}
     aria-label={`Where to buy for ${whereTitle}`}
     title={somethingToBuy
