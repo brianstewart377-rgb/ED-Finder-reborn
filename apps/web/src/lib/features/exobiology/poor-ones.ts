@@ -14,6 +14,11 @@ export const isPoor = (open: readonly ExobiologyTarget[]): boolean =>
   open.every(({ evidence }) => evidence === 'known') &&
   1 - noneThere(open) < POOR;
 
+/** A planet to land on before going on to any other target, for who is in its system:
+ * not where they would most likely find nothing, or nobody knows how likely it is. */
+export const isWorthALanding = (one: ExobiologyTarget): boolean =>
+  one.evidence === 'known' && !isPoor([one]);
+
 /** The systems of these that are poor. None where there is nothing better. */
 export function poorOnes(
   stops: readonly Readonly<{

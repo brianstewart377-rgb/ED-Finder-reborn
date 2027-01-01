@@ -128,7 +128,7 @@
   import NextStop from './NextStop.svelte';
   import { lessSampled, renewed } from './renewed';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
-  import { POOR_IN_WORDS, poorOnes } from './poor-ones';
+  import { isWorthALanding, POOR_IN_WORDS, poorOnes } from './poor-ones';
   import { createSystemLife } from './system-life.svelte';
   import TargetPanel from './TargetPanel.svelte';
   import { bestFirst, withOnly } from './what-is-left';
@@ -320,6 +320,10 @@
     const at = order?.systems.indexOf(stop.system.id64) ?? -1;
     return at < 0 ? IN_ORDER : at;
   };
+  /** The system they are in now. */
+  const isAt = $derived(
+    own && isLately(own, where.now) ? own.system.id64 : null,
+  );
   /** The systems, best first for what is not marked. How far they are now does
    * not change that: it goes by the way from where it was looked for. */
   const ranking = $derived(
@@ -329,7 +333,7 @@
         open: openPlanets(stop, marks),
       })),
       marks,
-      own && isLately(own, where.now) ? own.system.id64 : null,
+      isAt,
     ),
   );
   // Each system with its planets that are neither marked nor sampled, as a trip
@@ -387,6 +391,19 @@
     });
   });
   const waiting = $derived(stops.filter(({ open }) => open.length > 0));
+  /** What the large card is about. Who is at a later one of the list does what is
+   * worth a landing there first, as the front page has it. A trip leads before that,
+   * and the order of the list stays. */
+  const leads = $derived(
+    (onTrip
+      ? undefined
+      : waiting.find(
+          ({ stop, open }) =>
+            stop.system.id64 === isAt &&
+            (answer?.only_new || open.some(isWorthALanding)),
+        )) ?? waiting[0],
+  );
+  const afterIt = $derived(waiting.find((one) => one !== leads));
   /** They are flying along the list: it is not taken from under them. */
   const inUse = $derived(used && waiting.length > 0);
   /** The number of each on the list, and on the map: the next stop is 1. */
@@ -1129,25 +1146,24 @@
         {#key now}
           {#if answer.total > 0}<NextStop
               bind:this={nextStop}
-              stop={waiting[0]?.stop ?? null}
-              way={waiting[0] ? wayTo(waiting[0].stop) : ''}
-              planets={waiting[0]?.open ?? []}
+              stop={leads?.stop ?? null}
+              way={leads ? wayTo(leads.stop) : ''}
+              planets={leads?.open ?? []}
               named={!oneSpecies}
               whose={listCodex}
-              after={waiting[1]?.stop ?? null}
-              note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
+              after={afterIt?.stop ?? null}
+              note={leads && myNotes.of(leads.stop.system.id64)}
               onmark={markPlanets}
               onundo={(planets) => markPlanets(planets, null)}
               {skipMeans}
               {forAll}
-              toSend={waiting.slice(0, 2).map(asStop)}
+              toSend={[leads, afterIt].flatMap((one) =>
+                one ? asStop(one) : [],
+              )}
               {isOver}
               commander={whoseList}
-              here={waiting[0] !== undefined &&
-                own != null &&
-                isLately(own, where.now) &&
-                own.system.id64 === waiting[0].stop.system.id64}
-              onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
+              here={leads !== undefined && leads.stop.system.id64 === isAt}
+              onwhy={(target) => (opened = { stop: leads!.stop, target })}
               further={canLookFurther(answer) ? further : undefined}
               goesAlong={follows && own !== null}
             />{/if}

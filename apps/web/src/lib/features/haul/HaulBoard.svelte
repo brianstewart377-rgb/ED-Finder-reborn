@@ -64,7 +64,8 @@
     /** The planned step the page opens on (?step=, "Shop for this" in Plan):
      * its id in the plan, or "all" for every one planned in the system. */
     step?: string | null;
-    /** The search the map was sent from (?buy=): Where to buy opens on it. */
+    /** The search the map was sent from (?buy=): Where to buy opens on it. "load" is
+     * a carrier's, from the map or the front page: Fill a carrier opens. */
     buy?: string | null;
     /** The real build the page opens on (?build=), the member's own or one
      * shared with them: its market number. */

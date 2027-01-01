@@ -34,7 +34,7 @@ import {
   type PlannedBuild,
 } from './planned';
 import { carrierAhead } from './carrier-ahead';
-import { carrierLoad, nextTrip, tripWords } from './next-trip';
+import { nextStep } from './next-trip';
 import { createPlannedBuilds } from './planned-builds.svelte';
 import { bothOf, fetchedIn, isSharedWithMe, onTheWay } from './sharing';
 import { createMyRoute } from '$lib/features/route/my-route.svelte';
@@ -279,17 +279,13 @@ export function createHaulLooking({
     answer?.my_commanders?.find((one) => one.journal_fid === about?.journal_fid)
       ?.commander_name,
   );
-  const next = $derived(
+  const step = $derived(
     table && answer && about && !isPlanned(about)
-      ? nextTrip(table, answer, owner)
+      ? nextStep(table, answer, owner)
       : null,
   );
-  // One load of a carrier finishes it: said only where no ship's trip does.
-  const carrierFirst = $derived(
-    table && answer && about && !isPlanned(about) && !tripWords(next)
-      ? carrierLoad(table, answer, owner)
-      : null,
-  );
+  const next = $derived(step?.next ?? null);
+  const carrierFirst = $derived(step?.carrier ?? null);
   /** The one build that is finished so, and the carrier to load, or each of
    * them. */
   const finishes = $derived(
@@ -562,8 +558,9 @@ export function createHaulLooking({
     get next() {
       return next;
     },
-    get carrierFirst() {
-      return carrierFirst;
+    /** What is said of the next step for that one build. */
+    get stepWords() {
+      return step?.words ?? null;
     },
     get ahead() {
       return ahead;

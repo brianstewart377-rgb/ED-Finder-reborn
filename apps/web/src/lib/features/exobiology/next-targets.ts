@@ -26,7 +26,7 @@ import {
 } from './exobiology';
 import { codexMark, type Whose } from './codex-mark';
 import { pressedIt } from './last-search';
-import { isPoor } from './poor-ones';
+import { isWorthALanding } from './poor-ones';
 import { ofOneSpecies } from './renewed';
 import { bestFirst, SURE, withOnly } from './what-is-left';
 
@@ -165,7 +165,7 @@ export function targetHere(
 ): NextTargetStop | null {
   if (livedIn) return null;
   const isGood = (one: ExobiologyTarget) =>
-    newFor !== undefined || (one.evidence === 'known' && !isPoor([one]));
+    newFor !== undefined || isWorthALanding(one);
   const planets = all
     .flatMap(({ target }) => target ?? [])
     .filter(

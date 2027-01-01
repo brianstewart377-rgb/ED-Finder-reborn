@@ -10,11 +10,8 @@
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import { credits } from '$lib/features/exobiology/my-samples';
-  import {
-    andOnACarrier,
-    dayInWords,
-    madeByACarrier,
-  } from '$lib/galaxy-map/flight-log';
+  import { dayInWords } from '$lib/galaxy-map/flight-log';
+  import { andOnACarrier, madeByACarrier } from '$lib/words/on-a-carrier';
   import {
     daysInWords,
     isBroken,

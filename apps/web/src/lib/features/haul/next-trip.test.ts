@@ -5,6 +5,7 @@ import {
   carrierLoad,
   carrierWords,
   loadsOf,
+  nextStep,
   nextTrip,
   tripWords,
 } from './next-trip';
@@ -353,6 +354,26 @@ describe('one load of a carrier that finishes a build', () => {
     );
     // No ship's trip is promised there: no hold is known at all.
     expect(tripWords(nextTrip(build.needs, recorded))).toBeNull();
+  });
+
+  it('is the next step only where no ship finishes it with its next trip', () => {
+    const big = { carriers: [room(OF_ONE, ONE, 25_000, 340)] };
+    const load = nextStep({ goods: first }, big);
+    expect(load.carrier?.carriers.map((one) => one.carrier_id)).toEqual([
+      OF_ONE,
+    ]);
+    expect(load.words).toEqual(carrierWords(load.carrier));
+    // The same carrier has the room for this too, and one trip of the ship does it.
+    const last = nextStep(
+      { goods: [good('Tea', 20)] },
+      { ...alone(700), ...big },
+    );
+    expect(last.carrier).toBeNull();
+    expect(last.words?.what).toBe('One trip finishes it.');
+    // No room is known: the figures say it better.
+    expect(
+      nextStep({ goods: first }, { carriers: [room(OF_ONE, ONE, null)] }).words,
+    ).toBeNull();
   });
 
   it('needs no name where the member has one carrier', () => {

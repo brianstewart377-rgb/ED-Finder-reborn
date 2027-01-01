@@ -1,12 +1,9 @@
 // "Your 2026" in words: which year or month is open, and what its figures say.
 import type { JournalYear } from '$lib/api/client';
 import { counted, credits } from '$lib/features/exobiology/my-samples';
-import {
-  andOnACarrier,
-  dayInWords,
-  madeByACarrier,
-} from '$lib/galaxy-map/flight-log';
+import { dayInWords } from '$lib/galaxy-map/flight-log';
 import { figure, LANGUAGE } from '$lib/words/figures';
+import { andOnACarrier, madeByACarrier } from '$lib/words/on-a-carrier';
 
 const monthName = new Intl.DateTimeFormat(LANGUAGE, {
   month: 'long',
