@@ -362,7 +362,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
       'industrial-refinery-near-sol',
       'hightech-tourism-band',
     ] as const) {
-      const names = recorded(list).results.map(({ name }) => name);
+      const names = recorded(list).results.map(({ name }) => name!);
       names.forEach((first, at) =>
         names.slice(at + 1).forEach((lower) => {
           const [one, other] = marks(list, first, lower);
