@@ -23,7 +23,7 @@
     movesWords,
     pointsWords,
     reasonWords,
-    WHERE_WORDS,
+    whereWords,
     type WantToSell,
   } from './sell-ways';
 
@@ -36,6 +36,7 @@
     want,
     bodyName,
     portName,
+    atStar = false,
   }: {
     siteId: string;
     port: PlanPortGoodsV1;
@@ -46,6 +47,8 @@
     want: WantToSell;
     bodyName: (ref: string) => string;
     portName: (siteId: string) => string;
+    /** The port is a base in a star's belt: its own builds go at the star. */
+    atStar?: boolean;
   } = $props();
 
   let good = $state('');
@@ -145,8 +148,10 @@
             portName,
           )}
           <li data-sell-way={way.where}>
-            <h4>{WHERE_WORDS[way.where]}</h4>
-            <p class="builds">{buildsWords(way, facilities, bodyName)}</p>
+            <h4>{whereWords(way.where, atStar)}</h4>
+            <p class="builds">
+              {buildsWords(way, facilities, bodyName, atStar)}
+            </p>
             <p class="muted">
               About {tonnes(way.tonnes)}{points ? `, ${points}` : ''}
               {#if way.builds.some((build) => build.slot_kind === 'surface' && want.isGuess(build.body_ref))}<Term
@@ -189,14 +194,16 @@
               </p>{/each}
             <Key
               onclick={() => add(way)}
-              aria-label={`Add to plan: ${buildsWords(way, facilities, bodyName)}`}
+              aria-label={`Add to plan: ${buildsWords(way, facilities, bodyName, atStar)}`}
               >Add to plan</Key
             >
           </li>
         {/each}
       </ol>
     {/if}
-    {#each cannotWords(answer) as line (line)}<p class="muted">{line}</p>{/each}
+    {#each cannotWords(answer, atStar) as line (line)}<p class="muted">
+        {line}
+      </p>{/each}
     <p class="muted">
       <Term
         of="two-strongest"

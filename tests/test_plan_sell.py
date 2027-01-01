@@ -224,6 +224,24 @@ def test_the_star_of_a_base_in_its_belt_is_never_another_body() -> None:
     assert seen[1] >= 10, seen
 
 
+def test_what_the_page_is_tested_with_is_what_the_route_says() -> None:
+    """The web app's own tests of the words for such a base read answers
+    recorded from this route. They stay what it says."""
+    recorded = json.loads((ROOT / 'apps/web/src/lib/features/plan/__fixtures__/plan-sell-belt.json').read_text(
+        encoding='utf-8'))['answers']
+    assert {name.split(':')[0] for name in recorded} == {BASE} and len(recorded) == 3
+
+    async def scenario(client):
+        found = {}
+        for name in recorded:
+            site_id, good = name.split(':')
+            found[name] = (await client.post('/api/v1/plan/sell', json={
+                'plan': BELT['request'], 'site_id': site_id, 'good': good})).json()
+        return found
+
+    assert ask(scenario) == recorded
+
+
 def test_a_build_for_another_port_goes_to_a_body_with_no_port_before_the_star_of_a_base() -> None:
     """Beside another port a build gives that one a strong link. The star of
     a base in its belt is such a place, though no port stands at the star."""

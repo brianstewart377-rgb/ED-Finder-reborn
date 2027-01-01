@@ -109,7 +109,7 @@ class _Asked:
                                                    - keep_free.get((body.body_ref, kind), 0)))
         # A base in a star's belt counts at the star, as the engine has it:
         # the builds that are its own go there, and the star is not another body.
-        self.at = {belt: star for belt, star in place_of(bodies).items() if (star, 'orbital') in self.free}
+        self.at = place_of(bodies)
         self.home = self.at.get(port.body_ref, port.body_ref)
 
     def sites(self, builds: Iterable[Build]) -> tuple[Site, ...]:
