@@ -6423,6 +6423,10 @@ export type MiningPlaces = {
      */
     goal: 'ours' | 'weaken';
     /**
+     * How
+     */
+    how: 'laser' | 'core' | 'all';
+    /**
      * Reach Ly
      */
     reach_ly: number;
@@ -13468,7 +13472,7 @@ export type GetMiningPlacesData = {
         /**
          * Reach
          */
-        reach?: 50 | 100;
+        reach?: number;
         /**
          * Pad
          */
@@ -13481,6 +13485,10 @@ export type GetMiningPlacesData = {
          * Goal
          */
         goal?: 'ours' | 'weaken';
+        /**
+         * How
+         */
+        how?: 'laser' | 'core' | 'all';
     };
     url: '/api/v1/mining/places';
 };

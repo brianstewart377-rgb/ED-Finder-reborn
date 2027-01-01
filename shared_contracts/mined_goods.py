@@ -19,6 +19,11 @@ HOTSPOTS: Final = (
 WITH_THEM: Final = ("osmium", "gold", "silver", "palladium", "praseodymium", "samarium", "bertrandite")
 MINED: Final = (*HOTSPOTS, *WITH_THEM)
 
+# What each way of mining brings, by players' word: cut off the surface with a laser, or blown out of a rock's core.
+LASER: Final = (*WITH_THEM, "platinum", "painite", "lowtemperaturediamond", "bromellite", "tritium")
+CORE: Final = ("alexandrite", "benitoite", "grandidierite", "monazite", "musgravite", "opal", "rhodplumsite", "serendibite",
+               "lowtemperaturediamond", "bromellite", "platinum", "painite")
+
 # The number of each one's hotspots in v3_vocab.signal_type and ring_signal_current, as the galaxy's importer gives them
 # (v3_spansh/adapter.py): 101 to 113, in this order.
 SIGNAL_TYPES: Final = {101 + place: good for place, good in enumerate(HOTSPOTS)}

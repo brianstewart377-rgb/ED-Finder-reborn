@@ -437,7 +437,7 @@ def test_what_it_pays_is_kept_in_the_same_row_from_the_minute_the_columns_are_th
     metrics = Metrics()
     seen = MarketSeen(metrics, clock=lambda: now[0])
     asked = Asked(markets)
-    with markets.transaction(force_rollback=True):
+    try:
         markets.execute(mining.BEFORE_070)
         markets.execute("DELETE FROM v3_observe.market_seen")
         configure_observer_session(markets)
@@ -457,7 +457,7 @@ def test_what_it_pays_is_kept_in_the_same_row_from_the_minute_the_columns_are_th
         say(1)
         shelf_alone = markets.execute("SELECT market_at, goods FROM v3_observe.market_seen").fetchall()
         assert [(at, tuple(goods)) for at, goods in shelf_alone] == [(AT + MINUTE, tuple(good[0] for good in read(heard()).goods))]
-        markets.execute(mining.MIGRATION.read_text(encoding="utf-8").replace("BEGIN;", "").replace("COMMIT;", ""))
+        markets.execute(mining.MIGRATION.read_text(encoding="utf-8"))
         # Not asked again within the minute; then it is, and the next market has both.
         now[0] = NO_COLUMNS_SECONDS - 1
         say(20)
@@ -492,3 +492,6 @@ def test_what_it_pays_is_kept_in_the_same_row_from_the_minute_the_columns_are_th
         now[0] += LIST_SECONDS
         seen.record(asked, [])
         assert seen._mined is None and set(DUG) == set(MINED)
+    finally:
+        markets.execute(mining.MIGRATION.read_text(encoding="utf-8"))
+        markets.execute("DELETE FROM v3_observe.market_seen")

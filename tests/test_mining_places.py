@@ -26,7 +26,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://mining-test.invalid")
 
 from edfinder_api import mining_places  # noqa: E402
 from edfinder_api.routers import mining as route  # noqa: E402
-from shared_contracts.mined_goods import HOTSPOTS  # noqa: E402
+from shared_contracts.mined_goods import CORE, HOTSPOTS, LASER, MINED  # noqa: E402
 from spansh_delta import haul_markets  # noqa: E402
 from tests.helpers.finder_seed import _prepared, as_if_it_held, plan_nodes  # noqa: E402
 from tests.test_can_claim import MODES, PI_PLANNER_SETTINGS, rows_read  # noqa: E402
@@ -60,12 +60,14 @@ def rings_of(record: dict) -> dict[str, dict]:
 PADS = {"S": ("S", "M", "L", None), "M": ("M", "L"), "L": ("L",)}
 
 
-def ports_of(record: dict, pad: str) -> dict[str, dict]:
+def ports_of(record: dict, pad: str, how: tuple[str, ...] = MINED) -> dict[str, dict]:
     found = {}
     for station in every_station(record) if with_a_power(record) else []:
         seen = haul_markets._time((station.get("market") or {}).get("updateTime"))
         largest = haul_markets.largest_pad(station.get("landingPads"))
         if moving(station) or not wanted(station) or seen < MADE - timedelta(days=180) or largest not in PADS[pad]:
+            continue
+        if not {SYMBOLS[number] for number in wanted(station)} & set(how):
             continue
         found[str(station["id"])] = {
             "market_id": str(station["id"]), "name": station["name"], "type": station["type"], "pad": largest,
@@ -83,8 +85,8 @@ def same_port(said: dict, real: dict) -> bool:
             "goods": {good["good"]: (good["sell_price"], good["demand"]) for good in said["goods"]}} == real
 
 
-def worth(port: dict, hold: int) -> int:
-    return max(price * min(tonnes, hold) for price, tonnes in port["goods"].values())
+def worth(port: dict, hold: int, how: tuple[str, ...] = MINED) -> int:
+    return max(price * min(tonnes, hold) for good, (price, tonnes) in port["goods"].items() if good in how)
 
 
 # -- the site -----------------------------------------------------------------------------------
@@ -145,7 +147,7 @@ def asked(galaxy, *questions: dict, signed_in: bool = True) -> list:
 
 
 def ask(galaxy, power: str, near: dict | int = SOL, **more) -> dict:
-    answer, = asked(galaxy, {"power": power, "near": str(near["id64"] if isinstance(near, dict) else near), **more})
+    answer, = asked(galaxy, {"power": power, "near": str(near["id64"] if isinstance(near, dict) else near), "how": "all", **more})
     assert answer.status_code == 200
     assert answer.headers["cache-control"] == "private, no-store"
     return answer.json()
@@ -189,6 +191,30 @@ def test_for_every_power_the_systems_it_or_another_holds_with_their_rings_and_th
                 assert same
                 assert all(good["name"] and good["demand"] > 1 for port in place["ports"] for good in port["goods"])
     assert shown > 4
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("how, goods", [("laser", LASER), ("core", CORE)])
+def test_only_what_the_members_way_of_mining_brings_decides_which_ports_are_best(site, how, goods):
+    differs = 0
+    for record in HELD:
+        ports, every = ports_of(record, "S", goods), ports_of(record, "S")
+        place = next((one for one in ask(site, record["controllingPower"], record, pad="S", hold=256, how=how)["held"]
+                      if one["system"]["id64"] == str(record["id64"])), None)
+        if not rings_of(record) or not ports:
+            assert place is None
+            continue
+
+        def best(of: dict, counted: tuple[str, ...]) -> list[str]:
+            return [port["market_id"] for port in sorted(of.values(), key=lambda port: (
+                port["settlement"] or port["arrival_ls"].expected > mining_places.FAR_LS, -worth(port, 256, counted),
+                int(port["market_id"])))[:mining_places.PORTS]]
+        assert [port["market_id"] for port in place["ports"]] == best(ports, goods)
+        # What else the port wants is said all the same.
+        same = all(same_port(port, every[port["market_id"]]) for port in place["ports"])
+        assert same
+        differs += best(ports, goods) != best(every, MINED)
+    assert differs
 
 
 @pytest.mark.db
@@ -342,9 +368,9 @@ def test_it_is_for_members_and_for_questions_that_can_be_answered(site):
     good = {"power": POWERS[0], "near": str(SOL)}
     nobody, = asked(site, good, signed_in=False)
     assert nobody.status_code == 401
-    wrong = [{**good, "near": "1"}, {**good, "near": "9" * 19}, {**good, "near": "Sol"}, {**good, "reach": 150}, {**good, "pad": "XL"},
-             {**good, "hold": 0}, {**good, "hold": 2_001}, {**good, "goal": "all"}, {**good, "power": ""}, {"power": POWERS[0]}]
-    assert [one.status_code for one in asked(site, *wrong)] == [404, 404, *[422] * 8]
+    wrong = [{**good, "near": "1"}, {**good, "near": "9" * 19}, {**good, "near": "Sol"}, {**good, "reach": 150}, {**good, "reach": 75}, {**good, "pad": "XL"},
+             {**good, "hold": 0}, {**good, "hold": 2_001}, {**good, "goal": "all"}, {**good, "how": "surface"}, {**good, "power": ""}, {"power": POWERS[0]}]
+    assert [one.status_code for one in asked(site, *wrong)] == [404, 404, *[422] * 10]
     unknown = ask(site, "Nobody'; --")
     assert unknown["held"] == [] and unknown["counts"]["held"] == 0
 
@@ -394,7 +420,7 @@ def sized(site):
             SELECT body_pk, body_pk, system_id64, 'RING', 'Plan Probe A Ring', 4, 5, true, 40, %s, %s FROM {SIZED}.bodies""", (someone, now))
     connection.execute(
         f"""INSERT INTO {SIZED}.ring_signal_current (ring_pk, signal_type_id, signal_count, source_run_id, observed_at)
-            SELECT ring_pk, kind, 2, %s, %s FROM {SIZED}.rings CROSS JOIN unnest(ARRAY[101, 110]) kind""", (someone, now))
+            SELECT ring_pk, spot, 2, %s, %s FROM {SIZED}.rings CROSS JOIN unnest(ARRAY[101, 110]) spot""", (someone, now))
     for table in ("v3_observe.market_seen", "v3_state.mining_market", "v3_state.reach_anchor", "v3_state.system_state"):
         connection.execute(f"DELETE FROM {table}")
     connection.execute(
@@ -409,7 +435,7 @@ def sized(site):
     connection.execute(
         "INSERT INTO v3_state.system_power (system_id64, power_name, is_controlling) SELECT system_id64, "
         "coalesce(controlling_power, 'Asked'), controlling_power IS NOT NULL FROM v3_state.system_state WHERE power_state IS NOT NULL")
-    lists = "ARRAY(SELECT generate_series(1, 10)), ARRAY(SELECT 1000 * generate_series(1, 10)), ARRAY(SELECT 100 * generate_series(1, 10))"
+    lists = f"ARRAY{sorted(NUMBERS.values())[:10]}, ARRAY(SELECT 1000 * generate_series(1, 10)), ARRAY(SELECT 100 * generate_series(1, 10))"
     connection.execute(
         "INSERT INTO v3_state.mining_market (market_id, system_id64, station_name, station_type, largest_pad, distance_to_arrival_ls, "
         f"market_updated_at, goods, sell_prices, demand) SELECT system_id64 * 10 + port, system_id64, 'Test Port', 'Outpost', 'L', 100, now(), {lists} "
@@ -466,7 +492,7 @@ def test_at_the_pis_sizes_no_table_is_read_whole_and_rings_only_where_somebody_b
             middle = await connection.fetchval(f"SELECT id64 FROM {SIZED}.systems ORDER BY x_ly ^ 2 + y_ly ^ 2 + z_ly ^ 2 LIMIT 1")
             began = time.perf_counter()
             found = await mining_places._read(
-                Listening(), SIZED, near=middle, power="Asked", goal=goal, reach=100, pad="L", hold=256)  # type: ignore[arg-type]
+                Listening(), SIZED, near=middle, power="Asked", goal=goal, reach=100, pad="L", hold=256, how="all")  # type: ignore[arg-type]
             return found, time.perf_counter() - began
         finally:
             await connection.close()

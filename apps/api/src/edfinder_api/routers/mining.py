@@ -145,6 +145,7 @@ class MiningPlaces(_Model):
     near: MiningNear
     power: str
     goal: mining_places.Goal
+    how: mining_places.How
     reach_ly: int
     counts: MiningCounts
     # A limit was met: there are more than are given here.
@@ -199,10 +200,12 @@ async def get_mining_places(
     power: Annotated[str, Query(min_length=1, max_length=60)],
     # A system's number, as text: it is too long for a number in a browser.
     near: Annotated[str, Query(pattern=r"^[0-9]{1,19}$")],
-    reach: Literal[50, 100] = 50,
+    # 50 or 100 ly.
+    reach: Annotated[int, Query(ge=50, le=100, multiple_of=50)] = 50,
     pad: Pad = "L",
     hold: Annotated[int, Query(ge=1, le=2_000)] = 256,
     goal: mining_places.Goal = "ours",
+    how: mining_places.How = "laser",
     pool: asyncpg.Pool = Depends(get_readonly_pool),
 ) -> MiningPlaces:
     """Systems near a place with a ring to mine in and a station that pays for it, for one power."""
@@ -213,13 +216,14 @@ async def get_mining_places(
         raise HTTPException(404, NO_SUCH_SYSTEM, headers=PRIVATE)
     schema, _ = await current_canonical_generation(pool)
     try:
-        found = await mining_places.read(pool, schema, near=int(near), power=power, goal=goal, reach=reach, pad=pad, hold=hold)
+        found = await mining_places.read(
+            pool, schema, near=int(near), power=power, goal=goal, reach=reach, pad=pad, hold=hold, how=how)
     except mining_places.NoSuchSystem as exc:
         raise HTTPException(404, NO_SUCH_SYSTEM, headers=PRIVATE) from exc
     except (TimeoutError, asyncpg.QueryCanceledError) as exc:
         raise HTTPException(503, TOO_SLOW, headers=PRIVATE) from exc
     return MiningPlaces(
         ready=found.ready, filled_at=found.filled_at, near=MiningNear(id64=str(int(near)), name=found.near or ""), power=power,
-        goal=goal, reach_ly=reach, counts=MiningCounts(**found.counts), more=found.more,
+        goal=goal, how=how, reach_ly=reach, counts=MiningCounts(**found.counts), more=found.more,
         held=[MiningPlace(**_held(place.system, place.rings), ports=_ports(place.ports)) for place in found.held],
         free=[_free(place, power) for place in found.free])

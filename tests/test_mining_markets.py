@@ -17,20 +17,25 @@ from datetime import timedelta
 import importlib.util
 from pathlib import Path
 import re
+import sys
 
 import psycopg
 import pytest
 
-from shared_contracts import mined_goods
-import spansh_system_state as state
-from spansh_delta import commodities, haul_markets, mining_markets
-from tests.test_galaxy_scores import template  # noqa: F401
-from tests.test_haul_sellers import records as real_records
-from tests.test_haul_markets import MADE, construction_ids, every_station, fuel_id, held as hauls, later, moving, run
-from tests.test_reach import pi  # noqa: F401
-from v3_spansh import adapter
-
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "apps/eddn_v3/src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "apps/eddn_v3/src"))
+
+from edfinder_observe import market_seen  # noqa: E402
+from shared_contracts import mined_goods  # noqa: E402
+import spansh_system_state as state  # noqa: E402
+from spansh_delta import commodities, haul_markets, mining_markets  # noqa: E402
+from tests.test_galaxy_scores import template  # noqa: E402, F401
+from tests.test_haul_sellers import records as real_records  # noqa: E402
+from tests.test_haul_markets import MADE, construction_ids, every_station, fuel_id, held as hauls, later, moving, run  # noqa: E402
+from tests.test_reach import pi  # noqa: E402, F401
+from v3_spansh import adapter  # noqa: E402
+
 MIGRATION = ROOT / "sql/v3/migrations/070_v3_mining_market.sql"
 NUMBERS = {good.symbol: good.commodity_id for good in commodities.read() if good.symbol in mined_goods.MINED}
 # Drops what 070 adds: a database from before it.
@@ -100,8 +105,6 @@ def night(pi):
 
 
 def test_the_goods_are_the_twenty_and_every_program_goes_by_the_same():
-    from edfinder_observe import market_seen
-
     assert len(NUMBERS) == len(mined_goods.MINED) == len(set(mined_goods.MINED)) == 20
     assert (market_seen.MINED, market_seen.NO_DEMAND) == (mined_goods.MINED, mined_goods.NO_DEMAND)
     # The hotspots' numbers are the galaxy importer's own.

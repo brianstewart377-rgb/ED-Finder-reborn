@@ -37,11 +37,15 @@ import asyncpg
 
 from edfinder_api.haul.markets import FILE_TAKES
 from edfinder_api.haul.sellers import PADS
-from shared_contracts.mined_goods import MINED, SIGNAL_TYPES
+from shared_contracts.mined_goods import CORE, LASER, MINED, SIGNAL_TYPES
 
 Goal = Literal["ours", "weaken"]
+How = Literal["laser", "core", "all"]
 Row = Mapping[str, Any]
 Here = tuple[float, float, float]
+
+# The goods that decide which ports are the best, by how the member mines. A port that wants none of them is left out.
+COUNTED: Final[Mapping[How, Sequence[str]]] = {"laser": LASER, "core": CORE, "all": MINED}
 
 HELD_STATES: Final = ("Stronghold", "Fortified", "Exploited")
 FREE: Final = "Unoccupied"
@@ -127,7 +131,7 @@ _BOTH: Final = _FILE + f"""
 
 def ports_sql() -> str:
     """$1 the systems, $2 the pads that will do, $3 whether one not known will, $4 the tons, $5 how many ports of a system, $6
-    how many systems. The best port of a system says which systems are the best: no settlement and not far from its star
+    how many systems, $7 the goods that count. The best port of a system says which systems are the best: no settlement and not far from its star
     first, then a price of the last days, then what the tons would bring of the good that brings the most."""
     return f"""
 WITH asked AS (
@@ -139,8 +143,10 @@ WITH asked AS (
            market.market_updated_at < now() - interval '{FRESH}' AS old
       FROM market
      CROSS JOIN LATERAL (SELECT max(good.price::bigint * least(good.wants, $4::integer)) AS worth
-                           FROM unnest(market.sell_prices, market.demand) AS good(price, wants)) most
-     WHERE market.largest_pad = ANY($2::text[]) OR ($3::boolean AND market.largest_pad IS NULL)
+                           FROM unnest(market.goods, market.sell_prices, market.demand) AS good(number, price, wants)
+                          WHERE good.number = ANY($7::bigint[])) most
+     WHERE most.worth IS NOT NULL
+       AND (market.largest_pad = ANY($2::text[]) OR ($3::boolean AND market.largest_pad IS NULL))
 ), placed AS (
     SELECT ranked.*, row_number() OVER (PARTITION BY ranked.system_id64 ORDER BY apart, old, worth DESC, market_id) AS place
       FROM ranked
@@ -288,7 +294,7 @@ def in_reach(free: Row, own: Sequence[Row]) -> list[tuple[float, Row]]:
 
 
 async def _read(connection: asyncpg.Connection, schema: str, *, near: int, power: str, goal: Goal, reach: int, pad: str,
-                hold: int) -> Found:
+                hold: int, how: How) -> Found:
     if not await connection.fetchval(READY_SQL):
         return Found(False)
     here = await connection.fetchrow(NEAR_SQL.format(schema=schema), near)
@@ -299,11 +305,13 @@ async def _read(connection: asyncpg.Connection, schema: str, *, near: int, power
     answer.more = len(systems) > SYSTEMS_MAX
     about = {row["system_id64"]: row for row in systems[:SYSTEMS_MAX]}
     names = {row["commodity_id"]: row for row in await connection.fetch(GOODS_SQL, list(MINED))}
+    counted = [number for number, row in names.items() if row["symbol"] in COUNTED[how]]
 
     async def who_buys(free: bool, most: int) -> tuple[int, int, dict[int, tuple[Port, ...]]]:
         """How many systems there are of the kind, how many of them have a buyer, and the best with their ports."""
         asked = [id64 for id64, row in about.items() if (row["power_state"] == FREE) is free]
-        rows = await connection.fetch(ports_sql(), asked, list(PADS[pad]), pad == "S", hold, PORTS, most) if asked else []
+        rows = await connection.fetch(
+            ports_sql(), asked, list(PADS[pad]), pad == "S", hold, PORTS, most, counted) if asked else []
         buyers = rows[0]["buyers"] if rows else 0
         answer.more |= buyers > most
         return len(asked), buyers, _ports(rows, names)
