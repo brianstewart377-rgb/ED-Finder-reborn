@@ -283,6 +283,9 @@ def test_what_was_lost_is_said_of_every_planet_and_of_those_with_no_line_of_thei
     told = panels.Told(None, tuple(life.spots_now(4)[1])[::-1])
     texts = [one.text for one in panels.system_panel(told).items if hasattr(one, "text")]
     assert any(text.startswith("Lost before: Stratum") for text in texts) and told.spots[0].name == "A 3"
+    # And it stays there where the second panel, on the left, says where next and what they carry.
+    beside = [one.text for one in panels.system_panel(panels.beside_the_way(told)).items if hasattr(one, "text")]
+    assert beside == texts
     # Where there is no room for its planet, the line of how many more there are names it.
     life = arrives(*life_on(41, "B 1", 5), *life_on(42, "B 2", 5), *lines)
     life.elsewhere(MY_FID, site_says(*LOST_THERE))

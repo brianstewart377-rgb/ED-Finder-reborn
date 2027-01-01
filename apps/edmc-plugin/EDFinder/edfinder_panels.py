@@ -363,6 +363,9 @@ def _planet(panel: Panel, spot: Spot) -> None:
     x = PAD
     for words, colour, ground in chips:
         across = wide(words) + 14
+        if x > PAD and x + across > PAD + panel.inner:
+            # Not beside the one before it: a row of its own.
+            x, panel.y = PAD, panel.y + 25
         panel.box(x, 0, across, 21, ground, colour)
         panel.words(words, colour, x + 7)
         x += across + 8
