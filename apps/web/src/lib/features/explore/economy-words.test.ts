@@ -46,7 +46,8 @@ import {
   placeWords,
   populationWords,
   reserveRangeWords,
-  roomWords,
+  reserveRows,
+  roomLines,
   scopeWords,
   signalsWords,
   signedAmount,
@@ -54,7 +55,7 @@ import {
   summaryPlaces,
   systemGroundWords,
   unknownNames,
-  unknownWords,
+  unknownLines,
   warningWords,
   worstColour,
 } from './economy-words';
@@ -502,16 +503,42 @@ describe('what is not known, and what to take care with', () => {
     expect(unknownNames([{ unknowns: ['signals'] }])).toEqual([]);
     expect(unknownNames([])).toEqual([]);
     // Reserves are counted, and not left out as the rest is.
-    expect(unknownWords(['reserves', 'volcanism'])).toBe(
-      'Reserves are not known, and counted as rich. Not known, so not counted: volcanism.',
-    );
-    expect(unknownWords(['volcanism', 'tidal lock'])).toBe(
-      'Not known, so not counted: volcanism and tidal lock.',
-    );
-    expect(unknownWords(['reserves'])).toBe(
-      'Reserves are not known, and counted as rich.',
-    );
-    expect(unknownWords([])).toBeNull();
+    // One thing a line, each with what it does to the numbers. The rows that
+    // reserves bear on are named, in the table's order: no other row is lower.
+    const rows = reserveRows(system.card!.picks);
+    expect(rows).toHaveLength(2);
+    expect(unknownLines(['reserves', 'volcanism'], rows)).toEqual([
+      `Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above for ${rows[0]} and ${rows[1]} are too high.`,
+      'Volcanism: not known, so left out of the numbers above.',
+    ]);
+    expect(unknownLines(['volcanism', 'tidal lock'])).toEqual([
+      'Volcanism and tidal lock: not known, so left out of the numbers above.',
+    ]);
+    expect(unknownLines(['reserves'], ['Refinery'])).toEqual([
+      'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the number above for Refinery is too high.',
+    ]);
+    expect(
+      unknownLines(['reserves'], ['Extraction', 'Industrial', 'Refinery']),
+    ).toEqual([
+      'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above for Extraction, Industrial and Refinery are too high.',
+    ]);
+    // A real card with rows of both sorts: a row that reserves do not bear on
+    // is not named, as its numbers would be no lower.
+    const mixed = systems
+      .flatMap((each) => (each.card ? [each.card.picks] : []))
+      .find(
+        (all) =>
+          all.some((pick) => pick.numbers[0].if_reserve) &&
+          all.some((pick) => !pick.numbers[0].if_reserve),
+      )!;
+    const [line] = unknownLines(['reserves'], reserveRows(mixed));
+    for (const pick of mixed) {
+      const name = economyLabel(pick.economies[0]);
+      expect(line.includes(name), name).toBe(
+        Boolean(pick.numbers[0].if_reserve),
+      );
+    }
+    expect(unknownLines([])).toEqual([]);
   });
 
   it('never says a body was not scanned: the data cannot tell', () => {
@@ -612,30 +639,36 @@ describe("the system's room, and its place in the list", () => {
 
   it('says of a system only what its known bodies can tell', () => {
     // Every body known: HD 52057, 51 of 51.
-    expect(roomWords(roomOf('HD 52057'))).toBe(
-      'the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game.',
-    );
+    expect(roomLines(roomOf('HD 52057'))).toEqual([
+      'On the ground: the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted).',
+      'In orbit: probably 58 to 77 orbital slots across these 51 bodies. Check each body in the game.',
+    ]);
     expect(landableWords(roomOf('HD 52057'))).toBe(
       "The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source.",
     );
     // Five bodies nobody has found yet: Eol Prou WY-P c6-0, 51 of 56.
     const partly = roomOf('Eol Prou WY-P c6-0');
-    expect(roomWords(partly)).toBe(
-      'the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game. Only 51 of its 56 bodies are known, so it may be better than this.',
-    );
+    expect(roomLines(partly)).toEqual([
+      'On the ground: the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted).',
+      'In orbit: probably 58 to 77 orbital slots across these 51 bodies. Check each body in the game.',
+      'Only 51 of its 56 bodies are known, so it may be better than this.',
+    ]);
     expect(landableWords(partly)).toBe(
       "The bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted). The prediction is this site's; the game is the only sure source.",
     );
     // The game's count is not on record: Eol Prou NH-V d2-183, 44 known.
     const uncounted = roomOf('Eol Prou NH-V d2-183');
     expect(uncounted.bodies_total).toBeNull();
-    expect(roomWords(uncounted)).toBe(
-      'the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each, predicted); orbital slots probably 50 to 67 across these 44 bodies; check each body in game.',
-    );
+    expect(roomLines(uncounted)).toEqual([
+      'On the ground: the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each, predicted).',
+      'In orbit: probably 50 to 67 orbital slots across these 44 bodies. Check each body in the game.',
+    ]);
     // Two stars and nothing else: Charick Drift, 2 of 2.
-    expect(roomWords(roomOf('Charick Drift'))).toBe(
-      'nothing to land on in the system; orbital slots very uncertain with fewer than 7 bodies known; check in game.',
-    );
+    // The orbit is one line of its own: what is known, and what to do.
+    expect(roomLines(roomOf('Charick Drift'))).toEqual([
+      'On the ground: nothing to land on in the system.',
+      'In orbit: cannot be said, as fewer than 7 bodies are known. Count the orbital slots in the game.',
+    ]);
     expect(landableWords(roomOf('Charick Drift'))).toBe(
       'None of them can be landed on.',
     );
@@ -645,9 +678,11 @@ describe("the system's room, and its place in the list", () => {
     // can be landed on: EE Leonis's room, given eight more bodies not found
     // yet, and then given ground.
     const one = roomOf('EE Leonis');
-    expect(roomWords({ ...one, bodies_total: 9 })).toBe(
-      'nothing to land on among its known bodies; orbital slots very uncertain with fewer than 7 bodies known; check in game. Only 1 of its 9 bodies is known, so it may be better than this.',
-    );
+    expect(roomLines({ ...one, bodies_total: 9 })).toEqual([
+      'On the ground: nothing to land on among its known bodies.',
+      'In orbit: cannot be said, as fewer than 7 bodies are known. Count the orbital slots in the game.',
+      'Only 1 of its 9 bodies is known, so it may be better than this.',
+    ]);
     expect(landableWords({ ...one, landable_bodies: 1, ground_slots: 3 })).toBe(
       "The whole system has room for 3 ground builds, all on the one landable body (predicted). The prediction is this site's; the game is the only sure source.",
     );
@@ -989,9 +1024,12 @@ describe('the search, in words', () => {
       'The gauge',
       'The words.',
       'The bars',
-      'Press it',
+      '“Why here?”',
       'A dotted line',
     ]);
+    // No point says "it" of something that was not named before.
+    for (const point of HOW_TO_READ)
+      expect(`${point.lead} ${point.words}`).not.toMatch(/\b[Pp]ress it\b/u);
     // Each point reads as a sentence after its lead word.
     for (const point of HOW_TO_READ) expect(point.words).toMatch(/\.$/u);
   });
