@@ -78,6 +78,12 @@ def test_each_limpet_that_goes_makes_room_for_a_ton():
     assert hours(100, 20, 12) == hours(100, 20, 200) == 1.0
     one = started().say(rock(Platinum=18.2), *[{"event": "LaunchDrone", "Type": "Collection"}] * 2)
     assert len(one.one.each[MY_FID].dig.limpets) == 2
+    # The limpets on board count: 36 t and 120 of them in 256 t, which all go before it is full.
+    one = digs(30, 900)
+    one.one.each[MY_FID].dig.limpets = [one.now[0] - 5] * 30
+    ship(one, platinum=36, drones=120)
+    hour = time.strftime("full about %H:%M", time.localtime(round((one.now[0] + 220 / 120 * 3600) / 300) * 300))
+    assert row(one, "an hour") == ("120 t an hour", hour, WHITE)
     one = started().say({"event": "LaunchDrone", "Type": "Hatchbreaker"})
     assert one.lines() == []
 
