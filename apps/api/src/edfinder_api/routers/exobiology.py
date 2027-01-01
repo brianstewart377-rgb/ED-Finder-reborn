@@ -422,8 +422,8 @@ class ExobiologyLastSeenThere(ExobiologyLastSeen):
     # last twelve hours: a page is then about that, and not about hauling.
     explored_at: Optional[datetime] = None
     # Only where no system of theirs can be named: when the plugin last said one. The
-    # box for it is ticked then, and the system is one that nobody has reported and
-    # no line of their own names. None where it has said none.
+    # box for it was ticked then, on the PC that said it, and the system is one that
+    # nobody has reported and no line of their own names. None where it has said none.
     told_at: Optional[datetime] = None
 
 

@@ -179,7 +179,9 @@ describe('how far a system is from the member', () => {
     expect(said).toContain(
       'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system.',
     );
-    expect(said).toContain('No system has come from EDMC on the laptop.');
+    expect(said).toContain(
+      'No system has come from EDMC on the laptop since you began to play.',
+    );
   });
 
   it('is from "you" with one commander, and from Sol alone for a visitor', async () => {

@@ -9,7 +9,7 @@
   } from '@lucide/svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
-  import { isOpen, isShopping } from '$lib/features/route/at-it';
+  import { isOpen, shopsNow } from '$lib/features/route/at-it';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { buildTitle } from './haul';
   import type { HaulCarriers } from './haul-carriers.svelte';
@@ -44,13 +44,7 @@
   const lastSeen = createLastSeen(() =>
     route.routes.some((one) => one.kind === 'buying' && isOpen(one)),
   );
-  // One who plays counts whether their system is known or not.
-  const shopping = $derived(
-    isShopping(route, lastSeen.chosen ?? lastSeen.noPlace, [
-      ...lastSeen.each,
-      ...lastSeen.without,
-    ]),
-  );
+  const shopping = $derived(shopsNow(route, lastSeen));
 </script>
 
 <div class="haul-bar">

@@ -437,17 +437,27 @@ describe('what to do where no system is known', () => {
       expect(whyNoPlace(who, NOW).todo).not.toMatch(TICK_IT);
   });
 
+  it('does not say the box is ticked of a system said before they began to play: it may have been another PC', () => {
+    const days = one({ plays: laptop, told: '2026-12-21T10:00:00Z' });
+    const { todo } = whyNoPlace(days, NOW);
+    expect(todo).toMatch(/^No system has come from EDMC on the laptop since/u);
+    expect(todo).not.toContain('is ticked and working');
+    // Said since they began: that PC's box is ticked.
+    const since = one({ plays: laptop, told: '2026-12-24T19:00:01Z' });
+    expect(whyNoPlace(since, NOW).todo).toContain('is ticked and working');
+  });
+
   it('names the PC of the one who plays, and says both what to do with the box empty and with it ticked', () => {
     const { todo } = whyNoPlace(one({ plays: laptop }), NOW);
     expect(todo).toBe(
-      'No system has come from EDMC on the laptop. Look there in EDMC\'s Settings, on the ED-Finder tab. If "Tell ED-Finder which system I\'m in" is not ticked, tick it and press OK. If it is ticked, fly one jump with EDMC running.',
+      'No system has come from EDMC on the laptop since you began to play. Look there, in EDMC\'s Settings, on the ED-Finder tab. If "Tell ED-Finder which system I\'m in" is not ticked, tick it and press OK. If it is ticked, fly one jump with EDMC running.',
     );
     expect(
       whyNoPlace(one({ commander: null, plays: { ...laptop, pc: null } }), NOW),
     ).toEqual({
       what: 'You are playing, and ED-Finder does not know in which system.',
       todo: expect.stringMatching(
-        /^No system has come from EDMC\. Look there/u,
+        /^No system has come from EDMC since you began to play\. Look on the PC you play on, in EDMC's Settings/u,
       ),
     });
   });

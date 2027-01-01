@@ -1185,6 +1185,32 @@ describe('the front page of a member', () => {
       expect(said.textContent).not.toMatch(/tick it|Tick "Tell/u);
     });
 
+    it('says from whom the place to sell is measured, where both carry and the one who plays has no known system', async () => {
+      const played = seen(second, 0, false, 3000);
+      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+        ...played,
+        commanders: [
+          played,
+          {
+            commander: first.commander!,
+            journal_fid: first.journal_fid!,
+            plays: { now: true, since: '2026-12-14T20:00:00Z', pc: 'laptop' },
+          },
+        ],
+      });
+      render(HomeNow);
+      const sell = await screen.findByTestId('now-sell');
+      // Never a distance with nobody's name on it beside "does not know".
+      expect(sell.querySelector('summary')).toHaveTextContent(
+        `Nearest place to sell: The Pipework, 3,118.5 ly from ${second.commander}`,
+      );
+      expect(api.getExobiologyWhereToSell).toHaveBeenLastCalledWith(
+        second.journal_fid,
+        expect.any(AbortSignal),
+      );
+      await screen.findByTestId('now-place-not-known');
+    });
+
     it('is about where that one goes next, with the build as a tile', async () => {
       keepNextTargets(TARGETS, NOW, first.journal_fid!);
       buildOf(second.journal_fid!, 6 * 24);
