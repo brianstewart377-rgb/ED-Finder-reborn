@@ -134,7 +134,7 @@ jobs:
       - name: Lint the shared packages
         run: pnpm run shared:lint
       - name: Test the shared packages
-        run: pnpm run shared:test
+        run: sudo apt-get install -y -q faketime && faketime -f '+366d' pnpm run shared:test
       - name: Build the shared packages
         run: pnpm run shared:build
       - name: Type-check the web app
@@ -178,7 +178,7 @@ jobs:
       - name: Build the shared packages
         run: pnpm run shared:build
       - name: Run this half of the unit and component tests (Vitest)
-        run: pnpm test --config vitest.ci.config.ts --shard=${{ matrix.share }}/2
+        run: sudo apt-get install -y -q faketime && faketime -f '+366d' pnpm test --config vitest.ci.config.ts --shard=${{ matrix.share }}/2
 
   # All of them in Chrome, and beside it a visitor's in Firefox, which some
   # members use. (Both browsers are on GitHub's machine already.)
