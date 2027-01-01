@@ -1,7 +1,9 @@
 <script lang="ts">
   // Beside the page's title: when the plugin was last heard, Refresh, and the
   // way to what each PC sends.
+  import { resolve } from '$app/paths';
   import Term from '$lib/features/explore/Term.svelte';
+  import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
   import { thisMinute } from '$lib/words/this-minute';
   import { pluginLine } from './haul';
   import type { HaulAsking } from './haul-asking.svelte';
@@ -16,9 +18,22 @@
     onpcs?: () => void;
   } = $props();
 
+  // A plugin that was never heard from: whether they have a key at all is
+  // asked then, and only then. Without one they are not asked about EDMC.
+  const never = $derived(
+    asking.answer !== null && !asking.answer.plugin_seen_at,
+  );
+  const pcs = createYourPcs(() => never);
+  const keys = $derived(
+    !never || !pcs.known
+      ? undefined
+      : pcs.keys.some((key) => !key.revoked_at)
+        ? ('some' as const)
+        : ('none' as const),
+  );
   // When the plugin last reached the site, amber once it has been quiet a while.
   const plugin = $derived(
-    pluginLine(asking.answer?.plugin_seen_at, thisMinute()),
+    pluginLine(asking.answer?.plugin_seen_at, thisMinute(), keys),
   );
 </script>
 
@@ -30,7 +45,13 @@
     ><Term
       label="Plugin"
       help="When ED-Finder's plugin for EDMC last sent something. Haul only learns what happens while the game and EDMC are running."
-    />: {plugin.text}</span
+    />: {plugin.text}
+    {#if plugin.get}<a
+        class="haul-text-button"
+        href={resolve('/account')}
+        data-testid="haul-get-plugin"
+        >Get the plugin and make a key on Account</a
+      >{/if}</span
   >
   <button
     type="button"

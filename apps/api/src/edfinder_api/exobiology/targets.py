@@ -33,7 +33,8 @@ How it is read, by indexes the database already has:
      bodies of their systems, what the listener has seen there
      (sightings.py), what the member has sampled there (my_samples.py) and
      what is there because of them (own_visits.py), and how near people live
-     (people.py).
+     (people.py). And where they sampled in a system and left it, what their
+     own map of its planets names (``_own_maps``).
 
 Planets of one system share the way there, so the list is one of systems: a
 ``Stop`` is a system with its targets, ranked as one trip.
@@ -604,11 +605,13 @@ async def words(connection: asyncpg.Connection) -> tuple[dict[int, str], dict[in
 
 async def about(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
                 rows: Sequence[Mapping[str, Any]], systems: Mapping[int, System], atmospheres: Mapping[int, str],
-                volcanism: Mapping[int, str], account_id: uuid.UUID, own_life: sightings.Rows = (),
+                volcanism: Mapping[int, str], account_id: uuid.UUID, own_life: sightings.Rows | None = None,
                 who: Asked = Asked()) -> dict[str, Any]:
     """All else that is read of the planets in ``rows``, as ``Found`` has it.
     ``own_life`` is what the member's own journals count there, as the
-    listener's rows are. ``who``: who asks, for the systems they have left."""
+    listener's rows are; None, as the search has it, reads that for the systems
+    they sampled in and left, and for no other (``_own_maps``). ``who``: who
+    asks, for the systems they have left."""
     bodies = [row["body_pk"] for row in rows]
     homes = list(dict.fromkeys(row["system_id64"] for row in rows))
     signals = await connection.fetch(SIGNALS_SQL.format(schema=schema), bodies)
@@ -620,6 +623,9 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
     seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
     there = await my_samples.sampled_there(connection, account_id, homes)
     mine = there.kept
+    been = await _left_behind(connection, account_id, there.by, who)
+    if own_life is None:
+        own_life = await _own_maps(connection, account_id, been)
     own = await own_visits.read(connection, account_id, homes)
     planets = planets_from(rows, systems, atmospheres, volcanism, signals, genera, air)
     known, walked = sightings.apply(planets, replace(seen, life=[*seen.life, *own_life]), own)
@@ -629,7 +635,7 @@ async def about(connection: asyncpg.Connection, schema: str, species: Sequence[M
             "people_ly": await people.nearest(connection, {id64: systems[id64].at for id64 in homes}),
             "own_reports": frozenset[int]().union(*(own_visits.reported_by_them(system, around, own)
                                                     for system, around in bodies_of.items())),
-            "been": await _left_behind(connection, account_id, there.by, who),
+            "been": been,
             "lost": frozenset(one.body_pk for one in known if (one.system_id64, one.frontier_body_id) in there.lost),
             "sampled": {one.body_pk: mine[place] for one in known
                         if (place := (one.system_id64, one.frontier_body_id)) in mine}}
@@ -801,6 +807,22 @@ async def _left_behind(connection: asyncpg.Connection, account_id: uuid.UUID,
     # it sends a jump's line up to two minutes after it asks. Nor, where no commander is named, one that any
     # of theirs is in now.
     return left - {asked.at} - (frozenset(positions.values()) if asked.whose is None else frozenset())
+
+
+async def _own_maps(connection: asyncpg.Connection, account_id: uuid.UUID, left: Collection[int]) -> sightings.Rows:
+    """What the member's own lines count and map in the systems they sampled in and have left, as the
+    system's own page and a planned trip read it (flown_past.py): a kind of life that their own map
+    names on a planet there, and that they did not sample, is no chance, and is offered again as by
+    anybody else's map (``after_a_visit``). Their own map reaches the galaxy's data only where their
+    PC also sends to EDDN and the listener hears it.
+
+    Nothing is read where they have left no such system, which is nearly every search. Otherwise one
+    statement more, by ``journal_event_system_idx``: their lines that count life in those systems
+    alone, a line or two for each planet with life, and at most ``flown_past.LINES_MAX``."""
+    if not left:
+        return ()
+    from edfinder_api.exobiology import flown_past  # It is built on this module, so not at the top.
+    return flown_past.own_life(await flown_past.passed_in(connection, account_id, sorted(left)))
 
 
 def _stops(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:

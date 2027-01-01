@@ -790,12 +790,28 @@ describe('what the page says about the plugin', () => {
   const ago = (minutes: number) =>
     new Date(now.valueOf() - minutes * 60_000).toISOString();
 
-  it('says it has not heard from a plugin that never reported', () => {
-    expect(pluginLine(null, now)).toEqual({
-      text: 'not heard from yet. Is EDMC running?',
+  it('asks about EDMC only of a member who has a key, where the plugin never reported', () => {
+    // With no key there is no EDMC to ask about: the next step is Account.
+    expect(pluginLine(null, now, 'none')).toEqual({
+      text: 'no key on this account.',
+      quiet: false,
+      get: true,
+    });
+    expect(pluginLine(null, now, 'some')).toEqual({
+      text: 'no key of yours has been used yet. Is EDMC running?',
       quiet: true,
     });
-    expect(pluginLine('not a time', now).quiet).toBe(true);
+    // Whether there is a key is not known yet: nothing is asked.
+    expect(pluginLine(null, now)).toEqual({
+      text: 'not heard from yet.',
+      quiet: false,
+    });
+    expect(pluginLine('not a time', now, 'some').quiet).toBe(true);
+    // Heard from: the keys change nothing.
+    expect(pluginLine(ago(12), now, 'none')).toEqual({
+      text: '12 minutes ago',
+      quiet: false,
+    });
   });
 
   it('is plain for a plugin heard from lately, as the site notes use only every five minutes', () => {

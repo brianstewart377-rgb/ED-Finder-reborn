@@ -173,17 +173,19 @@
   li {
     position: relative;
   }
+  /* As the ticks of the builds above: 24 px, with the room round it its own. */
   label {
     position: absolute;
     z-index: 1;
-    top: 0.6rem;
-    right: 0.9rem;
+    top: 0;
+    right: 0.4rem;
     display: flex;
+    padding: 0.5rem;
     cursor: pointer;
   }
   input {
-    width: 1.15rem;
-    height: 1.15rem;
+    width: 1.5rem;
+    height: 1.5rem;
     cursor: pointer;
   }
   /* A planned build is one press, as a build is; its edge is dashed, because
@@ -195,7 +197,7 @@
     align-items: baseline;
     width: 100%;
     min-height: 2.4rem;
-    padding: 0.5rem 2.6rem 0.5rem 0.7rem;
+    padding: 0.5rem 2.9rem 0.5rem 0.7rem;
     border: 1.5px dashed var(--field-line);
     border-radius: var(--radius);
     background: var(--well-face);
