@@ -249,6 +249,8 @@ describe('a site bigger than a carrier', () => {
     expect(where.queryByTestId('haul-where-stale')).toBeNull();
     expect(where.queryByTestId('haul-share-it')).toBeNull();
     expect(where.queryByTestId('haul-share-out')).toBeNull();
+    // Nor can it end anywhere else, here or on its card.
+    expect(screen.queryByTestId('haul-end')).toBeNull();
   });
 
   it('has its stops in the order of the way from who loads to their carrier', async () => {

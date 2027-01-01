@@ -641,3 +641,18 @@ which is built around Raven Colonial's own server.
   and 0.23.0, 0.25.0 and 0.25.5 were each tried on one by their own code. What
   the list no longer says is that the goods go on from the carrier to the site:
   Haul's top says that, once the carrier has all of it.
+- **Where the list ends is a rule and a switch (1 January 2027; the owner's
+  answer "23a").** It ends at the shopper's own carrier where that is within
+  the distance searched and has room for what the list still buys; else at the
+  building site, and the line over the stops says why: "ABC-012 has no room for
+  6,090 t: it has 1,000 t free", too far off, or not known where. Where two
+  share the shopping out it is each one's own part that has to fit. What has
+  come aboard since the search takes up room already and is not counted as
+  still to buy. A room that Haul does not know, or that is over two days old,
+  says nothing against the carrier: it stays the end, and the line says what to
+  do about the figure. Where both are possible two keys under the line, the
+  carrier's name and the site's, pick the end for that one list; the order, the
+  light years, the map and the list for EDMC follow. A new search starts from
+  the rule again, so that one odd trip does not change the later ones; the pick
+  is held in memory alone. A list that is in EDMC keeps its end, and a load from
+  Fill a carrier always ends at its carrier. The plugin is as it was.

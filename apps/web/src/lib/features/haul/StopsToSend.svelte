@@ -29,6 +29,7 @@
     stale = false,
     tell = null,
     endFor,
+    onend,
     quiet = false,
     beside,
   }: {
@@ -47,6 +48,8 @@
     endFor?: (
       fid: string,
     ) => Readonly<{ bringTo: readonly RouteStop[]; name: string | null }>;
+    /** They pick the building site as its end, or their carrier. */
+    onend?: (atSite: boolean) => void;
     /** No key of its own while they have not been sent: another one sends them. */
     quiet?: boolean;
     /** Under the keys, until the first stop is behind them. */
@@ -56,7 +59,7 @@
   // The stops as they would be sent to EDMC, and whether they are the ones
   // that were.
   const route = createMyRoute();
-  const { answer, bringTo, sites, legs, words, carrier, whose } =
+  const { answer, bringTo, sites, legs, words, carrier, whose, why, choice } =
     $derived(flown);
   const toSend = $derived(stopsOf(answer, bringTo));
   const part = (one: MyRoute) => stillNeeded(one, sites);
@@ -107,7 +110,27 @@
 {#if tell && sent && !stale}
   <TellOthers build={tell.build} stops={answer.stops} ontold={tell.ontold} />
 {/if}
-{#if words}<p class="order" data-testid="haul-stops-order">{words}</p>{/if}
+{#if words || why}<p class="order" data-testid="haul-stops-order">
+    {[words, why].filter(Boolean).join(' ')}
+  </p>{/if}
+{#if choice && onend}
+  <div
+    class="end"
+    role="group"
+    aria-label="Where it ends"
+    data-testid="haul-end"
+  >
+    <span aria-hidden="true">Ends at</span>
+    {#each [[choice.carrier, false], [choice.site, true]] as const as [name, atSite] (atSite)}
+      <button
+        type="button"
+        class="secondary-button"
+        aria-pressed={choice.atSite === atSite}
+        onclick={() => onend(atSite)}>{name}</button
+      >
+    {/each}
+  </div>
+{/if}
 <ol class="haul-stops" data-testid="haul-stops">
   {#each answer.stops as stop, index (stop.station.market_id)}
     <li>
@@ -178,6 +201,20 @@
     color: var(--text-muted);
     font-size: 0.9rem;
     line-height: 1.5;
+  }
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    margin: 0 0 0.7rem;
+    font-size: 0.9rem;
+  }
+  .end button {
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.82rem;
   }
   .haul-stops {
     display: grid;
