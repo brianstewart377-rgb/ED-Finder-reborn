@@ -41,7 +41,7 @@ import {
   type CountChoices,
 } from '$lib/features/haul/haul';
 import { carrierIsOld } from '$lib/features/haul/loads';
-import { isBringTo } from '$lib/features/route/my-route.svelte';
+import { isBringTo, isCarrier } from '$lib/features/route/my-route.svelte';
 import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
 import { aimAtAll } from '$lib/galaxy-map/flight-log';
 import type { MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
@@ -269,10 +269,11 @@ export function shoppingList({
     then: sent.stops
       .slice(sent.done)
       .filter(isBringTo)
-      .map(({ system_id64, system, market_id }) => ({
+      .map(({ system_id64, system, market_id, station }) => ({
         id64: system_id64,
         name: system,
         market: market_id ?? null,
+        station: station ?? null,
       })),
     shopper: sent.commander ?? null,
     searched,
@@ -323,6 +324,8 @@ export type HaulingView = Readonly<{
   way: string | null;
   rows: readonly KeyRow<HaulingRowId>[];
   next: readonly (Listed & { key: string })[];
+  /** Where the goods go after the last of them; empty where that is not known. */
+  then: readonly (Listed & { key: string })[];
   all: readonly Readonly<{
     id: HaulingRowId;
     name: string;
@@ -676,6 +679,37 @@ export function haulingView(given: HaulingGiven): HaulingView {
     copy: stop.system,
   }));
 
+  const then = (list?.then ?? []).map(({ id64, name, market, station }) => {
+    const ship = fleet.find(({ one }) => Number(one.carrier_id) === market);
+    const jump = ship?.jump ?? null;
+    const system = jump
+      ? (jump.system_name ?? `System ${jump.system_id64}`)
+      : (ship?.system?.name ?? name);
+    const isShip =
+      !!ship ||
+      isCarrier({ system_id64: id64, system: name, station: station ?? '' });
+    return {
+      key: `then ${market} ${id64}`,
+      id64: jump?.system_id64 ?? ship?.system?.id64 ?? id64,
+      name: `Then to ${ship?.one.callsign ?? station ?? name}`,
+      sign: isShip
+        ? jump
+          ? ('carrier-next' as const)
+          : ('carrier' as const)
+        : ('building' as const),
+      share: given.builds.find(({ market_id }) => market_id === market)
+        ?.progress,
+      words: !jump
+        ? `in ${system}`
+        : ship!.late
+          ? `in ${system}, where it was to jump at ${atTime(jump.leaves_at, now)}`
+          : `in ${system} after ${atTime(jump.leaves_at, now)}`,
+      more: '',
+      pay: '',
+      copy: system,
+    };
+  });
+
   // -- the cards ---------------------------------------------------------------
   const cards = new Map<string, CardLine[]>();
   const todo = new Map<string, string>();
@@ -793,7 +827,8 @@ export function haulingView(given: HaulingGiven): HaulingView {
         note: leaves(
           list !== null &&
             list.done > 0 &&
-            `${figure(list.done)} of ${figure(total)} ${list.done === 1 ? 'is' : 'are'} done.`,
+            // Not "stops": Home and EDMC count where the goods go as one as well.
+            `${figure(list.done)} of ${figure(total)} shops ${list.done === 1 ? 'is' : 'are'} done.`,
           unplaced(
             stops
               .filter(({ system }) => !system)
@@ -861,6 +896,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
       },
     ],
     next,
+    then,
     all: (
       [
         [

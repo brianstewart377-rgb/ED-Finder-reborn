@@ -735,7 +735,9 @@ describe('What a member does on the Haul page', () => {
           .first()
           .find('li')
           .should((lines) => {
-            expect(lines).to.have.length(4);
+            // The shops, and then where the goods go.
+            expect(lines).to.have.length(5);
+            expect(lines[4].textContent).to.contain('Then to ');
             flown
               .slice(0, 4)
               .forEach(({ station }, n) =>

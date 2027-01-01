@@ -1623,7 +1623,14 @@ describe('showing the stations on the map', () => {
         changed: false,
         withinLy: 150,
         // Where the goods go, for the end of the way.
-        then: [{ id64: String(alioth.id64), name: 'Alioth', market: SITE }],
+        then: [
+          {
+            id64: String(alioth.id64),
+            name: 'Alioth',
+            market: SITE,
+            station: 'Test Site',
+          },
+        ],
       },
     });
     expect(
@@ -1666,7 +1673,14 @@ describe('showing the stations on the map', () => {
     await findStations();
     await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
     expect(keptStations()!.buying).toMatchObject({
-      then: [{ id64: String(sol.id64), name: 'Sol', market: 3700000011 }],
+      then: [
+        {
+          id64: String(sol.id64),
+          name: 'Sol',
+          market: 3700000011,
+          station: 'ABC-011',
+        },
+      ],
       shopper: 'F1000011',
     });
   });
