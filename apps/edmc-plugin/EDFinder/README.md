@@ -310,10 +310,10 @@ is offered as before, as nobody knows yet what is there.
 nobody has mapped: `Worth mapping: A 3, 2.7 M` with how far it is. The figure is roughly what the map
 adds to what the scan pays already, by the sum that ED-Finder's Exobiology page uses for your scans; the extra
 for few probes comes on top. It looks at planets that can be terraformed, water worlds, ammonia worlds and
-Earth-like worlds, and is silent under 2 million: that leaves the water worlds that can be terraformed. An
-Earth-like world is always named, without a figure (`Worth mapping: A 3, Earth-like`), because that sum is too low for it. With several it is
-`Worth mapping: A 3 and B 2`, or `Worth mapping: A 3 and 2 more planets`, the best first. Left out are planets over 10,000 ls from the star, those
-somebody has mapped (yours on this PC too, before you have sold them), and those with life still to sample, which have their own line.
+Earth-like worlds, and is silent under 2 million: that leaves the Earth-like worlds and the water worlds that
+can be terraformed. With several it is `Worth mapping: A 3 and B 2`, or `Worth mapping: A 3 and 2 more planets`,
+the best first. Left out are planets over 10,000 ls from the star, those somebody has mapped (yours on this PC
+too, before you have sold them), and those with life still to sample, which have their own line.
 To change the 2, type your own figure in **File → Settings → ED-Finder**, at **Planets: say that a map is worth it
 from**. At 1 it names ammonia worlds and the other planets that can be terraformed too, which is much more
 often; 0 is never. It is kept on this PC, and nothing is sent for it.

@@ -77,8 +77,9 @@ def test_under_the_limit_it_is_silent_and_the_limit_is_theirs():
     assert said(world(), world("B 1", 4, EARTH, ""), least=None) == ("", "")
 
 
-def test_an_earth_like_is_always_named_and_without_a_figure_that_would_be_too_low():
-    assert said(world(kind=EARTH, terraform="")) == ("Worth mapping: A 3, Earth-like", "812 ls")
+def test_an_earth_like_pays_as_a_water_world_that_can_be_terraformed():
+    assert said(world(kind=EARTH, terraform="")) == said(world()) == ("Worth mapping: A 3, 2.8 M", "812 ls")
+    assert said(world(kind=EARTH, terraform=""), least=5e6) == ("", "")
 
 
 def test_not_one_that_is_mapped_by_them_or_anybody():
@@ -95,7 +96,7 @@ def test_not_one_a_long_flight_away():
 
 
 def test_several_are_one_line_the_best_first():
-    second, third = world("B 2", 4, mass=3.0), world("C 1", 5, EARTH, "")
+    second, third = world("B 2", 4, mass=3.0), world("C 1", 5, EARTH, "", mass=4.0)
     assert said(world(), second) == ("Worth mapping: B 2 and A 3", "")
     assert said(world(), second, third) == ("Worth mapping: C 1 and 2 more planets", "")
 
@@ -159,7 +160,7 @@ def test_in_edmcs_window_it_is_the_last_row_of_the_table():
 
 def test_every_wording_has_room_in_its_row():
     panels = plugin.having("system_panel")[0]
-    for words in ("Worth mapping: AB 3 a, 2.8 M", "Worth mapping: AB 3 a, Earth-like", "Worth mapping: AB 1, 1.8 M", "Worth mapping: ABC 3 a and 2 more planets",
+    for words in ("Worth mapping: AB 3 a, 2.8 M", "Worth mapping: AB 1, 1.8 M", "Worth mapping: ABC 3 a and 2 more planets",
                   "Worth mapping: AB 3 a, 1.5 M"):
         assert panel_rows(panels.system_panel(panels.Told(to_map=(words, "" if "more" in words else "9,812 ls"))))[:1] == [words]
 

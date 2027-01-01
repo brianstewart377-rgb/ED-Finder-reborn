@@ -1258,14 +1258,14 @@ class Planets:
         first; and how far it is, where it is one. Not one with life left: that is to be mapped anyway, and has its own line."""
         found = [(name, one) for number, (name, one) in self.to_map.items()
                  if one.worth_it(least) and not (number in self.bodies and self.bodies[number].left())]
-        found.sort(key=lambda each: (each[1].adds is not None, -(each[1].adds or 0), each[1].far or 0))
+        found.sort(key=lambda each: (-each[1].adds, each[1].far or 0))
         if not found:
             return "", ""
         if len(found) > 1:
             names = [name for name, _ in found]
             return "Worth mapping: %s" % ("%s and %s" % tuple(names) if len(names) == 2 else "%s and %d more planets" % (names[0], len(names) - 1)), ""
         name, one = found[0]
-        return "Worth mapping: %s, %s" % (name, "Earth-like" if one.adds is None else "%s M" % millions(round(one.adds))), \
+        return "Worth mapping: %s, %s M" % (name, millions(round(one.adds))), \
             "" if one.far is None else "%s ls" % "{:,.0f}".format(one.far)
 
     def _small_left(self) -> "list[str]":

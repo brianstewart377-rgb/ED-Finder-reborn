@@ -243,7 +243,7 @@ class SmallChoice:
         self.config().set(SMALL_SETTING, text.strip() if as_typed(text, 0, SMALL_MAX) is not None else "")
 
 
-# What is worth mapping from here on, in millions: of the kinds that pay, a terraformable water world. At 1 the
+# What is worth mapping from here on, in millions: an Earth-like, and a terraformable water world. At 1 the
 # ammonia worlds and every other terraformable planet are named too.
 MAP_USUAL, MAP_MAX = 2, 50
 MAP_FROM = "Planets: say that a map is worth it from, M (empty: %d, 0: never)" % MAP_USUAL
