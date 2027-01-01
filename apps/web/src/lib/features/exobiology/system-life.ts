@@ -92,9 +92,10 @@ export function lifeOnPlanet(one: ExobiologyPlanetLife): string {
  * `/system?system=…#life` leads straight to it. */
 export const LIFE_ID = 'life';
 
-/** On a phone a planet's line names this many kinds before it folds: four names
- * are two lines there. A desk has room for all of them, and nothing folds. */
-export const KINDS_FOLDED = 4;
+/** On a phone a planet's line names this many kinds before it folds: six names
+ * are three lines there, and a planet rarely has more than seven. A desk has
+ * room for all of them, and nothing folds. */
+export const KINDS_FOLDED = 6;
 
 export type KindsHere = Readonly<{
   /** Every kind a map or a sighting names there, as the site gives them: the best

@@ -38,6 +38,12 @@ const real = recorded as ExobiologySystemLife;
 /** One planet with Stratum Tectonicas, and two that nobody has counted. */
 const open = recordedOpen as ExobiologySystemLife;
 const [SEVEN, THREE] = real.planets;
+/** Nine names, for a planet with more kinds than the recorded one has. */
+const NINE = [
+  ...SEVEN.kinds.map(({ name }) => name),
+  'Osseus Spiralis',
+  'Frutexa Acus',
+];
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getExobiologySystem);
 const signedIn = (yes: boolean) =>
@@ -102,25 +108,25 @@ describe('the words', () => {
       said: 'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida and Bacterium',
       behind: 0,
     });
-    expect(KINDS_FOLDED).toBe(4);
-    expect(kindsInWords(seven, true)).toEqual({
-      said: 'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus',
-      behind: 3,
-    });
-    // One name alone is never folded away: five are said in full, six fold.
+    // Seven are four lines on a phone, with or without a fold: they are all said.
+    expect(KINDS_FOLDED).toBe(6);
+    expect(kindsInWords(seven, true)).toEqual(kindsInWords(seven, false));
+    // From eight on the first six, and the rest behind one key. One name alone
+    // is never folded away.
     const of = (names: number, more = 0) =>
-      kindsInWords({ names: seven.names.slice(0, names), more }, true);
-    expect(of(5)).toEqual({
-      said: 'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus and Concha Renibus',
-      behind: 0,
+      kindsInWords({ names: NINE.slice(0, names), more }, true);
+    expect(of(8)).toEqual({
+      said: 'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida',
+      behind: 2,
     });
-    expect(of(6).behind).toBe(2);
+    expect(of(9).behind).toBe(3);
+    expect(of(7).behind).toBe(0);
     // Signals that no map has named yet are counted behind the names.
     expect(of(2, 3)).toEqual({
       said: 'Stratum Tectonicas, Cactoida Vermis and 3 more',
       behind: 0,
     });
-    expect(of(6, 1).behind).toBe(3);
+    expect(of(8, 1).behind).toBe(3);
     expect(kindsOnPlanet({ ...SEVEN, biological_signals: 9 })).toMatchObject({
       more: 2,
     });
@@ -233,11 +239,20 @@ describe('the panel', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }));
+    const nine = {
+      ...SEVEN,
+      biological_signals: 9,
+      kinds: NINE.map((name) => ({ name, known: true })),
+    };
+    asked.mockResolvedValue({
+      ...real,
+      planets: [nine, ...real.planets.slice(1)],
+    });
     render(SystemLife, { id64: real.system.id64 });
     const [row] = within(await panel()).getAllByRole('listitem');
     const kinds = () => within(row).getByTestId('system-life-kinds');
     expect(kinds().textContent!.replace(/\s+/gu, ' ')).toBe(
-      'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus and 3 more',
+      'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida and 3 more',
     );
     expect((await axe.run(document.body)).violations).toEqual([]);
     // It is called by the words on it, and what they are of comes after.
@@ -247,8 +262,16 @@ describe('the panel', () => {
       }),
     );
     expect(kinds()).toHaveTextContent(
-      'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida and Bacterium',
+      'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida, Bacterium, Osseus Spiralis and Frutexa Acus',
     );
+    expect(screen.queryByTestId('system-life-more')).toBeNull();
+    // The seven of the recorded planet are all there on a phone, with no key.
+    cleanup();
+    asked.mockResolvedValue(real);
+    render(SystemLife, { id64: real.system.id64 });
+    expect(
+      within(await panel()).getAllByTestId('system-life-kinds')[0],
+    ).toHaveTextContent('Concha Renibus, Fungoida and Bacterium');
     expect(screen.queryByTestId('system-life-more')).toBeNull();
     vi.unstubAllGlobals();
   });
