@@ -20,6 +20,8 @@ import {
   recorded,
   recordedSystemEconomies,
 } from './economy-fixtures';
+import { economyPercent } from '$lib/features/plan/economy-presentation';
+import { upToWords } from './economy-words';
 import type { LookedFor } from './looked-for';
 
 const EXTRACTION: LookedFor = {
@@ -200,9 +202,9 @@ describe("Compare with Find by economy: each system's economies side by side", (
     const of = (label: string) =>
       rows.find((row) => row.label === label)?.cells;
     expect(of('Extraction')).toEqual([
-      { display: '7.4 at Persephone', csvValue: 7.4, best: true },
-      { display: '1.6 at body 1 a', csvValue: 1.6, best: false },
-      { display: '0.0 at body 1', csvValue: 0, best: false },
+      { display: '740% at Persephone', csvValue: '740%', best: true },
+      { display: '160% at body 1 a', csvValue: '160%', best: false },
+      { display: '0% at body 1', csvValue: '0%', best: false },
     ]);
     // Each at the body it can be built up at.
     const at = (answer: SystemEconomies) =>
@@ -225,7 +227,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
       all.map(
         (pick) =>
           pick.also_at_that_port
-            .map((one) => `${one.economy} ${one.value.toFixed(1)}`)
+            .map((one) => `${one.economy} ${economyPercent(one.value)}`)
             .join(', ') || 'Nothing: pure',
       ),
     );
@@ -237,7 +239,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
       'Strongest economy',
       'From the main star',
     ]);
-    expect(rows[1].cells[1].display).toBe('Industrial 2.6 at body 1 a');
+    expect(rows[1].cells[1].display).toBe('Industrial 260% at body 1 a');
     expect(labels(economiesOfAll)).toEqual(expect.arrayContaining(SEVEN));
     // No colony types, scores or rows nothing is known for.
     for (const gone of [
@@ -263,12 +265,51 @@ describe("Compare with Find by economy: each system's economies side by side", (
       .slice(1, 7)
       .map(({ label, cells }) => `${label}: ${cells[0].display}`);
 
+  it('calls none of two best that the game would both show at 999%', () => {
+    const high = hd52057().card.picks.find(
+      (pick) => pick.economies[0] === 'Extraction',
+    )!;
+    expect(high.numbers[0].ground_part).toBe(11.4);
+    const at = (ground_part: number): CompareEconomies => ({
+      state: 'available',
+      answer: {
+        ...hd52057(),
+        card: {
+          ...hd52057().card,
+          // As recorded, but for how far its best one goes.
+          picks: [{ ...high, numbers: [{ ...high.numbers[0], ground_part }] }],
+        },
+      },
+    });
+    const cells = (...reached: number[]) =>
+      buildCompareRows(
+        reached.map((_, index) => entry(String(index + 1))),
+        {
+          looking: EXTRACTION,
+          economies: Object.fromEntries(
+            reached.map((each, index) => [String(index + 1), at(each)]),
+          ),
+        },
+      ).find(({ label }) => label === 'Extraction')!.cells;
+    expect(cells(11.4, 13).map(({ csvValue }) => csvValue)).toEqual([
+      '999%',
+      '999%',
+    ]);
+    expect(cells(11.4, 13, 2.6, 2.6).map(({ best }) => best)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(cells(11.4, 9.8).map(({ best }) => best)).toEqual([true, false]);
+  });
+
   it('says of a pair what Find says: both at one body, with its ground slots shared', () => {
     // By itself each had all the slots of its own best body: 8.6 at body 6 and
     // 9.8 at body 16 i, which cannot both be had.
     expect(hdRows(hd52057('pair'), { looking: PAIR })).toEqual([
-      'Industrial: 4.8 at body 16 i',
-      'Refinery: 5.0 at body 16 i',
+      'Industrial: 480% at body 16 i',
+      'Refinery: 500% at body 16 i',
       'From the main star: 5,921 ls',
       'Ground slots there: 7+',
       'Also at that port: Nothing: pure',
@@ -280,7 +321,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
         economies: { [hd.id64]: available(hd52057('pair')) },
         looking: PAIR,
       }).find(({ label }) => label === 'Extraction')?.cells[0].display,
-    ).toBe('11.4 at body 6');
+    ).toBe('999% at body 6');
     // Every system Find listed for the pair, by the numbers on its card.
     const found = recorded('industrial-refinery-near-sol').results;
     const rows = buildCompareRows(
@@ -297,7 +338,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     );
     found.forEach(({ card }, at) =>
       expect(rows.slice(1, 3).map(({ cells }) => cells[at].csvValue)).toEqual(
-        card!.picks[0].numbers.map((numbers) => numbers.ground_part),
+        card!.picks[0].numbers.map((numbers) => upToWords(numbers.ground_part)),
       ),
     );
   });
@@ -378,7 +419,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     const looking: LookedFor = { ...EXTRACTION, order: 'purest' };
     // By Strongest it is 11.4 at body 6, with two more economies at the port.
     expect(hdRows(hd52057('purest'), { looking }).slice(0, 2)).toEqual([
-      'Extraction, purest: 7.4 at body 7',
+      'Extraction, purest: 740% at body 7',
       expect.stringMatching(/^From the main star: /u),
     ]);
     // Find puts the fewest other economies first. As if another system went as
@@ -448,20 +489,20 @@ describe("Compare with Find by economy: each system's economies side by side", (
         looking: { economies: ['Refinery'], order: 'strongest' },
       }).slice(0, 3),
     ).toEqual([
-      'Refinery: 7.2 at body 6',
+      'Refinery: 720% at body 6',
       expect.stringMatching(/^From the main star: /u),
       'Ground slots there: 6',
     ]);
     expect(
       hdRows(hd52057('counted_pair'), { counted, looking: PAIR }).slice(0, 2),
-    ).toEqual(['Industrial: 2.4 at body 7 a', 'Refinery: 1.4 at body 7 a']);
+    ).toEqual(['Industrial: 240% at body 7 a', 'Refinery: 140% at body 7 a']);
   });
 
   it('gives the room as the cards do, and no body for an economy none suits', () => {
     // No landable body: no body suits Refinery at LHS 1047.
     expect(shown(entries, economiesOfAll, 'Refinery')).toEqual([
-      '4.0 at Persephone',
-      '1.6 at body 1 a',
+      '400% at Persephone',
+      '160% at body 1 a',
       'No body suits it',
     ]);
     expect(shown(entries, economiesOfAll, 'Bodies known')).toEqual([
@@ -491,7 +532,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
       shown(entries, economiesOfAll, 'Orbital slots, whole system'),
     ).toEqual(['46 to 62', 'Very uncertain', '14 to 21']);
     expect(compareCsv(entries, economiesOfAll)).toContain(
-      '"Extraction","7.4","1.6","0"',
+      '"Extraction","740%","160%","0%"',
     );
   });
 
@@ -654,7 +695,7 @@ describe('what is set out, and what is left out', () => {
     for (const alike of ['Earth-like worlds', 'Main star', 'Distance from Sol'])
       expect(rows).not.toContain(alike);
     expect(set.alike).toEqual([
-      { label: 'Also at that port', words: 'Industrial 1.0' },
+      { label: 'Also at that port', words: 'Industrial 100%' },
       { label: 'Distance from Sol', words: '10.0 ly' },
       { label: 'Earth-like worlds', words: '0' },
       { label: 'Main star', words: 'M (Red dwarf) Star' },
@@ -715,7 +756,7 @@ describe('what is set out, and what is left out', () => {
     // An economy goes by how far it goes, and none is an answer too.
     expect(of({}).alike).toContainEqual({
       label: 'Refinery',
-      words: '1.6 at body 1 a',
+      words: '160% at body 1 a',
     });
     const lhs = available(LHS_1047_ECONOMIES);
     expect(of({ economies: { '1': lhs, '2': lhs } }).alike).toContainEqual({

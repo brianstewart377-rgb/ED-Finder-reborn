@@ -135,7 +135,7 @@ afterEach(() => {
 
 describe('planned builds on the Haul page', () => {
   it('stand under their system, none ticked, and change nothing until one is', async () => {
-    render(HaulBoard, { system: BUILT_IN });
+    render(HaulBoard, { system: BUILT_IN, ticked: 'all' });
     const list = await screen.findByTestId('haul-planned');
     expect(list).toHaveAccessibleName(`Planned in ${FIRST.system_name}`);
     expect(within(list).getByText('Planned, an estimate')).toBeVisible();
@@ -221,7 +221,7 @@ describe('planned builds on the Haul page', () => {
   });
 
   it('count in the goods once ticked, with the carriers counted once, and stay ticked', async () => {
-    const { unmount } = render(HaulBoard, { system: BUILT_IN });
+    const { unmount } = render(HaulBoard, { system: BUILT_IN, ticked: 'all' });
     await fireEvent.click(await tick(NEXT.site_id));
     const sum = answer.together.left_t + NEXT.tonnes;
     expect(leftTotal()).toBe(tonnes(sum));
@@ -240,9 +240,47 @@ describe('planned builds on the Haul page', () => {
     expect(api.getHaul).toHaveBeenCalledTimes(1);
 
     unmount();
-    render(HaulBoard, { system: BUILT_IN });
+    render(HaulBoard, { system: BUILT_IN, ticked: 'all' });
     expect(await tick(NEXT.site_id)).toBeChecked();
     expect(leftTotal()).toBe(tonnes(sum));
+  });
+
+  it('count with their own system or with all, whichever side is picked', async () => {
+    render(HaulBoard, { system: BUILT_IN });
+    const side = await screen.findByRole('group', {
+      name: 'Which ticked builds to add up',
+    });
+    await fireEvent.click(await tick(NEXT.site_id));
+    expect(leftTotal()).toBe(tonnes(FIRST.needs.left_t + NEXT.tonnes));
+    expect(screen.getByTestId('haul-all')).toHaveTextContent(
+      '1 of 1 build and 1 planned',
+    );
+    // One is the game's and one a plan's: near this system, and no other.
+    await fireEvent.click(screen.getByTestId('haul-where-open'));
+    await waitFor(() => expect(api.getHaulSellersOfGoods).toHaveBeenCalled());
+    const [goods, system] = vi.mocked(api.getHaulSellersOfGoods).mock.calls[0];
+    expect(system).toBe(BUILT_IN);
+    const aboard = FIRST.needs.left_t - FIRST.needs.to_buy_t;
+    expect(goods.reduce((sum, good) => sum + good.to_buy, 0)).toBe(
+      FIRST.needs.left_t + NEXT.tonnes - aboard,
+    );
+    await fireEvent.click(
+      within(side).getByRole('button', { name: 'All ticked (3)' }),
+    );
+    expect(leftTotal()).toBe(tonnes(answer.together.left_t + NEXT.tonnes));
+  });
+
+  it('are left out with their system, when another one alone is added up', async () => {
+    keepPlans(planRecord());
+    render(HaulBoard, { system: PLAN_SYSTEM });
+    await fireEvent.click(await tick(NEXT.site_id));
+    cleanup();
+    render(HaulBoard, { system: BUILT_IN });
+    const all = await screen.findByRole('button', { name: 'All ticked (3)' });
+    expect(leftTotal()).toBe(tonnes(FIRST.needs.left_t));
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 1 build ·');
+    await fireEvent.click(all);
+    expect(leftTotal()).toBe(tonnes(answer.together.left_t + NEXT.tonnes));
   });
 
   it('are bought for by their goods and tonnes, near the system they are for', async () => {
@@ -333,6 +371,18 @@ describe('"Shop for this"', () => {
     await waitFor(() => expect(key).toHaveAttribute('aria-expanded', 'false'));
   });
 
+  it('leaves the list shut on a phone, though nothing of that system is ticked', async () => {
+    keepPlans(planRecord());
+    render(HaulBoard, { system: PLAN_SYSTEM, step: NEXT.site_id });
+    expect(await step(NEXT.site_id)).toHaveAttribute('aria-pressed', 'true');
+    const key = screen.getByTestId('haul-list-open');
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    // Their ticks are in another system, and there is none here.
+    await fireEvent.click(screen.getByTestId('haul-all'));
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('0 planned · 0 t');
+    await waitFor(() => expect(key).toHaveAttribute('aria-expanded', 'true'));
+  });
+
   it('opens on the planned build, with its goods', async () => {
     const wanted = cargo[7];
     render(HaulBoard, { system: BUILT_IN, step: wanted.site_id });
@@ -395,7 +445,8 @@ describe('Haul opened from the plan of a system with no builds', () => {
     await fireEvent.click(screen.getByTestId('haul-show-others'));
     expect(screen.queryByTestId('haul-none-here')).toBeNull();
     expect(screen.getByTestId('haul-system-select')).toHaveValue(BUILT_IN);
-    expect(leftTotal()).toBe(tonnes(answer.together.left_t));
+    // Of that system: they came for one, and did not ask for all.
+    expect(leftTotal()).toBe(tonnes(FIRST.needs.left_t));
   });
 
   it('waits for the plans in a browser that is new, and opens on what the system has next', async () => {
@@ -540,7 +591,7 @@ describe('what is asked of the site for planned builds', () => {
     vi.mocked(api.getPlanCargoFigures).mockRejectedValueOnce(
       new ApiError(502, '/api/v1/plan/cargo', {}),
     );
-    render(HaulBoard, { system: BUILT_IN });
+    render(HaulBoard, { system: BUILT_IN, ticked: 'all' });
     const notice = await screen.findByTestId('haul-planned-failed');
     expect(leftTotal()).toBe(tonnes(answer.together.left_t));
     await fireEvent.click(within(notice).getByRole('button'));

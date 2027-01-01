@@ -19,10 +19,13 @@ import {
   saveSystemKey,
   showsCarrier,
   systemGroups,
+  tableFor,
   togetherTable,
+  type TickedSide,
 } from './haul';
 import type { HaulAsking } from './haul-asking.svelte';
 import {
+  aboardCountsTwice,
   firstGroup,
   isPlanned,
   withPlanned,
@@ -40,13 +43,16 @@ export type HaulLooking = ReturnType<typeof createHaulLooking>;
 export function createHaulLooking({
   asking,
   first,
+  opensOn,
   onpick,
 }: {
   asking: HaulAsking;
   /** The system the address asks for, by its number. */
   first: string | null;
-  /** Another system has been chosen. */
-  onpick: (system: string) => void;
+  /** Whose ticks it opens on: this system's, or all. */
+  opensOn: TickedSide;
+  /** Another system has been chosen, or the other side of the switch. */
+  onpick: (system: string, side: TickedSide) => void;
 }) {
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   const answer = $derived(asking.answer);
@@ -108,12 +114,6 @@ export function createHaulLooking({
       [...group.builds, ...group.planned].map((build) => build.market_id),
     ),
   );
-  const countedElsewhere = $derived(
-    [
-      ...counted.filter((market) => !ticked.includes(market)),
-      ...planned.counted.map((build) => build.market_id),
-    ].filter((market) => !listed.includes(market)).length,
-  );
   const notKnown = $derived(
     picked
       ? everyGroup.filter(
@@ -128,6 +128,53 @@ export function createHaulLooking({
   const active = $derived(
     groups.find((group) => group.key === systemKey) ?? firstGroup(groups),
   );
+  // This system | All ticked: which of the ticked builds every figure and every
+  // search is of. It is no tick, and changes none.
+  let side = $state<TickedSide>(opensOn);
+  /** Every build here that has a tick: the member's own, and those shared with
+   * them. */
+  const tickable = $derived([
+    ...(active?.builds ?? []),
+    ...(sharedGroups.find((group) => group.key === active?.key)?.builds ?? []),
+  ]);
+  const tickedHere = $derived({
+    real: tickable.filter((build) => counted.includes(build.market_id)),
+    planned: (active?.planned ?? []).filter((build) =>
+      planned.counted.includes(build),
+    ),
+  });
+  const countedHere = $derived(
+    tickedHere.real.length + tickedHere.planned.length,
+  );
+  const everyTick = $derived(counted.length + planned.counted.length);
+  /** The two sides differ: something is ticked in another system, and here
+   * there is something to tick. */
+  const split = $derived(
+    everyTick > countedHere &&
+      tickable.length + (active?.planned.length ?? 0) > 0,
+  );
+  const hereAlone = $derived(split && side === 'here');
+  /** The ticked builds that the page is about, by market number, and the ones
+   * of them that are only planned. */
+  const counting = $derived(
+    hereAlone ? tickedHere.real.map((build) => build.market_id) : counted,
+  );
+  const countingPlanned = $derived(
+    hereAlone ? tickedHere.planned : planned.counted,
+  );
+  const countedElsewhere = $derived(
+    [
+      ...counting.filter((market) => !ticked.includes(market)),
+      ...countingPlanned.map((build) => build.market_id),
+    ].filter((market) => !listed.includes(market)).length,
+  );
+  /** What the system is called in a sentence. */
+  const hereName = $derived(
+    active?.builds[0]?.system_name ??
+      (active?.builds.length === 0 ? active.name : 'this system'),
+  );
+  /** " in LP 634-1", where the page is about that system's ticked builds. */
+  const inHere = $derived(hereAlone ? ` in ${hereName}` : '');
   // Its planned builds say which body each is on.
   $effect(() =>
     planned.lookAt(active && planned.hasPlan(active.key) ? active.key : null),
@@ -168,10 +215,34 @@ export function createHaulLooking({
         : []
       : allPlanned.length > 0
         ? allPlanned
-        : planned.counted,
+        : countingPlanned,
   );
   const together = $derived(
-    answer && withPlanned(answer.together, planned.counted, answer.hold_size_t),
+    answer &&
+      withPlanned(
+        hereAlone
+          ? tableFor(tickedHere.real, answer.hold_size_t)
+          : answer.together,
+        countingPlanned,
+        answer.hold_size_t,
+      ),
+  );
+  /** What is aboard is taken off for this system alone, and the ticked builds
+   * left out want some of the same. */
+  const aboardWantedElsewhere = $derived(
+    !!together &&
+      aboardCountsTwice([
+        { needs: together },
+        {
+          needs: togetherTable([
+            ...[...builds, ...shared].filter(
+              ({ market_id }) =>
+                counted.includes(market_id) && !counting.includes(market_id),
+            ),
+            ...planned.counted.filter((one) => !countingPlanned.includes(one)),
+          ]),
+        },
+      ]),
   );
   const chosenShared = $derived(
     chosenBuild && isSharedWithMe(chosenBuild) ? chosenBuild : null,
@@ -183,8 +254,8 @@ export function createHaulLooking({
       ? isPlanned(chosenBuild) || chosenShared
         ? null
         : chosenBuild
-      : counted.length === 1 && estimated.length === 0
-        ? (builds.find((build) => build.market_id === counted[0]) ?? null)
+      : counting.length === 1 && estimated.length === 0
+        ? (builds.find((build) => build.market_id === counting[0]) ?? null)
         : null,
   );
   /** The claim of a system whose first port is still due. */
@@ -284,7 +355,7 @@ export function createHaulLooking({
     chosenBuild
       ? [chosenBuild]
       : [...builds, ...shared].filter((build) =>
-          counted.includes(build.market_id),
+          counting.includes(build.market_id),
         ),
   );
   const told = $derived(onTheWay(these, chosenBuild === null));
@@ -312,16 +383,20 @@ export function createHaulLooking({
   const countedAll = $derived(
     allPlanned.length > 0
       ? allPlanned.length
-      : counted.length + planned.counted.length,
+      : counting.length + countingPlanned.length,
   );
   /** "2 of 3 builds and 1 planned", of which each is counted. */
-  const countedText = $derived(
-    `${counted.length} of ${
-      builds.length + ticked.length === 1
-        ? '1 build'
-        : `${builds.length + ticked.length} builds`
-    }${planned.counted.length > 0 ? ` and ${planned.counted.length} planned` : ''}`,
-  );
+  const countedText = $derived.by(() => {
+    const own = hereAlone ? (active?.builds ?? []) : builds;
+    const all =
+      own.length + ticked.filter((market) => counting.includes(market)).length;
+    // With nothing but a plan there is no build to be one of.
+    if (all === 0 && (hereAlone || countingPlanned.length > 0))
+      return `${countingPlanned.length} planned`;
+    return `${counting.length} of ${all === 1 ? '1 build' : `${all} builds`}${
+      countingPlanned.length > 0 ? ` and ${countingPlanned.length} planned` : ''
+    }`;
+  });
 
   /** Lists builds again that were taken for finished, and opens the first. */
   function bringBack(marketIds: number[]): void {
@@ -346,8 +421,14 @@ export function createHaulLooking({
   function pickSystem(key: string): void {
     systemKey = key;
     saveSystemKey(storage, key);
-    onpick(key);
+    onpick(key, side);
     chosen = startOn(groups.find((group) => group.key === key));
+  }
+
+  /** This system | All ticked. Every tick stays as it is. */
+  function pickSide(next: TickedSide): void {
+    side = next;
+    if (active) onpick(active.key, next);
   }
 
   /** What a system with nothing being built says of itself. */
@@ -392,8 +473,11 @@ export function createHaulLooking({
     const group = everyGroup.find((one) =>
       one.builds.some((build) => build.market_id === market),
     );
-    if (group) asked = systemKey = group.key;
-    else if (!shared.some((build) => build.market_id === market)) return false;
+    if (group) {
+      asked = systemKey = group.key;
+      side = 'here';
+    } else if (!shared.some((build) => build.market_id === market))
+      return false;
     chosen = market;
     return true;
   }
@@ -473,6 +557,34 @@ export function createHaulLooking({
     get twoFly() {
       return twoFly;
     },
+    /** The market numbers of the ticked builds the page is about: this
+     * system's, or all. `asking.counted` is every tick. */
+    get counting() {
+      return counting;
+    },
+    get side() {
+      return side;
+    },
+    /** Whether This system | All ticked is a choice at all. */
+    get split() {
+      return split;
+    },
+    /** Only this system's ticked builds are added up, and others are ticked. */
+    get hereAlone() {
+      return hereAlone;
+    },
+    get aboardWantedElsewhere() {
+      return aboardWantedElsewhere;
+    },
+    get countedHere() {
+      return countedHere;
+    },
+    get everyTick() {
+      return everyTick;
+    },
+    get inHere() {
+      return inHere;
+    },
     get countedAll() {
       return countedAll;
     },
@@ -513,6 +625,7 @@ export function createHaulLooking({
     noneIn,
     startOn,
     pickSystem,
+    pickSide,
     commanderPicked,
     lookAt,
     bringBack,

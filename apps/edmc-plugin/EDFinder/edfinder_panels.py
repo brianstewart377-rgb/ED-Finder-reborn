@@ -259,6 +259,8 @@ class Told(NamedTuple):
     # Why that sum may be too much, in words.
     perhaps_sold: str = ""
     came_for: str = ""
+    # That the fuel does not last until a star that gives some, in a row's words.
+    fuel: str = ""
 
 
 class Stock(NamedTuple):
@@ -276,7 +278,7 @@ class Stock(NamedTuple):
 
 class Way(NamedTuple):
     """All that the second panel can say: where next, and what they carry. ``after``, ``copied``, ``clocks``, ``unsold``,
-    ``buyer`` and ``perhaps_sold`` as in ``Told``, whose lines these are where there is no second panel; ``stop``:
+    ``buyer``, ``perhaps_sold`` and ``fuel`` as in ``Told``, whose lines these are where there is no second panel; ``stop``:
     route.py's words for the next stop of a list or a trip; ``why``: what they go to the next system for; ``stock``:
     how full their carriers are; ``samples``: how many are on board, None where that is not known; ``evening``: what they
     sampled this evening, and what that pays."""
@@ -291,11 +293,12 @@ class Way(NamedTuple):
     buyer: Any = None
     perhaps_sold: str = ""
     evening: "Optional[tuple[str, str]]" = None
+    fuel: str = ""
 
 
 def beside_the_way(told: Told) -> Told:
     """What is left to say of a system where the second panel says where next and what they carry: nothing twice."""
-    return told._replace(stop=None, after=None, copied=False, clocks=(), unsold="", buyer=None, perhaps_sold="")
+    return told._replace(stop=None, after=None, copied=False, clocks=(), unsold="", buyer=None, perhaps_sold="", fuel="")
 
 
 KINDS_SHOWN = 7
@@ -413,8 +416,15 @@ def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = N
             panel.pair("Sell them in %s" % buyer.system, buyer.far, QUIET)
 
 
+def _fuel(panel: Panel, fuel: str, below_the_next: bool = False) -> None:
+    if fuel:
+        if not below_the_next:
+            panel.rule()
+        panel.lines(fuel, RED, 2)
+
+
 def _stop(panel: Panel, stop: Any) -> None:
-    for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 1),
+    for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 2),
                                 (stop.buy, ORANGE, 3), (stop.gone, RED, 2)):
         panel.lines(words, colour, rows)
 
@@ -447,6 +457,7 @@ def system_panel(told: Told) -> Panel:
     if told.after is not None:
         panel.rule()
         _after(panel, told.after, told.copied)
+    _fuel(panel, told.fuel, told.after is not None)
     _foot(panel, told.clocks, told.unsold, told.buyer, told.perhaps_sold)
     return panel
 
@@ -477,6 +488,7 @@ def way_panel(way: Way) -> Panel:
         panel.rule()
         _after(panel, way.after, way.copied)
         panel.lines(way.why, QUIET, 2)
+    _fuel(panel, way.fuel, True)
     if way.stock is not None:
         _stock(panel, way.stock)
     _foot(panel, way.clocks, way.unsold, way.buyer, way.perhaps_sold,
@@ -494,7 +506,7 @@ GOODS_SHOWN, LOADS_SHOWN = 5, 4
 
 
 def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", spots: "tuple[Spot, ...]" = (),
-                perhaps_sold: str = "", beside_the_way: bool = False) -> Panel:
+                perhaps_sold: str = "", fuel: str = "", beside_the_way: bool = False) -> Panel:
     """``view`` is tracker.py's ``View``; ``spots``: planets with life that wait for this, in a line. ``beside_the_way``:
     the second panel has the stop, so what is still needed has its place here."""
     panel, stop = Panel(), None if beside_the_way else view.stop
@@ -521,6 +533,7 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", s
     if spots and spots[0].left:
         panel.rule()
         panel.lines("Planet with life: %s, %s" % (spots[0].name, spots[0].short or signals(spots[0].left)), QUIET, 2)
+    _fuel(panel, fuel)
     _foot(panel, clocks, unsold, perhaps_sold=perhaps_sold)
     return panel
 

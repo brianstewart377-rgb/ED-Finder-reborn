@@ -29,6 +29,7 @@
     facilityShortName as shortNameOf,
     stepOnBody,
   } from './facility-names';
+  import { strengthsInPerCent } from './economy-presentation';
   import { signedPoints } from './header';
   import { locationLabel, midPlace, type PlannerLocation } from './locations';
   import type { PlannerModel } from './model';
@@ -117,7 +118,9 @@
   const weakNote = $derived(weakLinkNote(stop));
   const missed = $derived(missedLines(result, mayDemolish));
   // Plan's notes on the layout, each said once.
-  const notes = $derived([...new Set(stop.notes.map((note) => note.message))]);
+  const notes = $derived([
+    ...new Set(stop.notes.map(({ message }) => strengthsInPerCent(message))),
+  ]);
   // The layout's own sites, to name a new port that a later step adds to.
   const ownSites = $derived(
     new Map(stop.new_sites.map((site) => [site.site_id, site])),

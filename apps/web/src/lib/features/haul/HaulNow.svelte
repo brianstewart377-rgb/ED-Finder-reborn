@@ -3,6 +3,7 @@
   // to buy and to deliver, the trips, and by when it would be done.
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
+  import Switch from '$lib/components/kit/Switch.svelte';
   import CopyText from '$lib/components/CopyText.svelte';
   import { claimMarks } from '$lib/features/build/claim-marks';
   import { clockOf } from '$lib/features/build/first-port';
@@ -124,6 +125,25 @@
     aria-labelledby="haul-needs-heading"
     data-testid="haul-now"
   >
+    {#if at.split && !chosenBuild && allPlanned.length === 0}
+      <!-- Above every figure, as it changes them all. With one build pressed
+           they are that build's, whichever side this is on. -->
+      <div class="haul-side" data-testid="haul-side">
+        <Switch
+          label="Which ticked builds to add up"
+          value={at.side}
+          options={[
+            { value: 'here', text: `This system (${at.countedHere})` },
+            { value: 'all', text: `All ticked (${at.everyTick})` },
+          ]}
+          onchange={at.pickSide}
+        />
+        <Term
+          label="What this changes"
+          help="Every figure at the top, the goods, Where to buy and the stops you send to EDMC. Your ticks stay as they are, and so do EDMC's tracker and the other pages. Fill a carrier is always for one system alone."
+        />
+      </div>
+    {/if}
     {#if done !== null && (about ? !isPlanned(about) : allPlanned.length === 0 && countedAll > 0)}
       <Gauge value={done} max={100} text={`${done}%`} label="done" />
     {/if}
@@ -133,7 +153,7 @@
           ? buildTitle(about)
           : allPlanned.length > 0
             ? `Planned in ${active?.name}`
-            : 'Ticked builds'}{#if about?.system_name}<CopyText
+            : `Ticked builds${at.inHere}`}{#if about?.system_name}<CopyText
             text={about.system_name}
           />{/if}
       </h2>
@@ -160,6 +180,11 @@
               : `${estimated.length} of them are only planned: an estimate.`}{/if}
         {/if}
       </p>
+      {#if at.aboardWantedElsewhere && !chosenBuild && allPlanned.length === 0}
+        <p data-testid="haul-aboard-elsewhere">
+          Ticked builds in other systems need some of what is aboard too.
+        </p>
+      {/if}
       {#if say}
         <p class="haul-next" role="status" data-testid="haul-next">
           <strong>{say.what}</strong>
@@ -263,6 +288,14 @@
     align-items: center;
     gap: 0.75rem 1.5rem;
     padding: 0.85rem 1.1rem;
+  }
+  .haul-side {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1rem;
+    font-size: 0.9rem;
   }
   .haul-about {
     flex: 1 1 16rem;

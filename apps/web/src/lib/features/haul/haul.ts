@@ -920,10 +920,42 @@ export function rememberSearch<Answer>(
 }
 
 /** What a kept search was for: one build (its market number), the builds
- * being counted together, the sites of a carrier load, one planned build (its
+ * being counted together, those of them in one system (its key on the page),
+ * the sites of a carrier load, one planned build (its
  * step's id in the plan) or all that are planned in a system. */
 export type SearchMemory =
-  number | 'together' | 'load' | `plan:${string}` | `planned:${string}`;
+  | number
+  | 'together'
+  | 'load'
+  | `here:${string}`
+  | `plan:${string}`
+  | `planned:${string}`;
+
+/** Which ticked builds the page adds up and shops for: the ones in the system
+ * it is on, or every one in any system. */
+export type TickedSide = 'here' | 'all';
+
+/** The system a kept search for one system's ticked builds was for; null for
+ * any other search. */
+export const searchedHere = (buy: string | null | undefined): string | null =>
+  /^here:(.+)$/su.exec(buy ?? '')?.[1] ?? null;
+
+/** The side the page opens on: this system's where the address names one, and
+ * otherwise, as from the menu, every ticked build (the owner's choice of 13
+ * December 2026). An address can say "all" beside its system, and the way back
+ * from the map is to the side it was sent from. */
+export function sideToOpenOn(address: {
+  system?: string | null;
+  buy?: string | null;
+  ticked?: string | null;
+}): TickedSide {
+  if (searchedHere(address.buy)) return 'here';
+  return /^[1-9][0-9]{0,19}$/u.test(address.system ?? '') &&
+    address.ticked !== 'all' &&
+    address.buy !== 'together'
+    ? 'here'
+    : 'all';
+}
 
 /** What some builds still need, added up good by good as the site adds up
  * the builds being counted: what is left of a good is the sum of what is
@@ -959,6 +991,37 @@ export function togetherTable(
     left_t: list.reduce((sum, good) => sum + good.left, 0),
     to_buy_t: list.reduce((sum, good) => sum + good.to_buy, 0),
     trips: null,
+  };
+}
+
+/** What some of the ticked builds still need, just as the site adds up all of
+ * them: with the trips, and with what each has had all of already, which says
+ * how far along they are together. */
+export function tableFor(
+  builds: readonly Pick<HaulBuild, 'needs'>[],
+  hold: number | null | undefined,
+): HaulTable {
+  const sum = togetherTable(builds);
+  const asked = new Map(sum.goods.map((good) => [good.symbol, good]));
+  const delivered = new Map<string, HaulGood>();
+  for (const good of builds.flatMap((build) => build.needs.delivered ?? [])) {
+    const provided = Math.min(good.provided, good.required);
+    const also = asked.get(good.symbol) ?? delivered.get(good.symbol);
+    if (also) {
+      also.required += good.required;
+      also.provided += provided;
+    } else delivered.set(good.symbol, { ...good, provided });
+  }
+  return {
+    ...sum,
+    trips: hold ? tripsAtHold(sum.left_t, hold) : null,
+    ...(builds.every((build) => build.needs.delivered)
+      ? {
+          delivered: [...delivered.values()].sort((a, b) =>
+            (a.name ?? a.symbol).localeCompare(b.name ?? b.symbol),
+          ),
+        }
+      : {}),
   };
 }
 

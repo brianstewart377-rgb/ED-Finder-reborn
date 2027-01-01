@@ -304,8 +304,8 @@ def lines_of(view: Any, place: Place) -> "dict[str, Any]":
             line("planned", textwrap.shorten(view.planned, LETTERS, placeholder="…"), quiet)
     if stop is not None:
         # The stop says what to buy, so it takes the place of the goods.
-        for name, words, most, colour in (("stop", stop.title, 1, marked), ("whose", stop.whose, 1, quiet),
-                                          ("where", stop.where, 1, normal), ("buy", stop.buy, BUY_LINES, normal),
+        for name, words, most, colour in (("stop", stop.title, 2, marked), ("whose", stop.whose, 1, quiet),
+                                          ("where", stop.where, 2, normal), ("buy", stop.buy, BUY_LINES, normal),
                                           ("gone", stop.gone, GONE_LINES, quiet)):
             for number, text in enumerate(textwrap.wrap(words, LETTERS, max_lines=most, placeholder="…")):
                 top += LINE_HIGH
@@ -654,7 +654,7 @@ class OverGame:
         spots = (*((told.here,) if told.here else ()), *told.spots) if self.here is not None and self.here.on() else ()
         if beside:
             told = panels.beside_the_way(told)
-        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold, beside).drawn(self.prefix, *place.corner(), self.solid())
+        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold, told.fuel, beside).drawn(self.prefix, *place.corner(), self.solid())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         lines = lines_of(self.tracker.view(), place)
@@ -991,8 +991,8 @@ class WayOverGame(OverGame):
         """If it cannot be worked out nothing is said here, and Settings says what went wrong."""
         told = self.first.told_safely()
         if not self.first.on():
-            # What the tracker's panel says without the planets: the clocks, and what is on board.
-            told = panels.Told(clocks=told.clocks, unsold=told.unsold, perhaps_sold=told.perhaps_sold)
+            # What the tracker's panel says without the planets: the clocks, the ship's fuel, and what is on board.
+            told = panels.Told(clocks=told.clocks, unsold=told.unsold, perhaps_sold=told.perhaps_sold, fuel=told.fuel)
         try:
             return self.way_told(told, self.tracker.view() if self.first.beside.on() else None)
         except Exception as failure:  # noqa: BLE001 - whatever it is, the other two are drawn

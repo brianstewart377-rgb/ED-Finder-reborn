@@ -181,6 +181,9 @@ def _over_here() -> "tuple[list[str], bool]":
     if short is not None:
         _, name, jumps, _ = short
         lines.append("Next: %s · %s" % (name, jumps))
+    fuel = _fuel_warning()
+    if fuel is not None:
+        lines.append(fuel.short())
     copied = _ui.get("copied_by_itself")
     if copied and any(copied in line for line in lines):
         lines.append("Copied: %s" % copied)
@@ -199,11 +202,12 @@ def _over_panel() -> Told:
     after = short[1:3] if short is not None else None
     unsold, buyers = _on_board()
     buyers = _not_the_stop(buyers)
-    copied = _ui.get("copied_by_itself")
+    copied, fuel = _ui.get("copied_by_itself"), _fuel_warning()
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
-                buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for())
+                buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for(),
+                fuel.short() if fuel is not None else "")
 
 
 def _over_way(told: Told, view: Any) -> Way:
@@ -221,7 +225,7 @@ def _over_way(told: Told, view: Any) -> Way:
     if stop is None and view is not None and (hauls or told.after is None):
         stop = view.stop
     way = Way(stop, told.after, told.copied, clocks=told.clocks, samples=_unsold.number(fid) if _unsold is not None else None,
-              unsold=told.unsold, perhaps_sold=told.perhaps_sold)
+              unsold=told.unsold, perhaps_sold=told.perhaps_sold, fuel=told.fuel)
     if hauls:
         return way._replace(stock=view.stock if view is not None and not view.other else None)
     docked = _watcher is not None and _watcher.in_dock
@@ -249,6 +253,11 @@ def _srv_warning() -> Any:
         # With the game gone there is no SRV to warn of, whatever was counted when it went.
         return None
     return _srv.warning(_to_lose)
+
+
+def _fuel_warning() -> Any:
+    """What to say of the ship's fuel on the route plotted in the game (edfinder_flight.py); None for nothing."""
+    return _flight.fuel if _flight is not None and (_game_runs is None or _game_runs()) else None
 
 
 def _new_notes() -> "list[Note]":

@@ -123,8 +123,8 @@ export function countedHereWords(
 /**
  * Find's figure for a body takes its port to stand in orbit there. About 1
  * body in 13 that Find names has no slot in orbit: the port then stands on the
- * ground, takes one of the ground slots, and the figure is lower (8.4 became
- * 7.2 in one real case). The figure itself is the nightly work's and is not
+ * ground, takes one of the ground slots, and the figure is lower (840% became
+ * 720% in one real case). The figure itself is the nightly work's and is not
  * changed here. This is said only where the member counted no orbital slot at
  * that body, which is all the page has to know it by; null otherwise.
  */

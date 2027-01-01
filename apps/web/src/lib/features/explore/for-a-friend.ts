@@ -4,7 +4,7 @@
 import type { EconomyCardPick } from '$lib/api/client';
 import type { ClaimLine } from '$lib/features/claims/can-claim';
 import { shortBodyName } from '$lib/features/plan/locations';
-import { amount, arrivalWords, economyLabel } from './economy-words';
+import { arrivalWords, economyLabel, upToWords } from './economy-words';
 
 export function forAFriend({
   name,
@@ -21,7 +21,7 @@ export function forAFriend({
 }): string {
   const good = pick?.numbers.map(
     (numbers) =>
-      `${economyLabel(numbers.economy)} up to ${amount(numbers.ground_part)}`,
+      `${economyLabel(numbers.economy)} up to ${upToWords(numbers.ground_part)}`,
   );
   const own = pick && shortBodyName(pick.body.name, name);
   const where =

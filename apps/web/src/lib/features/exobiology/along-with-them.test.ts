@@ -12,7 +12,7 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { get } from 'svelte/store';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologyPlays, ExobiologyTargets } from '$lib/api/client';
 import { fakeChanges } from '$lib/api/fake-changes';
@@ -647,6 +647,96 @@ it.each([true, false])(
     await waitFor(() => expect(back('One')).not.toBeNull());
   },
 );
+
+describe('one of them flies along a list into a system that nobody has reported', () => {
+  /** Two's list is used, then Two has no known place. One was seen an hour ago, and
+   * has a jump range. */
+  const since = () => new Date(Date.now() - MINUTE).toISOString();
+  const nowhere = (one: 'plays' | 'not', two: 'plays' | 'not') => async () => {
+    const [ofOne] = both({
+      who: 'One',
+      at: seen(BETWEEN, one === 'plays' ? 0 : 60),
+      plays: { now: one === 'plays', since: since(), pc: 'gaming PC' },
+    }).commanders;
+    return {
+      ...ofOne,
+      commanders: [
+        ofOne,
+        {
+          commander: 'Test Commander Two',
+          journal_fid: 'F2',
+          plays: { now: two === 'plays', since: since(), pc: 'laptop' },
+        },
+      ],
+    } as Awaited<ReturnType<typeof api.getExobiologyLastSeen>>;
+  };
+  async function fliesAlong(pressed: boolean): Promise<(string | null)[]> {
+    lastSeen.mockImplementation(async () =>
+      both({
+        who: 'Two',
+        at: seen(real.start),
+        plays: { now: true, since: since(), pc: 'laptop' },
+      }),
+    );
+    await open();
+    const before = names();
+    if (pressed) await fireEvent.click(screen.getByTestId('exo-go'));
+    lastSeen.mockImplementation(nowhere('not', 'plays'));
+    await lookAgain(5);
+    return before;
+  }
+
+  it('keeps the list they fly along once they have stopped, and looks for no other', async () => {
+    const before = await fliesAlong(true);
+    lastSeen.mockImplementation(nowhere('not', 'not'));
+    await lookAgain(5);
+    await lookAgain(5);
+    expect(names()).toEqual(before);
+    expect(targets()).toEqual([real.start.id64]);
+    // The other pages are at One's place by then.
+    expect(get(pageStays)?.fid).toBe('F1');
+    expect(screen.getByTestId('exo-list-of')).toHaveTextContent(
+      'This list is for Test Commander Two.',
+    );
+    // Also after a look at another page.
+    cleanup();
+    await open();
+    await lookAgain(5);
+    expect(names()).toEqual(before);
+    expect(targets()).toHaveLength(1);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it('goes over to the other one where the list was not used', async () => {
+    await fliesAlong(false);
+    lastSeen.mockImplementation(nowhere('not', 'not'));
+    await lookAgain(5);
+    await waitFor(() =>
+      expect(targets()).toEqual([real.start.id64, BETWEEN.id64]),
+    );
+    expect(box()).toHaveValue('Between Stars');
+  });
+
+  it('has the key back to their list, and goes back to it by itself when they play again', async () => {
+    const before = await fliesAlong(true);
+    lastSeen.mockImplementation(nowhere('plays', 'not'));
+    await lookAgain(5);
+    await waitFor(() => expect(targets()).toHaveLength(2));
+    await waitFor(() => expect(back('Two')).not.toBeNull());
+    await fireEvent.click(back('Two')!);
+    await waitFor(() => expect(names()).toEqual(before));
+    // One starts again, and then Two plays again, still with no known place.
+    lastSeen.mockImplementation(nowhere('not', 'not'));
+    await lookAgain(5);
+    lastSeen.mockImplementation(nowhere('plays', 'not'));
+    await lookAgain(5);
+    await waitFor(() => expect(back('Two')).not.toBeNull());
+    lastSeen.mockImplementation(nowhere('not', 'plays'));
+    await lookAgain(5);
+    await waitFor(() => expect(names()).toEqual(before));
+    expect(back('Two')).toBeNull();
+  });
+});
 
 it('goes on with the list of the first one when they change back', async () => {
   lastSeen.mockImplementation(async () =>

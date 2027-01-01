@@ -19,7 +19,7 @@ describe('a system in three lines for a friend', () => {
         page: PAGE,
       }).split('\n'),
     ).toEqual([
-      'LP 634-1: Industrial up to 2.6 at body 1 a, 907 ls from the main star.',
+      'LP 634-1: Industrial up to 260% at body 1 a, 907 ls from the main star.',
       `${claimLine(free, NOW).whole}.`,
       PAGE,
     ]);
@@ -47,6 +47,6 @@ describe('a system in three lines for a friend', () => {
         claim: null,
         page: PAGE,
       }),
-    ).toBe(`LHS 1047: Military up to 1.0 at the star.\n${PAGE}`);
+    ).toBe(`LHS 1047: Military up to 100% at the star.\n${PAGE}`);
   });
 });

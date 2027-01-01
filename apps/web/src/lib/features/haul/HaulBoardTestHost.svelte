@@ -18,11 +18,15 @@
     step = null,
     buy = null,
     build = null,
+    ticked = null,
+    onpick,
   }: {
     system?: string | null;
     step?: string | null;
     buy?: string | null;
     build?: string | null;
+    ticked?: string | null;
+    onpick?: (system: string, side: 'here' | 'all') => void;
   } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -30,5 +34,12 @@
 </script>
 
 <QueryClientProvider {client}
-  ><Beat /><HaulBoard {system} {step} {buy} {build} /></QueryClientProvider
+  ><Beat /><HaulBoard
+    {system}
+    {step}
+    {buy}
+    {build}
+    {ticked}
+    {onpick}
+  /></QueryClientProvider
 >

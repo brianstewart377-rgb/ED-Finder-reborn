@@ -137,7 +137,14 @@
         Where to buy
       </Key>
     {/if}
-    <Key kind={buys ? 'quiet' : 'main'} href={resolve(haul as '/build/haul')}
+    <!-- It names the other builds too: there they are added up with it. -->
+    <Key
+      kind={buys ? 'quiet' : 'main'}
+      href={resolve(
+        (others > 0 && haul.includes('?')
+          ? `${haul}&ticked=all`
+          : haul) as '/build/haul',
+      )}
       >{others > 0
         ? `Haul, and ${others === 1 ? '1 more build' : `${others} more builds`}`
         : 'Open Haul'}</Key

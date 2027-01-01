@@ -10,6 +10,7 @@
   import { bodyWords, type PlannerLocation } from './locations';
   import { locationSlots, type PlannerModel } from './model';
   import { PROPOSE_NAME } from './propose';
+  import { counted } from '$lib/words/figures';
 
   let {
     advice,
@@ -42,6 +43,11 @@
   const slots = $derived(locationSlots(model, bodies, advice.body));
   const orbitUnknown = $derived(slots?.orbital_slots == null);
   const canSolve = $derived(canWorkOut(advice, model, bodies, locations));
+  // Builds worked out or chosen there can be others than these, and reach as
+  // much: then this is not what the plan is.
+  const builds = $derived(
+    model.sites.filter((site) => site.body_ref === advice.body).length,
+  );
 </script>
 
 {#if place}
@@ -52,6 +58,12 @@
   >
     <div class="says">
       <p><strong>From Find:</strong> {adviceWords(advice, where)}.</p>
+      {#if builds}
+        <p class="note" data-from-find-builds>
+          That is one way to build it. Your plan has {counted(builds, 'build')} at
+          {where}: Port economies shows how strong that makes it.
+        </p>
+      {/if}
       {#if orbitUnknown}
         <p class="note" data-from-find-orbit>
           {canSolve

@@ -368,6 +368,28 @@ def test_with_the_planets_switched_off_it_says_only_what_the_trackers_panel_said
 # -- what it says ------------------------------------------------------------------------------------
 
 
+def test_that_the_fuel_does_not_last_is_said_under_the_way_and_not_in_the_first_panel(two, monkeypatch):
+    short = "Scoop here: no fuel at the next 3 stars"
+    monkeypatch.setattr(plugin.wiring, "_fuel_warning", lambda: types.SimpleNamespace(short=lambda: short))
+    two.carriers.line(CLOCK)
+    two.look()
+    left = words(two.screen, LEFT)
+    assert left[2:4] == ["Stratum Tectonicas on A 2, 88% chance", short] and short not in words(two.screen)
+    assert next(one[1] for one in two.screen.shown.values() if one[0] == short) == panels.RED
+    # Under a stop to buy at too, and with the planets switched off.
+    a_build(two.view, mark="", stop=BUYING, stock=STOCK)
+    two.trip(a_list())
+    two.target.now = None
+    two.here.choose(False)
+    two.look()
+    left = words(two.screen, LEFT)
+    assert left[2:5] == ["Buy Steel 480 t", short, "On your carriers for the builds"] and short not in words(two.screen, BUILD)
+    # Unticked it is where it was.
+    two.second.choose(False)
+    two.look()
+    assert short in words(two.screen, BUILD)
+
+
 def test_where_there_is_nothing_to_say_there_is_no_empty_box(two):
     two.target.now = None
     two.look()
@@ -380,7 +402,7 @@ def test_nothing_runs_out_of_it():
     stop = types.SimpleNamespace(title=long * 3, whose=long, where=long, buy=long * 5, gone=long * 2)
     buyer = types.SimpleNamespace(system=long, far="in this system")
     full = panels.way_panel(panels.Way(stop, (long, "about 123 jumps"), True, long * 3, panels.Stock(1234567, 2234567, 1000000, 1283, 2, 3),
-                                       (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", None)), 1234, "12345 M", buyer, long * 3, ("This evening: 1234 samples", "12345 M")))
+                                       (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", None)), 1234, "12345 M", buyer, long * 3, ("This evening: 1234 samples", "12345 M"), long))
     drawn = full.drawn("x-", 0, 0)
     high = drawn["x-b00"].high
     for one in drawn.values():

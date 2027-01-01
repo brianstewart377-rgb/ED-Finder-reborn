@@ -79,6 +79,8 @@ your PC:
 - **The ED-Finder tab in EDMC's settings** is narrower again, with a line under the SRV's box.
 - **How many jumps it is** to your next target or stop is counted from the route you plotted in the game,
   once that ends there: `Next stop 2 of 5: Achenar · 3 jumps`.
+- **Scoop fuel here**, or **Not enough fuel for your route**, when the tank does not last until the next star
+  on your plotted route that gives fuel. Nothing is said while it does.
 - **A second panel over the game**, on the left, for where next and what you carry. It has a box of its own in
   the **ED-Finder** tab, which starts unticked: until you tick it nothing on your screen changes
   (**The second panel**, below).
@@ -221,8 +223,9 @@ clipboard, to paste into the game's galaxy map.
 ED-Finder's pages go by that too: with two commanders they start from the place of the
 one you are playing, and say so. It is known while you play and not written down.
 Where ED-Finder has no system for the one you are playing, the pages say that, and
-what to do on which PC. They do not start from your other commander's place unless
-you press that one's name.
+what to do on which PC. They do not start from your other commander's place while you
+play, unless you press that one's name. Your saved systems and Compare always give a
+distance: it is from your other commander then, by name.
 
 ## What to do in the system you are in
 
@@ -488,6 +491,9 @@ What it has on it is taken off the first one, so nothing stands twice, and the f
   first panel shows, and as old as ED-Finder's last answer, which is up to a minute;
 - **your carrier's clock**, and the samples on board as above. If a next target is known, its name too.
 
+**In both**, and only when it is so, one red line: that your fuel does not last to the next star you can scoop at
+(**When your fuel does not last to the next star you can scoop at**, below).
+
 **How it knows which of the two.** By the last thing you did that nobody does in passing. You haul from a
 delivery or a look at the list at a building site, goods moved to or from a carrier, or something bought at a market;
 and always while you follow stops to buy at. You explore from the full spectrum scanner zoomed in on a
@@ -605,6 +611,29 @@ shields drop** to have none of it. Under it are the two shares: **Low under** (e
 an overlay, and no other box: it is drawn with **Draw what to do here over the game** unticked
 too, and then nothing else is drawn with it. It goes by the game's Status.json and journal on this
 PC, and nothing is sent for it.
+
+### When your fuel does not last to the next star you can scoop at
+
+A fuel scoop fills the tank at a star of class K, G, B, F, O, A or M, and at no other. When you have plotted a
+route in the game and the tank does not last until the next star on it that gives fuel, the plugin says so: at the
+top of the screen as you arrive, in one red row of the panel, and in EDMC's main window. It is silent
+otherwise: a brown dwarf on the way is no news while your tank reaches past it, and neither is a low tank where
+this star and the next both give fuel.
+
+- **Scoop fuel here**: "No fuel at the next 3 stars on your route, and yours lasts for 2 jumps". It goes by itself
+  as the tank fills, once there is enough in it to reach the next star that gives fuel.
+- **Not enough fuel for your route**: this star gives none either. "No fuel here or at the next 2 stars, and
+  yours lasts for 1 jump. Plot to a nearer star that gives fuel: class K, G, B, F, O, A or M". It says the
+  same where even a full tank does not reach: "and a full tank lasts for 6 jumps. Plot another way".
+
+How much a jump burns is reckoned from what this ship burnt on its last jumps, by how far each was and what the ship
+weighed. So nothing is said before you have made one jump since EDMC
+was started, or since you changed ship or modules. Nothing is said either of a ship without a fuel scoop, while you
+are docked, or where the route has a jump that the ship can make only with materials or a neutron star. Over the
+game it needs an overlay, and the note at the top goes with **Short notes at the top**.
+
+It goes by the star you arrive at; another star in the system may give fuel. All of it is from the game's
+journal, Status.json and NavRoute.json on this PC. Nothing is sent or kept for it.
 
 ### When your carrier jumps
 

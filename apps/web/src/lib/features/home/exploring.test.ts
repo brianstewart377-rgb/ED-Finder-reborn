@@ -30,8 +30,9 @@ import {
 import {
   keepNextTargets,
   nextTargets,
+  useTargets,
 } from '$lib/features/exobiology/next-targets';
-import { whosePlace } from '$lib/features/last-seen/whose-place';
+import { pageStays, whosePlace } from '$lib/features/last-seen/whose-place';
 import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { exobiology } from '$lib/persistence/stores';
@@ -235,6 +236,41 @@ it('says first what is worth a landing here, whenever the last search was', asyn
     within(now).queryByRole('button', { name: /^Next stop in EDMC/u }),
   ).toBeNull();
   expect((await axe.run(document.body)).violations).toEqual([]);
+});
+
+it('leaves the list that the other one flies along as it is, once nobody plays', async () => {
+  // Two used it and then had no known place; Now is at One's place by itself.
+  pageStays.set({ fid: 'F1000002', during: '' });
+  keepNextTargets(LIST, new Date(NOW.valueOf() - 30 * MINUTE), 'F1000002');
+  useTargets();
+  const not = { now: false, since: ago(5), pc: null };
+  const one = {
+    system: HERE.system,
+    place: FOUND.places[HERE.system.id64],
+    seen_at: ago(60),
+    source: 'plugin' as const,
+    longest_jump: { ly: 30, at: ago(9000) },
+    explored_at: ago(20),
+    commander: 'Test Commander One',
+    journal_fid: ME,
+    plays: not,
+  };
+  const two = {
+    commander: 'Test Commander Two',
+    journal_fid: 'F1000002',
+    plays: not,
+  };
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+    ...one,
+    commanders: [one, two],
+  });
+  render(HomeNow);
+  await waitFor(() =>
+    expect(document.body).toHaveTextContent('Test Commander One flew last'),
+  );
+  await later(1);
+  expect(asked()).toEqual([]);
+  expect(nextTargets.read().value?.whose).toBe('F1000002');
 });
 
 it('looks for targets from where they are, and the Exobiology page has them too', async () => {
