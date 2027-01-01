@@ -5,6 +5,9 @@ ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import logging
+import os
+import sys
 import threading
 from typing import Any, Callable, Optional
 
@@ -17,6 +20,9 @@ from edfinder_watcher import changes_what_is_on_board
 from edfinder_this_pc import LEAVE_IT, TICK_HERE
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _copy_choice, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread, scaled)
+
+plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 # Without a key: what to do, and nothing that does nothing yet.
 NOT_CONNECTED = "Not connected yet"
@@ -90,6 +96,8 @@ def explore_chosen(on: bool, seen: bool) -> None:
         _unread().take_back("codex")
     if _explore_choice().counts() or not _explore_choice().on():
         _unread().take_back("counts")
+    if _explore_choice().boosts() or not _explore_choice().on():
+        _unread().take_back("boosts")
     _show_unread()
 
 
@@ -126,6 +134,8 @@ def _show_unsold() -> None:
     worth, buyers = wiring._on_board()
     _show_or_hide("unsold", bool(worth))
     if not worth:
+        # Sold, or lost: nobody is on the way to sell them any more.
+        _ui["to_sell_at"] = None
         return
     said = "\n".join(filter(None, ("Samples on board: %s" % worth, wiring._perhaps_sold())))
     if wiring._watcher is not None and wiring._watcher.buys_samples:
@@ -152,7 +162,50 @@ def _copy_buyer(number: int, button: str) -> None:
         return
     frame.clipboard_clear()
     frame.clipboard_append(names[number])
+    # What the plugin had copied by itself is there no longer, and is not said to be.
+    _ui["to_sell_at"], _ui["copied_by_itself"] = names[number], None
     _ui[button]["text"] = copy_words(names[number], True)
+
+
+def _going_to_sell() -> bool:
+    """They copied with a key of this window where to sell, and have not jumped since: nothing takes that
+    name's place but another key, or stops that they send after it."""
+    return _ui.get("to_sell_at") is not None
+
+
+def _arrived(entry: Any) -> None:
+    """They have jumped: the name they copied for that has done its work. What another program wrote
+    last is noted, to tell it from what is copied in this system."""
+    if isinstance(entry, dict) and entry.get("event") in ("FSDJump", "CarrierJump"):
+        _ui["to_sell_at"], _ui["clipboard_then"] = None, _not_by_edmc()
+
+
+def _not_by_edmc() -> Optional[int]:
+    """Windows' number of the last change of the clipboard, where another program than EDMC made it. What is
+    there is not read. None where it is EDMC's own, and where that cannot be known: on anything but Windows."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        windows, whose = ctypes.WinDLL("user32"), wintypes.DWORD()
+        windows.GetClipboardOwner.restype = wintypes.HWND
+        windows.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        windows.GetClipboardSequenceNumber.restype = wintypes.DWORD
+        owner = windows.GetClipboardOwner()
+        if owner:
+            windows.GetWindowThreadProcessId(owner, ctypes.byref(whose))
+        return None if whose.value == os.getpid() else windows.GetClipboardSequenceNumber() or None
+    except Exception as failure:  # noqa: BLE001 - then it is not known, as on another system
+        logger.debug("ED-Finder: whose the clipboard is could not be asked: %s", failure)
+        return None
+
+
+def _copied_elsewhere() -> bool:
+    """Another program has put something on the clipboard since they arrived in this system, and the plugin
+    nothing after it. Before the first jump that EDMC sees, whenever it was."""
+    number = _not_by_edmc()
+    return number is not None and number != _ui.get("clipboard_then")
 
 
 def _show_unread() -> None:
@@ -181,20 +234,38 @@ def _show_lines(name: str, text: str) -> None:
     _show_or_hide(name, bool(text))
 
 
+# The systems for which the next name was copied because nothing was left there: so many, the newest.
+DONE_KEPT = 50
+
+
+def _copied_there(found: "tuple[Any, str]") -> bool:
+    """That name was copied in this system already, on an earlier visit too. Of a stop (route.py's
+    have a tuple in the system's place) never: that name is wanted again on every round of a shopper."""
+    return not isinstance(found[0], tuple) and _ui.get("copied_there", {}).get(found[0]) == found[1]
+
+
 def _copy_when_done() -> None:
     """Once for each system: the next one's name goes on the clipboard when nothing is left
     here, for a member who has ticked that, while the game runs."""
     frame, found = _ui.get("frame"), wiring._next_when_done()
-    if frame is None or found is None or found == _ui.get("copied_for") or not _copy_choice().on():
+    if frame is None or found is None or found == _ui.get("copied_for") or _copied_there(found) or not _copy_choice().on():
         return
     if wiring._game_runs is not None and not wiring._game_runs():
         return
+    if found[0] == wiring._where.get("number") and _going_to_sell():
+        return
     _ui["copied_for"] = found
     _copied(frame, found[1])
+    if not isinstance(found[0], tuple):
+        kept = _ui.setdefault("copied_there", {})
+        kept.pop(found[0], None)
+        kept[found[0]] = found[1]
+        for oldest in list(kept)[:-DONE_KEPT]:
+            del kept[oldest]
 
 
 def _copied(frame: Any, name: str) -> None:
-    _ui["copied_by_itself"] = name
+    _ui["copied_by_itself"], _ui["to_sell_at"] = name, None
     frame.clipboard_clear()
     frame.clipboard_append(name)
     if _ui.get("target_name") == name:
@@ -208,17 +279,28 @@ GALAXY_MAP, MAPS = "GalaxyMap", ("GalaxyMap", "SystemMap")
 
 def _at_the_map(entry: Any) -> None:
     """The galaxy map opens: the next stop of what they sent goes on the clipboard, whatever they
-    have copied since. Once for each opening, so that a name they copy inside the map stays, also
-    when they look at a system from there and come back."""
+    have copied since; with no list that leads anywhere, the next target, but not over what they have
+    copied in another program since they arrived here. Neither over the place to sell at that they
+    copied in this system with the key for it. Once for each
+    opening, so that a name they copy inside the map stays, also when they look at a system from there
+    and come back. Never the name of the system they are in."""
     if not isinstance(entry, dict) or entry.get("event") != "Music":
         return
     track, was_open = entry.get("MusicTrack"), _ui.get("map_open")
     _ui["map_open"] = track in MAPS and (was_open or track == GALAXY_MAP)
     frame = _ui.get("frame")
-    if was_open or track != GALAXY_MAP or frame is None or wiring._route is None or not _copy_choice().on():
+    if was_open or track != GALAXY_MAP or frame is None or not _copy_choice().on():
         return
-    name = wiring._route.at_the_map()
-    if name is not None:
+    if _going_to_sell():
+        _ui["copied_by_itself"] = None
+        return
+    name = wiring._route.at_the_map() if wiring._route is not None else None
+    if name is None and _copied_elsewhere():
+        _ui["copied_by_itself"] = None
+        return
+    if name is None and wiring._target is not None:
+        name = wiring._target.at_the_map()
+    if name is not None and name != wiring._where.get("name"):
         _copied(frame, name)
 
 
@@ -361,6 +443,7 @@ def _copy_target() -> None:
         return
     frame.clipboard_clear()
     frame.clipboard_append(name)
+    _ui["to_sell_at"] = None
     _ui["target_copy"]["text"] = copy_words(name, True)
 
 

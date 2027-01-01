@@ -45,7 +45,8 @@ And only if you tick "Send my exploration to ED-Finder" in the settings (it is
 not ticked to start with): the lines listed in ``EXPLORED``, which are your
 jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths; and of
 the line the game writes at each start (``Statistics``) three numbers: how many samples you
-have ever sold, what they paid, and how many ships you have lost. Of each
+have ever sold, what they paid, and how many ships you have lost. With a jump goes the
+game's own note when it was boosted (``BoostUsed``). Of each
 line the fields named there are sent, with the time, the name of the journal
 file, the line's place in it and fingerprints of both. The site keeps them with
 the journals you upload, for you alone. The Account page's upload makes the same
@@ -57,7 +58,8 @@ the plugin keeps, in EDMC's settings on this PC, how much of each file the site 
 taken. If you ticked the box before version 0.17.0, whose words are the first to name codex
 entries, none is sent until you press OK in the settings with this tab before you; those of
 flights sent by then are looked for once, after that. The three numbers are held back in
-the same way if you ticked the box before its words named them (version 0.25.0). While the box is empty the window
+the same way if you ticked the box before its words named them (version 0.25.0), and so is the
+note that a jump was boosted (version 0.25.5): the jump is sent without it. While the box is empty the window
 says so, once each time EDMC runs, when you finish a sample, sell or die. Nothing is
 sent by that, and it is not said again once you have pressed OK with the box empty.
 
@@ -199,7 +201,7 @@ if WHOLE:
     from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
-    from edfinder_window import _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
+    from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _life_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
@@ -264,6 +266,7 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._route.sampled = functools.partial(wiring._life.sampled_here, route.SampledThere)
         wiring._route.kinds = KIND_NAMES
         wiring._route.on_sampled = wiring._life.elsewhere
+        wiring._route.on_copied = lambda: wiring._ui.update(to_sell_at=None)
     if wiring._over is not None:
         wiring._life.on_note = wiring._over.note
     wiring._sender.start()
@@ -358,6 +361,7 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         _show_site()
     if not is_beta:
         wiring._sell_here(entry)
+        _arrived(entry)
         _at_the_map(entry)
     _say_not_sent(entry, is_beta)
     # Heard of while they were docking.
@@ -366,8 +370,14 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
 
 
 def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
-    """Status.json, each time the game has written it anew. Only the SRV's warning reads it, and
-    nothing of it is sent. It comes often: edfinder_srv.py drops at once what says nothing new."""
+    """Status.json, each time the game has written it anew. The SRV's warning reads it, and the note of
+    what they leave behind as the drive charges for a jump; nothing of it is sent. It comes often:
+    edfinder_srv.py and edfinder_life.py drop at once what says nothing new."""
+    if wiring._life is not None and not is_beta:
+        try:
+            wiring._life.status(entry)
+        except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
+            logger.exception("ED-Finder: could not read whether the drive is charging")
     if wiring._srv is not None and not is_beta:
         try:
             wiring._srv.status(entry)

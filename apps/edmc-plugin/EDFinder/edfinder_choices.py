@@ -42,12 +42,15 @@ TOLD, LEFT_EMPTY = "told", "no"
 # ``Statistics`` line): YES once they have ticked the box beside words that name it, or pressed
 # OK in the settings with those words before them.
 COUNTS_SETTING = "edfinder_plugin_send_counts"
+# And for the game's note that a jump was boosted: YES in the same two ways. Until then the jump is
+# sent without it.
+BOOSTS_SETTING = "edfinder_plugin_send_boosts"
 # What the member is still to read (Unread), so that it is there after EDMC is started again.
 UNREAD_SETTING = "edfinder_plugin_unread"
 # How much of the journals ED-Finder has taken since the box was ticked (edfinder_missed.py).
 TAKEN_SETTING = "edfinder_plugin_taken"
 # The newest change of what is sent that this PC has been told of (tell_of_the_new).
-WORDS_SETTING, WORDS = "edfinder_plugin_words", "4"
+WORDS_SETTING, WORDS = "edfinder_plugin_words", "5"
 # Whether the member has ticked "Show my next exobiology target": YES, or
 # anything else (nothing, to start with) for no. Then how far they jump and how
 # far away to look, as they typed them; nothing for the plugin's own choice. And what
@@ -90,8 +93,9 @@ SEND_EXPLORATION_MEANS = (
     "Sends your jumps, scans, mapping, samples, codex entries, your sales of scans and samples, and your deaths, every "
     "couple of minutes, for every commander you play on this PC. What you fly while EDMC is closed is sent when you next start "
     "EDMC, up to 60 days later. Of a death it sends that it happened and whether you kept your "
-    "ship, not who did it. And at each start of the game it sends three numbers that the game keeps: how many samples you have "
-    "ever sold, what they paid, and how many ships you have lost. From those ED-Finder knows what you sold or lost on a PC "
+    "ship, not who did it. With a jump goes the game's own note when it was boosted, with materials or by a star: ED-Finder "
+    "leaves such a jump out of how far your ship jumps. And at each start of the game it sends three numbers that the game "
+    "keeps: how many samples you have ever sold, what they paid, and how many ships you have lost. From those ED-Finder knows what you sold or lost on a PC "
     "that sends nothing. Nothing else of that line is sent: not your money, fines or crimes. "
     "ED-Finder keeps them with the journals you upload. Only you can see "
     "them. To send what is from before you ticked this, press Save and then \"Send past journals\". To stop, untick this and press Save: what "
@@ -119,6 +123,11 @@ NEW_LINE_COUNTS = (
     "ED-Finder can now also take three numbers the game writes at each start: how many samples you have ever sold, what they "
     "paid, and how many ships you have lost. It then knows what you sold on a PC that sends nothing. Open File, Settings, "
     "ED-Finder and press Save to send them. Until then they are not sent.")
+# For who had "Send my exploration" ticked before it covered this, once.
+NEW_LINE_BOOSTS = (
+    "ED-Finder can now also take the game's own note that a jump was boosted, with materials or by a star. It then leaves that "
+    "jump out of how far your ship jumps. Open File, Settings, ED-Finder and press Save to send it. Until then your jumps are "
+    "sent without it.")
 # For who had "Show my next exobiology target" ticked before it had a choice, once.
 NEW_LINE_LOOK_FOR = (
     "New: your next exobiology target is now the best for all high-value species, not only Stratum Tectonicas, and the plugin "
@@ -154,10 +163,10 @@ SHOW_TARGET_MEANS = (
 TELL_PLACE_SHORT = "Sends each system you jump to. ED-Finder keeps the latest, and forgets it when you untick this."
 TELL_CARRIER_SHORT = "Sends which system it is in, and its jumps. ED-Finder keeps the latest."
 SEND_EXPLORATION_SHORT = (
-    "Sends your jumps, scans, mapping, samples, codex entries, sales of scans and samples, deaths, samples ever sold, ships ever lost.")
+    "Sends jumps, boosts, scans, mapping, samples, codex entries, sales of scans and samples, deaths, samples ever sold, ships ever lost.")
 SHOW_TARGET_SHORT = "In EDMC's main window. Needs the first box ticked. Sends your system, jump range and what you look for."
 COPY_NEXT_SHORT = (
-    "Once nothing is left to do where you are, when you send a stop from ED-Finder, and with stops left when you open the galaxy map.")
+    "When nothing is left where you are, when you send a stop, and when the galaxy map opens: your next stop, or else your next target.")
 DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
 WHAT_IS_SENT = "What is sent, in full"
 ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
@@ -180,7 +189,9 @@ COPY_NEXT_MEANS = (
     "When every body was scanned and no life is left to sample, your next target or your trip's next stop goes on the "
     "clipboard. While you shop for a build: the next shop, or the site. And at once the first stop of what you send from "
     "ED-Finder, from your phone too. While a list you sent has stops left, its next system goes there again each time you open the "
-    "galaxy map, in the place of what you had copied. Paste it there.")
+    "galaxy map, in the place of what you had copied. With no such list your next target goes there. What you copied yourself "
+    "since you arrived in the system you are in stays: with the key under \"Sell at\", and with no such list in another program "
+    "too. For that the plugin asks Windows whether something was copied, and does not read what. Paste it in the map.")
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
     "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
@@ -283,7 +294,8 @@ class ExploreChoice:
     that agreed to words that left them out, so theirs are kept back, and the
     window says so, until they press OK there. It covers codex entries since 0.17.0, and
     theirs are kept back in the same way until they press Save in the settings. And the
-    game's count of samples sold and ships lost since 0.25.0, kept back likewise."""
+    game's count of samples sold and ships lost since 0.25.0, kept back likewise. And the game's
+    note that a jump was boosted since 0.25.5: the jump goes without it until then."""
 
     def __init__(self, config: Callable[[], Any]):
         self.config = config
@@ -300,13 +312,17 @@ class ExploreChoice:
     def counts(self) -> bool:
         return self.on() and self.config().get_str(COUNTS_SETTING) == YES
 
+    def boosts(self) -> bool:
+        return self.on() and self.config().get_str(BOOSTS_SETTING) == YES
+
     def choose(self, on: bool, seen: bool = True) -> None:
         """Keep the choice. Called when the settings are saved. A box that was
         ticked already says nothing new about deaths: OK may have been pressed
         for something else in the settings. Nor does one left empty say that they
         want it so, unless they had been told and have ``seen`` it since: a member
-        who has just put their key in may not have read on. To codex entries, and to the
-        game's count, they say yes with OK alone, if they have ``seen`` the box and its words."""
+        who has just put their key in may not have read on. To codex entries, to the
+        game's count and to its note of a boosted jump they say yes with OK alone, if they have
+        ``seen`` the box and its words."""
         config = self.config()
         if on:
             config.set(NOT_SENT_SETTING, "")
@@ -319,6 +335,7 @@ class ExploreChoice:
         if not on or seen or not self.on():
             config.set(CODEX_SETTING, YES if on else "")
             config.set(COUNTS_SETTING, YES if on else "")
+            config.set(BOOSTS_SETTING, YES if on else "")
         if on and not self.on():
             config.set(TAKEN_SETTING, taken_from(time.time()))
         elif not on:
@@ -383,14 +400,16 @@ def tell_of_the_new(config: Any, unread: Unread) -> None:
     if told == WORDS:
         return
     if config.get_str(KEY_SETTING):
-        if told not in ("1", "2", "3"):
+        if told not in ("1", "2", "3", "4"):
             unread.say("new", NEW_LINE + (NEW_LINE_TICKED if config.get_str(EXPLORE_SETTING) == YES else ""))
-        if told not in ("2", "3") and config.get_str(TARGET_SETTING) == YES:
+        if told not in ("2", "3", "4") and config.get_str(TARGET_SETTING) == YES:
             unread.say("look for", NEW_LINE_LOOK_FOR)
         if config.get_str(EXPLORE_SETTING) == YES and config.get_str(CODEX_SETTING) != YES:
             unread.say("codex", NEW_LINE_CODEX)
         if config.get_str(EXPLORE_SETTING) == YES and config.get_str(COUNTS_SETTING) != YES:
             unread.say("counts", NEW_LINE_COUNTS)
+        if config.get_str(EXPLORE_SETTING) == YES and config.get_str(BOOSTS_SETTING) != YES:
+            unread.say("boosts", NEW_LINE_BOOSTS)
     config.set(WORDS_SETTING, WORDS)
 
 

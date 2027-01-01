@@ -44,9 +44,9 @@ CARRIER_WHERE = frozenset({"CarrierLocation", "CarrierJumpRequest", "CarrierJump
 
 # The exploration lines, sent only when the member has chosen that, and the
 # fields sent of each. The same fields as the Account page's upload sends
-# (apps/api/src/edfinder_api/journal/event_contract.py), but for SENT_IN_PART; a test
+# (apps/api/src/edfinder_api/journal/event_contract.py), but for SENT_IN_PART and BOOSTED; a test
 # checks it. The reader's number goes up with every field or kind added.
-EXPLORATION_READER = "edmc-plugin-exploration-v7"
+EXPLORATION_READER = "edmc-plugin-exploration-v8"
 CODEX = "CodexEntry"
 # The line the game writes at each start, with all it counts of a commander: their money,
 # fines, crimes, trade, kills. Three of its numbers are sent, and nothing else of it is read:
@@ -55,8 +55,11 @@ CODEX = "CodexEntry"
 # a part of the line; they are sent side by side, under their own names.
 STATISTICS = "Statistics"
 COUNTED_IN = {"Organic_Data": "Exobiology", "Organic_Data_Profits": "Exobiology", "Insurance_Claims": "Bank_Account"}
+# The game's own note in the line of a jump that the jump was boosted: with materials, or by a star.
+# The page's upload does not send it. ED-Finder leaves such a jump out of how far the ship jumps.
+BOOSTED = "BoostUsed"
 EXPLORED = {
-    "FSDJump": ("StarSystem", "SystemAddress", "StarPos", "StarClass", "JumpDist", "FuelUsed", "FuelLevel"),
+    "FSDJump": ("StarSystem", "SystemAddress", "StarPos", "StarClass", "JumpDist", "FuelUsed", "FuelLevel", BOOSTED),
     "CarrierJump": ("StarSystem", "SystemAddress", "StarPos", "Body", "BodyID", "BodyType", "Docked",
                     "StationName", "MarketID"),
     "FSSDiscoveryScan": ("StarSystem", "SystemAddress", "Progress", "BodyCount", "NonBodyCount"),

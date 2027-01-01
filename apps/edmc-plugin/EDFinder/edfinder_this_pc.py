@@ -17,7 +17,7 @@ from edfinder_target import in_words
 # The kinds that go only with a box ticked, by ED-Finder's word for each, with the short one for
 # the line and what it is in full, for the button: it is what they say yes to.
 SENT_KINDS = {
-    "exploration": ("exploration", "your exploration (jumps, scans, mapping, samples, codex entries, sales, deaths, and the game's count of samples sold and ships lost)"),
+    "exploration": ("exploration", "your exploration (jumps and which of them were boosted, scans, mapping, samples, codex entries, sales, deaths, and the game's count of samples sold and ships lost)"),
     "place": ("your location", "which system you are in"),
     "carrier": ("carrier location", "where your fleet carrier is"),
 }
