@@ -85,7 +85,13 @@ def load_plugin():
     return Whole(load_file(PLUGIN))
 
 
-plugin = load_plugin()
+# This file is loaded under two names: "test_edmc_plugin" by pytest, and "tests.test_edmc_plugin" by
+# the test files that import from it. Each loading of the plugin puts its files anew under their
+# names in sys.modules, so a second one would leave the tests with two plugins: the one they
+# imported, and the one its own files find each other by. So it is loaded once, whichever name
+# comes first.
+_TWIN = sys.modules.get("test_edmc_plugin" if __name__ == "tests.test_edmc_plugin" else "tests.test_edmc_plugin")
+plugin = _TWIN.plugin if _TWIN is not None and hasattr(_TWIN, "plugin") else load_plugin()
 
 
 def samples() -> list[dict]:
@@ -1819,6 +1825,19 @@ def test_a_name_in_two_files_is_one_thing():
         found = plugin.having(name)
         if name not in OURS:
             assert all(vars(file)[name] is vars(found[0])[name] for file in found), name
+
+
+def test_the_tests_have_one_plugin_and_take_its_files_from_it():
+    """This file under its two names has the one plugin. And no test file asks Python for a file of
+    the plugin by its name: that is whichever was loaded last, which the tests of a download put
+    there and take away. They take it from ``plugin``."""
+    for name in ("test_edmc_plugin", "tests.test_edmc_plugin"):
+        assert name not in sys.modules or sys.modules[name].plugin is plugin, name
+    for file in sorted((ROOT / "tests").glob("test_*.py")):
+        code = file.read_text(encoding="utf-8")
+        for asked in ('sys.modules["' + "edfinder_", 'import_module("' + "edfinder_", "\nimport " + "edfinder_", "\nfrom " + "edfinder_"):
+            found = [line for line in code.split(asked)[1:] if not line.startswith(("api", "importer", "observe"))]
+            assert not found, (file.name, asked, found[0][:40])
 
 
 def test_with_files_missing_it_says_what_to_do_and_does_nothing_else(edmc, monkeypatch, caplog):

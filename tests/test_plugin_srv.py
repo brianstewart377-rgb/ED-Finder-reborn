@@ -21,18 +21,19 @@ The lines are made up, in the shape the game writes them: no flight of anybody's
 """
 from __future__ import annotations
 
-import sys
+import re
 import types
 
 import pytest
 
-from tests.test_edmc_plugin import MY_FID, FakeConfig, plugin
+from tests.test_edmc_plugin import MY_FID, PLUGIN, FakeConfig, plugin
 from tests.test_plugin_over_game import Overlay
 from tests.test_plugin_overlay_contract import broken
 from tests.test_plugin_panels import flying, modern, words  # noqa: F401 - fixtures
 from tests.test_plugin_tracker import Clock
 
-srv = sys.modules["edfinder_srv"]
+# The plugin's own file, and not whatever stands under its name in sys.modules.
+srv = next(file for file in plugin.files if file.__name__ == "edfinder_srv")
 over, panels = plugin.over_game, plugin.having("Panel")[0]
 # The two names the journal's LaunchSRV gives: the Scorpion's, and the Scarab's, whose full tank
 # nobody has read for us.
@@ -270,6 +271,89 @@ def test_how_long_it_lasts_goes_by_the_last_three_minutes_and_not_by_all_since_t
     # Only the readings count: nothing is worked out from the clock alone while the tank reads the same.
     car.wait(3600)
     assert car.now().tank() == "About 21% of a tank of fuel left, enough for some 187 minutes"
+
+
+def test_no_minutes_at_all_is_under_a_minute_measured_or_guessed(car):
+    """"up to 0 minutes left" and "about 0 minutes left" say nothing."""
+    # 0.0016 t at the first guess of 0.19 t an hour is just over half a minute: still "1 minute".
+    car.say(status(tonnes=0.3), status(tonnes=0.0016))
+    assert car.now().guessed and car.now().title() == "SRV FUEL NEARLY GONE: up to 1 minute left"
+    car.say(status(tonnes=0.0015))
+    assert car.now().guessed and car.now().title() == "SRV FUEL NEARLY GONE: under a minute left"
+    assert car.now().line().startswith("SRV FUEL NEARLY GONE: under a minute left. Make fuel now: ")
+    # Measured: the same words, and no "about" before them.
+    car.say(DOCK, LAUNCH)
+    left = car.burn(0.0125, 0.19, 180)
+    assert left == 0.003 and not car.now().guessed and car.now().title() == "SRV FUEL NEARLY GONE: about 1 minute left"
+    car.burn(left, 0.19, 30)
+    assert not car.now().guessed and car.now().title() == "SRV FUEL NEARLY GONE: under a minute left"
+    # The amber row, which no tank reaches with so little in it but which has the same sum.
+    assert srv.Alert(srv.LOW, share=0.3, minutes=0.4).tank() == "About 30% of a tank of fuel left, enough for under a minute"
+    assert srv.Alert(srv.LOW, share=0.3, minutes=0.4, guessed=True).tank() == "About 30% of a tank of fuel left, enough for under a minute"
+    assert srv.Alert(srv.LOW, share=0.3, minutes=0.6, guessed=True).tank() == "About 30% of a tank of fuel left, enough for up to 1 minute"
+    assert srv.Alert(srv.LOW, share=0.3).tank() == "About 30% of a tank of fuel left"
+    for found in (srv.Alert(srv.NEARLY, share=0.01, minutes=0.0), srv.Alert(srv.NEARLY, share=0.01, minutes=0.49, guessed=True)):
+        assert " 0 minute" not in found.line() and found.title() == "SRV FUEL NEARLY GONE: under a minute left"
+
+
+def test_a_reading_above_a_full_scorpions_tank_is_the_ships_and_nothing_goes_by_it(car):
+    """As the game switches between the two, the ship's tank can come with the SRV's flag: 2.3 t, then
+    the SRV's 0.45. That was red for a minute, "about 1 minute left", as if 1.85 t had been burnt."""
+    car.say(status(tonnes=2.3))
+    assert car.srv.fuel is None and car.srv.readings == srv.deque() and car.now() is None
+    # The shields drop before the SRV's own reading came: it does not say "Fuel is fine (100% of a tank)".
+    car.say(DOWN)
+    assert car.now().kind == srv.CHECK
+    car.say(UP)
+    car.burn(0.45, 0.19, 200)
+    assert car.now() is None and round(car.srv.rate * 3600, 2) == 0.19
+    # Up to a hundredth above it is still the SRV's: the last figure of a reading.
+    car.say(status(tonnes=0.46))
+    assert car.srv.fuel == 0.46
+    car.say(status(tonnes=0.4601))
+    assert car.srv.fuel == 0.46
+    # And the first reading of this SRV is the one after: put away nearly empty is still said.
+    car.say(DOCK, LAUNCH, status(tonnes=2.3), status(tonnes=0.03))
+    assert car.now().kind == srv.NEARLY and car.now().stored
+
+
+def test_of_an_srv_whose_full_tank_is_not_known_a_ships_reading_is_dropped_at_the_next_one(car):
+    """A Scarab's full tank nobody read for us, so 2.3 t cannot be told from its own at once. The
+    next reading tells: far under it at one step. It is not kept as a Scarab's full tank, which
+    would call every Scarab low for good, and no fuel is taken to have been burnt."""
+    car.say(DOCK, LAUNCH_SCARAB, status(tonnes=2.3))
+    assert car.srv.full() == 2.3
+    car.say(status(tonnes=0.5))
+    assert car.srv.full() == 0.5 and car.srv.fullest == {SCARAB: 0.5} and car.config.saved[srv.FULL_SETTING] == '{"%s": 0.5}' % SCARAB
+    car.burn(0.5, 0.19, 200)
+    assert car.now() is None and round(car.srv.rate * 3600, 2) == 0.19
+    # What was kept of this type before is put back, and not lost.
+    other_config = FakeConfig(**{srv.FULL_SETTING: '{"%s": 0.62}' % SCARAB})
+    other = srv.Srv(lambda: other_config, Clock(0.0))
+    other.entry(LAUNCH_SCARAB)
+    other.status(status(tonnes=2.3))
+    other.status(status(tonnes=0.03))
+    assert other.full() == 0.62 and other_config.saved[srv.FULL_SETTING] == '{"%s": 0.62}' % SCARAB
+    assert other.warning().kind == srv.NEARLY and other.warning().stored, "the first reading of this SRV is the second one"
+    # A tank that is only a little fuller than any before is its own: nothing is taken back.
+    car.say(DOCK, LAUNCH_SCARAB, status(tonnes=0.62), status(tonnes=0.61), status(tonnes=0.1))
+    assert car.srv.full() == 0.62
+
+
+def test_a_fall_of_more_than_a_tenth_of_a_tank_at_one_step_is_no_fuel_burnt(car):
+    left = car.burn(0.44, 0.19, 300)
+    assert round(car.srv.rate * 3600, 2) == 0.19
+    # 0.05 t less from one reading to the next: at that pace the tank would last minutes.
+    left = car.burn(left - 0.05, 0.19, 110)
+    assert car.now() is None and round(car.srv.rate * 3600, 2) == 0.19, "what was measured before stands"
+    car.burn(left, 0.19, 60)
+    assert car.now() is None and round(car.srv.rate * 3600, 2) == 0.19
+    # Just under a tenth is still burning, however hard they drive: the pace shows.
+    car.say(DOCK, LAUNCH)
+    car.say(status(tonnes=0.24))
+    car.wait(130)
+    car.say(status(tonnes=0.196))
+    assert car.now().kind == srv.NEARLY and car.now().title() == "SRV FUEL NEARLY GONE: about 10 minutes left"
 
 
 def test_under_ten_minutes_as_it_went_is_red_whatever_the_share_and_time_on_foot_is_not_driving(car):
@@ -520,7 +604,7 @@ def test_the_count_stops_on_foot_and_goes_on_in_the_seat(car):
     assert car.now().title() == "SRV out of fuel. Timer stopped: 0:25 left"
 
 
-@pytest.mark.parametrize("ends", [(UP,), (DOCK,), (GONE,), (line("Died"),), (MADE,), (status(NO_SHIELDS, 0.0), status(NO_SHIELDS, 0.5)),
+@pytest.mark.parametrize("ends", [(UP,), (DOCK,), (GONE,), (line("Died"),), (MADE,), (status(NO_SHIELDS, 0.0), status(NO_SHIELDS, 0.45)),
                                   (status(NO_SHIELDS), status(DRIVING))],
                          ids=["shields up", "docked", "destroyed", "died", "fuel made", "the tank fills", "the flag says shields up"])
 def test_it_ends_with_the_shields_up_a_full_tank_the_srv_docked_or_gone_and_a_death(car, ends):
@@ -582,6 +666,20 @@ def test_an_srv_put_away_nearly_empty_says_so_at_once_and_a_fresh_ones_shields_a
     # A fresh SRV's shields come up minutes after the launch, with no line before that they were down.
     car.say(DOCK, LAUNCH, status(NO_SHIELDS, 0.45), UP, status(DRIVING, 0.45))
     assert car.now() is None
+
+
+def test_with_the_box_unticked_nothing_is_read_kept_or_said(car):
+    """Three doors, each shut by itself: Status.json, the journal, and what is said."""
+    car.srv.choose(False, "", "")
+    told = len(car.told)
+    car.say(status(tonnes=0.01))
+    assert car.srv.seen is None and car.srv.fuel is None, "Status.json is not read"
+    car.say(DOCK)
+    assert car.srv.out, "nor the journal"
+    assert car.now() is None and len(car.told) == told
+    car.srv.choose(True, "", "")
+    car.say(status(tonnes=0.01))
+    assert car.now().kind == srv.NEARLY
 
 
 def test_the_next_reading_after_fuel_is_made_is_a_full_tank(car):
@@ -757,9 +855,60 @@ def test_whatever_goes_wrong_with_it_the_line_goes_on_to_the_rest_and_edmc_sees_
     assert said == ["ED-Finder: could not read the line for the SRV's warning", "ED-Finder: could not read the SRV's fuel"]
 
 
+SAID = ("SRV ", "About ", "GET OUT", "Make fuel", "Or get out", "Do not get", "Walk to", "If the tank", "This SRV", "Fuel is", "enough for")
+
+
+def test_every_line_the_guide_gives_as_an_example_is_one_the_plugin_gives(car):
+    """The guide's examples, with their figures, are played here: none is worked out by hand."""
+    given = []
+
+    def keep():
+        given.extend(text for text, _ in car.now().lines())
+    # Amber: a first guess, then three minutes of a parked SRV measured.
+    car.say(status(tonnes=0.22))
+    keep()
+    car.burn(0.22, 0.19, 180)
+    keep()
+    # Nearly gone, measured and guessed; and so little that no minute is left.
+    car.say(DOCK, LAUNCH)
+    car.burn(0.06, 0.19, 180)
+    car.say(status(tonnes=0.05))
+    keep()
+    car.say(DOCK, status(SHIP), LAUNCH, status(tonnes=0.05))
+    keep()
+    car.say(status(tonnes=0.036))
+    keep()
+    car.say(status(tonnes=0.001))
+    keep()
+    # The shields drop: out of fuel with a timer, in the seat, on foot, and near its end.
+    car.say(DOCK, LAUNCH, status(tonnes=0.036), DOWN)
+    car.wait(28)
+    keep()
+    car.say(OUT, WALKING)
+    keep()
+    car.say(IN, status(NO_SHIELDS, 0.036))
+    car.wait(182)
+    keep()
+    # A knock, on a tank that is fine and on one that is low; and no reading of the tank at all.
+    for tonnes in (0.279, 0.135):
+        car.say(DOCK, LAUNCH, status(tonnes=tonnes), DOWN)
+        keep()
+    car.say(DOCK, LAUNCH, DOWN)
+    car.wait(28)
+    keep()
+    guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
+    part = guide[guide.index("### Before your SRV runs out of fuel"):guide.index("### When your carrier jumps")]
+    examples = [one for pair in re.findall(r'\*\*([^*]+)\*\*|"([^"]+)"', part) for one in pair if one.startswith(SAID)]
+    assert len(examples) >= 20, examples
+    for example in examples:
+        assert any(example.rstrip(".") in text for text in given), example
+    # And the words for no minute at all are in it.
+    assert "SRV FUEL NEARLY GONE: under a minute left" in examples
+
+
 def test_nothing_of_it_is_sent():
     """The lines it reads alone are none that the plugin sends, and its file has no way to ED-Finder."""
-    kinds = sys.modules["edfinder_journal"].KINDS
+    kinds = plugin.KINDS
     assert not kinds & {"Status", "ShieldState", "LaunchSRV", "DockSRV", "SRVDestroyed", "Synthesis"}
     with open(srv.__file__, encoding="utf-8") as file:
         code = file.read()

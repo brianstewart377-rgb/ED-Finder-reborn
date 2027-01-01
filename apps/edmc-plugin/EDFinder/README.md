@@ -417,9 +417,9 @@ nearly gone at 0.05; how long the fuel lasts is measured over the last three min
 
 - **SRV fuel low: make fuel (right panel > Inventory > Synthesis)**, a small amber line, while
   you are in the SRV or on foot beside it and the tank reads about half of a full one or less
-  (a Scorpion's: 0.22 tonnes). Below it: "About 48% of a tank of fuel left, enough for some 76
+  (a Scorpion's: 0.22 tonnes). Below it: "About 47% of a tank of fuel left, enough for some 66
   minutes". It is small because it may stand there for an hour.
-- **SRV FUEL NEARLY GONE: about 9 minutes left**, large and red, at about a ninth of a tank or
+- **SRV FUEL NEARLY GONE: about 15 minutes left**, large and red, at about a ninth of a tank or
   less (a Scorpion's: 0.05 tonnes), or when the fuel lasts under 10 minutes as it went: "Make fuel now: right panel >
   Inventory > Synthesis > SRV Refuel", "SRV Refuel: 1 sulphur and 1 phosphorus", what the tank
   reads, and what your samples on board would pay. No timer yet. Where the SRV left the ship in
@@ -453,14 +453,21 @@ of it. Go by the game's own warnings where they differ.
 The game does not write how large an SRV's tank is. A full Scorpion reads 0.45 tonnes: one
 player's reading in the game in December 2026. For any other type of SRV the plugin keeps the
 fullest reading it has seen, on this PC, and takes its tank to be no smaller than 0.45 tonnes: a
-guess that is too large only warns sooner. A new SRV's shields come up a few minutes after it
+guess that is too large only warns sooner. As the game switches between the ship and the SRV,
+Status.json can give the ship's tank as the SRV's for a moment. A reading above a full tank is
+not taken for the SRV's fuel: for a Scorpion nothing goes by it; for another type, whose full
+tank the plugin cannot know, it is dropped as soon as the next reading is far below it, and is
+not kept as that type's full tank. A fall of more than a tenth of a tank from one reading to
+the next is never counted as fuel burnt. A new SRV's shields come up a few minutes after it
 leaves the ship; nothing is said of that.
 
 **How long the fuel lasts** goes by how fast the tank's reading really fell over your last three
 minutes in the SRV's seat. So it follows what you do: driving burns more than standing, and it
 shows within a few minutes. When the tank is filled the measuring starts again. Until the plugin
 has measured two minutes it gives a first guess and says "up to" instead of "about" or "some":
-"enough for up to 69 minutes", "SRV FUEL NEARLY GONE: up to 16 minutes left". The guess is 0.19
+"enough for up to 69 minutes", "SRV FUEL NEARLY GONE: up to 16 minutes left". Where the time
+left comes to less than half a minute, measured or guessed, it says "under a minute" and not 0
+minutes: "SRV FUEL NEARLY GONE: under a minute left". The guess is 0.19
 tonnes an hour, or 0.07 after you made premium fuel in this SRV (the journal's Synthesis line
 named "Fuel Premium"): the same player's readings off a parked Scorpion, which make a full tank
 about 2.4 hours and about 6.4 hours. Docking the SRV does not fill it, so the guess stays at 0.07
