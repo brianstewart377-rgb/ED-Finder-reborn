@@ -308,10 +308,10 @@
         "pay_cr": 46576460,
         "pay_if_there_cr": 46576460,
         "all_life": {
-          "least_cr": 19010800,
-          "most_cr": 19010800,
-          "least_with_bonus_cr": 95054000,
-          "most_with_bonus_cr": 95054000
+          "least_cr": 20669300,
+          "most_cr": 20669300,
+          "least_with_bonus_cr": 103346500,
+          "most_with_bonus_cr": 103346500
         },
         "minutes": 27.0,
         "far_minutes": null,

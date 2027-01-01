@@ -158,7 +158,10 @@ decided. The words on the page are in the pull requests.
   where a commander has finished a sample and not lost it, and which that
   commander has left, is offered again only for what a map or a sighting
   names there, or for a planet where they died with a sample unsold
-  (`targets.left_behind`, `after_a_visit`). While they are in it every planet
+  (`targets.left_behind`, `after_a_visit`). A map counts whoever made it:
+  since 31 December their own map of a planet there is read from their
+  journals for such systems (`targets._own_maps`), as it reaches the galaxy's
+  data only where their PC sends to EDDN. While they are in it every planet
   is offered as before: the owner chose that softer rule the same day, as the
   harder one took the planet beside the one just sampled off the list during
   the visit. Run over the 61 public systems of the tests, it hides 43 of 54
