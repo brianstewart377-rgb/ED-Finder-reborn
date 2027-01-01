@@ -52,7 +52,7 @@ def test_a_line_without_the_field_does_not_gain_it():
 def said(event: str, day: int, *, body: str = '13', **fields) -> dict:
     """One row as the database gives it, on a day of March 2023."""
     row = dict.fromkeys(('body_name', 'discovered', 'mapped', 'walked', 'on_planet', 'on_station', 'scan_type',
-                         'species'))
+                         'species', 'star_type', 'planet_class', 'terraform_state', 'earth_masses', 'arrival_ls'))
     return {**row, 'event_type': event, 'event_timestamp': datetime(2023, 3, day, tzinfo=UTC), 'body_id': body,
             **fields}
 

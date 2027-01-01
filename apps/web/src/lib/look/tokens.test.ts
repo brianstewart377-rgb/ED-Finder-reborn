@@ -186,6 +186,8 @@ const SMALL: Array<[text: string, behind: string]> = [
   ['--mark-sample', '--mark-halo'],
   ['--mark-lost', '--mark-halo'],
   ['--mark-done', '--mark-halo'],
+  ['--mark-first', '--mark-halo'],
+  ['--mark-map', '--mark-halo'],
   ['--mark-halo', '--mark-life'],
 ];
 /** Large numerals, and marks that mean something: 3 to 1. */
@@ -208,6 +210,11 @@ const LARGE: Array<[text: string, behind: string]> = [
   ['--mark-sample', '--row-face'],
   ['--mark-lost', '--row-face'],
   ['--mark-done', '--row-face'],
+  ['--mark-first', '--well-face'],
+  ['--mark-map', '--well-face'],
+  ['--mark-life', '--well-face'],
+  ['--mark-sample', '--well-face'],
+  ['--mark-lost', '--well-face'],
   ['--mark-ring', '--row-face'],
   ['--mark-me', '--well-face'],
 ];
@@ -269,9 +276,11 @@ describe('the two looks', () => {
         "--logo-steel-4",
         "--map-calm",
         "--mark-done",
+        "--mark-first",
         "--mark-halo",
         "--mark-life",
         "--mark-lost",
+        "--mark-map",
         "--mark-me",
         "--mark-ring",
         "--mark-sample",

@@ -103,13 +103,46 @@ describe('the signs', () => {
     // The most to take again first.
     expect(namesOf(shown, 'lost')).toEqual([YU_P, WU_F]);
     expect(shown.aboard).toBe('12.0 M');
-    expect(shown.facts.get('371145512098')).toEqual([
-      'Lost when you died, and there to be taken again: Concha Labiata on planet A 3 and Frutexa Acus on planet A 2, 20 M',
+    expect(shown.lines.get('371145512098')).toEqual([
+      {
+        sign: 'lost',
+        title: 'A 3',
+        planet: 'A 3',
+        says: ['Concha Labiata, lost when you died: take it again'],
+        pay: '12 M',
+      },
+      {
+        sign: 'lost',
+        title: 'A 2',
+        planet: 'A 2',
+        says: ['Frutexa Acus, lost when you died: take it again'],
+        pay: '7.8 M',
+      },
     ]);
     const other = view({ targets: [], passed: null, holding: SECOND });
     expect(namesOf(other, 'aboard')).toEqual([YR_U]);
     expect(namesOf(other, 'lost')).toEqual([]);
     expect(namesOf(other, 'sold')).toEqual([]);
+  });
+
+  it('says why the sold ones are not known where only the places did not come', () => {
+    const without = {
+      ...FIRST,
+      samples: [],
+      samples_total: 0,
+      samples_cr: 0,
+      taken: [],
+    };
+    expect(row(view({ holding: without, onMap: null }), 'sold')).toMatchObject({
+      count: null,
+      note: 'Where your samples are could not be looked up just now.',
+    });
+    // With some on board it stands there, once.
+    const some = view({ onMap: null });
+    expect(row(some, 'aboard').note).toContain('could not be looked up');
+    expect(row(some, 'sold').note).toBeNull();
+    // Not while it is still asked.
+    expect(row(view({ holding: null, onMap: null }), 'sold').note).toBeNull();
   });
 
   it('a lost sample that was taken again is none', () => {
@@ -271,8 +304,13 @@ describe('where to sell', () => {
       },
     ]);
     expect(namesOf(shown, 'sell')).toEqual(['The Pipework']);
-    expect(shown.facts.get(pipework.system.id64)).toEqual([
-      'The Pipework buys samples.',
+    expect(shown.lines.get(pipework.system.id64)).toEqual([
+      {
+        sign: 'sell',
+        title: 'The Pipework',
+        planet: null,
+        says: ['Buys samples'],
+      },
     ]);
   });
 
@@ -290,9 +328,11 @@ describe('where to sell', () => {
     expect(shown.marks.pointers[0].words).toBe(
       'Sell at your carrier AAA-000 · 35.7 ly',
     );
-    expect(shown.facts.get('630496135763')).toContain(
-      'Your carrier AAA-000 buys samples.',
-    );
+    expect(shown.lines.get('630496135763')![0]).toMatchObject({
+      sign: 'sell',
+      title: 'Your carrier AAA-000',
+      says: ['Buys samples'],
+    });
   });
 
   it('is not pointed to where its place is not known, and its distance is still said', () => {

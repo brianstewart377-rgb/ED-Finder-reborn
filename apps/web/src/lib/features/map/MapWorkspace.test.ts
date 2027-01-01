@@ -92,6 +92,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getExobiologyWhereToSell: vi.fn(),
   getExobiologyFlownPast: vi.fn(),
   getSystemsHistory: vi.fn(),
+  getExobiologySystem: vi.fn(),
+  getSystemFirsts: vi.fn(),
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
@@ -280,6 +282,13 @@ beforeEach(() => {
     carriers: [],
   });
   vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({});
+  // What a card asks: nothing is known there (MapViews.test.ts has the rest).
+  vi.mocked(api.getExobiologySystem).mockRejectedValue(
+    new api.ApiError(404, '', null),
+  );
+  vi.mocked(api.getSystemFirsts).mockRejectedValue(
+    new api.ApiError(503, '', null),
+  );
   vi.mocked(api.getSystemsHistory).mockResolvedValue({
     systems: [],
     bodies_on_record: {},

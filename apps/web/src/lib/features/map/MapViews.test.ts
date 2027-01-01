@@ -37,6 +37,7 @@ import { mapPanel } from '$lib/persistence/stores';
 import flownPast from '../../../../cypress/fixtures/journeys/exobiology-flown-past.json';
 import samplesOnMap from '../../../../cypress/fixtures/journeys/exobiology-my-samples-on-map.json';
 import nearEtaCarinae from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
+import systemLife from '../../../../cypress/fixtures/journeys/exobiology-system.json';
 import whereToSell from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import FindAndMapTestHost from './FindAndMapTestHost.svelte';
 
@@ -68,6 +69,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getExobiologyWhereToSell: vi.fn(),
   getExobiologyFlownPast: vi.fn(),
   getSystemsHistory: vi.fn(),
+  getExobiologySystem: vi.fn(),
+  getSystemFirsts: vi.fn(),
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
@@ -253,6 +256,17 @@ beforeEach(() => {
   vi.mocked(api.getSystemNotes).mockResolvedValue([]);
   vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
   vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+  vi.mocked(api.getExobiologySystem).mockRejectedValue(
+    new ApiError(404, '', null),
+  );
+  vi.mocked(api.getSystemFirsts).mockImplementation(async (id64) => ({
+    system_id64: id64,
+    visits: 0,
+    first_visited_at: null,
+    last_visited_at: null,
+    every_body_scanned: false,
+    bodies: [],
+  }));
   vi.mocked(api.getCanClaim).mockReturnValue(new Promise(() => {}));
 });
 afterEach(async () => {
@@ -448,6 +462,53 @@ describe('the Exobiology view', () => {
     expect(screen.queryByTestId('map-aboard-on')).toBeNull();
   });
 
+  it('says under what is on board that they played since on a PC that did not send it', async () => {
+    const until = new Date(
+      Date.parse(one.holdings[0].samples_since!) + 3_600_000,
+    ).toISOString();
+    vi.mocked(api.getExobiologySamplesOnMap).mockResolvedValue({
+      // Their journals go to this minute, from the other PC.
+      holdings: [
+        {
+          ...one.holdings[0],
+          by_plugin: true,
+          read_to: NOW(),
+          seen_at: NOW(),
+        },
+      ],
+      on_map: one.on_map,
+      plugin_heard_at: NOW(),
+      plugin_sends: true,
+    });
+    vi.mocked(api.getPluginKeys).mockResolvedValue([
+      {
+        plugin_key_id: '00000000-0000-4000-8000-000000000002',
+        label: 'laptop',
+        created_at: until,
+        last_used_at: until,
+        commanders: [
+          {
+            name: one.holdings[0].commander!,
+            game_at: until,
+            explored_at: null,
+            sends_no_exploration: true,
+            silent_until: until,
+          },
+        ],
+      },
+    ]);
+    open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-map-note="aboard"]'),
+      ).toHaveTextContent(
+        /You played on the laptop until .*, and it sent no exploration\. What you sampled before that may be sold\./u,
+      ),
+    );
+  });
+
   it('comes back from the flight log, and goes to it', async () => {
     open('/map?view=exobiology');
     await theMap();
@@ -500,9 +561,9 @@ describe('the Exobiology view', () => {
     await fireEvent.click(fifth);
     expect(map.getSelection()?.name).toBe(YU_P);
     const card = await screen.findByRole('region', { name: YU_P });
-    expect(card).toHaveTextContent('Target 5: Planets D 4 and D 6');
+    expect(card).toHaveTextContent(/Target 5: D 4.*Target 5: D 6/u);
     expect(card).toHaveTextContent(
-      'Lost when you died, and there to be taken again: Stratum Tectonicas on planet D 4, 95 M',
+      'D 4 Stratum Tectonicas, lost when you died: take it again 95 M',
     );
     expect(card).toHaveTextContent('35.71 ly from Eta Carinae');
     await fireEvent.click(
@@ -543,6 +604,122 @@ describe('the Exobiology view', () => {
     await fireEvent.click(key('All targets'));
     await waitFor(() => expect(map.flights).toHaveLength(3));
     expect(map.flights[2].target).toEqual(map.flights[0].target);
+  });
+});
+
+describe('the card of a system', () => {
+  const LIFE = systemLife as unknown as api.ExobiologySystemLife;
+  const FIFTH = LIFE.planets[0];
+  /** Target 5's own system, with the life recorded for another one. */
+  const yuP = (id64: string): api.ExobiologySystemLife => ({
+    ...LIFE,
+    system: { id64, name: YU_P },
+    planets: [
+      { ...FIFTH, body_name: `${YU_P} D 6` },
+      { ...FIFTH, body_id: '2', body_name: `${YU_P} D 8` },
+    ],
+  });
+  const been = (id64: string): api.JournalSystemFirsts => ({
+    system_id64: id64,
+    visits: 2,
+    first_visited_at: '2026-12-01T20:00:00Z',
+    last_visited_at: '2026-12-20T20:00:00Z',
+    every_body_scanned: true,
+    bodies: [
+      {
+        frontier_body_id: '4',
+        body_name: `${YU_P} B 4`,
+        star_or_planet: true,
+        discovered: { state: 'first', scanned_at: '2026-12-01T20:00:00Z' },
+        mapped: null,
+        walked: null,
+        done: { scanned: true, mapped: false, landed: false, sampled: [] },
+        worth_mapping: {
+          planet_class: 'Water world',
+          terraformable: true,
+          adds_cr: 2_700_000,
+        },
+      },
+    ],
+  });
+  async function openFifth(): Promise<HTMLElement> {
+    hand();
+    open('/map?buy=targets');
+    await theMap();
+    await everything();
+    expect(api.getExobiologySystem).not.toHaveBeenCalled();
+    expect(api.getSystemFirsts).not.toHaveBeenCalled();
+    await fireEvent.click(
+      next()[4].querySelector<HTMLElement>('[data-map-pick]')!,
+    );
+    return screen.findByRole('region', { name: YU_P });
+  }
+  const part = (name: string) =>
+    document.querySelector<HTMLElement>(`[data-card-part="${name}"]`);
+
+  it('asks when it is open, the life first and then their journals, and of that system alone', async () => {
+    let answer: (life: api.ExobiologySystemLife) => void = () => {};
+    vi.mocked(api.getExobiologySystem).mockReturnValue(
+      new Promise((done) => (answer = done)),
+    );
+    vi.mocked(api.getSystemFirsts).mockImplementation(async (id) => been(id));
+    const card = await openFifth();
+    const id64 = card.dataset.mapCard!;
+    await waitFor(() => expect(api.getExobiologySystem).toHaveBeenCalled());
+    expect(card).toHaveTextContent('Looking up what is here…');
+    // What the view has of it does not wait.
+    expect(part('life')).toHaveTextContent('Target 5: D 6');
+    expect(api.getSystemFirsts).not.toHaveBeenCalled();
+    answer(yuP(id64));
+    await waitFor(() => expect(part('exploring')).not.toBeNull());
+    expect(
+      vi.mocked(api.getExobiologySystem).mock.calls.map(([id]) => id),
+    ).toEqual([id64]);
+    expect(vi.mocked(api.getSystemFirsts).mock.calls.map(([id]) => id)).toEqual(
+      [id64],
+    );
+    expect(part('life')).toHaveTextContent(
+      /Target 5: D 6 Stratum Tectonicas and 6 more.*D 8 Stratum Tectonicas and 6 more *71 M, or 356 M with the bonus/u,
+    );
+    expect(part('exploring')).toHaveTextContent(
+      /You have been here 2 times.*Found first by you The body you scanned.*Every body scanned by you.*B 4 Water world, can be terraformed.*2\.7 M/u,
+    );
+    expect(card).not.toHaveTextContent('Looking up what is here…');
+    expect((await axe.run(card)).violations).toEqual([]);
+  });
+
+  it('keeps its keys and what the view knows where nothing could be read, and asks again', async () => {
+    vi.mocked(api.getExobiologySystem).mockRejectedValue(
+      new ApiError(503, '', null),
+    );
+    vi.mocked(api.getSystemFirsts).mockRejectedValue(
+      new ApiError(503, '', null),
+    );
+    const card = await openFifth();
+    const alert = await within(card).findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Just now this could not be read: the life here and your journals.',
+    );
+    expect(part('life')).toHaveTextContent('Target 5: D 6');
+    for (const name of ['System page', 'Plan here', 'Search near here'])
+      expect(within(card).getByRole('link', { name })).toBeVisible();
+    vi.mocked(api.getExobiologySystem).mockImplementation(async (id) =>
+      yuP(id),
+    );
+    vi.mocked(api.getSystemFirsts).mockImplementation(async (id) => been(id));
+    await fireEvent.click(within(alert).getByRole('button'));
+    await waitFor(() => expect(part('exploring')).not.toBeNull());
+    await waitFor(() => expect(part('failed')).toBeNull());
+  });
+
+  it('says so of a system that is in none of their journals, and nothing of one the site does not have', async () => {
+    const card = await openFifth();
+    await waitFor(() =>
+      expect(part('exploring')).toHaveTextContent(
+        'Not in the journals you have uploaded.',
+      ),
+    );
+    expect(within(card).queryByRole('alert')).toBeNull();
   });
 });
 

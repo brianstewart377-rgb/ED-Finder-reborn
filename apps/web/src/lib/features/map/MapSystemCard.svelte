@@ -33,6 +33,7 @@
     note,
     onaround,
     onclose,
+    parts,
     more,
   }: {
     system: MapSystem;
@@ -53,6 +54,8 @@
     /** Given when the stars around it are not the ones on the map. */
     onaround?: () => void;
     onclose: () => void;
+    /** What is there for the member: the life, and what they found. */
+    parts?: Snippet;
     /** Another key or two, after the ones that go somewhere. */
     more?: Snippet;
   } = $props();
@@ -140,6 +143,7 @@
     {#if stops.length && (facts.length || note)}
       <ul class="facts after">{@render said()}</ul>
     {/if}
+    {@render parts?.()}
   </div>
   <nav aria-label={`Where to go from ${system.name}`}>
     <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}

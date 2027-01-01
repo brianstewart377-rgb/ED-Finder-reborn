@@ -164,6 +164,34 @@ describe('the signs', () => {
     ).toHaveLength(4);
   });
 
+  it('moves a number aside that lies on the sign of another system, and no further', () => {
+    const signs = (number?: number) =>
+      placeSigns(
+        [
+          mark('1', [0, 0], 'aboard', { rank: 1 }),
+          mark('2', [2, 0], 'target', { rank: 2, number }),
+        ],
+        on,
+        SCREEN,
+        true,
+        null,
+      ).map(({ x }) => x);
+    const [there, beside] = signs(7);
+    expect(Math.abs(beside - there)).toBeGreaterThan(20);
+    expect(Math.abs(beside - on([2, 0, 0]).x)).toBeLessThanOrEqual(21);
+    // A sign with no number is still told by its edge.
+    expect(signs()[1]).toBe(on([2, 0, 0]).x);
+    // Two signs of one system stand side by side as they did.
+    const same = placeSigns(
+      [mark('1', [0, 0], 'aboard'), mark('1', [0, 0], 'target', { number: 1 })],
+      on,
+      SCREEN,
+      true,
+      null,
+    ).map(({ x }) => x);
+    expect(same[1] - same[0]).toBe(23);
+  });
+
   it('stands two of one system side by side', () => {
     const { drawn } = draw(
       only([mark('1', [0, 0], 'target'), mark('1', [0, 0], 'aboard')]),
@@ -212,6 +240,62 @@ describe('the names', () => {
     }
     // The one that matters most has its name before the others.
     expect(names[0].text).toBe('System 1');
+  });
+
+  const named = (
+    id64: string,
+    at: [number, number],
+    more: Partial<Mark> = {},
+  ) => mark(id64, at, 'target', { named: true, ...more });
+  const boxOf = (said: Said[], text: string) =>
+    said.find((one) => one.text === text)?.box;
+  const on = projector(VIEW, SCREEN);
+  /** Where a name of one line stands beside, over and under a sign. */
+  const wall = (x: number, y: number): Box[] => [
+    [x + 12, y - 9, x + 200, y + 9],
+    [x - 200, y - 9, x - 12, y + 9],
+    [x - 5, y + 12, x + 5, y + 60],
+    [x - 5, y - 60, x + 5, y - 12],
+  ];
+
+  it('keep clear of the line that goes down from a sign, where they can', () => {
+    // The line goes through the place to the right, where a name goes first.
+    const tall = { ...named('1', [0, 0]), at: [0, 60, 0] as const };
+    const other = named('2', [-22, 0]);
+    const { said } = draw(only([other, tall], { plane: -60 }));
+    const line = on([0, 0, 0]).x;
+    const box = boxOf(said, 'System 2')!;
+    expect(box[0] > line + 3 || box[2] < line - 3).toBe(true);
+    // Without the line there is nothing in its way.
+    const free = boxOf(draw(only([other, tall])).said, 'System 2')!;
+    expect(free[0] < line && free[2] > line).toBe(true);
+  });
+
+  it('go to a corner where there is no room beside, over or under', () => {
+    const { x, y } = on([0, 0, 0]);
+    const { said } = draw(only([named('1', [0, 0])]), {
+      over: wall(x, y - 17),
+    });
+    const box = boxOf(said, 'System 1');
+    expect(box).toBeDefined();
+    for (const one of wall(x, y - 17)) expect(apart(box!, one)).toBe(true);
+  });
+
+  it('stand alone in one line where there is no room for two', () => {
+    const marks = [named('1', [0, 0], { more: 'Planet 1' })];
+    expect(draw(only(marks)).words).toEqual(['System 1', 'Planet 1']);
+    // A strip as high as one line, and as broad as the picture.
+    const y = on([0, 0, 0]).y - 17;
+    const over: Box[] = [
+      [0, 0, 1000, y - 12],
+      [0, y + 12, 1000, 700],
+    ];
+    expect(draw(only(marks), { over }).words).toEqual(['System 1']);
+    // The one under the mouse says all of it, wherever that is.
+    expect(draw(only(marks), { over, hover: '1' }).words).toEqual([
+      'System 1',
+      'Planet 1',
+    ]);
   });
 
   it('are of targets and lost ones; the others under the mouse, or picked', () => {

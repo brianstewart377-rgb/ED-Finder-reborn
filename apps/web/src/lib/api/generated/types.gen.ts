@@ -5215,10 +5215,15 @@ export type JournalBodyFirsts = {
      * Body Name
      */
     body_name: string | null;
+    /**
+     * Star Or Planet
+     */
+    star_or_planet?: boolean;
     discovered: JournalBodyFact | null;
     mapped: JournalBodyFact | null;
     walked: JournalBodyFact | null;
     done: JournalBodyDone;
+    worth_mapping?: JournalWorthMapping | null;
 };
 
 /**
@@ -5768,6 +5773,24 @@ export type JournalTrips = {
      * Trips
      */
     trips: Array<JournalTrip>;
+};
+
+/**
+ * JournalWorthMapping
+ */
+export type JournalWorthMapping = {
+    /**
+     * Planet Class
+     */
+    planet_class: string;
+    /**
+     * Terraformable
+     */
+    terraformable: boolean;
+    /**
+     * Adds Cr
+     */
+    adds_cr: number;
 };
 
 /**
