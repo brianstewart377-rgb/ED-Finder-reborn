@@ -653,7 +653,8 @@
   );
   const claims = createCanClaim(
     () => (pickedSystem ? [parseId64(pickedSystem.id64)] : []),
-    { mine: true },
+    // In a view nothing of the layers is asked for: then it waits for a card.
+    { mine: () => !inView || pickedSystem !== null },
   );
   const cardFacts = $derived.by((): string[] => {
     if (!pickedSystem) return [];

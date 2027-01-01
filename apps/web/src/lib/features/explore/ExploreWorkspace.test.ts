@@ -1925,7 +1925,7 @@ describe('Find as the results page', () => {
       ).toHaveAttribute('href', `/map?system=${row.id64}`);
     expect(
       screen.getByRole('link', { name: 'Show all on map' }),
-    ).toHaveAttribute('href', '/map');
+    ).toHaveAttribute('href', '/map?view=layers');
   });
 
   it('does not offer a system whose place is not known', async () => {

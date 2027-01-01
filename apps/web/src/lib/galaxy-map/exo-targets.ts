@@ -32,7 +32,6 @@ export type TargetOnMap = Readonly<{
 export type TargetStop = Readonly<{
   id64: string;
   name: string;
-  star: string | null;
   /** What it is worth is known to be there, or only can be. */
   known: boolean;
   place?: Readonly<{ x: number; y: number; z: number }> | null;

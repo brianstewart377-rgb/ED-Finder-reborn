@@ -146,9 +146,7 @@ export function targetsFor(
       const place = stop?.place ?? handed?.places[id64] ?? null;
       // Of a list kept in the tab before the map had this view.
       if (!stop)
-        return [
-          { id64, name, star: null, known: false, place, planets: [], what },
-        ];
+        return [{ id64, name, known: false, place, planets: [], what }];
       const planets = stop.planets.filter(({ id }) => !marked[id]);
       if (!planets.length) return [];
       return [
@@ -184,7 +182,6 @@ const unplaced = (many: number): string | false =>
 type Found = Omit<Listed, 'sign' | 'number'> &
   Readonly<{
     place: Place | null;
-    star: string | null;
     /** What the card says, and what EDMC is to say. */
     fact: string;
     todo?: string;
@@ -214,7 +211,6 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       id64: stop.id64,
       name: stop.name,
       place: stop.place ?? null,
-      star: stop.star,
       words: where,
       pay,
       fact: [where, means].filter(Boolean).join(', '),
@@ -255,7 +251,6 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         id64,
         name: place?.name ?? one.name,
         place,
-        star: place?.star ?? null,
         words: what,
         pay: about(one.cr),
         fact: `Lost when you died, and there to be taken again: ${what}, ${about(one.cr)}`,
@@ -286,7 +281,6 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       id64,
       name: place?.name ?? one.name,
       place,
-      star: place?.star ?? null,
       words: what,
       pay: about(one.cr),
       fact: `On board, not sold: ${what}, ${about(one.cr)}`,
@@ -316,9 +310,6 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       id64: system.id64,
       name: system.name,
       place: placeBy.get(system.id64)?.place ?? null,
-      star:
-        system.planets.find((one) => one.star?.star_class)?.star?.star_class ??
-        null,
       words: planetsOf(names),
       pay: about(system.worthCr),
       fact: `You flew past life here on ${system.passedOn}: ${lower(planetsOf(names))}, ${about(system.worthCr)} ${payMeans(system)}`,
@@ -327,16 +318,18 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
   });
 
   // -- sampled and sold, the newest first -----------------------------------
-  const theirs = onMap?.sold.find(
-    (one) => one.journal_fid === holding?.journal_fid,
+  const theirs = (onMap?.sold ?? []).filter(
+    ({ journal_fid }) =>
+      !holding?.journal_fid || journal_fid === holding.journal_fid,
   );
-  const sold = (theirs?.systems ?? []).map((id64): Found => {
+  const soldIn = [...new Set(theirs.flatMap(({ systems }) => systems))];
+  const soldTotal = sumOf(theirs.map(({ systems_total }) => systems_total));
+  const sold = soldIn.map((id64): Found => {
     const place = known(id64);
     return {
       id64,
       name: place?.name ?? '',
       place,
-      star: place?.star ?? null,
       words: '',
       pay: '',
       fact: 'You sampled here and sold it.',
@@ -417,38 +410,28 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       `${buyer.called[0].toLocaleUpperCase('en-GB')}${buyer.called.slice(1)} buys samples.`,
     ]);
 
+  // Each system once. The class of a star is that of the main one, which only the
+  // places of the samples have: of a target the site says which star its life goes by.
   const systems: MapSystem[] = [
     ...new Map(
       [
         ...(me ? [me] : []),
         ...(buyer?.place
-          ? [
-              {
-                id64: buyer.id64,
-                name: buyer.system,
-                x: buyer.place.x,
-                y: buyer.place.y,
-                z: buyer.place.z,
-                star: null,
-              },
-            ]
+          ? [{ ...buyer.place, id64: buyer.id64, name: buyer.system }]
           : []),
         ...(Object.keys(signs) as (keyof typeof signs)[]).flatMap((id) =>
           off.has(id)
             ? []
-            : signs[id].map(({ id64, name, place, star }): MapSystem => ({
+            : signs[id].map(({ id64, name, place }) => ({
+                ...place!,
                 id64,
                 name,
-                x: place!.x,
-                y: place!.y,
-                z: place!.z,
-                star,
               })),
         ),
-      ]
-        // Of one that two lists have, the one that knows its star: the last one stays.
-        .toSorted((one, other) => Number(!!one.star) - Number(!!other.star))
-        .map((one) => [one.id64, one] as const),
+      ].map(({ id64, name, x, y, z }) => [
+        id64,
+        { id64, name, x, y, z, star: known(id64)?.star ?? null },
+      ]),
     ).values(),
   ];
 
@@ -526,9 +509,8 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         'Done: you have been paid for these.',
         holding && signs.sold.length,
         leaves(
-          theirs !== undefined &&
-            theirs.systems_total > Math.min(MOST.sold, theirs.systems.length) &&
-            `The newest ${figure(Math.min(MOST.sold, theirs.systems.length))} of ${figure(theirs.systems_total)} systems.`,
+          soldTotal > Math.min(MOST.sold, soldIn.length) &&
+            `The newest ${figure(Math.min(MOST.sold, soldIn.length))} of ${figure(soldTotal)} systems.`,
           unplaced(missing(sold, MOST.sold)),
         ),
       ),
