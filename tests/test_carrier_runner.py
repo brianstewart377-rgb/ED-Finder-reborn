@@ -352,7 +352,7 @@ def test_a_save_that_fails_is_tried_again_and_the_old_key_stays_if_it_keeps_fail
         await saving._save(await _claim_for(pool, account, fid), server.next_key)
     reading(database, server, scenario)
     assert row_of(database, account, fid)["sealed_key"] == before["sealed_key"]
-    assert caplog.text.count("saving the new key failed (ConnectionError)") == 3
+    assert caplog.text.count("saving the new key failed (ConnectionError at haul/carrier_runner.py:") == 3
     assert "the new key could not be saved; the old one stays" in caplog.text
     assert "secret-detail" not in caplog.text
     no_secret_is_in(caplog.text, server, key)
