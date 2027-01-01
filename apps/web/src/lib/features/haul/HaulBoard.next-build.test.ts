@@ -436,7 +436,14 @@ describe('the next planned build at the top of Haul', () => {
     plan(SMALL, FARM);
     vi.mocked(api.getHaul).mockResolvedValue({
       ...answer,
-      hold_size_t: SMALL.needs.left_t,
+      commanders: [
+        {
+          commander_name: ONE.commander_name,
+          journal_fid: FIRST.journal_fid,
+          hold_size_t: SMALL.needs.left_t,
+          hold_size_at: answer.carrier_at!,
+        },
+      ],
     });
     render(HaulBoard, { system: SMALL.system_id64! });
     await found('haul-planned');

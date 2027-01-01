@@ -44,7 +44,8 @@ export function carrierAhead({
   known: Pick<HaulAnswer, 'carriers'>;
   /** Whose the build is, where there is one. */
   owner?: string | null;
-  /** The carrier the top has named for the one build it is about. */
+  /** The carrier the top has named for the one build it is about; of several,
+   * the first, which has not the room for it alone. */
   one?: string | null;
 }): CarrierAhead | null {
   const open = sites.filter(isUnfinished);

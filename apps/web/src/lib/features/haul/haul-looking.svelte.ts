@@ -340,7 +340,6 @@ export function createHaulLooking({
         ))
     )
       return null;
-    if (finishes && finishes.carriers.length > 1) return null;
     return carrierAhead({
       sites: real,
       ticked: ticks,
