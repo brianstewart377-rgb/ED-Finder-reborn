@@ -114,6 +114,8 @@ it uses:
   It reads species_prices.json (made from EDDI's figures: LICENSE-APACHE),
   species_where.json (which species grows where, by what players found) and
   likely_worth.json (what the life on a planet pays before it is mapped, by the same);
+- edfinder_maps.py: what mapping a planet pays, for the few kinds where that is a lot. It reads
+  scan_values.json (EDDI's figures: LICENSE-APACHE);
 - edfinder_panels.py: what the panels over the game look like;
 - edfinder_planets.py: the planets of the system as a table, in the main window;
 - edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
@@ -125,7 +127,7 @@ it uses:
 - edfinder_follow.py: reading the journals as the game writes them;
 - edfinder_past.py: "Send past journals";
 - edfinder_missed.py: the exploration flown while EDMC was closed;
-- edfinder_flight.py: the jumps left of the route plotted in the game: never sent;
+- edfinder_flight.py: the jumps left of the route plotted in the game, and whether the fuel lasts: never sent;
 - edfinder_target.py: the next exobiology target;
 - edfinder_this_pc.py: what this PC sends, and what another of yours sends beside it;
 - edfinder_wiring.py: what is running, and the way to EDMC and to ED-Finder;
@@ -179,7 +181,7 @@ def _own_file(name: str) -> Any:
 
 
 # The files nothing works without, each after those it uses: it finds them loaded.
-NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
+NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_maps", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
           "edfinder_unsold", "edfinder_srv", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_flight", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
@@ -203,10 +205,10 @@ if WHOLE:
     from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
-    from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
+    from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_fuel, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
-        _life_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
+        _life_changed, _map_choice, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
 
 # These the rest works without.
 tracker = _own_file("tracker")
@@ -260,13 +262,14 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),
                                 on_trip=wiring._route.leads if wiring._route is not None else lambda: False)
     wiring._sender.target = wiring._target
-    wiring._flight = Flight(_target_changed)
+    wiring._flight = Flight(_target_changed, _show_fuel)
     wiring._target.plotted = wiring._flight.jumps_to
     if wiring._route is not None:
         wiring._route.plotted = wiring._flight.jumps_to
     wiring._life = wiring._sender.life = Life(_life_changed, wiring._target.new_here)
     wiring._life.on_board = wiring._unsold.happened
     wiring._life.small_under = _small_choice().under
+    wiring._life.map_from = _map_choice().least
     if wiring._route is not None:
         wiring._life.hauls = wiring._route.shopping
         wiring._route.sampled = functools.partial(wiring._life.sampled_here, route.SampledThere)
@@ -274,7 +277,7 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._route.on_sampled = wiring._life.elsewhere
         wiring._route.on_copied = lambda: wiring._ui.update(to_sell_at=None)
     if wiring._over is not None:
-        wiring._life.on_note = wiring._over.note
+        wiring._life.on_note = wiring._flight.on_note = wiring._over.note
     wiring._sender.start()
     wiring._target.start()
     wiring._follower.start()
@@ -381,14 +384,19 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
 
 
 def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
-    """Status.json, each time the game has written it anew. The SRV's warning reads it, and the note of
-    what they leave behind as the drive charges for a jump; nothing of it is sent. It comes often:
-    edfinder_srv.py and edfinder_life.py drop at once what says nothing new."""
+    """Status.json, each time the game has written it anew. The SRV's warning reads it, the note of
+    what they leave behind as the drive charges for a jump, and what is said of the ship's fuel; nothing
+    of it is sent. It comes often: each of the three drops at once what says nothing new."""
     if wiring._life is not None and not is_beta:
         try:
             wiring._life.status(entry)
         except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
             logger.exception("ED-Finder: could not read whether the drive is charging")
+    if wiring._flight is not None and not is_beta:
+        try:
+            wiring._flight.status(entry)
+        except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
+            logger.exception("ED-Finder: could not read the ship's fuel")
     if wiring._srv is not None and not is_beta:
         try:
             wiring._srv.status(entry)

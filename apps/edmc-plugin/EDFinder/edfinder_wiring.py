@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional
 from edfinder_bank import Banks
 from edfinder_carriers import Carriers
 from edfinder_choices import (
-    KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, SmallChoice, TargetChoice, Unread)
+    KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, MapChoice, PlaceChoice, SmallChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
 from edfinder_journal import ARRIVED
 from edfinder_life import Life
@@ -132,6 +132,10 @@ def _small_choice() -> SmallChoice:
     return SmallChoice(_config)
 
 
+def _map_choice() -> MapChoice:
+    return MapChoice(_config)
+
+
 def _ticked() -> "dict[str, bool]":
     """The boxes without which nothing of that kind is sent, by ED-Finder's word for each."""
     return {"exploration": _explore_choice().on(), "place": _choice().on(), "carrier": _carrier_choice().on()}
@@ -173,10 +177,15 @@ def _over_here() -> "tuple[list[str], bool]":
         lines = [*(said.lines() if said is not None else []), *lines]
     else:
         lines = [*filter(None, [_came_for()]), *lines]
+    to_map = " · ".join(one for one in _life.worth_mapping() if one)
+    lines += [to_map] if to_map else []
     short = _target.in_short() if _target is not None else None
     if short is not None:
         _, name, jumps, _ = short
         lines.append("Next: %s · %s" % (name, jumps))
+    fuel = _fuel_warning()
+    if fuel is not None:
+        lines.append(fuel.short())
     copied = _ui.get("copied_by_itself")
     if copied and any(copied in line for line in lines):
         lines.append("Copied: %s" % copied)
@@ -195,11 +204,12 @@ def _over_panel() -> Told:
     after = short[1:3] if short is not None else None
     unsold, buyers = _on_board()
     buyers = _not_the_stop(buyers)
-    copied = _ui.get("copied_by_itself")
+    copied, fuel = _ui.get("copied_by_itself"), _fuel_warning()
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
-                buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for())
+                buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for(),
+                fuel.short() if fuel is not None else "", _life.worth_mapping())
 
 
 def _came_for() -> str:
@@ -222,6 +232,11 @@ def _srv_warning() -> Any:
         # With the game gone there is no SRV to warn of, whatever was counted when it went.
         return None
     return _srv.warning(_to_lose)
+
+
+def _fuel_warning() -> Any:
+    """What to say of the ship's fuel on the route plotted in the game (edfinder_flight.py); None for nothing."""
+    return _flight.fuel if _flight is not None and (_game_runs is None or _game_runs()) else None
 
 
 def _new_notes() -> "list[Note]":

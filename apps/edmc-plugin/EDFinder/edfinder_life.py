@@ -61,8 +61,9 @@ import time
 from pathlib import Path
 from typing import Any, Callable, NamedTuple, Optional
 
-from edfinder_choices import SMALL_USUAL
+from edfinder_choices import MAP_USUAL, SMALL_USUAL
 from edfinder_journal import ARRIVED, a_number, seconds_of
+from edfinder_maps import ToMap, map_of
 from edfinder_panels import PAYS_LITTLE, RED, SMALL, SPOTS_SHOWN, Note, Sampled, Spot
 from edfinder_watcher import BIOLOGICAL, COUNTED
 
@@ -647,6 +648,8 @@ class Seen(NamedTuple):
     all_found: bool
     people: bool
     mapped: Optional[int]
+    to_map: "dict[int, tuple[str, ToMap]]"
+    probed: "set[int]"
 
 
 class Planets:
@@ -687,6 +690,9 @@ class Planets:
         # The body they are at, and the one mapped last.
         self.at: Optional[int] = None
         self.mapped: Optional[int] = None
+        # The planets whose map pays well, each with its name, and those that the member has mapped (edfinder_maps.py).
+        self.to_map: "dict[int, tuple[str, ToMap]]" = {}
+        self.probed: "set[int]" = set()
         # The one that stands first.
         self.top: Optional[Planet] = None
         # The bodies they were told of when they came near, and the planets they were told they leave behind.
@@ -746,7 +752,12 @@ class Planets:
         if not a_body(number):
             return False
         if kind == "Scan":
-            return self._scanned(number, entry)
+            # Both, whatever the first says.
+            pays = self._map_pays(number, entry)
+            return self._scanned(number, entry) or pays
+        if kind == "SAAScanComplete" and entry.get("SystemAddress") == self.system:
+            self.probed.add(number)
+            return self.to_map.pop(number, None) is not None
         if kind in COUNTED:
             return self._signals(number, entry)
         if kind == "ScanOrganic":
@@ -758,6 +769,14 @@ class Planets:
         if kind == "ApproachBody" or (kind in ("Touchdown", "Disembark") and entry.get("OnPlanet") is True):
             return self._at(number)
         return False
+
+    def _map_pays(self, number: int, scan: dict) -> bool:
+        """Kept whatever it pays: the member's limit is asked when it is said."""
+        found, name = None if number in self.probed else map_of(scan), scan.get("BodyName")
+        before = self.to_map.pop(number, None)
+        if found is not None and isinstance(name, str):
+            self.to_map[number] = self._own_name(name), found
+        return before != self.to_map.get(number)
 
     def _walked_here(self, number: int) -> None:
         """Every scan after this one says that somebody has walked there. It is them, where the
@@ -791,18 +810,18 @@ class Planets:
         """What was said of the system they leave, for when they come back. Where they are, what they were told
         in passing and ED-Finder's word of before are not kept: those are of the visit. The one they are going
         to is not the one that goes when there is one too many."""
-        if self.system is None or not (self.bodies or self.count is not None or self.stars):
+        if self.system is None or not (self.bodies or self.to_map or self.probed or self.count is not None or self.stars):
             return
         self.seen.pop(self.system, None)
         self.seen[self.system] = Seen(self.bodies, self.scans, self.count, self.heard, self.stars, self.all_found,
-                                      self.people, self.mapped)
+                                      self.people, self.mapped, self.to_map, self.probed)
         for oldest in [system for system in self.seen if system != going_to][:-SYSTEMS_KEPT]:
             del self.seen[oldest]
 
     def _back(self, seen: Seen) -> None:
         """They are in a system that they left not long ago: its planets are as they were, with what has been
         sampled, sold or lost since."""
-        self.bodies, self.scans, self.count, self.heard, self.stars, self.all_found, self.people, self.mapped = seen
+        self.bodies, self.scans, self.count, self.heard, self.stars, self.all_found, self.people, self.mapped, self.to_map, self.probed = seen
         for number in self.bodies:
             self.sampled.pop((self.system, number), None)
 
@@ -1234,6 +1253,21 @@ class Planets:
         said = "best planets so far" if place == "so far" else "" if shown else " ".join(self._nothing())
         return here.spot(words.get(id(here), ""), kinds=True, under=self.under) if here is not None else None, out, more, said
 
+    def worth_mapping(self, least: float) -> "tuple[str, str]":
+        """The planets here whose map pays so many credits or more and that nobody has mapped, in one line, the best
+        first; and how far it is, where it is one. Not one with life left: that is to be mapped anyway, and has its own line."""
+        found = [(name, one) for number, (name, one) in self.to_map.items()
+                 if one.worth_it(least) and not (number in self.bodies and self.bodies[number].left())]
+        found.sort(key=lambda each: (-each[1].adds, each[1].far or 0))
+        if not found:
+            return "", ""
+        if len(found) > 1:
+            names = [name for name, _ in found]
+            return "Worth mapping: %s" % ("%s and %s" % tuple(names) if len(names) == 2 else "%s and %d more planets" % (names[0], len(names) - 1)), ""
+        name, one = found[0]
+        return "Worth mapping: %s, %s M" % (name, millions(round(one.adds))), \
+            "" if one.far is None else "%s ls" % "{:,.0f}".format(one.far)
+
     def _small_left(self) -> "list[str]":
         """Of the planets where only small kinds are left: how many kinds, on which, and what they pay together.
         They are not offered: this is all that is said of them."""
@@ -1281,6 +1315,8 @@ class Life:
         self.on_board: "Callable[[str, float, Optional[int]], None]" = lambda fid, at, worth: None
         # Under how many credits, with the first-time bonus, a kind of life is small: the member's own limit.
         self.small_under: Callable[[], int] = lambda: SMALL_USUAL * 1_000_000
+        # And from how many on a planet's map is said to be worth it; None: none is.
+        self.map_from: "Callable[[], Optional[float]]" = lambda: MAP_USUAL * 1_000_000
         # The system that ED-Finder has told of, and what is new for the codex on its planets.
         self.new_here = new_here
         # Held for a moment at a time.
@@ -1428,6 +1464,13 @@ class Life:
             if planets is None:
                 return None, [], "", ""
             return planets.spots(most, new if system == planets.system else None, beside)
+
+    def worth_mapping(self) -> "tuple[str, str]":
+        """For the window and over the game: what is worth mapping here in a line, and how far that is."""
+        least = self.map_from()
+        with self.lock:
+            planets = self._shown()
+            return planets.worth_mapping(least) if planets is not None and least is not None else ("", "")
 
     def shown_fid(self) -> Optional[str]:
         with self.lock:

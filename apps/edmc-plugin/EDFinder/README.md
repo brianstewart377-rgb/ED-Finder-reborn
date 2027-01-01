@@ -79,6 +79,10 @@ your PC:
 - **The ED-Finder tab in EDMC's settings** is narrower again, with a line under the SRV's box.
 - **How many jumps it is** to your next target or stop is counted from the route you plotted in the game,
   once that ends there: `Next stop 2 of 5: Achenar · 3 jumps`.
+- **Scoop fuel here**, or **Not enough fuel for your route**, when the tank does not last until the next star
+  on your plotted route that gives fuel. Nothing is said while it does.
+- **Worth mapping: A 3, 2.8 M** names a planet that nobody has mapped and whose map alone pays well. The limit
+  is yours to change in the **ED-Finder** tab, and 0 is never.
 
 ## The tracker: a small window beside the game
 
@@ -301,6 +305,18 @@ after **Then**, and not among the `2 more planets with life`. One line says what
 kinds left here: 4 on AB 5, 37 M with the bonus`. When no planet has anything else, the system counts as
 done: your next target leads, and its name is copied if you ticked that. A planet that is not mapped
 is offered as before, as nobody knows yet what is there.
+
+**Worth mapping.** Some planets pay for their map alone, life or none. One quiet line names those here that
+nobody has mapped: `Worth mapping: A 3, 2.7 M` with how far it is. The figure is roughly what the map
+adds to what the scan pays already, by the sum that ED-Finder's Exobiology page uses for your scans; the extra
+for few probes comes on top. It looks at planets that can be terraformed, water worlds, ammonia worlds and
+Earth-like worlds, and is silent under 2 million: that leaves the Earth-like worlds and the water worlds that
+can be terraformed. With several it is `Worth mapping: A 3 and B 2`, or `Worth mapping: A 3 and 2 more planets`,
+the best first. Left out are planets over 10,000 ls from the star, those somebody has mapped (yours on this PC
+too, before you have sold them), and those with life still to sample, which have their own line.
+To change the 2, type your own figure in **File → Settings → ED-Finder**, at **Planets: say that a map is worth it
+from**. At 1 it names ammonia worlds and the other planets that can be terraformed too, which is much more
+often; 0 is never. It is kept on this PC, and nothing is sent for it.
 
 Where the game said that nobody had walked on a planet and you then did, it says **You walked here
 first** in place of **Not walked on**.
@@ -549,6 +565,29 @@ shields drop** to have none of it. Under it are the two shares: **Low under** (e
 an overlay, and no other box: it is drawn with **Draw what to do here over the game** unticked
 too, and then nothing else is drawn with it. It goes by the game's Status.json and journal on this
 PC, and nothing is sent for it.
+
+### When your fuel does not last to the next star you can scoop at
+
+A fuel scoop fills the tank at a star of class K, G, B, F, O, A or M, and at no other. When you have plotted a
+route in the game and the tank does not last until the next star on it that gives fuel, the plugin says so: at the
+top of the screen as you arrive, in one red row of the panel, and in EDMC's main window. It is silent
+otherwise: a brown dwarf on the way is no news while your tank reaches past it, and neither is a low tank where
+this star and the next both give fuel.
+
+- **Scoop fuel here**: "No fuel at the next 3 stars on your route, and yours lasts for 2 jumps". It goes by itself
+  as the tank fills, once there is enough in it to reach the next star that gives fuel.
+- **Not enough fuel for your route**: this star gives none either. "No fuel here or at the next 2 stars, and
+  yours lasts for 1 jump. Plot to a nearer star that gives fuel: class K, G, B, F, O, A or M". It says the
+  same where even a full tank does not reach: "and a full tank lasts for 6 jumps. Plot another way".
+
+How much a jump burns is reckoned from what this ship burnt on its last jumps, by how far each was and what the ship
+weighed. So nothing is said before you have made one jump since EDMC
+was started, or since you changed ship or modules. Nothing is said either of a ship without a fuel scoop, while you
+are docked, or where the route has a jump that the ship can make only with materials or a neutron star. Over the
+game it needs an overlay, and the note at the top goes with **Short notes at the top**.
+
+It goes by the star you arrive at; another star in the system may give fuel. All of it is from the game's
+journal, Status.json and NavRoute.json on this PC. Nothing is sent or kept for it.
 
 ### When your carrier jumps
 

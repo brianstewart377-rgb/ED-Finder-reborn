@@ -259,6 +259,10 @@ class Told(NamedTuple):
     # Why that sum may be too much, in words.
     perhaps_sold: str = ""
     came_for: str = ""
+    # That the fuel does not last until a star that gives some, in a row's words.
+    fuel: str = ""
+    # What is worth mapping for the map's own pay, in words, and how far that is.
+    to_map: "tuple[str, str]" = ("", "")
 
 
 KINDS_SHOWN = 7
@@ -375,8 +379,15 @@ def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = N
             panel.pair("Sell them in %s" % buyer.system, buyer.far, QUIET)
 
 
+def _fuel(panel: Panel, fuel: str, below_the_next: bool = False) -> None:
+    if fuel:
+        if not below_the_next:
+            panel.rule()
+        panel.lines(fuel, RED, 2)
+
+
 def _stop(panel: Panel, stop: Any) -> None:
-    for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 1),
+    for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 2),
                                 (stop.buy, ORANGE, 3), (stop.gone, RED, 2)):
         panel.lines(words, colour, rows)
 
@@ -401,10 +412,18 @@ def system_panel(told: Told) -> Panel:
     elif told.nothing:
         panel.rule()
         panel.lines(told.nothing, QUIET, 2)
+    if told.to_map[0]:
+        if told.here is None and not told.spots and not told.nothing:
+            panel.rule()
+        if told.to_map[1]:
+            panel.pair(*told.to_map, QUIET)
+        else:
+            panel.lines(told.to_map[0], QUIET, 2)
     if told.after is not None:
         panel.rule()
         name, far = told.after
         panel.pair("Next: %s" % name, "%s, copied" % far if told.copied and far else "copied" if told.copied else far)
+    _fuel(panel, told.fuel, told.after is not None)
     _foot(panel, told.clocks, told.unsold, told.buyer, told.perhaps_sold)
     return panel
 
@@ -415,7 +434,7 @@ GOODS_SHOWN, LOADS_SHOWN = 5, 4
 
 
 def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", spots: "tuple[Spot, ...]" = (),
-                perhaps_sold: str = "") -> Panel:
+                perhaps_sold: str = "", fuel: str = "") -> Panel:
     """``view`` is tracker.py's ``View``; ``spots``: planets with life that wait for this, in a line."""
     panel, stop = Panel(), view.stop
     done = view.other or view.progress is None or not view.rows
@@ -441,6 +460,7 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", s
     if spots and spots[0].left:
         panel.rule()
         panel.lines("Planet with life: %s, %s" % (spots[0].name, spots[0].short or signals(spots[0].left)), QUIET, 2)
+    _fuel(panel, fuel)
     _foot(panel, clocks, unsold, perhaps_sold=perhaps_sold)
     return panel
 

@@ -328,13 +328,14 @@ EDDI's `DataDefinitions/OrganicSpecies.cs` and
 `DataDefinitions/Body.cs`, all at commit
 `1b927c6d9e15120749ce0347483c5e3c74f480a5`. The sum in
 `apps/api/src/edfinder_api/exobiology/my_samples.py` follows the one there. EDDI gives the credit
-for it to MattG's thread on Frontier's forum.
+for it to MattG's thread on Frontier's forum. The figures for an Earth-like world are changed after that
+thread: it is counted as one that can be terraformed.
 
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
 
-The plugin for EDMC (`apps/edmc-plugin/EDFinder`) carries a copy of `species_prices.json`,
-unchanged, with the licence's text beside it (`LICENSE-APACHE`).
+The plugin for EDMC (`apps/edmc-plugin/EDFinder`) carries copies of `species_prices.json` and
+`scan_values.json`, unchanged, and the sum for a planet's scan (`edfinder_maps.py`), with the licence's text beside it (`LICENSE-APACHE`).
 
 ## EDDI's table of the game's goods
 

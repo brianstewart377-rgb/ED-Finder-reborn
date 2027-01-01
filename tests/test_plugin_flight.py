@@ -144,6 +144,33 @@ def test_a_stop_to_buy_at_has_it_beside_its_system(builder):  # noqa: F811
     assert builder.lines()[:2] == ["Bring the goods to %s" % to.station, "%s · 2 jumps" % to.system]
 
 
+def test_a_far_stops_line_is_read_to_its_end_and_a_near_ones_is_one_row(builder):  # noqa: F811
+    """A long name, the jumps and the way from the star: cut, it ended in "12,000 ls f…"."""
+    panels, over = plugin.having("system_panel")[0], plugin.over_game
+    builder.route.route.stops[0].system = "Synuefe AA-A c1-2"
+    builder.route.plotted = lambda system: 3
+
+    def rows(arrival):
+        builder.route.route.stops[0].arrival = arrival
+        said = builder.route.said()
+        view = plugin.tracker.View()
+        view.stop = said
+        plain = [text for name, (text, *_) in over.lines_of(view, over.Place()).items() if "where" in name]
+        drawn = panels.build_panel(view)
+        words = [item.text for item in drawn.items if hasattr(item, "text")]
+        first = next(number for number, text in enumerate(words) if text.startswith("Synuefe"))
+        return said.where, words[first:first + len(plain)], plain, drawn.y
+    near, far = rows(325), rows(12_000)
+    assert near[:3] == ("Synuefe AA-A c1-2 · 3 jumps", ["Synuefe AA-A c1-2 · 3 jumps"], ["Synuefe AA-A c1-2 · 3 jumps"])
+    assert far[0] == "Synuefe AA-A c1-2 · 3 jumps · 12,000 ls from its star"
+    assert " ".join(far[1]) == " ".join(far[2]) == far[0] and len(far[1]) == 2
+    assert far[3] == near[3] + panels.ROW, "one row more, and only where it is needed"
+    # A trip's stop has it behind its name: the older overlay's line too is read to its end.
+    view = plugin.tracker.View()
+    view.stop = plugin.route.Said("Next stop 2 of 5: Synuefe AA-A c1-2 · 13 jumps", system="Synuefe AA-A c1-2")
+    assert " ".join(text for text, *_ in over.lines_of(view, over.Place()).values()) == view.stop.title
+
+
 def test_edmcs_lines_bring_it_to_the_window_and_the_panel(here, monkeypatch):  # noqa: F811
     """Through EDMC's own hook; the game's beta says nothing."""
     woken = []
