@@ -28,7 +28,8 @@ from datetime import datetime
 from typing import Any, Final, NamedTuple, Optional
 
 from edfinder_api import factions
-from edfinder_api.can_claim import ANCHORS, FAR_FROM_STAR_LS, NEIGHBOURS, SELLERS, SERVICE, Seller, sellers_kept
+from edfinder_api.can_claim import (
+    ANCHORS, FAR_FROM_STAR_LS, NEIGHBOURS, SELLERS, SERVICE, Seller, seller_of, sellers_kept)
 from edfinder_api.claim_rule import CLAIM_REACH_LY
 
 # The most stations read around one system, and the most listed.
@@ -59,7 +60,8 @@ PLACE_SQL: Final[str] = "SELECT x_ly, y_ly, z_ly FROM {schema}.systems WHERE id6
 IN_REACH_SQL: Final[str] = f"""
 SELECT near.system_id64, place.name AS system_name, near.ly, st.market_id, st.name AS station_name,
        kind.display_name AS station_type, st.distance_from_arrival_ls, st.source_updated_at AS seen_at,
-       state.controlling_faction AS system_run_by
+       state.controlling_faction AS system_run_by,
+       place.x_ly AS seller_x, place.y_ly AS seller_y, place.z_ly AS seller_z
   FROM (
       SELECT a.system_id64, a.position <-> cube(array[$2::float8, $3, $4]) AS ly
         FROM {{sellers}} a
@@ -95,11 +97,8 @@ SELECT market_id, system_id64, faction, last_seen_at
 
 
 def place_of(row: Mapping[str, Any]) -> Place:
-    arrival = row["distance_from_arrival_ls"]
     return Place(
-        Seller(row["station_name"], row["station_type"], int(row["system_id64"]), row["system_name"],
-               float(row["ly"]), None if arrival is None else float(arrival), row["seen_at"]),
-        None if row["market_id"] is None else int(row["market_id"]), row["system_run_by"])
+        seller_of(row), None if row["market_id"] is None else int(row["market_id"]), row["system_run_by"])
 
 
 async def seen_running(conn: Any, numbers: Iterable[int]) -> list[Mapping[str, Any]]:

@@ -197,6 +197,8 @@
           memory="load"
           listed={{ system: forSystem }}
           bringTo={() => oneLoad?.bringTo ?? []}
+          holds={answer.commanders}
+          alone
         />
       {/key}
     {:else if loadTable}
@@ -225,6 +227,8 @@
             counted={loadBuilds.map((build) => build.market_id)}
             memory="load"
             bringTo={toTheCarrier}
+            holds={answer.commanders}
+            alone
             listed={loadBuilds.some(isPlanned)
               ? { system: estimatedFor(loadBuilds) }
               : null}
@@ -286,6 +290,7 @@
         carrierAt={answer.carrier_at}
         systemName={fitGroup?.name ?? 'this system'}
         places={fitGroup?.key === haulingKey ? carriers.places?.carriers : []}
+        holds={answer.commanders}
         shown={panel === 'fit'}
         {named}
         plan={fitPlan}

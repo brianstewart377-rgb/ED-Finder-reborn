@@ -123,6 +123,14 @@ export function createCanClaim(
   const asked = may ? null : createMayClaim(() => some);
 
   return {
+    /** Some of it could not be read: then nothing is known of those systems. */
+    get failed(): boolean {
+      return answers.some((one) => one.isError && !one.data);
+    },
+    /** Asks again what could not be read. */
+    again(): void {
+      for (const one of answers) if (one.isError) void one.refetch();
+    },
     /** The site's answer; null when it has none, undefined on its way. */
     state: (id64: string): SystemClaimState | null | undefined =>
       states.get(id64),

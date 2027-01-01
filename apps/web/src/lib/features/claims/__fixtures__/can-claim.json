@@ -13,7 +13,12 @@
         "system_name": "Wregoe ZN-X c28-28",
         "distance_ly": 4.791553440691234,
         "distance_to_arrival_ls": 71.950871,
-        "seen_at": "2026-09-03T17:02:04Z"
+        "seen_at": "2026-09-03T17:02:04Z",
+        "place": {
+          "x": 233.875,
+          "y": 30.53125,
+          "z": 181.28125
+        }
       },
       "inhabited_ly": 4.791553440691234,
       "claims": 1,
@@ -33,7 +38,12 @@
         "system_name": "Synuefe PJ-D b46-6",
         "distance_ly": 1.685473320020225,
         "distance_to_arrival_ls": 3206.118131,
-        "seen_at": "2026-12-06T20:03:01Z"
+        "seen_at": "2026-12-06T20:03:01Z",
+        "place": {
+          "x": 358.78125,
+          "y": -49.59375,
+          "z": -75.59375
+        }
       },
       "inhabited_ly": 1.685473320020225,
       "claims": 1,
@@ -58,7 +68,12 @@
         "system_name": "Deriv-Dar",
         "distance_ly": 114.40420562909827,
         "distance_to_arrival_ls": 101.504835,
-        "seen_at": "2026-07-13T01:00:01Z"
+        "seen_at": "2026-07-13T01:00:01Z",
+        "place": {
+          "x": -4.46875,
+          "y": 11.0,
+          "z": -82.71875
+        }
       },
       "inhabited_ly": 37.8832241483615,
       "claims": 8,
@@ -90,7 +105,12 @@
         "system_name": "Col 285 Sector BW-U c3-5",
         "distance_ly": 4993.220448788068,
         "distance_to_arrival_ls": 5.613948,
-        "seen_at": "2026-09-08T15:44:14Z"
+        "seen_at": "2026-09-08T15:44:14Z",
+        "place": {
+          "x": -154.09375,
+          "y": 98.875,
+          "z": -220.96875
+        }
       },
       "inhabited_ly": 4945.4818782210195,
       "claims": 333,

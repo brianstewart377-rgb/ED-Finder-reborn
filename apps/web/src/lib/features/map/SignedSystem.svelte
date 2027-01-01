@@ -21,7 +21,7 @@
     data-map-pick={row.id64}
     onclick={() => onpick(row.id64)}
   >
-    <Sign of={row.sign} size={23} number={row.number} />
+    <Sign of={row.sign} size={23} number={row.number} share={row.share} />
     <span class="what">
       <b>{row.name}</b>
       {#if row.words}<small>{row.words}</small>{/if}

@@ -2,7 +2,7 @@
   // The Map tab: the galaxy map as large as the window allows, with
   // everything that works it in one panel at its side: back to Find's
   // results, a system to go to, the camera, and the layers. Or it is on a view for
-  // one thing he is doing (Exobiology, Exploring), with signs of its own; the key for all the
+  // one thing he is doing (Exobiology, Exploring, Colonies), with signs of its own; the key for all the
   // layers is beside that one's (MapViewKeys).
   //
   // What the map shows is worked out from the address (the chosen system),
@@ -124,6 +124,7 @@
   import FlightLog from './FlightLog.svelte';
   import { createFlightLog } from './flight-log.svelte';
   import {
+    COLONIES_VIEW,
     EXOBIOLOGY_VIEW,
     EXPLORING_VIEW,
     LAYERS_VIEW,
@@ -132,6 +133,16 @@
     viewHref,
     whereToBuyHref,
   } from './map-href';
+  import ColoniesViewPanel from './ColoniesViewPanel.svelte';
+  import {
+    COLONIES_AIM,
+    COLONIES_ROWS,
+    coloniesView,
+    whoMayClaim,
+    type ColoniesRowId,
+  } from './colonies-view';
+  import ColonyCardParts from './ColonyCardParts.svelte';
+  import GoAndClaim from '$lib/features/claims/GoAndClaim.svelte';
   import MapCardParts from './MapCardParts.svelte';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
@@ -154,6 +165,7 @@
   import ExploringViewPanel from './ExploringViewPanel.svelte';
   import ExobiologyViewPanel from './ExobiologyViewPanel.svelte';
   import MapViewKeys, { type MapViewId } from './MapViewKeys.svelte';
+  import { createMyClaiming } from './my-claiming.svelte';
   import { createMyColonies } from './my-colonies.svelte';
   import { createMyExploring } from './my-exploring.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
@@ -191,6 +203,9 @@
   const noLayers = Object.fromEntries(
     Object.keys(layerPreferences.read().value).map((layer) => [layer, false]),
   ) as typeof on;
+
+  /** What the Colonies view asks for of the two layers that share its question. */
+  const CLAIMING = { colonies: true, planned: true };
 
   let galaxyMap = $state<ReturnType<typeof GalaxyMap>>();
   let phase = $state<'starting' | 'ready' | 'failed'>('starting');
@@ -247,17 +262,16 @@
   const askedView = $derived(page.url.searchParams.get('view'));
   /** The view that is open: asked for, or opened on its targets, or as the map was
    * used last where the address says nothing. */
-  const openView = $derived.by((): 'exobiology' | 'exploring' | null => {
+  const VIEWS = [EXOBIOLOGY_VIEW, EXPLORING_VIEW, COLONIES_VIEW] as const;
+  type OpenView = (typeof VIEWS)[number];
+  const isView = (one: string | null): one is OpenView =>
+    VIEWS.some((each) => each === one);
+  const openView = $derived.by((): OpenView | null => {
     if (logOpen || id !== null) return null;
-    if (askedView === EXOBIOLOGY_VIEW || askedView === EXPLORING_VIEW)
-      return askedView;
+    if (isView(askedView)) return askedView;
     if (askedView !== null) return null;
     if (buy !== null) return buy === TARGETS_ON_MAP ? 'exobiology' : null;
-    return $mapPanel.value['view:exobiology'] === true
-      ? 'exobiology'
-      : $mapPanel.value['view:exploring'] === true
-        ? 'exploring'
-        : null;
+    return VIEWS.find((one) => $mapPanel.value[`view:${one}`] === true) ?? null;
   });
   const inView = $derived(openView !== null);
   /** Which days Exploring is of: in the address, so that Back and a link have them. */
@@ -354,7 +368,9 @@
   const chosen = $derived(chosenSystem.chosen);
   const showing = $derived(chosenSystem.showing);
   const myJourneys = createMyJourneys(() => asks.journeys);
-  const myColonies = createMyColonies(() => asks);
+  const myColonies = createMyColonies(() =>
+    openView === 'colonies' ? CLAIMING : asks,
+  );
   const myNotes = createMyNotes();
   const myCarriers = createMyCarriers(() => asks.carriers);
   const myPlace = createMyPlace(() => on.me || inView);
@@ -544,6 +560,45 @@
         })
       : null,
   );
+  const claiming = createMyClaiming(
+    () => openView === 'colonies',
+    myColonies,
+    myNotes,
+    () => kept?.systems ?? [],
+    () => picked,
+  );
+  const coloniesOff = $derived(
+    new Set<ColoniesRowId>(
+      COLONIES_ROWS.filter(
+        (row) =>
+          // On a phone what cannot be claimed today starts off: there is little room.
+          !($mapPanel.value[`sign:${row}`] ?? row !== 'result-not-yet'),
+      ),
+    ),
+  );
+  const claimable = $derived(
+    openView === 'colonies'
+      ? coloniesView({
+          me: claiming.visitor ? null : lifeMe,
+          settled: claiming.settled,
+          colonies:
+            claiming.visitor === 'signed-out' ? [] : myColonies.colonies,
+          sites: claiming.sites,
+          clocks: claiming.clocks,
+          wanted: claiming.wanted,
+          results: kept?.systems ?? [],
+          before: Number(new URLSearchParams(kept?.search).get('offset')) || 0,
+          line: claiming.line,
+          ofIt: claiming.ofIt,
+          may: claiming.may,
+          commanders: claiming.commanders,
+          now: claiming.now,
+          off: coloniesOff,
+          picked,
+          phone: onPhone(),
+        })
+      : null,
+  );
   const lifeView = $derived.by(() => {
     if (openView !== 'exobiology') return null;
     return exobiologyView({
@@ -562,22 +617,26 @@
       room: onPhone() ? 1.7 : 1,
     });
   });
-  const view = $derived(lifeView ?? exploring);
-  /** What the view looks at: all of it, or where they are. */
-  let looksAt = $state<'all' | 'me'>('all');
+  const view = $derived(lifeView ?? exploring ?? claimable);
+  /** What the view looks at: its first look, all there is, or where they are. */
+  let looksAt = $state<'all' | 'whole' | 'me'>('all');
   const viewAim = $derived<MapAim | null>(
     view && looksAt === 'me' && lifeMe
       ? { ...aimAtAll(VIEW_ME_AIM, [lifeMe])!, pick: lifeMe.id64 }
-      : (view?.aim ?? null),
+      : looksAt === 'whole' && claimable?.whole
+        ? claimable.whole
+        : (view?.aim ?? null),
   );
-  function lookAt(what: 'all' | 'me'): void {
+  function lookAt(what: 'all' | 'whole' | 'me'): void {
     if (onPhone()) panelOpen = false;
     if (looksAt === what) galaxyMap?.centre();
     looksAt = what;
   }
-  function switchSign(row: KeyRowId | ExploringRowId): void {
+  function switchSign(row: KeyRowId | ExploringRowId | ColoniesRowId): void {
     const isOff =
-      signsOff.has(row as KeyRowId) || exploringOff.has(row as ExploringRowId);
+      signsOff.has(row as KeyRowId) ||
+      exploringOff.has(row as ExploringRowId) ||
+      coloniesOff.has(row as ColoniesRowId);
     mapPanel.set({ ...$mapPanel.value, [`sign:${row}`]: isOff });
   }
   /** Other days: the way is another one, and its systems. */
@@ -686,7 +745,9 @@
         ? VIEW_AIM
         : openView === 'exploring'
           ? exploringAim(span)
-          : id) ??
+          : openView === 'colonies'
+            ? COLONIES_AIM
+            : id) ??
       (tripOpen
         ? tripAimKey(tripOpen)
         : planOpen
@@ -743,13 +804,24 @@
         ? targets?.targets.find((one) => one.id64 === pickedSystem?.id64)?.what
         : undefined,
   );
+  /** The Colonies view has asked about it with all the others. */
+  const claimAsked = $derived(
+    openView === 'colonies' &&
+      pickedSystem !== null &&
+      claiming.has(pickedSystem.id64),
+  );
   const claims = createCanClaim(
-    () => (pickedSystem ? [parseId64(pickedSystem.id64)] : []),
+    () => (pickedSystem && !claimAsked ? [parseId64(pickedSystem.id64)] : []),
     // In a view nothing of the layers is asked for: then it waits for a card.
-    { mine: () => !inView || pickedSystem !== null },
+    { mine: () => !inView || (pickedSystem !== null && !claimAsked) },
   );
   /** What lives in the system on the card, and what they found there. */
-  const answers = createCardAnswers(() => pickedSystem?.id64 ?? null);
+  const answers = createCardAnswers(() =>
+    // In Colonies after what a port there would open.
+    openView === 'colonies' && claiming.opens === undefined
+      ? null
+      : (pickedSystem?.id64 ?? null),
+  );
   const cardFacts = $derived.by((): string[] => {
     if (!pickedSystem) return [];
     const that = pickedSystem.id64;
@@ -774,6 +846,14 @@
       return exploring?.days
         ? `Where you flew, ${exploring.days}`
         : 'Where you flew and what you found';
+    if (openView === 'colonies')
+      return (
+        // What was not read keeps nobody from a claim, and is not said as known.
+        (claiming.visitor || claiming.asked.sites === 'failed'
+          ? null
+          : whoMayClaim(claiming.may, claiming.commanders)) ??
+        'Where you can claim next'
+      );
     if (inView) {
       const who = life.where.chosen?.commander;
       return who
@@ -904,20 +984,22 @@
     // A view has no system and no search of its own, but for the targets.
     if (now === 'layers' || (now === 'exobiology' && buy !== null))
       beforeLog = { id, buy };
+    const opens = isView(to) ? to : null;
     if (to !== 'log')
       mapPanel.set({
         ...$mapPanel.value,
-        'view:exobiology': to === 'exobiology',
-        'view:exploring': to === 'exploring',
+        ...Object.fromEntries(
+          VIEWS.map((one) => [`view:${one}`, one === opens]),
+        ),
       });
     // Each has different systems on the map.
-    if (to === 'exobiology' || to === 'exploring' || inView) pick(null);
+    if (opens || inView) pick(null);
     looksAt = 'all';
     const { id: system, buy: search } = beforeLog;
     void goto(
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- both resolve the Map route
-      to === 'exobiology' || to === 'exploring'
-        ? viewHref(to)
+      opens
+        ? viewHref(opens)
         : to === 'log'
           ? mapHref(null, 'latest')
           : mapHref(id ?? system, null, search, withLayers(search)),
@@ -1071,17 +1153,20 @@
         <MapViewKeys
           value={logOpen ? 'log' : (openView ?? 'layers')}
           onchange={turnTo}
-        />
-        <button
-          bind:this={hidePanel}
-          type="button"
-          class="quiet-button hide"
-          aria-controls="map-tools"
-          aria-expanded="true"
-          data-map-panel-hide
-          onclick={() => void togglePanel(false)}
-          ><PanelLeftClose aria-hidden="true" size={17} />Hide</button
         >
+          {#snippet hide()}
+            <button
+              bind:this={hidePanel}
+              type="button"
+              class="quiet-button hide"
+              aria-controls="map-tools"
+              aria-expanded="true"
+              data-map-panel-hide
+              onclick={() => void togglePanel(false)}
+              ><PanelLeftClose aria-hidden="true" size={15} />Hide</button
+            >
+          {/snippet}
+        </MapViewKeys>
       </div>
       {#if logOpen}
         <FlightLog
@@ -1125,6 +1210,42 @@
             </div>
           {/snippet}
         </ExploringViewPanel>
+      {:else if claimable}
+        <ColoniesViewPanel
+          view={claimable}
+          {claiming}
+          colonies={myColonies}
+          off={coloniesOff}
+          {picked}
+          onswitch={switchSign}
+          onpick={pickFromList}
+        >
+          {#snippet camera()}
+            <div class="camera in-a-row" role="group" aria-label="Map camera">
+              {#if claimable.aim}
+                <button
+                  type="button"
+                  class="quiet-button"
+                  data-map-camera="chain"
+                  disabled={phase !== 'ready'}
+                  onclick={() => lookAt('all')}
+                  >{claimable.whole ? 'Newest chain' : 'All of it'}</button
+                >
+              {/if}
+              {#if claimable.whole}
+                <button
+                  type="button"
+                  class="quiet-button"
+                  data-map-camera="whole"
+                  disabled={phase !== 'ready'}
+                  onclick={() => lookAt('whole')}>All of it</button
+                >
+              {/if}
+              {#if !claimable.whole}{@render whereIAm()}{/if}
+              {@render wholeGalaxy()}
+            </div>
+          {/snippet}
+        </ColoniesViewPanel>
       {:else if lifeView}
         <ExobiologyViewPanel
           view={lifeView}
@@ -1529,7 +1650,7 @@
               <div class="on-phone" data-over-map>
                 <MapViewKeys
                   value={openView ?? 'layers'}
-                  log={false}
+                  whole={false}
                   onchange={turnTo}
                 />
               </div>
@@ -1576,7 +1697,9 @@
                 haul={myColonies.every?.some(
                   (one) => one.id64 === pickedSystem.id64 && isInHaul(one),
                 )}
-                claim={claims.line(pickedSystem.id64)}
+                claim={claimAsked
+                  ? claiming.line(pickedSystem.id64)
+                  : claims.line(pickedSystem.id64)}
                 note={myNotes.of(pickedSystem.id64)}
                 onaround={pickedSystem.id64 === id ||
                 !(on.stars || mapData.been)
@@ -1585,13 +1708,34 @@
                 onclose={closeCard}
               >
                 {#snippet parts()}
+                  {#if claimable}
+                    <ColonyCardParts
+                      name={pickedSystem.name}
+                      lines={claimable.lines.get(pickedSystem.id64) ?? []}
+                      opens={claiming.opens}
+                    />
+                  {/if}
                   <MapCardParts
                     system={pickedSystem}
-                    lines={view?.lines.get(pickedSystem.id64) ?? []}
+                    lines={(claimable
+                      ? null
+                      : view?.lines.get(pickedSystem.id64)) ?? []}
                     {answers}
                     whose={life.where.whose}
                     told={cardFacts}
                   />
+                {/snippet}
+                {#snippet first()}
+                  {@const line = claimable && claiming.line(pickedSystem.id64)}
+                  {#if line?.tone === 'yes' && line.seller && line.inReach}
+                    <GoAndClaim
+                      system={line.inReach}
+                      name={pickedSystem.name}
+                      seller={line.seller}
+                      commander={line.commander}
+                      main
+                    />
+                  {/if}
                 {/snippet}
                 {#snippet more()}
                   <NextInEdmc
@@ -1666,9 +1810,9 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1rem;
     min-height: 0;
-    padding: 0.8rem 0.9rem 1rem;
+    padding: 0.8rem 0.9rem;
     overflow: auto;
     scrollbar-width: thin;
   }
@@ -1685,31 +1829,24 @@
     padding: 0.3rem 0.75rem;
     font-size: 0.8rem;
   }
+  /* At a desk every layer is in the window without scrolling. */
   .tools-top {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem;
-    /* At a desk every layer is in the window without scrolling. */
-    margin-bottom: -0.65rem;
+    margin-bottom: -0.45rem;
   }
-  /* Beside the keys of the views, and as tall as they are. */
   .tools-top .hide {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    padding: 0.3rem;
-    font-size: 0.75rem;
+    min-height: 1.75rem;
+    padding-block: 0.15rem;
   }
   .map-tools h2 {
-    margin: 0 0 0.7rem;
+    margin: 0 0 0.45rem;
     font-size: 1.25rem;
-    line-height: 1.5;
+    line-height: 1.25;
   }
   .camera {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
-    margin-top: 0.6rem;
+    margin-top: 0.5rem;
   }
   .camera button {
     max-width: 100%;

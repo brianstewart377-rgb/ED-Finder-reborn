@@ -12,7 +12,7 @@
     type MyRouteState,
   } from '$lib/features/route/my-route.svelte';
   import { tonnes } from './haul';
-  import { isTheirs, type Share } from './share-out';
+  import { isTheirs, type Share, type ShareInOrder } from './share-out';
   import StopsToSend from './StopsToSend.svelte';
 
   let {
@@ -25,7 +25,7 @@
   }: {
     route: MyRouteState;
     answer: HaulSellersAnswer;
-    shares: readonly [Share, Share];
+    shares: readonly [ShareInOrder, ShareInOrder];
     stale?: boolean;
     bringTo: (answer: HaulSellersAnswer) => readonly RouteStop[];
     /** Each the whole list, after all. */
@@ -136,6 +136,7 @@
           {stale}
           bringTo={bringTo(own(share))}
           quiet
+          order={share.order}
         />
       </section>
     {/each}

@@ -113,6 +113,8 @@ class Seller:
     distance_to_arrival_ls: Optional[float]
     # When anybody last sent in what the station offers.
     seen_at: Optional[datetime]
+    # Where its system is, for the line to it on the map.
+    place: Optional[tuple[float, float, float]] = None
 
 
 @dataclass(frozen=True)
@@ -152,7 +154,8 @@ SELECT s.id64,
 # LIMIT 1 above it stops asking at the first that sells: neither is a sort.
 SELLERS_SQL: Final[str] = """
 SELECT asked.id64, home.ly AS inhabited_ly, seller.system_id64, place.name AS system_name, seller.ly,
-       seller.station_name, kind.display_name AS station_type, seller.distance_from_arrival_ls, seller.seen_at
+       seller.station_name, kind.display_name AS station_type, seller.distance_from_arrival_ls, seller.seen_at,
+       place.x_ly AS seller_x, place.y_ly AS seller_y, place.z_ly AS seller_z
   FROM {schema}.systems asked
   LEFT JOIN LATERAL (
       SELECT a.position <-> cube(array[asked.x_ly, asked.y_ly, asked.z_ly]) AS ly
@@ -245,6 +248,24 @@ async def sellers_kept(conn: Any) -> bool:
         await conn.fetchval(f"SELECT EXISTS (SELECT 1 FROM {SELLERS})"))
 
 
+async def that_sell(conn: Any, systems: Sequence[int]) -> Optional[set[int]]:
+    """Which of these systems sell claims, by the list the nightly work keeps: one
+    look by number for each. None while there is no such list: then it is not known."""
+    if not await sellers_kept(conn):
+        return None
+    return {int(row["system_id64"]) for row in await conn.fetch(
+        f"SELECT system_id64 FROM {SELLERS} WHERE system_id64 = ANY($1::bigint[])", sorted(set(systems)))}
+
+
+def seller_of(row: Mapping[str, Any]) -> Seller:
+    """A station that sells claims, from a row of one of the two questions that find them."""
+    arrival = row["distance_from_arrival_ls"]
+    here = (row["seller_x"], row["seller_y"], row["seller_z"])
+    return Seller(row["station_name"], row["station_type"], int(row["system_id64"]), row["system_name"],
+                  float(row["ly"]), None if arrival is None else float(arrival), row["seen_at"],
+                  None if here[0] is None else (float(here[0]), float(here[1]), float(here[2])))
+
+
 def with_seller(state: ClaimState, row: Mapping[str, Any]) -> ClaimState:
     """The state with where its claim is sold. The number of claims goes by the
     nearest place known to sell one. Where none is known, the nearest
@@ -255,9 +276,7 @@ def with_seller(state: ClaimState, row: Mapping[str, Any]) -> ClaimState:
         least = None if inhabited is None else claims_at_least(inhabited)
         return ClaimState(state.system_id64, state.status, state.building, state.station_seen_at,
                           None, inhabited, None if least == 1 else least)
-    arrival = row["distance_from_arrival_ls"]
-    seller = Seller(row["station_name"], row["station_type"], int(row["system_id64"]), row["system_name"],
-                    float(row["ly"]), None if arrival is None else float(arrival), row["seen_at"])
+    seller = seller_of(row)
     return ClaimState(state.system_id64, state.status, state.building, state.station_seen_at,
                       seller, inhabited, claims_at_least(seller.distance_ly))
 
@@ -319,4 +338,4 @@ async def load(conn: Any, schema: str, systems: Sequence[int]) -> list[ClaimStat
     return [states[one] for one in asked if one in states]
 
 
-__all__ = ["CLAIM_REACH_LY", "MAX_SYSTEMS", "NEIGHBOURS", "ClaimState", "Seller", "load"]
+__all__ = ["CLAIM_REACH_LY", "MAX_SYSTEMS", "NEIGHBOURS", "ClaimState", "Seller", "load", "that_sell"]

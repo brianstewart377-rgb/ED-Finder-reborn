@@ -7,7 +7,8 @@
  * second time. Six-sided is life, four-sided is a sample of yours, a tick is done,
  * a star is found first, half a disc is half done, cross-hairs are worth a map. An
  * hourglass is a neutron star, a ball with a line through it a black hole, a dot in a
- * ring a white dwarf and a globe an earth-like world.
+ * ring a white dwarf and a globe an earth-like world. A house is a system of theirs, a
+ * flag and a disc are where a claim could go: filled today, hollow not yet.
  */
 export type SignId =
   | 'target'
@@ -24,7 +25,13 @@ export type SignId =
   | 'white-dwarf'
   | 'earth-like'
   | 'me'
-  | 'sell';
+  | 'sell'
+  | 'colony'
+  | 'building'
+  | 'flag'
+  | 'flag-not-yet'
+  | 'result'
+  | 'result-not-yet';
 
 export type Sign = Readonly<{
   /** The name of its colour (app.css). */
@@ -36,6 +43,8 @@ export type Sign = Readonly<{
   line?: string;
   /** Dark, on what is filled. */
   cut?: string;
+  /** Filled from its foot up, as far as it is done (`Mark.share`). */
+  fills?: string;
   /** Drawn smaller than the others: it is there, and asks for nothing. */
   small?: boolean;
 }>;
@@ -45,6 +54,16 @@ const SQUARE =
   'M6 3H18A3 3 0 0 1 21 6V18A3 3 0 0 1 18 21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3Z';
 
 const RING = 'M21 12A9 9 0 1 1 3 12 9 9 0 1 1 21 12Z';
+
+/** People live there, and it is theirs. */
+const HOUSE = 'M12 1.8 22.2 10.4V22H1.8V10.4Z';
+/** A swallow-tailed flag on its pole. */
+const FLAG = 'M4 1.5H21.5L17 7.25 21.5 13H7V22.5H4Z';
+/** From the top of what fills to its foot, in the box of 24. */
+const FILLS = { top: 2, foot: 22 };
+/** Where the filled part of a sign begins, for a share from 0 to 1. */
+export const filledFrom = (share: number): number =>
+  FILLS.foot - (FILLS.foot - FILLS.top) * Math.min(1, Math.max(0, share));
 
 export const SIGNS: Readonly<Record<SignId, Sign>> = {
   target: { tone: '--mark-life', fill: HEXAGON },
@@ -111,4 +130,10 @@ export const SIGNS: Readonly<Record<SignId, Sign>> = {
     fill: 'M12 2 22 9.5V22H2V9.5Z',
     cut: 'M8 15.5H16M12 11.5V19.5',
   },
+  colony: { tone: '--mark-home', fill: HOUSE, cut: 'M12 21.5V14.5' },
+  building: { tone: '--mark-home', body: HOUSE, line: HOUSE, fills: HOUSE },
+  flag: { tone: '--mark-claim', fill: FLAG },
+  'flag-not-yet': { tone: '--mark-claim', body: FLAG, line: FLAG },
+  result: { tone: '--mark-result', fill: RING },
+  'result-not-yet': { tone: '--mark-result', body: RING, line: RING },
 };

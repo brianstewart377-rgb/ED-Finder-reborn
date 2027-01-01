@@ -182,7 +182,8 @@ class HaulSellersAnswer(BaseModel):
     # False when the build's system is not in the galaxy data, so nothing could be looked up.
     position_known: bool
     goods: list[HaulGoodSellers]
-    # Up to five stations that cover the most tonnes, nearest first.
+    # Up to five stations that cover the most tonnes, nearest first from where the search looked. The page puts
+    # them in the order of the shortest way (shortest-way.ts).
     stops: list[HaulStop]
     # Set when a stop is a very long flight from its star (over 50,000 ls) and other stops, one more at most, would avoid it.
     shorter_flights: Optional[HaulShorterFlights] = None

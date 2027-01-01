@@ -35,6 +35,7 @@
     onaround,
     onclose,
     parts,
+    first,
     more,
   }: {
     system: MapSystem;
@@ -57,6 +58,8 @@
     onclose: () => void;
     /** What is there for the member: the life, and what they found. */
     parts?: Snippet;
+    /** What there is to do here, before the ways from it. */
+    first?: Snippet;
     /** Another key or two, after the ones that go somewhere. */
     more?: Snippet;
   } = $props();
@@ -149,6 +152,7 @@
     {/if}
     {#if !phone.current || stops.length}{@render parts?.()}{/if}
   </div>
+  {@render first?.()}
   <nav aria-label={`Where to go from ${system.name}`}>
     <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}
       >System page</a

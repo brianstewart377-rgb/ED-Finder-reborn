@@ -337,7 +337,7 @@
     align-items: center;
     gap: 0.45rem;
     min-width: 0;
-    min-height: 2.2rem;
+    min-height: 2.1rem;
     padding: 0;
     border: 0;
     border-radius: var(--radius-sm);
