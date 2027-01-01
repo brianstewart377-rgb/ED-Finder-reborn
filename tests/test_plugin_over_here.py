@@ -279,8 +279,8 @@ def test_to_and_fro_between_two_finished_systems_the_name_is_copied_once_for_eac
     assert len(clipboard.ui["copied_there"]) == window.DONE_KEPT and 1 not in clipboard.ui["copied_there"]
     # While they shop the same name is wanted at every round: it is another each time, and each is copied.
     before = len(clipboard.copied)
-    for found in ((("r", 0, 1, 7), "Sol"), (("r", 0, 1, 8), "Achenar"), (("r", 0, 1, 7), "Sol")):
-        done[0] = found
+    for stop in ((("r", 0, 1, 7), "Sol"), (("r", 0, 1, 8), "Achenar"), (("r", 0, 1, 7), "Sol")):
+        done[0] = stop
         plugin._copy_when_done()
     assert clipboard.copied[before:] == ["Sol", "Achenar", "Sol"]
 
