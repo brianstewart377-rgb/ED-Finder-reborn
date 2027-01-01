@@ -54,7 +54,8 @@ const said = (...parts: (string | false | null)[]): string[] =>
 const howFar = (one: ExobiologyPlanetLife): string | false =>
   !one.done &&
   one.sampled > 0 &&
-  `${one.sampled} of ${one.biological_signals ?? '?'} sampled`;
+  Boolean(one.biological_signals) &&
+  `${one.sampled} of ${one.biological_signals} sampled`;
 
 /** A planet of which the view has nothing: by what became of their samples. */
 function signOf(one: ExobiologyPlanetLife): SignId {
@@ -67,6 +68,10 @@ function signOf(one: ExobiologyPlanetLife): SignId {
 /** "D 4" of My samples' "Planet D 4"; null where the journals name no planet. */
 export const shortPlanet = (planet: string): string | null =>
   /^Planet (.+)$/u.exec(planet)?.[1] ?? null;
+
+/** A line that is about what they sampled there. */
+const isSample = ({ sign }: CardLine): boolean =>
+  sign === 'aboard' || sign === 'lost';
 
 /** The lines of the view, each with what lives on its planet, and after them the
  * other planets with life. Without an answer the view's own lines stand alone. */
@@ -83,12 +88,19 @@ export function lifeLines(
     const here = planets.find(({ name }) => name === line.planet)?.one;
     if (!here) return line;
     // What they sampled is named by the line itself; of the others, what is there.
-    const sample = line.sign === 'aboard' || line.sign === 'lost';
+    const sample = isSample(line);
+    const toldBelow = ofView.some(
+      (other) => isSample(other) && other.planet === line.planet,
+    );
     return {
       ...line,
       says: sample
         ? said(...line.says, howFar(here))
-        : said(lifeOnPlanet(here), ...line.says, sampledBefore(here)),
+        : said(
+            lifeOnPlanet(here),
+            ...line.says,
+            !toldBelow && sampledBefore(here),
+          ),
     };
   });
   const soldHere = planets.some(({ one }) =>

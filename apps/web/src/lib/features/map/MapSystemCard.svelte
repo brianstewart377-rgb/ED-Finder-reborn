@@ -277,12 +277,20 @@
   nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
+  /* Three to a line where they can be: what is said of the system needs the room. */
   nav > :global(.secondary-button) {
     min-height: 2.25rem;
     margin: 0;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.8rem;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.77rem;
+  }
+  /* On a phone its keys need the whole width to be three to a line. */
+  @media (max-width: 30rem) {
+    .map-card {
+      width: 100%;
+      padding-inline: 0.85rem;
+    }
   }
 </style>

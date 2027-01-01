@@ -131,6 +131,10 @@ describe('the life of a system on its card', () => {
       'Bacterium Aurasus, on board, not sold',
       '1 of 3 sampled',
     ]);
+    // The same planet can be a target for the rest: it does not say so again.
+    const both = lifeLines([{ ...TARGET, planet: 'A 7' }, aboard], answer);
+    expect(both.lines[0].says).toEqual(['likely Bacterium Aurasus and 2 more']);
+    expect(both.lines[1].says).toContain('1 of 3 sampled');
   });
 
   it('lists six planets, never fewer than the view has signs of, and says how many more', () => {

@@ -231,6 +231,21 @@ describe('What a member does on the Exobiology page', () => {
       cy.intercept('GET', '/api/v1/exobiology/flown-past*', {
         fixture: 'journeys/exobiology-flown-past.json',
       });
+      // And its card of a system: what lives there, and what their journals say.
+      cy.intercept('GET', '/api/v1/exobiology/system/*', {
+        fixture: 'journeys/exobiology-system.json',
+      }).as('lives');
+      cy.intercept('GET', '/api/v1/journal/systems/*/firsts', (request) =>
+        request.reply({
+          system_id64: new URL(request.url).pathname.split('/').at(-2),
+          visits: 1,
+          first_visited_at: '2026-12-20T20:00:00Z',
+          last_visited_at: '2026-12-20T20:00:00Z',
+          by_commander: [],
+          every_body_scanned: true,
+          bodies: [],
+        }),
+      );
       cy.contains('button', 'First 10 in a good order').click();
       cy.get('[data-testid=exo-order-said]').should(
         'contain.text',
@@ -269,6 +284,25 @@ describe('What a member does on the Exobiology page', () => {
           cy.get('#map-tools').should(([panel]) =>
             expect(panel.scrollWidth).to.be.at.most(panel.clientWidth),
           );
+          cy.get('@lives.all').should('have.length', 0);
+          cy.get('#map-tools [data-map-pick]').first().click();
+          cy.get('[data-map-card]')
+            .should('contain.text', 'Target 1: ')
+            .and('contain.text', 'Stratum Tectonicas and 6 more')
+            .and('contain.text', 'Every body scanned by you');
+          cy.contains('[data-map-card] a', 'System page').should('be.visible');
+          cy.contains('[data-map-card] button', 'Add to trip').should(
+            'be.visible',
+          );
+          cy.get('[data-map-card]').should(([card]) => {
+            expect(card.scrollWidth).to.be.at.most(card.clientWidth);
+            expect(card.getBoundingClientRect().bottom).to.be.at.most(height);
+          });
+          cy.checkA11y('[data-map-card]');
+          nothingScrollsSideways();
+          cy.get('@lives.all').should('have.length', 1);
+          cy.get('[data-map-card] .map-card-close').click();
+          if (width < 900) cy.contains('button', 'Key and list').click();
           cy.get('#map-tools [data-map-sign=passed]')
             .click()
             .should('have.attr', 'aria-checked', 'false');
