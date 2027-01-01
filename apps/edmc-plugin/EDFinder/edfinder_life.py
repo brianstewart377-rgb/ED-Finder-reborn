@@ -90,6 +90,10 @@ SAMPLES = 3
 LEFT_BEHIND = 50.0
 # A line of the game's is news for so long: for a note at the top of the screen.
 NEWS_SECONDS = 60.0
+# Status.json's ``Flags2``, bit 19: the frame shift drive is charging for a jump to another system ("Fsd
+# hyperdrive charging" in Frontier's journal manual, Status File). ``Flags`` bit 17, "Fsd Charging" there and
+# ``FlagsFsdCharging`` in EDMC's edmc_data.py, is set for a hop into supercruise too, and is not asked.
+HYPERDRIVE_CHARGING = 1 << 19
 
 # What ED-Finder says became of a sample from before, and the words for each.
 ON_BOARD, SOLD, LOST, GONE = "on_board", "sold", "lost", "gone"
@@ -667,9 +671,9 @@ class Planets:
         self.mapped: Optional[int] = None
         # The one that stands first.
         self.top: Optional[Planet] = None
-        # The bodies they were told of when they came near, and whether of the one they leave behind.
+        # The bodies they were told of when they came near, and the planets they were told they leave behind.
         self.neared: "set[int]" = set()
-        self.said_left = False
+        self.said_left: "list[Planet]" = []
         # ED-Finder says that they finished a sample here that this PC's game has no line of, and did not lose it; and on how
         # many planets here their journals count more life than they took.
         self.been = False
@@ -1084,12 +1088,13 @@ class Planets:
             kinds_of_life(left or 0), worth.words() if worth is not None else "map it to see what they are" if left != 1 else "map it to see what it is") if word))
 
     def _left_behind(self) -> Optional[Note]:
-        """As they jump away, once: the best planet here that nobody has walked on, where that likely
-        pays well."""
+        """As the drive charges for a jump away, or as they jump: the best planet here that nobody has walked
+        on, where that likely pays well. Once for a planet: who calls the jump off, samples there and leaves
+        is told of the next one."""
         best = next((planet for planet in self._worth_it() if planet.group() == 0 and planet.walked is False and planet.judged()), None)
-        if self.said_left or best is None or best.pays() * best.bonus() < LEFT_BEHIND:
+        if best is None or any(best is one for one in self.said_left) or best.pays() * best.bonus() < LEFT_BEHIND:
             return None
-        self.said_left = True
+        self.said_left.append(best)
         spot = best.spot()
         return Note("You are leaving %s unsampled" % best.name, " · ".join(one for one in (
             spot.pays, spot.distance,
@@ -1235,6 +1240,8 @@ class Life:
         # The window has been told, and has not looked yet: a journal read from its
         # start does not tell it once for each line.
         self.told = False
+        # Status.json last said that the drive is charging for a jump to another system.
+        self.charging = False
 
     def follow(self, fid: str) -> None:
         with self.lock:
@@ -1260,6 +1267,28 @@ class Life:
             return
         if changed:
             self._tell()
+
+    def status(self, entry: Any) -> None:
+        """Status.json, as EDMC hands it over: when the drive begins to charge for a jump to another system,
+        what they leave behind is said then, while the jump can still be called off. The line of the jump
+        itself (``StartJump``) says it where this did not. Not for a hop into supercruise."""
+        flags = entry.get("Flags2") if isinstance(entry, dict) else None
+        charging = a_body(flags) and bool(flags & HYPERDRIVE_CHARGING)
+        if charging == self.charging:
+            return
+        self.charging = charging
+        if not charging:
+            return
+        # What was written before EDMC was started is no news.
+        at = seconds_of(entry.get("timestamp"))
+        if at is not None and self.now() - at >= NEWS_SECONDS:
+            return
+        hauls = self.hauls()
+        with self.lock:
+            planets = self._shown()
+            note = planets._left_behind() if planets is not None else None
+        if note is not None and not hauls:
+            self.on_note(note)
 
     def before(self, fid: str, entry: dict) -> None:
         """A line of a journal that the game has done with, for what they scanned and sampled then.

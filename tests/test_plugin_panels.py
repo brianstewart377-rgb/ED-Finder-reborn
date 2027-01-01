@@ -535,6 +535,92 @@ def test_as_they_jump_away_from_something_good_that_is_said_once(flying):
     assert notes(flying.screen)
 
 
+FSD_CHARGING, HYPERDRIVE_CHARGING = 1 << 17, 1 << 19
+
+
+def drive(flags=0, flags2=0, at=AT):
+    """MADE UP in the shape of the game's Status.json, which EDMC hands over whole: ``Flags`` bit 17 is "Fsd
+    Charging" (``FlagsFsdCharging`` in EDMC's own edmc_data.py), set for supercruise too; ``Flags2`` bit 19 is
+    "Fsd hyperdrive charging" in Frontier's journal manual (Status File): a jump to another system."""
+    return {"timestamp": at, "event": "Status", "Flags": 16842765 | flags, "Flags2": flags2, "Pips": [4, 8, 0]}
+
+
+def test_what_they_leave_is_said_as_the_drive_charges_for_a_jump_away_and_not_again_when_the_jump_begins(flying):
+    assert plugin.having("HYPERDRIVE_CHARGING")[0].HYPERDRIVE_CHARGING == HYPERDRIVE_CHARGING
+    told = ["You are leaving A 2 unsampled", "21 M, or 104 M with the bonus · 812 ls · 0.24 g"]
+    # Charging for a hop into supercruise, inside the system: nothing is left behind.
+    for status in (drive(), drive(FSD_CHARGING), drive(), {"timestamp": AT, "event": "Status", "Flags": 0}, None):
+        flying.life.status(status)
+        flying.look()
+        assert not notes(flying.screen)
+    looked = []
+    flying.life.hauls = lambda: bool(looked.append(1))
+    flying.life.status(drive(FSD_CHARGING, HYPERDRIVE_CHARGING))
+    flying.look()
+    assert notes(flying.screen) == told
+    flying.look(9)
+    # The game writes the file again and again while it charges, and then the jump begins: said once,
+    # and looked into once, not with every writing of the file.
+    for pips in ([2, 8, 2], [0, 8, 4]):
+        flying.life.status({**drive(FSD_CHARGING, HYPERDRIVE_CHARGING), "Pips": pips})
+    assert len(looked) == 1
+    flying.say(away())
+    flying.look()
+    assert not notes(flying.screen)
+
+
+def test_who_calls_the_jump_off_and_samples_there_is_told_of_the_next_planet_when_they_leave(flying):
+    charging = drive(FSD_CHARGING, HYPERDRIVE_CHARGING)
+    flying.life.status(charging)
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 2 unsampled"
+    flying.look(9)
+    # They let go of the key and charge again without having been there: they know.
+    flying.life.status(drive())
+    flying.life.status(charging)
+    flying.look()
+    assert not notes(flying.screen)
+    flying.life.status(drive())
+    # All of A 2 is sampled: the next time it is A 1 that they leave.
+    flying.say(mapped(2, "Stratum"), near(2), *(sampled(2, "Stratum", scan) for scan in ("Log", "Sample", "Sample", "Analyse")))
+    # The notes of coming near and of the third sample have gone by.
+    for _ in range(3):
+        flying.look(9)
+    assert not notes(flying.screen)
+    flying.life.status(charging)
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 1 unsampled"
+
+
+def test_the_jump_itself_still_says_it_where_the_file_did_not_and_an_old_file_says_nothing(flying):
+    # A Status.json from before EDMC was started: the drive charged then.
+    flying.life.status(drive(FSD_CHARGING, HYPERDRIVE_CHARGING, at="2026-12-26T12:10:00Z"))
+    flying.look()
+    assert not notes(flying.screen)
+    flying.say(away())
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 2 unsampled"
+
+
+def test_edmc_hands_the_file_over_and_not_the_betas_and_not_while_they_shop(flying, monkeypatch):
+    monkeypatch.setattr(plugin.wiring, "_srv", None)
+    charging = drive(FSD_CHARGING, HYPERDRIVE_CHARGING)
+    plugin.dashboard_entry("Test Commander One", True, charging)
+    flying.look()
+    assert not notes(flying.screen) and not flying.life.charging
+    # With stops to buy at, what is left behind on each trip is no loss.
+    flying.life.hauls = lambda: True
+    plugin.dashboard_entry("Test Commander One", False, charging)
+    flying.look()
+    assert not notes(flying.screen) and flying.life.charging
+    flying.life.hauls = lambda: False
+    plugin.dashboard_entry("Test Commander One", False, drive())
+    flying.say(jumped(), *THE_SYSTEM)
+    plugin.dashboard_entry("Test Commander One", False, charging)
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 2 unsampled"
+
+
 def test_nothing_is_said_of_what_is_poor_or_walked_on_or_not_known_or_left_while_hauling(flying, monkeypatch):
     for system in (planet("A 1", 1, walked=True, life=5), planet("A 1", 1, life=None),
                    # The game did not say whether anyone has walked there.

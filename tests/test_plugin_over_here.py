@@ -31,6 +31,9 @@ class Target:
     def in_short(self):
         return self.now
 
+    def at_the_map(self):
+        return self.now[1] if self.now is not None else None
+
 
 class Trip:
     def __init__(self, after="Sol"):
@@ -60,7 +63,7 @@ def here(monkeypatch):
     """A commander in a scanned system with a next target; ``here.say(...)`` is the game's lines."""
     life, target = plugin.Life(), Target()
     for name, value in (("_life", life), ("_target", target), ("_route", None), ("_watcher", plugin.Watcher()),
-                        ("_game_runs", None)):
+                        ("_game_runs", None), ("_where", {})):
         monkeypatch.setattr(plugin.wiring, name, value)
     monkeypatch.setattr(plugin, "_ui", {})
 
@@ -302,7 +305,8 @@ def test_with_a_stop_left_its_name_is_copied_each_time_the_galaxy_map_opens(clip
     assert music("GalaxyMap", "SystemMap", "GalaxyMap") == ["Sol"]
     assert clipboard.said == ["Copied the next system: Sol"]
     assert music("Supercruise", "GalaxyMap") == ["Sol"] and music("NoTrack") == []
-    # Without a stop to go to, in the beta or with the box empty what they have copied is left alone.
+    # Without a stop to go to and without a next target, in the beta or with the box empty what they have copied is left alone.
+    clipboard.target.now = None
     following[0] = None
     assert music("GalaxyMap", "NoTrack") == []
     following[0] = "Sol"
@@ -310,8 +314,54 @@ def test_with_a_stop_left_its_name_is_copied_each_time_the_galaxy_map_opens(clip
     clipboard.config.set(plugin.COPY_SETTING, "")
     assert music("GalaxyMap", "NoTrack") == []
     clipboard.config.set(plugin.COPY_SETTING, plugin.YES)
+    monkeypatch.setattr(plugin.wiring, "_target", None)
     monkeypatch.setattr(plugin.wiring, "_route", None)
     assert music("GalaxyMap", None) == []
+
+
+def music(clipboard, *tracks, is_beta=False) -> "list[str]":
+    """MADE UP from the game's field names: it writes a line with each change of its music. What was copied with them."""
+    before = len(clipboard.copied)
+    for track in tracks:
+        plugin.journal_entry("Test Commander One", is_beta, HOME, None, {"event": "Music", "MusicTrack": track}, {})
+    return clipboard.copied[before:]
+
+
+def test_without_a_trip_the_next_targets_name_is_copied_each_time_the_galaxy_map_opens(clipboard, monkeypatch):
+    # Two planets with life are left here, so nothing is "surely done": the map copies it all the same, as for a trip.
+    plugin._copy_when_done()
+    assert clipboard.copied == [] and music(clipboard, "Exploration", "SystemMap") == []
+    assert music(clipboard, "GalaxyMap", "SystemMap", "GalaxyMap") == ["Achenar"]
+    assert clipboard.said == ["Copied the next system: Achenar"]
+    # The panel over the game says that it is copied.
+    told = plugin.wiring._over_panel()
+    assert told.after == ("Achenar", "2 jumps") and told.copied is True
+    # Once for each opening, and the target of that moment.
+    clipboard.target.now = (HOME_ADDRESS, "Sol", "1 jump", True)
+    assert music(clipboard, "Supercruise", "GalaxyMap") == ["Sol"]
+    # No next target, the beta, the box empty: what they have copied is left alone.
+    clipboard.target.now = None
+    assert music(clipboard, "NoTrack", "GalaxyMap") == []
+    clipboard.target.now = (HOME_ADDRESS, "Sol", "1 jump", False)
+    assert music(clipboard, "NoTrack", "GalaxyMap", is_beta=True) == []
+    clipboard.config.set(plugin.COPY_SETTING, "")
+    assert music(clipboard, "NoTrack", "GalaxyMap") == []
+    clipboard.config.set(plugin.COPY_SETTING, plugin.YES)
+    assert music(clipboard, "NoTrack", "GalaxyMap") == ["Sol"]
+
+
+def test_a_lists_stop_goes_before_the_next_target_and_the_system_they_are_in_is_never_copied(clipboard, monkeypatch):
+    trip, following = Trip(), ["Sol"]
+    trip.at_the_map, trip.entry = lambda: following[0], lambda *line: None
+    monkeypatch.setattr(plugin.wiring, "_route", trip)
+    assert music(clipboard, "GalaxyMap", "NoTrack") == ["Sol"]
+    # The game has said where they are: that name is not put on the clipboard, whoever gives it.
+    plugin.journal_entry("Test Commander One", False, "Sol", None, jumped(10477373803, name="Sol"), {})
+    assert music(clipboard, "GalaxyMap", "NoTrack") == []
+    following[0] = None
+    assert music(clipboard, "GalaxyMap", "NoTrack") == ["Achenar"]
+    plugin.journal_entry("Test Commander One", False, "Achenar", None, jumped(3932277478106, name="Achenar"), {})
+    assert music(clipboard, "GalaxyMap", "NoTrack") == []
 
 
 def test_a_system_without_life_is_done_once_its_last_body_is_scanned(clipboard):

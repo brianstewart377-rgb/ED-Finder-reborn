@@ -175,6 +175,19 @@ decided. The words on the page are in the pull requests.
   system). The plugin marks them and says "sold" or "lost before", and "You
   sampled all of it here before" where nothing else is left. Nothing new is
   sent or stored. The system's page says the same of each planet.
+- **Leaving a system (1 January 2027).** Two joins of an evening without a
+  trip. Opening the galaxy map copied only a trip's next stop; now, with no
+  list that leads anywhere, it copies the next target's name, each time the
+  map opens, under the same box, also while life is left where he is, and
+  never the system he is in (`edfinder_window._at_the_map`,
+  `edfinder_target.at_the_map`). And "You are leaving A 1 unsampled" came with
+  the journal's `StartJump`, when the jump can no longer be stopped: it is now
+  said when Status.json's `Flags2` has bit 19, "Fsd hyperdrive charging" in
+  Frontier's journal manual (Status File). `Flags` bit 17, "Fsd Charging", is
+  set for a hop into supercruise too and is not asked. `StartJump` still says
+  it where the file did not. It is said once for a planet and no longer once
+  for a system, so who stays for one planet is told of the next. Not tried in
+  the game: how many seconds the charge leaves. Nothing is sent for either.
 - **A panel that was not there (plugin 0.25.1; the owner, 28 December).** On
   one PC the system's panel and its example had gone, while the tracker's
   panel came. Run in EDMC beside EDMCModernOverlay 0.9.2 itself, plugin 0.25.0

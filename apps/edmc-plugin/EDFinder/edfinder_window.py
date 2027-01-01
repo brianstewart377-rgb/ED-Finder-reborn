@@ -207,17 +207,20 @@ GALAXY_MAP, MAPS = "GalaxyMap", ("GalaxyMap", "SystemMap")
 
 def _at_the_map(entry: Any) -> None:
     """The galaxy map opens: the next stop of what they sent goes on the clipboard, whatever they
-    have copied since. Once for each opening, so that a name they copy inside the map stays, also
-    when they look at a system from there and come back."""
+    have copied since; with no list that leads anywhere, the next target. Once for each opening, so
+    that a name they copy inside the map stays, also when they look at a system from there and come
+    back. Never the name of the system they are in."""
     if not isinstance(entry, dict) or entry.get("event") != "Music":
         return
     track, was_open = entry.get("MusicTrack"), _ui.get("map_open")
     _ui["map_open"] = track in MAPS and (was_open or track == GALAXY_MAP)
     frame = _ui.get("frame")
-    if was_open or track != GALAXY_MAP or frame is None or wiring._route is None or not _copy_choice().on():
+    if was_open or track != GALAXY_MAP or frame is None or not _copy_choice().on():
         return
-    name = wiring._route.at_the_map()
-    if name is not None:
+    name = wiring._route.at_the_map() if wiring._route is not None else None
+    if name is None and wiring._target is not None:
+        name = wiring._target.at_the_map()
+    if name is not None and name != wiring._where.get("name"):
         _copied(frame, name)
 
 

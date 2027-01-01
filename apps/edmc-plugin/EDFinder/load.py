@@ -360,8 +360,14 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
 
 
 def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
-    """Status.json, each time the game has written it anew. Only the SRV's warning reads it, and
-    nothing of it is sent. It comes often: edfinder_srv.py drops at once what says nothing new."""
+    """Status.json, each time the game has written it anew. The SRV's warning reads it, and the note of
+    what they leave behind as the drive charges for a jump; nothing of it is sent. It comes often:
+    edfinder_srv.py and edfinder_life.py drop at once what says nothing new."""
+    if wiring._life is not None and not is_beta:
+        try:
+            wiring._life.status(entry)
+        except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
+            logger.exception("ED-Finder: could not read whether the drive is charging")
     if wiring._srv is not None and not is_beta:
         try:
             wiring._srv.status(entry)

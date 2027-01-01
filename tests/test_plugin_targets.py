@@ -691,6 +691,31 @@ def test_the_next_target_in_short_is_the_windows_and_says_what_is_left_here(site
     assert pilot.target.in_short() is None
 
 
+def test_for_the_galaxy_map_the_next_target_is_named_with_life_left_here_and_never_the_system_they_are_in(site):
+    pilot = Pilot(site)
+    assert pilot.target.at_the_map() is None
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.target.at_the_map() == pilot.target.view().name == "NGC 3324 Sector YU-P d5-18"
+    pilot.jump(FIRST)
+    # The next one is being looked for.
+    assert pilot.target.at_the_map() is None
+    pilot.later()
+    # Life is left to sample here: the map is opened to go on, and the name is the window's.
+    assert pilot.target.in_short()[3] is True and pilot.target.at_the_map() == pilot.target.view().name
+    # A list that for once names the system they are in: the window's line has it, the clipboard never.
+    pilot.target.stops.insert(0, pilot.target.here)
+    pilot.target.passed.clear()
+    assert pilot.target.in_short()[1] == pilot.target.here.name and pilot.target.at_the_map() is None
+    del pilot.target.stops[0]
+    # On a trip the list of stops says where to go, and with a box empty nothing is known.
+    pilot.trip = True
+    assert pilot.target.at_the_map() is None
+    pilot.trip = False
+    plugin.PlaceChoice(lambda: pilot.config).choose(False)
+    assert pilot.target.at_the_map() is None
+
+
 def signals(number: int, event: str = "FSSBodySignals", life: int = 0, *kinds: str) -> dict:
     """What the game says of a planet's signals, in the shape of its own lines."""
     found = [{"Type": "$SAA_SignalType_Geological;", "Count": 3}]
