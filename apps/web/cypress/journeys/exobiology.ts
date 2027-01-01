@@ -523,7 +523,7 @@ describe('What a member does on the Exobiology page', () => {
           });
         },
       );
-      cy.get('[data-testid=exo-row]').should('have.length', 14);
+      cy.get('#exo-start').should('have.value', 'Eta Carinae');
       // Home says it in one line, the evening it happened.
       visit('/');
       cy.get('[data-testid=now-lost]')

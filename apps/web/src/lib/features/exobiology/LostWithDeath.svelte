@@ -177,6 +177,7 @@
   }
   .kind small {
     margin-left: 0.3rem;
+    white-space: nowrap;
     color: var(--number);
     font-variant-numeric: tabular-nums;
   }
