@@ -172,6 +172,8 @@
     margin: 0.6rem 0 0.8rem;
   }
   .order {
+    /* No "t" alone on a line of its own. */
+    text-wrap: pretty;
     margin: 0 0 0.5rem;
     color: var(--text-muted);
     font-size: 0.9rem;
