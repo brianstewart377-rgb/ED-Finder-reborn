@@ -379,7 +379,17 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   **When you open the galaxy map** while a list you sent has stops left, its next system is copied once
   more, whatever you have copied since: open the map, paste, go. It is done once for each opening, so a
   name that you copy inside the map stays. To go somewhere else than the list says, copy that name
-  with the map open.
+  with the map open. With no list to follow, the name of your **next target** is copied in the same
+  way each time you open the galaxy map, also while life is left to sample where you are. Nothing is
+  copied while there is no next target, and never the name of the system you are in. To go somewhere
+  else than the target, copy that name with the map open.
+  **What you copied yourself since you arrived in the system you are in stays**; after your next jump it has
+  done its work, and the map copies again. That holds for the key under **Sell at**, also with a list to
+  follow, until you press another **Copy** key, send new stops or have sold. With no list it holds for
+  whatever you copied in another program too, a name from ED-Finder's page, say. Before the first jump
+  that EDMC sees, all that another program copied stays. For this the plugin asks Windows which program
+  wrote the clipboard last. It does not read what is there. On Linux it cannot know, and the target takes
+  its place.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
@@ -407,9 +417,11 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     ED-Finder** ticked, on every PC you play on. After a sale or a death it is gone at once.
   - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
     near a planet with life that nobody has walked on, a minute before your carrier leaves, and
-    when it can jump again; as you jump away from a planet that nobody has walked on and that is likely
-    worth 50 million or more with the bonus (**You are leaving A 2 unsampled**, once in a system, and not
-    while you have stops to buy at); and as you dock with samples worth 100 million or more where they
+    when it can jump again; as your frame shift drive begins to charge for a jump to another system, away
+    from a planet that nobody has walked on and that is likely worth 50 million or more with the bonus
+    (**You are leaving A 2 unsampled**: let go of the key to stay. Once for a planet, not for a hop into
+    supercruise, and not while you have stops to buy at. It goes by the game's Status.json on this PC;
+    where that says nothing, the note comes as the jump begins, as before); and as you dock with samples worth 100 million or more where they
     are bought, your own carrier among them. Untick them under **Where on the screen**.
 
 ### Before your SRV runs out of fuel

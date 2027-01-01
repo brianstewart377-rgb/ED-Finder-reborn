@@ -157,7 +157,7 @@ SEND_EXPLORATION_SHORT = (
     "Sends your jumps, scans, mapping, samples, codex entries, sales of scans and samples, deaths, samples ever sold, ships ever lost.")
 SHOW_TARGET_SHORT = "In EDMC's main window. Needs the first box ticked. Sends your system, jump range and what you look for."
 COPY_NEXT_SHORT = (
-    "Once nothing is left to do where you are, when you send a stop from ED-Finder, and with stops left when you open the galaxy map.")
+    "When nothing is left where you are, when you send a stop, and when the galaxy map opens: your next stop, or else your next target.")
 DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
 WHAT_IS_SENT = "What is sent, in full"
 ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
@@ -180,7 +180,9 @@ COPY_NEXT_MEANS = (
     "When every body was scanned and no life is left to sample, your next target or your trip's next stop goes on the "
     "clipboard. While you shop for a build: the next shop, or the site. And at once the first stop of what you send from "
     "ED-Finder, from your phone too. While a list you sent has stops left, its next system goes there again each time you open the "
-    "galaxy map, in the place of what you had copied. Paste it there.")
+    "galaxy map, in the place of what you had copied. With no such list your next target goes there. What you copied yourself "
+    "since you arrived in the system you are in stays: with the key under \"Sell at\", and with no such list in another program "
+    "too. For that the plugin asks Windows that something was copied, and does not read what. Paste it in the map.")
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
     "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
