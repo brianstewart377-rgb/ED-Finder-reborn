@@ -33,6 +33,7 @@ from tests.helpers.eddn_bodies import line as body_line  # noqa: E402
 from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exobiology-my-samples.json"
+DIED_FIXTURE = FIXTURE.with_name("exobiology-my-samples-died.json")
 DAY = "2026-12-{:02}T12:00:00Z".format
 
 
@@ -441,6 +442,93 @@ def test_every_death_takes_the_samples_and_a_lost_ship_the_scans(came_back, ship
     assert found.last_death.ship_lost is (ship_lost and len(came_back) < 2)
 
 
+# -- what the last death took ---------------------------------------------------------
+
+BOTH = (j.scanned(j.WU_F_A2, DAY(1)), j.sampled("Concha Labiata", j.WU_F_A2, DAY(1), logged=False),
+        j.scanned(j.YU_P_D4, DAY(2)), j.sampled("Stratum Tectonicas", j.YU_P_D4, DAY(2), logged=True))
+DEAD, BACK = j.changed(j.DIED, DAY(3)), j.changed(j.RECOVER, "2026-12-03T12:04:00Z")
+
+
+def went(*lines, said=None) -> list[tuple[str, str | None, bool]]:
+    """Of what the last death took: the species, the planet and whether it was taken again."""
+    found = view(*lines) if said is None else my_samples.views(j.read_from({j.FIRST: list(lines)}, said={j.FIRST: said}))[0]
+    return [(one.name, one.body_name, again) for lost in found.taken for one, again in lost.samples]
+
+
+def test_what_the_last_death_took_is_named_with_its_planets_and_what_it_would_have_paid():
+    (lost,) = view(*BOTH, DEAD, BACK).taken
+    assert (lost.death.at, lost.death.ship_lost) == (datetime(2026, 12, 3, 12, tzinfo=timezone.utc), False)
+    concha, stratum = (next(one["value_cr"] for one in my_samples.PRICES.values() if one["name"] == name)
+                       for name in ("Concha Labiata", "Stratum Tectonicas"))
+    assert [(one.name, one.system_name, one.body_name, one.worth_cr) for one, _ in lost.samples] == [
+        ("Stratum Tectonicas", j.YU_P_D4[2], f"{j.YU_P_D4[2]} D 4", stratum),
+        ("Concha Labiata", j.WU_F_A2[2], f"{j.WU_F_A2[2]} A 2", concha * my_samples.MULTIPLIER)]
+    assert (lost.worth_cr, lost.at_least, lost.older) == (stratum + concha * my_samples.MULTIPLIER, False, 0)
+    # Nothing of it is on board, and the figures of the page are as they were.
+    assert view(*BOTH, DEAD, BACK).samples == [] and view(*BOTH, DEAD, BACK).samples_cr == 0
+
+
+def test_the_ship_went_too_where_they_bought_it_back():
+    (lost,) = view(*BOTH, DEAD, j.changed(j.REBUY, DAY(4))).taken
+    assert lost.death.ship_lost and len(lost.samples) == 2
+
+
+@pytest.mark.parametrize("before, after, told", [
+    # Sold before they died: the death took nothing.
+    ([j.sale(["Concha Labiata", "Stratum Tectonicas"], "2026-12-02T18:00:00Z")], [], []),
+    ([], [], [("Stratum Tectonicas", False), ("Concha Labiata", False)]),
+    # One of them taken again since: it is marked, and the other is still told.
+    ([], [j.sampled("Concha Labiata", j.WU_F_A2, DAY(5))], [("Stratum Tectonicas", False), ("Concha Labiata", True)]),
+    # The same species on another planet is not that one.
+    ([], [j.sampled("Concha Labiata", j.WU_F_A3, DAY(5))], [("Stratum Tectonicas", False), ("Concha Labiata", False)]),
+    # Both taken again: there is nothing left to tell.
+    ([], [j.sampled("Concha Labiata", j.WU_F_A2, DAY(5)), j.sampled("Stratum Tectonicas", j.YU_P_D4, DAY(6))], []),
+    # Begun again, and not finished.
+    ([], [j.sampled("Concha Labiata", j.WU_F_A2, DAY(5), "Log")], [("Stratum Tectonicas", False), ("Concha Labiata", False)]),
+    # Two weeks of play later it is not told any more; one second less, it is.
+    ([], [j.scanned(j.YR_U_3, "2026-12-17T12:00:00Z")], [("Stratum Tectonicas", False), ("Concha Labiata", False)]),
+    ([], [j.scanned(j.YR_U_3, "2026-12-17T12:00:01Z")], []),
+], ids=["sold before", "lost", "one again", "another planet", "both again", "begun again", "two weeks", "past two weeks"])
+def test_what_is_told_of_the_last_death_and_for_how_long(before, after, told):
+    assert [(name, again) for name, _, again in went(*BOTH, *before, DEAD, BACK, *after)] == told
+
+
+def test_only_the_last_death_is_told_and_one_that_took_nothing_tells_nothing():
+    again = j.changed(j.DIED, DAY(5))
+    assert went(*BOTH, DEAD, BACK, again) == []
+    later = j.sampled("Frutexa Acus", j.WU_F_A3, DAY(4))
+    assert [name for name, _, _ in went(*BOTH, DEAD, BACK, later, again)] == ["Frutexa Acus"]
+
+
+def test_what_they_said_was_off_the_board_did_not_go_with_the_death():
+    said = (datetime(2026, 12, 2, 18, tzinfo=timezone.utc),)
+    assert went(*BOTH, DEAD, BACK, said=said) == []
+
+
+def test_what_the_death_took_agrees_with_what_the_target_list_offers_again():
+    lines = [*BOTH, DEAD, BACK, j.sampled("Concha Labiata", j.WU_F_A2, DAY(5))]
+    (lost,) = view(*lines).taken
+    left = {(one.sample.system_id64, one.sample.body_id, one.sample.species) for one, again in lost.samples if not again}
+    assert left == my_samples.went_with_a_death(j.rows(lines)) == {(j.YU_P_D4[0], str(j.YU_P_D4[1]), "stratum_07")}
+
+
+def test_what_was_on_board_before_a_hole_before_the_death_is_not_said_to_be_lost():
+    # The sample of BEFORE is from before the missing time, the one of AFTER from after it.
+    died = j.changed(j.DIED, "2026-12-30T12:00:00Z")
+    (found,) = my_samples.views(j.read_from({j.FIRST: [*BEFORE[:3], *AFTER, died]}))
+    (lost,) = found.taken
+    assert ([one.name for one, _ in lost.samples], lost.older) == (["Frutexa Acus"], 1)
+
+
+def test_each_commanders_death_is_their_own_and_together_has_them_all():
+    story = {j.FIRST: [*BOTH, DEAD, BACK], j.SECOND: [j.sampled("Osseus Spiralis", j.YR_U_3, DAY(1))]}
+    together, first, second = my_samples.views(j.read_from(story))
+    assert second.taken == [] and [one.commander for one in together.taken] == ["Test Pilot"] == [
+        one.commander for one in first.taken]
+    assert together.taken[0].journal_fid == j.FIDS[j.FIRST]
+    assert [one.name for one in second.samples] == ["Osseus Spiralis"]
+
+
 def test_what_is_sampled_after_a_death_is_on_board():
     after = j.sampled("Frutexa Acus", j.WU_F_A2, DAY(5))
     assert on_board(*ABOARD, j.changed(j.DIED, DAY(3)), j.changed(j.REBUY, DAY(4)), after) == [("Frutexa Acus", "19")]
@@ -784,14 +872,31 @@ def test_the_month_is_the_games_own():
 # -- the answer -----------------------------------------------------------------------
 
 
-def recorded() -> dict:
-    return route.my_samples_answer(j.read_from(j.STORY)).model_dump(mode="json")
+def recorded(story=j.STORY) -> dict:
+    return route.my_samples_answer(j.read_from(story)).model_dump(mode="json")
 
 
 def test_the_browser_journeys_answer_is_this_codes_own():
     """To record it again:
     PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_my_samples"""
     assert json.loads(FIXTURE.read_text(encoding="utf-8")) == recorded()
+    assert json.loads(DIED_FIXTURE.read_text(encoding="utf-8")) == recorded(j.DIED_STORY)
+
+
+def test_the_recorded_answer_after_a_death_names_what_went_and_where():
+    together, first, second = recorded(j.DIED_STORY)["holdings"]
+    (lost,) = first["taken"]
+    assert together["taken"] == [lost] and second["taken"] == [] and first["samples"] == []
+    assert (lost["commander"], lost["journal_fid"], lost["at"], lost["ship_lost"]) == (
+        "Test Pilot", "F1000001", "2026-12-22T20:00:00Z", False)
+    assert sorted((one["name"], one["system_name"], one["body_name"], one["taken_again"]) for one in lost["samples"]) == [
+        ("Concha Labiata", j.WU_F_A3[2], f"{j.WU_F_A3[2]} A 3", False),
+        ("Frutexa Acus", j.WU_F_A2[2], f"{j.WU_F_A2[2]} A 2", False),
+        ("Stratum Tectonicas", j.YU_P_D4[2], f"{j.YU_P_D4[2]} D 4", False)]
+    assert (lost["samples_total"], lost["taken_again"], lost["at_least"], lost["older"]) == (3, 0, False, 0)
+    assert lost["worth_cr"] == sum(one["worth_cr"] for one in lost["samples"]) > 0
+    # The story without a death tells of none: its one death is months old.
+    assert all(one["taken"] == [] for one in recorded()["holdings"])
 
 
 def test_all_commanders_together_are_the_sum_of_each():
@@ -972,3 +1077,4 @@ def test_a_planet_with_more_left_to_sample_stays_for_the_rest():
 
 if __name__ == "__main__":
     FIXTURE.write_text(json.dumps(recorded(), indent=2) + "\n", encoding="utf-8")
+    DIED_FIXTURE.write_text(json.dumps(recorded(j.DIED_STORY), indent=2) + "\n", encoding="utf-8")

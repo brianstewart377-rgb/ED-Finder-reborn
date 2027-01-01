@@ -22,6 +22,7 @@ import uuid
 
 import asyncpg
 
+from edfinder_api import failures
 from edfinder_api.exobiology import own_carrier, targets, to_sell
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -73,6 +74,6 @@ async def of(connection: Any, account_id: uuid.UUID, whose: targets.Whose) -> Op
         async with asyncio.timeout(LONGEST_SECONDS):
             return await _look(connection, account_id, whose)
     except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError) as error:
-        log.warning("exobiology: where to sell could not be looked for, for the plugin: %s", type(error).__name__)
+        log.warning("exobiology: where to sell could not be looked for, for the plugin: %s", failures.where(error))
         _not_before[account_id] = time.monotonic() + AFTER_TROUBLE
         return None

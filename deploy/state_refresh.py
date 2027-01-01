@@ -155,8 +155,18 @@ def read_record(path: Path) -> Dict[str, Any]:
 
 def write_record(path: Path, value: Dict[str, Any]) -> None:
     partial = path.with_name(path.name + ".part")
-    partial.write_text(json.dumps(value, indent=2, sort_keys=True), encoding="utf-8")
+    # Pushed to the drive before the swap and the folder after it: a power cut
+    # then leaves the old record or the new one, whole, and never an empty one.
+    with open(partial, "w", encoding="utf-8") as out:
+        out.write(json.dumps(value, indent=2, sort_keys=True))
+        out.flush()
+        os.fsync(out.fileno())
     os.replace(partial, path)
+    folder = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
 
 
 def have_version(target: Path, version: Dict[str, Any]) -> bool:

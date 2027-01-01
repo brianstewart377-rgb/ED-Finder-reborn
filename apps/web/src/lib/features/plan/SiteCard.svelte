@@ -1092,6 +1092,7 @@
             {want}
             portName={siteLabel}
             bodyName={(ref) => bodyWords(ref, locations, systemName) ?? ref}
+            atStar={location?.kind === 'belt'}
           />
         {/if}
       {/if}

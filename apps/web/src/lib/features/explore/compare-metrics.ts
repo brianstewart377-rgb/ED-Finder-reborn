@@ -474,6 +474,10 @@ function economyRows(
     // Find goes by something else before how far it goes: the fewest economies
     // in third place, and for Purest whether a port starts with it. The most is
     // not the best where another system is ahead by that.
+    // A pair has a row for each of its two economies, and each row is marked by
+    // itself: two systems can each have a "best", one in each row. That says
+    // which goes further in which economy, not which of them Find lists first
+    // (the one whose weaker economy goes further).
     const behind = entries.map((entry) => {
       const pick = pickOf(entry, economy);
       if (!pick) return Infinity;

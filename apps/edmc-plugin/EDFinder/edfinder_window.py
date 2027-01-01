@@ -12,6 +12,7 @@ import edfinder_wiring as wiring
 from edfinder_choices import DEATHS_LINE, NEWER_LINE, NOT_SENT_LINE
 from edfinder_past import queue_past_journals
 from edfinder_planets import Table, table, whole_parts
+from edfinder_srv import ALARM as SRV_ALARM, AMBER as SRV_AMBER
 from edfinder_watcher import changes_what_is_on_board
 from edfinder_this_pc import LEAVE_IT, TICK_HERE
 from edfinder_wiring import (
@@ -236,10 +237,26 @@ def _look_at_the_carriers() -> None:
     _show_this_pc()
     _show_lines("carriers", "\n".join(wiring._carriers.lines()) if wiring._carriers is not None else "")
     _show_lines("bank", "\n".join(wiring._banks.lines()) if wiring._banks is not None else "")
+    # The game went with the SRV's warning still there: nothing else would take it away.
+    _show_srv()
     _ui["frame"].after(CARRIERS_EVERY_MS, _look_at_the_carriers)
 
 
 SRV_EVERY_MS = 1_000
+# The SRV's line in EDMC's window, red and amber: on a dark window as over the game, and on a light
+# one dark enough to be read. Never the colour alone: its words say which it is.
+SRV_ON_DARK, SRV_ON_LIGHT = {True: SRV_ALARM, False: SRV_AMBER}, {True: "#b3261e", False: "#8a5a00"}
+
+
+def _srv_colour(red: bool) -> str:
+    """By EDMC's theme, as its window has it: read off the line beside "ED-Finder:"."""
+    like = _ui.get("status")
+    try:
+        back, fore = str(like.cget("background")), str(like.cget("foreground"))
+        dark = sum(like.winfo_rgb(back)) < sum(like.winfo_rgb(fore))
+    except Exception:  # noqa: BLE001 - not told: the colour for a light window is read on both
+        dark = False
+    return (SRV_ON_DARK if dark else SRV_ON_LIGHT)[red]
 
 
 def _show_srv() -> None:
@@ -247,6 +264,8 @@ def _show_srv() -> None:
     if _ui.get("srv") is None:
         return
     found = wiring._srv_warning()
+    if found is not None:
+        _ui["srv"]["foreground"] = _srv_colour(found.red)
     _show_lines("srv", found.line() if found is not None else "")
     if found is not None and found.counts and not _ui.get("srv_again"):
         _ui["srv_again"] = True

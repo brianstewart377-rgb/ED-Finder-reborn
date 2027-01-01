@@ -39,6 +39,7 @@ import asyncpg
 from cryptography.hazmat.primitives.asymmetric import ec
 import httpx
 
+from edfinder_api import failures
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.phones import due, phones, push
 from edfinder_api.v3_schema import current_generation_schema
@@ -87,6 +88,8 @@ class Sender:
         self._waits: dict[uuid.UUID, tuple[int, datetime]] = {}
         # The day on which the phones that nobody is signed in on any more were last cleared away.
         self._cleared: Optional[date] = None
+        # The members whose rows could not be read in the pass that is going.
+        self._not_looked_up: list[Exception] = []
 
     async def one_pass(self, now: Optional[datetime] = None) -> None:
         now = now or datetime.now(timezone.utc)
@@ -105,10 +108,16 @@ class Sender:
             return
         galaxy = await current_generation_schema(self.pool)
         to_tell = []
+        members, self._not_looked_up = 0, []
         for account_id, theirs in groupby(everybodys, key=lambda one: one.owner_account_id):
+            members += 1
             to_tell += [self._tell(phone, wanted, key, now)
                         for phone, wanted in await self._due(account_id, list(theirs), now, galaxy)]
         await asyncio.gather(*to_tell)
+        if len(self._not_looked_up) == members:
+            # One member's trouble is nobody else's; everybody's is the loop's own. Nobody
+            # could be told anything in this pass, so it is a pass that failed.
+            raise self._not_looked_up[-1]
 
     async def _due(self, account_id: uuid.UUID, theirs: list[phones.Phone], now: datetime,
                    galaxy: Optional[str]) -> list[tuple[phones.Phone, list[due.Due]]]:
@@ -118,7 +127,8 @@ class Sender:
                 fids = [one["journal_fid"] for one in await verified_commanders(conn, account_id)]
                 found = await due.of_member(conn, account_id, fids, min(one.told_until for one in theirs), now, galaxy)
         except Exception as error:  # the others are still to be told; the log says what kind
-            log.warning("Phone messages: one member's could not be looked up (%s)", type(error).__name__)
+            log.warning("Phone messages: one member's could not be looked up (%s)", failures.went_wrong(failures.PHONE_MESSAGES, error))
+            self._not_looked_up.append(error)
             return []
         wanted = [(phone, [one for one in found if one.at > phone.told_until and getattr(phone, one.kind)])
                   for phone in theirs if self._waits.get(phone.phone_id, (0, now))[1] <= now]
@@ -143,7 +153,7 @@ class Sender:
                     if outcome == push.GONE:
                         return
         except Exception as error:  # one phone's trouble is no other's; the log says what kind
-            log.warning("Phone messages: one phone could not be told (%s)", type(error).__name__)
+            log.warning("Phone messages: one phone could not be told (%s)", failures.went_wrong(failures.PHONE_MESSAGES, error))
 
     async def _written(self, phone: phones.Phone, until: datetime) -> bool:
         async with self.pool.acquire() as conn:
@@ -157,6 +167,7 @@ async def run_forever(pool: asyncpg.Pool, sender: Optional[Sender] = None) -> No
     while True:
         try:
             await asyncio.wait_for(sender.one_pass(), PASS_SECONDS)
-        except Exception as error:  # one bad pass must not end the loop; the log says what kind
-            log.warning("Phone messages: a pass failed (%s)", type(error).__name__)
+            failures.pass_went_well(failures.PHONE_MESSAGES)
+        except Exception as error:  # one bad pass must not end the loop; the log says what kind and where
+            log.warning("Phone messages: a pass failed (%s)", failures.pass_failed(failures.PHONE_MESSAGES, error))
         await asyncio.sleep(LOOP_SECONDS)
