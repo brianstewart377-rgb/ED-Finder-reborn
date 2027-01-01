@@ -605,6 +605,18 @@ a minute, so a new build going live is no trouble. Each trouble is told once, an
 once more when it is over: what was wrong at the last look is kept in
 `/var/lib/edfinder/eddn-check.json`.
 
+And it fails when the API's own background work does. Two loops run inside the
+API for as long as it lives: the phone messages and the carrier reader. Each
+catches whatever goes wrong in a pass, writes a line to the API's log and goes
+round again a minute later, so either could fail at every pass for weeks while
+the site looked well. The API counts the passes that failed in a row and says so
+at `/api/metrics`; the check reads that on the machine itself and fails once
+three in a row have gone wrong, with the loop's name and the kind of error, file
+and line of the last one. It is well again when a pass has gone through. The
+API's log lines about an error it caught name that file and line too
+(`edfinder_api/failures.py`), and never the error's own words, which can hold a
+member's data.
+
 The same half-hourly run asks systemd whether any of ED-Finder's timers has
 stopped. A timer that cannot start its job is marked failed and never goes
 off again until it is restarted; its job simply does not run, so nothing
