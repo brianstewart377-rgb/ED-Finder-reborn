@@ -138,7 +138,10 @@ beforeEach(() => {
     error: null,
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const press = (id: string) => fireEvent.click(screen.getByTestId(id));
 async function openWhere(): Promise<void> {
@@ -252,12 +255,21 @@ describe('the shopping shared out between two commanders', () => {
     expect(screen.queryByTestId('haul-take-back')).toBeNull();
   });
 
-  it('opens shared the next time, stays so while one of them still flies, and can be undone', async () => {
+  // Two tests, as each opening of the page takes the machine a second or so.
+  it('opens shared the next time, and can be undone', async () => {
     await openWhere();
     await fireEvent.click(await screen.findByTestId('haul-share-it'));
     cleanup();
     await openWhere();
     expect(cards()).toHaveLength(2);
+    await press('haul-share-whole');
+    expect(await screen.findAllByTestId('edmc-for')).toHaveLength(2);
+    expect(screen.queryByTestId('haul-share')).toBeNull();
+  });
+
+  it('stays shared while one of them still flies, and looks for nothing else meanwhile', async () => {
+    await openWhere();
+    await fireEvent.click(await screen.findByTestId('haul-share-it'));
     await press('haul-share-send');
     await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
     // One is through. An hour later the panel is opened again.
@@ -266,19 +278,14 @@ describe('the shopping shared out between two commanders', () => {
     );
     cleanup();
     const later = Date.now() + 60 * 60_000;
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(later);
     const asked = vi.mocked(api.getHaulSellersTogether).mock.calls.length;
     await openWhere();
     expect(cards()).toHaveLength(2);
+    // It looks, if it does, once it is known what is in EDMC.
+    await screen.findAllByTestId('edmc-sent');
     expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(asked);
-    clock.mockRestore();
-    theRoutes.clear();
-    theRoutes.commanders = [TWO, ONE];
-    cleanup();
-    await openWhere();
-    await press('haul-share-whole');
-    expect(await screen.findAllByTestId('edmc-for')).toHaveLength(2);
-    expect(screen.queryByTestId('haul-share')).toBeNull();
   });
 
   it('is still offered beside "Send to ... too", where both would have bought it all', async () => {
