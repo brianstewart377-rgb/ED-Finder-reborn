@@ -416,6 +416,15 @@ describe('the figures the page gives the calculation', () => {
     expect(stock).toEqual({ steel: 120, water: 0 });
   });
 
+  it('adds up what several carriers hold', () => {
+    const builds = [
+      build(10, [good('steel', 300, { '3700000011': 120, '3700000012': 80 })]),
+    ];
+    const other = { ...carrier, carrier_id: '3700000012' };
+    expect(stockOn(builds, [carrier, other])).toEqual({ steel: 200 });
+    expect(stockOn(builds, [other])).toEqual({ steel: 80 });
+  });
+
   it('keeps a figure one build lists when another build that wants the same good does not', () => {
     const listing = build(10, [good('steel', 300, { '3700000011': 120 })]);
     const silent = build(11, [good('steel', 40)]);
