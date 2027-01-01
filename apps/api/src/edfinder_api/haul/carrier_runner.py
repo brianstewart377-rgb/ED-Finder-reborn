@@ -95,6 +95,7 @@ from typing import Any, Callable, Optional
 import asyncpg
 import httpx
 
+from edfinder_api import failures
 from edfinder_api import changes
 from edfinder_api.config import settings
 from edfinder_api.haul import carrier, frontier_link as lock, removed
@@ -449,6 +450,7 @@ class CarrierReader:
             row = await _claim(conn)
             if row is None:
                 return None
+        failures.trying(failures.CARRIER_READER)
         try:
             return await self._read(row)
         except BaseException:
@@ -563,7 +565,7 @@ class CarrierReader:
                         row['account_id'], row['journal_fid'], row['sealed_key'], sealed)
                 return
             except Exception as error:  # try again; the old key is still there
-                log.warning('Carrier reader: saving the new key failed (%s)', type(error).__name__)
+                log.warning('Carrier reader: saving the new key failed (%s)', failures.went_wrong(failures.CARRIER_READER, error))
                 if attempt + 1 < SAVE_TRIES:
                     await asyncio.sleep(SAVE_WAIT_SECONDS * (attempt + 1))
         log.error('Carrier reader: the new key could not be saved; the old one stays')
@@ -633,7 +635,7 @@ class CarrierReader:
             raise
         except Exception as error:
             log.warning('Carrier reader: a read that stopped could not be marked wanted again (%s)',
-                        type(error).__name__)
+                        failures.went_wrong(failures.CARRIER_READER, error))
 
     async def _mark_wanted(self, row: asyncpg.Record) -> None:
         async with self.pool.acquire() as conn:
@@ -721,7 +723,9 @@ async def run_forever(pool: asyncpg.Pool, reader: Optional[CarrierReader] = None
     await asyncio.sleep(FIRST_PASS_SECONDS)
     while True:
         try:
-            await asyncio.wait_for(reader.read_one(), PASS_SECONDS)
-        except Exception as error:  # one bad pass must not end the loop; the log says what kind
-            log.warning('Carrier reader: a pass failed (%s)', type(error).__name__)
+            ended = await asyncio.wait_for(reader.read_one(), PASS_SECONDS)
+            # Nobody due, standing down, or a commander who may not be read: no read was made.
+            failures.pass_went_well(failures.CARRIER_READER, did_its_work=ended not in (None, PAUSED, SKIPPED))
+        except Exception as error:  # one bad pass must not end the loop; the log says what kind and where
+            log.warning('Carrier reader: a pass failed (%s)', failures.pass_failed(failures.CARRIER_READER, error))
         await asyncio.sleep(LOOP_SECONDS)

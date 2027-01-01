@@ -16,7 +16,7 @@ from collections import deque
 from pathlib import Path
 from typing import Callable, Optional
 
-from edfinder_journal import EXPLORED, FID, KINDS, ExplorationFile, about_my_carrier, begun, place_of, slim
+from edfinder_journal import EXPLORED, FID, KINDS, ExplorationFile, about_my_carrier, begun, from_a_beta, not_read, place_of, slim
 from edfinder_sending import Sender
 
 # How often the journal folder is looked at for new lines.
@@ -34,6 +34,8 @@ NEWEST_FILES = 20
 # what was sampled the evening before is not to be sampled again. Two commanders can have one each.
 READ_FOR_PLANETS = 3
 # The journal must say whose it is: every line is sent as somebody's.
+# Said once for a journal of the game's beta, whatever its file is called.
+BETA = "Not sending: this journal is from the game's beta"
 NOBODY = "The game's journal does not say which commander is playing, so nothing is sent. Log out to the game's main menu and in again."
 JOURNAL_FILE = re.compile(r"Journal\.[0-9T.\-]+\.log\Z")
 
@@ -63,9 +65,11 @@ class Reader:
         self.docked: Optional[dict] = None
         # A line that is to be sent, of a file that has named nobody.
         self.nobodys = False
+        # The game's beta, by what the file says of itself or by what EDMC says: nothing of it is queued.
+        self.beta = False
 
     def entry(self, text: str) -> Optional[dict]:
-        """One line of the file as the game means it, and whose file it is by that."""
+        """One line of the file as the game means it, whose file it is by that, and whether it is of a beta."""
         try:
             entry = json.loads(text)
         except ValueError:
@@ -74,13 +78,21 @@ class Reader:
             return None
         if entry.get("event") in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
             self.fid = entry["FID"]
+        self.beta = self.beta or from_a_beta(entry)
         return entry
 
     def line(self, text: str) -> bool:
-        """One line of the file. True when an event was queued."""
-        entry = self.entry(text)
-        if entry is None:
+        """One line of the file. True when an event was queued. Each line stands alone: one that
+        cannot be read is left out, and the lines after it are read."""
+        entry = None
+        try:
+            entry = self.entry(text)
+            return entry is not None and not self.beta and self._take(entry)
+        except Exception as failure:  # noqa: BLE001 - one line, whatever it is
+            not_read(entry, failure)
             return False
+
+    def _take(self, entry: dict) -> bool:
         kind = entry.get("event")
         self.nobodys = self.fid is None and (self.nobodys or kind in KINDS or kind in EXPLORED)
         queued = False
@@ -127,6 +139,7 @@ class Followed:
         self.from_start = offset == 0
         # Whether that it names nobody was said of it, and whether it has named somebody since.
         self.said_nobody = self.named = False
+        self.said_beta = False
 
 
 def measure(path: Path) -> tuple[int, float]:
@@ -249,9 +262,13 @@ class Follower:
                 continue
             reader = Reader(self.sender)
             for line in data.decode("utf-8", errors="replace").splitlines():
-                entry = reader.entry(line)
-                if entry is not None and reader.fid and FID.fullmatch(reader.fid):
-                    self.sender.life.before(reader.fid, entry)
+                entry = None
+                try:
+                    entry = reader.entry(line)
+                    if entry is not None and not reader.beta and reader.fid and FID.fullmatch(reader.fid):
+                        self.sender.life.before(reader.fid, entry)
+                except Exception as failure:  # noqa: BLE001 - one line, whatever it is
+                    not_read(entry, failure)
 
     def _begins_anew(self, path: Path, followed: Followed) -> bool:
         """The file is shorter than what was read of it. In the middle of a session the game can
@@ -267,6 +284,7 @@ class Follower:
         exploration.carry_on(followed.exploration)
         followed.reader, followed.exploration = Reader(self.sender, live=True), exploration
         followed.reader.fid, followed.reader.docked = before.fid, before.docked
+        followed.reader.beta = before.beta
         followed.offset, followed.from_start = 0, True
         if self.sender.kept is not None:
             self.sender.kept.begun_anew(path.name)
@@ -277,6 +295,9 @@ class Follower:
     def _see_whose(self, followed: Followed) -> None:
         """Said once for a file, until it names somebody, or another one does after it: when the
         game is started again it begins a new one."""
+        if (followed.reader.beta or followed.exploration.beta) and not followed.said_beta:
+            followed.said_beta = True
+            self.sender.tell(BETA)
         if followed.reader.nobodys and not followed.said_nobody:
             followed.said_nobody, followed.named = True, False
             self.said_nobody = True
@@ -291,6 +312,16 @@ class Follower:
             if self.said_nobody:
                 self.said_nobody = False
                 self.sender.tell("Sending again: the journal names the commander")
+
+    def edmc_says_beta(self, fid: str) -> None:
+        """EDMC says that the line it has just handed over is of the game's beta. That is of the newest
+        journal of this commander: nothing more of that file is queued, whatever it says of itself.
+        Called on EDMC's thread; it sets two marks and touches nothing else."""
+        theirs = [(begun(name), followed) for name, followed in list(self.files.items())
+                  if followed.reader.fid == fid and not followed.done]
+        if theirs:
+            newest = max(theirs, key=lambda one: one[0])[1]
+            newest.reader.beta = newest.exploration.beta = True
 
     @staticmethod
     def _read_new(path: Path, followed: Followed) -> int:

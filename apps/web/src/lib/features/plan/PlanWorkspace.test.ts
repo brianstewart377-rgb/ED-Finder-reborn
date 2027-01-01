@@ -190,10 +190,21 @@ function importedSite(name = 'Imported port'): PlannerSite {
   };
 }
 
-function seedPrimary(patch: Partial<PlannerSite> = {}) {
+/** A second build at the first port's body. The port is where the game put
+ * it and needs no slot count; this one does. */
+const SECOND_BUILD: PlannerSite = {
+  ...importedSite('Second build'),
+  site_id: 'second-build',
+  facility_id: nonPort.id,
+};
+
+function seedPrimary(
+  patch: Partial<PlannerSite> = {},
+  more: PlannerSite[] = [],
+) {
   const record = plannerToRecord({
     ...emptyPlan('42'),
-    sites: [{ ...importedSite('Primary port'), ...patch }],
+    sites: [{ ...importedSite('Primary port'), ...patch }, ...more],
   });
   colonyProjects.set({
     version: 3,
@@ -1081,7 +1092,7 @@ describe('Build order’s side panel', () => {
   });
 
   it('opens a body’s card from the Summary without leaving Build order', async () => {
-    seedPrimary();
+    seedPrimary({}, [SECOND_BUILD]);
     render(PlanWorkspaceTestHost);
     await openBuildOrder();
     await fireEvent.click(unknownSlotsBody('Star A'));
@@ -1326,6 +1337,7 @@ describe('More, and the DRAFT export', () => {
 
   it('opens a build’s card from the Summary where the member already is', async () => {
     seedBlockedPlan();
+    seedPrimary({}, [SECOND_BUILD]);
     const ontabchange = vi.fn();
     render(PlanWorkspaceTestHost, { ontabchange });
     await advance(300);
@@ -1403,11 +1415,12 @@ describe('More, and the DRAFT export', () => {
     const summary = screen.getByRole('complementary', { name: 'Summary' });
     const needs = (count: number) =>
       within(summary).getByRole('list', { name: `Needs attention (${count})` });
-    // The step, and the body whose slots are not known.
-    expect(needs(2)).toHaveTextContent(
+    // The step alone: its body has no slot count, but it is the first port,
+    // which is where the game put it.
+    expect(needs(1)).toHaveTextContent(
       'This stops the check. This build location needs checking:',
     );
-    const invalid = within(needs(2)).getByRole('button', {
+    const invalid = within(needs(1)).getByRole('button', {
       name: 'Step 1: Primary port',
     });
     // Its card opens where the member is (System layout), and its tile is

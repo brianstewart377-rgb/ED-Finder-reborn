@@ -288,7 +288,7 @@ def lines_of(view: Any, place: Place) -> "dict[str, Any]":
             out[PREFIX + name] = (text, colour, left + COLUMNS[column], top)
 
     if not done:
-        share = " %d%%" % int(view.progress * 100)
+        share = " %d%%" % panels.percent_done(view.progress)
         line("title", textwrap.shorten(view.title, LETTERS - len(share), placeholder="…") + share, normal)
         if view.planned:
             top += LINE_HIGH
@@ -411,6 +411,10 @@ class OverGame:
     def on(self) -> bool:
         return self.choices.kept(self.on_setting) == YES and self.there()
 
+    def runs(self) -> bool:
+        """Whether its thread has anything to draw at all."""
+        return self.on()
+
     def draws_panels(self) -> bool:
         """Asked only once the member wants something drawn: it loads the overlay plugin."""
         if self.panels is None:
@@ -500,7 +504,7 @@ class OverGame:
         self.begun = True
         if self.here is not None and not self.here.begun:
             self.here.begin()
-        if self.on() and not self.stopping.is_set() and (self.thread is None or not self.thread.is_alive()):
+        if self.runs() and not self.stopping.is_set() and (self.thread is None or not self.thread.is_alive()):
             self.thread = threading.Thread(target=self.run, name="ED-Finder over the game", daemon=True)
             self.thread.start()
 
@@ -512,7 +516,7 @@ class OverGame:
         self.wake.set()
 
     def run(self) -> None:
-        while not self.stopping.is_set() and self.on():
+        while not self.stopping.is_set() and self.runs():
             self.wake.wait(self.one_round())
             self.wake.clear()
         try:
@@ -717,12 +721,18 @@ class HereOverGame(OverGame):
         self.notes = Notes(self.clock)
         # A warning to draw over all else, or None: something with ``panel()`` and ``lines()``.
         self.above: "Callable[[], Any]" = lambda: None
+        # Whether the member wants that warning. It has its own box: it is drawn with "Draw what to
+        # do here over the game" unticked too, and then nothing else of this is.
+        self.warns: "Callable[[], bool]" = lambda: False
         self.example_until = 0.0
         beside.here = self
 
     def on(self) -> bool:
         """Until the member has said yes or no to these, as they have it for the tracker's."""
         return self.choices.kept(self.on_setting) in (YES, "" if self.beside.on() else YES) and self.there()
+
+    def runs(self) -> bool:
+        return self.on() or (self.there() and self.warns())
 
     def choose(self, on: bool) -> None:
         """Unlike the tracker's, nothing is asked of ED-Finder for these."""
@@ -829,6 +839,10 @@ class HereOverGame(OverGame):
         menu.add_command(label="Show an example for 30 seconds", command=safely(self.show_example))
 
     def _panel(self, place: Place) -> "dict[str, Any]":
+        if not self.on():
+            # Only the warning, which has its own box.
+            above = self._above_safely()
+            return above.panel().drawn(ABOVE_PREFIX, NOTE_LEFT, NOTE_TOP, self.solid()) if above is not None else {}
         for one in self._notes_safely():
             self.note(one)
         example = self.example()
@@ -852,12 +866,14 @@ class HereOverGame(OverGame):
         return above.lines() if above is not None else []
 
     def _seen(self) -> Any:
+        if not self.on():
+            return (tuple(self._above_lines()),)
         return tuple(self.told()[0]), self.has_the_screen(), self.beside.on() and self.beside.has, tuple(self._above_lines())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         """The older overlay's plain lines: a warning at the top in the middle, whichever has the screen."""
         out = {"%s%d" % (ABOVE_PREFIX, number): (text, colour, NOTE_LEFT - ABOVE_PLAIN_LEFT, NOTE_TOP + number * LINE_HIGH)
                for number, (text, colour) in enumerate(self._above_lines())}
-        if not self.has_the_screen() and self.beside.on() and self.beside.has:
+        if not self.on() or (not self.has_the_screen() and self.beside.on() and self.beside.has):
             return out
         return {**lines_here(self.told()[0], place), **out}

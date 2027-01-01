@@ -63,6 +63,8 @@
   import HomeFind from './HomeFind.svelte';
   import { carriedBy } from '$lib/features/exobiology/selling';
   import LeftOff from './LeftOff.svelte';
+  import LostNow from './LostNow.svelte';
+  import { freshlyTaken } from '$lib/features/exobiology/lost';
   import { listOf } from '$lib/features/route/at-it';
   import NextColony from './NextColony.svelte';
   import NextStop from './NextStop.svelte';
@@ -227,6 +229,8 @@
         }
       : null;
   }
+  /** What a death took in the last day, of whichever commander. */
+  const lost = $derived(freshlyTaken(journals.data?.holdings[0], now));
   const kept = $derived($nextTargets.value);
   const searcher = $derived(
     kept?.whose ? lastSeen.of(kept.whose) : lastSeen.chosen,
@@ -239,6 +243,7 @@
       clocks.length > 0 ||
       placed.length > 0 ||
       unsoldOf(journals.data) !== null ||
+      lost !== null ||
       justSaid ||
       target !== null ||
       left !== null ||
@@ -427,6 +432,7 @@
 {/if}
 <TripWaits {route} />
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
+{#if lost}<LostNow taken={lost} {now} />{/if}
 <!-- There is no year behind who has sent no journal yet. -->
 {#if hasJournals(journals.data)}<YearNow {now} />{/if}
 <div
