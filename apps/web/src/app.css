@@ -968,12 +968,15 @@ h2 {
 .workspace-header .account-controls button {
   flex-shrink: 0;
 }
+/* Seven keys, and the names of whoever is here beside them. */
+@media (max-width: 88rem) {
+  .workspace-header nav a {
+    padding: 0 0.7rem;
+  }
+}
 @media (max-width: 77.5rem) {
   .workspace-header {
     gap: 0.75rem 1rem;
-  }
-  .workspace-header nav a {
-    padding: 0 0.7rem;
   }
   /* The person's picture stays; the names are still said. */
   .workspace-header .commander-names {
@@ -1028,7 +1031,7 @@ h2 {
   }
 }
 /* One row still, with no room for this. */
-@media (62.5rem < width <= 77.5rem) {
+@media (67.5rem < width <= 77.5rem) {
   .workspace-header .sign-in-rest {
     position: absolute;
     width: 1px;
@@ -1039,7 +1042,7 @@ h2 {
   }
 }
 /* Two rows: the logo, the look and the account, then the menu. */
-@media (max-width: 62.5rem) {
+@media (max-width: 67.5rem) {
   .workspace-header {
     flex-wrap: wrap;
     padding: 1.05rem 1.6rem 0.75rem;
@@ -1144,7 +1147,7 @@ h2 {
     min-height: 0;
   }
 }
-/* The narrowest phones, or larger letters: two rows of three. */
+/* The narrowest phones, or larger letters: two rows, four and three. */
 @media (max-width: 20.5rem) {
   :root {
     --phone-foot: calc(6rem + env(safe-area-inset-bottom, 0px));
@@ -1153,7 +1156,7 @@ h2 {
     flex-wrap: wrap;
   }
   .workspace-header nav a {
-    flex-basis: 28%;
+    flex-basis: 20%;
   }
 }
 .secondary-button:disabled,

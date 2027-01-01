@@ -32,6 +32,7 @@ export const PERSISTENCE_KEYS = {
   planShowNames: 'ed-finder:plan-show-names:v1',
   planSchematic: 'ed-finder:plan-schematic:v1',
   exobiology: 'ed-finder:exobiology:v1',
+  mining: 'ed-finder:mining:v1',
   planStatsWeighting: 'ed-finder:plan-stats-weighting:v1',
   planFavourites: 'ed-finder:plan-favourites:v1',
   planCopies: 'ed-finder:plan-copies:v1',
@@ -82,6 +83,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planShowNames,
   PERSISTENCE_KEYS.planSchematic,
   PERSISTENCE_KEYS.exobiology,
+  PERSISTENCE_KEYS.mining,
   PERSISTENCE_KEYS.planStatsWeighting,
   PERSISTENCE_KEYS.planFavourites,
   PERSISTENCE_KEYS.planCopies,
@@ -1379,6 +1381,46 @@ export const exobiologyCodec = jsonCodec<ExobiologyChoices>((value) => {
     lookFor: typeof value.lookFor === 'string' ? value.lookFor : null,
     onlyNew: value.onlyNew === true,
     marks,
+  };
+});
+
+/** What the Mining page cannot know and asks once, for each commander. What was
+ * typed stays as it was typed. */
+export interface MiningShip {
+  power: string;
+  hold: string;
+  pad: 'S' | 'M' | 'L';
+  /** Empty: the longest jump their journals tell of. */
+  range: string;
+  /** Tons an hour; empty for the page's guess. */
+  rate: string;
+}
+export interface MiningChoices {
+  /** By Frontier ID; '' while there is none. */
+  ships: Record<string, MiningShip>;
+  how: 'laser' | 'core' | 'all';
+  within: 50 | 100;
+}
+
+export const miningCodec = jsonCodec<MiningChoices>((value) => {
+  if (!isRecord(value)) return null;
+  const ships: Record<string, MiningShip> = {};
+  const text = (one: unknown): string => (typeof one === 'string' ? one : '');
+  for (const [fid, ship] of Object.entries(
+    isRecord(value.ships) ? value.ships : {},
+  ))
+    if (/^(F\d{1,20})?$/u.test(fid) && isRecord(ship))
+      ships[fid] = {
+        power: text(ship.power),
+        hold: text(ship.hold),
+        pad: ship.pad === 'S' || ship.pad === 'M' ? ship.pad : 'L',
+        range: text(ship.range),
+        rate: text(ship.rate),
+      };
+  return {
+    ships,
+    how: value.how === 'core' || value.how === 'all' ? value.how : 'laser',
+    within: value.within === 100 ? 100 : 50,
   };
 });
 

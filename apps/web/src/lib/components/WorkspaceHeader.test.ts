@@ -24,6 +24,7 @@ describe('WorkspaceHeader', () => {
     ['/build', 'Build'],
     ['/build/plan?system=42', 'Build'],
     ['/build/haul', 'Build'],
+    ['/mining', 'Mining'],
     ['/exobiology', 'Exobiology'],
     ['/account', null],
   ])('shows the menu and marks only the current page at %s', (path, marked) => {
@@ -41,6 +42,7 @@ describe('WorkspaceHeader', () => {
       ['Map', '/map'],
       ['System', '/system'],
       ['Build', '/build'],
+      ['Mining', '/mining'],
       ['Exobiology', '/exobiology'],
     ]);
     expect(

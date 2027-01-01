@@ -1,0 +1,160 @@
+<script lang="ts">
+  // One of the next best: first what makes it another choice than the first.
+  import Key from '$lib/components/kit/Key.svelte';
+  import SystemName from '$lib/components/kit/SystemName.svelte';
+  import { ago } from '$lib/words/ago';
+  import { counted, figure } from '$lib/words/figures';
+  import { jumpsTo, type Trip } from './order';
+  import RingedPlanet from './RingedPlanet.svelte';
+  import { HOW_IT_STANDS, lsWords, meritWords, padWords } from './words';
+
+  let {
+    trip,
+    number,
+    label,
+    first,
+    here,
+    rangeLy,
+    now,
+    onfirst,
+    onnot,
+  }: {
+    trip: Trip;
+    number: number;
+    label: string;
+    first: Trip;
+    here: string | null;
+    rangeLy: number;
+    now: number;
+    onfirst: () => void;
+    onnot: () => void;
+  } = $props();
+
+  const system = $derived(trip.mine.system);
+  const main = $derived(trip.load.goods[0]);
+  const against = $derived.by((): string => {
+    if (trip.free || trip.stands === 'free')
+      return `Sold in ${trip.free?.system.name}, which is free.`;
+    if (trip.stands === 'unknown')
+      return 'Whether it is under attack is not known.';
+    if (first.merits[0] !== first.merits[1])
+      return `${HOW_IT_STANDS[trip.stands]}.`;
+    const how = trip.stands === 'quiet' ? 'Quiet' : 'Under attack';
+    const more = trip.merits[0] - first.merits[0];
+    return more === 0
+      ? `${how}, and as many as the first.`
+      : `${how}: ${figure(Math.abs(more))} ${more < 0 ? 'fewer' : 'more'} than the first.`;
+  });
+</script>
+
+<li data-testid="next-mine">
+  <div class="kit-tile next-mine">
+    <p class="label">{label}</p>
+    <div class="top">
+      <span class="art"><RingedPlanet type={trip.ring.type} {number} /></span>
+      <div class="who">
+        <SystemName name={system.name} level={3} />
+        <p>
+          {system.id64 === here
+            ? 'You are here'
+            : `${counted(jumpsTo(trip.mine.distance_ly, rangeLy), 'jump')} · ${figure(trip.mine.distance_ly, 1)} ly`}
+          · {trip.mine.state}
+        </p>
+      </div>
+    </div>
+    <div class="screen">
+      <p class="big">
+        {trip.load.holds ? '' : 'up to '}<strong
+          >{meritWords(trip.merits)}</strong
+        > merits
+      </p>
+      <p>{against}</p>
+      <p>
+        {trip.load.goods.map(({ name }) => name).join(', ')}{trip.load.core
+          ? ', core'
+          : ''}
+      </p>
+      <p class:care={!trip.load.holds}>
+        {trip.port.name}: wants {figure(main.wanted)} t{trip.load.holds
+          ? ''
+          : main.taken < main.tons
+            ? `, and you bring ${figure(main.tons)} t`
+            : ', so the price drops'}
+      </p>
+      <p class:care={trip.old}>
+        Price seen {ago(trip.port.seen_at, now)} · {padWords(
+          trip.port,
+        ).toLowerCase()}, {lsWords(trip.port.arrival_ls)}
+      </p>
+    </div>
+    <div class="acts">
+      <Key onclick={onfirst} aria-label={`Make it the first: ${system.name}`}
+        >Make it the first</Key
+      ><Key onclick={onnot} aria-label={`Not this one: ${system.name}`}
+        >Not this one</Key
+      >
+    </div>
+  </div>
+</li>
+
+<style>
+  .next-mine {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 0.5rem;
+    height: 100%;
+    padding: 0.7rem 0.75rem 0.75rem;
+  }
+  p {
+    margin: 0;
+  }
+  .label {
+    color: var(--heading-on-plate);
+    font-family: var(--font-hud);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .top {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+  }
+  .art {
+    flex: none;
+    width: 4.9rem;
+  }
+  .who {
+    --name-size: 1.12rem;
+    min-width: 0;
+    color: var(--text-on-plate);
+    font-size: 0.8rem;
+  }
+  .screen {
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    padding: 0.55rem 0.7rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--well-face);
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+  .big strong {
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.45rem;
+    line-height: 1.1;
+  }
+  .care {
+    color: var(--warn);
+  }
+  .acts {
+    display: flex;
+    gap: 0.45rem;
+  }
+  .acts > :global(*) {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+  }
+</style>

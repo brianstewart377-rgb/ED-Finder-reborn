@@ -1,0 +1,254 @@
+// Which place comes first, which come next and why each is another choice, and what
+// is left out of the list. What each pays is worked out in sum.ts.
+import type {
+  MiningFreePlace,
+  MiningPlaces,
+  MiningPort,
+  MiningRing,
+  MiningSource,
+  MiningWay,
+} from '$lib/api/client';
+import { CREDITS_A_MERIT } from './rates';
+import {
+  isLastWeeks,
+  loadsOf,
+  meritsFor,
+  standsOf,
+  type Load,
+  type Merits,
+  type Stands,
+} from './sum';
+
+/** One trip: a ring to mine in, and a port to sell at. */
+export interface Trip {
+  /** The system to mine in, or for a free one both. */
+  id: string;
+  mine: Omit<MiningSource, 'to_ly'> & { to_ly?: number };
+  /** The free system that it is sold in; null where it is sold where it is mined. */
+  free: MiningFreePlace | null;
+  ring: MiningRing;
+  port: MiningPort;
+  load: Load;
+  stands: Stands;
+  merits: Merits;
+  /** Its prices are older than a week. */
+  old: boolean;
+  /** Of a free system: how the power stands where it is mined was last seen before
+   * this week's change, so whether the goods still count is not known. */
+  reachOpen: boolean;
+  /** Why it is not on the list, if it is not. */
+  out: 'little' | 'far' | 'settlement' | null;
+}
+
+const DAY_MS = 24 * 3_600_000;
+export const OLD_AFTER_DAYS = 7;
+/** Further from the star than this is an evening's flight of its own. */
+export const FAR_LS = 100_000;
+/** A free system goes first only where it promises so many times what the power's own
+ * gives: its figure is worked out, and the other is measured. */
+export const FREE_FIRST_FROM = 1.25;
+
+const middle = ([low, high]: Merits): number => (low + high) / 2;
+
+function tripsOf(
+  mine: Trip['mine'],
+  free: MiningFreePlace | null,
+  ports: readonly MiningPort[],
+  hold: number,
+  how: MiningWay,
+  now: number,
+): Trip[] {
+  const stands = free ? 'free' : standsOf(mine, now);
+  return mine.rings.flatMap((ring) =>
+    ports.flatMap((port) =>
+      loadsOf(ring, port, hold, how).map((load): Trip => ({
+        id: free ? `${mine.system.id64}>${free.system.id64}` : mine.system.id64,
+        mine,
+        free,
+        ring,
+        port,
+        load,
+        stands,
+        merits: meritsFor(load.credits, stands),
+        reachOpen: free !== null && isLastWeeks(mine.power_seen_at, now),
+        old: !(now - Date.parse(port.seen_at) <= OLD_AFTER_DAYS * DAY_MS),
+        out: port.settlement
+          ? 'settlement'
+          : (port.arrival_ls ?? 0) > FAR_LS || (ring.arrival_ls ?? 0) > FAR_LS
+            ? 'far'
+            : load.little
+              ? 'little'
+              : null,
+      })),
+    ),
+  );
+}
+
+/** What is not sure stands behind: an old price, a port that wants less than it takes
+ * for the price to hold, or a mine of which it is not known whether it still counts. */
+export const isUnsure = ({ old, load, reachOpen }: Trip): boolean =>
+  old || !load.holds || reachOpen;
+const behind = (trip: Trip): number => Number(isUnsure(trip));
+/** To compare by. What a free system promises is a guess, and counts for less. */
+const worth = ({ merits, free }: Trip): number =>
+  free ? merits[0] / FREE_FIRST_FROM : middle(merits);
+
+/** Of two rings that pay the same, the one that fills the hold sooner. */
+const RESERVES = ['Pristine', 'Major', 'Common', 'Low', 'Depleted'];
+const reserve = ({ ring }: Trip): number => {
+  const at = RESERVES.indexOf(ring.reserve ?? '');
+  return at < 0 ? RESERVES.indexOf('Common') : at;
+};
+
+/** Those on the list first, the sure ones before the others, and then by merits. */
+const best = (one: Trip, other: Trip): number =>
+  Number(one.out !== null) - Number(other.out !== null) ||
+  behind(one) - behind(other) ||
+  worth(other) - worth(one) ||
+  reserve(one) - reserve(other) ||
+  one.mine.distance_ly - other.mine.distance_ly ||
+  (one.ring.arrival_ls ?? 0) - (other.ring.arrival_ls ?? 0);
+
+/** The best trip of each system, in their order, those that are left out last. */
+export function everyTrip(
+  answer: MiningPlaces,
+  hold: number,
+  how: MiningWay,
+  now: number,
+): Trip[] {
+  const each = [
+    ...answer.held.map((place) =>
+      tripsOf(place, null, place.ports, hold, how, now),
+    ),
+    // Of a free system one trip, whichever of the mines round it that is from.
+    ...answer.free.map((free) =>
+      free.mines.flatMap((mine) =>
+        tripsOf(mine, free, free.ports, hold, how, now),
+      ),
+    ),
+  ];
+  return each
+    .flatMap((trips) => trips.toSorted(best).slice(0, 1))
+    .toSorted(best);
+}
+
+/** THE RULE of what goes first: the power's own system, unless a free one promises at
+ * least a quarter more merits than that can give at the best. One that is not sure never
+ * passes one of ours that is, for all it promises. */
+export const freeGoesFirst = (
+  ours: Trip | undefined,
+  free: Trip | undefined,
+): boolean =>
+  free !== undefined &&
+  (ours === undefined ||
+    (free.merits[0] >= ours.merits[1] * FREE_FIRST_FROM &&
+      standsBehind(free) <= standsBehind(ours)));
+
+/** Shown on asking, as it is left out: behind all the others. */
+const standsBehind = (trip: Trip): number =>
+  trip.out !== null ? 2 : behind(trip);
+
+export interface Listed {
+  first: Trip | null;
+  /** The best of each kind, to weigh one against the other. */
+  ours: Trip | null;
+  free: Trip | null;
+  /** The next best, without the one that the first is weighed against. */
+  next: Trip[];
+  /** Not on the list, and why. */
+  out: Trip[];
+  /** Said no to by the member. */
+  hidden: Trip[];
+}
+
+export function listed(
+  trips: readonly Trip[],
+  {
+    picked = null,
+    not = new Set<string>(),
+    all = false,
+  }: Readonly<{
+    /** Made the first by a press. */
+    picked?: string | null;
+    /** "Not this one". */
+    not?: ReadonlySet<string>;
+    /** Those that are left out too. */
+    all?: boolean;
+  }> = {},
+): Listed {
+  const wanted = trips.filter(({ id }) => !not.has(id));
+  const shown = wanted.filter(({ out }) => all || out === null);
+  const ours = shown.find(({ free }) => !free);
+  const free = shown.find((trip) => trip.free);
+  const first =
+    shown.find(({ id }) => id === picked) ??
+    (freeGoesFirst(ours, free) ? free : (ours ?? free)) ??
+    null;
+  const against = first?.free ? ours : free;
+  return {
+    first,
+    ours: ours ?? null,
+    free: free ?? null,
+    next: shown.filter((trip) => trip !== first && trip !== against),
+    out: wanted.filter(({ out }) => !all && out !== null),
+    hidden: trips.filter(({ id }) => not.has(id)),
+  };
+}
+
+/** The few that are shown at once: the next best, and in the last place the nearest of
+ * all of them where that is nearer than the first and would not show otherwise. */
+export function theFew(
+  next: readonly Trip[],
+  first: Trip,
+  count: number,
+): readonly Trip[] {
+  const few = next.slice(0, count);
+  const near = (trip: Trip): number => trip.mine.distance_ly;
+  const nearest = next
+    .filter((trip) => near(trip) < near(first))
+    .toSorted((one, other) => near(one) - near(other))
+    .at(0);
+  return !nearest || few.includes(nearest)
+    ? few
+    : [...few.slice(0, count - 1), nearest];
+}
+
+/** What makes each of the next ones another choice than the first. The nearest of all
+ * says so, wherever it stands. */
+export function difference(
+  trip: Trip,
+  first: Trip,
+  next: readonly Trip[],
+  here: string | null,
+): string {
+  if (trip.mine.system.id64 === here) return 'Nearest: you are in it';
+  const nearest =
+    trip.mine.distance_ly < first.mine.distance_ly &&
+    next.every(({ mine }) => mine.distance_ly >= trip.mine.distance_ly);
+  if (trip.old) return 'Least sure: an old price';
+  if (trip.reachOpen) return 'Least sure: it may not count any more';
+  const dearer = trip.load.goods[0].price > first.load.goods[0].price;
+  if (!trip.load.holds)
+    return dearer ? 'Better price, but wants little' : 'Wants little';
+  if (trip.free && !first.free) return 'A free system to win';
+  if (nearest) return 'Nearest';
+  if (trip.stands === 'attacked' && first.stands !== 'attacked')
+    return 'Under attack';
+  if (middle(trip.merits) >= middle(first.merits) * 0.95)
+    return 'About as good';
+  if (trip.stands === 'unknown' && trip.merits[1] >= first.merits[0])
+    return 'May pay as much';
+  return trip.mine.distance_ly < first.mine.distance_ly
+    ? 'Nearer, and pays less'
+    : 'Pays less';
+}
+
+/** Jumps to a place so far off. */
+export const jumpsTo = (ly: number, rangeLy: number): number =>
+  Math.ceil(ly / rangeLy);
+
+/** Merits for a ton: each end of them. */
+export const aTon = (price: number, stands: Stands): number | null =>
+  stands === 'attacked' || stands === 'quiet'
+    ? price / CREDITS_A_MERIT[stands]
+    : null;

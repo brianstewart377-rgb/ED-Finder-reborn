@@ -74,6 +74,7 @@ describe('persistence compatibility', () => {
       'ed-finder:plan-show-names:v1',
       'ed-finder:plan-schematic:v1',
       'ed-finder:exobiology:v1',
+      'ed-finder:mining:v1',
       'ed-finder:plan-stats-weighting:v1',
       'ed-finder:plan-favourites:v1',
       'ed-finder:plan-copies:v1',

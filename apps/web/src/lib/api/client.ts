@@ -171,6 +171,7 @@ export * from './members';
 export * from './my-data';
 export * from './phones';
 export * from './on-map';
+export * from './mining';
 export * from './rare-stars';
 export * from './year';
 export * from './my-plans';
