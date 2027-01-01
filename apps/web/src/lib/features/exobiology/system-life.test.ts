@@ -209,6 +209,14 @@ describe('the words', () => {
     expect(
       sampledBefore({ ...THREE, sampled_kinds: [other] }, 'F1000001'),
     ).toBe('Test Commander Two sampled Bacterium Aurasus: on board');
+    // Both have the same on board: each is told.
+    const same = [
+      { ...theirs, fate: 'on_board' as const },
+      { ...other, name: theirs.name },
+    ];
+    expect(sampledBefore({ ...THREE, sampled_kinds: same }, 'F1000003')).toBe(
+      'You sampled Stratum Tectonicas: on board. Test Commander One sampled Stratum Tectonicas: on board',
+    );
     // Nobody knows whom it goes by: both are.
     expect(sampledBefore(both)).toBe(
       'Test Commander One sampled Stratum Tectonicas: sold. Test Commander Two sampled Bacterium Aurasus: on board',

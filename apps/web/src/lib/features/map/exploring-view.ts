@@ -261,6 +261,7 @@ export function exploringView(given: ExploringGiven): ExploringView {
   const path = found && !off.has('way') ? wayOf(found) : null;
   const whole: readonly { x: number; y: number; z: number }[] = [
     ...(found?.way.flat().map(([x, y, z]) => ({ x, y, z })) ?? []),
+    ...Object.values(found?.places ?? {}),
     ...(me ? [me] : []),
   ];
   const aim = found
@@ -297,11 +298,11 @@ export function exploringView(given: ExploringGiven): ExploringView {
         found &&
           leaves(
             found.from_day !== found.first_day &&
-              `From ${dayInWords(found.from_day, { day: 'numeric', month: 'long', year: 'numeric' })} on: with the days before it there is more than ED-Finder reads at once. A trip or another year has those.`,
+              `From ${dayInWords(found.from_day, { day: 'numeric', month: 'long', year: 'numeric' })} on: with the days before it there is more than ED-Finder reads at once. Those days are in the Flight log.`,
             found.gaps > 0 &&
               `${found.gaps === 1 ? 'One part' : `${figure(found.gaps)} parts`} of the way ${found.gaps === 1 ? 'is' : 'are'} not in your journals: the line has a gap there.`,
             found.carrier_jumps > 0 &&
-              `${figure(found.carrier_jumps)} of the jumps ${found.carrier_jumps === 1 ? 'was' : 'were'} your carrier’s, and not in the light years.`,
+              `${figure(found.carrier_jumps)} of the jumps ${found.carrier_jumps === 1 ? 'was' : 'were'} on a carrier, and not in the light years.`,
           ),
       ),
       row(

@@ -150,7 +150,7 @@ describe('what is not known is said', () => {
       'One part of the way is not in your journals: the line has a gap there.',
     );
     expect(note('way', { gaps: 0, carrier_jumps: 2 })).toBe(
-      '2 of the jumps were your carrier’s, and not in the light years.',
+      '2 of the jumps were on a carrier, and not in the light years.',
     );
     expect(
       note('way', {
@@ -159,7 +159,9 @@ describe('what is not known is said', () => {
         first_day: '2026-01-01',
         from_day: '2026-03-01',
       }),
-    ).toMatch(/^From 1 March 2026 on: /u);
+    ).toBe(
+      'From 1 March 2026 on: with the days before it there is more than ED-Finder reads at once. Those days are in the Flight log.',
+    );
   });
 
   it('of what is not finished: no count of bodies, and more than was looked at', () => {

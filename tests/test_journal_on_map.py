@@ -72,7 +72,7 @@ def chosen(lines: list[dict], days: on_map.Days, zone: str = "UTC") -> list[dict
         found.append({
             **row, "payload": kept if row["event_type"] in flight_log.JUMPS else None,
             "body": bool({"StarType", "PlanetClass"} & set(kept)), "new": f.found_by_nobody(kept),
-            "by_scanner": kept.get("ScanType") == "Detailed" and kept.get("DistanceFromArrivalLS") != 0,
+            "detailed": kept.get("ScanType") == "Detailed" and kept.get("DistanceFromArrivalLS") != 0,
             "star": kept.get("StarType") if kept.get("DistanceFromArrivalLS") == 0 else None,
             "world": {"name": kept.get("BodyName"), "planet_class": kept.get("PlanetClass"),
                       "terraform_state": kept.get("TerraformState"), "earth_masses": kept.get("MassEM"),
@@ -134,6 +134,17 @@ def test_not_finished_is_where_the_scanner_was_opened_and_bodies_are_left():
     drove_by = [one for one in MINE if one.get("ScanType") != "Detailed"] + [
         {**one, "ScanType": "AutoScan"} for one in MINE if one.get("ScanType") == "Detailed"]
     assert read(drove_by)["unfinished"]["systems"] == 0
+    # Mapping a planet has the game write one more such scan of it, in the same second or the next two: no use of the scanner.
+    def mapped(second: int) -> dict:
+        return {"timestamp": f"2026-12-20T19:25:0{second}Z", "event": "SAAScanComplete", **f.at(f.YU_P), "BodyID": 31, "BodyName": "x",
+                "ProbesUsed": 4, "EfficiencyTarget": 6}
+    only_mapped = [one for one in drove_by if one["timestamp"] != "2026-12-20T19:25:00Z"]
+    for after in (0, 1, 2):
+        scan = f.scan(f.YU_P, 31, f"2026-12-20T19:25:0{after}Z", **f.NEW, **FSS)
+        assert read([*only_mapped, mapped(0), scan])["unfinished"]["systems"] == 0, after
+    # Found with the scanner and mapped later: that is one.
+    found_first = [*only_mapped, f.scan(f.YU_P, 31, "2026-12-20T19:16:31Z", **f.NEW, **FSS), mapped(0), f.scan(f.YU_P, 31, "2026-12-20T19:25:01Z", **FSS)]
+    assert read(found_first)["unfinished"]["systems"] == 1
     # No count of bodies in the journals: that is said, and nothing is made up.
     uncounted = [one for one in MINE if one["event"] != "FSSDiscoveryScan"]
     assert read(uncounted)["unfinished"] == {"systems": 0, "not_counted": 1, "not_looked_up": 0, "shown": []}
@@ -210,8 +221,9 @@ def test_the_days_of_each_choice():
 class Pool:
     """Answers the months it is asked with these, and the rest with nothing."""
 
-    def __init__(self, answers: dict[dt.date, object]):
-        self.answers, self.asked = answers, []
+    def __init__(self, answers: dict[dt.date, object], before: dict | None = None):
+        self.answers, self.asked, self.before = answers, [], before
+        self.looked_up: set[tuple[str, str]] = set()
 
     def acquire(self):
         return self
@@ -223,6 +235,8 @@ class Pool:
         return None
 
     async def fetch(self, statement, *values, timeout):
+        if statement == flight_log.SCANNED_BEFORE_SQL:
+            self.looked_up |= set(zip(values[2], values[3], strict=True))
         if statement != on_map.LINES_SQL:
             return []
         self.asked.append(values[3])
@@ -232,7 +246,7 @@ class Pool:
         return answer
 
     async def fetchrow(self, statement, *values, timeout):
-        return None
+        return self.before if self.before and self.before["event_timestamp"] < values[3] else None
 
 
 def test_more_than_is_read_at_once_is_cut_at_a_whole_month_from_the_newest_back(monkeypatch):
@@ -253,7 +267,8 @@ def test_more_than_is_read_at_once_is_cut_at_a_whole_month_from_the_newest_back(
     assert (found.from_day, found.answer["jumps"]) == (december.first, jumps)
     monkeypatch.undo()
     # A month that takes too long: what was read before it stands.
-    assert asked(Pool({**both, november.first: TimeoutError()})).from_day == december.first
+    hurried = asked(Pool({**both, november.first: TimeoutError()}))
+    assert hurried.from_day == december.first and hurried.hurried and not found.hurried
     monkeypatch.setattr(on_map, "ENOUGH_SECONDS", -1.0)
     pool = Pool(both)
     assert asked(pool).from_day == december.first and pool.asked == [december.first]
@@ -262,12 +277,68 @@ def test_more_than_is_read_at_once_is_cut_at_a_whole_month_from_the_newest_back(
         asked(Pool({december.first: TimeoutError()}))
 
 
+def test_every_new_body_of_a_short_time_is_looked_up_whatever_month_it_is_in():
+    """Thirty days can begin on the last day of a month: what was found before them may be scanned again in the next."""
+    november, december = on_map.Days(dt.date(2026, 11, 30), dt.date(2026, 11, 30)), on_map.Days(dt.date(2026, 12, 1), dt.date(2026, 12, 29))
+    pool = Pool({november.first: chosen([f.jump(f.HOME, f.ETA, "2026-11-30T20:00:00Z")], november), december.first: chosen(MINE, december)})
+    asyncio.run(on_map._read(pool, uuid.uuid4(), uuid.uuid4(), on_map.Days(november.first, december.last), "UTC"))
+    new = {(one["system_id64"], one["body_id"]) for one in chosen(MINE, december) if one["new"] and one["body"]}
+    assert len(new) == 9 and pool.looked_up == new
+
+
+def test_with_no_jump_in_those_days_they_are_where_the_last_one_took_them():
+    days = on_map.Days(dt.date(2026, 12, 21), dt.date(2026, 12, 21))
+    here = chosen([f.scan(f.YU_P, 33, "2026-12-21T10:00:00Z", **f.NEW, **FSS)], days)
+    last, = [one for one in j.rows([f.jump(f.ETA, f.YU_P, "2026-12-20T23:00:00Z")])]
+    answer = asyncio.run(on_map._read(Pool({days.first: here}, last), uuid.uuid4(), uuid.uuid4(), days, "UTC")).answer
+    assert (answer["jumps"], answer["way"], answer["first"]["systems"]) == (0, [], 1)
+    assert answer["places"][id_of(f.YU_P)]["name"] == f.YU_P
+
+
+def test_a_trip_is_read_for_whoever_flew_it(monkeypatch):
+    first, second = uuid.uuid4(), uuid.uuid4()
+    both = [{"commander_id": first, "journal_fid": j.FIDS[j.FIRST]}, {"commander_id": second, "journal_fid": j.FIDS[j.SECOND]}]
+    trip = trips.Trip(uuid.uuid4(), second, "One evening", dt.date(2026, 11, 30), dt.date(2026, 11, 30))
+    read_for = []
+
+    async def mine(*_):
+        return both
+
+    async def listed(*_):
+        return [trip]
+
+    async def ready(_):
+        return True
+
+    async def in_zone(_, zone, statement, values):
+        return zone, [{"today": dt.date(2026, 12, 20), "first_day": dt.date(2026, 11, 1), "last_day": dt.date(2026, 12, 20)}]
+
+    async def found(_, key):
+        read_for.append((key[1], key[2]))
+        return on_map.Found(key[2].first, {})
+    monkeypatch.setattr(on_map, "verified_commanders", mine)
+    monkeypatch.setattr(trips, "listed", listed)
+    monkeypatch.setattr(trips, "ready", ready)
+    monkeypatch.setattr(flight_log, "_in_zone", in_zone)
+    monkeypatch.setattr(on_map, "_found", found)
+
+    def ask(span: str, commander: str) -> dict:
+        return asyncio.run(on_map.on_map(Pool({}), uuid.uuid4(), span, commander, "UTC"))
+    # The page goes by the first one, and the trip is the second one's.
+    told = ask(str(trip.trip_id), j.FIDS[j.FIRST])
+    assert told["commander"] == j.FIDS[j.SECOND] and read_for == [(second, (trip.first_day, trip.last_day))]
+    assert [one["trip_id"] for one in told["trips"]] == [str(trip.trip_id)]
+    # Any other days are those of the one that is asked for, without the other's trips.
+    told = ask(on_map.THIRTY, j.FIDS[j.FIRST])
+    assert (told["commander"], told["trips"], read_for[-1][0]) == (j.FIDS[j.FIRST], [], first)
+
+
 def test_it_is_kept_for_the_day_and_five_minutes_or_an_hour_while_they_fly(monkeypatch):
-    clock, asked = [1_000.0], []
+    clock, asked, hurry = [1_000.0], [], [False]
 
     async def reads(pool, *key):
         asked.append(key)
-        return on_map.Found(key[2].first, {"jumps": len(asked)})
+        return on_map.Found(key[2].first, {"jumps": len(asked)}, hurry[0])
     monkeypatch.setattr(on_map.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(on_map, "_read", reads)
     monkeypatch.setattr(on_map, "_kept", on_map.OrderedDict())
@@ -287,6 +358,13 @@ def test_it_is_kept_for_the_day_and_five_minutes_or_an_hour_while_they_fly(monke
         assert (await now(month), await now(year)) == (3, 2)
         clock[0] += 700
         assert await now(year) == 4
+        # Cut for taking too long: five minutes, though nothing is new.
+        hurry[0] = True
+        assert await now(DECEMBER) == 5
+        clock[0] += 200
+        assert await now(DECEMBER) == 5
+        clock[0] += 200
+        assert await now(DECEMBER) == 6
     asyncio.run(run())
 
 
@@ -375,7 +453,8 @@ def test_a_trip_is_read_by_its_own_days_and_commander(flown):
     flown.execute(
         "INSERT INTO v3_private.trip (trip_id, owner_account_id, commander_id, name, first_day, last_day) "
         "VALUES (%s, %s, %s, 'One evening', '2026-12-20', '2026-12-20')", (trip, upload.MINE, commander(flown)))
-    got, thirty = asked(flown, {"span": str(trip)}, {"span": "30-days"})
+    # Whoever the page goes by: it is the first one's trip.
+    got, thirty = asked(flown, {"span": str(trip), "commander": j.FIDS[j.SECOND]}, {"span": "30-days"})
     told = got.json()
     assert (told["commander"], told["found"]["first_day"], told["found"]["last_day"]) == (j.FIDS[j.FIRST], "2026-12-20", "2026-12-20")
     day = on_map.Days(dt.date(2026, 12, 20), dt.date(2026, 12, 20))

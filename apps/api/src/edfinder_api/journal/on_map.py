@@ -2,12 +2,13 @@
 systems they began to scan and left unfinished, and the planets worth a map.
 
 Worked out when it is asked, from the member's own journals, by the rules of the year page (journal/year.py) and of a
-system's own history (journal/firsts.py): the same jumps, light years and first discoveries as there.
+system's own history (journal/firsts.py): the same jumps and light years as there, and a first discovery is the same thing.
 
 **What each thing means.**
 
 - *Found first*: the game said that nobody had found the body (``nobody_had_found``), and they had not scanned it before.
-- *Not finished*: they opened the full spectrum scanner there (a scan the game calls "Detailed", of anything but the star they arrived at), the game said how many
+- *Not finished*: they opened the full spectrum scanner there (a scan the game calls "Detailed", of anything but the star they arrived at; the game
+  writes one more of each planet within seconds of its mapping with probes, which is no use of the scanner), the game said how many
   stars and planets there are (``FSSDiscoveryScan``), and by all of the member's journals some are still unscanned and no
   line says that every body was found. So there is something to do there: open the scanner once more. A system where they
   only fuelled is not one, whatever the ship scanned by itself on arriving.
@@ -21,7 +22,7 @@ the year page does, the newest month first. Where there are more than ``JUMPS_MA
 ``ENOUGH_SECONDS``, it stops at a whole month and says from which day on it is: the newest part of a long time is better
 than none of it. Then the lines of at most ``ASKED_MAX`` systems for each of the last two, by ``journal_event_system_idx``.
 The whole is ended after ``ALL_SECONDS``.
-It is kept in memory for the day, as the year page's is; with new lines since, five minutes for a short time and an hour
+It is kept in memory for the day (five minutes where it was cut for taking too long), as the year page's is; with new lines since, five minutes for a short time and an hour
 for a long one. One is read at a time, for the whole site.
 
 Nothing is stored, and nothing is said of what is not in the journals: the way has a gap there (``gaps``).
@@ -82,7 +83,7 @@ LINES_SQL: Final = f"""
            e.event_payload ? 'StarType' OR e.event_payload ? 'PlanetClass' AS body,
            {NOBODY_HAD_FOUND_SQL} AS new,
            e.event_payload->>'ScanType' = 'Detailed'
-               AND (e.event_payload->'DistanceFromArrivalLS') IS DISTINCT FROM '0'::jsonb AS by_scanner,
+               AND (e.event_payload->'DistanceFromArrivalLS') IS DISTINCT FROM '0'::jsonb AS detailed,
            CASE WHEN e.event_payload->'DistanceFromArrivalLS' = '0'::jsonb
                 THEN e.event_payload->>'StarType' END AS star,
            CASE WHEN e.event_type = 'Scan' AND (e.event_payload->>'TerraformState' = '{scan_worth.TERRAFORMABLE}'
@@ -144,7 +145,8 @@ class Here:
     scanned: set[str] = field(default_factory=set)
     new: set[str] = field(default_factory=set)
     star: str | None = None
-    by_scanner: bool = False
+    # The bodies the game calls "Detailed" scanned, with the first time of each.
+    detailed: dict[str, dt.datetime] = field(default_factory=dict)
     all_found: bool = False
     at: dt.datetime | None = None
 
@@ -164,7 +166,8 @@ class Lines:
     jumps: list[Mapping[str, Any]] = field(default_factory=list)
     systems: dict[str, Here] = field(default_factory=dict)
     worlds: dict[Place, World] = field(default_factory=dict)
-    mapped: set[Place] = field(default_factory=set)
+    # With the first time of each.
+    mapped: dict[Place, dt.datetime] = field(default_factory=dict)
     read_to: dt.datetime | None = None
 
     def take(self, rows: Iterable[Mapping[str, Any]]) -> None:
@@ -181,15 +184,21 @@ class Lines:
             if kind == "FSSAllBodiesFound":
                 here.all_found = True
             elif kind == "SAAScanComplete" and body is not None:
-                self.mapped.add((system, body))
+                self.mapped.setdefault((system, body), row["event_timestamp"])
             elif kind == "Scan" and body is not None and row["body"]:
                 here.scanned.add(body)
                 if row["new"]:
                     here.new.add(body)
                 here.star = here.star or row["star"]
-                here.by_scanner = here.by_scanner or bool(row["by_scanner"])
+                if row["detailed"]:
+                    here.detailed.setdefault(body, row["event_timestamp"])
                 if row["world"] is not None:
                     self.worlds[system, body] = World(row["world"], row["event_timestamp"])
+
+    def by_scanner(self, system: str) -> bool:
+        """Whether they opened the full spectrum scanner there: it found a body before that was mapped."""
+        return any((system, body) not in self.mapped or at < self.mapped[system, body]
+                   for body, at in self.systems[system].detailed.items())
 
 
 @dataclass
@@ -228,7 +237,7 @@ class ToFinish(NamedTuple):
 
 
 def to_finish(lines: Lines) -> ToFinish:
-    begun = sorted((one for one, here in lines.systems.items() if here.by_scanner and not here.all_found),
+    begun = sorted((one for one, here in lines.systems.items() if not here.all_found and lines.by_scanner(one)),
                    key=lambda one: (lines.systems[one].at, one), reverse=True)
     return ToFinish(begun[:ASKED_MAX], max(0, len(begun) - ASKED_MAX))
 
@@ -284,6 +293,8 @@ class Found:
 
     from_day: dt.date
     answer: Mapping[str, Any]
+    # It was cut because it took too long just then: another time there may be more.
+    hurried: bool = False
 
 
 def found_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Iterable[Place],
@@ -357,7 +368,9 @@ def _still_good(key: Key) -> Found | None:
         return None
     days = key[2]
     flying = KEPT_WHILE_FLYING[(days.last - days.first).days >= SHORT_DAYS]
-    unchanged = changes.count(key[0], changes.FLOWN) == held.count
+    if held.found.hurried:
+        flying = KEPT_WHILE_FLYING[0]
+    unchanged = changes.count(key[0], changes.FLOWN) == held.count and not held.found.hurried
     return held.found if time.monotonic() - held.at < (KEPT_FOR if unchanged else flying) else None
 
 
@@ -381,7 +394,7 @@ async def _found(pool: asyncpg.Pool, key: Key) -> Found:
 async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UUID, days: Days, zone: str) -> Found:
     limit, begun = flight_log.QUERY_TIMEOUT_SECONDS, time.monotonic()
     read: list[Sequence[Mapping[str, Any]]] = []
-    from_day, jumps = days.first, 0
+    from_day, jumps, hurried = days.first, 0, False
     # No connection is held between two months.
     for month in reversed(list(months(days))):
         try:
@@ -393,9 +406,10 @@ async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UU
                     list(scan_worth.WORLDS), timeout=limit)
             if len(rows) > MONTH_MAX:
                 raise TooLong
-        except (TimeoutError, asyncpg.QueryCanceledError, TooLong):
+        except (TimeoutError, asyncpg.QueryCanceledError, TooLong) as error:
             if not any(read):
                 raise
+            hurried = not isinstance(error, TooLong)
             break
         more = sum(row["event_type"] in JUMPS for row in rows)
         if any(read) and jumps + more > JUMPS_MAX:
@@ -410,16 +424,18 @@ async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UU
             lines.take(rows)
     # Thousands of lines take the processor a while: not on the thread that answers everybody else.
     await asyncio.to_thread(taken)
+    started = next((rows[0]["event_timestamp"] for rows in reversed(read) if rows), None)
     async with pool.acquire() as conn:
+        # With no jump in those days it is where they were all the while.
         before = await conn.fetchrow(
-            flight_log.BEFORE_SQL, account_id, commander_id, list(JUMPS), lines.jumps[0]["event_timestamp"],
-            timeout=limit) if lines.jumps else None
-        # As on the year page: only those of the first month that has any can have been scanned before.
-        oldest = next((rows for rows in reversed(read) if rows), [])
-        new = sorted({(row["system_id64"], row["body_id"]) for row in oldest
-                      if row["new"] and row["body"] and row["system_id64"] and row["body_id"]})
+            flight_log.BEFORE_SQL, account_id, commander_id, list(JUMPS),
+            lines.jumps[0]["event_timestamp"] if lines.jumps else started, timeout=limit) if started else None
+        # Until a scan is sold the game says at every visit that nobody had found the body. So all that is new in the
+        # first ``SHORT_DAYS`` is looked up, which is all of it but for a year or a long trip.
+        new = sorted({(row["system_id64"], row["body_id"]) for rows in read for row in rows
+                      if row["new"] and row["body"] and row["system_id64"] and row["body_id"]
+                      and started and row["event_timestamp"] < started + dt.timedelta(days=SHORT_DAYS)})
         known_before: set[Place] = set()
-        started = oldest[0]["event_timestamp"] if oldest else None
         for start in range(0, len(new), LOOKED_UP):
             some = new[start:start + LOOKED_UP]
             known_before.update((row["system_id64"], row["body_id"]) for row in await conn.fetch(
@@ -427,7 +443,7 @@ async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UU
                 started, timeout=limit))
         asked = sorted({*to_finish(lines).asked, *(system for (system, _), _ in to_map(lines)[:ASKED_MAX])})
         ever = ever_from(await conn.fetch(EVER_SQL, account_id, asked, list(DONE), timeout=limit)) if asked else {}
-    return Found(from_day, await asyncio.to_thread(found_from, lines, before, known_before, ever))
+    return Found(from_day, await asyncio.to_thread(found_from, lines, before, known_before, ever), hurried)
 
 
 def days_of(span: str, today: dt.date, trip: trips.Trip | None) -> Days:

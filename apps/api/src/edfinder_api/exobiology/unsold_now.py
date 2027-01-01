@@ -148,24 +148,24 @@ async def before_here(connection: asyncpg.Connection, account_id: uuid.UUID, who
     return here
 
 
-# The surest first: what one commander still has says more than what another sold.
+# The surest first: what a commander still has says more than what they sold of the same before.
 _SUREST: Final = (my_samples.ON_BOARD, my_samples.SOLD, my_samples.GONE, my_samples.LOST)
 
 
 async def before_in(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
                     system_id64: int) -> dict[str, list[my_samples.Before]]:
     """For a system's own page: what these commanders of the member's sampled there, by the game's
-    number of the planet, each species once with the surest of what became of it and whose that is. Nothing new is
+    number of the planet, each species once for each of them with the surest of what became of it. Nothing new is
     read where ``of`` has it in memory. Call it outside a transaction."""
-    each: dict[tuple[str, str], my_samples.Before] = {}
+    each: dict[tuple[uuid.UUID, str, str], my_samples.Before] = {}
     for commander_id in commanders:
         found = await of(connection, account_id, commander_id)
         for one in found.before.get(str(system_id64), ()) if found is not None else ():
-            place = (one.sample.body_id, one.sample.species)
+            place = (commander_id, one.sample.body_id, one.sample.species)
             if place not in each or _SUREST.index(one.fate) < _SUREST.index(each[place].fate):
                 each[place] = replace(one, commander_id=commander_id)
     planets: dict[str, list[my_samples.Before]] = {}
-    for (body, _), one in sorted(each.items(), key=lambda kept: kept[1].sample.at):
+    for (_, body, _), one in sorted(each.items(), key=lambda kept: kept[1].sample.at):
         planets.setdefault(body, []).append(one)
     return planets
 

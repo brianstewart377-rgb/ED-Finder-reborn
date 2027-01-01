@@ -99,7 +99,7 @@ def test_what_became_of_each_sample_is_told_with_its_planet():
     assert kinds == {"A 4": [], "A 7": [("Bacterium Aurasus", "sold"), ("Tussock Ventusa", "lost")], "A 8": []}
 
 
-def test_of_two_commanders_the_surest_word_is_said_of_a_species(monkeypatch):
+def test_of_each_commander_the_surest_word_is_said_of_a_species(monkeypatch):
     first, second = uuid.uuid4(), uuid.uuid4()
     theirs = {first: [before("Bacterium Aurasus", 7, "lost"), before("Tussock Ventusa", 7, "sold", 2)],
               second: [before("Bacterium Aurasus", 7, "sold", 3), before("Tussock Ventusa", 7, "on_board", 4),
@@ -111,9 +111,14 @@ def test_of_two_commanders_the_surest_word_is_said_of_a_species(monkeypatch):
     monkeypatch.setattr(unsold_now, "of", of)
     found = asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first, second, uuid.uuid4()], SEVEN))
     assert {body: [(one.sample.species, one.fate) for one in each] for body, each in found.items()} == {
-        "7": [("bacterial_01", "sold"), ("tussocks_02", "on_board")], "9": [("tussocks_02", "gone")]}
-    # And whose that is: the second one's, whatever the first one did with the same.
-    assert {one.commander_id for each in found.values() for one in each} == {second}
+        "7": [("bacterial_01", "lost"), ("tussocks_02", "sold"), ("bacterial_01", "sold"), ("tussocks_02", "on_board")],
+        "9": [("tussocks_02", "gone")]}
+    # And whose each is: what one has on board hides nothing of the other's.
+    assert [one.commander_id for one in found["7"]] == [first, first, second, second]
+    # One that was lost and taken again is one.
+    theirs[first] = [before("Bacterium Aurasus", 7, "lost"), before("Bacterium Aurasus", 7, "on_board", 2)]
+    again = asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first], SEVEN))
+    assert [(one.sample.species, one.fate) for one in again["7"]] == [("bacterial_01", "on_board")]
     assert asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first], SEVEN + 1)) == {}
 
 
