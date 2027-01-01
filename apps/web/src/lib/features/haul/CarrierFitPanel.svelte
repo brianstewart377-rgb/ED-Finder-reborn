@@ -379,9 +379,9 @@
   {/if}
   {#if onplan && (offers.length > 0 || plannedIn > 0)}
     <p class="state-copy" data-testid="haul-fit-planned-note">
-      <Term of="estimate" />: the usual tonnes, not the game's own list yet. You
-      cannot unload them until you have placed the site in the game, so they
-      stay on the carrier until then.
+      <Term of="estimate" />: the usual tonnes, not the game's own list yet. A
+      planned build's goods cannot be unloaded until you have placed its site in
+      the game, so they stay on the carrier until then.
     </p>
   {/if}
 {/snippet}
@@ -768,9 +768,6 @@
     display: grid;
     gap: 0.5rem;
   }
-  .fit-next li {
-    border-left: 3px dashed var(--field-line);
-  }
   /* At the end of its row, and no taller than the row was. */
   .fit-step-key {
     align-self: center;
@@ -792,6 +789,12 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--row-face);
+  }
+  .fit-sites li:has(.fit-step-key) {
+    align-items: center;
+  }
+  .fit-next li {
+    border-left: 3px dashed var(--field-line);
   }
   .fit-in li {
     border-left: 3px solid var(--ok);

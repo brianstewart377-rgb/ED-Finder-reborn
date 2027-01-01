@@ -184,7 +184,7 @@ describe('the next planned builds in Fill a carrier', () => {
     expect(next).toHaveTextContent(`${tonnes(takes(FARM))} more to load`);
     expect(screen.queryByTestId('haul-fit-add-all')).toBeNull();
     expect(text('haul-fit-planned-note')).toContain(
-      'You cannot unload them until you have placed the site in the game',
+      'goods cannot be unloaded until you have placed its site in the game, so they stay on the carrier until then.',
     );
 
     await press('haul-fit-add');
@@ -408,5 +408,39 @@ describe('the next planned build at the top of Haul', () => {
     await found('haul-planned');
     expect(text('haul-next')).toContain('carrier finishes both builds.');
     expect(text('haul-room-for-next')).toContain('6,722 t more.');
+  });
+
+  it('leaves room for the other ticked builds where one is pressed', async () => {
+    plan(BIG, FARM, FARM);
+    withRoom(BIG.needs.to_buy_t + 2 * takes(FARM), 1_000);
+    render(HaulBoard, { system: BIG.system_id64! });
+    await found('haul-planned');
+    await fireEvent.click(
+      screen.getByTestId(`haul-count-plan-${steps[1].site_id}`),
+    );
+    await press(`haul-build-${BIG.market_id}`);
+    expect(text('haul-next')).toContain('carrier finishes it. ');
+    expect(text('haul-room-for-next')).toMatch(
+      /^With the other ticked builds on it there is still room for your plan's next: step 3, .+, 6,722 t more\.$/u,
+    );
+    // One tonne less, and there is not.
+    cleanup();
+    withRoom(BIG.needs.to_buy_t + 2 * takes(FARM) - 1, 1_000);
+    render(HaulBoard, { system: BIG.system_id64! });
+    await found('haul-planned');
+    await press(`haul-build-${BIG.market_id}`);
+    expect(screen.queryByTestId('haul-room-for-next')).toBeNull();
+  });
+
+  it("is not said while a ship's trip finishes the build", async () => {
+    plan(SMALL, FARM);
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      hold_size_t: SMALL.needs.left_t,
+    });
+    render(HaulBoard, { system: SMALL.system_id64! });
+    await found('haul-planned');
+    expect(text('haul-next')).toContain('One trip');
+    expect(screen.queryByTestId('haul-room-for-next')).toBeNull();
   });
 });
