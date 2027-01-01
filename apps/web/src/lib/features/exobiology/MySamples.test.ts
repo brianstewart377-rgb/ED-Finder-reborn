@@ -930,12 +930,28 @@ describe('nothing on board any more', () => {
     await openAndRead();
     // Not "Nothing on board any more": that read as the site telling them so.
     expect(box().queryByText(/^Nothing on board/u)).toBeNull();
-    const why = box().getByTestId('nothing-on-board-why');
-    expect(why.textContent.replace(/\s+/gu, ' ').trim()).toBe(
-      `For when it is gone and ED-Finder did not see it. ED-Finder goes by your journals, up to 21 December 2026.`,
+    const why = () =>
+      box()
+        .getByTestId('nothing-on-board-why')
+        .textContent.replace(/\s+/gu, ' ')
+        .trim();
+    // Both commanders together: their journals end on different days, so no
+    // day is said. The lines above say each one's.
+    expect(FIRST.read_to).not.toBe(SECOND.read_to);
+    expect(why()).toBe(
+      'For when it is gone and ED-Finder did not see it. ED-Finder goes by your journals.',
     );
-    expect(key()).toHaveAccessibleDescription(
-      why.textContent.replace(/\s+/gu, ' ').trim(),
+    expect(key()).toHaveAccessibleDescription(why());
+    // One commander: the day their own journals end.
+    await fireEvent.click(
+      screen
+        .getAllByRole('button', { name: 'Second Pilot' })
+        .find((one) => one.hasAttribute('aria-pressed'))!,
+    );
+    await waitFor(() =>
+      expect(why()).toBe(
+        'For when it is gone and ED-Finder did not see it. ED-Finder goes by your journals, up to 30 November 2026.',
+      ),
     );
   });
 

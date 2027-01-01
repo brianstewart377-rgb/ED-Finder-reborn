@@ -791,12 +791,12 @@ describe('what the page says about the plugin', () => {
   it('asks about EDMC only of a member who has a key, where the plugin never reported', () => {
     // With no key there is no EDMC to ask about: the next step is Account.
     expect(pluginLine(null, now, 'none')).toEqual({
-      text: 'none on this account yet.',
+      text: 'no key on this account.',
       quiet: false,
       get: true,
     });
     expect(pluginLine(null, now, 'some')).toEqual({
-      text: 'your key has not been used yet. Is EDMC running?',
+      text: 'no key of yours has been used yet. Is EDMC running?',
       quiet: true,
     });
     // Whether there is a key is not known yet: nothing is asked.

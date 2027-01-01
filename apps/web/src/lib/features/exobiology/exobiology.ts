@@ -282,14 +282,30 @@ export function chanceReasons(target: ExobiologyTarget): string[] {
 export function bonusReasonParts(target: OfTheBonus): {
   short: string;
   more: string;
+  /** `more`, for where it does not stand straight after `short`. */
+  alone: string;
+} {
+  const parts = partsOfBonusReason(target);
+  return { ...parts, alone: parts.alone ?? parts.more };
+}
+function partsOfBonusReason(target: OfTheBonus): {
+  short: string;
+  more: string;
+  alone?: string;
 } {
   const { basis, chance } = target.bonus;
   if (basis === 'not_walked_on')
     return {
       short: `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}.`,
-      more: target.walked.visited_since
-        ? 'Someone has mapped it or logged life here since, so it counts like a planet with no record.'
-        : 'That counts for a little less each day, for two years.',
+      ...(target.walked.visited_since
+        ? {
+            more: 'Someone has mapped it or logged life here since, so it counts like a planet with no record.',
+          }
+        : {
+            more: 'That counts for a little less each day, for two years.',
+            alone:
+              'A record that nobody had walked here counts for a little less each day, for two years.',
+          }),
     };
   if (basis === 'walked_on')
     return {

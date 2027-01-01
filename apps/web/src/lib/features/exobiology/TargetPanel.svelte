@@ -189,12 +189,12 @@
       <summary>How this is worked out</summary>
       <dl>
         <dt>First-time bonus</dt>
-        <dd>{bonus.more}</dd>
+        <dd>{bonus.alone}</dd>
         <dt>Worth</dt>
         <dd>
           {target.all_life
-            ? 'That is all the life here that you have not sampled. The list goes by the well paid species alone.'
-            : 'Nobody has counted the life here: that is the well paid species alone.'}
+            ? 'The worth is all the life here that you have not sampled. The list goes by the well paid species alone.'
+            : 'Nobody has counted the life here: the worth is the well paid species alone.'}
           {#if there}
             The average counts in how likely the life is to be there, and the
             odds of the bonus.

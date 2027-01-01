@@ -36,8 +36,10 @@ export const MINUTES_A_JUMP = 1.2;
 /** Under this it is not worth a word how long the flight is. */
 const LONG_ENOUGH_TO_SAY = 10;
 
-/** "about 25 minutes", "about an hour", "about 2.5 hours". */
+/** "a few minutes", "about 25 minutes", "about an hour", "about 2.5 hours".
+ * Never "about 0 minutes". */
 export function aboutHowLong(minutes: number): string {
+  if (minutes < 5) return 'a few minutes';
   if (minutes < 55) return `about ${Math.round(minutes / 5) * 5} minutes`;
   return minutes < 75
     ? 'about an hour'

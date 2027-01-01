@@ -38,6 +38,7 @@ import {
   bonusBadge,
   bestChance,
   bonusReason,
+  bonusReasonParts,
   chanceReason,
   chanceReasons,
   chanceText,
@@ -1193,7 +1194,7 @@ describe('one target', () => {
       'The nearest people live 3,155 ly away. Of planets like this one that far from people, about 1 in 10 had been walked on.',
     );
     expect(fold).toHaveTextContent(
-      'Nobody has counted the life here: that is the well paid species alone. The average counts in how likely the life is to be there, and the odds of the bonus.',
+      'Nobody has counted the life here: the worth is the well paid species alone. The average counts in how likely the life is to be there, and the odds of the bonus.',
     );
     expect(fold).toHaveTextContent(
       'The time and the pay an hour are a rough guide, and on the high side: pauses and the way to sell are not in them. Use them to compare.',
@@ -1348,6 +1349,18 @@ describe('the words', () => {
       tone: 'fair',
     });
     expect(bonusReason(since)).toContain('logged life here since');
+    // Under the fold the sentence stands alone: it names what it is about.
+    expect(bonusReasonParts(free(seen_at, 0.999))).toEqual({
+      short: 'Nobody had walked here on 20 December 2026.',
+      more: 'That counts for a little less each day, for two years.',
+      alone:
+        'A record that nobody had walked here counts for a little less each day, for two years.',
+    });
+    for (const one of [since, walked]) {
+      const { more, alone } = bonusReasonParts(one);
+      expect(alone).toBe(more);
+      expect(alone).not.toMatch(/^That /u);
+    }
   });
 
   it('gives what is known of a planet as the reason for the odds, with the count behind them', () => {

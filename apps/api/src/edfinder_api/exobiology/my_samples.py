@@ -73,7 +73,7 @@ hole, or the member themselves, may take a sample off the board that was sold
 all the same, so that one counts. The number is the least it can be, and in
 doubt nothing is said.
 
-**Nothing on board any more.** The journals can end while the member plays on,
+**Nothing on board any more** (the key "I sold or lost it all"). The journals can end while the member plays on,
 and then only they know what was sold or lost since. So they can say, for one
 commander, that nothing is on board any more (``say_nothing``). Kept is the
 moment they said it, and it goes by the time of the game's own lines:

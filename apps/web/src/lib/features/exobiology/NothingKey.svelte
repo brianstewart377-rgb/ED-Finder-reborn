@@ -63,7 +63,7 @@
     {#if explain}
       <span class="why" id={`${uid}-why`} data-testid="nothing-on-board-why"
         >For when it is gone and ED-Finder did not see it. ED-Finder goes by
-        your journals{holding.read_to
+        your journals{holding.journal_fid && holding.read_to
           ? `, up to ${onDay(holding.read_to)}`
           : ''}.</span
       >

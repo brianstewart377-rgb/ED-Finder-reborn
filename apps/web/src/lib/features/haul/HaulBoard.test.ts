@@ -2059,7 +2059,7 @@ describe('the Haul page', () => {
       const line = screen.getByTestId('haul-plugin-line');
       await waitFor(() =>
         expect(line).toHaveTextContent(
-          /^Plugin: none on this account yet\. Get the plugin and make a key on Account$/u,
+          /^Plugin: no key on this account\. Get the plugin and make a key on Account$/u,
         ),
       );
       expect(line).not.toHaveClass('haul-plugin-quiet');
@@ -2085,7 +2085,7 @@ describe('the Haul page', () => {
       const line = screen.getByTestId('haul-plugin-line');
       await waitFor(() =>
         expect(line).toHaveTextContent(
-          /^Plugin: your key has not been used yet\. Is EDMC running\?$/u,
+          /^Plugin: no key of yours has been used yet\. Is EDMC running\?$/u,
         ),
       );
       expect(line).toHaveClass('haul-plugin-quiet');
