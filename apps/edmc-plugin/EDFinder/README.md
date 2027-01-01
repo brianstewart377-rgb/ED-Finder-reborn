@@ -81,6 +81,8 @@ your PC:
   once that ends there: `Next stop 2 of 5: Achenar · 3 jumps`.
 - **Scoop fuel here**, or **Not enough fuel for your route**, when the tank does not last until the next star
   on your plotted route that gives fuel. Nothing is said while it does.
+- **Worth mapping: A 3, 2.8 M** names a planet that nobody has mapped and whose map alone pays well. The limit
+  is yours to change in the **ED-Finder** tab, and 0 is never.
 
 ## The tracker: a small window beside the game
 
