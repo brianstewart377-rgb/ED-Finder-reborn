@@ -889,6 +889,37 @@ def test_a_real_planet_by_hand():
     assert my_samples.scan_worth({**new, "was_discovered": None}) == pytest.approx(plain)
 
 
+def test_an_earth_like_is_paid_as_one_that_can_be_terraformed():
+    """The game's line never calls it one. By hand, for one of Earth's mass; what Spansh says of
+    Earth itself (283,628 for the scan, 1,229,056 with the map) is the same."""
+    earth = {**j.scan_row(j.PLANET), "planet_class": "Earthlike body", "earth_masses": 1.0, "terraform_state": ""}
+    assert my_samples.scan_worth(earth) == pytest.approx((64831 + 116295) * 1.56591828) == pytest.approx(283_628, abs=2)
+    assert my_samples.scan_worth(earth, mapped=True) == pytest.approx(1_229_056, abs=2)
+    new = {**earth, "was_discovered": False, "was_mapped": False}
+    assert round(my_samples.scan_worth(new)) == 737_434
+    assert round(my_samples.scan_worth(new, mapped=True), -3) == 3_547_000
+    # One that was terraformed is not paid for it twice.
+    for state in ("Terraformed", "Terraformable", None):
+        assert my_samples.scan_worth({**earth, "terraform_state": state}) == my_samples.scan_worth(earth)
+
+
+@pytest.mark.parametrize("kind, terraform, mass, scanned, mapped", [
+    ("Earthlike body", "", 0.529598, 271_391, 1_176_031),  # Procyon B 7
+    ("Water world", "Terraformable", 1.716807, 295_329, 1_279_760),  # Togher B 1
+    ("Water world", "", 16.105366, 128_794, 558_108),  # Barnard's Star 2
+    ("Ammonia world", "", 1.365088, 155_310, 673_012),  # Kruger 60 A 1
+    ("High metal content body", "Terraformable", 0.953812, 172_181, 746_120),  # Duamta 5
+    ("High metal content body", "", 0.815, 14_898, 64_559),  # Venus
+    ("Metal rich body", "", 0.055, 28_693, 124_339),  # Mercury
+    ("Rocky body", "Terraformable", 0.293636, 135_096, 585_419),  # Fulastobo A 3 a
+])
+def test_real_planets_are_worth_what_spansh_says(kind, terraform, mass, scanned, mapped):
+    """Spansh's own sum for a scan and a map, where others had been first at both (1 January 2027)."""
+    scan = {**j.scan_row(j.PLANET), "planet_class": kind, "earth_masses": mass, "terraform_state": terraform}
+    assert my_samples.scan_worth(scan) == pytest.approx(scanned, abs=2)
+    assert my_samples.scan_worth(scan, mapped=True) == pytest.approx(mapped, abs=2)
+
+
 def test_a_small_body_pays_the_least_and_a_belt_nothing():
     scan = j.scan_row(j.PLANET)
     assert my_samples.scan_worth({**scan, "planet_class": "Icy body", "earth_masses": 0.001}) == 500
