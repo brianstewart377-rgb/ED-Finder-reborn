@@ -15,6 +15,7 @@
 // that brings goods to a build, which is as good as shopping.
 import type { MyRoute } from '$lib/api/client';
 import type { Seen } from '$lib/features/last-seen/last-seen';
+import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import type { MyRouteState } from './my-route.svelte';
 
 /** Another thing is what they do only once it is so much newer. */
@@ -50,3 +51,14 @@ export const isShopping = (
     const list = listOf(route, one);
     return list?.kind === 'buying' && isAtIt(list, one?.explored ?? 0);
   });
+
+/** The same, of what is known of where they are: one who plays counts whether a
+ * system of theirs is known or not. */
+export const shopsNow = (
+  route: Pick<MyRouteState, 'before' | 'theirs'>,
+  where: Pick<LastSeen, 'chosen' | 'noPlace' | 'each' | 'without'>,
+): boolean =>
+  isShopping(route, where.chosen ?? where.noPlace, [
+    ...where.each,
+    ...where.without,
+  ]);

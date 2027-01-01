@@ -269,7 +269,11 @@ export function whyNoPlace(
   const what = plays?.now
     ? `${isPlaying(one)}, and ED-Finder does not know in which system.`
     : `ED-Finder does not know where ${commander ? `${commander} is` : 'you are'}.`;
-  if (told)
+  // While they play, a system said before they began says nothing of the PC they
+  // play on now: EDMC says one at each start of the game too, and none has come.
+  const before =
+    plays?.now === true && Date.parse(told) < Date.parse(plays.since);
+  if (told && !before)
     return {
       what,
       todo: `EDMC said a system ${ago(told, nowMs)} that nobody has reported yet, so ED-Finder has no name or place for it. "${TELL}" is ticked and working. Fly one jump with EDMC running: a known system shows here at once. This one shows only where "${SEND_EXPLORATION.name}" is ticked${pc ? ` on ${pc}` : ''} too, about two minutes after the jump.`,
@@ -277,7 +281,7 @@ export function whyNoPlace(
   if (plays?.now)
     return {
       what,
-      todo: `No system has come from EDMC${pc ? ` on ${pc}` : ''}. Look there ${IN_EDMC}. If "${TELL}" is not ticked, tick it and press OK. If it is ticked, fly one jump with EDMC running.`,
+      todo: `No system has come from EDMC${pc ? ` on ${pc}` : ''} since you began to play. Look ${pc ? 'there' : 'on the PC you play on'}, ${IN_EDMC}. If "${TELL}" is not ticked, tick it and press OK. If it is ticked, fly one jump with EDMC running.`,
     };
   return {
     what,
