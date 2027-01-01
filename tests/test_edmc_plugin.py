@@ -1884,6 +1884,8 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert whole.wiring._watcher.site_lines[0].startswith("This site: ")
         # While stops to buy at lead the way, or a trip, the next target waits.
         assert whole._target.on_trip == whole.wiring._route.leads
+        # Both say how many jumps the route plotted in the game has left to what they name.
+        assert whole._target.plotted == whole.wiring._route.plotted == whole.wiring._flight.jumps_to
         # And the stops hear what is sampled here, from the planets.
         assert whole.wiring._route.sampled() == {} and "stratum" in whole.wiring._route.kinds
         # A stop's own key ends that the place to sell at stays on the clipboard.

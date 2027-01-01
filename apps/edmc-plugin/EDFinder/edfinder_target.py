@@ -15,6 +15,7 @@ from typing import Any, Callable, NamedTuple, Optional
 
 from edfinder_choices import (
     JUMP_RANGE_MAX, JUMP_RANGE_MIN, JUMP_RANGE_USUAL, TELL_PLACE, PlaceChoice, TargetChoice)
+from edfinder_flight import in_jumps
 from edfinder_journal import Place, a_number
 from edfinder_life import FIRST_TIMES, Pays
 from edfinder_sending import NO_SUCH_ADDRESS_SECONDS, safe_address
@@ -265,6 +266,8 @@ class NextTarget:
         self.post = post
         self.settings = settings
         self.on_trip = on_trip
+        # How many jumps the route plotted in the game has left to a system, where it ends there.
+        self.plotted: Callable[[int], Optional[int]] = lambda system: None
         self.changed = changed
         self.tells = tells
         self.choice = choice
@@ -485,6 +488,11 @@ class NextTarget:
         now = self._place()
         return None if now is None or now[1].spot is None else math.dist(now[1].spot, stop.spot)
 
+    def _jumps(self, stop: Stop, far: float, fid: str) -> str:
+        """Counted, where the route they plotted in the game ends there; else worked out from how far it is."""
+        plotted = self.plotted(stop.system)
+        return jumps_for(far, self._reach(fid)) if plotted is None else in_jumps(plotted)
+
     def _next(self) -> Optional[Stop]:
         """The best of those the site gave that is not passed, not marked and still near."""
         reach = self.choice.distance()
@@ -557,7 +565,7 @@ class NextTarget:
             words, planets = [], self._open(stop)
             far = self._far(stop)
             if far is not None:
-                words.append(jumps_for(far, self._reach(now[0])))
+                words.append(self._jumps(stop, far, now[0]))
             # The site gives the pay of all of them together.
             words += stop.pays() if len(planets) == len(stop.planets) else [stop.chance(planets)]
             if self._new(planets):
@@ -577,7 +585,7 @@ class NextTarget:
             far = self._far(stop) if stop is not None else None
             if now is None or stop is None or far is None:
                 return None
-            return now[1].system, stop.name, jumps_for(far, self._reach(now[0])), self.here is not None and bool(self._left(self.here))
+            return now[1].system, stop.name, self._jumps(stop, far, now[0]), self.here is not None and bool(self._left(self.here))
 
     def at_the_map(self) -> Optional[str]:
         """For who opens the galaxy map with no stop of a list to go to: the name of the next target, as

@@ -45,6 +45,8 @@ _carriers: Optional[Carriers] = None
 _banks: Optional[Banks] = None
 _unsold: Optional[Unsold] = None
 _this_pc: Optional[ThisPC] = None
+# edfinder_flight.py's: the route plotted in the game. None until the plugin has started.
+_flight: Any = None
 # edfinder_srv.py's: the warning before an SRV runs dry. None until the plugin has started.
 _srv: Any = None
 _status: "queue.Queue[str]" = queue.Queue()

@@ -56,6 +56,8 @@ import time
 from datetime import datetime
 from typing import Any, Callable, Container, Optional
 
+from edfinder_flight import in_jumps
+
 ADDRESS = "/api/v1/plugin/route"
 # What was bought at the stop being worked on, kept so that EDMC can be closed meanwhile.
 BOUGHT_SETTING = "edfinder_route_bought"
@@ -238,12 +240,12 @@ class Stop:
     def name(self) -> str:
         return self.system if self.trip else self.station
 
-    def where(self) -> str:
+    def where(self, jumps: str = "") -> str:
+        """``jumps``: how many it is there, where that is known."""
         if self.trip:
             return ""
-        if self.arrival is None or self.arrival <= LONG_FLIGHT_LS:
-            return self.system
-        return "%s · {:,} ls from its star".format(self.arrival) % self.system
+        long = self.arrival is not None and self.arrival > LONG_FLIGHT_LS
+        return " · ".join(one for one in (self.system, jumps, "{:,} ls from its star".format(self.arrival) if long else "") if one)
 
 
 class Stops:
@@ -306,6 +308,8 @@ class Route:
         self.on_sampled: Callable[[Any, Any], None] = lambda pilot, told: None
         # A stop's name was copied with its key, here or in the tracker's window. On EDMC's main thread.
         self.on_copied: Callable[[], None] = lambda: None
+        # How many jumps the route plotted in the game has left to a system, where it ends there.
+        self.plotted: Callable[[int], Optional[int]] = lambda system: None
         self.more_not_before = 0.0
         # Whether the box for exploration is ticked on this PC.
         self.explores = explores
@@ -877,12 +881,24 @@ class Route:
 
     # -- what is shown
 
-    def seen(self) -> "tuple[int, str, Optional[str]]":
+    def seen(self) -> "tuple[int, str, Optional[str], str]":
         """Different whenever there may be something new to show: also when "20 minutes ago"
-        has become 21, and when a planet of the stop has been sampled."""
+        has become 21, when a planet of the stop has been sampled, and with each jump on the way to it."""
         sampled = self.sampled()
         with self.lock:
-            return self.changes, self._gone(), self._still(sampled)
+            return self.changes, self._gone(), self._still(sampled), self._jumps(self._goes_to())
+
+    def _goes_to(self) -> Optional[Stop]:
+        """The stop whose system is said as the one to go to: none where they are at it."""
+        if self.carrying and not self.here and self.route is not None:
+            return next(one for one in self.route.stops if one.brings)
+        return None if self.here else self._stop()
+
+    def _jumps(self, stop: Optional[Stop]) -> str:
+        """"3 jumps" to it, where the route plotted in the game ends there; else nothing. Never beside another
+        such figure: the stops have none of their own."""
+        left = self.plotted(stop.id64) if stop is not None else None
+        return "" if left is None else in_jumps(left)
 
     def _still(self, sampled: "dict[str, SampledThere]") -> Optional[str]:
         """What is left to do at a trip's stop that they are at; None: say its words as they are."""
@@ -911,14 +927,17 @@ class Route:
                 return Said("All %d stops done" % total if total > 1 else "Your stop is done", back=True) if self.finished else None
             title = "%s %d of %d: %s" % ("At stop" if self.here else "Next stop", route.done + 1, total, stop.name())
             whose = "Stops for %s" % self.whose if self.whose else ""
+            jumps = self._jumps(self._goes_to())
+            if stop.trip and jumps:
+                title = "%s · %s" % (title, jumps)
             if self.back_on_trip:
                 title = "Back to your trip. %s" % title
             if self.carrying and not self.here:
                 to = next(one for one in route.stops if one.brings)
-                return Said("Bring the goods to %s" % to.station, to.where(), "Then back to %s in %s for the rest" % (
+                return Said("Bring the goods to %s" % to.station, to.where(jumps), "Then back to %s in %s for the rest" % (
                     stop.station, stop.system), to.system, back=route.done > 0, whose=whose)
             if stop.brings:
-                return Said("Stop %d of %d: bring the goods to %s" % (route.done + 1, total, stop.station), stop.where(),
+                return Said("Stop %d of %d: bring the goods to %s" % (route.done + 1, total, stop.station), stop.where(jumps),
                             "The next stop comes when you leave" if self.here else "", stop.system, back=route.done > 0, whose=whose)
             if stop.trip:
                 still = self._still(sampled)
@@ -934,7 +953,7 @@ class Route:
             rest = len(left) - GOODS_SAID
             more = " and %d more kind%s of goods" % (rest, "" if rest == 1 else "s") if rest > 0 else ""
             buy = "Buy %s%s" % (", ".join(names), more) if left else "All bought. The next stop comes when you leave"
-            return Said(title, stop.where(), buy, stop.system, back=route.done > 0, whose=whose, gone=self._gone())
+            return Said(title, stop.where(jumps), buy, stop.system, back=route.done > 0, whose=whose, gone=self._gone())
 
     def trips_next(self) -> "Optional[str]":
         """On a trip, the system after the one they are at, or the one they are on the way to."""
