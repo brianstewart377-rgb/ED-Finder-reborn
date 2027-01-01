@@ -64,6 +64,8 @@ COPY_SETTING = "edfinder_copy_next"
 # Under how many millions, with the first-time bonus, a kind of life is called small, as they
 # typed it; nothing for the plugin's own figure. It is used on this PC, and sent nowhere.
 SMALL_SETTING = "edfinder_plugin_small_under"
+# And what a planet's map must pay to be named as worth it, in millions, in the same way.
+MAP_SETTING = "edfinder_plugin_map_from"
 YES = "yes"
 
 # What goes with none of the boxes ticked. The guide says the same, line by line.
@@ -239,6 +241,31 @@ class SmallChoice:
     def choose(self, text: str) -> None:
         """A number that cannot be used is not kept: the box is then empty, and says which figure counts."""
         self.config().set(SMALL_SETTING, text.strip() if as_typed(text, 0, SMALL_MAX) is not None else "")
+
+
+# What is worth mapping from here on, in millions: an Earth-like, and a terraformable water world. At 1 the
+# ammonia worlds and every other terraformable planet are named too.
+MAP_USUAL, MAP_MAX = 2, 50
+MAP_FROM = "Planets: say that a map is worth it from, M (empty: %d, 0: never)" % MAP_USUAL
+
+
+class MapChoice:
+    """From how much on a planet is named as worth mapping, as EDMC keeps it on this PC. Nothing is sent for it."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def typed(self) -> str:
+        return self.config().get_str(MAP_SETTING) or ""
+
+    def least(self) -> Optional[float]:
+        """In credits; None where the member wants none named."""
+        typed = as_typed(self.typed(), 0, MAP_MAX)
+        return None if typed == 0 else (MAP_USUAL if typed is None else typed) * 1_000_000
+
+    def choose(self, text: str) -> None:
+        """As for a small kind of life."""
+        self.config().set(MAP_SETTING, text.strip() if as_typed(text, 0, MAP_MAX) is not None else "")
 
 
 class PlaceChoice:

@@ -114,6 +114,8 @@ it uses:
   It reads species_prices.json (made from EDDI's figures: LICENSE-APACHE),
   species_where.json (which species grows where, by what players found) and
   likely_worth.json (what the life on a planet pays before it is mapped, by the same);
+- edfinder_maps.py: what mapping a planet pays, for the few kinds where that is a lot. It reads
+  scan_values.json (EDDI's figures: LICENSE-APACHE);
 - edfinder_panels.py: what the panels over the game look like;
 - edfinder_planets.py: the planets of the system as a table, in the main window;
 - edfinder_carriers.py: when a carrier of yours leaves, and when it can jump again;
@@ -179,7 +181,7 @@ def _own_file(name: str) -> Any:
 
 
 # The files nothing works without, each after those it uses: it finds them loaded.
-NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
+NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_maps", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
           "edfinder_unsold", "edfinder_srv", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_flight", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
@@ -206,7 +208,7 @@ if WHOLE:
     from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_fuel, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
-        _life_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
+        _life_changed, _map_choice, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
 
 # These the rest works without.
 tracker = _own_file("tracker")
@@ -267,6 +269,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._life = wiring._sender.life = Life(_life_changed, wiring._target.new_here)
     wiring._life.on_board = wiring._unsold.happened
     wiring._life.small_under = _small_choice().under
+    wiring._life.map_from = _map_choice().least
     if wiring._route is not None:
         wiring._life.hauls = wiring._route.shopping
         wiring._route.sampled = functools.partial(wiring._life.sampled_here, route.SampledThere)

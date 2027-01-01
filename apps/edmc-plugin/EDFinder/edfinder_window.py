@@ -306,7 +306,7 @@ def _at_the_map(entry: Any) -> None:
 
 def _show_planets(_event: Any = None) -> None:
     if wiring._life is not None and _ui.get("planets") is not None:
-        _ui["planets"].show(*table(*wiring._life.looked()))
+        _ui["planets"].show(*table(*wiring._life.looked(), wiring._life.worth_mapping()))
         _copy_when_done()
 
 
