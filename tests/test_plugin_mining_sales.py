@@ -266,7 +266,7 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
     # Nothing is known yet of a quiet one, and between the two their own stands beside the measured one.
     assert foretold(tmp_path, one, quiet)[1].startswith("Quiet: likely pays least. 1 merit for 4,100 credits.")
     between = system(6, "Lave", 9.0, PowerplayStateUndermining=5_000)
-    assert foretold(tmp_path, one, between)[1] == "Between under attack and quiet: 1 merit for 2,500 to 4,100 credits, by your own sales."
+    assert foretold(tmp_path, one, between)[1] == "Whether it is under attack is not known: 1 merit for 2,500 to 4,100 credits, by your own sales."
     sells(one, quiet, 500)
     sells(one, other, 1_000)
     assert foretold(tmp_path, one, quiet)[1] == "By your own sales here: 1 merit for 4,000 credits."
@@ -287,7 +287,7 @@ def test_the_middle_one_of_the_newest_visits_counts_and_one_odd_visit_changes_li
     assert mining.own_rate(visits(100, 800, 790, 400, 810, 805), "attacked") == 2_500 and mining.own_rate(visits(800), "quiet") is None
     # The same for one system: five right ones and then a reward that fitted by chance.
     here = mining.where_of(ARRIVED)
-    assert mining.rates_here(mining.STRENGTHENS, here, visits(781, 781, 781, 781, 781, 1_200))[0] == (2_561, 2_561)
+    assert mining.rates_here(mining.STRENGTHENS, here, visits(781, 781, 781, 781, 781, 1_200), here.seen)[0] == (2_561, 2_561)
     # Of two the one nearer to the usual, whichever came last.
     assert mining.own_rate(visits(781, 1_200), "attacked") == mining.own_rate(visits(1_200, 781), "attacked") == 2_561
     # A single sale with no other visit beside it is not gone by where it is far from what was measured; two are.

@@ -389,18 +389,36 @@ def test_the_figure_for_the_real_run_is_what_the_real_run_gave(tmp_path):
     assert next(iter(rows)).startswith("Osmium"), "what gives most is first"
 
 
+# The cases of the page's own test (apps/web, mining/sum.test.ts, "how a system stands"), one for one: the two say the same of a system.
+@pytest.mark.parametrize("done_for, against, seen, stands", [
+    (0, 0, "2027-01-01T21:48:52Z", "quiet"),
+    (20_000, 1_999, "2027-01-01T21:48:52Z", "quiet"),
+    (20_000, 2_000, "2027-01-01T21:48:52Z", None),
+    (27_385, 119_532, "2027-01-01T21:48:52Z", "attacked"),
+    (20_000, 10_000, "2027-01-01T21:48:52Z", "attacked"),
+    (20_001, 10_000, "2027-01-01T21:48:52Z", None),
+    (0, 9_999, "2027-01-01T21:48:52Z", None),
+    (None, None, "2027-01-01T21:48:52Z", None),
+    (0, 0, "2026-12-31T06:59:00Z", None),
+    (0, 0, "2026-12-31T07:01:00Z", "quiet"),
+])
+def test_how_a_system_stands_by_the_same_rule_as_on_the_page(done_for, against, seen, stands):
+    here = mining.where_of({**ARRIVED, "timestamp": seen, "PowerplayStateReinforcement": done_for, "PowerplayStateUndermining": against})
+    assert here.under_attack(mining.seconds_of("2027-01-01T22:30:00Z")) == stands
+
+
 @pytest.mark.parametrize("done_for, against, total, basis", [
     (30_000, 15_000, "All 50 t: 9.1 M, about 3,500 merits", "Under attack: likely pays best. 1 merit for 2,560 credits."),
     (30_000, 2_999, "All 50 t: 9.1 M, about 2,200 merits", "Quiet: likely pays least. 1 merit for 4,100 credits."),
     (0, 0, "All 50 t: 9.1 M, about 2,200 merits", "Quiet: likely pays least. 1 merit for 4,100 credits."),
-    (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
-    (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
-    (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is under attack is not known: 1 merit for 2,560 to 4,100 credits."),
+    (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is under attack is not known: 1 merit for 2,560 to 4,100 credits."),
+    (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is under attack is not known: 1 merit for 2,560 to 4,100 credits."),
     (0, 10_000, "All 50 t: 9.1 M, about 3,500 merits", "Under attack: likely pays best. 1 merit for 2,560 credits."),
-    (30_000, 14_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
-    (None, None, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (30_000, 14_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is under attack is not known: 1 merit for 2,560 to 4,100 credits."),
+    (None, None, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is under attack is not known: 1 merit for 2,560 to 4,100 credits."),
 ])
-def test_under_attack_quiet_and_between(tmp_path, done_for, against, total, basis):
+def test_what_is_shown_of_each(tmp_path, done_for, against, total, basis):
     market(tmp_path)
     one = with_the_market(tmp_path, {"osmium": 50}, PowerplayStateReinforcement=done_for, PowerplayStateUndermining=against)
     assert one.lines()[1] == total and one.lines()[2].startswith(basis)
