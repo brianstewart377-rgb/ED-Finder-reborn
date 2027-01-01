@@ -104,19 +104,26 @@ describe('which whole sites one load of a carrier could finish', () => {
     expect(fit.loadT).toBe(60);
   });
 
-  it('takes the site being looked at before a smaller one, and never for fewer sites', () => {
+  it('always takes the site the top has named, where it fits at all', () => {
     // Each of the two fits alone, and not both: the smaller one by itself.
     const two = [site(1, { steel: 900 }), site(2, { steel: 400 })];
     expect(inLoad(fitCarrier(two, {}, 1000))).toEqual([2]);
-    const looked = fitCarrier(two, {}, 1000, undefined, 1);
-    expect(inLoad(looked)).toEqual([1]);
-    expect(looked.loadT).toBe(900);
-    // Two sites are more than the one looked at.
+    const named = fitCarrier(two, {}, 1000, undefined, 1);
+    expect(inLoad(named)).toEqual([1]);
+    expect(named.loadT).toBe(900);
+    // Also for fewer sites: one load of two others would not finish it.
     const three = [...two, site(3, { water: 500 })];
-    expect(inLoad(fitCarrier(three, {}, 1000, undefined, 1))).toEqual([2, 3]);
-    // Of the loads with two sites, the one it is in.
+    expect(inLoad(fitCarrier(three, {}, 1000))).toEqual([2, 3]);
+    expect(inLoad(fitCarrier(three, {}, 1000, undefined, 1))).toEqual([1]);
+    // And of the loads that hold it the best: the most sites, then the least.
     expect(inLoad(fitCarrier(three, {}, 1400, undefined, 1))).toEqual([1, 2]);
     expect(inLoad(fitCarrier(three, {}, 1400))).toEqual([2, 3]);
+    // What is aboard still counts once, and a search that is stopped at once
+    // has it all the same.
+    const shared = fitCarrier(two, { steel: 400 }, 1000, undefined, 1);
+    expect(inLoad(shared)).toEqual([1, 2]);
+    expect(shared.loadT).toBe(900);
+    expect(inLoad(fitCarrier(three, {}, 1000, 0, 1))).toEqual([1]);
     // One that does not fit, or is not listed, changes nothing.
     expect(inLoad(fitCarrier(two, {}, 800, undefined, 1))).toEqual([2]);
     expect(inLoad(fitCarrier(two, {}, 1000, undefined, 99))).toEqual([2]);

@@ -839,12 +839,28 @@ describe('what the page says about the plugin', () => {
   const ago = (minutes: number) =>
     new Date(now.valueOf() - minutes * 60_000).toISOString();
 
-  it('says it has not heard from a plugin that never reported', () => {
-    expect(pluginLine(null, now)).toEqual({
-      text: 'not heard from yet. Is EDMC running?',
+  it('asks about EDMC only of a member who has a key, where the plugin never reported', () => {
+    // With no key there is no EDMC to ask about: the next step is Account.
+    expect(pluginLine(null, now, 'none')).toEqual({
+      text: 'no key on this account.',
+      quiet: false,
+      get: true,
+    });
+    expect(pluginLine(null, now, 'some')).toEqual({
+      text: 'no key of yours has been used yet. Is EDMC running?',
       quiet: true,
     });
-    expect(pluginLine('not a time', now).quiet).toBe(true);
+    // Whether there is a key is not known yet: nothing is asked.
+    expect(pluginLine(null, now)).toEqual({
+      text: 'not heard from yet.',
+      quiet: false,
+    });
+    expect(pluginLine('not a time', now, 'some').quiet).toBe(true);
+    // Heard from: the keys change nothing.
+    expect(pluginLine(ago(12), now, 'none')).toEqual({
+      text: '12 minutes ago',
+      quiet: false,
+    });
   });
 
   it('is plain for a plugin heard from lately, as the site notes use only every five minutes', () => {
@@ -976,6 +992,23 @@ describe('what the page says of the trips left', () => {
     expect(short.help).toMatch(
       /^Each of you carrying all of it alone, in your newest cargo ship\. /u,
     );
+  });
+
+  it('says of a third whose hold is not known that it is no way to fly it', () => {
+    const holds = [784, 4, 1_232].map((hold_size_t, place) => ({
+      commander_name: `Test Commander ${['One', 'Two', 'Three'][place]}`,
+      hold_size_t,
+      hold_size_at: at,
+    }));
+    const line = tripsLeft(50_072, 64, 784, at, holds, now);
+    expect(line.each).toEqual([
+      'Test Commander One 64 alone (hold 784 t)',
+      'Test Commander Three 41 alone (hold 1,232 t)',
+    ]);
+    expect(line.together).toBe('together, up to 25 each');
+    expect(line.notKnown).toEqual([
+      'Test Commander Two not known (only a 4 t ship seen so far)',
+    ]);
   });
 
   it('counts the trips of several at once at their holds added up, haulers only', () => {

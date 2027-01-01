@@ -462,26 +462,24 @@
     color: var(--text-muted);
     font-size: 0.78rem;
   }
+  /* 24 px: the least that a pointer or a thumb hits surely. */
   .haul-builds input[type='checkbox'] {
-    width: 1.15rem;
-    height: 1.15rem;
+    width: 1.5rem;
+    height: 1.5rem;
     cursor: pointer;
-  }
-  @media (pointer: coarse) {
-    .haul-builds input[type='checkbox'] {
-      width: 1.5rem;
-      height: 1.5rem;
-    }
   }
   .haul-row {
     position: relative;
   }
+  /* The tick lies on the build's own key: the room round it is the tick's
+     too, so that a press beside it does not choose the build instead. */
   .haul-count {
     position: absolute;
     z-index: 1;
-    top: 0.75rem;
-    right: 0.9rem;
+    top: 0.25rem;
+    right: 0.4rem;
     display: flex;
+    padding: 0.5rem;
     cursor: pointer;
   }
   /* A build is one press: the figures beside it are then about it. */

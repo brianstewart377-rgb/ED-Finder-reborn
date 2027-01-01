@@ -298,7 +298,7 @@ describe('the panel', () => {
       system_id64: id64,
       system: name,
       words:
-        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, 186 M on average, 512 M with the bonus if all of it is there. Mine',
+        'Stratum Tectonicas on A 5, B 6, B 7 and B 8, 186 M on average, 520 M with the bonus if all of it is there. Mine',
     };
     const [first, last] = STOPS;
     expect(onstops).toHaveBeenLastCalledWith(

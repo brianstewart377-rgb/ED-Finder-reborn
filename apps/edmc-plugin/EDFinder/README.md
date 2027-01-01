@@ -439,6 +439,8 @@ nearly gone at 0.05; how long the fuel lasts is measured over the last three min
   - no reading of the tank yet: **SRV shields down: check its fuel**, in red, with "If the tank
     is empty the SRV blows up in 3:32" and the two lines above.
 - A tank that reads empty is **SRV OUT OF FUEL** at once, whatever the shields do.
+- **Samples on board** stands under the red warnings whatever they would pay: "60 M", "1.4 M",
+  "under 0.1 M". Everywhere else the plugin says it from 100 million on.
 
 **Whether you can make fuel.** EDMC keeps its own count of your raw materials from the game's
 journal. Where it has one, the red blocks say under the line to make fuel: "You have sulphur 291,
@@ -621,7 +623,8 @@ Then in EDMC's main window:
   **Copy the next system's name when I am done here** ticked it is copied then. A note of your own stays.
   An older trip names the planets alone, and stays as it is.
 - When you arrive, the line **Here** says which planets to look at, until you have
-  sampled them, and below it is the next system.
+  sampled them, and below it is the next system. Over the game the same line is the first of
+  the system's panel, in orange, as a trip's stop has it (and the first of the older overlay's lines).
 
 It is the first part of the list on ED-Finder's Exobiology page for what you look for,
 in the same order. Planets you marked Done or Skip on that page are left out here too. When you

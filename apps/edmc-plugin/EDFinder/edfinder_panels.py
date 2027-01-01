@@ -241,8 +241,9 @@ class Clock(NamedTuple):
 class Told(NamedTuple):
     """All that the panel of the system can say. ``here``: the planet they are at, or have
     just mapped; ``spots``: the others, the best first; ``nothing``: what is said where there
-    are none; ``stop``: route.py's words for the next stop of a trip; ``after``: the next system
-    and how far; ``copied``: whether that name is on the clipboard."""
+    are none; ``stop``: route.py's words for the next stop of a trip; ``came_for``: without a trip,
+    what the next target they are at has for them ("Here: Stratum Tectonicas on A 4"); ``after``: the
+    next system and how far; ``copied``: whether that name is on the clipboard."""
     here: Optional[Spot] = None
     spots: "tuple[Spot, ...]" = ()
     # How many planets more, in words.
@@ -257,6 +258,7 @@ class Told(NamedTuple):
     buyer: Any = None
     # Why that sum may be too much, in words.
     perhaps_sold: str = ""
+    came_for: str = ""
 
 
 KINDS_SHOWN = 7
@@ -383,6 +385,9 @@ def system_panel(told: Told) -> Panel:
     panel = Panel()
     if told.stop is not None:
         _stop(panel, told.stop)
+    elif told.came_for:
+        # As the stop of a trip says it, and in its colour.
+        panel.lines(told.came_for, ORANGE, 3)
     if told.here is not None:
         panel.rule()
         _planet(panel, told.here)

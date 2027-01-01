@@ -307,6 +307,9 @@ export interface CarrierLoad {
   only: boolean;
   buy: TripGood[];
   buy_t: number;
+  /** What the build needs of what another carrier of theirs holds, and whose
+   * that is: null where the one to load has the rest itself. */
+  elsewhere: { tonnes: number; on: string } | null;
 }
 
 /** Whether one load of a carrier finishes what `table` is about: a carrier of
@@ -351,7 +354,31 @@ export function carrierLoad(
     only: all.length === 1,
     buy,
     buy_t,
+    elsewhere: carriers.length === 1 ? apart(carriers[0].carrier_id) : null,
   });
+  /** What is aboard already, and not on the carrier to load: that one's load
+   * alone would not finish the build. */
+  const apart = (id: string): CarrierLoad['elsewhere'] => {
+    const mine = all.find((one) => one.carrier_id === id)!;
+    const short = table.goods
+      .map((one) => ({
+        one,
+        tonnes:
+          one.left - one.to_buy - Math.min(one.left, onCarrier(one, mine)),
+      }))
+      .filter((each) => each.tonnes > 0);
+    const on = all.flatMap((carrier, index) =>
+      carrier !== mine && short.some(({ one }) => onCarrier(one, carrier) > 0)
+        ? [rooms[index].name]
+        : [],
+    );
+    return on.length === 0
+      ? null
+      : {
+          tonnes: sum(short),
+          on: on.length === 1 ? on[0] : 'your other carriers',
+        };
+  };
   const enough = rooms.filter(
     (one) => one.room_t !== null && one.room_t >= buy_t,
   );
@@ -366,10 +393,11 @@ export function carrierLoad(
 }
 
 /** "One load of your carrier finishes it. 12 goods, 15,661 t, are still to
- * buy. It has 24,660 t free." The words are the ones for a ship's last trip. */
+ * buy. It has 24,660 t free." The words are the ones for a ship's last trip.
+ * What is on another carrier has to come too, and that is said. */
 export function carrierWords(load: CarrierLoad | null): TripWords | null {
   if (!load) return null;
-  const { carriers, only, buy, buy_t } = load;
+  const { carriers, only, buy, buy_t, elsewhere } = load;
   const room = carriers.reduce((total, one) => total + one.room_t, 0);
   return {
     what:
@@ -380,7 +408,7 @@ export function carrierWords(load: CarrierLoad | null): TripWords | null {
       carriers.length > 1
         ? `They have ${tonnes(room)} free together.`
         : `It has ${tonnes(room)} free.`
-    }`,
+    }${elsewhere ? ` Bring the ${tonnes(elsewhere.tonnes)} on ${elsewhere.on} too.` : ''}`,
   };
 }
 

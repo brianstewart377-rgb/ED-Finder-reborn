@@ -620,7 +620,7 @@ describe('the front page of a member', () => {
     const sell = await screen.findByTestId('now-sell');
     // Behind the line that names the place: the tile is small.
     const key = within(sell).getByRole('button', {
-      name: 'Nothing on board any more',
+      name: 'I sold or lost it all',
       hidden: true,
     });
     expect(key).not.toBeVisible();
@@ -645,7 +645,7 @@ describe('the front page of a member', () => {
     vi.mocked(api.getExobiologyWhereToSell).mockRejectedValue(new Error('no'));
     render(HomeNow);
     expect(
-      await screen.findByRole('button', { name: 'Nothing on board any more' }),
+      await screen.findByRole('button', { name: 'I sold or lost it all' }),
     ).toBeVisible();
     expect(api.getExobiologyMySamples).toHaveBeenCalledTimes(2);
     // Come back later, it is not brought up again.

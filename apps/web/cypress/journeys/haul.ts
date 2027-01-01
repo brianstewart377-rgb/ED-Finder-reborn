@@ -133,6 +133,17 @@ function openTheList(width: number): void {
   if (width < 901) cy.get('[data-testid=haul-list-open]').click();
 }
 
+/** A tick is 24 px at least, of a build and of a planned one, at a desk and on
+ * a phone: a pointer or a thumb hits it. */
+function ticksAreBigEnough(): void {
+  cy.get('[data-testid^=haul-count-]:visible')
+    .should('have.length.at.least', 1)
+    .each(($tick) => {
+      const box = $tick[0].getBoundingClientRect();
+      expect(Math.min(box.width, box.height), 'tick size').to.be.at.least(24);
+    });
+}
+
 describe('What a member does on the Haul page', () => {
   beforeEach(() => {
     unanswered.length = 0;
@@ -150,6 +161,11 @@ describe('What a member does on the Haul page', () => {
     cy.viewport(1280, 800);
     aMemberOpensHaul();
     cy.get('[data-testid=haul-all]').should('contain.text', '2 of 2 builds');
+    cy.get('[data-testid^=haul-count-]:visible').should(
+      'have.length.at.least',
+      2,
+    );
+    ticksAreBigEnough();
     cy.get('[data-testid=haul-carrier-head]').should('have.length', 2);
     cy.get('[data-testid=haul-carrier-head]')
       .first()
@@ -1001,6 +1017,7 @@ describe('What a member does on the Haul page', () => {
       // Ticked, it is what there is to buy for in this system, and it is in the
       // total beside the two real builds elsewhere.
       openTheList(width);
+      ticksAreBigEnough();
       cy.get('[data-testid=haul-count-plan-mining-outpost]')
         .should('not.be.checked')
         .check();

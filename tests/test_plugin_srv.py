@@ -992,6 +992,25 @@ def test_edmc_hands_over_status_and_journal_and_the_window_says_one_line(monkeyp
     plugin.dashboard_entry("Test Commander One", False, {"Flags": srv.IN_SRV, "Fuel": {"FuelMain": "x", "FuelReservoir": None}})
 
 
+@pytest.mark.parametrize(("worth", "said"), [(312_000_000, "312 M"), (99_999_999, "100 M"), (60_000_000, "60 M"), (1_362_000, "1.4 M"), (50_000, "0.1 M"),
+                                             (49_999, "under 0.1 M"), (1, "under 0.1 M"), (0, "")])
+def test_the_red_warning_says_any_amount_on_board_and_every_other_place_from_a_hundred_million_on(flying, monkeypatch, worth, said):  # noqa: F811
+    config = FakeConfig()
+    monkeypatch.setattr(plugin.wiring, "_srv", srv.Srv(lambda: config, Clock(0.0)))
+    flying.unsold.told(MY_FID, {"worth_cr": worth, "as_of": "2026-12-01T11:00:00Z"})
+    plugin.wiring._srv.entry(LAUNCH)
+    plugin.wiring._srv.status(status(tonnes=0.2))
+    assert plugin.wiring._srv_warning().worth == "", "amber says nothing of them"
+    plugin.wiring._srv.status(status(tonnes=0.04))
+    found = plugin.wiring._srv_warning()
+    assert found.red and found.worth == said and found.line().endswith("Samples on board: %s" % said if said else "of fuel left")
+    usual = "312 M" if worth == 312_000_000 else ""
+    assert (plugin.wiring._on_board()[0], plugin.wiring._over_panel().unsold, flying.unsold.words(MY_FID)) == (usual,) * 3
+    # Where deaths are not sent the sum may count what was lost with one: nothing is said, as everywhere.
+    monkeypatch.setattr(plugin.wiring, "_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: False))
+    assert plugin.wiring._srv_warning().worth == ""
+
+
 def test_ok_in_settings_with_the_srvs_box_ticked_starts_the_drawing_over_the_game(monkeypatch):
     """With "Draw what to do here" unticked nothing ran that could draw the warning."""
     config, begun = FakeConfig(**{srv.ON_SETTING: srv.NO}), []

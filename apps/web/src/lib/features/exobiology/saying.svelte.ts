@@ -1,4 +1,4 @@
-// "Nothing on board any more": the member says it of one of their commanders,
+// "I sold or lost it all": the member says it of one of their commanders,
 // or takes it back. The site keeps it and answers with what they carry then
 // (apps/api/src/edfinder_api/exobiology/my_samples.py), which every page that
 // shows it gets.
