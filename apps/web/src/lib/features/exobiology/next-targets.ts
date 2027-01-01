@@ -43,15 +43,23 @@ auth.subscribe(() => nextTargets.hydrate());
 /** A system with these planets, as the front page has it. `named`: what may live
  * there is one of several species. */
 export function asKept(
-  { system, evidence }: Pick<ExobiologyStop, 'system' | 'evidence'>,
+  {
+    system,
+    evidence,
+    main_star,
+  }: Pick<ExobiologyStop, 'system' | 'evidence' | 'main_star'>,
   planets: readonly ExobiologyTarget[],
   named: boolean,
-): Pick<NextTargetStop, 'id64' | 'name' | 'star' | 'known' | 'planets'> {
+): Pick<
+  NextTargetStop,
+  'id64' | 'name' | 'star' | 'main_star' | 'known' | 'planets'
+> {
   const known = evidence === 'known';
   return {
     id64: system.id64,
     name: system.name,
     star: planets[0].star?.star_class ?? null,
+    ...(main_star ? { main_star } : {}),
     known,
     planets: planets.map((planet) => {
       const chance = bestChance([planet])?.chance;

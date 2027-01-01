@@ -714,6 +714,10 @@ describe('What a member does on the Map page', () => {
       cy.intercept('GET', '/api/v1/journal/on-map?*', (request) => {
         request.reply({ fixture: 'journeys/exploring.json' });
       }).as('way');
+      // The site's answer round Sol, from real systems (tests/test_rare_stars.py).
+      cy.fixture('journeys/rare-stars.json').then(({ near }) =>
+        cy.intercept('GET', '/api/v1/rare-stars?*', near).as('rare'),
+      );
       // Whether one of their PCs sends no exploration.
       cy.intercept('GET', '/api/v1/plugin/keys', []);
       cy.visit('/map?view=exploring', {
@@ -729,6 +733,12 @@ describe('What a member does on the Map page', () => {
       cy.get('[data-testid=map-light-years]').should('contain.text', '282');
       cy.get('[data-map-many=first]').should('have.text', '2');
       cy.contains('#map-tools h2', 'Worth going back for');
+      cy.wait('@rare');
+      cy.get('[data-map-many=rare]').should('have.text', '2');
+      cy.get('[data-testid=map-nearest-rare]').should(
+        'contain.text',
+        'LP 634-1',
+      );
       // The keys of the views, and of the map as a whole, each with all of its name.
       cy.get('#map-tools [data-map-view]')
         .should('have.length', 6)

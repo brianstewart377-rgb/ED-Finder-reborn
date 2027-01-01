@@ -319,6 +319,8 @@ class ExobiologyStop(_Model):
 
     rank: int
     system: ExobiologyPlace
+    # The class of the star they arrive at. None where it is not on record.
+    main_star: Optional[str] = None
     distance_ly: float
     # The fewest, in a straight line.
     jumps: int
@@ -456,8 +458,9 @@ class ExobiologyPassed(_Model):
     system: ExobiologyPlace
     # From where they were last seen. None where that is not known.
     distance_ly: Optional[float] = None
-    # Where it is, for the map.
+    # Where it is, for the map, and the class of the star they arrive at (None: not on record).
     place: Optional[ExobiologyCoords] = None
+    main_star: Optional[str] = None
     # When their journals last show it.
     passed_at: datetime
     target: ExobiologyTarget
@@ -513,7 +516,7 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
         new_for_codex=sum(map(len, fresh.values())) if marks.commanders else None,
         total=sum(target.sampled_at is None for one in stops for target in one.targets),
         total_stops=sum(not one.sampled for one in stops),
-        stops=[_stop(place, one, marked) for place, one in enumerate(kept, start=1)],
+        stops=[_stop(place, one, marked, found) for place, one in enumerate(kept, start=1)],
         places={id64: ExobiologyCoords(x=x, y=y, z=z) for id64, (x, y, z) in (
             (start.id64, found.centre), *((str(one.system.id64), one.system.at) for one in kept))})
 
@@ -527,15 +530,16 @@ def on_the_way_answer(read: along.Along, now: datetime, marks: codex_marks.Marks
         way_ly=read.piece.way_ly, from_ly=read.piece.from_ly, to_ly=read.to_ly, complete=read.complete,
         systems_looked_at=read.found.systems_looked_at, walks_recorded=read.found.walks_recorded,
         total=sum(target.sampled_at is None for one in stops for target in one.targets), total_stops=len(stops),
-        stops=[_stop(place, one, marked) for place, one in enumerate(kept, start=1)],
+        stops=[_stop(place, one, marked, read.found) for place, one in enumerate(kept, start=1)],
         places={str(one.system.id64): ExobiologyCoords(x=one.system.at[0], y=one.system.at[1], z=one.system.at[2])
                 for one in kept},
         passed_at={str(body): when for body, when in read.passed_at.items() if body in planets})
 
 
-def _stop(rank: int, one: targets.Stop, marked: Marked) -> ExobiologyStop:
+def _stop(rank: int, one: targets.Stop, marked: Marked, found: targets.Found) -> ExobiologyStop:
     return ExobiologyStop(
         rank=rank, system=ExobiologyPlace(id64=str(one.system.id64), name=one.system.name),
+        main_star=found.main_star(one.system.id64),
         distance_ly=round(one.system.distance_ly, 1), jumps=one.jumps, planets_known=one.planets_known,
         evidence=one.evidence, pay_cr=round(one.pay_cr), pay_if_there_cr=round(one.pay_if_there_cr),
         minutes=round(one.minutes, 1), minutes_if_nothing=round(ranking.minutes_if_nothing(one.planets_known), 2),
@@ -883,7 +887,7 @@ def _passed(one: targets.Target, seen: targets.LastSeen | None, read: flown_past
     return ExobiologyPassed(
         system=ExobiologyPlace(id64=str(system.id64), name=system.name),
         distance_ly=round(system.distance_ly, 1) if seen else None, place=coords(system.at, system.id64),
-        passed_at=read.seen_at[(system.id64, one.planet.frontier_body_id)], target=_target(one, system, marked))
+        main_star=read.found.main_star(system.id64), passed_at=read.seen_at[(system.id64, one.planet.frontier_body_id)], target=_target(one, system, marked))
 
 
 @router.get("/flown-past", response_model=ExobiologyFlownPast, operation_id="getExobiologyFlownPast")

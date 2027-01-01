@@ -1514,7 +1514,10 @@ export interface NextTargetStop {
   distance_ly: number;
   /** Where it is, to say how far it is from wherever they are by then. */
   place?: { x: number; y: number; z: number } | null;
+  /** The star its life goes by, where it goes by one. */
   star: string | null;
+  /** The one they arrive at; none in a list kept from before the map asked for it. */
+  main_star?: string | null;
   /** Whether what it is worth is known to be there, or only can be. */
   known: boolean;
   planets: {
@@ -1564,6 +1567,9 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
             distance_ly: stop.distance_ly,
             place: placeOrNone(stop.place),
             star: typeof stop.star === 'string' ? stop.star : null,
+            ...(typeof stop.main_star === 'string'
+              ? { main_star: stop.main_star }
+              : {}),
             known: stop.known === true,
             planets: stop.planets.flatMap((planet) =>
               isRecord(planet) &&

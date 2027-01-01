@@ -15,6 +15,7 @@
           "id64": "2968761674065",
           "name": "Bleia Eork VJ-P b39-1"
         },
+        "main_star": "M5",
         "distance_ly": 17.0,
         "jumps": 0,
         "planets_known": 19,
@@ -192,6 +193,7 @@
           "id64": "1745467937962",
           "name": "Bleia Eork XR-U c19-6"
         },
+        "main_star": "K3",
         "distance_ly": 16.4,
         "jumps": 0,
         "planets_known": 14,
@@ -498,6 +500,7 @@
           "id64": "646023419050",
           "name": "Bleia Eork YR-U c19-2"
         },
+        "main_star": "K2",
         "distance_ly": 15.1,
         "jumps": 0,
         "planets_known": 15,
@@ -655,6 +658,7 @@
           "id64": "371145512098",
           "name": "NGC 3324 Sector WU-F c11-1"
         },
+        "main_star": "K0",
         "distance_ly": 0.0,
         "jumps": 0,
         "planets_known": 14,
@@ -874,6 +878,7 @@
           "id64": "286915545683",
           "name": "Bleia Eork XF-L d9-8"
         },
+        "main_star": "G2",
         "distance_ly": 17.1,
         "jumps": 0,
         "planets_known": 8,
@@ -964,6 +969,7 @@
           "id64": "371145512106",
           "name": "Bleia Eork YR-U c19-1"
         },
+        "main_star": "K7",
         "distance_ly": 19.9,
         "jumps": 0,
         "planets_known": 11,
@@ -1049,6 +1055,7 @@
           "id64": "96200496298",
           "name": "NGC 3324 Sector ZA-E c12-0"
         },
+        "main_star": "K3",
         "distance_ly": 15.3,
         "jumps": 0,
         "planets_known": 13,
@@ -1206,6 +1213,7 @@
           "id64": "2968761674057",
           "name": "NGC 3324 Sector QP-L b22-1"
         },
+        "main_star": "M2",
         "distance_ly": 17.4,
         "jumps": 0,
         "planets_known": 13,
@@ -1310,6 +1318,7 @@
           "id64": "2968493238625",
           "name": "Bleia Eork CW-L b41-1"
         },
+        "main_star": "M2",
         "distance_ly": 16.0,
         "jumps": 0,
         "planets_known": 17,
@@ -1462,6 +1471,7 @@
           "id64": "2968493304129",
           "name": "NGC 3324 Sector JO-N b21-1"
         },
+        "main_star": "M1",
         "distance_ly": 18.4,
         "jumps": 0,
         "planets_known": 9,
@@ -1547,6 +1557,7 @@
           "id64": "733575367251",
           "name": "NGC 3324 Sector WZ-P d5-21"
         },
+        "main_star": "F7",
         "distance_ly": 14.4,
         "jumps": 0,
         "planets_known": 13,

@@ -28,12 +28,14 @@ import {
 import { forgetKeptResults } from '$lib/features/explore/kept-results';
 import { whosePlace } from '$lib/features/last-seen/whose-place';
 import {
+  failNextMap,
   fakeMaps,
   resetFakeMaps,
   type FakeMap,
 } from '$lib/galaxy-map/fake-almanac';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { mapPanel } from '$lib/persistence/stores';
+import rareAnswers from '../../../../cypress/fixtures/journeys/rare-stars.json';
 import exploringAnswer from '../../../../cypress/fixtures/journeys/exploring.json';
 import flownPast from '../../../../cypress/fixtures/journeys/exobiology-flown-past.json';
 import samplesOnMap from '../../../../cypress/fixtures/journeys/exobiology-my-samples-on-map.json';
@@ -55,9 +57,20 @@ vi.mock(
   '@elite-dangerous-almanac/galaxy-map',
   () => import('$lib/galaxy-map/fake-almanac'),
 );
-vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({ nebulae: {} }));
+// The library's own way to its names, with two of them (nebula-names.test.ts has the real one).
+vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
+  nebulae: {
+    loadSet: async () => ({
+      count: 2,
+      names: ['Orion Nebula', null],
+      positions: new Float32Array([594, -432, -1072, 0, 0, 0]),
+      radii: new Float32Array([30, 9]),
+    }),
+  },
+}));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  getRareStars: vi.fn(),
   getSystemPlace: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getCommanderTravelHeatmap: vi.fn(),
@@ -86,6 +99,8 @@ const samples = samplesOnMap as unknown as api.ExobiologyMySamples;
 const passed = flownPast as unknown as api.ExobiologyFlownPast;
 const selling = whereToSell as unknown as api.ExobiologyWhereToSell;
 const EXPLORED = exploringAnswer as unknown as api.JournalOnMap;
+const RARE_NEAR = rareAnswers.near as api.RareStars;
+const RARE_OUTSIDE = rareAnswers.outside as api.RareStars;
 const ETA = found.places[found.start.id64];
 const SOL = { id64: '10477373803', name: 'Sol' };
 const YU_P = 'NGC 3324 Sector YU-P d5-18';
@@ -259,6 +274,7 @@ beforeEach(() => {
   vi.mocked(api.getSystemNotes).mockResolvedValue([]);
   vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
   vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+  vi.mocked(api.getRareStars).mockResolvedValue(RARE_OUTSIDE);
   vi.mocked(api.getJournalOnMap).mockImplementation(async (span) => ({
     ...EXPLORED,
     span,
@@ -864,6 +880,86 @@ describe('the Exploring view', () => {
     await theMap();
     await read();
     expect(asked()[0][0]).toBe('30-days');
+  });
+
+  const nearest = () =>
+    screen.queryByTestId('map-nearest-rare')?.querySelectorAll('li') ?? [];
+  const noteOf = (id: string) =>
+    document.querySelector(`[data-map-note="${id}"]`)?.textContent?.trim();
+
+  it('asks for the rare stars round the one the page goes by, after their way, and says where the list ends', async () => {
+    let answer: (way: api.JournalOnMap) => void = () => {};
+    vi.mocked(api.getJournalOnMap).mockReturnValue(
+      new Promise((done) => (answer = done)),
+    );
+    open(EXPLORE);
+    await theMap();
+    await waitFor(() => expect(api.getJournalOnMap).toHaveBeenCalled());
+    expect(api.getRareStars).not.toHaveBeenCalled();
+    answer(EXPLORED);
+    await waitFor(() => expect(many('rare')).toBe('not known'));
+    expect(vi.mocked(api.getRareStars).mock.calls.map(([at]) => at)).toEqual([
+      ETA,
+    ]);
+    expect(noteOf('rare')).toMatch(
+      /^You are 3,756 ly from where people live, and ED-Finder’s list ends at 500 ly\./u,
+    );
+    expect(nearest()).toHaveLength(0);
+    // The names of the nebulae, by the map's own file.
+    await waitFor(() => expect(many('nebulae')).toBe('1'));
+    expect(noteOf('nebulae')).toMatch(
+      /^The nearest to you: Orion Nebula, [\d,]+ ly\.$/u,
+    );
+  });
+
+  it('near people the list has them: the nearest, their signs, and a card that says it is risky', async () => {
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(
+      seen(SOL, { x: 0, y: 0, z: 0 }),
+    );
+    vi.mocked(api.getRareStars).mockResolvedValue(RARE_NEAR);
+    open(EXPLORE);
+    const map = await theMap();
+    await waitFor(() => expect(many('rare')).toBe('2'));
+    expect([...nearest()].map((one) => one.textContent)).toEqual([
+      expect.stringMatching(/^ *Sol *2 Earth-like worlds · here/u),
+      expect.stringMatching(/^ *LP 634-1 *White dwarf · 37\.9 ly/u),
+    ]);
+    expect(names(map)).toContain('LP 634-1');
+    await fireEvent.click(nearest()[1].querySelector('[data-map-pick]')!);
+    const card = await screen.findByRole('region', { name: 'LP 634-1' });
+    expect(card.querySelector('[data-card-part="rare"]')).toHaveTextContent(
+      /White dwarf.*The star you arrive at.*With a fuel scoop fitted.*Risky: /u,
+    );
+    expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('asks nothing for a line of the key that is off, and keeps that it is', async () => {
+    mapPanel.set({ ...mapPanel.read().value, 'sign:rare': false });
+    open(EXPLORE);
+    await theMap();
+    await read();
+    await waitFor(() => expect(many('nebulae')).toBe('1'));
+    expect(api.getRareStars).not.toHaveBeenCalled();
+    expect(noteOf('rare')).toBeUndefined();
+    await fireEvent.click(sign('rare'));
+    await waitFor(() => expect(api.getRareStars).toHaveBeenCalledTimes(1));
+  });
+
+  it('with no map to read the names of nebulae from, it does not go on waiting', async () => {
+    failNextMap('WebGL2 is not available.');
+    open(EXPLORE);
+    await read();
+    await waitFor(() => expect(many('nebulae')).toBe('not read'));
+  });
+
+  it('says so where the list could not be read, and the rest stands', async () => {
+    vi.mocked(api.getRareStars).mockRejectedValue(new ApiError(503, '', null));
+    open(EXPLORE);
+    await theMap();
+    await read();
+    await waitFor(() => expect(many('rare')).toBe('not known'));
+    expect(noteOf('rare')).toMatch(/^Just now ED-Finder’s list could not/u);
+    expect(many('first')).toBe('2');
   });
 
   it('has no choice of a trip for who has none', async () => {

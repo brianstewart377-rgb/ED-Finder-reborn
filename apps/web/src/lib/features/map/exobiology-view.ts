@@ -83,6 +83,8 @@ export type KeyRowId = (typeof KEY_ROWS)[number];
 export type KeyRow<T extends string = KeyRowId> = Readonly<{
   id: T;
   name: string;
+  /** Its signs, where they are not the one it is called by. */
+  signs?: readonly SignId[];
   /** What it is, for its tooltip. */
   about: string;
   /** How many are on the map; none while it is not known. */
@@ -91,8 +93,6 @@ export type KeyRow<T extends string = KeyRowId> = Readonly<{
   note: string | null;
   /** For a sign that fills. */
   share?: number;
-  /** Its sign, where the line has not the name of one. */
-  sign?: SignId;
 }>;
 /** A system with what is there, in the lists beside the map. */
 export type Listed = Readonly<{
@@ -210,6 +210,8 @@ const unplaced = (many: number): string | false =>
 type Found = Omit<Listed, 'sign' | 'number'> &
   Readonly<{
     place: Place | null;
+    /** The class of its main star, where the site says it. */
+    star?: string | null;
     /** What the card says, a line for each planet; and what EDMC is to say. */
     card: readonly Omit<CardLine, 'sign' | 'number'>[];
     todo?: string;
@@ -256,6 +258,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       id64: stop.id64,
       name: stop.name,
       place: stop.place ?? null,
+      star: stop.main_star,
       words: where,
       pay,
       card: stop.planets.length
@@ -376,6 +379,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       id64: system.id64,
       name: system.name,
       place: placeBy.get(system.id64)?.place ?? null,
+      star: placeBy.get(system.id64)?.main_star,
       words: planetsOf(names),
       pay: about(system.worthCr),
       card: system.planets.map((one) => ({
@@ -512,8 +516,12 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       if (one.todo && !todo.has(one.id64)) todo.set(one.id64, one.todo);
     }
 
-  // Each system once. The class of a star is that of the main one, which only the
-  // places of the samples have: of a target the site says which star its life goes by.
+  const starOf = (id64: string): string | null =>
+    known(id64)?.star ??
+    [...targets, ...past].find((one) => one.id64 === id64 && one.star)?.star ??
+    null;
+  // Each system once, with the class of its main star. A target kept in the browser from
+  // before the site said that has none.
   const systems: MapSystem[] = [
     ...new Map(
       [
@@ -532,7 +540,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         ),
       ].map(({ id64, name, x, y, z }) => [
         id64,
-        { id64, name, x, y, z, star: known(id64)?.star ?? null },
+        { id64, name, x, y, z, star: starOf(id64) },
       ]),
     ).values(),
   ];

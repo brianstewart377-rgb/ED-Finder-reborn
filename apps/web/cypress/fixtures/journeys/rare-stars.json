@@ -1,0 +1,66 @@
+{
+  "near": {
+    "kept": true,
+    "updating": false,
+    "band_ly": 500.0,
+    "people_ly": 0.0,
+    "searched_ly": 50.0,
+    "systems": 2,
+    "not_known": 0,
+    "totals": [
+      {
+        "kind": "white-dwarf",
+        "systems": 1
+      },
+      {
+        "kind": "earth-like",
+        "systems": 1
+      }
+    ],
+    "shown": [
+      {
+        "system_id64": "10477373803",
+        "name": "Sol",
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "distance_ly": 0.0,
+        "star": "G (White-Yellow) Star",
+        "kinds": [
+          {
+            "kind": "earth-like",
+            "many": 2,
+            "arrival": false
+          }
+        ]
+      },
+      {
+        "system_id64": "6131166483162",
+        "name": "LP 634-1",
+        "x": -23.34375,
+        "y": -9.78125,
+        "z": 28.1875,
+        "distance_ly": 37.9,
+        "star": "White Dwarf (DA) Star",
+        "kinds": [
+          {
+            "kind": "white-dwarf",
+            "many": 1,
+            "arrival": true
+          }
+        ]
+      }
+    ]
+  },
+  "outside": {
+    "kept": true,
+    "updating": false,
+    "band_ly": 500.0,
+    "people_ly": 3755.9,
+    "searched_ly": 0.0,
+    "systems": 0,
+    "not_known": 0,
+    "totals": [],
+    "shown": []
+  }
+}

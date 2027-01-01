@@ -814,7 +814,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
       },
       {
         id: 'waiting',
-        sign: 'building',
+        signs: ['building'],
         share: 0.6,
         name: 'Builds that wait for goods',
         about:

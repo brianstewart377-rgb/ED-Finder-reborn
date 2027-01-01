@@ -31,6 +31,7 @@
         "id64": "371145512098",
         "name": "NGC 3324 Sector WU-F c11-1"
       },
+      "main_star": "K0",
       "distance_ly": 45.8,
       "jumps": 2,
       "planets_known": 14,
@@ -250,6 +251,7 @@
         "id64": "646023419050",
         "name": "Bleia Eork YR-U c19-2"
       },
+      "main_star": "K2",
       "distance_ly": 42.1,
       "jumps": 2,
       "planets_known": 15,
@@ -402,6 +404,7 @@
         "id64": "286915545683",
         "name": "Bleia Eork XF-L d9-8"
       },
+      "main_star": "G2",
       "distance_ly": 45.6,
       "jumps": 2,
       "planets_known": 8,
@@ -492,6 +495,7 @@
         "id64": "371145512106",
         "name": "Bleia Eork YR-U c19-1"
       },
+      "main_star": "K7",
       "distance_ly": 46.8,
       "jumps": 2,
       "planets_known": 11,
@@ -577,6 +581,7 @@
         "id64": "630496135763",
         "name": "NGC 3324 Sector YU-P d5-18"
       },
+      "main_star": "F1",
       "distance_ly": 35.7,
       "jumps": 2,
       "planets_known": 12,
@@ -729,6 +734,7 @@
         "id64": "96200496298",
         "name": "NGC 3324 Sector ZA-E c12-0"
       },
+      "main_star": "K3",
       "distance_ly": 27.1,
       "jumps": 1,
       "planets_known": 13,
@@ -886,6 +892,7 @@
         "id64": "645889201314",
         "name": "NGC 3324 Sector UU-F c11-2"
       },
+      "main_star": "K7",
       "distance_ly": 31.3,
       "jumps": 2,
       "planets_known": 9,
@@ -1048,6 +1055,7 @@
         "id64": "1195644982434",
         "name": "NGC 3324 Sector WP-F c11-4"
       },
+      "main_star": "K7",
       "distance_ly": 41.3,
       "jumps": 2,
       "planets_known": 8,
@@ -1138,6 +1146,7 @@
         "id64": "371011294370",
         "name": "NGC 3324 Sector UU-F c11-1"
       },
+      "main_star": "K1",
       "distance_ly": 49.1,
       "jumps": 2,
       "planets_known": 8,
@@ -1228,6 +1237,7 @@
         "id64": "2968761674065",
         "name": "Bleia Eork VJ-P b39-1"
       },
+      "main_star": "M5",
       "distance_ly": 41.5,
       "jumps": 2,
       "planets_known": 19,
@@ -1313,6 +1323,7 @@
         "id64": "1745467937962",
         "name": "Bleia Eork XR-U c19-6"
       },
+      "main_star": "K3",
       "distance_ly": 40.3,
       "jumps": 2,
       "planets_known": 14,
@@ -1619,6 +1630,7 @@
         "id64": "2968493304129",
         "name": "NGC 3324 Sector JO-N b21-1"
       },
+      "main_star": "M1",
       "distance_ly": 20.5,
       "jumps": 1,
       "planets_known": 9,
@@ -1704,6 +1716,7 @@
         "id64": "561776675411",
         "name": "NGC 3324 Sector WZ-P d5-16"
       },
+      "main_star": "F6",
       "distance_ly": 41.4,
       "jumps": 2,
       "planets_known": 8,
@@ -1794,6 +1807,7 @@
         "id64": "733575367251",
         "name": "NGC 3324 Sector WZ-P d5-21"
       },
+      "main_star": "F7",
       "distance_ly": 22.6,
       "jumps": 1,
       "planets_known": 13,

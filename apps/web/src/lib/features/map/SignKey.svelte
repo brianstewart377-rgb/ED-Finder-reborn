@@ -23,7 +23,7 @@
 
 <ul class="key">
   {#each rows as row (row.id)}
-    {@const sign = row.sign ?? signOf(row.id)}
+    {@const sign = row.signs?.[0] ?? signOf(row.id)}
     <li>
       <button
         type="button"
@@ -36,9 +36,17 @@
       >
         <span class="sign">
           {#if sign}<Sign of={sign} size={21} share={row.share} />
-          {:else}<span class={row.id} aria-hidden="true"></span>{/if}
+          {:else}<span class={row.id} aria-hidden="true"
+              >{row.id === 'nebulae' ? 'Aa' : ''}</span
+            >{/if}
         </span>
         <span class="name">{row.name}</span>
+        {#if row.signs && row.signs.length > 1}<span class="others"
+            >{#each row.signs.slice(1) as other (other)}<Sign
+                of={other}
+                size={15}
+              />{/each}</span
+          >{/if}
         <span class="many" data-map-many={row.id}
           >{row.count ?? many(row.id)}</span
         >
@@ -92,7 +100,7 @@
   .key button[aria-checked='false'] .name {
     text-decoration: line-through;
   }
-  .key button[aria-checked='false'] .sign {
+  .key button[aria-checked='false'] :is(.sign, .others) {
     opacity: 0.35;
   }
   .note {
@@ -111,6 +119,15 @@
     height: 0.8rem;
     border: 1.5px solid var(--mark-ring);
     border-radius: 50%;
+  }
+  .others {
+    display: flex;
+    gap: 0.2rem;
+  }
+  .nebulae {
+    color: var(--mark-nebula);
+    font-size: 0.9rem;
+    font-style: italic;
   }
   .many {
     margin-left: auto;

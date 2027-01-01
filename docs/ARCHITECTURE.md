@@ -48,7 +48,11 @@ jobs to the backups, is in `README.md`; why it came to be so is in
 - Reading what is stored, for the one system asked about, is no exception either.
   "What a claim opens" (`edfinder_api/claim_opens.py`) reads the 1 to 8 cells of
   Find's facts that a claim's reach touches, by their index: 5 seconds at most,
-  60 a minute, and nothing is kept. One system by the slots a member counted
+  60 a minute, and nothing is kept. The map's rare stars (`edfinder_api/rare_stars.py`)
+  are read the same way: the cells within 50 ly of where the member is, no more than
+  150,000 rows and 50 systems of each kind, in 5 seconds together. What those facts do not
+  have (further than 500 ly from people, no star on record, a list that is being written)
+  is said to be not known, and never to be none. One system by the slots a member counted
   (`POST /api/find/economy/system/{id64}`) is worked out from that system's own
   bodies, 120 a minute, and neither the counts nor the answer are kept. Which
   body a station in orbit is at (`edfinder_api/orbits.py`, through

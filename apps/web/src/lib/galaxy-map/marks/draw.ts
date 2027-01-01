@@ -12,6 +12,7 @@
  *  - Each sign stands over its star, so that the star keeps its own colour. From far
  *    out the signs of a way stand beside it: what was found over it, what is left to do
  *    under it, so that the way itself can be seen.
+ *  - A nebula is named where the map draws it, in the room that is left.
  */
 import type { MapView } from '@elite-dangerous-almanac/galaxy-map';
 import {
@@ -63,6 +64,8 @@ export type Line = Readonly<{
 export type Reach = Readonly<{ at: Point; radius: number; soon: boolean }>;
 /** A circle on the plane through its middle: so many jumps from here. */
 export type Ring = Readonly<{ at: Point; radius: number; words: string }>;
+/** The name of a nebula: where it is, and how large, in light years. */
+export type Label = Readonly<{ at: Point; radius: number; words: string }>;
 /** Something to be told of also where it is out of the picture. */
 export type Pointer = Readonly<{ at: Point; sign: SignId; words: string }>;
 export type Marks = Readonly<{
@@ -75,6 +78,7 @@ export type Marks = Readonly<{
   /** Drawn under everything. */
   reaches?: readonly Reach[];
   pointers: readonly Pointer[];
+  labels?: readonly Label[];
   /** The height of the plane the signs stand over, or none for no stems. */
   plane: number | null;
 }>;
@@ -101,6 +105,10 @@ const LANE: Partial<Record<SignId, number>> = {
   first: -24,
   'map-it': 22,
   unfinished: 44,
+  neutron: 0,
+  'black-hole': 0,
+  'white-dwarf': 0,
+  'earth-like': 0,
 };
 /** And where it would lie on a sign of another kind there, so far further. */
 const NUDGES = [
@@ -130,6 +138,10 @@ const ASIDE = [
 const READABLE = 20;
 /** So many times further off than what is looked at, a place is only a direction. */
 const FAR_BEHIND = 5;
+/** The map draws a nebula from this size on, in pixels from its middle to its edge, and
+ * none from further out than that (NEBULA_MIN_PIXELS and NEBULA_ZOOM_FAR_ZERO in the
+ * library's types). So many names of them at most are in the picture. */
+const NEBULA = { pixels: 1.5, within: 20_000, most: 16 };
 /** A ring narrower than this says nothing. */
 const LEAST_RING = 90;
 /** A picture narrower than this is a phone's. */
@@ -687,6 +699,42 @@ export function drawMarks(
     if (!at) continue;
     taken.push(boxAt(at));
     write(words, at.x - half, at.y + 15, font, '--mark-ring');
+  }
+
+  // -- the nebulae, the largest first --------------------------------------------
+  const focal = height / 2 / Math.tan(Math.PI / 6);
+  const clouds =
+    view.distance > NEBULA.within
+      ? []
+      : (what.labels ?? [])
+          .map((label) => ({ label, ...on(label.at) }))
+          .map((one) => ({
+            ...one,
+            size: (focal * one.label.radius) / Math.max(one.depth, 1),
+          }))
+          .filter(
+            ({ x, y, depth, size }) =>
+              depth > 0 &&
+              size >= NEBULA.pixels &&
+              x > 0 &&
+              y > 0 &&
+              x < width &&
+              y < height,
+          )
+          .toSorted((one, other) => other.size - one.size);
+  let named = 0;
+  for (const { label, x, y, size } of clouds) {
+    if (named >= NEBULA.most) break;
+    const font = `italic 500 12.5px ${letters}`;
+    const half = wide(label.words, font) / 2;
+    const down = Math.min(size, 40);
+    const at = [y - 8, y + down + 2, y - down - 18].find((top) =>
+      free([x - half - 3, top, x + half + 3, top + 15], soft),
+    );
+    if (at === undefined) continue;
+    named += 1;
+    taken.push([x - half - 3, at, x + half + 3, at + 15]);
+    write(label.words, x - half, at + 12, font, '--mark-nebula');
   }
 
   away.forEach((pointer, n) =>

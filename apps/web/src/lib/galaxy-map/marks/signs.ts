@@ -5,9 +5,11 @@
  *
  * Each can be told from the others by its shape alone; the colour says it a
  * second time. Six-sided is life, four-sided is a sample of yours, a tick is done,
- * a star is found first, half a disc is half done, cross-hairs are worth a map. A house
- * is a system of theirs, a flag and a disc are where a claim could go: filled today,
- * hollow not yet. A carrier is its outline from the side, hollow where it is to jump to.
+ * a star is found first, half a disc is half done, cross-hairs are worth a map. An
+ * hourglass is a neutron star, a ball with a line through it a black hole, a dot in a
+ * ring a white dwarf and a globe an earth-like world. A house is a system of theirs, a
+ * flag and a disc are where a claim could go: filled today, hollow not yet. A carrier is
+ * its outline from the side, hollow where it is to jump to.
  */
 export type SignId =
   | 'target'
@@ -19,6 +21,10 @@ export type SignId =
   | 'first'
   | 'unfinished'
   | 'map-it'
+  | 'neutron'
+  | 'black-hole'
+  | 'white-dwarf'
+  | 'earth-like'
   | 'me'
   | 'sell'
   | 'colony'
@@ -101,6 +107,28 @@ export const SIGNS: Readonly<Record<SignId, Sign>> = {
     body: RING,
     line: 'M18 12A6 6 0 1 1 6 12 6 6 0 1 1 18 12ZM12 1V6M12 18V23M1 12H6M18 12H23',
     fill: 'M14 12A2 2 0 1 1 10 12 2 2 0 1 1 14 12Z',
+  },
+  neutron: {
+    tone: '--mark-rare',
+    fill: 'M5 1.5 19 1.5 12.9 12 19 22.5 5 22.5 11.1 12Z',
+    body: 'M15.5 12A3.5 3.5 0 1 1 8.5 12 3.5 3.5 0 1 1 15.5 12Z',
+    line: 'M15.5 12A3.5 3.5 0 1 1 8.5 12 3.5 3.5 0 1 1 15.5 12Z',
+  },
+  'black-hole': {
+    tone: '--mark-rare',
+    body: 'M18.5 12A6.5 6.5 0 1 1 5.5 12 6.5 6.5 0 1 1 18.5 12Z',
+    line: 'M18.5 12A6.5 6.5 0 1 1 5.5 12 6.5 6.5 0 1 1 18.5 12ZM1 15.5C6 19 18 13 23 8.5',
+  },
+  'white-dwarf': {
+    tone: '--mark-rare',
+    body: 'M19 12A7 7 0 1 1 5 12 7 7 0 1 1 19 12Z',
+    fill: 'M15.5 12A3.5 3.5 0 1 1 8.5 12 3.5 3.5 0 1 1 15.5 12Z',
+    line: 'M19 12A7 7 0 1 1 5 12 7 7 0 1 1 19 12Z',
+  },
+  'earth-like': {
+    tone: '--mark-earth',
+    fill: RING,
+    cut: 'M3.6 9H20.4M3.6 15H20.4M12 3C7.6 8 7.6 16 12 21C16.4 16 16.4 8 12 3',
   },
   me: { tone: '--mark-me', fill: 'M12 22.5 3.5 4.5 12 8.5 20.5 4.5Z' },
   sell: {

@@ -53,6 +53,7 @@
     "first": {
       "systems": 2,
       "bodies": 9,
+      "looked_up_to": null,
       "shown": [
         {
           "system_id64": "630496135763",
@@ -87,6 +88,10 @@
           "adds_cr": 2809262
         }
       ]
+    },
+    "rare": {
+      "systems": 0,
+      "shown": []
     }
   }
 }

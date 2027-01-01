@@ -70,6 +70,7 @@ from edfinder_api.routers.v3_journal import router as v3_journal_router
 from edfinder_api.routers.journal_trips import router as journal_trips_router
 from edfinder_api.routers.journal_on_map import router as journal_on_map_router
 from edfinder_api.routers.journal_year import router as journal_year_router
+from edfinder_api.routers.rare_stars import router as rare_stars_router
 from edfinder_api.routers.v3_journal_contributions import router as v3_journal_contributions_router
 from edfinder_api.routers.plugin_keys import router as plugin_keys_router
 from edfinder_api.routers.plugin_events import router as plugin_events_router
@@ -393,6 +394,7 @@ app.include_router(v3_journal_contributions_router)
 app.include_router(journal_trips_router)
 app.include_router(journal_year_router)
 app.include_router(journal_on_map_router)
+app.include_router(rare_stars_router)
 app.include_router(plugin_keys_router)
 app.include_router(plugin_events_router)
 app.include_router(plugin_position_router)
