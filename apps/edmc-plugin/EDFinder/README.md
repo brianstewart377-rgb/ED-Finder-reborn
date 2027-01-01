@@ -799,8 +799,20 @@ says, and kept nothing else of them. There is nothing to clean up.
 A docking names the system because Haul needs it to know which site you are at.
 At your own fleet carrier it tells ED-Finder where the carrier is too. Which
 system you are in otherwise, where your carrier is when you are not docked at
-it, and your exploration, are sent only if you switch them on, as above. Nothing
-is sent from the game's beta.
+it, and your exploration, are sent only if you switch them on, as above.
+
+Nothing is sent from the game's beta or alpha. The plugin knows one by what its
+journal says: the game's version in the journal's first line, or in the line the
+game writes when you load in, has "beta" or "alpha" in it. What the file is
+called does not matter. EDMC's own word for a beta is obeyed too. This holds for
+what the game writes now, for **Send past journals**, and for what you flew while
+EDMC was closed. EDMC's main window says it once: `Not sending: this journal is
+from the game's beta`. The old galaxy of version 3.8 ("Legacy") is not a beta: its
+journals are sent.
+
+If one line of a journal cannot be read, that line is left out and the lines
+after it are read as always. EDMC's log then has one line that begins with
+`ED-Finder: a journal line`, with the kind of line and nothing that it held.
 
 ### The goods on your fleet carrier
 
