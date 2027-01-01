@@ -219,7 +219,7 @@ describe('the panel', () => {
       'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida and Bacterium',
     );
     expect(screen.queryByTestId('system-life-more')).toBeNull();
-    expect(rows[1]).toHaveTextContent('Likely Bacterium Aurasus and 2 more');
+    expect(rows[1]).toHaveTextContent('likely Bacterium Aurasus and 2 more');
     expect(rows[0]).toHaveTextContent('Not walked on: 1 in 10');
     await fireEvent.click(within(rows[1]).getByRole('button', { name: 'A 7' }));
     expect(onbody).toHaveBeenCalledExactlyOnceWith(THREE.body_id);
