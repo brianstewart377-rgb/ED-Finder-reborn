@@ -18,7 +18,7 @@
   import Nothing from '$lib/components/kit/Nothing.svelte';
   import FoundList from '$lib/features/explore/FoundList.svelte';
   import Term from '$lib/features/explore/Term.svelte';
-  import { whereNow } from '$lib/features/last-seen/last-seen';
+  import { whereNow, whyNoPlace } from '$lib/features/last-seen/last-seen';
   import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import StopsInEdmc from '$lib/features/route/StopsInEdmc.svelte';
   import { lookWhileOpen } from '$lib/marks/account-marks';
@@ -147,9 +147,15 @@
       : whyNoAnswer(trouble)}
   </Nothing>
 {:else if !answer && where.settled && !looking}
-  <Nothing title="Where are you?">
-    ED-Finder does not know where you are. Choose a system to start from on
-    Targets, and look there first.
+  <Nothing title="Where are you?" data-testid="exo-unreported-nowhere">
+    {#if where.noPlace}
+      {@const { what, todo } = whyNoPlace(where.noPlace, where.now)}
+      {what}
+      {todo} Or choose a system to start from on Targets, and look there first.
+    {:else}
+      ED-Finder does not know where you are. Choose a system to start from on
+      Targets, and look there first.
+    {/if}
   </Nothing>
 {:else if !answer}
   <p role="status">Looking for systems nobody has reported…</p>

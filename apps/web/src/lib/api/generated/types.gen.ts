@@ -2230,6 +2230,10 @@ export type ExobiologyCommanderSeen = {
      */
     explored_at?: string | null;
     /**
+     * Told At
+     */
+    told_at?: string | null;
+    /**
      * Commander
      */
     commander: string;
@@ -3608,6 +3612,10 @@ export type ExobiologyWhereSeen = {
      * Explored At
      */
     explored_at?: string | null;
+    /**
+     * Told At
+     */
+    told_at?: string | null;
     /**
      * Commanders
      */

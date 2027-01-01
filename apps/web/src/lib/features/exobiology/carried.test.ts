@@ -253,6 +253,39 @@ describe('what is on board, on a page left open', () => {
     expect(whereToSell.mock.lastCall?.[0]).toBe(two.journal_fid);
   });
 
+  it('is of the one who plays, also where no system of theirs is known', async () => {
+    const [together, one, two] = real.holdings;
+    asked.mockResolvedValue({
+      ...real,
+      holdings: [together, one, { ...two, total_cr: one.total_cr }],
+    });
+    commanderShown.set('all');
+    const seen = {
+      system: ETA,
+      seen_at: new Date(Date.now() - 2 * 1440 * MINUTE).toISOString(),
+      source: 'plugin' as const,
+      commander: one.commander!,
+      journal_fid: one.journal_fid!,
+      plays: { now: false, since: '2026-12-21T20:00:00Z' },
+    };
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...seen,
+      commanders: [
+        seen,
+        {
+          commander: two.commander!,
+          journal_fid: two.journal_fid!,
+          plays: { now: true, since: '2026-12-21T20:00:00Z' },
+        },
+      ],
+    });
+    whereToSell.mockClear();
+    await openMine();
+    await later(1);
+    // Not from where the other one was two days ago.
+    expect(whereToSell.mock.lastCall?.[0]).toBe(two.journal_fid);
+  });
+
   it('stays while the site does not answer, with what the member has open, and says when the sign-in has ended', async () => {
     await open();
     const all = screen.queryByRole('button', { name: /^Show all/u });

@@ -520,32 +520,40 @@ export function placesToSell(): void {
 }
 
 /** Where each of the member's commanders was last seen, so many minutes before
- *  `now` on the page's clock, the one seen last first. Made up, as they are. */
+ *  `now` on the page's clock, the one seen last first. Made up, as they are. One
+ *  with no `system` has none that is known; `told`: EDMC said one so many minutes
+ *  ago that nobody can name. */
 export const lastSeenIn = (
   now: number,
   ...each: readonly {
     who: 'One' | 'Two';
-    system: { id64: string; name: string };
-    place: { x: number; y: number; z: number };
-    ago: number;
-    ly: number;
+    system?: { id64: string; name: string };
+    place?: { x: number; y: number; z: number };
+    ago?: number;
+    ly?: number;
+    told?: number;
     /** The PC they play on; null: they do not, and none: it is not known. */
     pc?: string | null;
   }[]
 ) => {
-  const commanders = each.map(({ who, system, place, ago, ly, pc }) => ({
-    commander: `Test Commander ${who}`,
-    journal_fid: who === 'One' ? 'F1000001' : 'F1000002',
-    system,
-    place,
-    seen_at: new Date(now - ago * 60_000).toISOString(),
-    source: 'plugin',
-    longest_jump: { ly, at: '2026-12-14T10:00:00Z' },
-    plays:
-      pc === undefined
-        ? null
-        : { now: pc !== null, since: '2026-12-14T20:00:00Z', pc },
-  }));
+  const at = (minutes: number) =>
+    new Date(now - minutes * 60_000).toISOString();
+  const commanders = each.map(
+    ({ who, system, place, ago = 0, ly, pc, told }) => ({
+      commander: `Test Commander ${who}`,
+      journal_fid: who === 'One' ? 'F1000001' : 'F1000002',
+      system: system ?? null,
+      place: (system && place) ?? null,
+      seen_at: system ? at(ago) : null,
+      source: system ? 'plugin' : null,
+      longest_jump: ly ? { ly, at: '2026-12-14T10:00:00Z' } : null,
+      told_at: !system && told !== undefined ? at(told) : null,
+      plays:
+        pc === undefined
+          ? null
+          : { now: pc !== null, since: '2026-12-14T20:00:00Z', pc },
+    }),
+  );
   return { ...commanders[0], commander: undefined, commanders };
 };
 export const SOL = {

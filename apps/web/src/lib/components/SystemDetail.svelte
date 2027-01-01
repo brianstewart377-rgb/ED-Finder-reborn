@@ -790,6 +790,17 @@
         >
           <h2 id={`${headingId}-about`}>About the system</h2>
           <dl class="detail-grid">
+            {#if away.length > 0 && places.notKnown}
+              <div data-away-from={places.notKnown.from} data-not-known>
+                <dt>
+                  <Term
+                    label={`From ${places.notKnown.from}`}
+                    help={places.notKnown.why}
+                  />
+                </dt>
+                <dd>place not known</dd>
+              </div>
+            {/if}
             {#each away as { from, ly, where }, at (`${at} ${from}`)}
               <div data-away-from={from}>
                 <dt>

@@ -42,8 +42,8 @@ from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.deps import get_pool, log_slow
 from edfinder_api.exobiology import (
-    all_life, along, cells, codex, codex_marks, flown_past, in_system, jump_range, my_samples, ranking, rules, targets,
-    unsold_now)
+    all_life, along, cells, codex, codex_marks, flown_past, in_system, jump_range, my_samples, position, ranking, rules,
+    targets, unsold_now)
 from edfinder_api.haul import heard, keys
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.flight_log import SOL_ID64
@@ -421,6 +421,10 @@ class ExobiologyLastSeenThere(ExobiologyLastSeen):
     # When they last mapped, sampled or found all of a system, if that was in the
     # last twelve hours: a page is then about that, and not about hauling.
     explored_at: Optional[datetime] = None
+    # Only where no system of theirs can be named: when the plugin last said one. The
+    # box for it was ticked then, on the PC that said it, and the system is one that
+    # nobody has reported and no line of their own names. None where it has said none.
+    told_at: Optional[datetime] = None
 
 
 class ExobiologyCommanderSeen(ExobiologyLastSeenThere):
@@ -820,7 +824,8 @@ async def _there(connection: asyncpg.Connection, account_id: uuid.UUID, seen: ta
     jump = await _longest_jump(connection, account_id, whose and whose.commander_id)
     where = seen and seen.at
     return {**dict(last_seen_answer(seen, jump)),
-            "place": where and ExobiologyCoords(x=where[0], y=where[1], z=where[2])}
+            "place": where and ExobiologyCoords(x=where[0], y=where[1], z=where[2]),
+            "told_at": None if seen else await position.told(connection, account_id, whose and whose.journal_fid)}
 
 
 def last_seen_answer(seen: targets.LastSeen | None,
