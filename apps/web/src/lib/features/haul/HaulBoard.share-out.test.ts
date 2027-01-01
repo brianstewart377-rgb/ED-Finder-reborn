@@ -648,6 +648,110 @@ describe('the order of the stops', () => {
     expect(end()).not.toHaveTextContent(/jumped|Leaves/u);
   });
 
+  const ends = (of: HTMLElement = where()) =>
+    within(of).queryByTestId('haul-end');
+  const pickEnd = (name: string, of?: HTMLElement) =>
+    fireEvent.click(within(ends(of)!).getByRole('button', { name }));
+  /** Which of the two is pressed. */
+  const pressed = (of?: HTMLElement) =>
+    within(ends(of)!)
+      .getAllByRole('button')
+      .filter((one) => one.getAttribute('aria-pressed') === 'true')
+      .map((one) => one.textContent);
+
+  it('can end at the building site for once, and the page and the map follow', async () => {
+    areIn('Sol', 'Sol');
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    theRoutes.commanders = [ONE];
+    const carrier = carrierInAlioth();
+    forgetStations();
+    await openWhere();
+    await waitFor(() => expect(end()).toHaveTextContent(carrier));
+    expect(pressed()).toEqual([carrier]);
+    await press('haul-show-on-map');
+    const onMap = () =>
+      keptStations()!.buying.then!.map(({ market }) => market);
+    expect(onMap()).toEqual([3700000011]);
+    await pickEnd(build.site_name!);
+    expect(pressed()).toEqual([build.site_name]);
+    expect(end()).toHaveTextContent(build.site_name!);
+    expect(order()).toHaveTextContent(
+      `to the build in ${build.system_name}: 513.5 ly once through.`,
+    );
+    // The map's own copy of this search too, though it was handed over before.
+    expect(onMap()).toEqual([build.market_id]);
+    const { violations } = await axe.run(ends()!, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(violations).toEqual([]);
+    forgetStations();
+  });
+
+  it('ends where it was picked as long as that search is, until a new one, and is sent so', async () => {
+    areIn('Sol', 'Sol');
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    theRoutes.commanders = [ONE];
+    const carrier = carrierInAlioth();
+    await openWhere();
+    await waitFor(() => expect(pressed()).toEqual([carrier]));
+    await pickEnd(build.site_name!);
+    // As on the way back from the map.
+    cleanup();
+    await openWhere();
+    await waitFor(() => expect(pressed()).toEqual([build.site_name]));
+    // A moment later, so that it is another search.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 1_000);
+    await press('haul-find');
+    await waitFor(() => expect(pressed()).toEqual([carrier]));
+    expect(end()).toHaveTextContent(carrier);
+    await pickEnd(build.site_name!);
+    await press('edmc-send');
+    await waitFor(() => expect(lastOf(ONE.journal_fid)).toBe(build.site_name));
+    // It is sent: now there is nothing to choose.
+    await waitFor(() => expect(ends()).toBeNull());
+  });
+
+  it('is each one’s to pick where they share it out, and a full carrier is no end', async () => {
+    areIn('Sol', 'Sol');
+    const carrier = carrierInAlioth();
+    const [one] = (await api.getHaulCarriers()).carriers;
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [
+        one,
+        {
+          ...one,
+          carrier_id: '3700000012',
+          callsign: 'ABC-012',
+          commander_name: TWO.commander_name,
+        },
+      ],
+    });
+    await openWhere();
+    await fireEvent.click(await screen.findByTestId('haul-share-it'));
+    const of = (at: number) => cards()[at];
+    await waitFor(() => expect(of(0)).toHaveTextContent(carrier));
+    // Two's can hold 1,200 t, and 200 t are on it.
+    expect(of(1)).toHaveTextContent(
+      /ABC-012 has no room for [\d,]+ t: it has 1,000 t free\./u,
+    );
+    expect(ends(of(1))).toBeNull();
+    expect(within(of(1)).getByTestId('haul-bring-to')).toHaveTextContent(
+      build.site_name!,
+    );
+    expect(pressed(of(0))).toEqual([carrier]);
+    await pickEnd(build.site_name!, of(0));
+    expect(within(of(0)).getByTestId('haul-bring-to')).toHaveTextContent(
+      build.site_name!,
+    );
+    await pickEnd(carrier, of(0));
+    await press('haul-share-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
+    expect(lastOf(ONE.journal_fid)).toBe(carrier);
+    expect(lastOf(TWO.journal_fid)).toBe(build.site_name);
+  });
+
   it('ends at each one’s own, where both take the whole list', async () => {
     areIn('Sol', 'Sol');
     theRoutes.commanders = [ONE, TWO];

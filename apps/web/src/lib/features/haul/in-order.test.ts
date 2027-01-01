@@ -3,6 +3,7 @@
 // carriers are made up.
 import { describe, expect, it } from 'vitest';
 import type {
+  HaulCarrier,
   HaulCarrierPlace,
   HaulSellersAnswer,
   MyRoute,
@@ -526,5 +527,165 @@ describe('where the list ends', () => {
     expect(sent(aboard, known()).whose).toBe('Your carrier');
     // With only the shops in it, it ends where it would now.
     expect(sent([]).bringTo).toEqual(aboard);
+  });
+});
+
+describe('whether there is room on the carrier', () => {
+  const NOW = Date.parse('2026-12-23T14:00:00Z');
+  // 15,661 t are to be bought at the four.
+  const NEED = 15_661;
+  const holds = (free: number | null, more: Partial<HaulCarrier> = {}) =>
+    ({
+      carrier_id: '3700000011',
+      callsign: 'ABC-011',
+      counted_t: 1_000,
+      capacity_t: free === null ? null : free + 1_000,
+      read_at: '2026-12-23T12:00:00Z',
+      ...more,
+    }) as HaulCarrier;
+  const at = (
+    rooms: HaulCarrier[],
+    more: Partial<Known> = {},
+    sites: readonly RouteStop[] = [SITE],
+    atSite = false,
+    answer = found,
+  ) =>
+    inOrder(
+      answer,
+      sites,
+      known({ carriers: [carrierIn('Alioth')], rooms, now: NOW, ...more }),
+      { fid: null, first: ONE.journal_fid, atSite },
+    );
+  const last = (one: ReturnType<typeof at>) => one.bringTo[0]?.station;
+
+  it('ends there where all of it fits, to the tonne, and else at the site, and says why', () => {
+    const fits = at([holds(NEED)]);
+    expect([last(fits), fits.why]).toEqual(['ABC-011', null]);
+    const full = at([holds(NEED - 1)]);
+    expect([last(full), full.why, full.choice]).toEqual([
+      'Test Site',
+      'ABC-011 has no room for 15,661 t: it has 15,660 t free.',
+      null,
+    ]);
+    // The order, the line, the legs and the trips are of the way to the site then.
+    const site = at([], { carriers: [] });
+    expect({ ...full, why: null }).toEqual(site);
+    expect(full.words).not.toBe(fits.words);
+  });
+
+  it('asks for room only for what this list still buys', () => {
+    // A part of it: as where two share it out.
+    const part = { ...found, stops: found.stops.slice(0, 3) };
+    expect(last(at([holds(249)], {}, [SITE], false, part))).toBe('ABC-011');
+    expect(at([holds(248)], {}, [SITE], false, part).why).toBe(
+      'ABC-011 has no room for 249 t: it has 248 t free.',
+    );
+    // All the steel has come aboard since: it takes up room there, and is not bought again.
+    const goods = found.stops.flatMap((stop) => stop.goods);
+    const steel = goods
+      .filter(({ symbol }) => symbol === 'steel')
+      .reduce((all, { tonnes }) => all + tonnes, 0);
+    expect(steel).toBe(4_262);
+    const needs = found.goods.map(({ symbol, to_buy }) => ({
+      symbol,
+      to_buy: symbol === 'steel' ? 0 : to_buy,
+    }));
+    const aboard = [
+      holds(NEED - steel, {
+        counted_t: 1_000 + steel,
+        capacity_t: NEED + 1_000,
+      }),
+    ];
+    expect(last(at(aboard, { needs }))).toBe('ABC-011');
+    expect(last(at(aboard))).toBe('Test Site');
+  });
+
+  it('never calls it full by a figure that is not known, or may be out of date', () => {
+    const unknown =
+      'Haul does not know how much ABC-011 can hold yet. It learns that when you open Carrier Management in the game while EDMC is running.';
+    for (const rooms of [[], [holds(null)]]) {
+      const one = at(rooms);
+      expect([last(one), one.why]).toEqual(['ABC-011', unknown]);
+      expect(one.choice).not.toBeNull();
+    }
+    const old = at([holds(5, { read_at: '2026-12-21T13:59:00Z' })]);
+    expect(last(old)).toBe('ABC-011');
+    expect(old.why).toMatch(
+      /^ABC-011 had 5 t free, as of 21 Dec 2026, \d\d:\d\d\. Open Carrier Management in the game to bring this up to date\.$/u,
+    );
+    // Within two days it is taken as it is.
+    expect(last(at([holds(5, { read_at: '2026-12-21T14:01:00Z' })]))).toBe(
+      'Test Site',
+    );
+  });
+
+  it('says why where the carrier is too far, or nobody knows where', () => {
+    const far = { ...carrierIn('Alioth'), place: { x: 900, y: 0, z: 0 } };
+    expect(at([holds(NEED)], { carriers: [far] }).why).toBe(
+      'ABC-011 is further off than the 150 ly that were searched.',
+    );
+    expect(at([holds(NEED)], { carriers: [carrierIn(null)] }).why).toBe(
+      'We do not know where ABC-011 is.',
+    );
+    // Not of the other one's, nor where there is none.
+    const other = [carrierIn(null, TWO.commander_name)];
+    expect(at([], { commanders: [ONE, TWO], carriers: other }).why).toBeNull();
+    expect(at([], { carriers: [] }).why).toBeNull();
+  });
+
+  it('leaves the choice where both are possible, and all follows it', () => {
+    const rule = at([holds(NEED)]);
+    expect(rule.choice).toEqual({
+      carrier: 'ABC-011',
+      site: 'Test Site',
+      atSite: false,
+    });
+    const picked = at([holds(NEED)], {}, [SITE], true);
+    const site = at([], { carriers: [] });
+    expect(picked).toEqual({
+      ...site,
+      choice: { ...rule.choice, atSite: true },
+    });
+    const two = [SITE, { ...SITE, market_id: 7 }];
+    expect(at([holds(NEED)], {}, two).choice?.site).toBe('2 building sites');
+    // The other one's end goes by the same.
+    const both = known({
+      commanders: [ONE, TWO],
+      carriers: [carrierIn('Alioth')],
+    });
+    expect(endFor(found, [SITE], both, ONE.journal_fid).bringTo).not.toEqual([
+      SITE,
+    ]);
+    expect(endFor(found, [SITE], both, ONE.journal_fid, true).bringTo).toEqual([
+      SITE,
+    ]);
+  });
+
+  it('is no choice for a load, for what is only planned, or for a list that was sent', () => {
+    const load = carrierToBringTo(carrierIn('Alioth'));
+    for (const atSite of [false, true]) {
+      const one = at([holds(1)], { load: true }, load, atSite);
+      expect([last(one), one.why, one.choice]).toEqual(['ABC-011', null, null]);
+      expect(one.carrier?.callsign).toBe('ABC-011');
+    }
+    const planned = at([holds(NEED)], {}, []);
+    expect([last(planned), planned.choice]).toEqual(['ABC-011', null]);
+    expect(last(at([holds(NEED)], {}, [], true))).toBe('ABC-011');
+    // Sent with only its shops, before a list had an end: it is flown, and no choice.
+    const shops = at([holds(NEED)], { lists: [list(stopsOf(found))] });
+    expect([last(shops), shops.why, shops.choice]).toEqual([
+      'ABC-011',
+      null,
+      null,
+    ]);
+    // Sent to the carrier, which has filled up since; and to the site, with room there.
+    for (const [end, rooms, picked] of [
+      [load, [holds(1)], true],
+      [[SITE], [holds(NEED)], false],
+    ] as const) {
+      const lists = [list(stopsOf(found, end))];
+      const sent = at([...rooms], { lists }, [SITE], picked);
+      expect([sent.bringTo, sent.why, sent.choice]).toEqual([end, null, null]);
+    }
   });
 });

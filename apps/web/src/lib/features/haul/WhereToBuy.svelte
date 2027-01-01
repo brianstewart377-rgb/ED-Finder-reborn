@@ -17,6 +17,7 @@
     getHaulSellersTogether,
     type AutocompleteSystem,
     type HaulBuild,
+    type HaulCarrier,
     type HaulCarrierPlace,
     type HaulCommanderHold,
     type HaulOffer,
@@ -43,10 +44,11 @@
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import { fromTheSearch } from './in-order';
   import { createInOrder } from './in-order.svelte';
-  import { keepStations } from './kept-stations';
+  import { keepStations, keptStations, renewStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import OwnPort from './OwnPort.svelte';
+  import { endsAtSite, pickEnd } from './picked-ends';
   import { stationAge, stationPlace } from './station-words';
   import { flyersOf, isFlown } from './share-out';
   import StopsForWhom from './StopsForWhom.svelte';
@@ -91,6 +93,7 @@
     tell = null,
     bringTo = () => [],
     holds = null,
+    rooms = [],
     alone = false,
     shown = false,
   }: {
@@ -109,6 +112,8 @@
     bringTo?: (answer: HaulSellersAnswer) => readonly RouteStop[];
     /** What each commander's ship holds. */
     holds?: readonly HaulCommanderHold[] | null;
+    /** What is on the member's carriers, and what those can hold. */
+    rooms?: readonly HaulCarrier[] | null;
     /** It is a load for one carrier: two commanders do not share it out. */
     alone?: boolean;
     /** Whether its panel is open: nothing is looked up while it is shut. */
@@ -191,18 +196,9 @@
   /** Hands the map the answer that is on screen, so that it asks for nothing. */
   function showOnMap(): void {
     const account = $auth.user?.account_id;
-    if (!forMap || !whole || !account) return;
+    if (!forMap || !account) return;
     const search = memory ?? marketId ?? 'together';
-    keepStations(account, search, {
-      ...forMap,
-      // Where the list ends, as it is shown and sent: that need not be a site.
-      then: whole.bringTo.map(({ system_id64, system, market_id }) => ({
-        id64: system_id64,
-        name: system,
-        market: market_id ?? null,
-      })),
-      shopper: whole.shops,
-    });
+    keepStations(account, search, forMap);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
     void goto(mapHref(null, null, String(search)));
   }
@@ -306,6 +302,12 @@
     get holds() {
       return holds;
     },
+    get rooms() {
+      return rooms;
+    },
+    get needs() {
+      return needs;
+    },
     get load() {
       return alone;
     },
@@ -313,15 +315,38 @@
       return shown;
     },
   });
+  const atSite = (fid: string | null) => endsAtSite(searchedAt, fid);
   const whole = $derived(
-    answer?.stops ? ways.of(answer, bringTo(answer)) : null,
-  );
-  // The answer as the map takes it; null when there is nothing to show there.
-  const forMap = $derived(
-    whole && searchedAt && Array.isArray(whole.answer.stations)
-      ? whereToBuyFrom(whole.answer, searchedAt, stale, whole.legs)
+    answer?.stops
+      ? ways.of(answer, bringTo(answer), null, { atSite: atSite(null) })
       : null,
   );
+  // The answer as the map takes it; null when there is nothing to show there.
+  const forMap = $derived.by(() => {
+    if (!whole || !searchedAt || !Array.isArray(whole.answer.stations))
+      return null;
+    const buying = whereToBuyFrom(whole.answer, searchedAt, stale, whole.legs);
+    return (
+      buying && {
+        ...buying,
+        // Where the list ends, as it is shown and sent: that need not be a site.
+        then: whole.bringTo.map(({ system_id64, system, market_id }) => ({
+          id64: system_id64,
+          name: system,
+          market: market_id ?? null,
+        })),
+        shopper: whole.shops,
+      }
+    );
+  });
+  /** For this search alone: the next one starts from the rule again. */
+  function pickTheEnd(fid: string | null, site: boolean): void {
+    pickEnd(searchedAt, fid, site);
+    // Where the map has this search already, it is not to go another way.
+    const kept = keptStations();
+    if (forMap && kept?.buying.searchedAt === searchedAt)
+      renewStations({ ...kept, buying: forMap });
+  }
 
   /** One station of the many, for whoever would rather buy there. */
   const buyAt = (
@@ -665,6 +690,8 @@
             {answer}
             {whole}
             {ways}
+            {atSite}
+            onend={pickTheEnd}
             {flyers}
             {stale}
             {tell}

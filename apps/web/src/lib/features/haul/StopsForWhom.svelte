@@ -29,6 +29,8 @@
     answer,
     whole,
     ways,
+    atSite,
+    onend,
     flyers,
     stale = false,
     tell = null,
@@ -40,6 +42,10 @@
     /** All of its stops, in the order for one who shops alone. */
     whole: InOrder;
     ways: InOrderState;
+    /** Whether the list of this one, or with null the whole of it, was picked to end
+     * at the building site. */
+    atSite: (fid: string | null) => boolean;
+    onend: (fid: string | null, atSite: boolean) => void;
     /** The two who can share it; null where it is one commander's. */
     flyers: readonly [Flyer, Flyer] | null;
     stale?: boolean;
@@ -51,7 +57,10 @@
   /** Each one's own stops in the order for them, from where they are. */
   const own = (share: Share): ShareInOrder => {
     const one = { ...answer, stops: share.stops };
-    const flown = ways.of(one, bringTo(one), share.who.fid, true);
+    const flown = ways.of(one, bringTo(one), share.who.fid, {
+      tripsSaid: true,
+      atSite: atSite(share.who.fid),
+    });
     return { ...share, stops: flown.answer.stops, flown };
   };
   const forEach = (
@@ -85,14 +94,21 @@
 </script>
 
 {#if both}
-  <StopsForBoth {route} shares={both} {stale} onwhole={() => pick(false)} />
+  <StopsForBoth
+    {route}
+    shares={both}
+    {onend}
+    {stale}
+    onwhole={() => pick(false)}
+  />
   {#if tell && inEdmc && !stale}
     <TellOthers build={tell.build} stops={answer.stops} ontold={tell.ontold} />
   {/if}
 {:else}
   <StopsToSend
     flown={whole}
-    endFor={(fid) => ways.endFor(answer, bringTo(answer), fid)}
+    onend={(site) => onend(null, site)}
+    endFor={(fid) => ways.endFor(answer, bringTo(answer), fid, atSite(null))}
     {stale}
     {tell}
     beside={shares && !stale ? shareIt : undefined}

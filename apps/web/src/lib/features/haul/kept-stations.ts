@@ -75,6 +75,7 @@ export const keepStations = (
   buying: WhereToBuy,
 ): void => stations.keep({ account, search: String(search), buying });
 export const {
+  renew: renewStations,
   kept: keptStations,
   take: takeHandedOver,
   forget: forgetStations,

@@ -17,11 +17,14 @@
   let {
     route,
     shares,
+    onend,
     stale = false,
     onwhole,
   }: {
     route: MyRouteState;
     shares: readonly [ShareInOrder, ShareInOrder];
+    /** One of them, by their Frontier ID, picks where theirs ends. */
+    onend?: (fid: string, atSite: boolean) => void;
     stale?: boolean;
     /** Each the whole list, after all. */
     onwhole: () => void;
@@ -123,6 +126,7 @@
         </p>
         <StopsToSend
           flown={share.flown}
+          onend={onend && ((atSite) => onend(share.who.fid, atSite))}
           commander={share.who.name}
           {stale}
           quiet
