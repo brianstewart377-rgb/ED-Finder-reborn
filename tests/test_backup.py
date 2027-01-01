@@ -259,8 +259,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 143
-    assert "DONE:" in said and "143 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 144
+    assert "DONE:" in said and "144 tables" in said
     # It was read back from the drive to its end, and its fingerprint kept.
     assert "Reading the file back from the drive, to its end ..." in said and "to read it back." in said
     assert about["sha256"] == hashlib.sha256(backup.read_bytes()).hexdigest() and about["read_back_seconds"] >= 0
@@ -288,7 +288,7 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # until 060 added a list of stops for each commander, 136 until 061 added what
     # players saw in stock, 137 until 062 added who ran members' systems, 138 until
     # 063 added what each of a member's PCs sends.
-    assert len(live) == 143
+    assert len(live) == 144
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -475,7 +475,7 @@ def test_what_the_listener_gathered_comes_back_from_a_small_backup(kit, capsys):
         try:
             target = make_conninfo(DSN, dbname=fresh)
             with psycopg.connect(target, autocommit=True) as empty:
-                for number in ("001", "024", "030", "034", "042", "048", "055", "061", "062"):
+                for number in ("001", "024", "030", "034", "042", "048", "055", "061", "062", "070"):
                     (path,) = migrations.glob(number + "_*.sql")
                     empty.execute(path.read_text(encoding="utf-8"))
             with open(kit.directory / "small" / name / "sightings.dump", "rb") as handle:

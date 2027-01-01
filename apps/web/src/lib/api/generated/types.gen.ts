@@ -6224,6 +6224,367 @@ export type MembersAnswer = {
 };
 
 /**
+ * MiningCounts
+ *
+ * Each is a part of the one before. Of what was looked at: where ``more`` is true there can be more.
+ */
+export type MiningCounts = {
+    /**
+     * Held
+     */
+    held: number;
+    /**
+     * With Buyer
+     */
+    with_buyer: number;
+    /**
+     * With Ring
+     */
+    with_ring: number;
+    /**
+     * Free
+     */
+    free: number;
+    /**
+     * Free With Buyer
+     */
+    free_with_buyer: number;
+    /**
+     * Free With Mine
+     */
+    free_with_mine: number;
+};
+
+/**
+ * MiningFreePlace
+ *
+ * A system nobody holds: sold here, mined in one of ``mines``.
+ */
+export type MiningFreePlace = {
+    system: MiningSystem;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Power Seen At
+     */
+    power_seen_at: string | null;
+    /**
+     * State
+     */
+    state: 'Unoccupied';
+    /**
+     * Progress
+     */
+    progress: number | null;
+    /**
+     * Others
+     */
+    others: Array<MiningOther>;
+    /**
+     * Ports
+     */
+    ports: Array<MiningPort>;
+    /**
+     * Mines
+     */
+    mines: Array<MiningSource>;
+};
+
+/**
+ * MiningGood
+ */
+export type MiningGood = {
+    /**
+     * Good
+     */
+    good: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Sell Price
+     */
+    sell_price: number;
+    /**
+     * Demand
+     */
+    demand: number;
+};
+
+/**
+ * MiningHotspot
+ */
+export type MiningHotspot = {
+    /**
+     * Good
+     */
+    good: string;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * MiningNear
+ */
+export type MiningNear = {
+    /**
+     * Id64
+     */
+    id64: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * MiningOther
+ */
+export type MiningOther = {
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Progress
+     */
+    progress: number | null;
+};
+
+/**
+ * MiningPlace
+ *
+ * Mined and sold in the same system.
+ */
+export type MiningPlace = {
+    system: MiningSystem;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Power Seen At
+     */
+    power_seen_at: string | null;
+    /**
+     * State
+     */
+    state: 'Stronghold' | 'Fortified' | 'Exploited';
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Control Progress
+     */
+    control_progress: number | null;
+    /**
+     * Reinforcement
+     */
+    reinforcement: number | null;
+    /**
+     * Undermining
+     */
+    undermining: number | null;
+    /**
+     * Rings
+     */
+    rings: Array<MiningRing>;
+    /**
+     * Ports
+     */
+    ports: Array<MiningPort>;
+};
+
+/**
+ * MiningPlaces
+ */
+export type MiningPlaces = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Filled At
+     */
+    filled_at: string | null;
+    near: MiningNear;
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Goal
+     */
+    goal: 'ours' | 'weaken';
+    /**
+     * Reach Ly
+     */
+    reach_ly: number;
+    counts: MiningCounts;
+    /**
+     * More
+     */
+    more: boolean;
+    /**
+     * Held
+     */
+    held: Array<MiningPlace>;
+    /**
+     * Free
+     */
+    free: Array<MiningFreePlace>;
+};
+
+/**
+ * MiningPort
+ */
+export type MiningPort = {
+    /**
+     * Market Id
+     */
+    market_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Type
+     */
+    type: string | null;
+    /**
+     * Pad
+     */
+    pad: 'S' | 'M' | 'L' | null;
+    /**
+     * Arrival Ls
+     */
+    arrival_ls: number | null;
+    /**
+     * Settlement
+     */
+    settlement: boolean;
+    /**
+     * Seen At
+     */
+    seen_at: string;
+    /**
+     * Goods
+     */
+    goods: Array<MiningGood>;
+};
+
+/**
+ * MiningRing
+ */
+export type MiningRing = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Type
+     */
+    type: string | null;
+    /**
+     * Reserve
+     */
+    reserve: string | null;
+    /**
+     * Arrival Ls
+     */
+    arrival_ls: number | null;
+    /**
+     * Mapped
+     */
+    mapped: boolean;
+    /**
+     * Hotspots
+     */
+    hotspots: Array<MiningHotspot>;
+};
+
+/**
+ * MiningSource
+ *
+ * A system of the power's own to mine in for a free one.
+ */
+export type MiningSource = {
+    system: MiningSystem;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Power Seen At
+     */
+    power_seen_at: string | null;
+    /**
+     * State
+     */
+    state: 'Stronghold' | 'Fortified' | 'Exploited';
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Control Progress
+     */
+    control_progress: number | null;
+    /**
+     * Reinforcement
+     */
+    reinforcement: number | null;
+    /**
+     * Undermining
+     */
+    undermining: number | null;
+    /**
+     * Rings
+     */
+    rings: Array<MiningRing>;
+    /**
+     * To Ly
+     */
+    to_ly: number;
+};
+
+/**
+ * MiningSystem
+ */
+export type MiningSystem = {
+    /**
+     * Id64
+     */
+    id64: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+};
+
+/**
  * MyFactions
  */
 export type MyFactions = {
@@ -13091,6 +13452,56 @@ export type GetJournalOnMapResponses = {
 };
 
 export type GetJournalOnMapResponse = GetJournalOnMapResponses[keyof GetJournalOnMapResponses];
+
+export type GetMiningPlacesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Power
+         */
+        power: string;
+        /**
+         * Near
+         */
+        near: string;
+        /**
+         * Reach
+         */
+        reach?: 50 | 100;
+        /**
+         * Pad
+         */
+        pad?: 'S' | 'M' | 'L';
+        /**
+         * Hold
+         */
+        hold?: number;
+        /**
+         * Goal
+         */
+        goal?: 'ours' | 'weaken';
+    };
+    url: '/api/v1/mining/places';
+};
+
+export type GetMiningPlacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMiningPlacesError = GetMiningPlacesErrors[keyof GetMiningPlacesErrors];
+
+export type GetMiningPlacesResponses = {
+    /**
+     * Successful Response
+     */
+    200: MiningPlaces;
+};
+
+export type GetMiningPlacesResponse = GetMiningPlacesResponses[keyof GetMiningPlacesResponses];
 
 export type GetRareStarsData = {
     body?: never;

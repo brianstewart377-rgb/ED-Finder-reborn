@@ -84,6 +84,11 @@ On 1 January the map got its views, in five steps: Exobiology (#878), the card o
 (#880), rare stars and the names of nebulae (#881), and Colonies and Hauling (#883, #885). The stops of Where to buy got
 the order of the shortest way, and the list its end at the carrier (#882, #884, #888).
 
+**Mining for merits** is begun: where to mine and where to sell it for the merits of the power a member is pledged to.
+Its first part keeps what stations pay for 20 mined goods and how much they want (migration `070`, which waits for the
+owner at the Pi; the nightly work, the listener, and the address a page can ask). The page, the plugin's part and what a
+member's own sales teach come after it, one at a time.
+
 ## Next, in this order
 
 1. **Plugin 0.25.5 on every PC.** On each, a member who ticked "Send
