@@ -71,6 +71,16 @@ export function wayWords(
   return `${jumpsText(jumps)}${between}${lightYears(ly)}${from && ` from ${from}`}`;
 }
 
+/** What stands over the large card: the next target, or where they are. */
+export const nextHeading = (here: boolean): string =>
+  here ? 'You are here' : 'Next target';
+
+/** The large key once the target's name is in the game: it marks the target done
+ * and copies the one after. `here`: they are in its system, so its own name was
+ * never offered. */
+export const nextKeyWords = (here: boolean, another: boolean): string =>
+  `Done${here ? ' here' : ''}${another ? ', copy the next' : ''}`;
+
 /** The planet's own part of its name: "A 5" of "Some System A 5". */
 export function shortBody(
   target: Pick<ExobiologyTarget, 'body_name'>,
