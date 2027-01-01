@@ -642,6 +642,9 @@ def test_the_settings_the_guide_and_the_page_name_the_boost():
     page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
     for words in (plugin.SEND_EXPLORATION_MEANS, plugin.NEW_LINE_BOOSTS, guide, page.replace("’", "'")):
         assert "the game's own note" in words and "boosted, with materials or by a star" in words
+    # The key that ticks the box for what another PC sends is a yes too, by the words above it.
+    offered = plugin.having("SENT_KINDS")[0]
+    assert "jumps and which of them were boosted" in offered.SENT_KINDS["exploration"][1] and "jumps and which of them were boosted" in page
     assert "boosts" in plugin.SEND_EXPLORATION_SHORT and "(``BoostUsed``)" in " ".join(plugin.__doc__.split())
 
 

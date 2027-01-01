@@ -56,22 +56,24 @@ key and what you have ticked are in EDMC's settings and not in that folder, so t
 stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
 main window says so, and nothing is sent.
 
-New in version 0.25.5: one thing more is sent, and only after you have pressed **Save** in EDMC's
-settings: the game's own note that a jump was boosted (**Send your exploration**, below). The rest
-happens on your PC:
+New in version 0.25.5: one thing more is sent, the game's own note that a jump was boosted. It goes only
+with **Send my exploration to ED-Finder** ticked. If you had that ticked before, it goes only after you
+have pressed **Save** in EDMC's settings once (**Send your exploration**, below). The rest happens on
+your PC:
 
 - **The SRV's warning** says whether you have the sulphur and phosphorus to make fuel, and what the
   samples on board would pay, whatever that is. It is red or amber in EDMC's window. It is drawn over
   the game by its own box, also with **Draw what to do here over the game** unticked. Less than a
   minute of fuel is "under a minute", and the ship's tank is not taken for the SRV's.
 - **The galaxy map:** without a list of stops too, the name of your next target is on the clipboard when
-  you open it. What you copied yourself since you arrived in the system stays.
+  you open it, unless you have copied something yourself since you arrived in the system. With a list
+  its next stop is copied as before, and only what you copied with the key under **Sell at** stays.
 - **You are leaving A 2 unsampled** comes while the frame shift drive charges, when you can still stay.
 - **Back in one of the last 20 systems** its planets are there again at once. In a finished system
-  the next name is copied once, also when you come back to it.
+  the next name is copied once, and not again when you come back to it.
 - **The panel over the game** says which planet you came for without a trip too: "Here: Stratum
   Tectonicas on A 4". The older overlay's line no longer reads "✓ Stratum, with the bonus".
-- **A build's per cent** is the game's: 29, 57 and 58% read one too low.
+- **A build's per cent** is the game's. 29, 57 and 58% used to read one too low.
 - **The game's beta** is known by what its journal says, and nothing of it is sent. One line of a journal
   that cannot be read no longer stops the lines after it.
 - **The ED-Finder tab in EDMC's settings** is narrower again, with a line under the SRV's box.
