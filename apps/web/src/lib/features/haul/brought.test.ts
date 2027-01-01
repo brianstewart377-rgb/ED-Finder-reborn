@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HaulBuild } from '$lib/api/client';
-import { broughtTo, withBrought, type Brought } from './brought';
+import {
+  broughtTo,
+  mostSeen,
+  NOTHING_SEEN,
+  withBrought,
+  type Brought,
+  type Most,
+} from './brought';
 
 const NOW = new Date('2026-12-26T21:45:00');
 const at = (time: string) => new Date(`2026-12-26T${time}:00`).toISOString();
@@ -91,6 +98,62 @@ describe('what was just brought', () => {
       expect(says(told)).toBe(`784 at ${time}: Steel 784`);
       before = next;
     }
+  });
+
+  it('says a load once when an older list of the site comes in between', () => {
+    // The first commander hands over 1,232 t. Seconds later the second docks,
+    // and for some seconds his game still writes the list from before.
+    const sec = (seconds: string) =>
+      new Date(`2026-12-26T21:40:${seconds}`).toISOString();
+    const list = (seconds: string, steel: number) =>
+      lists({
+        ...build(1, '21:40', good('Steel', steel, 9_000)),
+        read_at: sec(seconds),
+      });
+    let told: readonly Brought[] = [];
+    let most: Most = NOTHING_SEEN;
+    let before: ReturnType<typeof lists> | null = null;
+    const said: (string | null)[] = [];
+    for (const next of [
+      list('00', 3_000),
+      list('28', 4_232),
+      list('31', 3_000),
+      list('40', 4_232),
+      list('55', 4_240),
+    ]) {
+      told = withBrought(told, before, next, most);
+      most = mostSeen(most, next);
+      before = next;
+      said.push(says(told));
+    }
+    expect(said).toEqual([
+      null,
+      '1232 at 21:40: Steel 1232',
+      '1232 at 21:40: Steel 1232',
+      '1232 at 21:40: Steel 1232',
+      // What comes on top of the most ever seen is still counted.
+      '1240 at 21:40: Steel 1240',
+    ]);
+  });
+
+  it('keeps the most that was ever seen of each good at each site', () => {
+    const one = mostSeen(
+      NOTHING_SEEN,
+      lists(
+        build(1, '21:00', good('Steel', 700), good('Tea', 1_000, 1_000)),
+        build(2, '21:00', good('Steel', 5)),
+      ),
+    );
+    const two = mostSeen(
+      one,
+      lists(build(1, '21:10', good('Steel', 100), good('Tea', 20))),
+    );
+    expect([...two]).toEqual([
+      ['1 steel', 700],
+      ['1 tea', 1_000],
+      ['2 steel', 5],
+    ]);
+    expect(mostSeen(two, null)).toBe(two);
   });
 
   it('is told for half an hour, and of the builds being looked at alone', () => {
