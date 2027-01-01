@@ -75,7 +75,7 @@ def test_each_good_of_the_real_run_has_what_the_game_gave_for_it():
     one.one.look()
     one.one.look()
     assert [(note.title, note.words, note.colour) for note in one.notes] == [("+10,754 merits", "247 t, 28 M credits", panels.GREEN)]
-    assert json.loads(one.config.saved[mining.SALES_SETTING]) == [[mining.seconds_of(SALES[0]["timestamp"]), 1, "attacked", 27_715_095, 10_754]]
+    assert json.loads(one.config.saved[mining.SALES_SETTING]) == [[mining.seconds_of(SALES[0]["timestamp"]), 1, "attacked", 27_715_095, 10_754, 7]]
 
 
 def test_while_there_is_more_to_sell_that_leads():
@@ -124,9 +124,45 @@ def test_a_line_far_from_the_usual_or_too_late_or_before_is_no_sales():
         when = one.now[0] + 10 - mining.seconds_of(DOCKED["timestamp"])
         played(one, sorted([at(when, sold()), at(when + seconds, gained(merits))], key=lambda line: line["timestamp"]))
         one.now[0] += 20
-        assert one.title() == "This sale brought no merits" and rows(one) == [("Platinum 10 t", "", "none came")], (merits, seconds)
+        title, row = ("Merits: not known", "not clear") if seconds == 1 else ("This sale brought no merits", "none came")
+        assert one.title() == title and rows(one) == [("Platinum 10 t", "", row)], (merits, seconds)
+        # What came at that moment is said, and that it is not known what for.
+        assert ("{:,} merits came at that moment. Whether for the sale is not known.".format(merits) in one.lines()[0]) is (seconds == 1)
         one.one.look()
         assert not one.notes and mining.SALES_SETTING not in one.config.saved
+
+
+def test_where_nothing_was_measured_sales_that_agree_are_believed_and_one_alone_is_not():
+    """Made up: another power's system that gives a fifth of what was worked out for a free one."""
+    there = system(ControllingPower=THEM)
+    one = started().say(there).mined(platinum=25, gold=50).say(DOCKED, sold("platinum", 25, 200_000), gained(500))
+    assert rows(one) == [("Platinum 25 t", "", "waiting")]
+    one.now[0] += 6
+    assert rows(one) == [("Platinum 25 t", "", "not clear")] and one.one.told().so_far is None
+    one.say(sold("gold", 50, 60_000), gained(300), LEFT)
+    assert json.loads(one.config.saved[mining.SALES_SETTING])[0][2:] == ["another's", 8_000_000, 800, 2]
+    # In their own system, where the rate was measured, the same two are not believed.
+    one = started().mined(platinum=25, gold=50).say(DOCKED, sold("platinum", 25, 200_000), gained(500), sold("gold", 50, 60_000), gained(300), LEFT)
+    assert mining.SALES_SETTING not in one.config.saved
+
+
+def test_a_second_note_says_only_what_is_new():
+    one = started().mined(platinum=30).say(DOCKED, sold(), gained(781))
+    for merits in (781, None):
+        one.now[0] += 15
+        one.one.look()
+        if merits:
+            one.say(sold(tons=20), gained(1_562))
+    assert [(note.title, note.words) for note in one.notes] == [("+781 merits", "10 t, 2 M credits"), ("+1,562 merits", "20 t, 4 M credits")]
+
+
+def test_who_leaves_their_power_begins_at_nothing_with_the_next():
+    one = started().mined(platinum=10).say({"event": "PowerplayLeave", "Power": "Example Power"}, {"event": "PowerplayJoin", "Power": "Example Power"}, DOCKED, sold(), gained(781, 100_000))
+    assert rows(one)[0][1] == "781"
+    miner = one.one.each[MY_FID]
+    miner.total = 5_000
+    one.say({"event": "PowerplayLeave", "Power": "Example Power"})
+    assert miner.total is None
 
 
 def test_the_rise_of_the_total_counts_where_the_line_says_more():
@@ -147,7 +183,7 @@ def test_the_note_is_for_the_one_edmc_follows_and_for_what_is_new():
 
 
 def test_what_is_usual_is_what_their_own_sales_gave():
-    config = FakeConfig(**{mining.SALES_SETTING: "[[1.0, 9, \"attacked\", 8000000, 10000]]"})
+    config = FakeConfig(**{mining.SALES_SETTING: "[[1.0, 9, \"attacked\", 8000000, 10000, 3]]"})
     one = started(config=config).mined(platinum=20).say(DOCKED, sold(), gained(400))
     assert rows(one)[0][2] in ("waiting", "none came"), "5,000 credits for one is six times what they ever had"
     one.say(sold(), gained(2_400))
@@ -238,13 +274,24 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
 
 
 def test_the_middle_one_of_the_newest_visits_counts_and_one_odd_visit_changes_little():
-    visit = [mining.Visit(float(n), n, "attacked", 2_000_000, merits) for n, merits in enumerate((100, 800, 790, 400, 810, 805))]
-    assert mining.own_rate(visit, "attacked") == 2_500 and mining.own_rate(visit, "quiet") is None
+    def visits(*merits, sales=3, kind="attacked"):
+        return [mining.Visit(float(n), 1, kind, 2_000_000, one, sales) for n, one in enumerate(merits)]
+    assert mining.own_rate(visits(100, 800, 790, 400, 810, 805), "attacked") == 2_500 and mining.own_rate(visits(800), "quiet") is None
+    # The same for one system: five right ones and then a reward that fitted by chance.
+    here = mining.where_of(ARRIVED)
+    assert mining.rates_here(mining.STRENGTHENS, here, visits(781, 781, 781, 781, 781, 1_200))[0] == (2_561, 2_561)
+    # Of two the one nearer to the usual, whichever came last.
+    assert mining.own_rate(visits(781, 1_200), "attacked") == mining.own_rate(visits(1_200, 781), "attacked") == 2_561
+    # A single sale with no other visit beside it is not gone by where it is far from what was measured; two are.
+    assert mining.own_rate(visits(1_200, sales=1), "attacked") is None and mining.own_rate(visits(700, sales=1), "attacked") == 2_857
+    assert mining.own_rate(visits(1_200, 1_200, sales=1), "attacked") == 1_667 == mining.own_rate(visits(1_200), "attacked")
+    # Where nobody measured anything it is all there is.
+    assert mining.own_rate(visits(1_200, sales=1, kind="free"), "free") == 1_667
 
 
 def test_a_sale_in_a_free_system_is_kept_as_one(tmp_path):
     one = started(folder=tmp_path).mined(platinum=10).say(system(5, "Ross 128", 8.0, **FREE), DOCKED, sold(), gained(1_000), LEFT)
-    assert json.loads(one.config.saved[mining.SALES_SETTING])[0][1:] == [5, "free", 2_000_000, 1_000]
+    assert json.loads(one.config.saved[mining.SALES_SETTING])[0][1:] == [5, "free", 2_000_000, 1_000, 1]
     one.say(system(), *[{"event": "MiningRefined", "Type": "$platinum_name;"}] * 5)
     market(tmp_path)
     one.say(system(6, "Lave", 9.0, **FREE), DOCKED, OPENED)
@@ -264,7 +311,7 @@ def test_little_or_mixed_teaches_nothing_and_the_newest_forty_are_kept():
     assert len(kept) == 40 == len({tuple(one) for one in kept}) and kept == sorted(kept)
 
 
-@pytest.mark.parametrize("kept", ["", "not json", "{}", "[[1,2]]", "[[1,2,\"attacked\",5,0]]", "5"])
+@pytest.mark.parametrize("kept", ["", "not json", "{}", "[[1,2]]", "[[1,2,\"attacked\",5,0,1]]", "[[1,2,\"attacked\",5,1]]", "5"])
 def test_what_is_kept_and_cannot_be_read_is_nothing(kept):
     assert mining.Mining(lambda: FakeConfig(**{mining.SALES_SETTING: kept}), lambda: None).visits == []
 
@@ -279,7 +326,7 @@ def test_the_old_journals_teach_it_from_the_first_day_and_once(tmp_path):
         one = Told(folder=tmp_path, config=config)
         one.now[0] += 2 * 86_400
         follower(tmp_path, one, one.now)[0].look()
-        assert [visit[1:] for visit in json.loads(config.saved[mining.SALES_SETTING])] == [[1, "attacked", 27_715_095, 10_754]] and not one.notes
+        assert [visit[1:] for visit in json.loads(config.saved[mining.SALES_SETTING])] == [[1, "attacked", 27_715_095, 10_754, 7]] and not one.notes
 
 
 # -- the evening, and what it looks like ----------------------------------------------------------------------------

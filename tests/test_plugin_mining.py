@@ -393,6 +393,9 @@ def test_the_figure_for_the_real_run_is_what_the_real_run_gave(tmp_path):
     (30_000, 2_999, "All 50 t: 9.1 M, about 2,200 merits", "Quiet: likely pays least. 1 merit for 4,100 credits."),
     (0, 0, "All 50 t: 9.1 M, about 2,200 merits", "Quiet: likely pays least. 1 merit for 4,100 credits."),
     (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (0, 10_000, "All 50 t: 9.1 M, about 3,500 merits", "Under attack: likely pays best. 1 merit for 2,560 credits."),
     (30_000, 14_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
     (None, None, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
 ])
