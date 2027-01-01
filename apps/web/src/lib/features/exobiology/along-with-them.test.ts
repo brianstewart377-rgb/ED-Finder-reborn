@@ -234,7 +234,7 @@ it('keeps the list they fly along, measures from where they are, and looks from 
   // There: the first one is no way at all, and it is done.
   lastSeen.mockResolvedValue(seen(FIRST.system));
   await lookAgain(5);
-  await waitFor(() => expect(card()).toHaveTextContent('You are at it'));
+  await waitFor(() => expect(card()).toHaveTextContent('You are here'));
   await fireEvent.click(screen.getByTestId('exo-go'));
   await screen.findByText(
     `Done with ${FIRST.system.name}. Copied ${SECOND.system.name}.`,
@@ -261,10 +261,26 @@ it('takes flying to one of the targets for using the list, though nothing was pr
   await open();
   lastSeen.mockResolvedValue(seen(FIRST.system));
   await lookAgain(5);
-  await waitFor(() => expect(card()).toHaveTextContent('You are at it'));
+  await waitFor(() => expect(card()).toHaveTextContent('You are here'));
+  // Its name is in the game already: nothing offers to copy it, the large key is
+  // for when they are done there, and what lives there is one press away.
+  expect(card()).not.toHaveTextContent('Next target');
+  expect(card()).not.toHaveTextContent('Copy next target');
+  expect(screen.getByTestId('exo-go')).toHaveTextContent(
+    'Done here, copy the next',
+  );
+  expect(screen.getByTestId('exo-life-here')).toHaveAttribute(
+    'href',
+    `/system?system=${FIRST.system.id64}#life`,
+  );
+  expect((await axe.run(card())).violations).toEqual([]);
   lastSeen.mockResolvedValue(seen(BETWEEN));
   await lookAgain(5);
   await waitFor(() => expect(line()).toHaveTextContent('Between Stars'));
+  // Gone on without sampling: it is the next target again, to copy.
+  expect(card()).toHaveTextContent('Next target');
+  expect(screen.getByTestId('exo-go')).toHaveTextContent('Copy next target');
+  expect(screen.queryByTestId('exo-life-here')).toBeNull();
   expect(targets()).toHaveLength(1);
   // Also after a look at another page.
   cleanup();
