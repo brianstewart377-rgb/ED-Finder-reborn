@@ -488,6 +488,107 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-row]').should('have.length', 14);
   });
 
+  // The site's own answer for real journal lines moved to another evening: a
+  // commander who died on foot with three samples on board, four minutes ago
+  // (tests/test_my_samples.py holds the file to the code).
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const)
+    it(`after a death, is told what went and where, and is led back to it, ${width} wide`, () => {
+      cy.viewport(width, height);
+      cy.clock(Date.UTC(2026, 11, 22, 20, 4), ['Date']);
+      let stops: ReturnType<typeof aMembersStops> = [];
+      const trips = aMemberOnExobiology(
+        {},
+        () => {},
+        () => {
+          cy.intercept('GET', '/api/v1/exobiology/my-samples', {
+            fixture: 'journeys/exobiology-my-samples-died.json',
+          });
+          stops = aMembersStops([
+            { journal_fid: 'F1000001', commander_name: 'Test Pilot' },
+            { journal_fid: 'F1000003', commander_name: 'Second Pilot' },
+          ]);
+          // What Home asks besides: nothing is being built, and no carrier.
+          cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+            ready: true,
+            builds: [],
+            shared: [],
+            first_ports: [],
+          });
+          cy.intercept('GET', '/api/v1/haul/carriers*', {
+            ready: true,
+            carriers: [],
+          });
+        },
+      );
+      cy.get('[data-testid=exo-row]').should('have.length', 14);
+      // Home says it in one line, the evening it happened.
+      visit('/');
+      cy.get('[data-testid=now-lost]')
+        .should(
+          'contain.text',
+          'Test Pilot died 4 minutes ago and lost 3 samples that would have paid 115 M in 2 systems.',
+        )
+        .click();
+      cy.location('search').should('equal', '?view=mine');
+      // My samples says it first: what, on which planets, and what it paid.
+      cy.get('[data-testid=exo-lost]').within(() => {
+        cy.contains('h2', 'Lost when Test Pilot died 4 minutes ago').should(
+          'be.visible',
+        );
+        cy.contains('3 samples that would have paid 115 M.').should(
+          'be.visible',
+        );
+        cy.contains('They were on foot or in the SRV, and kept their scans.');
+        cy.get('[data-testid=exo-lost-system]').should('have.length', 2);
+        cy.get('[data-testid=exo-lost-system]')
+          .first()
+          .should('contain.text', 'NGC 3324 Sector YU-P d5-18')
+          .and('contain.text', '1 sample to take again, 95.1 M')
+          .and('contain.text', 'Planet D 4')
+          .and('contain.text', 'Stratum Tectonicas')
+          .contains('button', 'Next stop in EDMC')
+          .click();
+      });
+      // One press, and the system is the next stop of the one who died, with
+      // what to sample again there.
+      cy.wait('@send').then(() => {
+        expect(stops).to.have.length(1);
+        expect(stops[0].commander).to.equal('F1000001');
+        expect(stops[0].stops[0]).to.include({
+          system_id64: '630496135763',
+          system: 'NGC 3324 Sector YU-P d5-18',
+          words: 'Sample again: Stratum Tectonicas on D 4',
+        });
+      });
+      // The other system goes into a planned trip.
+      cy.get('[data-testid=exo-lost-system]')
+        .eq(1)
+        .should('contain.text', 'NGC 3324 Sector WU-F c11-1')
+        .and('contain.text', 'Planet A 3')
+        .and('contain.text', 'Planet A 2')
+        .contains('button', 'Add to trip')
+        .click();
+      cy.get('[data-testid=exo-lost]')
+        .should('contain.text', 'Undo')
+        .then(() => {
+          expect(trips).to.have.length(1);
+          expect(trips[0].stops[0]).to.include({
+            system: 'NGC 3324 Sector WU-F c11-1',
+            words: 'Sample again: Concha Labiata on A 3; Frutexa Acus on A 2',
+          });
+        });
+      // Nothing is on board, and it is said once.
+      cy.get('[data-testid=exo-lose]')
+        .should('contain.text', 'You are carrying nothing to lose')
+        .and('not.contain.text', 'You last died');
+      cy.injectAxe();
+      cy.checkA11y();
+      nothingScrollsSideways();
+    });
+
   // The site's own answer for real planets and real journal lines moved to
   // them (tests/test_flown_past.py holds the file to the code).
   it('sees the life they flew past, at a desk and on a phone', () => {

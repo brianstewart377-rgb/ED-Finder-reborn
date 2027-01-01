@@ -1467,10 +1467,25 @@ describe('after a death', () => {
   const DIED = diedAnswer as ExobiologyMySamples;
   /** Four minutes after it. */
   const THEN = new Date('2026-12-22T20:04:00Z');
+  const routes = () =>
+    ({
+      ready: true,
+      routes: [],
+      commanders: [
+        { journal_fid: 'F1000001', commander_name: 'Test Pilot' },
+        { journal_fid: 'F1000003', commander_name: 'Second Pilot' },
+      ],
+    }) as never;
   beforeEach(() => {
     vi.setSystemTime(THEN);
     asked.mockResolvedValue(DIED);
-    vi.mocked(api.getMyRoute).mockResolvedValue({ ready: true, routes: [] });
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: '1' } as never,
+    });
+    vi.mocked(api.getMyRoute).mockReset().mockResolvedValue(routes());
+    vi.mocked(api.sendMyRoute).mockReset().mockResolvedValue(routes());
   });
 
   it('says first what went, on which planets, and offers the way back', async () => {
@@ -1511,10 +1526,7 @@ describe('after a death', () => {
   });
 
   it('sends the system to the EDMC of the one who died, with what to sample again', async () => {
-    const send = vi.mocked(api.sendMyRoute).mockResolvedValue({
-      ready: true,
-      routes: [],
-    });
+    const send = vi.mocked(api.sendMyRoute);
     await openAndRead();
     const [far] = screen.getAllByTestId('exo-lost-system');
     await fireEvent.click(
