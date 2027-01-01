@@ -1014,15 +1014,20 @@ describe('What a member does on the Haul page', () => {
       nothingScrollsSideways();
       cy.injectAxe();
       cy.checkA11y('main');
-      // Ticked, it is in the total beside the two real builds.
+      // Ticked, it is what there is to buy for in this system, and it is in the
+      // total beside the two real builds elsewhere.
       openTheList(width);
       ticksAreBigEnough();
       cy.get('[data-testid=haul-count-plan-mining-outpost]')
         .should('not.be.checked')
         .check();
       cy.get('[data-testid=haul-all]')
-        .should('contain.text', 'and 1 planned')
+        .should('contain.text', 'Ticked builds in LP 634-1')
+        .and('contain.text', '1 planned')
         .click();
+      cy.get('[data-testid=haul-left-total]').should('contain.text', '6,723 t');
+      cy.contains('[data-testid=haul-side] button', 'All ticked (3)').click();
+      cy.get('[data-testid=haul-all]').should('contain.text', 'and 1 planned');
       cy.get('[data-testid=haul-left-total]').should(
         'contain.text',
         `${(18_318 + 6_723).toLocaleString('en-US')} t`,
@@ -1128,6 +1133,118 @@ describe('What a member does on the Haul page', () => {
           .first()
           .should('contain.text', 'Your stops: Test Commander One');
         nothingScrollsSideways();
+      });
+    });
+  }
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`adds up and shops for the system Haul was opened from, or for all that is ticked, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      const kept = aMembersStops([
+        { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
+      ]);
+      cy.window().then((page) =>
+        page.localStorage.setItem('ed-finder:look:v1', look),
+      );
+      cy.intercept('GET', '/api/v1/notes', { ready: true, notes: [] });
+      cy.intercept('GET', '/api/v1/my-factions/population', { systems: [] });
+      cy.fixture('journeys/haul/haul.json').then(({ builds, together }) => {
+        const [here, there] = builds;
+        cy.intercept('GET', '/api/v1/haul/sites', {
+          sites: builds.map(({ needs, ...site }: (typeof builds)[number]) => ({
+            ...site,
+            state: 'building',
+            left_t: needs.left_t,
+          })),
+          claims: [],
+          my_commanders: [],
+        });
+        cy.fixture('journeys/haul/where-to-buy.json').then((told) =>
+          cy
+            .intercept('GET', '/api/v1/haul/sellers?*', told.within_150)
+            .as('sellers'),
+        );
+        const t = (tonnes: number) => `${tonnes.toLocaleString('en-GB')} t`;
+        const side = (name: string) =>
+          cy.contains('[data-testid=haul-side] button', name);
+        /** Every figure is of these builds: the top, the list and the goods. */
+        const isFor = (needs: typeof together) => {
+          cy.get('[data-testid=haul-now]')
+            .should('contain.text', t(needs.to_buy_t))
+            .and('contain.text', t(needs.left_t));
+          cy.get('[data-testid=haul-all]').should(
+            'contain.text',
+            `${t(needs.left_t)} still to deliver`,
+          );
+          cy.get('[data-testid=haul-buy-total]').should(
+            'have.text',
+            t(needs.to_buy_t),
+          );
+        };
+        /** Where to buy looks for these builds, and no other. */
+        const shopsFor = (markets: number[]) => {
+          cy.get('[data-testid=haul-where-open]').click();
+          cy.wait('@sellers').then(({ request }) =>
+            expect(
+              new URL(request.url).searchParams.get('counted')?.split(','),
+            ).to.have.members(markets.map(String)),
+          );
+          cy.get('[data-testid=haul-stops] > li').should('be.visible');
+        };
+        const shut = () =>
+          cy.get('[data-testid=haul-where-panel-close]').click();
+
+        cy.visit('/build', { onBeforeLoad: withoutGraphics });
+        cy.contains(
+          `[data-system-card="${here.system_id64}"] a`,
+          /^\s*Haul\s*$/u,
+        ).click();
+        cy.location('search').should('eq', `?system=${here.system_id64}`);
+        side('This system (1)').should('have.attr', 'aria-pressed', 'true');
+        // At a desk and on a phone, above every figure it changes.
+        cy.get('[data-testid=haul-side]').should(([box]) => {
+          const { top, bottom } = box.getBoundingClientRect();
+          const figures = box.parentElement!.querySelector('.haul-numbers')!;
+          expect(top, 'its top').to.be.at.least(0);
+          expect(bottom, 'its foot').to.be.at.most(
+            Math.min(height, figures.getBoundingClientRect().top),
+          );
+        });
+        isFor(here.needs);
+        cy.injectAxe();
+        cy.checkA11y('[data-testid=haul-now]');
+        nothingScrollsSideways();
+        shopsFor([here.market_id]);
+        // The stops that go to EDMC end at this system's site.
+        cy.get('[data-testid=edmc-send]').click();
+        cy.get('[data-testid=edmc-sent]').should('be.visible');
+        cy.then(() =>
+          expect(kept[0].stops.at(-1)?.system).to.equal(here.system_name),
+        );
+        shut();
+
+        side('All ticked (2)').click();
+        isFor(together);
+        nothingScrollsSideways();
+        shopsFor([here.market_id, there.market_id]);
+        shut();
+        openTheList(width);
+        cy.get(`[data-testid=haul-count-${here.market_id}]`).should(
+          'be.checked',
+        );
+
+        // The address keeps the side: it is there when the page is opened again.
+        cy.location('search')
+          .should('eq', `?system=${here.system_id64}&ticked=all`)
+          .then((search) =>
+            cy.visit(`/build/haul${search}`, { onBeforeLoad: withoutGraphics }),
+          );
+        side('All ticked (2)').should('have.attr', 'aria-pressed', 'true');
+        isFor(together);
       });
     });
   }

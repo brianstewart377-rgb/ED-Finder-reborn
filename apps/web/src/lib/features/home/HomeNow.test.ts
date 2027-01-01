@@ -210,7 +210,11 @@ describe('the front page of a member', () => {
     );
     expect(
       within(build).getByRole('link', { name: 'Haul, and 1 more build' }),
-    ).toHaveAttribute('href', `/build/haul?system=${SITE.system_id64}`);
+      // It names more than this one, and there all of them are added up.
+    ).toHaveAttribute(
+      'href',
+      `/build/haul?system=${SITE.system_id64}&ticked=all`,
+    );
     // One question for the builds, not one for each.
     expect(api.getHaul).toHaveBeenCalledTimes(1);
   });

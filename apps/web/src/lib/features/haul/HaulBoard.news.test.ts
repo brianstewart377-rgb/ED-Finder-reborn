@@ -178,17 +178,19 @@ describe('a finished site, on Haul', () => {
   it('has the page go on to the next step, where it was the last build there', async () => {
     const old = { ...SECOND, read_at: '2026-10-01T10:00:00Z' };
     const none = { ...answer.together, goods: [], left_t: 0, to_buy_t: 0 };
-    for (const [others, then] of [
+    for (const [others, ticked, then] of [
       // One left long ago counts no more: there is nothing else to look at.
-      [[old], `haul-plan-${NEXT.site_id}`],
+      [[old], 'all', `haul-plan-${NEXT.site_id}`],
       // One that counts is what they still haul for.
-      [[SECOND], 'haul-all'],
+      [[SECOND], 'all', 'haul-all'],
+      // It is in another system, and this one alone is being looked at.
+      [[SECOND], null, `haul-plan-${NEXT.site_id}`],
     ] as const) {
       vi.mocked(api.getHaul).mockResolvedValue({
         ...answer,
         builds: [FIRST, ...others],
       });
-      render(HaulBoard, { system: BUILT_IN });
+      render(HaulBoard, { system: BUILT_IN, ticked });
       await screen.findByTestId('haul-planned');
       expect(screen.getByTestId('haul-all')).toHaveAttribute(
         'aria-pressed',

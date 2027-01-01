@@ -37,8 +37,10 @@
 
   // What a press opens, once its code is here (late-parts.ts).
   const parts = $derived(lateParts.here);
-  const { answer, builds, shared, counted } = $derived(asking);
+  const { answer, builds, shared } = $derived(asking);
+  // `counting`: the ticked builds the page is about, this system's or all.
   const {
+    counting,
     planned,
     chosen,
     chosenBuild,
@@ -79,8 +81,10 @@
   const tellOf = $derived.by((): HaulBuild | null => {
     const one =
       chosenBuild ??
-      (counted.length === 1 && estimated.length === 0
-        ? [...builds, ...shared].find((build) => build.market_id === counted[0])
+      (counting.length === 1 && estimated.length === 0
+        ? [...builds, ...shared].find(
+            (build) => build.market_id === counting[0],
+          )
         : null);
     return one && !isPlanned(one) && canBring(one) ? one : null;
   });
@@ -96,7 +100,7 @@
           ? buildTitle(chosenBuild)
           : allPlanned.length > 0
             ? `Planned in ${active?.name}`
-            : 'Ticked builds',
+            : `Ticked builds${at.inHere}`,
   );
   // The search kept for what is being looked at. A planned build has no
   // market number, so its step's id names it.
@@ -105,9 +109,9 @@
       return isPlanned(chosenBuild)
         ? `plan:${chosenBuild.planned.id}`
         : undefined;
-    return allPlanned.length > 0 && active
-      ? `planned:${active.key}`
-      : undefined;
+    if (!active) return undefined;
+    if (allPlanned.length > 0) return `planned:${active.key}`;
+    return at.hereAlone ? `here:${active.key}` : undefined;
   });
   /** The system goods for planned builds are for: the newest real build's
    * among those counted, as the site has it, or else the planned ones'. */
@@ -123,7 +127,7 @@
       chosenBuild
         ? [chosenBuild]
         : [...builds, ...shared].filter((build) =>
-            counted.includes(build.market_id),
+            counting.includes(build.market_id),
           ),
       found,
     );
@@ -138,11 +142,16 @@
   }
 
   // The panel belongs to what was being looked at: choosing another build, or
-  // all of them, shuts it.
-  let before = untrack(() => at.chosen);
-  $effect(() => {
-    if (chosen === before) return;
-    before = chosen;
+  // all of them, or the other side of This system | All ticked, shuts it.
+  const looksAt = $derived(
+    `${chosen} ${at.side === 'here' ? active?.key : 'all'}`,
+  );
+  let before = untrack(() => looksAt);
+  // Before what is in it is made anew: that would look up at once, for a panel
+  // that is then shut.
+  $effect.pre(() => {
+    if (looksAt === before) return;
+    before = looksAt;
     untrack(() => shut('where'));
     loadMarkets = null;
     oneLoad = null;
@@ -230,7 +239,7 @@
             ? chosenBuild.market_id
             : null}
           needs={table}
-          {counted}
+          counted={counting}
           memory={whereMemory}
           bringTo={toTheSites}
           holds={answer?.commanders}
@@ -244,7 +253,7 @@
                   ...(chosenBuild || allPlanned.length > 0
                     ? []
                     : [...builds, ...shared].filter((build) =>
-                        counted.includes(build.market_id),
+                        counting.includes(build.market_id),
                       )),
                   ...estimated,
                 ]),
@@ -264,6 +273,12 @@
     open={panel === 'fit'}
     onclose={() => shut('fit')}
   >
+    {#if fitGroup && at.split && !at.hereAlone && !chosenBuild && allPlanned.length === 0}
+      <p class="state-copy" data-testid="haul-fit-here">
+        Only the ticked builds in {fitGroup.name}: a carrier is in one system at
+        a time.
+      </p>
+    {/if}
     {#if parts}<parts.CarrierFitPanel
         builds={fitBuilds}
         carriers={answer.carriers ?? []}

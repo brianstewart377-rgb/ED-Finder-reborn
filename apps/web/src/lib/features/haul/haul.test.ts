@@ -56,7 +56,10 @@ import {
   fewerTogether,
   whoseHold,
   STALE_AFTER_DAYS,
+  searchedHere,
+  sideToOpenOn,
   systemGroups,
+  tableFor,
   togetherTable,
   tonnes,
   tripsText,
@@ -67,7 +70,7 @@ import {
 } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
-import type { HaulSellersAnswer, HaulTable } from '$lib/api/client';
+import type { HaulAnswer, HaulSellersAnswer, HaulTable } from '$lib/api/client';
 import CASES from './__fixtures__/which-builds-count.json';
 
 describe('a long flight in from the star', () => {
@@ -463,6 +466,52 @@ describe('which builds count', () => {
       null,
     ]);
     expect(togetherTable([]).goods).toEqual([]);
+  });
+
+  it('adds up some of the ticked builds as the site adds up all of them', () => {
+    // The site's own answer for the two, which it was asked to add up.
+    const { builds, together } = journey as unknown as HaulAnswer;
+    const inOrder = (table: HaulTable) => ({
+      ...table,
+      goods: [...table.goods].sort((a, b) => a.symbol.localeCompare(b.symbol)),
+      delivered: [...(table.delivered ?? [])].sort((a, b) =>
+        a.symbol.localeCompare(b.symbol),
+      ),
+    });
+    const kept = structuredClone(builds);
+    expect(inOrder(tableFor(builds, null))).toEqual(inOrder(together));
+    expect(tableFor(builds, 784).trips).toBe(Math.ceil(together.left_t / 784));
+    expect(inOrder(tableFor([builds[0]], null))).toEqual(
+      inOrder(builds[0].needs),
+    );
+    // How far along is known only where each says what it has had all of.
+    expect(shareDelivered(tableFor(builds, null))).toBe(
+      shareDelivered(together),
+    );
+    const unsaid = { ...builds[1].needs, delivered: undefined };
+    expect(
+      shareDelivered(tableFor([builds[0], { needs: unsaid }], null)),
+    ).toBeNull();
+    // Nothing of the site's answer was changed on the way.
+    expect(builds).toEqual(kept);
+  });
+
+  it('opens on the ticks of the system the address names, and from the menu on all', () => {
+    const system = '6131166483162';
+    expect(sideToOpenOn({})).toBe('all');
+    expect(sideToOpenOn({ system: null, buy: null, ticked: null })).toBe('all');
+    expect(sideToOpenOn({ system })).toBe('here');
+    expect(sideToOpenOn({ system, buy: '3954301442' })).toBe('here');
+    // No system at all.
+    expect(sideToOpenOn({ system: 'junk' })).toBe('all');
+    // It was on all of them when the page was left, or loaded again.
+    expect(sideToOpenOn({ system, ticked: 'all' })).toBe('all');
+    // Back from the map, to the search it was sent from.
+    expect(sideToOpenOn({ system, buy: 'together' })).toBe('all');
+    expect(sideToOpenOn({ buy: `here:${system}` })).toBe('here');
+    expect(searchedHere(`here:${system}`)).toBe(system);
+    for (const other of ['together', 'load', '3954301442', 'here:', null])
+      expect(searchedHere(other)).toBeNull();
   });
 
   it('keeps the ticks on this browser, and an empty set when they cannot be read', () => {
