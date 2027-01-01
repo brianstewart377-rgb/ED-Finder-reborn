@@ -125,6 +125,7 @@ def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
     (system(PowerplayState="Exploited"), system(2, "Achenar", 5.0, **FREE), "No merits for this hold", "A free system takes only what was mined in a Fortified system of your power"),
     (system(ControllingPower=THEM), system(2, "Achenar", 5.0, **FREE), "No merits for this hold", "A free system takes only what was mined in a Fortified system of your power"),
     (system(**FREE), None, "No merits for this hold", "You mined it in this system, which no power holds."),
+    (system(PowerplayState="Unoccupied"), None, "No merits for this hold", "You mined it in this system, which no power holds."),
     # A word of the game that is not known here, or no place on the map: no plain answer.
     (system(PowerplayState="HomeSystem"), system(2, "Achenar", 5.0, **FREE), "Merits: not known", "Whether that is near and strong enough is not known."),
     (system(StarPos=None), system(2, "Achenar", 5.0, **FREE), "Merits: not known", "Whether that is near and strong enough is not known."),
@@ -186,6 +187,14 @@ def test_bought_goods_are_passed_over_and_beside_mined_ones_they_are_told_apart(
     assert one.lines() == ["Merits: not known. I do not know where this was mined: the journals on this PC do not say."]
     one.say({**SALES[1], "Count": 30})
     assert one.lines() == []
+    # They have mined that good, and this is bought all the same.
+    one.say(buys)
+    assert one.lines() == []
+
+
+def test_between_the_ship_and_its_srv_nothing_changes():
+    one = started().mined(platinum=10).say(transfer("tosrv", 4), transfer("toship", 4))
+    assert one.one.each[MY_FID].lots["platinum"].tons == {1: 10}
 
 
 def test_a_hold_the_journals_do_not_know_is_not_known_only_to_who_mined_that_good_before():
@@ -243,7 +252,10 @@ def test_tons_mined_in_two_systems_count_each_by_its_own():
     ([PLEDGED], {**DOCKED, "Multicrew": True}),
     ([PLEDGED], {**DOCKED, "StationType": "SpaceConstructionDepot", "StationServices": ["dock", "commodities", "colonisationcontribution"]}),
     ([PLEDGED], {**DOCKED, "StationType": "SurfaceStation", "StationServices": ["dock", "commodities", "colonisationcontribution"]}),
+    ([PLEDGED], {**DOCKED, "StationType": "PlanetaryConstructionDepot"}),
     ([PLEDGED], {**DOCKED, "StationServices": ["dock", "refuel"]}),
+    # Started again, and the game wrote no such line this time.
+    ([PLEDGED, commander(MY_FID)], DOCKED),
 ])
 def test_nothing_is_said_to_who_is_not_pledged_or_has_no_market_before_them(before, docks):
     one = Told().say(commander(MY_FID), loaded(MY_FID), ARRIVED, *before).mined(platinum=5).say(system(2, "Achenar", 9.0), docks)
@@ -286,6 +298,7 @@ def test_edmcs_count_of_the_hold_rules_over_what_was_seen_to_come_in():
     for held, title in ((10, "Merits: yes"), (4, "Merits: yes"), (13, "Merits for 10 of 13 t"), (0, None)):
         one.one.follow(MY_FID, {"Cargo": {"platinum": held}})
         assert one.title() == title
+        assert held != 13 or "I do not know where this was mined" in one.lines()[0]
     # Of a mixed lot fewer than were seen are of no known place.
     one.say(LEFT, system(2, "Achenar", 9.0)).mined(platinum=10).say(DOCKED)
     one.one.follow(MY_FID, {"Cargo": {"platinum": 15}})
@@ -386,23 +399,23 @@ def test_what_was_mined_before_edmc_was_started_counts_and_once(tmp_path):
     first, second, live = (tmp_path / ("Journal.2026-0%d-01T100000.01.log" % number) for number in (1, 2, 3))
     hour = 3600
     write(first, at(-60 * hour, commander(MY_FID)), at(-60 * hour, ARRIVED), at(-60 * hour, PLEDGED), *(at(-59 * hour + n, REFINED) for n in range(20)))
-    write(second, at(-30 * hour, commander(MY_FID)), at(-30 * hour, ARRIVED), at(-30 * hour, PLEDGED), at(-30 * hour, whole_hold(osmium=20)))
-    write(live, at(-600, commander(MY_FID)), at(-600, system(2, "Achenar", 9.0)), at(-600, PLEDGED), at(-600, whole_hold(osmium=20)))
+    write(second, at(-30 * hour, commander(MY_FID)), at(-30 * hour, ARRIVED), at(-30 * hour, PLEDGED), at(-30 * hour, whole_hold(osmium=20)), at(-30 * hour + 60, REFINED))
+    write(live, at(-600, commander(MY_FID)), at(-600, ARRIVED), at(-600, PLEDGED), at(-600, whole_hold(osmium=21)), at(-120, REFINED))
     old(first, 3)
     old(second, 1)
     now = [NOW]
     os.utime(live, (NOW, NOW))
     reads, out = follower(tmp_path, one, now)
     reads.look()
-    assert one.one.each[MY_FID].lots["osmium"].tons == {1: 20} and one.lines() == []
-    write(live, at(0, DOCKED))
+    assert one.one.each[MY_FID].lots["osmium"].tons == {1: 22} and one.lines() == []
+    write(live, at(0, system(2, "Achenar", 9.0)), at(0, DOCKED))
     reads.look()
     assert one.title() == "No merits for this hold" and [note.title for note in one.notes] == ["Do not sell here for merits"]
     # The game goes on with a file that was read already: it is read again from its start, and no ton counts twice.
-    write(second, at(3, commander(MY_FID)), at(3, PLEDGED), at(3, whole_hold(osmium=20)))
+    write(second, at(3, commander(MY_FID)), at(3, PLEDGED), at(3, whole_hold(osmium=22)))
     now[0] += 120
     reads.look()
-    assert one.one.each[MY_FID].lots["osmium"].tons == {1: 20}
+    assert one.one.each[MY_FID].lots["osmium"].tons == {1: 22}
     # And nothing of it is queued to be sent: of these lines only the start of a game, a docking and the system are.
     assert {item[2]["event"] for item in out.items} <= {"Docked", "LoadGame", "Location"}
 
@@ -459,11 +472,13 @@ def test_docked_it_has_the_place_of_the_system_and_of_the_build_and_gives_it_bac
     before = words(over_it.screen)
     assert before and not words(over_it.screen, "edfinder-tracker-")
     over_it.mining.say(system(2, "Achenar", 12.34), DOCKED)
+    plugin.wiring._watcher.entry(DOCKED, False)
     over_it.look()
     said = words(over_it.screen)
     assert said[0] == "No merits for this hold" and not words(over_it.screen, "edfinder-tracker-") and not set(before) & set(said)
     assert words(over_it.screen, "edfinder-note-")[0] == "Do not sell here for merits"
     over_it.mining.say(LEFT)
+    plugin.wiring._watcher.entry(at(99, LEFT), False)
     over_it.look(60.0)
     assert words(over_it.screen) == before and broken(over_it.screen) == []
 
