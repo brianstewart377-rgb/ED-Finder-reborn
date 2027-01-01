@@ -1333,7 +1333,10 @@ describe('What a member does on the Haul page', () => {
               new URL(request.url).searchParams.get('counted')?.split(','),
             ).to.have.members(markets.map(String)),
           );
-          cy.get('[data-testid=haul-stops] > li').should('be.visible');
+          cy.get('[data-testid=haul-stops] > li')
+            .first()
+            .scrollIntoView()
+            .should('be.visible');
         };
         const shut = () =>
           cy.get('[data-testid=haul-where-panel-close]').click();
