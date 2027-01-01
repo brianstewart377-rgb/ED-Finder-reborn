@@ -297,6 +297,9 @@
     get holds() {
       return holds;
     },
+    get load() {
+      return alone;
+    },
     get open() {
       return shown;
     },

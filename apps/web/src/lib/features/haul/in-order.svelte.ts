@@ -15,6 +15,8 @@ export function createInOrder(
     route: MyRouteState;
     carriers: readonly HaulCarrierPlace[];
     holds: readonly HaulCommanderHold[] | null;
+    /** Whether it is a load for a carrier. */
+    load?: boolean;
     /** Whether the stops are looked at. */
     open: boolean;
   }>,
@@ -26,6 +28,7 @@ export function createInOrder(
     commanders: page.route.commanders,
     carriers: page.carriers,
     holds: page.holds ?? [],
+    load: page.load,
   });
   return {
     /** For the commander with this Frontier ID; null where it is not said whose

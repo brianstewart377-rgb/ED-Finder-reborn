@@ -84,6 +84,7 @@
     get holds() {
       return holds;
     },
+    load: true,
     get open() {
       return lookUp;
     },

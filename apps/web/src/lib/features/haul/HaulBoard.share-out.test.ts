@@ -602,6 +602,45 @@ describe('the order of the stops', () => {
     expect(end()).toHaveTextContent('Next');
   });
 
+  it('says that the carrier is about to leave, and measures from where it goes', async () => {
+    areIn('Sol', 'Sol');
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    theRoutes.commanders = [ONE];
+    carrierInAlioth();
+    const [carrier] = (await api.getHaulCarriers()).carriers;
+    // Minutes are said whole, and never fewer than are left.
+    const leaves_at = new Date(Date.now() + 11.5 * 60_000).toISOString();
+    const jumpsTo = (id64: string, system_name: string) =>
+      vi.mocked(api.getHaulCarriers).mockResolvedValue({
+        ready: true,
+        carriers: [
+          {
+            ...carrier,
+            jump: {
+              system_id64: id64,
+              system_name,
+              leaves_at,
+              place: found.places![id64],
+            },
+          },
+        ],
+      });
+    jumpsTo(found.stops[0].station.system_id64, 'Sol');
+    await openWhere();
+    await waitFor(() => expect(end()).toHaveTextContent('once it has jumped'));
+    expect(order()).toHaveTextContent('to your carrier, which jumps to Sol: ');
+    // It is in Alioth until then, and the list says both.
+    expect(end()).toHaveTextContent(
+      /^ABC-011 Alioth [\d.]+ ly from stop 4 once it has jumped Your carrier\. Bring what you bought here\. Leaves for Sol in 1[12] min, at \d\d:\d\d/u,
+    );
+    // One that stays says neither.
+    cleanup();
+    carrierInAlioth();
+    await openWhere();
+    await waitFor(() => expect(end()).toHaveTextContent('ly from stop 4'));
+    expect(end()).not.toHaveTextContent(/jumped|Leaves/u);
+  });
+
   it('ends at each one’s own, where both take the whole list', async () => {
     areIn('Sol', 'Sol');
     theRoutes.commanders = [ONE, TWO];

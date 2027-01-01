@@ -38,6 +38,9 @@ export interface Known {
   commanders: readonly HaulCommander[];
   carriers: readonly HaulCarrierPlace[];
   holds: readonly HaulCommanderHold[];
+  /** It is a load for a carrier: where nobody knows where that is, it goes nowhere
+   * else for that. */
+  load?: boolean;
 }
 
 /** The way to a stop from the one before it. */
@@ -176,6 +179,7 @@ export function endOf(
   const places = answer.places ?? {};
   if (sites.some(isCarrier))
     return atCarrier(carrierAt(sites, carriers), sites, known);
+  if (known.load) return atCarrier(null, sites, known);
   const centre = places[answer.near_id64 ?? answer.system_id64 ?? ''];
   const own = carriers.find((carrier) => {
     const place = placeOf(carrier);
@@ -360,11 +364,15 @@ export function inOrder(
   if (stops.length < 2) return { ...found, words: null };
   const all = stops.reduce((total, stop) => total + stop.tonnes, 0);
   const trips = hold_t && end.place ? Math.ceil(all / hold_t) : 1;
-  // From the first stop on, where it is not known where they are.
+  // From the first stop on, where it is not known where they are. Without a stop
+  // where it is brought to, as for a build that is only planned, the way there is no
+  // leg that is shown: then no whole is said, as it would be too short.
   const legs = at ? found.legs : found.legs.slice(1);
-  const whole = legs.every((leg) => leg !== null)
-    ? legs.reduce((total, leg) => total + leg!.ly, 0)
-    : null;
+  const shownToTheEnd = end.bringTo.length > 0 || !end.place;
+  const whole =
+    shownToTheEnd && legs.every((leg) => leg !== null)
+      ? legs.reduce((total, leg) => total + leg!.ly, 0)
+      : null;
   return {
     ...found,
     words: [

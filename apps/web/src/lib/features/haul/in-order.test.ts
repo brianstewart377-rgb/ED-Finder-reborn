@@ -373,6 +373,35 @@ describe('how far it is from stop to stop', () => {
   });
 });
 
+describe('a way that is not shown to its end', () => {
+  const at = (sites: readonly RouteStop[], more: Partial<Known> = {}) =>
+    inOrder(found, sites, known(more), { fid: null, first: ONE.journal_fid });
+
+  it('has no whole for a build that is only planned, as no stop is there to bring it to', () => {
+    const planned = at([]);
+    expect(planned.words).toBe(`${WAY} from Sol to ${BUILD}.`);
+    expect(planned.legs).toHaveLength(found.stops.length);
+    // With its site in the list the last way is a leg, and the whole is said.
+    expect(at([SITE]).words).toBe(`${WAY} from Sol to ${BUILD}: 513.5 ly.`);
+  });
+
+  it('ends at the last stop for a load whose carrier nobody knows the place of', () => {
+    for (const carriers of [[], [carrierIn(null)]]) {
+      const load = at([], { carriers, load: true });
+      expect(load.words).toBe(
+        `${WAY} from Sol: ${lightYears(
+          load.legs.reduce((all, leg) => all + leg!.ly, 0),
+        )}.`,
+      );
+      expect(load.bringTo).toEqual([]);
+    }
+    // Nor does it go to another carrier of theirs for that.
+    const other = at([], { carriers: [carrierIn('Alioth')], load: true });
+    expect(other.words).toMatch(/ from Sol: [\d.]+ ly\.$/u);
+    expect(other.bringTo).toEqual([]);
+  });
+});
+
 describe('where the list ends', () => {
   const ends = (
     one: Known,
