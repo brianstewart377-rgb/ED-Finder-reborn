@@ -259,6 +259,32 @@ def test_the_next_name_is_copied_once_when_nothing_is_left(clipboard):
     assert clipboard.copied == ["Achenar", "Sol"]
 
 
+def test_to_and_fro_between_two_finished_systems_the_name_is_copied_once_for_each(clipboard, monkeypatch):
+    """What they copied in between stays."""
+    done, window = [(1, "Achenar")], plugin.having("_copied_there")[0]
+    monkeypatch.setattr(plugin.wiring, "_next_when_done", lambda: done[0])
+    for system in (1, 2, 1, 2, 1, 1):
+        done[0] = (system, "Achenar")
+        plugin._copy_when_done()
+    assert clipboard.copied == ["Achenar", "Achenar"]
+    # Another next target is news there, once.
+    for system in (2, 1, 2):
+        done[0] = (system, "Sol")
+        plugin._copy_when_done()
+    assert clipboard.copied[2:] == ["Sol", "Sol"]
+    # The newest are kept, and no more of them than so many.
+    for system in range(10, 10 + window.DONE_KEPT):
+        done[0] = (system, "Achenar")
+        plugin._copy_when_done()
+    assert len(clipboard.ui["copied_there"]) == window.DONE_KEPT and 1 not in clipboard.ui["copied_there"]
+    # While they shop the same name is wanted at every round: it is another each time, and each is copied.
+    before = len(clipboard.copied)
+    for found in ((("r", 0, 1, 7), "Sol"), (("r", 0, 1, 8), "Achenar"), (("r", 0, 1, 7), "Sol")):
+        done[0] = found
+        plugin._copy_when_done()
+    assert clipboard.copied[before:] == ["Sol", "Achenar", "Sol"]
+
+
 def test_a_stop_sent_from_a_page_is_copied_at_once_wherever_they_are(clipboard, monkeypatch):
     came = [(("r1", "came", 5), "Sol")]
     trip = Trip()
