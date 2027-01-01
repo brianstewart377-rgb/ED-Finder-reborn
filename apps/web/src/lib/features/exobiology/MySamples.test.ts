@@ -874,7 +874,8 @@ describe('nothing on board any more', () => {
     };
   };
   const box = () => within(screen.getByTestId('exo-lose'));
-  const key = () => box().queryByRole('button', { name: /^Nothing on board/u });
+  const key = () =>
+    box().queryByRole('button', { name: 'I sold or lost it all' });
   const said = () =>
     box()
       .queryAllByTestId('said-empty')
@@ -926,6 +927,35 @@ describe('nothing on board any more', () => {
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
+  it('reads as the member’s own act, and says beside it how far the journals go', async () => {
+    await openAndRead();
+    // Not "Nothing on board any more": that read as the site telling them so.
+    expect(box().queryByText(/^Nothing on board/u)).toBeNull();
+    const why = () =>
+      box()
+        .getByTestId('nothing-on-board-why')
+        .textContent.replace(/\s+/gu, ' ')
+        .trim();
+    // Both commanders together: their journals end on different days, so no
+    // day is said. The lines above say each one's.
+    expect(FIRST.read_to).not.toBe(SECOND.read_to);
+    expect(why()).toBe(
+      'For when it is gone and ED-Finder did not see it. ED-Finder goes by your journals.',
+    );
+    expect(key()).toHaveAccessibleDescription(why());
+    // One commander: the day their own journals end.
+    await fireEvent.click(
+      screen
+        .getAllByRole('button', { name: 'Second Pilot' })
+        .find((one) => one.hasAttribute('aria-pressed'))!,
+    );
+    await waitFor(() =>
+      expect(why()).toBe(
+        'For when it is gone and ED-Finder did not see it. ED-Finder goes by your journals, up to 30 November 2026.',
+      ),
+    );
+  });
+
   it('asks of whom where more than one has something', async () => {
     await openAndRead();
     await fireEvent.click(key()!);
@@ -946,7 +976,7 @@ describe('nothing on board any more', () => {
     expect(screen.getAllByTestId('exo-sample')).toHaveLength(
       SECOND.samples.length,
     );
-    expect(key()).toHaveAccessibleName('Nothing on board any more');
+    expect(key()).toHaveAccessibleName('I sold or lost it all');
     await fireEvent.click(key()!);
     expect(saying).toHaveBeenLastCalledWith(SECOND.journal_fid, true);
   });

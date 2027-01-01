@@ -528,6 +528,15 @@ class NextTarget:
             told = {planet["number"]: self._new([planet]) for planet in self._left(self.here)}
             return self.here.system, {number: words for number, words in told.items() if words}
 
+    def here_words(self) -> str:
+        """"Here: Stratum Tectonicas on A 4", as the window's first line has it: what they came for in the system
+        they are in, while something of it is left. For over the game; a trip's stop says it itself."""
+        if not self.choice.on():
+            return ""
+        with self.lock:
+            left = self._left(self.here) if self.here is not None else []
+            return "Here: %s" % self.here.life(left) if self.here is not None and left else ""
+
     def view(self) -> TargetView:
         if not self.choice.on():
             return TargetView([])
