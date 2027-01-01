@@ -41,8 +41,6 @@ def at(seconds: float, entry: dict, **changes) -> dict:
     return {name: value for name, value in entry.items() if value is not None}
 
 
-WEEK = 7 * 86_400
-
 
 def system(number=1, name=HOME, far=0.0, **power) -> dict:
     return {**ARRIVED, "SystemAddress": number, "StarSystem": name, "StarPos": [far, 0.0, 0.0], **power}

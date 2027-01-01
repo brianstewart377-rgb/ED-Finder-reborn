@@ -76,7 +76,7 @@ REACH = {"Fortified": 20.0, "Stronghold": 30.0}
 REACHES_NOWHERE = ("Exploited",)
 FREE_STATES = ("Unoccupied", "Contested")
 # Thursdays at 7 in the morning, UTC, the game settles the week: seconds of the first one after the 1st of January 1970, which was a Thursday.
-TURNS, WEEK = 7 * 3600.0, 7 * 86_400.0
+TURNS, A_WEEK = 7 * 3600.0, 7 * 86_400.0
 # A market that wants less than so many times the tons pays less for the last of them, players say.
 WANTS_TIMES = 4
 
@@ -129,7 +129,7 @@ class Where(NamedTuple):
 
     def still(self, now: float) -> bool:
         """Whether what was seen of it is of the same week."""
-        return (self.seen - TURNS) // WEEK == (now - TURNS) // WEEK
+        return (self.seen - TURNS) // A_WEEK == (now - TURNS) // A_WEEK
 
     def free(self) -> bool:
         return self.contended and (self.holder is None or self.state in FREE_STATES)
