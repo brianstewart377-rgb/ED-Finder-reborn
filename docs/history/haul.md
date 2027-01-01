@@ -568,3 +568,21 @@ which is built around Raven Colonial's own server.
   the build needs from another carrier is said at the top ("Bring the 200 t on
   B's carrier too"). Not done: among sets of as many sites, preferring one
   whose first port has a clock.
+- **This system | All ticked (1 January 2027, the owner's choice).** Haul
+  opened from one system listed that system's builds and added up, and shopped
+  for, every ticked build in every system (the choice of 13 December, above).
+  Where builds are ticked elsewhere too, a switch now stands over the figures.
+  Opened from a system (an address with `?system=`), it starts on This system;
+  from the menu, and from Home's key that names "more builds", on All ticked.
+  It goes for the dial, what is still to buy and to deliver, the trips, the
+  goods, what is on the way, Where to buy, the stops sent to EDMC and where
+  they end. It is no tick and changes none. Fill a carrier is for one system on
+  either side, as a carrier is in one, and says so under All ticked. EDMC's
+  tracker and the other pages go on by the ticks. The switch is not there where
+  it would change nothing: nothing is ticked elsewhere, nothing in the system
+  can be ticked, or one build is pressed. With none ticked in the system it
+  says so, and shows no other system's goods. Nothing is kept of it but
+  `&ticked=all` in the address, so a page loaded again is as it was. One
+  system's sum is made on the page from the builds it has (`tableFor`, held by
+  a test to the site's own sum of the same two), and nothing more is asked.
+  Each side keeps its own last search (`here:` and the system).

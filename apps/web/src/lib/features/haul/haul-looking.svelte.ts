@@ -561,9 +561,6 @@ export function createHaulLooking({
     get everyTick() {
       return everyTick;
     },
-    get hereName() {
-      return hereName;
-    },
     get inHere() {
       return inHere;
     },

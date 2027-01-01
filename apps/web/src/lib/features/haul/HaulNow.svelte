@@ -140,7 +140,7 @@
         />
         <Term
           label="What this changes"
-          help={`Every figure at the top, the goods, Where to buy and the stops you send to EDMC. Your ticks stay as they are, and so do EDMC's tracker and the other pages. Fill a carrier is always for ${at.hereName} alone.`}
+          help="Every figure at the top, the goods, Where to buy and the stops you send to EDMC. Your ticks stay as they are, and so do EDMC's tracker and the other pages. Fill a carrier is always for one system alone."
         />
       </div>
     {/if}

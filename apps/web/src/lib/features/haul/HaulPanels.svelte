@@ -273,10 +273,10 @@
     open={panel === 'fit'}
     onclose={() => shut('fit')}
   >
-    {#if at.split && !at.hereAlone && !chosenBuild && allPlanned.length === 0}
+    {#if fitGroup && at.split && !at.hereAlone && !chosenBuild && allPlanned.length === 0}
       <p class="state-copy" data-testid="haul-fit-here">
-        Only the ticked builds in {at.hereName}: a carrier is in one system at a
-        time.
+        Only the ticked builds in {fitGroup.name}: a carrier is in one system at
+        a time.
       </p>
     {/if}
     {#if parts}<parts.CarrierFitPanel
