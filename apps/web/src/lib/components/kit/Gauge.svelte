@@ -39,7 +39,7 @@
 </script>
 
 <figure
-  class={['kit-gauge', kind, tone, { below: share < 0 }]}
+  class={['kit-gauge', kind, tone, { below: share < 0, long: text.length > 3 }]}
   style:--v={share}
 >
   <div class="face">
@@ -216,6 +216,10 @@
     font-variant-numeric: tabular-nums;
     line-height: 1;
     text-shadow: var(--number-glow);
+  }
+  /* "980%" and "152+" stand clear of HUD's ring. */
+  .level.long strong {
+    font-size: max(21cqi, 0.75rem);
   }
   /* On the panel, not inside a ring: it keeps the look's lit colour. */
   .balance strong {

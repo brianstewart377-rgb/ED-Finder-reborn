@@ -401,7 +401,8 @@
     position: absolute;
     top: calc(50% - 0.28rem);
     right: 1.6rem;
-    left: 2.7rem;
+    /* Clear of "999%", in both looks. */
+    left: 4.75rem;
     height: 0.56rem;
     border-radius: var(--bar-radius);
     background:
