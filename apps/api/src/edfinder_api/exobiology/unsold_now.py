@@ -38,6 +38,7 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 import logging
 import time
 from typing import Final, NamedTuple, Optional
@@ -154,7 +155,7 @@ _SUREST: Final = (my_samples.ON_BOARD, my_samples.SOLD, my_samples.GONE, my_samp
 async def before_in(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
                     system_id64: int) -> dict[str, list[my_samples.Before]]:
     """For a system's own page: what these commanders of the member's sampled there, by the game's
-    number of the planet, each species once with the surest of what became of it. Nothing new is
+    number of the planet, each species once with the surest of what became of it and whose that is. Nothing new is
     read where ``of`` has it in memory. Call it outside a transaction."""
     each: dict[tuple[str, str], my_samples.Before] = {}
     for commander_id in commanders:
@@ -162,7 +163,7 @@ async def before_in(connection: asyncpg.Connection, account_id: uuid.UUID, comma
         for one in found.before.get(str(system_id64), ()) if found is not None else ():
             place = (one.sample.body_id, one.sample.species)
             if place not in each or _SUREST.index(one.fate) < _SUREST.index(each[place].fate):
-                each[place] = one
+                each[place] = replace(one, commander_id=commander_id)
     planets: dict[str, list[my_samples.Before]] = {}
     for (body, _), one in sorted(each.items(), key=lambda kept: kept[1].sample.at):
         planets.setdefault(body, []).append(one)

@@ -7,18 +7,27 @@
   import { eachOf, visitsInWords } from '$lib/galaxy-map/map-content';
   import Sign from '$lib/galaxy-map/marks/Sign.svelte';
   import type { CardAnswers } from './card-answers.svelte';
-  import { foundLines, lifeLines, moreWith, type CardLine } from './card-lines';
+  import {
+    foundLines,
+    isFound,
+    lifeLines,
+    moreWith,
+    type CardLine,
+  } from './card-lines';
 
   let {
     system,
     lines,
     answers,
+    whose,
     told,
   }: {
     system: Readonly<{ id64: string; name: string }>;
     /** What the open view has of it. */
     lines: readonly CardLine[];
     answers: CardAnswers;
+    /** The commander the page goes by, by their Frontier ID: another is named. */
+    whose: string | null;
     /** What the card says already. */
     told: readonly string[];
   } = $props();
@@ -26,12 +35,21 @@
   const sells = $derived(lines.filter(({ sign }) => sign === 'sell'));
   const life = $derived(
     lifeLines(
-      lines.filter(({ sign }) => sign !== 'sell'),
+      lines.filter(({ sign }) => sign !== 'sell' && !isFound(sign)),
       answers.life.life,
+      whose,
     ),
   );
   const found = $derived(
-    answers.history && foundLines(answers.history, system.name),
+    foundLines(
+      lines.filter(({ sign }) => isFound(sign)),
+      answers.history,
+      system.name,
+    ),
+  );
+  /** In the view of what they found that comes first. */
+  const foundFirst = $derived(
+    lines.length > 0 && lines.every(({ sign }) => isFound(sign)),
   );
   const visits = $derived.by((): string | null => {
     const been = answers.history;
@@ -69,29 +87,38 @@
   </ul>
 {/snippet}
 
+{#snippet living()}
+  {#if life.lines.length || life.open}
+    <section aria-label="Life" data-card-part="life">
+      <h3>Life</h3>
+      {#if life.lines.length}{@render list(life.lines)}{/if}
+      {#if life.more}
+        <p>
+          <a href={resolve(`/system?system=${system.id64}#${LIFE_ID}`)}
+            >{moreWith(life.more, 'with life')}</a
+          >
+        </p>
+      {/if}
+      {#if life.open}<p>{life.open}</p>{/if}
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet exploring()}
+  {#if visits || found.lines.length}
+    <section aria-label="Exploring" data-card-part="exploring">
+      <h3>Exploring</h3>
+      {#if found.lines.length}{@render list(found.lines)}{/if}
+      {#if found.more}<p>{moreWith(found.more, 'worth a map')}</p>{/if}
+      {#if visits}<p>{visits}</p>{/if}
+    </section>
+  {/if}
+{/snippet}
+
 {#if sells.length}{@render list(sells)}{/if}
-{#if life.lines.length || life.open}
-  <section aria-label="Life" data-card-part="life">
-    <h3>Life</h3>
-    {#if life.lines.length}{@render list(life.lines)}{/if}
-    {#if life.more}
-      <p>
-        <a href={resolve(`/system?system=${system.id64}#${LIFE_ID}`)}
-          >{moreWith(life.more, 'with life')}</a
-        >
-      </p>
-    {/if}
-    {#if life.open}<p>{life.open}</p>{/if}
-  </section>
-{/if}
-{#if visits || found?.lines.length}
-  <section aria-label="Exploring" data-card-part="exploring">
-    <h3>Exploring</h3>
-    {#if visits}<p>{visits}</p>{/if}
-    {#if found?.lines.length}{@render list(found.lines)}{/if}
-    {#if found?.more}<p>{moreWith(found.more, 'worth a map')}</p>{/if}
-  </section>
-{/if}
+{#if foundFirst}{@render exploring()}{/if}
+{@render living()}
+{#if !foundFirst}{@render exploring()}{/if}
 {#if answers.asking}
   <p class="status" role="status">Looking up what is here…</p>
 {:else if answers.failed.length}

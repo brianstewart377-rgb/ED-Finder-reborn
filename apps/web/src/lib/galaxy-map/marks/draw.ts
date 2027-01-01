@@ -9,7 +9,9 @@
  *  - A name is written only where there is room for it: the one that matters most is
  *    placed first, and one with no room is left out. It comes as they fly nearer or
  *    rest the mouse on the sign, and is always in the list beside the map.
- *  - Each sign stands over its star, so that the star keeps its own colour.
+ *  - Each sign stands over its star, so that the star keeps its own colour. From far
+ *    out the signs of a way stand beside it: what was found over it, what is left to do
+ *    under it, so that the way itself can be seen.
  */
 import type { MapView } from '@elite-dangerous-almanac/galaxy-map';
 import {
@@ -34,6 +36,14 @@ export type Mark = Readonly<{
   /** Named wherever there is room; the others only under the mouse or picked. */
   named: boolean;
 }>;
+/** The way they flew, oldest first. */
+export type Path = Readonly<{
+  /** `age`: 0 is the newest of it, 1 the oldest. `joined`: the way from the one
+   * before it is known. */
+  points: readonly Readonly<{ at: Point; age: number; joined: boolean }>[];
+  /** Where it began. */
+  from: string | null;
+}>;
 /** A circle on the plane through its middle: so many jumps from here. */
 export type Ring = Readonly<{ at: Point; radius: number; words: string }>;
 /** Something to be told of also where it is out of the picture. */
@@ -41,6 +51,8 @@ export type Pointer = Readonly<{ at: Point; sign: SignId; words: string }>;
 export type Marks = Readonly<{
   marks: readonly Mark[];
   rings: readonly Ring[];
+  /** Drawn under the signs. */
+  path?: Path | null;
   pointers: readonly Pointer[];
   /** The height of the plane the signs stand over, or none for no stems. */
   plane: number | null;
@@ -62,7 +74,27 @@ const LIFT = 17;
 /** From further out it stands on it, and there are no stems. */
 const NEAR_LY = 900;
 /** Signs of a kind nearer than this, in pixels, are one with their number. */
-const TOGETHER = { near: 13, far: 30 };
+const TOGETHER = { near: 13, far: 30, lane: 42 };
+/** From far out, so many pixels under the way a sign stands, or over it. */
+const LANE: Partial<Record<SignId, number>> = {
+  first: -24,
+  'map-it': 22,
+  unfinished: 44,
+};
+/** And where it would lie on a sign of another kind there, so far further. */
+const NUDGES = [
+  [0, 0],
+  [0, 23],
+  [0, -23],
+  [30, 0],
+  [-30, 0],
+  [30, 23],
+  [-30, -23],
+  [0, 46],
+  [0, -46],
+] as const;
+/** So near, across and down, a sign or its number lies on another. */
+const ON_IT = [29, 19];
 /** From near by a number moves this far aside, where it lies on another system's
  * sign: no further than its own width, or it would stand over another star. */
 const ASIDE = [
@@ -79,6 +111,16 @@ const READABLE = 20;
 const FAR_BEHIND = 5;
 /** A ring narrower than this says nothing. */
 const LEAST_RING = 90;
+
+/** Between two colours written "#rrggbb". */
+function between(one: string, other: string, share: number): string {
+  const part = (colour: string, n: number) =>
+    parseInt(colour.slice(1 + 2 * n, 3 + 2 * n), 16);
+  const mixed = [0, 1, 2].map((n) =>
+    Math.round(part(one, n) + (part(other, n) - part(one, n)) * share),
+  );
+  return `rgb(${mixed.join(', ')})`;
+}
 
 const shapes = new Map<string, Path2D>();
 const shape = (d: string): Path2D => {
@@ -120,7 +162,10 @@ export function placeSigns(
       foot.y > height + 40
     )
       continue;
-    let [x, y] = [foot.x, near ? foot.y - LIFT : foot.y];
+    let [x, y] = [
+      foot.x,
+      near ? foot.y - LIFT : foot.y + (LANE[mark.sign] ?? 0),
+    ];
     if (near && mark.number !== undefined) {
       const [right, down] =
         ASIDE.find(([dx, dy]) =>
@@ -133,19 +178,38 @@ export function placeSigns(
       x += right;
       y += down;
     }
+    const lane = near ? undefined : LANE[mark.sign];
     const same =
       !alone(mark) &&
       placed.find(
         (one) =>
           one.mark.sign === mark.sign &&
           !alone(one.mark) &&
-          Math.hypot(one.x - x, one.y - y) < gap,
+          Math.hypot(one.x - x, one.y - y) <
+            (lane === undefined ? gap : TOGETHER.lane),
       );
-    if (same) same.more += 1;
-    else placed.push({ mark, x, y, foot, more: 0 });
+    if (same) {
+      same.more += 1;
+      continue;
+    }
+    if (lane !== undefined) {
+      const [right, down] =
+        NUDGES.find(([dx, dy]) =>
+          placed.every(
+            (one) =>
+              Math.abs(one.x - x - dx) > ON_IT[0] ||
+              Math.abs(one.y - y - dy) > ON_IT[1],
+          ),
+        ) ?? NUDGES[0];
+      x += right;
+      y += down;
+    }
+    placed.push({ mark, x, y, foot, more: 0 });
   }
   const beside = new Map<string, number>();
   for (const one of placed) {
+    // In a lane of its own it is beside nothing.
+    if (!near && LANE[one.mark.sign] !== undefined) continue;
     const before = beside.get(one.mark.id64) ?? 0;
     one.x += before * (SIZE + 2);
     beside.set(one.mark.id64, before + 1);
@@ -262,6 +326,31 @@ export function drawMarks(
       words,
       [0, 7, -7, 14, -14, 60].map((turn) => round[(front + turn + 120) % 120]),
     ]);
+  }
+
+  // -- the way they flew -----------------------------------------------------
+  const points = what.path?.points ?? [];
+  if (points.length) {
+    const at = points.map((one) => on(one.at));
+    const seen = ({ x, y, depth }: OnScreen) =>
+      depth > 0 && x > -400 && y > -400 && x < width + 400 && y < height + 400;
+    const [old, fresh] = [token('--mark-path-old'), token('--mark-path')];
+    for (const dark of [true, false])
+      for (let n = 1; n < points.length; n += 1) {
+        const [from, to] = [at[n - 1], at[n]];
+        if (!points[n].joined || from.depth <= 0 || to.depth <= 0) continue;
+        if (!seen(from) && !seen(to)) continue;
+        const young = 1 - points[n].age;
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+        ctx.strokeStyle = dark ? halo : between(old, fresh, young ** 1.5);
+        ctx.lineWidth = (dark ? 4 : 0) + 1.8 + 2.2 * young;
+        ctx.globalAlpha = dark ? 0.5 : 0.4 + 0.6 * young ** 1.3;
+        ctx.stroke();
+        if (dark && near) alongLine(from, to);
+      }
+    ctx.globalAlpha = 1;
   }
 
   // -- what is out of the picture --------------------------------------------
@@ -452,6 +541,33 @@ export function drawMarks(
     taken.push(name.boxOf(at));
     write(mark.name, at[0], at[1] + 12, font, '--name');
     if (name.more) write(name.more, at[0], at[1] + 26, small, '--text-muted');
+  }
+
+  // Where the way began, if that is in the picture and there is room.
+  const began = what.path?.from && points[0] ? on(points[0].at) : null;
+  if (began && began.depth > 0) {
+    const font = `600 12.5px ${letters}`;
+    const text = what.path!.from!;
+    const broad = wide(text, font);
+    const box = ([left, top]: readonly [number, number]): Box => [
+      left - 3,
+      top,
+      left + broad + 3,
+      top + 15,
+    ];
+    const places: [number, number][] = [
+      [began.x - broad / 2, began.y + 8],
+      [began.x - broad / 2, began.y - 24],
+      [began.x - broad - 10, began.y - 7],
+      [began.x + 10, began.y - 7],
+      // At the edge of the picture.
+      [6, began.y + 10],
+    ];
+    const at = places.find((one) => free(box(one)));
+    if (at) {
+      taken.push(box(at));
+      write(text, at[0], at[1] + 12, font, '--name');
+    }
   }
 
   for (const [words, places] of ringWords) {

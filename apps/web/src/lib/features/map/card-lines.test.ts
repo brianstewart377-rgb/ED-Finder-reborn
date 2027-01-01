@@ -98,6 +98,42 @@ describe('the life of a system on its card', () => {
     expect(done.says.join()).not.toContain('bonus');
   });
 
+  it('names the other commander, whose sample is none of the one the page goes by', () => {
+    const other = withPlanet('A 7', {
+      sampled: 1,
+      sampled_kinds: [
+        {
+          name: 'Bacterium Aurasus',
+          fate: 'on_board',
+          commander: 'Test Commander Two',
+          journal_fid: 'F1000003',
+        },
+      ],
+    });
+    const of = (whose: string) =>
+      lifeLines([], other, whose).lines.find(({ planet }) => planet === 'A 7')!;
+    expect(of('F1000001').says).toContain(
+      'Test Commander Two sampled Bacterium Aurasus: on board',
+    );
+    expect(of('F1000001').sign).toBe('life');
+    expect(of('F1000003').says).toContain(
+      'You sampled Bacterium Aurasus: on board',
+    );
+    expect(of('F1000003').sign).toBe('aboard');
+  });
+
+  it('has what is still to be done before what is done', () => {
+    const done = withPlanet('A 4', {
+      done: true,
+      sampled_kinds: sampled('sold'),
+    });
+    expect(lifeLines([], done).lines.map(({ title }) => title)).toEqual([
+      'A 7',
+      'A 8',
+      'A 4',
+    ]);
+  });
+
   it('does not say once more that they sold here where a planet says it', () => {
     const sold: CardLine = {
       sign: 'sold',
@@ -193,6 +229,7 @@ describe('what they found in a system, on its card', () => {
     const belt = body('A Belt Cluster 1', { ...first, star_or_planet: false });
     expect(
       foundLines(
+        [],
         history([body('A', first), body('A 1', first), body('A 2'), belt]),
         NAME,
       ).lines,
@@ -205,6 +242,7 @@ describe('what they found in a system, on its card', () => {
       },
     ]);
     const all = foundLines(
+      [],
       history(
         [
           body('A', first),
@@ -228,6 +266,7 @@ describe('what they found in a system, on its card', () => {
 
   it('names what is worth a map, the best paid first, as what the map adds', () => {
     const { lines, more } = foundLines(
+      [],
       history([
         body('A 2', worth(2_100_000, 'High metal content body')),
         body('A 1', worth(2_812_345)),
@@ -242,7 +281,7 @@ describe('what they found in a system, on its card', () => {
         planet: 'A 1',
         says: [
           'Water world, can be terraformed',
-          'Nobody had mapped it when you scanned it',
+          'Not mapped when you scanned it',
         ],
         pay: '2.8 M',
         means: 'for the map',
@@ -255,8 +294,36 @@ describe('what they found in a system, on its card', () => {
     expect(more).toBe(0);
   });
 
+  it('has the view’s own lines until their journals answer, and what is not finished after', () => {
+    const left: CardLine = {
+      sign: 'unfinished',
+      title: '3 of 11 bodies left to find',
+      planet: null,
+      says: [],
+    };
+    const toMap: CardLine = {
+      sign: 'map-it',
+      title: 'A 1',
+      planet: 'A 1',
+      says: [],
+    };
+    expect(foundLines([toMap, left], null, NAME).lines).toEqual([toMap, left]);
+    const now = foundLines(
+      [toMap, left],
+      history([body('A 1', worth(2_812_345))]),
+      NAME,
+    ).lines;
+    expect(now.map(({ sign }) => sign)).toEqual(['unfinished', 'map-it']);
+    // They finished it since.
+    expect(
+      foundLines([left], history([], { every_body_scanned: true }), NAME).lines,
+    ).toEqual([
+      expect.objectContaining({ title: 'Every body scanned by you' }),
+    ]);
+  });
+
   it('says nothing of a system where they found nothing first', () => {
-    expect(foundLines(history([body('A')]), NAME).lines).toEqual([]);
+    expect(foundLines([], history([body('A')]), NAME).lines).toEqual([]);
   });
 });
 

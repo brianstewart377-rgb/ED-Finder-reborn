@@ -778,7 +778,12 @@
         ontab={activateTab}
       />
       {#if lifeFirst}
-        <SystemLife id={LIFE_ID} of={life} onbody={showBody} />
+        <SystemLife
+          id={LIFE_ID}
+          of={life}
+          whose={places.whose}
+          onbody={showBody}
+        />
       {/if}
       <!-- At a desk, a column at the side. On a phone the member's own notes
            come here, and what is known of the system last. -->
@@ -910,7 +915,12 @@
       <!-- It comes late, and pushes nothing down but the member's history. On a
            phone it may stand under the star instead (`lifeFirst`). -->
       {#if !lifeFirst}
-        <SystemLife id={LIFE_ID} of={life} onbody={showBody} />
+        <SystemLife
+          id={LIFE_ID}
+          of={life}
+          whose={places.whose}
+          onbody={showBody}
+        />
       {/if}
       {#if history}
         <YourHistory {history} bodies={detail.data.bodies} />

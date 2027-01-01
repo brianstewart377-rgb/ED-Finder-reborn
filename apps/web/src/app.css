@@ -107,7 +107,10 @@
   --mark-lost: #ff8a73;
   --mark-done: #9fb2cc;
   --mark-first: #ffd76a;
+  --mark-left: #7ab6ff;
   --mark-map: #c2f070;
+  --mark-path: #f2f7ff;
+  --mark-path-old: #93b4e0;
   --mark-me: #ff8a2b;
   --mark-ring: #8fb0d8;
   --map-calm: linear-gradient(

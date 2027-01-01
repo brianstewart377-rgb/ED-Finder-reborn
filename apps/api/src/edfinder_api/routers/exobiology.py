@@ -264,6 +264,9 @@ class ExobiologySampledKind(_Model):
     # "on_board"; "sold"; "lost": they died with it unsold, so it is there to be sampled again;
     # "gone": it is off the board and no line says how (my_samples.Before).
     fate: Literal["on_board", "sold", "lost", "gone"]
+    # Whose it is, by name and by the Frontier ID, for a member with more than one commander.
+    commander: str | None = None
+    journal_fid: str | None = None
 
 
 class ExobiologyPlanetLife(_Model):
@@ -665,17 +668,22 @@ async def exobiology_targets(
     return result
 
 
-def _sampled_kinds(before: Sequence[my_samples.Before]) -> list[ExobiologySampledKind]:
+def _sampled_kinds(before: Sequence[my_samples.Before], names: Mapping[uuid.UUID, Mapping[str, Any]]) -> list[ExobiologySampledKind]:
+    def whose(one: my_samples.Before) -> Mapping[str, Any]:
+        return names.get(one.commander_id, {}) if one.commander_id else {}
     return [ExobiologySampledKind(
         name=str(my_samples.PRICES.get(one.sample.species, {}).get("name") or one.sample.called or one.sample.species)[:120],
-        fate=one.fate) for one in before]  # type: ignore[arg-type]
+        fate=one.fate,  # type: ignore[arg-type]
+        commander=whose(one).get("commander_name"), journal_fid=whose(one).get("journal_fid")) for one in before]
 
 
 def system_answer(start: ExobiologyPlace, found: targets.Found, population: int | None, now: datetime,
                   marks: codex_marks.Marks = NO_MARKS,
-                  before: Mapping[str, Sequence[my_samples.Before]] | None = None) -> ExobiologySystemLife:
+                  before: Mapping[str, Sequence[my_samples.Before]] | None = None,
+                  commanders: Sequence[Mapping[str, Any]] = ()) -> ExobiologySystemLife:
     """The answer, from what was read. ``before``: what the member sampled there, by the game's number
-    of the planet (``unsold_now.before_in``)."""
+    of the planet (``unsold_now.before_in``). ``commanders``: the member's; with one, nobody is named."""
+    names = {one["commander_id"]: one for one in commanders} if len(commanders) > 1 else {}
     marked = _marked(marks, found)
     return ExobiologySystemLife(system=start, lived_in=population is not None, nobody_lives_yet=population == 0,
                                 planets=[ExobiologyPlanetLife(
@@ -684,7 +692,7 @@ def system_answer(start: ExobiologyPlace, found: targets.Found, population: int 
         walked=_walked(one.walked), bonus=_bonus(one.bonus),
         target=one.target and _target(one.target, found.systems[one.planet.system_id64], marked),
         sampled=len(one.sampled), done=one.done,
-        sampled_kinds=_sampled_kinds((before or {}).get(str(one.planet.frontier_body_id), ())))
+        sampled_kinds=_sampled_kinds((before or {}).get(str(one.planet.frontier_body_id), ()), names))
         for one in in_system.planets(found, now)])
 
 
@@ -709,14 +717,14 @@ async def exobiology_system(request: Request, response: Response,
             found, population = await in_system.read(connection, schema, user.account_id, start)
             marks = await codex_marks.read(connection, schema, user.account_id, in_system.SPECIES, found)
             # Only where they have sampled on one of these planets, and then mostly from memory.
+            commanders = await verified_commanders(connection, user.account_id) if found.sampled or found.lost else []
             before = await unsold_now.before_in(
-                connection, user.account_id, [one["commander_id"] for one in await verified_commanders(connection, user.account_id)],
-                id64) if found.sampled or found.lost else {}
+                connection, user.account_id, [one["commander_id"] for one in commanders], id64) if commanders else {}
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: the life of a system could not be read in time")
         raise HTTPException(503, WAY_TOO_SLOW, headers=PRIVATE) from error
     result = system_answer(ExobiologyPlace(id64=str(start["id64"]), name=start["name"]), found, population,
-                           datetime.now(timezone.utc), marks, before)
+                           datetime.now(timezone.utc), marks, before, commanders)
     log_slow("exobiology_system", (time.monotonic() - started) * 1000)
     return result
 

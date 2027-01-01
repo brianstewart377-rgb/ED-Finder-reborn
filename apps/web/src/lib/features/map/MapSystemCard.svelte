@@ -8,6 +8,7 @@
   import { X } from '@lucide/svelte';
   import type { SystemNote } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import type { ClaimLine } from '$lib/features/claims/can-claim';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import type { ExploreAnchor } from '$lib/features/explore/navigation';
@@ -60,6 +61,8 @@
     more?: Snippet;
   } = $props();
 
+  /** On a phone two or three lines are in sight: first what there is to do here. */
+  const phone = createOnPhone();
   const star = $derived(stellarPresentation({ type: system.star }));
   const rgb = (channels: readonly number[]) =>
     `rgb(${channels.map((one) => Math.round(one * 255)).join(', ')})`;
@@ -119,6 +122,7 @@
     >
   </header>
   <div class="card-body">
+    {#if phone.current && !stops.length}{@render parts?.()}{/if}
     <ul class="facts">
       {#if system.star}<li>{starGroup(system.star).name}</li>{/if}
       {#each distances as line (line)}<li>{line}</li>{/each}
@@ -143,7 +147,7 @@
     {#if stops.length && (facts.length || note)}
       <ul class="facts after">{@render said()}</ul>
     {/if}
-    {@render parts?.()}
+    {#if !phone.current || stops.length}{@render parts?.()}{/if}
   </div>
   <nav aria-label={`Where to go from ${system.name}`}>
     <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}
@@ -243,6 +247,13 @@
     list-style: none;
     color: var(--text-muted);
     line-height: 1.5;
+  }
+  /* What was said before it, on a phone. */
+  .card-body > :global(section:first-child) {
+    margin-top: 0;
+  }
+  .card-body > :global(* + .facts) {
+    margin-top: 0.7rem;
   }
   .facts.after {
     margin-top: 0.5rem;

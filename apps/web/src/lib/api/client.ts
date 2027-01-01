@@ -170,6 +170,7 @@ export * from './map';
 export * from './members';
 export * from './my-data';
 export * from './phones';
+export * from './on-map';
 export * from './year';
 export * from './my-plans';
 export * from './marks';

@@ -168,18 +168,49 @@ const FATES = {
   gone: 'no longer on board',
 } as const;
 
+type Sampled = NonNullable<ExobiologyPlanetLife['sampled_kinds']>;
+
+/** A sample of the one the page goes by: with one commander all of them are. */
+export const isTheirs = (
+  { commander, journal_fid }: Sampled[number],
+  whose: string | null,
+): boolean => !commander || (whose !== null && journal_fid === whose);
+
 /** What became of what they sampled there, on whichever PC: "You sampled Stratum
  * Tectonicas: sold", "You sampled Stratum Tectonicas and Bacterium Aurasus: on
- * board". Kinds that went different ways are said apart. Null where nothing says. */
-export function sampledBefore(one: ExobiologyPlanetLife): string | null {
+ * board". Kinds that went different ways are said apart. With two commanders one is
+ * named who is not `whose`, the one the page goes by: "Test Commander Two sampled…".
+ * Null where nothing says. */
+export function sampledBefore(
+  one: ExobiologyPlanetLife,
+  whose: string | null = null,
+): string | null {
   const kinds = one.sampled_kinds ?? [];
+  const own = kinds.filter((kind) => isTheirs(kind, whose));
+  const others = kinds.filter((kind) => !isTheirs(kind, whose));
+  return (
+    [
+      becameOf('You', own),
+      ...[...new Set(others.map(({ commander }) => commander!))].map((name) =>
+        becameOf(
+          name,
+          others.filter(({ commander }) => commander === name),
+        ),
+      ),
+    ]
+      .filter((said) => said !== null)
+      .join('. ') || null
+  );
+}
+
+function becameOf(who: string, kinds: Sampled): string | null {
   if (kinds.length === 0) return null;
   const fates = [...new Set(kinds.map(({ fate }) => fate))];
   const each = fates.map(
     (fate) =>
       `${inARow(kinds.filter((kind) => kind.fate === fate).map(({ name }) => name))}: ${FATES[fate]}`,
   );
-  return `You sampled ${each.join('; ')}`;
+  return `${who} sampled ${each.join('; ')}`;
 }
 
 /** One planet in a line, for a body's own row: "Stratum Tectonicas and 1 more, 21 M,

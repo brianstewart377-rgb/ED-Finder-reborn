@@ -1,13 +1,13 @@
 <script lang="ts" module>
   /** What the map is for: a view of its own, or every layer by itself. */
-  export type MapViewId = 'exobiology' | 'layers';
+  export type MapViewId = 'exobiology' | 'exploring' | 'layers';
 </script>
 
 <script lang="ts">
   // What the map is for now, as keys side by side: one press changes all of it.
   // The flight log stands beside them in the panel. A view that is built later
-  // (Exploring, Colonies, Hauling) has no key before it is there.
-  import { Layers, Route, Sprout } from '@lucide/svelte';
+  // (Colonies, Hauling) has no key before it is there.
+  import { Layers, Rocket, Route, Sprout } from '@lucide/svelte';
 
   let {
     value,
@@ -21,6 +21,7 @@
   } = $props();
   const keys = $derived([
     { id: 'exobiology' as const, name: 'Exobiology', picture: Sprout },
+    { id: 'exploring' as const, name: 'Exploring', picture: Rocket },
     { id: 'layers' as const, name: 'All layers', picture: Layers },
     ...(log
       ? [{ id: 'log' as const, name: 'Flight log', picture: Route }]
@@ -49,7 +50,7 @@
   .views {
     display: grid;
     grid-template-columns: repeat(var(--keys), auto);
-    gap: 0.25rem;
+    gap: 0.125rem;
     padding: 0.2rem;
     border-radius: var(--radius);
     background: var(--well-face);
@@ -62,13 +63,13 @@
     justify-items: center;
     min-height: 2.75rem;
     min-width: 0;
-    padding: 0.2rem;
+    padding: 0.2rem 0.1rem;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     background: none;
     color: var(--text-muted);
     font-family: var(--font-hud);
-    font-size: 0.82rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.1;
     white-space: nowrap;

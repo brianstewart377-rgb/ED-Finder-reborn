@@ -112,6 +112,8 @@ def test_of_two_commanders_the_surest_word_is_said_of_a_species(monkeypatch):
     found = asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first, second, uuid.uuid4()], SEVEN))
     assert {body: [(one.sample.species, one.fate) for one in each] for body, each in found.items()} == {
         "7": [("bacterial_01", "sold"), ("tussocks_02", "on_board")], "9": [("tussocks_02", "gone")]}
+    # And whose that is: the second one's, whatever the first one did with the same.
+    assert {one.commander_id for each in found.values() for one in each} == {second}
     assert asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first], SEVEN + 1)) == {}
 
 
@@ -196,7 +198,23 @@ def test_the_address(site, monkeypatch):  # noqa: F811
     monkeypatch.setattr(route, "verified_commanders", commanders)
     monkeypatch.setattr(unsold_now, "before_in", before_in)
     assert [one["sampled_kinds"] for one in site(address).json()["planets"]] == [
-        [], [{"name": "Bacterium Aurasus", "fate": "sold"}], []]
+        [], [{"name": "Bacterium Aurasus", "fate": "sold", "commander": None, "journal_fid": None}], []]
+
+
+def test_with_two_commanders_it_is_said_whose_sample_it_is():
+    whole, first, second = real.system_alone(SEVEN, SIGHTINGS), uuid.uuid4(), uuid.uuid4()
+    third = next(one for one in whole.planets if one.name == f"{MARKS}A 7")
+    both = [{"commander_id": first, "commander_name": "Test Commander One", "journal_fid": "F1000001"},
+            {"commander_id": second, "commander_name": "Test Commander Two", "journal_fid": "F1000003"}]
+    theirs = {str(third.frontier_body_id): [replace(before("Bacterium Aurasus", third.frontier_body_id, "on_board"), commander_id=second)]}
+
+    def whose(commanders: list[dict]) -> list[tuple]:
+        told = route.system_answer(route.ExobiologyPlace(id64=str(SEVEN), name="Stock 14 Sector GW-W d1-14"), whole, None, real.RECORDED,
+                                   before=theirs, commanders=commanders)
+        return [(kind.commander, kind.journal_fid) for one in told.planets for kind in one.sampled_kinds]
+    assert whose(both) == [("Test Commander Two", "F1000003")]
+    # With one commander nobody has to be told apart.
+    assert whose(both[1:]) == [(None, None)]
 
 
 def test_the_bonus_is_judged_as_for_a_target():

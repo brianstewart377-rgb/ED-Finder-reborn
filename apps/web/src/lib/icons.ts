@@ -38,6 +38,7 @@ export { default as PanelLeftClose } from '@lucide/svelte/icons/panel-left-close
 export { default as Pencil } from '@lucide/svelte/icons/pencil';
 export { default as Plus } from '@lucide/svelte/icons/plus';
 export { default as Redo2 } from '@lucide/svelte/icons/redo-2';
+export { default as Rocket } from '@lucide/svelte/icons/rocket';
 export { default as Route } from '@lucide/svelte/icons/route';
 export { default as Rows3 } from '@lucide/svelte/icons/rows-3';
 export { default as Search } from '@lucide/svelte/icons/search';

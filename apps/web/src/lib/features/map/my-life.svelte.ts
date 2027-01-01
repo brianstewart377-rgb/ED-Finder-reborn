@@ -41,14 +41,18 @@ const retry = (failures: number, error: unknown): boolean =>
 /** How a question of the view stands. */
 export type Asked = 'waiting' | 'there' | 'failed';
 
-export function createMyLife(open: () => boolean) {
+export function createMyLife(
+  open: () => boolean,
+  /** Another view goes by the same commander's place. */
+  near: () => boolean = open,
+) {
   const session = fromStore(auth);
   const account = $derived(
     session.current.loading || !session.current.authenticated
       ? null
       : (session.current.user?.account_id ?? null),
   );
-  const where = createLastSeen(() => open());
+  const where = createLastSeen(() => near());
   /** Once it is known whose it is: with two, the ways are from the one's place. */
   const asks = $derived(open() && account !== null && where.settled);
 

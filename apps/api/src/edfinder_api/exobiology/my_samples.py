@@ -624,6 +624,8 @@ class Before:
     # it is off the board and no line says how: sold or lost on a PC that sent nothing, taken
     # before a hole in the journals, or from before they said that nothing was on board.
     fate: str
+    # Whose it is, where several commanders are asked about together (``unsold_now.before_in``).
+    commander_id: uuid.UUID | None = None
 
 
 def became(rows: Rows, on_board: Iterable[Sample], said: Sequence[datetime] = ()) -> dict[str, tuple[Before, ...]]:

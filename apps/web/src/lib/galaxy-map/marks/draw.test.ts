@@ -309,6 +309,79 @@ describe('the names', () => {
   });
 });
 
+describe('the way they flew', () => {
+  const OUT: MapView = { ...VIEW, distance: 4_000 };
+  const points = [-1_200, -400, 400, 1_200].map((x, n) => ({
+    at: [x, 0, 0] as const,
+    age: 1 - n / 3,
+    joined: n > 0,
+  }));
+  const path = { points, from: 'Where it began' };
+  const on = projector(OUT, SCREEN);
+  const at = (marks: readonly Mark[], view = OUT) =>
+    placeSigns(
+      marks,
+      projector(view, SCREEN),
+      SCREEN,
+      view.distance < 900,
+      null,
+    );
+
+  it('is a line from place to place, and none across a gap', () => {
+    const lines = (joined: boolean) =>
+      draw(
+        only([], {
+          path: {
+            from: null,
+            points: points.map((one, n) =>
+              n === 2 ? { ...one, joined } : one,
+            ),
+          },
+        }),
+        { view: OUT },
+      ).circles;
+    // Each part has its dark edge.
+    expect(lines(true)).toBe(6);
+    expect(lines(false)).toBe(4);
+  });
+
+  it('says where it began', () => {
+    expect(draw(only([], { path }), { view: OUT }).words).toEqual([
+      'Where it began',
+    ]);
+  });
+
+  it('from far out has what was found over it and what is left to do under it', () => {
+    const here = on([0, 0, 0]).y;
+    const [first, worth, left] = (
+      ['first', 'map-it', 'unfinished'] as const
+    ).map((sign) => at([mark('1', [0, 0], sign)])[0].y);
+    expect(first).toBeLessThan(here - 15);
+    expect(worth).toBeGreaterThan(here + 15);
+    expect(left).toBeGreaterThan(worth + 15);
+    // From near by each stands over its star, side by side.
+    const near = at(
+      [mark('1', [0, 0], 'first'), mark('1', [0, 0], 'unfinished')],
+      VIEW,
+    );
+    expect(near[0].y).toBe(near[1].y);
+    expect(near[1].x - near[0].x).toBe(23);
+  });
+
+  it('keeps signs of two kinds off one another where it goes up steeply', () => {
+    // The second one's lane is where the first one stands.
+    const placed = at([
+      mark('1', [0, 0], 'map-it', { rank: 1 }),
+      mark('2', [0, 145], 'unfinished', { rank: 2 }),
+    ]);
+    expect(placed).toHaveLength(2);
+    const [one, other] = placed;
+    expect(
+      Math.abs(one.x - other.x) > 29 || Math.abs(one.y - other.y) > 19,
+    ).toBe(true);
+  });
+});
+
 describe('the circles', () => {
   const ring = { at: [0, 0, 0] as const, radius: 40, words: '1 jump · 40 ly' };
   it('say how far they are', () => {

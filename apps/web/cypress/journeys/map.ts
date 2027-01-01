@@ -699,4 +699,80 @@ describe('What a member does on the Map page', () => {
         .and('contain.text', '208 M on average');
     });
   }
+
+  // fixtures/journeys/exploring.json is what the site's own code says of a made-up
+  // evening among real systems (tests/test_journal_on_map.py).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [1280, 800, 'hud'],
+    [390, 844, 'hud'],
+  ] as const)
+    it(`sees where they flew and what is worth going back for, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      cy.intercept('GET', '/api/v1/journal/on-map?*', (request) => {
+        request.reply({ fixture: 'journeys/exploring.json' });
+      }).as('way');
+      // Whether one of their PCs sends no exploration.
+      cy.intercept('GET', '/api/v1/plugin/keys', []);
+      cy.visit('/map?view=exploring', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      const openPanel = () => {
+        if (width < 900) cy.contains('button', 'Key and list').click();
+      };
+      openPanel();
+      cy.get('[data-testid=map-light-years]').should('contain.text', '282');
+      cy.get('[data-map-many=first]').should('have.text', '2');
+      cy.contains('#map-tools h2', 'Worth going back for');
+      // Four keys beside one another, each with all of its name.
+      cy.get('#map-tools [data-map-view]')
+        .should('have.length', 4)
+        .each(($key) =>
+          expect($key[0].scrollWidth, $key.text()).to.be.at.most(
+            $key[0].clientWidth,
+          ),
+        );
+      const itFits = () => {
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+            panel.clientWidth,
+          ),
+        );
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+      };
+      itFits();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+
+      cy.contains('#map-tools button', 'A trip').click();
+      cy.location('search').should('contain', 'span=00000000-');
+      cy.contains('label', 'Which trip')
+        .find('select')
+        .find(':selected')
+        .should('have.text', 'Out to Eta Carinae, still going');
+      cy.get('@way.all').should('have.length', 2);
+      itFits();
+      cy.checkA11y('#map-tools');
+
+      cy.get('#map-tools [data-map-sign=map-it]')
+        .click()
+        .should('have.attr', 'aria-checked', 'false');
+      cy.get('#map-tools ol [data-map-pick]')
+        .first()
+        .should('contain.text', '3 of 11 bodies left to find')
+        .click();
+      cy.get('[data-map-card]')
+        .should('contain.text', '3 of 11 bodies left to find')
+        .and('contain.text', 'Not in the journals you have uploaded.');
+      cy.checkA11y('[data-map-card]');
+      itFits();
+    });
 });
