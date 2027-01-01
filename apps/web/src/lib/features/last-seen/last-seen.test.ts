@@ -382,6 +382,12 @@ describe('one of two commanders has no known system', () => {
     ).toBe('Two');
   });
 
+  it('stays with a list that they fly along', () => {
+    const list = { fid: 'Two', during: '', pressed: true };
+    expect(goes(state('stopped', 'stopped'), null, list)?.fid).toBe('Two');
+    expect(goes(state('plays', 'stopped'), null, list)?.fid).toBe('One');
+  });
+
   it('stays with a name that was pressed, also once nobody plays', () => {
     const now = state('stopped', 'stopped');
     for (const who of WHO)

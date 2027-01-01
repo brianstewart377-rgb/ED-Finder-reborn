@@ -36,6 +36,9 @@ import { pageStays, whosePlace, type Chosen } from './whose-place';
 export const LATELY_MS = 60_000;
 const TICK_MS = 30_000;
 
+/** Something begun for one of them, and whether it is in use. */
+type Begun = Chosen & { pressed?: boolean };
+
 export type LastSeen = ReturnType<typeof createLastSeen>;
 
 export function createLastSeen(open: () => boolean = () => true) {
@@ -79,7 +82,7 @@ export function createLastSeen(open: () => boolean = () => true) {
     if (fid && !picked && all.some((one) => one.fid === fid))
       whosePlace.pick(null);
   });
-  const whose = (begun: Chosen | null): Seen | NoPlace | null =>
+  const whose = (begun: Begun | null): Seen | NoPlace | null =>
     whoseItIs(each, without, choice.current, begun);
   const theirs = $derived(whose(staying.current));
   const chosen = $derived(theirs && hasPlace(theirs) ? theirs : null);
@@ -145,15 +148,23 @@ export function createLastSeen(open: () => boolean = () => true) {
       return theirs?.fid ?? null;
     },
     /** The same for something that was begun for one of them. */
-    goneBy: (begun: Chosen | null): Seen | null => {
+    goneBy: (begun: Begun | null): Seen | null => {
       const one = whose(begun ?? staying.current);
       return one && hasPlace(one) ? one : null;
     },
+    /** And whose that is, with a place or without, by their Frontier ID. */
+    whoseFor: (begun: Begun | null): string | null =>
+      whose(begun ?? staying.current)?.fid ?? null,
+    /** What one of them is called, with a place or without; none where the member has
+     * no other one. */
+    named: (fid: string | null): string | null =>
+      all.find((one) => one.fid === fid)?.commander ?? null,
     /** Something is begun for one of them by a press: a search, a list. */
     choose: (fid: string | null): Chosen => chooses(all, fid),
-    /** What was begun is what the whole site stays with. */
-    stay: (begun: Chosen): void => {
-      if (begun.fid) pageStays.set(begun);
+    /** What was begun is what the whole site stays with. That they fly along it
+     * holds for its own page alone. */
+    stay: ({ fid, during }: Chosen): void => {
+      if (fid) pageStays.set({ fid, during });
     },
     /** The one who was picked, by their Frontier ID; null for whoever plays. */
     get picked(): string | null {

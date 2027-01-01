@@ -141,17 +141,22 @@ export function staysWith<One extends Theirs>(
  * not (`without`): the page is then theirs, and has no place to go by, rather than
  * the place of one who does not play. Once they have stopped, and nobody else plays,
  * a page that stayed with them goes back to the other one's place by itself, as one
- * that is opened then does. A name that was pressed stays. */
+ * that is opened then does. A name that was pressed stays, and so does a list that
+ * they fly along (`pressed`), which is not taken from under them. */
 export const whoseItIs = (
   each: readonly Seen[],
   without: readonly NoPlace[],
   picked: Chosen | null,
-  begun: Chosen | null,
+  begun: (Chosen & { pressed?: boolean }) | null,
 ): Seen | NoPlace | null => {
   const all = [...each, ...without];
   const own = staysWith(all, begun);
   const left =
-    own && !hasPlace(own) && own.plays?.now === false && each.length > 0;
+    own &&
+    !begun?.pressed &&
+    !hasPlace(own) &&
+    own.plays?.now === false &&
+    each.length > 0;
   return (
     staysWith(all, picked) ??
     (left ? null : own) ??
