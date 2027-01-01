@@ -146,6 +146,44 @@ describe('how far a system is from the member', () => {
     );
   });
 
+  it('says whose place is not known where the one who plays has none, and measures from the other one by name', async () => {
+    const one = {
+      ...seen({ x: 3, y: 4, z: 2 }),
+      commander: 'Test Commander One',
+      journal_fid: 'F1',
+      plays: { now: false, since: ago(40), pc: null },
+    };
+    vi.mocked(getExobiologyLastSeen).mockResolvedValue({
+      ...one,
+      commanders: [
+        one,
+        {
+          commander: 'Test Commander Two',
+          journal_fid: 'F2',
+          plays: { now: true, since: ago(1), pc: 'laptop' },
+        },
+      ],
+    });
+    render(SystemDetailTestHost, { props: { id64 } });
+    await waitFor(() =>
+      expect(away()).toEqual([
+        'From Test Commander Two place not known',
+        'From Test Commander One 10 ly',
+        'From Sol 13 ly',
+      ]),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'From Test Commander Two' }),
+    );
+    const said = screen.getByRole('tooltip').textContent;
+    expect(said).toContain(
+      'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system.',
+    );
+    expect(said).toContain(
+      'No system has come from EDMC on the laptop since you began to play.',
+    );
+  });
+
   it('is from "you" with one commander, and from Sol alone for a visitor', async () => {
     vi.mocked(getExobiologyLastSeen).mockResolvedValue(
       seen({ x: 3, y: 4, z: 0 }),

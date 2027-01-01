@@ -207,7 +207,7 @@ class CopyChoice:
 # In millions, with the first-time bonus: what a member found worth the walk on a planet with
 # several kinds, and the most that can be typed.
 SMALL_USUAL, SMALL_MAX = 40, 500
-SMALL_UNDER = "Call a kind of life small under, M with the bonus (empty: %d, 0: none)" % SMALL_USUAL
+SMALL_UNDER = "Planets: call a kind of life small under, M with the bonus (empty: %d, 0: none)" % SMALL_USUAL
 
 
 class SmallChoice:

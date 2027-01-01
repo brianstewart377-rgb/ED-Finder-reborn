@@ -94,6 +94,12 @@ moment they said it, and it goes by the time of the game's own lines:
     one. That is offered until the journals have a sale of samples or a death
     after it: these say what is on board better than it does.
 
+**What the last death took.** The samples that were on board when a commander last
+died are named, with their planets, for ``TOLD_FOR`` of play after it (``Taken``):
+they are there to be sampled again. From the lines read for what is on board, and
+no others. One they have finished again since is marked, and once all are, nothing
+is told any more.
+
 All of it is as of the newest line, and a member may have sold or lost what they
 carried since. So what says that a commander has played later is given with it,
 and whether the plugin sends their exploration: the pages say from that whether
@@ -427,6 +433,26 @@ def _count(line: Mapping[str, Any]) -> _Count | None:
     return None if sold is None else _Count(sold, whole(line.get("Organic_Data_Profits")), whole(line.get("Insurance_Claims")))
 
 
+@dataclass(frozen=True)
+class Taken:
+    """The samples one commander had on board, for sure, when they last died."""
+
+    death: Death
+    # The oldest first.
+    samples: tuple[Sample, ...]
+    # Those of them that are not there to be sampled again, by planet and species: they
+    # have finished them again since, or a sale since names them all the same.
+    again: frozenset[tuple[str, str, str]] = frozenset()
+    # Samples from before a hole in the journals, not among those: they may have
+    # been sold or lost in it.
+    older: int = 0
+
+    @property
+    def left(self) -> tuple[Sample, ...]:
+        """Those still to be sampled again."""
+        return tuple(one for one in self.samples if _place(one) not in self.again)
+
+
 @dataclass
 class Carried:
     """What one commander's lines come to."""
@@ -626,6 +652,34 @@ def _ship_lost(rows: Rows, after: int) -> bool:
         if row["event_type"] == "Died":
             break
     return True
+
+
+def last_death_at(rows: Rows) -> datetime | None:
+    """When the commander of these lines last died."""
+    return max((row["event_timestamp"] for row in rows if row["event_type"] == "Died"), default=None)
+
+
+def taken(rows: Rows, mine: Carried, said: Sequence[datetime] = ()) -> Taken | None:
+    """What the last death in one commander's ``rows`` took, where ``mine`` is what
+    ``carried`` made of them when asked about that death. None where they never
+    died, or had no sample on board for sure.
+
+    Which of them are there to be sampled again is what the target list goes by
+    (``went_with_a_death``): not one they have finished again since, nor one that
+    a sale since names all the same."""
+    death = mine.last_death
+    then = mine.until.get(death.at) if death is not None else None
+    if death is None or then is None or not then.samples:
+        return None
+    still = went_with_a_death(rows, said)
+    return Taken(death, tuple(sorted(then.samples, key=lambda one: one.at)),
+                 frozenset(_place(one) for one in then.samples if _place(one) not in still), len(then.older))
+
+
+def to_tell_taken(found: Taken | None, read_to: datetime | None) -> Taken | None:
+    """What the last death took, for as long as it is told of: two weeks of play, and
+    while one of them is still to be sampled again."""
+    return found if found and found.left and read_to and read_to - found.death.at <= TOLD_FOR else None
 
 
 def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = None,
@@ -852,6 +906,27 @@ class Older:
 
 
 @dataclass(frozen=True)
+class Went:
+    """What one commander's last death took, with places and prices."""
+
+    commander: str | None
+    journal_fid: str | None
+    death: Death
+    # Each sample, the best paid first, and whether it has been finished again since.
+    samples: Sequence[tuple[Unsold, bool]]
+    older: int = 0
+
+    @property
+    def worth_cr(self) -> int:
+        """What they would have paid, by the rules of what is on board."""
+        return sum(one.worth_cr for one, _ in self.samples)
+
+    @property
+    def at_least(self) -> bool:
+        return any(one.bonus == BONUS_UNKNOWN or one.value_cr is None for one, _ in self.samples)
+
+
+@dataclass(frozen=True)
 class View:
     """What one commander, or all of the member's together, have."""
 
@@ -878,6 +953,8 @@ class View:
     # The newest time the game's own count took each commander's samples off the
     # board, while that is told of.
     elsewhere: Sequence[Elsewhere] = ()
+    # What each commander's last death took, while that is told of.
+    taken: Sequence[Went] = ()
 
     @property
     def samples_cr(self) -> int:
@@ -923,6 +1000,8 @@ class Read:
     unseen: Mapping[uuid.UUID, Unseen] = field(default_factory=dict)
     # The planets that somebody had walked on before the member, by system and body.
     walked: frozenset[tuple[str, str]] = frozenset()
+    # Of each commander who has it, what their last death took, while it is told of.
+    taken: Mapping[uuid.UUID, Taken] = field(default_factory=dict)
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
@@ -990,8 +1069,15 @@ def views(read: Read) -> list[View]:
             {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)},
             older, read.seen.get(number, Seen()), mine.said_at,
             [replace(read.unseen[number], commander=whose)] if number in read.unseen else [],
-            [replace(gone, commander=whose)] if (gone := to_tell_elsewhere(mine, read.read_to.get(number))) else []))
+            [replace(gone, commander=whose)] if (gone := to_tell_elsewhere(mine, read.read_to.get(number))) else [],
+            [_went(read.taken[number], read, whose, read.fids.get(number))] if number in read.taken else []))
     return [_together(each), *each] if len(each) > 1 else each
+
+
+def _went(lost: Taken, read: Read, whose: str | None, fid: str | None) -> Went:
+    each = sorted(((_unsold(one, read, whose), _place(one) in lost.again) for one in lost.samples),
+                  key=lambda one: (-one[0].worth_cr, one[0].name, one[0].sample.at))
+    return Went(whose, fid, lost.death, each, lost.older)
 
 
 def _together(each: Sequence[View]) -> View:
@@ -1012,7 +1098,8 @@ def _together(each: Sequence[View]) -> View:
         # One commander's death says nothing of what another carries.
         last_death=None, months=dict(sorted(months.items())), older=[one for view in each for one in view.older],
         unseen=[one for view in each for one in view.unseen],
-        elsewhere=[one for view in each for one in view.elsewhere])
+        elsewhere=[one for view in each for one in view.elsewhere],
+        taken=[one for view in each for one in view.taken])
 
 
 # -- nothing on board any more --------------------------------------------------------
@@ -1072,11 +1159,35 @@ async def take_back(connection: asyncpg.Connection, account_id: uuid.UUID, comma
 def by_commander(rows: Iterable[Mapping[str, Any]], said: Mapping[uuid.UUID, Sequence[datetime]],
                  holes: Mapping[uuid.UUID, Hole] | None = None) -> dict[uuid.UUID, Carried]:
     # One who said that nothing is on board may have no line of these kinds.
+    # What was on board at each one's last death is kept too (``taken``).
+    return {commander: carried(mine, [died] if (died := last_death_at(mine)) else (),
+                               hole=(holes or {}).get(commander), said=said.get(commander, ()))
+            for commander, mine in _lines(rows, said).items()}
+
+
+def _lines(rows: Iterable[Mapping[str, Any]], said: Mapping[uuid.UUID, Sequence[datetime]]
+           ) -> dict[uuid.UUID, list[Mapping[str, Any]]]:
     lines: dict[uuid.UUID, list[Mapping[str, Any]]] = {commander: [] for commander in said}
     for row in rows:
         lines.setdefault(row["commander_id"], []).append(row)
-    return {commander: carried(mine, hole=(holes or {}).get(commander), said=said.get(commander, ()))
-            for commander, mine in lines.items()}
+    return lines
+
+
+async def _taken(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID, rows: Rows,
+                 mine: Carried, read_to: datetime | None, said: Sequence[datetime]) -> Taken | None:
+    """What this commander's last death took, while it is told of. Only then is a hole
+    in their journals looked for before that death, as the flight log does it
+    (``lost_in``): what was on board before one may have been sold in it."""
+    death = mine.last_death
+    if death is None or read_to is None or read_to - death.at > TOLD_FOR:
+        # An old death is most of them: nothing more is worked out for it.
+        return None
+    found = to_tell_taken(taken(rows, mine, said), read_to)
+    if found is None:
+        return None
+    died = found.death.at
+    hole = await _hole(connection, account_id, commander_id, mine.until[died], (), died - timedelta(microseconds=1))
+    return to_tell_taken(taken(rows, carried(rows, [died], hole, said), said), read_to) if hole else found
 
 
 async def _hole(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID, mine: Carried,
@@ -1190,16 +1301,20 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
             found = {**{number: Carried(hole=hole) for number, hole in holes.items()}, **by_commander(rows, said, holes)}
         unseen = {number: await _when_missing(connection, account_id, number, sale) for number in numbers
                   if (sale := to_tell(found.get(number, Carried()), read_to[number]))}
-        places = sorted({(one.system_id64, one.body_id) for mine in found.values()
-                         for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))})
+        lines = _lines(rows, said)
+        went = {number: lost for number in numbers if number in found and (lost := await _taken(
+            connection, account_id, number, lines.get(number, ()), found[number], read_to[number], said.get(number, ())))}
+        # What is on board, and what the last death took: their names and bonus are asked together.
+        told = [one for mine in found.values()
+                for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))]
+        told += [one for lost in went.values() for one in lost.samples]
+        places = sorted({(one.system_id64, one.body_id) for one in told})
         names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
         walked = await walked_on(connection, account_id, places)
-        lived_in = await _lived_in(connection, (
-            one for mine in found.values()
-            for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))))
+        lived_in = await _lived_in(connection, told)
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, fids, seen, heard_at, sends, unseen, walked)
+                lived_in, fids, seen, heard_at, sends, unseen, walked, went)
 
 
 # -- one commander's samples alone, for the plugin ---------------------------------------

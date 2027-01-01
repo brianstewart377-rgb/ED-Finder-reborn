@@ -2230,6 +2230,10 @@ export type ExobiologyCommanderSeen = {
      */
     explored_at?: string | null;
     /**
+     * Told At
+     */
+    told_at?: string | null;
+    /**
      * Commander
      */
     commander: string;
@@ -2493,6 +2497,10 @@ export type ExobiologyHolding = {
     unseen?: Array<ExobiologyUnseen>;
     last_death?: ExobiologyDeath | null;
     /**
+     * Taken
+     */
+    taken?: Array<ExobiologyTaken>;
+    /**
      * Income
      */
     income: Array<ExobiologyIncome>;
@@ -2655,6 +2663,64 @@ export type ExobiologyLookingFor = {
      * Species
      */
     species: Array<ExobiologySpecies>;
+};
+
+/**
+ * ExobiologyLostSample
+ */
+export type ExobiologyLostSample = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Body Name
+     */
+    body_name?: string | null;
+    /**
+     * Scans
+     */
+    scans: number;
+    /**
+     * Finished
+     */
+    finished: boolean;
+    /**
+     * Scanned At
+     */
+    scanned_at: string;
+    /**
+     * Value Cr
+     */
+    value_cr?: number | null;
+    /**
+     * Value With Bonus Cr
+     */
+    value_with_bonus_cr?: number | null;
+    /**
+     * Bonus
+     */
+    bonus: 'yes' | 'no' | 'unknown';
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * Taken Again
+     */
+    taken_again?: boolean;
 };
 
 /**
@@ -3188,6 +3254,56 @@ export type ExobiologySystemLife = {
 };
 
 /**
+ * ExobiologyTaken
+ *
+ * What one commander lost unsold when they last died: the samples that were on
+ * board for sure, which are there to be sampled again. Told for two weeks of
+ * play after the death, and while one of them is still to be taken again.
+ */
+export type ExobiologyTaken = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Ship Lost
+     */
+    ship_lost: boolean;
+    /**
+     * Samples
+     */
+    samples: Array<ExobiologyLostSample>;
+    /**
+     * Samples Total
+     */
+    samples_total: number;
+    /**
+     * Taken Again
+     */
+    taken_again: number;
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+    /**
+     * At Least
+     */
+    at_least: boolean;
+    /**
+     * Older
+     */
+    older?: number;
+};
+
+/**
  * ExobiologyTarget
  *
  * A planet.
@@ -3496,6 +3612,10 @@ export type ExobiologyWhereSeen = {
      * Explored At
      */
     explored_at?: string | null;
+    /**
+     * Told At
+     */
+    told_at?: string | null;
     /**
      * Commanders
      */

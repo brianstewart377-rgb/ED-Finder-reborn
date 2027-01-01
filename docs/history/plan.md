@@ -75,6 +75,9 @@ Raven's code, catalogue or numbers.
   need information; and bodies whose slot counts are not known. Each line has
   a button for each step or body it is about, which shows it (six at most,
   then "+N more").
+  The first port is not asked for a slot count (1 January 2027): the game
+  chose its place, so a slot is there. Every later build at that body is
+  asked as before.
 - A sites table, and Filter bodies, as Raven's Table view and body filters
   (21 December). "Bodies / Table" in the System heading switches to a table of
   every build (step, body, name, facility, status, result, points, remove),
@@ -310,6 +313,11 @@ Raven's code, catalogue or numbers.
   colonies; the figures are in
   [what a port sells](../development/what-ports-sell.md) and
   [the rules against real colonies](../development/rulebook-real-colonies.md).
+  "I want it to sell" goes by it since 1 January: asked of such a base, the
+  builds at its star are its own (strong links), under "At its star" with the
+  star named, and the star is not one of the "other bodies". Before, it said
+  "On this body: no free slot", as nothing else goes in a belt, and offered a
+  build at the star as a weak link.
 - **What stands, by the orbits (27 December, #817).** For a station in orbit
   whose body no record names, "Start from what stands here" offered every
   body that can ever be as far from the star, up to twelve. It now offers

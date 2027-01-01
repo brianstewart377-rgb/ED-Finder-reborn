@@ -300,6 +300,8 @@ function partsOfBonusReason(target: OfTheBonus): {
       ...(target.walked.visited_since
         ? {
             more: 'Someone has mapped it or logged life here since, so it counts like a planet with no record.',
+            alone:
+              'Someone has mapped this planet or logged life on it since the record that nobody had walked here, so it counts like a planet with no record.',
           }
         : {
             more: 'That counts for a little less each day, for two years.',

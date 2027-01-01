@@ -28,6 +28,7 @@ from edfinder_api.routers.plan import (
     PlanKeepFreeV1,
     PlanModel,
     PlanRequestV1,
+    as_the_game_shows,
     engine_inputs,
 )
 
@@ -116,8 +117,8 @@ def _answer(found: SellAnswer) -> PlanSellV1:
             tonnes=way.tonnes, cost_t2=way.cost_t2, cost_t3=way.cost_t3, earn_t2=way.earn_t2, earn_t3=way.earn_t3,
             t2_after=way.t2_after, t3_after=way.t3_after, blocked=way.blocked, reasons=list(way.reasons),
             word=way.good.word, chance=way.good.chance, lead=way.lead,
-            before=[PlanSellEconomyV1(name=name, strength=strength) for name, strength in way.before],
-            after=[PlanSellEconomyV1(name=name, strength=strength) for name, strength in way.after],
+            before=[PlanSellEconomyV1(name=name, strength=as_the_game_shows(strength)) for name, strength in way.before],
+            after=[PlanSellEconomyV1(name=name, strength=as_the_game_shows(strength)) for name, strength in way.after],
             ports=[PlanSellPortV1(site_id=port.site_id, gains=list(port.gains), losses=list(port.losses))
                    for port in way.ports],
         ) for way in found.ways],

@@ -1356,11 +1356,11 @@ describe('the words', () => {
       alone:
         'A record that nobody had walked here counts for a little less each day, for two years.',
     });
-    for (const one of [since, walked]) {
-      const { more, alone } = bonusReasonParts(one);
-      expect(alone).toBe(more);
-      expect(alone).not.toMatch(/^That /u);
-    }
+    expect(bonusReasonParts(since).alone).toBe(
+      'Someone has mapped this planet or logged life on it since the record that nobody had walked here, so it counts like a planet with no record.',
+    );
+    const { more, alone } = bonusReasonParts(walked);
+    expect(alone).toBe(more);
   });
 
   it('gives what is known of a planet as the reason for the odds, with the count behind them', () => {
@@ -1874,6 +1874,23 @@ describe('a page that knows where they are', () => {
     expect(document.body).toHaveFocus();
     cleanup();
     await open();
+    expect(await screen.findByTestId('exo-table')).toBeVisible();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not look by itself for a member who went straight to another view, and does when they come to Targets', async () => {
+    signedIn();
+    lastSeen.mockResolvedValue(seenLately);
+    const { rerender } = render(ExobiologyBoard, { shown: false });
+    // Where they are is known, and filled in: nothing is searched from it.
+    await waitFor(() =>
+      expect(screen.getByLabelText('Where you are')).toHaveValue(
+        real.start.name,
+      ),
+    );
+    await new Promise((later) => setTimeout(later, 50));
+    expect(asked).not.toHaveBeenCalled();
+    await rerender({ shown: true });
     expect(await screen.findByTestId('exo-table')).toBeVisible();
     expect(asked).toHaveBeenCalledTimes(1);
   });

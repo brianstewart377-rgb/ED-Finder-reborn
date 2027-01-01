@@ -1,0 +1,3305 @@
+{
+  "source": "Plan's own routes (POST /api/v1/plan/evaluate and POST /api/v1/plan/sell, apps/api/src/edfinder_api/routers), run in-process on 1 January 2027 on the request in tests/fixtures/belt_base/a-base-in-a-stars-belt.json: a real system with an asteroid base in its star's belt (that file says where its facts come from; it names no system, station or player). 'evaluation' is the whole answer for the plan; 'answers' what \"I want it to sell\" says for the base, each named by the port and the good. tests/test_plan_sell.py holds 'answers' to what the route says today.",
+  "evaluation": {
+    "rulebook_release": "cre-knowledge-v0.5.0+edfinder.4",
+    "system_id64": "1",
+    "now": {
+      "t2": 0,
+      "t3": 7
+    },
+    "after_plan": {
+      "t2": 0,
+      "t3": 7
+    },
+    "next_port_cost": {
+      "t2": 5,
+      "t3": 12
+    },
+    "steps": [
+      {
+        "site_id": "site-01",
+        "facility_id": "coriolis_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 1,
+        "t2_before": 0,
+        "t3_before": 0,
+        "t2_after": 0,
+        "t3_after": 1,
+        "reasons": [],
+        "rule_ids": ["RB-0004"],
+        "payers": []
+      },
+      {
+        "site_id": "site-02",
+        "facility_id": "orbital_installation_comm_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": 0,
+        "t3_before": 1,
+        "t2_after": 1,
+        "t3_after": 1,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-03",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 2,
+        "t2_before": 1,
+        "t3_before": 1,
+        "t2_after": 0,
+        "t3_after": 3,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-04",
+        "facility_id": "orbital_installation_space_farm",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": 0,
+        "t3_before": 3,
+        "t2_after": 1,
+        "t3_after": 3,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-05",
+        "facility_id": "surface_hub_exploration",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 1,
+        "t2_before": 1,
+        "t3_before": 3,
+        "t2_after": 0,
+        "t3_after": 4,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-06",
+        "facility_id": "orbital_installation_space_farm",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": 0,
+        "t3_before": 4,
+        "t2_after": 1,
+        "t3_after": 4,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-07",
+        "facility_id": "orbital_installation_medical",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 1,
+        "t2_before": 1,
+        "t3_before": 4,
+        "t2_after": 0,
+        "t3_after": 5,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-08",
+        "facility_id": "surface_settlement_industrial_t1_m",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": 0,
+        "t3_before": 5,
+        "t2_after": 1,
+        "t3_after": 5,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-09",
+        "facility_id": "surface_settlement_industrial_t2_l",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 2,
+        "t2_before": 1,
+        "t3_before": 5,
+        "t2_after": 0,
+        "t3_after": 7,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-10",
+        "facility_id": "dodecahedron_t3",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": 1,
+        "cost_t2": 0,
+        "cost_t3": 6,
+        "reward_t2": 0,
+        "reward_t3": 0,
+        "t2_before": 0,
+        "t3_before": 7,
+        "t2_after": 0,
+        "t3_after": 1,
+        "reasons": [],
+        "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+        "payers": []
+      },
+      {
+        "site_id": "site-11",
+        "facility_id": "surface_settlement_military_t2_l",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 2,
+        "t2_before": 0,
+        "t3_before": 1,
+        "t2_after": -1,
+        "t3_after": 3,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-12",
+        "facility_id": "orbital_installation_space_bar",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 1,
+        "t2_before": -1,
+        "t3_before": 3,
+        "t2_after": -2,
+        "t3_after": 4,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-13",
+        "facility_id": "orbital_installation_relay_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": -2,
+        "t3_before": 4,
+        "t2_after": -1,
+        "t3_after": 4,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-14",
+        "facility_id": "orbital_installation_relay_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": -1,
+        "t3_before": 4,
+        "t2_after": 0,
+        "t3_after": 4,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-15",
+        "facility_id": "orbital_outpost_military",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": 0,
+        "t3_before": 4,
+        "t2_after": 1,
+        "t3_after": 4,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-16",
+        "facility_id": "asteroid_base",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": 2,
+        "cost_t2": 3,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 1,
+        "t2_before": 1,
+        "t3_before": 4,
+        "t2_after": -2,
+        "t3_after": 5,
+        "reasons": [],
+        "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+        "payers": []
+      },
+      {
+        "site_id": "site-17",
+        "facility_id": "orbital_outpost_commercial",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": -2,
+        "t3_before": 5,
+        "t2_after": -1,
+        "t3_after": 5,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-18",
+        "facility_id": "orbital_installation_mining_outpost",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": -1,
+        "t3_before": 5,
+        "t2_after": 0,
+        "t3_after": 5,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-19",
+        "facility_id": "orbital_installation_security_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 1,
+        "t2_before": 0,
+        "t3_before": 5,
+        "t2_after": -1,
+        "t3_after": 6,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-20",
+        "facility_id": "orbital_installation_research_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 1,
+        "cost_t3": 0,
+        "reward_t2": 0,
+        "reward_t3": 1,
+        "t2_before": -1,
+        "t3_before": 6,
+        "t2_after": -2,
+        "t3_after": 7,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-21",
+        "facility_id": "orbital_installation_relay_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": -2,
+        "t3_before": 7,
+        "t2_after": -1,
+        "t3_after": 7,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      },
+      {
+        "site_id": "site-22",
+        "facility_id": "orbital_installation_relay_station",
+        "status": "complete",
+        "view": "now",
+        "result": "COUNTED",
+        "counted_port_number": null,
+        "cost_t2": 0,
+        "cost_t3": 0,
+        "reward_t2": 1,
+        "reward_t3": 0,
+        "t2_before": -1,
+        "t3_before": 7,
+        "t2_after": 0,
+        "t3_after": 7,
+        "reasons": [],
+        "rule_ids": ["RB-0002"],
+        "payers": []
+      }
+    ],
+    "plan_checks": [],
+    "summary": {
+      "OK": 0,
+      "BLOCKED": 0,
+      "NEEDS_INFO": 0,
+      "COUNTED": 22,
+      "IGNORED": 0
+    },
+    "explanations": {
+      "RB-0002": {
+        "id": "RB-0002",
+        "title": "Facility tiers and construction-point flow",
+        "status": "Extracted",
+        "statement": "Tier 1 facilities cost no construction points and generate yellow (Tier 2) points. Tier 2 facilities cost yellow points and generate green (Tier 3) points: most cost one yellow and generate one green, large settlements cost one yellow and generate two green, and Tier 2 spaceports (Coriolis, Asteroid Base) cost three or more yellow and generate one green. Tier 3 facilities cost green points and generate none.",
+        "quote": "Tier 1 facilities - cost no construction points, generate tier 2 construction points",
+        "page": 26
+      },
+      "RB-0003": {
+        "id": "RB-0003",
+        "title": "Tier 2 and Tier 3 port construction-point escalation",
+        "status": "Extracted",
+        "statement": "Tier 2 and Tier 3 ports after the Primary Port get more expensive in construction points as more are built: the 1st and 2nd counted ports cost the same, and every later one costs more. Ports are counted together, T2 and T3, in the order their construction starts. A T2 port (Coriolis, Asteroid Base) costs 3, 3, 5, 7, 9 yellow points as the 1st to 5th counted port. From the 6th, the guide's formula gives 11, 13, 15; Raven Colonial's rule (the base 3 plus three-quarters of 3 for each counted port after the second, rounded down) gives 12, 14, 16, 18, 21, and this rulebook uses it until an in-game reading settles it. A T3 port (Orbis, Ocellus, T3 Planetary Port) costs 6, 6, 12, 18, 24 green points, then (n-1)*6. Material costs do not change.",
+        "quote": "the “cost” in terms of CPs of Tier 2 and Tier 3 ports INCREASES as soon as the second such port is laid down for construction",
+        "page": 27
+      },
+      "RB-0004": {
+        "id": "RB-0004",
+        "title": "The Primary Port is outside the escalation and needs no construction points",
+        "status": "Extracted",
+        "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+        "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+        "page": 27
+      },
+      "RB-0005": {
+        "id": "RB-0005",
+        "title": "Only T2 and T3 ports escalate",
+        "status": "Extracted",
+        "statement": "The escalation applies only to T2 and T3 ports (both spaceports and the T3 planetary port). T1 ports, installations, settlements and hubs are exempt and do not add to the count.",
+        "quote": "this mechanic is exclusive to T2 and T3 ports (both spaceports and the T3 planetary port.) T1 ports are exempted and so are all installations, settlements, and hubs.",
+        "page": 27
+      },
+      "RB-0006": {
+        "id": "RB-0006",
+        "title": "Escalation starts when construction starts",
+        "status": "Extracted",
+        "statement": "A T2 or T3 port counts towards the escalation as soon as its construction is started, not when it is completed.",
+        "quote": "merely initiating construction results in the increase for future ports",
+        "page": 27
+      },
+      "RB-0009": {
+        "id": "RB-0009",
+        "title": "Colony-type and specialised ports",
+        "status": "Confirmed",
+        "statement": "Colony-type ports take their economy from the local body (RB-0010) and its modifiers (RB-0011). Specialised ports instead start their own economy at a fixed baseline strength: 0.5 for the planetary Industrial and Scientific outposts, 1.0 for the orbital Industrial, Criminal, Scientific and Military outposts and the Asteroid Base. They ignore the local body's own economies, but that economy takes the boosts and decreases of its body and its system like any other port's own economy (RB-0018, RB-0028), and they are affected by strong and weak links as usual.",
+        "quote": "Assigned a baseline economic strength value of 0.5 (industrial/scientific ground ports)",
+        "page": 48
+      },
+      "RB-0010": {
+        "id": "RB-0010",
+        "title": "Base inheritable economies by local body",
+        "status": "Confirmed",
+        "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants and water giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+        "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+        "page": null
+      },
+      "RB-0011": {
+        "id": "RB-0011",
+        "title": "Local body modifiers add economies",
+        "status": "Confirmed",
+        "statement": "Rings (including stars with asteroid belts) add Extraction; organics add Agriculture and Terraforming; geologicals add Extraction and Industrial.",
+        "quote": "\"Has rings (includes stars with asteroid belts)\": \"Extraction\"",
+        "page": null
+      },
+      "RB-0012": {
+        "id": "RB-0012",
+        "title": "Body economies and modifiers do not stack",
+        "status": "Confirmed",
+        "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+        "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+        "page": 50
+      },
+      "RB-0013": {
+        "id": "RB-0013",
+        "title": "Volcanism adds 0.4 to the port's own Extraction",
+        "status": "Confirmed",
+        "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+        "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+        "page": 50
+      },
+      "RB-0015": {
+        "id": "RB-0015",
+        "title": "Strong link base strength by facility tier",
+        "status": "Extracted",
+        "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+        "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+        "page": 53
+      },
+      "RB-0016": {
+        "id": "RB-0016",
+        "title": "Weak links are a fixed 0.05",
+        "status": "Confirmed",
+        "statement": "Every supporting facility with an economy type sends a weak link to every port outside its local body. Ports converted to supporting facilities do too, except the oldest top-tier planetary port that links to an orbital port on the same body (RB-0020). A weak link is worth a fixed 0.05 and is never modified.",
+        "quote": "Weak links have a fixed value of 0.05 per weak link; this value is NOT subject to any modifier, ever",
+        "page": 53
+      },
+      "RB-0017": {
+        "id": "RB-0017",
+        "title": "Strong links form only on the same body",
+        "status": "Likely",
+        "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+        "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+        "page": null
+      },
+      "RB-0018": {
+        "id": "RB-0018",
+        "title": "Strong link modifiers by economy",
+        "status": "Likely",
+        "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it. An Earth-like world counts as terraformable. A tidally locked planet that goes around several stars at once counts as locked to its star. A moon loses nothing for being locked to its planet. A system with no reserve level on record counts as pristine.",
+        "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+        "page": 55
+      },
+      "RB-0019": {
+        "id": "RB-0019",
+        "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+        "status": "Extracted",
+        "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+        "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+        "page": 57
+      },
+      "RB-0020": {
+        "id": "RB-0020",
+        "title": "Several ports on one body: which port receives the links",
+        "status": "Likely",
+        "statement": "With several ports on or around one body, strong links go to the highest-tier port, or the earliest built if tiers are equal. If only planetary or only orbital ports exist, every port except the earliest-built highest-tier one becomes a supporting facility. If both exist, all planetary ports but one become supporting facilities whatever their tier, and the orbital ports follow the rule above; the remaining planetary port (the oldest top-tier one) forms strong links with the orbital port and passes its links on, but sends no weak links. The guide advises against more than one port per body.",
+        "quote": "In the event multiple ports are present, the highest tier port will be linked to. If both ports are of the same tier, the port which was built first will be selected",
+        "page": 59
+      },
+      "RB-0027": {
+        "id": "RB-0027",
+        "title": "Bodies that cannot carry geological or biological overrides",
+        "status": "Extracted",
+        "statement": "Earth-like worlds, water worlds, ammonia worlds, gas giants and water giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+        "quote": "Note: Gas Giants cannot have geological or biological overrides",
+        "page": 70
+      },
+      "RB-0028": {
+        "id": "RB-0028",
+        "title": "Modifiers also apply to a port's own economies",
+        "status": "Confirmed",
+        "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star, and so does one that goes around several stars at once. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases. A port's own Agriculture does not go below 1.0, whatever takes from it; links have the lower floor of RB-0019.",
+        "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+        "page": 2
+      }
+    },
+    "economies": {
+      "now": [
+        {
+          "site_id": "site-01",
+          "body_ref": "9",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Extraction",
+              "strength": 3.0,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.8,
+                  "source_site_ids": ["site-01"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.2,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0015",
+                    "RB-0017",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ],
+                  "count": null
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 1.1,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-20"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.3,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.3,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 6
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-11", "site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-10",
+          "body_ref": "25",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Industrial",
+              "strength": 2.25,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-10"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-08"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 1.1,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-07"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.3,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.3,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-13",
+                    "site-14",
+                    "site-20",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 6
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-11", "site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-15",
+          "body_ref": "27",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Military",
+              "strength": 1.85,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 1.0,
+                  "source_site_ids": ["site-15"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0009", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-11"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 0.35,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.35,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.35,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-20",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 7
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-16",
+          "body_ref": "belt:100000",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Extraction",
+              "strength": 1.45,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-16"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0009", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.8,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-04"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 0.35,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.35,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.35,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-20",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 7
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-11", "site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-17",
+          "body_ref": "19",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "HighTech",
+              "strength": 2.05,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 1.0,
+                  "source_site_ids": ["site-17"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-21"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-22"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.25,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.25,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-20"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 5
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 1.5,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-17"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Extraction",
+              "strength": 1.45,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-17"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.85,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-11"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "after_plan": [
+        {
+          "site_id": "site-01",
+          "body_ref": "9",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Extraction",
+              "strength": 3.0,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.8,
+                  "source_site_ids": ["site-01"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.2,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0015",
+                    "RB-0017",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ],
+                  "count": null
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 1.1,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-20"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.3,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.3,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 6
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-11", "site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-10",
+          "body_ref": "25",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Industrial",
+              "strength": 2.25,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-10"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-08"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 1.1,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-07"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.3,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.3,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-13",
+                    "site-14",
+                    "site-20",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 6
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-11", "site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-15",
+          "body_ref": "27",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Military",
+              "strength": 1.85,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 1.0,
+                  "source_site_ids": ["site-15"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0009", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-11"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 0.35,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.35,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.35,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-20",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 7
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Extraction",
+              "strength": 0.05,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-16",
+          "body_ref": "belt:100000",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "Extraction",
+              "strength": 1.45,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-16"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0009", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.8,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-04"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                }
+              ]
+            },
+            {
+              "name": "HighTech",
+              "strength": 0.35,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.35,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.35,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-20",
+                    "site-21",
+                    "site-22"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 7
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-11", "site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "site_id": "site-17",
+          "body_ref": "19",
+          "role": "main",
+          "supports": null,
+          "economies": [
+            {
+              "name": "HighTech",
+              "strength": 2.05,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 1.0,
+                  "source_site_ids": ["site-17"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-21"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "strong_link",
+                  "base": 0.4,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.4,
+                  "source_site_ids": ["site-22"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.25,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.25,
+                  "source_site_ids": [
+                    "site-03",
+                    "site-07",
+                    "site-13",
+                    "site-14",
+                    "site-20"
+                  ],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 5
+                }
+              ]
+            },
+            {
+              "name": "Industrial",
+              "strength": 1.5,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-17"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-08", "site-09"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Extraction",
+              "strength": 1.45,
+              "items": [
+                {
+                  "kind": "own",
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4
+                    }
+                  ],
+                  "floored": false,
+                  "value": 1.4,
+                  "source_site_ids": ["site-17"],
+                  "via_site_id": null,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-18"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "Military",
+              "strength": 0.85,
+              "items": [
+                {
+                  "kind": "strong_link",
+                  "base": 0.8,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.8,
+                  "source_site_ids": ["site-19"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                  "count": null
+                },
+                {
+                  "kind": "weak_links",
+                  "base": 0.05,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.05,
+                  "source_site_ids": ["site-11"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-04", "site-06"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1,
+              "items": [
+                {
+                  "kind": "weak_links",
+                  "base": 0.1,
+                  "modifiers": [],
+                  "floored": false,
+                  "value": 0.1,
+                  "source_site_ids": ["site-05", "site-12"],
+                  "via_site_id": null,
+                  "rule_ids": ["RB-0016", "RB-0020"],
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "notes": []
+    },
+    "cargo": {
+      "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+      "first_port": null,
+      "tonnes": 0,
+      "goods": [],
+      "sites": []
+    },
+    "stats": {
+      "now": {
+        "security": 12.0,
+        "tech_level": 44.0,
+        "wealth": 30.0,
+        "standard_of_living": 30.0,
+        "development_level": 56.0
+      },
+      "after_plan": {
+        "security": 12.0,
+        "tech_level": 44.0,
+        "wealth": 30.0,
+        "standard_of_living": 30.0,
+        "development_level": 56.0
+      }
+    },
+    "stats_weighted": {
+      "now": {
+        "security": 9.8,
+        "tech_level": 33.9,
+        "wealth": 24.45,
+        "standard_of_living": 25.8,
+        "development_level": 51.9
+      },
+      "after_plan": {
+        "security": 9.8,
+        "tech_level": 33.9,
+        "wealth": 24.45,
+        "standard_of_living": 25.8,
+        "development_level": 51.9
+      }
+    },
+    "goods": {
+      "now": [
+        {
+          "site_id": "site-01",
+          "market": true,
+          "deciding": ["Extraction", "HighTech"],
+          "level": [],
+          "lead": 100,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "evacuationshelter",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "nonlethalweapons",
+            "pesticides",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits"
+          ],
+          "perhaps": [
+            {
+              "symbol": "foodcartridges",
+              "chance": 64
+            },
+            {
+              "symbol": "cropharvesters",
+              "chance": 54
+            },
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "waterpurifiers",
+              "chance": 10
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-10",
+          "market": true,
+          "deciding": ["Industrial", "HighTech"],
+          "level": [],
+          "lead": 100,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "computercomponents",
+            "cropharvesters",
+            "evacuationshelter",
+            "foodcartridges",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "liquor",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "mineralextractors",
+            "nonlethalweapons",
+            "pesticides",
+            "powergenerators",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits",
+            "waterpurifiers"
+          ],
+          "perhaps": [
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-15",
+          "market": true,
+          "deciding": ["Military", "HighTech"],
+          "level": [],
+          "lead": 25,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "evacuationshelter",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "nonlethalweapons",
+            "pesticides",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits"
+          ],
+          "perhaps": [
+            {
+              "symbol": "foodcartridges",
+              "chance": 64
+            },
+            {
+              "symbol": "cropharvesters",
+              "chance": 54
+            },
+            {
+              "symbol": "mineralextractors",
+              "chance": 37
+            },
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "waterpurifiers",
+              "chance": 10
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-16",
+          "market": true,
+          "deciding": ["Extraction", "Agriculture"],
+          "level": [],
+          "lead": 45,
+          "sells": [
+            "advancedcatalysers",
+            "animalmeat",
+            "beer",
+            "biowaste",
+            "buildingfabricators",
+            "coffee",
+            "evacuationshelter",
+            "fish",
+            "fruitandvegetables",
+            "geologicalequipment",
+            "grain",
+            "heliostaticfurnaces",
+            "liquor",
+            "resonatingseparators",
+            "structuralregulators",
+            "survivalequipment",
+            "tea",
+            "thermalcoolingunits",
+            "water",
+            "wine"
+          ],
+          "perhaps": [
+            {
+              "symbol": "autofabricators",
+              "chance": 82
+            },
+            {
+              "symbol": "foodcartridges",
+              "chance": 64
+            },
+            {
+              "symbol": "robotics",
+              "chance": 56
+            },
+            {
+              "symbol": "medicaldiagnosticequipment",
+              "chance": 47
+            },
+            {
+              "symbol": "microcontrollers",
+              "chance": 41
+            },
+            {
+              "symbol": "nonlethalweapons",
+              "chance": 37
+            },
+            {
+              "symbol": "reactivearmour",
+              "chance": 19
+            },
+            {
+              "symbol": "pesticides",
+              "chance": 16
+            },
+            {
+              "symbol": "waterpurifiers",
+              "chance": 10
+            },
+            {
+              "symbol": "terrainenrichmentsystems",
+              "chance": 6
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-17",
+          "market": true,
+          "deciding": ["HighTech", "Industrial"],
+          "level": [],
+          "lead": 5,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "computercomponents",
+            "cropharvesters",
+            "evacuationshelter",
+            "foodcartridges",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "liquor",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "mineralextractors",
+            "nonlethalweapons",
+            "pesticides",
+            "powergenerators",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits",
+            "waterpurifiers"
+          ],
+          "perhaps": [
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        }
+      ],
+      "after_plan": [
+        {
+          "site_id": "site-01",
+          "market": true,
+          "deciding": ["Extraction", "HighTech"],
+          "level": [],
+          "lead": 100,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "evacuationshelter",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "nonlethalweapons",
+            "pesticides",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits"
+          ],
+          "perhaps": [
+            {
+              "symbol": "foodcartridges",
+              "chance": 64
+            },
+            {
+              "symbol": "cropharvesters",
+              "chance": 54
+            },
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "waterpurifiers",
+              "chance": 10
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-10",
+          "market": true,
+          "deciding": ["Industrial", "HighTech"],
+          "level": [],
+          "lead": 100,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "computercomponents",
+            "cropharvesters",
+            "evacuationshelter",
+            "foodcartridges",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "liquor",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "mineralextractors",
+            "nonlethalweapons",
+            "pesticides",
+            "powergenerators",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits",
+            "waterpurifiers"
+          ],
+          "perhaps": [
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-15",
+          "market": true,
+          "deciding": ["Military", "HighTech"],
+          "level": [],
+          "lead": 25,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "evacuationshelter",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "nonlethalweapons",
+            "pesticides",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits"
+          ],
+          "perhaps": [
+            {
+              "symbol": "foodcartridges",
+              "chance": 64
+            },
+            {
+              "symbol": "cropharvesters",
+              "chance": 54
+            },
+            {
+              "symbol": "mineralextractors",
+              "chance": 37
+            },
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "waterpurifiers",
+              "chance": 10
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-16",
+          "market": true,
+          "deciding": ["Extraction", "Agriculture"],
+          "level": [],
+          "lead": 45,
+          "sells": [
+            "advancedcatalysers",
+            "animalmeat",
+            "beer",
+            "biowaste",
+            "buildingfabricators",
+            "coffee",
+            "evacuationshelter",
+            "fish",
+            "fruitandvegetables",
+            "geologicalequipment",
+            "grain",
+            "heliostaticfurnaces",
+            "liquor",
+            "resonatingseparators",
+            "structuralregulators",
+            "survivalequipment",
+            "tea",
+            "thermalcoolingunits",
+            "water",
+            "wine"
+          ],
+          "perhaps": [
+            {
+              "symbol": "autofabricators",
+              "chance": 82
+            },
+            {
+              "symbol": "foodcartridges",
+              "chance": 64
+            },
+            {
+              "symbol": "robotics",
+              "chance": 56
+            },
+            {
+              "symbol": "medicaldiagnosticequipment",
+              "chance": 47
+            },
+            {
+              "symbol": "microcontrollers",
+              "chance": 41
+            },
+            {
+              "symbol": "nonlethalweapons",
+              "chance": 37
+            },
+            {
+              "symbol": "reactivearmour",
+              "chance": 19
+            },
+            {
+              "symbol": "pesticides",
+              "chance": 16
+            },
+            {
+              "symbol": "waterpurifiers",
+              "chance": 10
+            },
+            {
+              "symbol": "terrainenrichmentsystems",
+              "chance": 6
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        },
+        {
+          "site_id": "site-17",
+          "market": true,
+          "deciding": ["HighTech", "Industrial"],
+          "level": [],
+          "lead": 5,
+          "sells": [
+            "advancedcatalysers",
+            "agriculturalmedicines",
+            "autofabricators",
+            "basicmedicines",
+            "bioreducinglichen",
+            "biowaste",
+            "buildingfabricators",
+            "computercomponents",
+            "cropharvesters",
+            "evacuationshelter",
+            "foodcartridges",
+            "geologicalequipment",
+            "hazardousenvironmentsuits",
+            "heliostaticfurnaces",
+            "liquor",
+            "medicaldiagnosticequipment",
+            "microcontrollers",
+            "mineralextractors",
+            "nonlethalweapons",
+            "pesticides",
+            "powergenerators",
+            "reactivearmour",
+            "resonatingseparators",
+            "robotics",
+            "structuralregulators",
+            "survivalequipment",
+            "terrainenrichmentsystems",
+            "thermalcoolingunits",
+            "waterpurifiers"
+          ],
+          "perhaps": [
+            {
+              "symbol": "fruitandvegetables",
+              "chance": 32
+            },
+            {
+              "symbol": "coffee",
+              "chance": 26
+            },
+            {
+              "symbol": "tea",
+              "chance": 12
+            },
+            {
+              "symbol": "animalmeat",
+              "chance": 4
+            },
+            {
+              "symbol": "water",
+              "chance": 4
+            },
+            {
+              "symbol": "battleweapons",
+              "chance": null
+            },
+            {
+              "symbol": "combatstabilisers",
+              "chance": null
+            }
+          ],
+          "too_close": []
+        }
+      ]
+    },
+    "next_port_cost_now": {
+      "t2": 5,
+      "t3": 12
+    }
+  },
+  "answers": {
+    "site-16:basicmedicines": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": ["site-01", "site-10", "site-15", "site-17"],
+      "ways": [
+        {
+          "where": "here",
+          "builds": [
+            {
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "0",
+              "slot_kind": "orbital"
+            },
+            {
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "0",
+              "slot_kind": "orbital"
+            }
+          ],
+          "tonnes": 13442,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "earn_t2": 2,
+          "earn_t3": 0,
+          "t2_after": 2,
+          "t3_after": 7,
+          "blocked": false,
+          "reasons": ["SLOTS_UNKNOWN"],
+          "word": "sells",
+          "chance": null,
+          "lead": 35,
+          "before": [
+            {
+              "name": "Extraction",
+              "strength": 1.45
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.8
+            },
+            {
+              "name": "HighTech",
+              "strength": 0.35
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1
+            },
+            {
+              "name": "Military",
+              "strength": 0.1
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1
+            }
+          ],
+          "after": [
+            {
+              "name": "Extraction",
+              "strength": 1.45
+            },
+            {
+              "name": "HighTech",
+              "strength": 1.15
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.8
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1
+            },
+            {
+              "name": "Military",
+              "strength": 0.1
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-16",
+              "gains": [
+                "agriculturalmedicines",
+                "autofabricators",
+                "basicmedicines",
+                "bioreducinglichen",
+                "hazardousenvironmentsuits",
+                "medicaldiagnosticequipment",
+                "microcontrollers",
+                "nonlethalweapons",
+                "pesticides",
+                "reactivearmour",
+                "robotics",
+                "terrainenrichmentsystems"
+              ],
+              "losses": [
+                "animalmeat",
+                "beer",
+                "coffee",
+                "fish",
+                "fruitandvegetables",
+                "grain",
+                "liquor",
+                "tea",
+                "water",
+                "wine"
+              ]
+            }
+          ]
+        }
+      ],
+      "cannot_here": null,
+      "cannot_elsewhere": "not_enough_room"
+    },
+    "site-16:steel": {
+      "word": "no",
+      "chance": null,
+      "already": false,
+      "sold_at": [],
+      "ways": [],
+      "cannot_here": "no_room",
+      "cannot_elsewhere": "not_enough_room"
+    },
+    "site-16:battleweapons": {
+      "word": "perhaps",
+      "chance": null,
+      "already": false,
+      "sold_at": [],
+      "ways": [
+        {
+          "where": "here",
+          "builds": [
+            {
+              "facility_id": "orbital_installation_pirate_base",
+              "body_ref": "0",
+              "slot_kind": "orbital"
+            },
+            {
+              "facility_id": "orbital_installation_pirate_base",
+              "body_ref": "0",
+              "slot_kind": "orbital"
+            },
+            {
+              "facility_id": "orbital_installation_pirate_base",
+              "body_ref": "0",
+              "slot_kind": "orbital"
+            }
+          ],
+          "tonnes": 20163,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "earn_t2": 3,
+          "earn_t3": 0,
+          "t2_after": 3,
+          "t3_after": 7,
+          "blocked": false,
+          "reasons": ["SLOTS_UNKNOWN"],
+          "word": "perhaps",
+          "chance": null,
+          "lead": 40,
+          "before": [
+            {
+              "name": "Extraction",
+              "strength": 1.45
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.8
+            },
+            {
+              "name": "HighTech",
+              "strength": 0.35
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1
+            },
+            {
+              "name": "Military",
+              "strength": 0.1
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1
+            }
+          ],
+          "after": [
+            {
+              "name": "Extraction",
+              "strength": 1.45
+            },
+            {
+              "name": "Contraband",
+              "strength": 1.2
+            },
+            {
+              "name": "Agriculture",
+              "strength": 0.8
+            },
+            {
+              "name": "HighTech",
+              "strength": 0.35
+            },
+            {
+              "name": "Industrial",
+              "strength": 0.1
+            },
+            {
+              "name": "Military",
+              "strength": 0.1
+            },
+            {
+              "name": "Tourism",
+              "strength": 0.1
+            }
+          ],
+          "ports": [
+            {
+              "site_id": "site-16",
+              "gains": [],
+              "losses": [
+                "animalmeat",
+                "coffee",
+                "fish",
+                "fruitandvegetables",
+                "grain",
+                "tea",
+                "water"
+              ]
+            }
+          ]
+        }
+      ],
+      "cannot_here": null,
+      "cannot_elsewhere": "not_enough_room"
+    }
+  }
+}

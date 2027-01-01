@@ -788,6 +788,19 @@ async def bodies(
     )
 
 
+#: The most the game shows for one economy of a port: 999%. Of 13,290 market
+#: readings seven read exactly 999 and none read more.
+GAME_SHOWS_AT_MOST = 9.99
+
+
+def as_the_game_shows(strength: float) -> float:
+    """An economy's strength as it is sent to a page: the engine's own figure,
+    but no more than the game shows. Only for what is sent. The engine and the
+    layout solver keep the whole figure, and the parts it is made of
+    (``items``) are sent whole too, so they can add up to more."""
+    return min(strength, GAME_SHOWS_AT_MOST)
+
+
 def _port_economy(port: PortEconomy) -> PortEconomyV1:
     return PortEconomyV1(
         site_id=port.site_id,
@@ -797,7 +810,7 @@ def _port_economy(port: PortEconomy) -> PortEconomyV1:
         economies=[
             EconomyV1(
                 name=economy.name,
-                strength=economy.strength,
+                strength=as_the_game_shows(economy.strength),
                 items=[
                     EconomyItemV1(**{
                         **asdict(item),
