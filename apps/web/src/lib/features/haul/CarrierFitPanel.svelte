@@ -96,7 +96,7 @@
     /** The ticks there are once Add it or Take it off has done its work. */
     ticks?: string;
   }>({ for: '', carrier: null, apart: null });
-  const ticksOf = (ids: Iterable<string>): string => [...ids].sort().join(',');
+  const ticksOf = (ids: readonly string[]): string => [...ids].sort().join(',');
   const ticks = $derived(
     ticksOf(builds.filter(isPlanned).map((build) => build.planned.id)),
   );
@@ -314,17 +314,16 @@
   /** Puts planned builds on the load shown, or takes them off: on the carrier
    * that is shown. */
   function tick(these: readonly PlannedBuild[], on: boolean): void {
-    const ids = new Set(
-      builds.filter(isPlanned).map((build) => build.planned.id),
-    );
-    for (const { planned } of these)
-      if (on) ids.add(planned.id);
-      else ids.delete(planned.id);
+    const moved = these.map(({ planned }) => planned.id);
+    const others = builds
+      .filter(isPlanned)
+      .map((build) => build.planned.id)
+      .filter((id) => !moved.includes(id));
     pressed = {
       for: namedKey,
       carrier: carrier?.carrier_id ?? null,
       apart: null,
-      ticks: ticksOf(ids),
+      ticks: ticksOf(on ? [...others, ...moved] : others),
     };
     onplan?.(these, on);
   }
