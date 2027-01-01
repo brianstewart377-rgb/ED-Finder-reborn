@@ -385,7 +385,7 @@ def _fuel(panel: Panel, fuel: str, below_the_next: bool = False) -> None:
 
 
 def _stop(panel: Panel, stop: Any) -> None:
-    for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 1),
+    for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 2),
                                 (stop.buy, ORANGE, 3), (stop.gone, RED, 2)):
         panel.lines(words, colour, rows)
 
