@@ -139,7 +139,11 @@ EDFINDER_GALAXY_SCORES is "on", `run` also works through that list each time
 (the Find-row update, `score`), whether or not Spansh had anything new. So a
 night when that fails is made up by the next run. (The setting keeps the name
 it had when the step gave each system new scores, until step 8 of the ratings
-rebuild retired them.)
+rebuild retired them.) It is "on" unless deploy.conf or the environment says
+"off". With it off the galaxy is brought up to date and Find is not: its rows,
+facts and lists stay as they were, and the run would still end well. So a
+`run` with it off says so every time, and from the third night of it the run
+counts as failed, so that an email says so.
 
     --limit N    stop after N systems (for timing a very big file)
     --since D    catch-up: save the systems changed on or after this day
@@ -221,7 +225,10 @@ DEFAULTS: Dict[str, str] = {
     "EDFINDER_NETWORK": "edfinder-v3-production",
     "EDFINDER_API_ENV_FILE": "/etc/ed-finder/v3-production/api.env",
     # "on": `run` also writes the Find rows of the systems on the waiting list.
-    "EDFINDER_GALAXY_SCORES": "off",
+    # On unless a machine's own deploy.conf says off: a machine set up afresh
+    # must not bring the galaxy up to date every night and never Find. Where it
+    # is off, every `run` says so, and the third night of it is a failed run.
+    "EDFINDER_GALAXY_SCORES": "on",
     # Where the state refresh keeps Spansh's stations file (as in
     # state_refresh.py), for `markets`.
     "EDFINDER_REFRESH_DIR": fetch.DEFAULTS["EDFINDER_REFRESH_DIR"],
@@ -344,6 +351,8 @@ RULES_SQL = (
 STANDS_STILL_AFTER = timedelta(days=3, hours=12)
 # One night that is cut off is made good by the next. This many in a row are not.
 MARKETS_CUT_NIGHTS = 3
+# The Find-row update switched off: the night from which a `run` counts as failed.
+SCORES_OFF_NIGHTS = 3
 
 
 class UpdateError(Exception):
@@ -413,6 +422,11 @@ class Settings:
     @property
     def record(self) -> Path:
         return self.directory / "last-applied.json"
+
+    @property
+    def scores_off_record(self) -> Path:
+        """The nights on which `run` found the Find-row update switched off, since it was last on."""
+        return self.directory / "find-rows-off.json"
 
     @property
     def markets_record(self) -> Path:
@@ -1018,6 +1032,42 @@ def catch_up(settings: Settings, since: Optional[date], limit: Optional[int]) ->
     return 0
 
 
+def find_rows_switched_off(settings: Settings, today: date) -> int:
+    """`run` has done its work on the galaxy, and the Find-row update is switched
+    off. That is said every time, and the third night of it is a failed run: with
+    nothing said, Find would stand still for good while every run ended well."""
+    record = fetch.read_record(settings.scores_off_record)
+    kept = record.get("nights")
+    nights = [str(one) for one in kept] if isinstance(kept, list) else []
+    if today.isoformat() not in nights:
+        nights.append(today.isoformat())
+        fetch.write_record(settings.scores_off_record, {"nights": nights})
+    say("The Find-row update is switched OFF (EDFINDER_GALAXY_SCORES=off, in %s or in the environment). "
+        "The galaxy is brought up to date, but Find is not: its rows, facts and lists stay as they were. "
+        "This is night %d of that." % (HERE / "deploy.conf", len(nights)))
+    if len(nights) < SCORES_OFF_NIGHTS:
+        say("If it is off on purpose, there is nothing to do; from night %d this run counts as failed, "
+            "so that it is not forgotten." % SCORES_OFF_NIGHTS)
+        return 0
+    say("FAILED: the Find-row update has been switched off for %d nights. Find has not been brought up to "
+        "date since %s. To switch it on, make the line in %s read EDFINDER_GALAXY_SCORES=on (or take the line "
+        "out: on is the usual setting). The next run then works through everything that has waited."
+        % (len(nights), nights[0], HERE / "deploy.conf"))
+    return 1
+
+
+def find_rows_after_run(settings: Settings, version: Dict[str, Any]) -> int:
+    """What `run` does for Find once the galaxy is up to date: the Find-row
+    update, or the word that it is switched off."""
+    if not settings.scores:
+        return find_rows_switched_off(settings, right_now().astimezone(timezone.utc).date())
+    try:
+        settings.scores_off_record.unlink()
+    except OSError:
+        pass  # it was not off before
+    return finished(run_job(settings, "score", version, None), "Find-row update")
+
+
 def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
               since: Optional[date] = None) -> int:
     settings.directory.mkdir(parents=True, exist_ok=True)
@@ -1056,8 +1106,8 @@ def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
             check_reach(settings, url, version)
         if mode == "run" and limit is None and applied:
             say("Spansh has published nothing new since the last update. "
-                + ("Looking at the waiting list ..." if settings.scores else "Nothing to do."))
-            code = finished(run_job(settings, "score", version, None), "Find-row update") if settings.scores else 0
+                + ("Looking at the waiting list ..." if settings.scores else "Nothing to apply."))
+            code = find_rows_after_run(settings, version)
             return code or stands_still("galaxy file", covered_until(settings), right_now())
 
         name = fetch.file_name(url)
@@ -1081,9 +1131,7 @@ def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
         fetch.write_record(settings.record, {"applied": version})
         if not settings.url:
             tidy(settings, name)
-        if settings.scores:
-            return finished(run_job(settings, "score", version, None), "Find-row update")
-    return 0
+        return find_rows_after_run(settings, version)
 
 
 def finished(code: int, what: str) -> int:

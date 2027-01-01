@@ -1120,9 +1120,16 @@ describe('What a member does on the Exobiology page', () => {
         cy.contains('[data-testid=exo-go]', 'Done, copy the next');
         cy.then(() => (flies = first));
         lookAgain(9);
-        cy.get('[data-testid=exo-next]').should(
-          'contain.text',
-          'You are at it',
+        // There: its name is not offered again, and what lives there is one
+        // press away.
+        cy.get('[data-testid=exo-next]')
+          .should('contain.text', 'You are here')
+          .and('not.contain.text', 'Next target');
+        cy.contains('[data-testid=exo-go]', 'Done here, copy the next');
+        cy.get('[data-testid=exo-life-here]').should(
+          'have.attr',
+          'href',
+          `/system?system=${first.system.id64}#life`,
         );
         cy.get('[data-testid=exo-last-place]').should(
           'contain.text',
