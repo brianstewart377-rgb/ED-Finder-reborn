@@ -34,6 +34,7 @@ from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exobiology-my-samples.json"
 DIED_FIXTURE = FIXTURE.with_name("exobiology-my-samples-died.json")
+TWICE_FIXTURE = FIXTURE.with_name("exobiology-my-samples-died-twice.json")
 DAY = "2026-12-{:02}T12:00:00Z".format
 
 
@@ -442,7 +443,7 @@ def test_every_death_takes_the_samples_and_a_lost_ship_the_scans(came_back, ship
     assert found.last_death.ship_lost is (ship_lost and len(came_back) < 2)
 
 
-# -- what the last death took ---------------------------------------------------------
+# -- what a death took --------------------------------------------------------------
 
 BOTH = (j.scanned(j.WU_F_A2, DAY(1)), j.sampled("Concha Labiata", j.WU_F_A2, DAY(1), logged=False),
         j.scanned(j.YU_P_D4, DAY(2)), j.sampled("Stratum Tectonicas", j.YU_P_D4, DAY(2), logged=True))
@@ -450,7 +451,7 @@ DEAD, BACK = j.changed(j.DIED, DAY(3)), j.changed(j.RECOVER, "2026-12-03T12:04:0
 
 
 def went(*lines, said=None) -> list[tuple[str, str | None, bool]]:
-    """Of what the last death took: the species, the planet and whether it was taken again."""
+    """Of what the deaths took, the newest first: the species, the planet and whether it was taken again."""
     found = view(*lines) if said is None else my_samples.views(j.read_from({j.FIRST: list(lines)}, said={j.FIRST: said}))[0]
     return [(one.name, one.body_name, again) for lost in found.taken for one, again in lost.samples]
 
@@ -493,11 +494,67 @@ def test_what_is_told_of_the_last_death_and_for_how_long(before, after, told):
     assert [(name, again) for name, _, again in went(*BOTH, *before, DEAD, BACK, *after)] == told
 
 
-def test_only_the_last_death_is_told_and_one_that_took_nothing_tells_nothing():
-    again = j.changed(j.DIED, DAY(5))
-    assert went(*BOTH, DEAD, BACK, again) == []
-    later = j.sampled("Frutexa Acus", j.WU_F_A3, DAY(4))
-    assert [name for name, _, _ in went(*BOTH, DEAD, BACK, later, again)] == ["Frutexa Acus"]
+def deaths(*lines) -> list[tuple[int, list[tuple[str, bool]]]]:
+    """The day of each death that is told, and what it took."""
+    return [(lost.death.at.day, [(one.name, again) for one, again in lost.samples]) for lost in view(*lines).taken]
+
+
+STRATUM, CONCHA, FRUTEXA = "Stratum Tectonicas", "Concha Labiata", "Frutexa Acus"
+LATER, AGAIN = j.sampled(FRUTEXA, j.WU_F_A3, DAY(4)), j.changed(j.DIED, DAY(5))
+
+
+@pytest.mark.parametrize("after, told", [
+    # Died again with nothing on board: what the first took is still told, and nothing of the second.
+    ([AGAIN], [(3, [(STRATUM, False), (CONCHA, False)])]),
+    # With another one on board: each of the two with its own, the newest first.
+    ([LATER, AGAIN], [(5, [(FRUTEXA, False)]), (3, [(STRATUM, False), (CONCHA, False)])]),
+    # One of the first taken again and lost again: it is the second's to take, and ticked in the first.
+    ([j.sampled(CONCHA, j.WU_F_A2, DAY(4)), AGAIN], [(5, [(CONCHA, False)]), (3, [(STRATUM, False), (CONCHA, True)])]),
+    # Taken once more since: ticked in both, and the second is gone with that.
+    ([j.sampled(CONCHA, j.WU_F_A2, DAY(4)), AGAIN, j.sampled(CONCHA, j.WU_F_A2, DAY(6))],
+     [(3, [(STRATUM, False), (CONCHA, True)])]),
+    # All of the first taken again and lost again: all of it is the second's.
+    ([j.sampled(CONCHA, j.WU_F_A2, DAY(4)), j.sampled(STRATUM, j.YU_P_D4, DAY(4)), AGAIN],
+     [(5, [(STRATUM, False), (CONCHA, False)])]),
+    # The second's taken again: the first's is still told.
+    ([LATER, AGAIN, j.sampled(FRUTEXA, j.WU_F_A3, DAY(6))], [(3, [(STRATUM, False), (CONCHA, False)])]),
+    # Two weeks of play after the first, and not yet after the second.
+    ([LATER, AGAIN, j.scanned(j.YR_U_3, "2026-12-17T12:00:01Z")], [(5, [(FRUTEXA, False)])]),
+    ([LATER, AGAIN, j.scanned(j.YR_U_3, "2026-12-19T12:00:01Z")], []),
+], ids=["took nothing", "two losses", "lost twice", "lost twice, taken since", "all lost twice", "the second again",
+        "two weeks after the first", "two weeks after both"])
+def test_who_dies_again_before_it_is_sampled_again_is_told_of_both(after, told):
+    lines = [*BOTH, DEAD, BACK, *after]
+    assert deaths(*lines) == told
+    # One truth: each death has the count the flight log has of it,
+    log = f.losses(lines, [j.written_at(one) for one in lines if one["event"] == "Died"])
+    found = view(*lines).taken
+    assert all((len(lost.samples), lost.older) == (log[lost.death.at].samples, log[lost.death.at].older) for lost in found)
+    # and what is left of all of them is what the target list offers again, each of it once.
+    left = [my_samples._place(one.sample) for lost in found for one, again in lost.samples if not again]
+    assert len(left) == len(set(left)) and set(left) <= my_samples.went_with_a_death(j.rows(lines))
+    if "2026-12-1" not in lines[-1]["timestamp"]:
+        assert set(left) == my_samples.went_with_a_death(j.rows(lines))
+
+
+def test_five_deaths_are_told_and_looked_into_and_no_more():
+    places = (j.WU_F_A2, j.WU_F_A3, j.YU_P_D4, j.YR_U_3)
+    names = (CONCHA, FRUTEXA)
+    lines = [one for day in range(1, 8) for one in (
+        j.sampled(names[day // 4], places[day % 4], f"2026-12-{day:02}T10:00:00Z"), j.changed(j.DIED, DAY(day)))]
+    assert [day for day, _ in deaths(*lines)] == [7, 6, 5, 4, 3]
+    # Before each of those five one search for missing time, and for no death that has nothing to tell.
+    looked: list[datetime] = []
+    j.taken_from(lines, j.carried_by(lines), j.written_at(lines[-1]), looked=looked)
+    assert [at.day for at in looked] == [7, 6, 5, 4, 3]
+    looked.clear()
+    lines = [*lines, j.sampled(names[7 // 4], places[7 % 4], DAY(8))]
+    j.taken_from(lines, j.carried_by(lines), j.written_at(lines[-1]), looked=looked)
+    assert [at.day for at in looked] == [6, 5, 4, 3, 2]
+    # Two weeks on it costs nothing.
+    looked.clear()
+    lines = [*lines, j.scanned(j.YR_U_3, DAY(30))]
+    assert j.taken_from(lines, j.carried_by(lines), j.written_at(lines[-1]), looked=looked) == [] == looked
 
 
 def test_what_they_said_was_off_the_board_did_not_go_with_the_death():
@@ -527,6 +584,15 @@ def test_each_commanders_death_is_their_own_and_together_has_them_all():
         one.commander for one in first.taken]
     assert together.taken[0].journal_fid == j.FIDS[j.FIRST]
     assert [one.name for one in second.samples] == ["Osseus Spiralis"]
+
+
+def test_together_has_the_deaths_of_all_the_newest_first():
+    story = {j.FIRST: [*BOTH, DEAD, BACK, LATER, AGAIN],
+             j.SECOND: [j.sampled("Osseus Spiralis", j.YR_U_3, DAY(1)), j.changed(j.DIED, DAY(4))]}
+    together, first, second = my_samples.views(j.read_from(story))
+    assert [(one.commander, one.death.at.day) for one in together.taken] == [
+        ("Test Pilot", 5), ("Second Pilot", 4), ("Test Pilot", 3)]
+    assert [len(one.taken) for one in (first, second)] == [2, 1]
 
 
 def test_what_is_sampled_after_a_death_is_on_board():
@@ -881,6 +947,7 @@ def test_the_browser_journeys_answer_is_this_codes_own():
     PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_my_samples"""
     assert json.loads(FIXTURE.read_text(encoding="utf-8")) == recorded()
     assert json.loads(DIED_FIXTURE.read_text(encoding="utf-8")) == recorded(j.DIED_STORY)
+    assert json.loads(TWICE_FIXTURE.read_text(encoding="utf-8")) == recorded(j.DIED_TWICE_STORY)
 
 
 def test_the_recorded_answer_after_a_death_names_what_went_and_where():
@@ -1078,3 +1145,4 @@ def test_a_planet_with_more_left_to_sample_stays_for_the_rest():
 if __name__ == "__main__":
     FIXTURE.write_text(json.dumps(recorded(), indent=2) + "\n", encoding="utf-8")
     DIED_FIXTURE.write_text(json.dumps(recorded(j.DIED_STORY), indent=2) + "\n", encoding="utf-8")
+    TWICE_FIXTURE.write_text(json.dumps(recorded(j.DIED_TWICE_STORY), indent=2) + "\n", encoding="utf-8")
