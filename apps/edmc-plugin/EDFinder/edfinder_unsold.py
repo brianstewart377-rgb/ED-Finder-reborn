@@ -19,7 +19,7 @@ from typing import Any, Mapping, NamedTuple, Optional
 from edfinder_journal import seconds_of
 from edfinder_life import millions
 
-# Below it nothing is said.
+# Below it nothing is said, but in the warning about the SRV.
 WORTH_SAYING = 100_000_000
 # A list that nobody asks for does not grow for ever.
 KEPT = 200
@@ -134,14 +134,18 @@ class Unsold:
                                                    for name in ("sell_at", "sell_at_large_pad")) if found)
             one.since = [(when, much) for when, much in one.since if when > as_of]
 
-    def words(self, fid: Optional[str]) -> str:
-        """"312 M", from a hundred million on."""
+    def words(self, fid: Optional[str], any_amount: bool = False) -> str:
+        """"312 M", from a hundred million on. With ``any_amount`` less than that is said too: "1.4 M",
+        and never "0 M"; still nothing where there is nothing to lose."""
         with self.lock:
             one = self.each.get(fid or "")
             if one is None or one.worth is None or one.gone_at > one.as_of:
                 return ""
             total = one.worth + sum(much for when, much in one.since if when > one.as_of)
-        return "%s M" % millions(total) if total >= WORTH_SAYING else ""
+        if total < (1 if any_amount else WORTH_SAYING):
+            return ""
+        said = millions(total)
+        return "%s M" % said if said != "0" else "under 0.1 M"
 
     def perhaps_sold(self, fid: Optional[str]) -> str:
         """That some of it may be sold already. Nothing while ``words`` says nothing."""

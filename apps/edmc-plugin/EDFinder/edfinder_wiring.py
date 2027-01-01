@@ -144,6 +144,13 @@ def _on_board() -> "tuple[str, tuple[Buyer, ...]]":
     return _unsold.words(fid), tuple(one.seen_from(_where) for one in _unsold.where(fid))
 
 
+def _to_lose() -> str:
+    """The same sum for the SRV's warning, which says it however small it is: there it is about to be lost."""
+    if _unsold is None or _life is None or not _explore_choice().deaths():
+        return ""
+    return _unsold.words(_life.shown_fid(), any_amount=True)
+
+
 def _perhaps_sold() -> str:
     """Beside that figure: why it may be too much."""
     if _unsold is None or _life is None or not _on_board()[0]:
@@ -205,7 +212,7 @@ def _srv_warning() -> Any:
     if _srv is None or (_game_runs is not None and not _game_runs()):
         # With the game gone there is no SRV to warn of, whatever was counted when it went.
         return None
-    return _srv.warning(lambda: _on_board()[0])
+    return _srv.warning(_to_lose)
 
 
 def _new_notes() -> "list[Note]":

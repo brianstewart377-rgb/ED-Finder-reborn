@@ -264,6 +264,12 @@ decided. The words on the page are in the pull requests.
   the game with "Draw what to do here over the game" unticked too: it has its
   own box. Seen in the real EDMC here, in its three looks; not tried in the
   game, on Windows, or with the real overlay program.
+- **The SRV's warning says any amount on board (the owner, 1 January 2027).**
+  "Samples on board" is said from 100 million on, which he chose; so the red
+  block said nothing of 60 million that were about to be lost. In that warning
+  alone it is now any amount ("1.4 M", "under 0.1 M"), and nothing where there
+  is nothing on board. The line under its box in Settings says that it is
+  drawn over the game with "Draw what to do here over the game" unticked too.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took

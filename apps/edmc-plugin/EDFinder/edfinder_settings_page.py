@@ -34,7 +34,7 @@ WIDE = 700
 STOPS_ADDRESS = "/api/v1/plugin/route"
 # The one plain line under the SRV's box, with an overlay plugin there and without one.
 SRV_SHORT = "In EDMC's main window. Nothing is sent."
-SRV_SHORT_OVER = "In EDMC's main window, and over the game while \"%s\" is ticked. Nothing is sent." % DRAW_HERE
+SRV_SHORT_OVER = "In EDMC's main window and over the game, also with \"%s\" unticked. Nothing is sent." % DRAW_HERE
 # The SRV's box in the line that says what was saved: its own first words, which have no comma in them.
 SRV_SAVED = SRV_WARN.split(",")[0]
 # Every box of the tab, in its order, with its words in "Saved ... Ticked:" (_save_all). A test holds
