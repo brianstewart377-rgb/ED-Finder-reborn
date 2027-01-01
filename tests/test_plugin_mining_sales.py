@@ -168,6 +168,13 @@ def test_what_goes_to_a_carrier_is_no_sale_for_merits():
     assert one.one.each[MY_FID].run is None and one.lines() == []
 
 
+def test_after_a_journal_without_a_name_no_later_line_is_of_that_sale_and_no_docking_stands():
+    one = started().mined(platinum=20).say(DOCKED, sold())
+    one.one.nobodys("MarketSell")
+    one.say(gained(781))
+    assert one.lines() == [] and one.one.each[MY_FID].run is None and one.one.each[MY_FID].berth is None
+
+
 def test_what_was_bought_is_no_sale_of_a_miner():
     one = started().mined(platinum=10).say(DOCKED, {"event": "MarketBuy", "Type": "gold", "Count": 9}, sold("gold", 9), gained(700))
     assert one.one.each[MY_FID].run is None
