@@ -89,6 +89,36 @@ def worth(port: dict, hold: int, how: tuple[str, ...] = MINED) -> int:
     return max(price * min(tonnes, hold) for good, (price, tonnes) in port["goods"].items() if good in how)
 
 
+# -- which rings and mines are given, without a database ----------------------------------------
+
+
+def a_ring(name: str, *spots: str, arrival: float = 100.0) -> mining_places.Ring:
+    return mining_places.Ring({"name": name, "arrival_ls": arrival}, dict.fromkeys(spots, 1))
+
+
+WANTS = [mining_places.Port({}, tuple(mining_places.Good(good, good, 1_000, 500) for good in ("platinum", "monazite", "musgravite")))]
+CORE_RINGS = [a_ring(f"Test {number} A Ring", "monazite", "musgravite") for number in range(mining_places.RINGS)]
+
+
+def test_the_ring_for_the_members_way_of_mining_is_not_cut_off_for_eight_of_the_other():
+    """Nine rings, and eight are given: the one with platinum is the furthest out and has one kind of hotspot, not two."""
+    platinum = a_ring("Test 9 A Ring", "platinum", arrival=9_000.0)
+    rings = [*CORE_RINGS, platinum]
+    assert mining_places.best_rings(rings, WANTS, "laser") == (platinum, *CORE_RINGS[:-1])
+    assert mining_places.best_rings(rings, WANTS, "core")[0] == CORE_RINGS[0] and platinum not in mining_places.best_rings(rings, WANTS, "core")
+    # What else is wanted comes before what nobody wants, and that before none on record.
+    other, bare = a_ring("Test 10 A Ring", "tritium", arrival=1.0), a_ring("Test 11 A Ring", arrival=0.5)
+    assert mining_places.best_rings([bare, other, CORE_RINGS[0], platinum], WANTS, "laser") == (platinum, CORE_RINGS[0], other, bare)
+
+
+def test_the_mine_for_the_members_way_of_mining_is_not_cut_off_for_three_nearer_ones_of_the_other():
+    near = [mining_places.Mine({"name": "Test"}, (CORE_RINGS[number],), 2.0 + number) for number in range(mining_places.MINES)]
+    bare = mining_places.Mine({"name": "Test"}, (a_ring("Test 11 A Ring"),), 1.0)
+    platinum = mining_places.Mine({"name": "Test"}, (a_ring("Test 9 A Ring", "platinum"),), 19.0)
+    assert mining_places.best_mines([bare, *near, platinum], WANTS, "laser") == (platinum, *near[:2])
+    assert mining_places.best_mines([bare, *near, platinum], WANTS, "core") == (near[0], near[1], near[2])
+
+
 # -- the site -----------------------------------------------------------------------------------
 
 

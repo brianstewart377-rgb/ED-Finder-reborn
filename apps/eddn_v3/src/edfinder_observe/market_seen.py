@@ -321,12 +321,13 @@ class MarketSeen:
                 # An empty list would read every shelf as empty.
                 self._numbers = dict(conn.execute(_LIST_SQL).fetchall()) or None
                 self._mined = None
-                if conn.execute(_COLUMNS_SQL).fetchone()[0]:
+                columns = conn.execute(_COLUMNS_SQL).fetchone()[0]
+                if columns:
                     mined = dict(conn.execute(_MINED_SQL, (list(MINED),)).fetchall())
                     # With one missing from the list it would read as not wanted.
                     self._mined = mined if len(mined) == len(MINED) else None
                 self._list_at = self._clock()
-                self._metrics.mined_kept(self._mined is not None)
+                self._metrics.mined_kept(columns, self._mined is not None)
             if not waiting:
                 return 0, 0
             markets = [one.market_id for one in waiting]

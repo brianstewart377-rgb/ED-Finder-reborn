@@ -44,7 +44,7 @@ How = Literal["laser", "core", "all"]
 Row = Mapping[str, Any]
 Here = tuple[float, float, float]
 
-# The goods that decide which ports are the best, by how the member mines. A port that wants none of them is left out.
+# The goods that decide which ports, rings and mines are the best, by how the member mines. A port that wants none of them is left out.
 COUNTED: Final[Mapping[How, Sequence[str]]] = {"laser": LASER, "core": CORE, "all": MINED}
 
 HELD_STATES: Final = ("Stronghold", "Fortified", "Exploited")
@@ -69,7 +69,8 @@ FRESH: Final = "7 days"
 READY_SQL: Final = """
 SELECT to_regclass('v3_state.mining_market') IS NOT NULL AND to_regclass('v3_state.reach_anchor') IS NOT NULL
 """
-# When the nightly work last went over the stations; nothing while it has kept none yet.
+# When the nightly work last began to go over the stations; nothing while it has kept none yet. A night that failed on the
+# way has a start too: how old a price is, is said at each port.
 FILLED_SQL: Final = """
 SELECT CASE WHEN EXISTS (SELECT 1 FROM v3_state.mining_market)
             THEN (SELECT max(started_at) FROM v3_state.haul_market_fill) END
@@ -274,17 +275,30 @@ def _rings(rows: Iterable[Row]) -> dict[int, list[Ring]]:
     return found
 
 
-def _wanted_here(ring: Ring, ports: Sequence[Port]) -> int:
-    """How many kinds of its hotspots give what one of the ports wants."""
-    return len(ring.hotspots.keys() & {good.symbol for port in ports for good in port.goods})
+def _wanted_here(ring: Ring, ports: Sequence[Port], how: How) -> tuple[int, int]:
+    """How many kinds of its hotspots give what one of the ports wants: of the goods the member's way of mining brings, and
+    of the others."""
+    wanted = ring.hotspots.keys() & {good.symbol for port in ports for good in port.goods}
+    counted = len(wanted & set(COUNTED[how]))
+    return counted, len(wanted) - counted
 
 
-def best_rings(rings: Sequence[Ring], ports: Sequence[Port]) -> tuple[Ring, ...]:
-    """Those with hotspots of what is wanted first, then any with hotspots, then the nearest to the star."""
+def best_rings(rings: Sequence[Ring], ports: Sequence[Port], how: How) -> tuple[Ring, ...]:
+    """Those with hotspots of what is wanted and the member can mine first, then of what else is wanted, then any with
+    hotspots, then the nearest to the star."""
     def order(ring: Ring) -> tuple[Any, ...]:
+        counted, others = _wanted_here(ring, ports, how)
         far = ring.row["arrival_ls"]
-        return -_wanted_here(ring, ports), not ring.hotspots, far is None, far or 0.0, ring.row["name"]
+        return -counted, -others, not ring.hotspots, far is None, far or 0.0, ring.row["name"]
     return tuple(sorted(rings, key=order)[:RINGS])
+
+
+def best_mines(mines: Sequence[Mine], ports: Sequence[Port], how: How) -> tuple[Mine, ...]:
+    """For a free system: those with such hotspots first, in the same order, and of them the nearest to it."""
+    def order(mine: Mine) -> tuple[Any, ...]:
+        found = [_wanted_here(ring, ports, how) for ring in mine.rings]
+        return not any(counted for counted, _ in found), not any(others for _, others in found), mine.to_ly
+    return tuple(sorted(mines, key=order)[:MINES])
 
 
 def in_reach(free: Row, own: Sequence[Row]) -> list[tuple[float, Row]]:
@@ -333,14 +347,13 @@ async def _read(connection: asyncpg.Connection, schema: str, *, near: int, power
     look_in = sorted({*held_ports, *mines[:MINES_LOOKED]})
     rings = _rings(await connection.fetch(RINGS_SQL.format(schema=schema), look_in, list(SIGNAL_TYPES))) if look_in else {}
 
-    places = [Place(about[id64], ports, best_rings(rings[id64], ports)) for id64, ports in held_ports.items() if id64 in rings]
+    places = [Place(about[id64], ports, best_rings(rings[id64], ports, how)) for id64, ports in held_ports.items() if id64 in rings]
     to_take = []
     for id64, ports in free_ports.items():
-        to_mine = [Mine(one, best_rings(rings[one["system_id64"]], ports), ly)
+        to_mine = [Mine(one, best_rings(rings[one["system_id64"]], ports, how), ly)
                    for ly, one in from_own[id64] if one["system_id64"] in rings]
         if to_mine:
-            to_mine.sort(key=lambda mine: (not _wanted_here(mine.rings[0], ports), mine.to_ly))
-            to_take.append(Place(about[id64], ports, mines=tuple(to_mine[:MINES])))
+            to_take.append(Place(about[id64], ports, mines=best_mines(to_mine, ports, how)))
     answer.counts = {"held": held, "with_buyer": held_buyers, "with_ring": len(places),
                      "free": free, "free_with_buyer": free_buyers, "free_with_mine": len(to_take)}
     answer.more |= len(places) > HELD_SHOWN or len(to_take) > FREE_SHOWN

@@ -140,7 +140,7 @@ class MiningCounts(_Model):
 class MiningPlaces(_Model):
     # False: what stations pay is not kept in this database yet.
     ready: bool
-    # When the nightly work last went over the stations. None: it has kept none yet.
+    # When the nightly work last began to go over the stations. None: it has kept none yet.
     filled_at: datetime | None
     near: MiningNear
     power: str

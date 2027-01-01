@@ -9,7 +9,7 @@
 --    fills it from Spansh's stations file while it reads that file for Haul
 --    (apps/importer/src/spansh_delta/mining_markets.py). Only stations in a system
 --    where some power is at work, and only where a player has looked in the last
---    180 days: about 100,000 rows and 45 MB.
+--    180 days: about 100,000 rows and 35 MB.
 -- 2. Three columns more on v3_observe.market_seen (061), the same three lists as
 --    the last player who looked had them. The EDDN listener fills them in the rows
 --    it writes already, so there are no more rows: about 9,000, 300 bytes longer
