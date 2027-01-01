@@ -108,7 +108,7 @@ def row_of(record: dict, everything: dict[int, dict], neighbours: int = can_clai
     """What the database gives for a system, from the records alone."""
     around = nearest_first(record, everything)[:neighbours]
     row = dict.fromkeys(("system_id64", "system_name", "ly", "station_name", "station_type",
-                         "distance_from_arrival_ls", "seen_at"))
+                         "distance_from_arrival_ls", "seen_at", "seller_x", "seller_y", "seller_z"))
     row["inhabited_ly"] = around[0][0] if around else None
     for ly, other in around:
         if that_sell(other):
@@ -116,6 +116,7 @@ def row_of(record: dict, everything: dict[int, dict], neighbours: int = can_clai
             row.update(system_id64=other["id64"], system_name=other["name"], ly=ly, station_name=station["name"],
                        station_type=VOCABULARY["station_type"][station["type"].casefold()][1], distance_from_arrival_ls=station["distanceToArrival"],
                        seen_at=when(station["updateTime"]))
+            row.update(zip(("seller_x", "seller_y", "seller_z"), place(other), strict=True))
             break
     return row
 
@@ -234,6 +235,8 @@ def test_the_real_systems_give_what_a_person_would_read_in_their_records():
     now, ruins, far, home, _ = from_the_records(ASKED)["systems"]
     assert (now["claims"], round(now["seller"]["distance_ly"], 2), now["seller"]["system_name"]) == (
         1, 4.79, "Wregoe ZN-X c28-28")
+    # Where it is, for the line on the map.
+    assert list(now["seller"]["place"].values()) == list(place(records()[WREGOE]))
     assert now["special_signals"] == []
     assert (ruins["claims"], round(ruins["seller"]["distance_ly"], 2), ruins["special_signals"]) == (
         1, 1.69, ["Guardian"])

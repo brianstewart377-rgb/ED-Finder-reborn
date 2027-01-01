@@ -1,41 +1,41 @@
 <script lang="ts" module>
   /** What the map is for: a view of its own, or every layer by itself. */
-  export type MapViewId = 'exobiology' | 'exploring' | 'layers';
+  export type MapViewId = 'exobiology' | 'exploring' | 'colonies' | 'layers';
 </script>
 
 <script lang="ts">
-  // What the map is for now, as keys side by side: one press changes all of it.
-  // The flight log stands beside them in the panel. A view that is built later
-  // (Colonies, Hauling) has no key before it is there.
-  import { Layers, Rocket, Route, Sprout } from '@lucide/svelte';
+  // What the map is for now, as keys side by side: one press changes all of it. In the
+  // panel the map as a whole stands under them: every layer, and the flight log.
+  // A view that is built later (Hauling) has no key before it is there.
+  import type { Snippet } from 'svelte';
+  import { House, Layers, Rocket, Route, Sprout } from '@lucide/svelte';
 
   let {
     value,
-    log = true,
+    whole = true,
+    hide,
     onchange,
   }: {
     value: MapViewId | 'log';
-    /** The flight log's key is among them. */
-    log?: boolean;
+    /** The layers and the flight log are among them. */
+    whole?: boolean;
+    /** The key that hides the panel, at the end of the second row. */
+    hide?: Snippet;
     onchange: (view: MapViewId | 'log') => void;
   } = $props();
-  const keys = $derived([
+  const views = [
     { id: 'exobiology' as const, name: 'Exobiology', picture: Sprout },
     { id: 'exploring' as const, name: 'Exploring', picture: Rocket },
+    { id: 'colonies' as const, name: 'Colonies', picture: House },
+  ];
+  const wholes = [
     { id: 'layers' as const, name: 'All layers', picture: Layers },
-    ...(log
-      ? [{ id: 'log' as const, name: 'Flight log', picture: Route }]
-      : []),
-  ]);
+    { id: 'log' as const, name: 'Flight log', picture: Route },
+  ];
 </script>
 
-<div
-  class="views"
-  role="group"
-  aria-label="What the map is for now"
-  style:--keys={keys.length}
->
-  {#each keys as { id, name, picture: Picture } (id)}
+{#snippet keys(these: typeof views | typeof wholes)}
+  {#each these as { id, name, picture: Picture } (id)}
     <button
       type="button"
       aria-pressed={value === id}
@@ -44,12 +44,34 @@
       ><Picture aria-hidden="true" size={17} />{name}</button
     >
   {/each}
+{/snippet}
+
+<div class="all" role="group" aria-label="What the map is for now">
+  <div class="views" style:--keys={views.length}>{@render keys(views)}</div>
+  {#if whole}
+    <div class="second">
+      <div class="views whole" style:--keys={wholes.length}>
+        {@render keys(wholes)}
+      </div>
+      {@render hide?.()}
+    </div>
+  {/if}
 </div>
 
 <style>
+  .all {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+  .second {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: space-between;
+  }
   .views {
     display: grid;
-    grid-template-columns: repeat(var(--keys), auto);
+    grid-template-columns: repeat(var(--keys), minmax(max-content, 1fr));
     gap: 0.125rem;
     padding: 0.2rem;
     border-radius: var(--radius);
@@ -61,7 +83,7 @@
     gap: 0.1rem;
     align-content: center;
     justify-items: center;
-    min-height: 2.75rem;
+    min-height: 2.65rem;
     min-width: 0;
     padding: 0.2rem 0.1rem;
     border: 1px solid transparent;
@@ -74,6 +96,15 @@
     line-height: 1.1;
     white-space: nowrap;
     cursor: pointer;
+  }
+  .whole button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.7rem;
+    padding-block: 0.1rem;
+    padding-inline: 0.6rem;
+    font-size: 0.8rem;
   }
   button:hover {
     color: var(--text);

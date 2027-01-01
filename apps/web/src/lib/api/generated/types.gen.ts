@@ -897,6 +897,7 @@ export type ClaimSeller = {
      * Seen At
      */
     seen_at?: string | null;
+    place?: SystemPlace | null;
 };
 
 /**
@@ -4295,6 +4296,10 @@ export type HaulColony = {
      * Unticked
      */
     unticked?: number;
+    /**
+     * Sells Claims
+     */
+    sells_claims?: boolean | null;
     /**
      * Journal Fids
      */

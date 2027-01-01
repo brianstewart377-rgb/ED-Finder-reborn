@@ -35,7 +35,7 @@
         onclick={() => onswitch(row.id)}
       >
         <span class="sign">
-          {#if sign}<Sign of={sign} size={21} />
+          {#if sign}<Sign of={sign} size={21} share={row.share} />
           {:else}<span class={row.id} aria-hidden="true"></span>{/if}
         </span>
         <span class="name">{row.name}</span>
@@ -122,6 +122,19 @@
     white-space: nowrap;
   }
   .way {
+    width: 1.45rem;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--mark-path-old), var(--mark-path));
+  }
+  .reach {
+    width: 1.2rem;
+    height: 1.2rem;
+    border: 1.5px solid var(--mark-home);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--mark-home) 22%, transparent);
+  }
+  .chain {
     width: 1.45rem;
     height: 4px;
     border-radius: 2px;

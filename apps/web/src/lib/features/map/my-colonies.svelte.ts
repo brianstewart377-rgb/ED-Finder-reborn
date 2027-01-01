@@ -104,6 +104,7 @@ export function createMyColonies(
           left: one.left_t,
           mayBeFinished: one.may_be_finished,
           unticked: one.unticked,
+          sellsClaims: one.sells_claims ?? null,
           fids: one.journal_fids ?? [],
           whose: whoseText(
             { fids: one.journal_fids ?? [], claimed: data.claims_known },
@@ -176,6 +177,10 @@ export function createMyColonies(
     /** False: other commanders' sites may be among them. */
     get claimsKnown() {
       return data?.claims_known ?? true;
+    },
+    /** The site's own answer; for what could be claimed next (../claims). */
+    get answer(): HaulColoniesAnswer | null {
+      return data && !answer.isPlaceholderData ? data : null;
     },
     retry: () => answer.refetch(),
   };
