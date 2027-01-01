@@ -93,6 +93,7 @@
   class="map-card cut-main"
   aria-labelledby="map-card-name"
   data-map-card={system.id64}
+  data-over-map
 >
   <header>
     <span

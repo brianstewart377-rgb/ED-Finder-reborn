@@ -42,6 +42,8 @@
   import type { GalaxyMap } from '@elite-dangerous-almanac/galaxy-map';
   import Key from '$lib/components/kit/Key.svelte';
   import type { MapLooks } from './layers';
+  import type { Marks } from './marks/draw';
+  import MapMarks from './marks/MapMarks.svelte';
   import {
     OPENING_PITCH_DEG,
     whatToAdd,
@@ -55,6 +57,8 @@
     content,
     aim = null,
     looks,
+    marks = null,
+    picked = null,
     hidden = NOTHING_HIDDEN,
     resume = null,
     onLeave,
@@ -67,6 +71,11 @@
     /** Where the camera goes; null leaves it with the player. */
     aim?: MapAim | null;
     looks: MapLooks;
+    /** The signs and the names of a view (./marks): in their place the
+     *  map's own names, pictures and cursor are not drawn. */
+    marks?: Marks | null;
+    /** The system whose card is open. */
+    picked?: string | null;
     /** The groups that are switched off: their markers and their lines. */
     hidden?: ReadonlySet<string>;
     resume?: MapResume | null;
@@ -86,6 +95,7 @@
   const noCard = $derived(/WebGL2|hardware rendering/u.test(problem));
   // The map itself is not page state: nothing is drawn from it by Svelte.
   let map: GalaxyMap | null = null;
+  let held = $state.raw<GalaxyMap | null>(null);
   let home: MapView | null = null;
   /** What is on the map now. */
   let drawn: MapContent | null = null;
@@ -309,7 +319,11 @@
   $effect(() => {
     const { names, regions, nebulae, grid } = looks;
     if (phase !== 'ready' || !map) return;
-    if (map.areSystemNamesVisible() !== names) map.setSystemNamesVisible(names);
+    const ours = marks !== null;
+    if (map.areSystemNamesVisible() !== (names && !ours))
+      map.setSystemNamesVisible(names && !ours);
+    map.setSystemIconsVisible(!ours);
+    map.setCursorMarkerVisible(!ours);
     map.setRegionsVisible(regions);
     map.setNebulaeVisible(nebulae);
     map.setGridVisible(grid);
@@ -364,6 +378,7 @@
         // Opening where it was left: the same system is not flown to again.
         shownId = resume?.shownId ?? null;
         // The effects above hand the map its systems once it is ready.
+        held = made;
         phase = 'ready';
       } catch (error) {
         if (gone) return;
@@ -389,6 +404,7 @@
           shownId: flyingTo === null ? shownId : null,
         });
       map = null;
+      held = null;
       if (!made) return;
       made.dispose();
       if (used) releaseGraphics(used);
@@ -415,6 +431,12 @@
       onfocusout={() => allowKeys(stage?.matches(':hover') ?? false)}
     >
       <canvas bind:this={canvas}></canvas>
+      {#if held && marks}<MapMarks
+          map={held}
+          {marks}
+          {picked}
+          onpick={(id64) => pick(id64)}
+        />{/if}
       <p id={`${uid}-keys`} class="galaxy-map-keys">
         Drag to turn the map, right-drag to move it, scroll to zoom. With the
         map in focus, W A S D R and F move it and Q and E turn it.

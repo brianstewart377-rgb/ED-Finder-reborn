@@ -100,6 +100,22 @@
   --alarm: #ff4b33;
   --focus: #ffc46b;
 
+  /* The signs of the map: each is told by its shape first (galaxy-map/marks). */
+  --mark-halo: #05080f;
+  --mark-life: #2fe6cf;
+  --mark-sample: #ffc53d;
+  --mark-lost: #ff8a73;
+  --mark-done: #9fb2cc;
+  --mark-me: #ff8a2b;
+  --mark-ring: #8fb0d8;
+  --map-calm: linear-gradient(
+    180deg,
+    rgba(5, 10, 26, 0.12),
+    rgba(6, 13, 36, 0.4) 34%,
+    rgba(5, 11, 32, 0.62) 72%,
+    rgba(4, 8, 22, 0.78)
+  );
+
   /* Lettering. */
   --font-hud: 'Saira Semi Condensed', 'Inter', sans-serif;
 

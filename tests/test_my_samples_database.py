@@ -107,6 +107,20 @@ def test_the_whole_story_is_read_as_it_was_written_and_by_the_member_alone(site)
     assert theirs[0]["samples"] == theirs[0]["income"] == []
 
 
+def test_where_something_was_sold_is_read_for_the_map_as_the_lines_say_and_by_the_member_alone(site):
+    send(site, j.MAP_STORY)
+
+    def sold_in(account, **asked):
+        async def work(pool):
+            async with pool.acquire() as one:
+                return await my_samples.read(one, account, **asked)
+        read = on_a_pool(site, work)
+        return {read.commanders[whose]: systems for whose, systems in read.sold_in.items()}
+    assert sold_in(upload.MINE, where_sold=True) == {"Test Pilot": [j.YR_U_3[0]], "Second Pilot": []}
+    assert sold_in(upload.MINE) == {}
+    assert not any(sold_in(upload.THEIRS, where_sold=True).values())
+
+
 def test_what_the_last_death_took_is_read_as_the_lines_say_and_by_the_member_alone(site):
     send(site, j.DIED_STORY)
     found = holdings(site)

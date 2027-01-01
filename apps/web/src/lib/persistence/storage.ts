@@ -1527,6 +1527,9 @@ export interface NextTargetStop {
     with_bonus_cr?: number;
     /** How likely it is there, from 0 to 1, where that was measured. */
     chance?: number;
+    /** The kinds of life it is listed for; none in one kept from before the map
+     * asked for it. */
+    genera?: string[];
   }[];
 }
 
@@ -1579,6 +1582,10 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
                         : {}),
                       ...(typeof planet.chance === 'number'
                         ? { chance: planet.chance }
+                        : {}),
+                      ...(Array.isArray(planet.genera) &&
+                      planet.genera.every((one) => typeof one === 'string')
+                        ? { genera: planet.genera }
                         : {}),
                     },
                   ]

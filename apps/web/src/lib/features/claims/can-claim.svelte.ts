@@ -61,8 +61,9 @@ export function createCanClaim(
     may,
     now = () => thisMinute().valueOf(),
   }: {
-    /** Whether the member's own colonies can be among them. */
-    mine?: boolean;
+    /** Whether the member's own colonies can be among them; or that only while
+     *  there is a system to tell it of. */
+    mine?: boolean | (() => boolean);
     /** Who of theirs may claim, where the page knows it; else it is asked for. */
     may?: () => MayClaim | null;
     now?: () => number;
@@ -100,7 +101,9 @@ export function createCanClaim(
       }),
     ),
   );
-  const colonies = mine ? createMyColoniesAnswer() : null;
+  const colonies = mine
+    ? createMyColoniesAnswer(typeof mine === 'function' ? mine : undefined)
+    : null;
   const own = $derived(
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- made anew from the answer, never changed
     new Set(

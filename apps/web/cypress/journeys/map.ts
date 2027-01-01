@@ -120,7 +120,7 @@ describe('What a member does on the Map page', () => {
       const openLog = () =>
         width < 900
           ? cy.get('[data-map-log-show]').click()
-          : cy.contains('.kit-switch-row button', 'Flight log').click();
+          : cy.contains('#map-tools button', 'Flight log').click();
       openLog();
       cy.get('[data-flight-sums]').should('contain.text', '72.9 M');
       cy.get('[data-flight-stop]').should('have.length', 7);

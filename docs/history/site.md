@@ -95,6 +95,21 @@ first in the Summary, the key and every other panel slide in from the side
   without a connection and catches up. Each browser that has plans asks once
   before it sends them. A plan changed in two places is never written over: the
   other one becomes a named copy. Signed out, plans stay in the browser.
+- **The map for one thing at a time: Exobiology** (1 January 2027, the owner chose
+  it from pictures). Keys over the map's panel: Exobiology, All layers, Flight log.
+  All layers is the map as it was. The Exobiology view has signs of its own, told
+  apart by shape first and colour second: the ten next targets with the numbers of
+  the Exobiology page, life flown past, samples on board, lost and sold, a circle
+  for one jump and for two, and a board that points to the nearest buyer. What has
+  which sign is the Exobiology page's own code
+  (`apps/web/src/lib/features/map/exobiology-view.ts`); the drawing is a canvas of
+  ours over Almanac's map (`apps/web/src/lib/galaxy-map/marks`), which has no way to
+  ask where a system is on the screen, so that is worked out from its view. Limits:
+  10 targets, the 50 best paid and the 50 nearest flown past, 100 systems on board
+  and 100 lost, 200 sold, and the key says when there are more. Exploring, Colonies
+  and Hauling get their keys when they are built. The star under a sign has the
+  colour of its class only where the samples' answer gives the main star; a target's
+  answer names the star its life goes by, which can be another.
 - **Where to buy, and Bookmarks, on the map** (22 December). Haul's "Show on
   map" puts its stops there, numbered, with the shopping list beside them;
   nothing is asked of the site for it. The Layers panel is three groups that

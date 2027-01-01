@@ -88,6 +88,9 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
+  getExobiologySamplesOnMap: vi.fn(),
+  getExobiologyWhereToSell: vi.fn(),
+  getExobiologyFlownPast: vi.fn(),
   getSystemsHistory: vi.fn(),
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
@@ -373,7 +376,7 @@ describe('Find’s results on the map, and back', () => {
     await fireEvent.click(
       screen.getByRole('link', { name: 'Show all on map' }),
     );
-    await waitFor(() => expect(address()).toBe('/map'));
+    await waitFor(() => expect(address()).toBe('/map?view=layers'));
     const map = await theMap();
     await waitFor(() => expect(map.flights).toHaveLength(1));
     expect(map.getSelection()).toBeNull();
@@ -1498,7 +1501,7 @@ describe('Where I am, on the map', () => {
       queryKey: queryKeys.lastSeen('account-a'),
     });
     await waitFor(() => expect(map.namesIn(mine)).toEqual(['Alpha Centauri']));
-    await fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'All layers' }));
     expect(address()).toBe('/map');
     expect(goThere()).not.toBeNull();
     expect(map.flights).toHaveLength(1);
@@ -2184,7 +2187,7 @@ describe('Where to buy on the map', () => {
     // The flight log takes the panel's place, and gives it back.
     await fireEvent.click(screen.getByRole('button', { name: 'Flight log' }));
     expect(address()).toBe('/map?log=latest');
-    await fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'All layers' }));
     expect(address()).toBe(`/map?buy=${SITE}`);
   });
 
@@ -2280,10 +2283,15 @@ describe('Exobiology’s targets on the map', () => {
     reloadTargets();
   });
 
-  it('opens on the numbered targets, with their list, and asks the site for nothing', async () => {
+  it('has them among all the layers, numbered, with their list, and asks the site for nothing', async () => {
     aMember();
     hand();
+    // Show on map opens their own view (MapViews.test.ts).
     open('/map?buy=targets');
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'All layers' }),
+    );
+    expect(address()).toBe('/map?buy=targets&view=layers');
     const map = await theMap();
     await waitFor(() => expect(map.namesIn('Targets')).toHaveLength(10));
     expect(map.namesIn('More targets')).toHaveLength(found.stops.length - 10);
@@ -2306,7 +2314,7 @@ describe('Exobiology’s targets on the map', () => {
     );
     expect(api.getSystemPlace).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'All targets' }));
-    expect(address()).toBe('/map?buy=targets');
+    expect(address()).toBe('/map?buy=targets&view=layers');
   });
 
   it('sends the one on the card to EDMC with what is to be done there, as a trip has it', async () => {
@@ -2350,7 +2358,7 @@ describe('Exobiology’s targets on the map', () => {
   it('says when they are gone, and never shows them to another account', async () => {
     aMember('account-b');
     hand('account-a');
-    open('/map?buy=targets');
+    open('/map?buy=targets&view=layers');
     const map = await theMap();
     expect(
       await screen.findByText(/targets are no longer kept/u),

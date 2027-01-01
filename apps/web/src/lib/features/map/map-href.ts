@@ -1,20 +1,31 @@
 import { resolve } from '$app/paths';
 import { findHome, findOptions } from '$lib/features/explore/find-home';
 
+/** In the map's address: one of its views by name, or all its layers. Without one
+ *  the map opens as it was used last. */
+export const EXOBIOLOGY_VIEW = 'exobiology';
+export const LAYERS_VIEW = 'layers';
+
+/** The map's Exobiology view. */
+export const viewHref = (): string =>
+  mapHref(null, null, null, EXOBIOLOGY_VIEW);
+
 /**
  * The Map tab, on one system where there is one, with its flight log open on
  * a day where there is one ("latest" is the newest), or on where to buy for
- * one of Haul's searches.
+ * one of Haul's searches, or on a view.
  */
 export function mapHref(
   id64: string | null = null,
   log: string | null = null,
   buy: string | null = null,
+  view: string | null = null,
 ): string {
   const params = new URLSearchParams();
   if (id64) params.set('system', id64);
   if (log) params.set('log', log);
   if (buy) params.set('buy', buy);
+  if (view) params.set('view', view);
   return params.size ? `${resolve('/map')}?${params}` : resolve('/map');
 }
 

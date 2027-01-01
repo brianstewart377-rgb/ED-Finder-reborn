@@ -88,6 +88,7 @@ class OwnCarrier:
     # When the member last sold samples there, or scans.
     sold_at: datetime
     jump: Optional[Jump] = None
+    place: Optional[tuple[float, float, float]] = None
 
 
 @dataclass(frozen=True)
@@ -193,7 +194,7 @@ async def _nearest(connection: asyncpg.Connection, schema: str, account_id: uuid
         one = OwnCarrier(
             carrier_id=number, callsign=row.callsign, journal_fid=row.journal_fid, system_id64=place.system_id64,
             system_name=name, distance_ly=math.dist(centre, system.at), seen_at=place.seen_at, sold_at=when.samples,
-            jump=place.jump)
+            jump=place.jump, place=system.at)
         buys_samples.append(one)
         if when.scans is not None:
             buys_scans.append(replace(one, sold_at=when.scans))
