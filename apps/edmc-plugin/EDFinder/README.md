@@ -566,12 +566,13 @@ this star and the next both give fuel.
   same where even a full tank does not reach: "and a full tank lasts for 6 jumps. Plot another way".
 
 How much a jump burns is reckoned from what this ship burnt on its last jumps, by how far each was and what the ship
-weighed, and rather a little too much than too little. So nothing is said before you have made one jump since EDMC
+weighed. So nothing is said before you have made one jump since EDMC
 was started, or since you changed ship or modules. Nothing is said either of a ship without a fuel scoop, while you
 are docked, or where the route has a jump that the ship can make only with materials or a neutron star. Over the
 game it needs an overlay, and the note at the top goes with **Short notes at the top**.
 
-It goes by the game's journal, Status.json and NavRoute.json on this PC. Nothing is sent or kept for it.
+It goes by the star you arrive at; another star in the system may give fuel. All of it is from the game's
+journal, Status.json and NavRoute.json on this PC. Nothing is sent or kept for it.
 
 ### When your carrier jumps
 

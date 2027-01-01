@@ -189,12 +189,66 @@ def test_what_a_jump_burns_is_never_reckoned_too_low(power, measured, far):
     assert one.at_most(measured * 408.0) == pytest.approx(burns(measured, 8.0, power))
 
 
+def size(number, **more) -> dict:
+    """The same ship with a drive of another size in it."""
+    drive = {"Item": "int_hyperdrive_overcharge_size%s_class5" % number}
+    return {**SHIP, "Modules": {**SHIP["Modules"], "FrameShiftDrive": drive}, **more}
+
+
+def after_hops(hop, stars, far, ship=SHIP, power=2.6, tonnes=32.0):
+    """A route, after ten hops of so many light years from one target to the next."""
+    way = Way(stars, far=far, ship=ship, power=power, tonnes=tonnes)
+    way.route = None
+    way.flight.burnt.clear()
+    for _ in range(10):
+        way.measure(hop)
+    way.route = Way(stars, far=far).route
+    way.notes.clear()
+    way.line("NavRoute")
+    return way
+
+
+@pytest.mark.parametrize("hop", [5.0, 8.0, 12.0, 20.0, 30.0])
+@pytest.mark.parametrize("stars, far", [("KLLK", 58.0), ("KLLLK", 58.0), ("KLLLK", 55.0)])
+def test_after_short_hops_a_route_that_the_tank_does_is_nothing_to_say(hop, stars, far):
+    way = after_hops(hop, stars, far)
+    assert way.fuel is None
+    for _ in range(len(stars) - 1):
+        assert way.jump() is None
+    assert way.notes == []
+    # And one that it does not do is said as rightly, with the number of jumps that it is.
+    way, done = after_hops(hop, "K" + "L" * 7 + "K", far), 0
+    assert way.fuel[:2] == (flight.NEVER, 7)
+    tonnes = 32.0
+    while tonnes >= burns(far, tonnes):
+        tonnes, done = tonnes - burns(far, tonnes), done + 1
+    assert way.fuel.lasts == done
+
+
+@pytest.mark.parametrize("number, power", [(2, 2.0), (3, 2.15), (4, 2.3), (5, 2.45), (6, 2.6), (7, 2.75), (8, None), ("x", None)])
+def test_the_drives_size_says_the_power(number, power):
+    assert flight.ship_in(size(number)).power == (None if power is None else pytest.approx(power))
+    old = size(number)["Modules"]["FrameShiftDrive"]["Item"].replace("_overcharge", "")
+    assert flight.power_of({"a": {"Item": old}, "b": 5}) == (None if power is None else pytest.approx(power))
+    assert flight.power_of({"a": {"Item": "int_fuelscoop_size6_class5"}}) is None
+
+
+@pytest.mark.parametrize("number", [8, "x"])
+def test_where_the_power_is_not_known_a_hop_says_nothing_of_a_long_jump(number):
+    """Reckoned with the greatest power from a hop, it would be several times too much."""
+    way = after_hops(12.0, "KLLLK", 55.0, ship=size(number), power=2.9, tonnes=12.0)
+    assert way.fuel is None and way.status(5.0) is None and way.notes == []
+    way.tonnes = 12.0
+    way.measure(40.0)
+    assert way.fuel is not None
+
+
 def test_goods_in_the_hold_weigh_too():
     assert Way("KLLK", tonnes=17.0).fuel is None
     heavy = Way("KLLK", tonnes=17.0)
     heavy.ship = {**SHIP, "Cargo": {"tritium": 100}}
     heavy.line("Cargo")
-    assert heavy.fuel == (flight.SCOOP, 2, 1)
+    assert heavy.fuel == (flight.SCOOP, 2, 2)
 
 
 def test_a_route_with_a_jump_the_ship_cannot_make_says_nothing():

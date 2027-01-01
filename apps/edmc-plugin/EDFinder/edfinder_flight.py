@@ -16,8 +16,11 @@ next that gives fuel; and whether the tank lasts so far is worked out from what 
 
 - each jump's line says how far it was and what it burnt (``JumpDist``, ``FuelUsed``), and EDMC what the
   ship weighs (``UnladenMass``, the tank and the hold). The game's own rule: what a jump burns goes by
-  length times weight, to a power that is 2 for the smallest drive and 2.9 for the largest. Which it is is not asked: a
-  shorter jump is reckoned with 2 and a longer one with 2.9, so never too little (``Burnt``);
+  length times weight, to a power that the size of the drive sets: 2 for size 2, and 0.15 more for each size up to
+  2.75 for size 7. The game's name of the drive says its size. (So it is for all the drives of those sizes in EDMC's own
+  list of modules.) Of size 8 there are two powers, and a name may say no size: then a shorter jump
+  is reckoned with 2 and a longer one with 2.9, so never too little (``Burnt``), and nothing is said before a jump of at
+  least half the length ahead was measured: from a hop that would be far too much;
 - of the jumps measured the three most like the one ahead are asked, and the middle answer is taken: one that a
   neutron star stretched, or materials, burnt far too little for its length. Where the line says that, or the jump was
   longer than the ship can, it is not measured at all;
@@ -36,6 +39,7 @@ ED-Finder's own code. MIT licence: see LICENSE.
 from __future__ import annotations
 
 import math
+import re
 from collections import deque
 from typing import Any, Callable, NamedTuple, Optional
 
@@ -46,8 +50,9 @@ from edfinder_srv import IN_SHIP
 
 # The stars that a fuel scoop fills the tank at, by the first part of the game's word: "K_OrangeGiant" is a K.
 GIVE_FUEL = frozenset("KGBFOAM")
-# What a jump burns goes by length times weight to a power between these two.
+# What a jump burns goes by length times weight to a power between these two; and by the drive's name, which it is.
 LEAST_POWER, MOST_POWER = 2.0, 2.9
+DRIVE = re.compile(r"int_hyperdrive\w*?_size([2-7])_", re.IGNORECASE)
 # So many jumps of this ship are kept, and of those so many are asked.
 JUMPS_KEPT, JUMPS_ASKED = 10, 3
 # A tank this full is full: no more goes in.
@@ -69,18 +74,20 @@ class Burnt(NamedTuple):
     work: float
     tonnes: float
 
-    def at_most(self, work: float) -> float:
-        """What another jump burns at the most, by this one."""
+    def at_most(self, work: float, power: Optional[float] = None) -> float:
+        """What another jump burns, by this one: with the drive's own power, and at the most where that is not known."""
         times = work / self.work
-        return self.tonnes * times ** (LEAST_POWER if times < 1 else MOST_POWER)
+        return self.tonnes * times ** (power if power is not None else LEAST_POWER if times < 1 else MOST_POWER)
 
 
 class Flown(NamedTuple):
-    """What EDMC knows of the ship they fly. ``dry``: what it weighs without fuel; ``most``: its longest jump."""
+    """What EDMC knows of the ship they fly. ``dry``: what it weighs without fuel; ``most``: its longest jump;
+    ``power``: of its drive, None where that is not known."""
     ident: Any
     tank: float
     dry: float
     most: float
+    power: Optional[float] = None
 
 
 class Fuel(NamedTuple):
@@ -124,6 +131,12 @@ def spot_of(told: Any) -> "Optional[tuple[float, float, float]]":
     return None if None in numbers else tuple(numbers)  # type: ignore[return-value]
 
 
+def power_of(modules: "dict[str, Any]") -> Optional[float]:
+    found = [DRIVE.match(str(one.get("Item"))) for one in modules.values() if isinstance(one, dict)]
+    size = next((int(one.group(1)) for one in found if one is not None), None)
+    return None if size is None else 2 + 0.15 * (size - 2)
+
+
 def ship_in(state: Any) -> Optional[Flown]:
     """None where EDMC does not know it all, where it has no fuel scoop, and in a taxi."""
     if not isinstance(state, dict) or state.get("Taxi"):
@@ -136,7 +149,8 @@ def ship_in(state: Any) -> Optional[Flown]:
     if not tank or not empty or not most:
         return None
     cargo = sum(a_number(one) or 0.0 for one in hold.values()) if isinstance(hold, dict) else 0.0
-    return Flown((state.get("FID"), state.get("ShipID"), tank, empty, most), tank, empty + cargo, most)
+    power = power_of(modules)
+    return Flown((state.get("FID"), state.get("ShipID"), tank, empty, most, power), tank, empty + cargo, most, power)
 
 
 def route_of(told: Any) -> "tuple[Ahead, ...]":
@@ -253,7 +267,9 @@ class Flight:
             if far is None or far > ship.most:
                 return None
             work = far * (ship.dry + tonnes)
-            asked = sorted(one.at_most(work) for one in sorted(self.burnt, key=lambda one: abs(math.log(one.work / work)))[:JUMPS_ASKED])
+            if ship.power is None and max(one.work for one in self.burnt) < work / 2:
+                return None
+            asked = sorted(one.at_most(work, ship.power) for one in sorted(self.burnt, key=lambda one: abs(math.log(one.work / work)))[:JUMPS_ASKED])
             tonnes -= asked[len(asked) // 2]
             if tonnes < 0:
                 return count
