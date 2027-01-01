@@ -24,6 +24,7 @@ import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import diedAnswer from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died.json';
+import diedTwice from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died-twice.json';
 import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import {
   axis,
@@ -1576,6 +1577,46 @@ describe('after a death', () => {
     });
     await openAndRead();
     expect(screen.queryByTestId('exo-lost')).toBeNull();
+  });
+
+  it('keeps both losses of who died again, each with its own, the newest first', async () => {
+    vi.setSystemTime(new Date('2026-12-22T21:24:00Z'));
+    asked.mockResolvedValue(diedTwice as ExobiologyMySamples);
+    await openAndRead();
+    const [newest, first, ...more] = screen.getAllByTestId('exo-lost');
+    expect(more).toEqual([]);
+    expect(newest).toHaveTextContent('Lost when Test Pilot died 4 minutes ago');
+    expect(newest).toHaveTextContent('2 samples that would have paid');
+    expect(newest).toHaveTextContent('The ship went too');
+    expect(newest).toHaveTextContent('Concha Labiata 11.8 M');
+    expect(newest).toHaveTextContent('Tubus Compagibus');
+    expect(first).toHaveTextContent('Lost when Test Pilot died 1 hour ago');
+    expect(first).toHaveTextContent('3 samples that would have paid 115 M.');
+    expect(first).toHaveTextContent('and kept their scans');
+    // Taken again after the first death and lost with the second.
+    expect(first).toHaveTextContent('Concha Labiata taken again');
+    expect(first).toHaveTextContent('Stratum Tectonicas 95.1 M');
+    // What it means is said once, and one key is the large one.
+    expect(newest).toHaveTextContent('They count as not sampled again');
+    expect(first).not.toHaveTextContent('They count as not sampled again');
+    expect((await axe.run(first.parentElement!)).violations).toEqual([]);
+  });
+
+  it('still says when they last died where only an earlier death took samples', async () => {
+    vi.setSystemTime(new Date('2026-12-22T21:24:00Z'));
+    const [, first] = (diedTwice as ExobiologyMySamples).holdings;
+    for (const [taken, said] of [
+      [first.taken!, false],
+      [first.taken!.slice(1), true],
+    ] as const) {
+      asked.mockResolvedValue({ holdings: [{ ...first, taken: [...taken] }] });
+      await openAndRead();
+      expect(screen.getAllByTestId('exo-lost')).toHaveLength(taken.length);
+      expect(
+        screen.getByTestId('exo-lose').textContent?.includes('You last died'),
+      ).toBe(said);
+      cleanup();
+    }
   });
 
   it('says nothing of a death that took no sample', async () => {

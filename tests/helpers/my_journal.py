@@ -13,12 +13,13 @@ tests/test_my_samples_database.py holds the two together.
 """
 from __future__ import annotations
 
+from collections.abc import Coroutine
 from dataclasses import replace
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import uuid
-from typing import Any
+from typing import Any, TypeVar
 
 from edfinder_api.exobiology import before_them, my_samples
 from edfinder_api.journal import holes
@@ -26,6 +27,7 @@ from edfinder_api.journal.event_contract import strip_payload
 from edfinder_api.journal.identity import event_identity
 from tests.helpers.eddn_bodies import LINES as BODY_LINES, line as body_line, written_at
 
+Found = TypeVar("Found")
 JOURNALS = Path(__file__).resolve().parents[1] / "fixtures/journal"
 LINES = [json.loads(text) for name in ("eddi-journal-samples.jsonl", "eddi-sales-scans-and-deaths.jsonl")
          for text in (JOURNALS / name).read_text(encoding="utf-8").splitlines()]
@@ -146,6 +148,21 @@ DIED_STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
 }
 
 
+# And died once more that evening, before the first loss was all sampled again: one of
+# its three was, and went with the second death, and with it one from a fourth planet.
+DIED_TWICE_STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
+    FIRST: [
+        *DIED_STORY[FIRST],
+        sampled("Concha Labiata", WU_F_A3, "2026-12-22T20:40:00Z", logged=False),
+        scanned(YR_U_3, "2026-12-22T20:55:00Z", WasMapped=False),
+        sampled("Tubus Compagibus", YR_U_3, "2026-12-22T21:10:00Z", logged=False),
+        changed(DIED, "2026-12-22T21:20:00Z"),
+        changed(REBUY, "2026-12-22T21:24:00Z"),
+    ],
+    SECOND: STORY[SECOND],
+}
+
+
 def row(line: dict[str, Any], commander: uuid.UUID = FIRST) -> dict[str, Any]:
     """The line as ``EVENTS_SQL`` gives it."""
     fields = {key: value for key, value in line.items() if key not in ("timestamp", "event")}
@@ -217,8 +234,11 @@ def holes_from(lines: list[dict[str, Any]], since: datetime, until: datetime = h
 
     async def around(first: datetime, last: datetime) -> list[dict[str, Any]]:
         return [one for one in kept if first <= one["event_timestamp"] <= last]
-    # It waits for nothing here, so it needs no loop: some tests run in one.
-    work = holes._holes([holes.place_of(one) for one in places], around, since, until, most, doubtful)
+    return _at_once(holes._holes([holes.place_of(one) for one in places], around, since, until, most, doubtful))
+
+
+def _at_once(work: Coroutine[Any, Any, Found]) -> Found:
+    """It waits for nothing here, so it needs no loop: some tests run in one."""
     try:
         work.send(None)
     except StopIteration as done:
@@ -243,7 +263,7 @@ def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, upload
                said: tuple[datetime, ...] = ()) -> my_samples.Carried:
     """One commander's, with the hole in their journals if there is one, and
     when they ``said`` that nothing was on board."""
-    died = [at] if (at := my_samples.last_death_at(rows(lines, commander))) else []
+    died = my_samples.late_deaths(rows(lines, commander))
     mine = my_samples.carried(rows(lines, commander), died, said=said)
     hole = hole_of(lines, mine, unsold_scans(lines, mine, commander), uploaded=uploaded)
     return my_samples.carried(rows(lines, commander), died, hole=hole, said=said) if hole else mine
@@ -251,16 +271,14 @@ def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, upload
 
 def taken_from(lines: list[dict[str, Any]], mine: my_samples.Carried, read_to: datetime | None,
                commander: uuid.UUID = FIRST, uploaded: bool = True,
-               said: tuple[datetime, ...] = ()) -> my_samples.Taken | None:
-    """What ``my_samples._taken`` makes of one commander's last death."""
-    mine_rows = rows(lines, commander)
-    found = my_samples.to_tell_taken(my_samples.taken(mine_rows, mine, said), read_to)
-    if found is None:
-        return None
-    died = found.death.at
-    hole = hole_of(lines, mine.until[died], [], died - timedelta(microseconds=1), uploaded)
-    return my_samples.to_tell_taken(my_samples.taken(
-        mine_rows, my_samples.carried(mine_rows, [died], hole, said), said), read_to) if hole else found
+               said: tuple[datetime, ...] = (), looked: list[datetime] | None = None) -> list[my_samples.Taken]:
+    """What ``my_samples._taken`` makes of one commander's deaths; ``looked`` is filled
+    with those before which it looked for a hole."""
+    async def hole_before(died: datetime) -> holes.Hole | None:
+        if looked is not None:
+            looked.append(died)
+        return hole_of(lines, mine.until[died], [], died - timedelta(microseconds=1), uploaded)
+    return _at_once(my_samples._taken(rows(lines, commander), mine, read_to, said, hole_before))
 
 
 def walked_on(lines: list[dict[str, Any]]) -> frozenset[tuple[str, str]]:

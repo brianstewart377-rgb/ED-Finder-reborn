@@ -23,7 +23,7 @@
   import { onDay, whyNotRead } from './exobiology';
   import PlayedElsewhere from './PlayedElsewhere.svelte';
   import IncomeChart from './IncomeChart.svelte';
-  import { takenOf } from './lost';
+  import { isLastTold, takenOf } from './lost';
   import LostWithDeath from './LostWithDeath.svelte';
   import {
     bonusWords,
@@ -123,7 +123,7 @@
     (found) => void carried.take(found),
   );
   const older = $derived(holding?.older ?? []);
-  /** What a last death took, while one of them is still to be taken again. */
+  /** What each death took, while one of them is still to be taken again. */
   const taken = $derived(takenOf(holding));
   const samples = $derived(
     holding ? [...holding.samples, ...holding.unfinished] : [],
@@ -179,9 +179,11 @@
     />
   </div>
 
-  {#each taken as one (one.journal_fid)}<LostWithDeath
+  {#each taken as one (`${one.journal_fid} ${one.at}`)}<LostWithDeath
       taken={one}
       {now}
+      newest={one === taken[0]}
+      lastTold={isLastTold(one, taken)}
     />{/each}
   <div class="two">
     <Panel title="On board" data-testid="exo-lose">
@@ -342,7 +344,7 @@
             label="What you lose if you die"
             help="Killed on foot, players report, you lose only the samples."
           />
-          {#if holding.last_death && taken.length === 0}
+          {#if holding.last_death && !taken.some(({ at }) => at === holding.last_death?.at)}
             You last died on {onDay(holding.last_death.at)}{holding.last_death
               .ship_lost
               ? ' and lost everything then.'
