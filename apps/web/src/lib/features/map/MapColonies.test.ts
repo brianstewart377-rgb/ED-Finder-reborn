@@ -588,6 +588,8 @@ describe('with little to show', () => {
       'Just now this could not be read: what can be claimed.',
     );
     expect(today()).toBe('not known');
+    // Not read is not "nobody can tell".
+    expect(document.querySelector('[data-map-note="flag"]')).toBeNull();
     expect(many('flag')).toBe('2');
     expect(screen.queryByTestId('map-nothing-to-claim')).toBeNull();
     vi.mocked(api.getCanClaim).mockResolvedValue([NEAR, REFUSED]);
