@@ -10,6 +10,7 @@ import re
 from typing import Any, Optional
 
 from edfinder_journal import ARRIVED, DEPOT
+from edfinder_panels import percent_done
 
 
 # -- what is shown about a construction site -----------------------------------------
@@ -59,7 +60,7 @@ def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3,
         return "%s: finished" % where, ""
     if depot.get("ConstructionFailed"):
         return "%s: failed" % where, ""
-    first = "%s: %d%% done, %s t still to deliver" % (where, int(progress * 100), "{:,}".format(total))
+    first = "%s: %d%% done, %s t still to deliver" % (where, percent_done(progress), "{:,}".format(total))
     if hold and hold > 0 and total > 0:
         trips = -(-total // hold)
         first += ", %s %s in this ship" % ("{:,}".format(trips), "trip" if trips == 1 else "trips")
