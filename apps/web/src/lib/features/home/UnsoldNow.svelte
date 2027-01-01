@@ -10,6 +10,7 @@
     credits,
     moreThanTheSum,
   } from '$lib/features/exobiology/my-samples';
+  import { NOT_CHECKED_SHORT } from '$lib/features/exobiology/lost';
   import NothingKey from '$lib/features/exobiology/NothingKey.svelte';
   import PlayedElsewhere from '$lib/features/exobiology/PlayedElsewhere.svelte';
   import SaidEmpty from '$lib/features/exobiology/SaidEmpty.svelte';
@@ -83,6 +84,9 @@
     <p data-testid="now-older">
       {olderInShort(older)}
     </p>
+  {/if}
+  {#if holding.not_checked}
+    <p data-testid="now-not-checked">{NOT_CHECKED_SHORT}</p>
   {/if}
   {#if saying.said}<SaidEmpty {answer} {holding} {saying} {now} />{/if}
   {#if old !== null}<SoldSince {asOf} {now} {nothing} short {onbring} />{/if}

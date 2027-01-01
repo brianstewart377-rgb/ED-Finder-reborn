@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime, timezone
+import time
 import uuid
 
 import asyncpg
@@ -26,7 +27,8 @@ from tests.test_journal_upload import database, journal_database  # noqa: E402, 
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import before_them, codex, flown_past, my_samples, own_visits, targets  # noqa: E402
+from edfinder_api.exobiology import before_them, codex, flown_past, missing_time, my_samples, own_visits  # noqa: E402
+from edfinder_api.exobiology import targets  # noqa: E402
 from edfinder_api.exobiology import position  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import flight_log, holes, store  # noqa: E402
@@ -69,11 +71,11 @@ def site(database):  # noqa: F811
     return database
 
 
-def send(connection, story: dict, headers=None) -> None:
-    """Each commander's lines as one file, through the upload."""
+def send(connection, story: dict, headers=None, since: str = "2016-01-01T00:00:00Z") -> None:
+    """Each commander's lines as one file, through the upload. ``since``: when the file begins."""
     async def scenario(client):
         for commander, lines in story.items():
-            whose = {"timestamp": "2016-01-01T00:00:00Z", "event": "Commander", "FID": FIDS[commander],
+            whose = {"timestamp": since, "event": "Commander", "FID": FIDS[commander],
                      "Name": j.NAMES[commander]}
             file, events = upload.as_the_page_sends_it(
                 [whose, *sorted(lines, key=j.written_at)], f"Journal.{FIDS[commander]}.01.log")
@@ -304,6 +306,84 @@ def test_a_search_for_a_hole_that_takes_too_long_leaves_the_figures(site, monkey
     monkeypatch.setattr(holes, "PLACES_SQL", SLOW)
     found = of("Test Pilot", holdings(site))
     assert found["older"] == [] and found["samples_total"] == 2 and found["scans"]["bodies"] == 2
+    # And it is said that there was no time to look: one of the two is from before a hole.
+    assert found["not_checked"] is True
+
+
+def counted(monkeypatch) -> list[datetime]:
+    """The end of each time that is really searched from now on."""
+    asked, search = [], my_samples.last_hole
+
+    async def last_hole(connection, account_id, commander_id, since, until):
+        asked.append(until)
+        return await search(connection, account_id, commander_id, since, until)
+    monkeypatch.setattr(my_samples, "last_hole", last_hole)
+    return asked
+
+
+def test_no_more_than_one_search_runs_out_of_time_and_what_is_not_known_is_said(site, monkeypatch):
+    """Two deaths and something on board: each would take as long as it may."""
+    lines = [*j.DIED_TWICE_STORY[j.FIRST], j.sampled("Frutexa Acus", j.WU_F_A2, "2026-12-22T22:00:00Z")]
+    send(site, {j.FIRST: lines})
+    monkeypatch.setattr(missing_time, "TOGETHER_SECONDS", 1.0)
+    monkeypatch.setattr(missing_time, "NEARLY_ALL", 0.5)
+    places = holes.PLACES_SQL
+    monkeypatch.setattr(holes, "PLACES_SQL", SLOW)
+    asked = counted(monkeypatch)
+    began = time.monotonic()
+    mine = of("Test Pilot", holdings(site))
+    assert time.monotonic() - began < 3 and len(asked) == 1
+    assert mine["taken"] == [] and mine["not_checked"] is True and mine["samples_total"] == 1
+    assert [(one["commander"], one["journal_fid"], one["at"]) for one in mine["taken_not_known"]] == [
+        ("Test Pilot", upload.MY_FID, "2026-12-22T21:20:00Z"), ("Test Pilot", upload.MY_FID, "2026-12-22T20:00:00Z")]
+    # The next answer does the rest; the one that took too long waits for its hour.
+    monkeypatch.setattr(holes, "PLACES_SQL", places)
+    mine = of("Test Pilot", holdings(site))
+    right = of("Test Pilot", expected({j.FIRST: lines, j.SECOND: []}))
+    assert mine["taken"] == right["taken"][1:] and mine["not_checked"] is False
+    assert [one["at"] for one in mine["taken_not_known"]] == ["2026-12-22T21:20:00Z"]
+    missing_time._kept.clear()
+    assert of("Test Pilot", holdings(site)) == right
+
+
+def test_a_death_is_searched_once_until_a_line_from_before_it_comes_in(site, monkeypatch):
+    """Here through the page's upload; through the plugin in tests/test_plugin_journal.py."""
+    died = j.changed(j.DIED, "2026-12-30T12:00:00Z")
+    lines = [*BEFORE[:3], *AFTER, died]
+    send(site, {j.FIRST: lines})
+    asked = counted(monkeypatch)
+    for _ in range(3):
+        assert of("Test Pilot", holdings(site)) == of("Test Pilot", expected({j.FIRST: lines, j.SECOND: []}))
+    assert len(asked) == 1
+    # Sampled again after it: what it took is ticked or gone at once, and nothing is searched again before it.
+    lines = [*lines, j.sampled("Frutexa Acus", j.WU_F_A2, "2026-12-30T14:00:00Z")]
+    send(site, {j.FIRST: [lines[-1]]}, since="2026-12-30T13:50:00Z")
+    found = of("Test Pilot", holdings(site))
+    assert found == of("Test Pilot", expected({j.FIRST: lines, j.SECOND: []})) and found["taken"] == []
+    assert [until for until in asked[1:] if until != holes.END_OF_TIME] == []
+    # The jump that was missing: nothing is before a hole any more, so the older sample went with the death too.
+    lines = [*lines, f.jump(f.YU_P, f.ETA, "2026-12-21T11:10:00Z")]
+    asked.clear()
+    send(site, {j.FIRST: [lines[-1]]}, since="2026-12-21T11:09:00Z")
+    found = of("Test Pilot", holdings(site))
+    assert found == of("Test Pilot", expected({j.FIRST: sorted(lines, key=j.written_at), j.SECOND: []}))
+    (lost,) = found["taken"]
+    assert (len(lost["samples"]), lost["taken_again"], lost["older"]) == (2, 1, 0) and len(asked) == 2
+
+
+def test_the_whole_answer_has_a_limit_and_leaves_the_connection_as_it_was(site, monkeypatch):
+    send(site, {j.FIRST: BEFORE[:3]})
+    monkeypatch.setattr(my_samples, "ANSWER_SECONDS", 1.0)
+    monkeypatch.setattr(my_samples, "READ_TO_SQL", "SELECT pg_sleep(20), $1::uuid, $2::uuid[]")
+
+    async def work(pool):
+        async with pool.acquire() as one:
+            began = time.monotonic()
+            with pytest.raises(TimeoutError):
+                await my_samples.read(one, upload.MINE)
+            return time.monotonic() - began, one.is_in_transaction(), await one.fetchval("SELECT 1")
+    took, inside, answered = on_a_pool(site, work)
+    assert took < 3 and (inside, answered) == (False, 1)
 
 
 def test_what_says_that_a_commander_has_played_since_their_journals(site):

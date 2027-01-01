@@ -5,6 +5,7 @@
 import type {
   ExobiologyHolding,
   ExobiologyLostSample,
+  ExobiologyNotKnown,
   ExobiologyTaken,
 } from '$lib/api/client';
 import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
@@ -81,7 +82,7 @@ export const AGAIN_WORDS =
   'They no longer count as sampled, so Targets offers them again when you search near them. When you are back in the system, the plugin names the planet and says “lost before”.';
 
 /** "4 minutes ago", and from two days on "on 22 December, 20:00". */
-function when(taken: ExobiologyTaken, now: Date): string {
+function when(taken: Pick<ExobiologyTaken, 'at'>, now: Date): string {
   const since = now.valueOf() - Date.parse(taken.at);
   return since >= 0 && since < 48 * 3_600_000
     ? ago(taken.at, now.valueOf())
@@ -89,8 +90,33 @@ function when(taken: ExobiologyTaken, now: Date): string {
 }
 
 /** "Lost when you died 4 minutes ago". */
-export const lostHeading = (taken: ExobiologyTaken, now: Date): string =>
-  `Lost when ${taken.commander ?? 'you'} died ${when(taken, now)}`;
+export const lostHeading = (
+  taken: Pick<ExobiologyTaken, 'at' | 'commander'>,
+  now: Date,
+): string => `Lost when ${taken.commander ?? 'you'} died ${when(taken, now)}`;
+
+/** The same for the deaths of which the site had no time to work out what they
+ * took, the newest first. */
+export const notKnownHeading = (
+  deaths: readonly ExobiologyNotKnown[],
+  now: Date,
+): string =>
+  deaths.length === 1
+    ? lostHeading(deaths[0], now)
+    : `Lost in ${deaths.length} deaths, the newest ${when(deaths[0], now)}`;
+
+/** What is said of them, and no figure: part of it may have been sold before. The
+ * page asks again by itself (carried.svelte.ts). */
+export const NOT_KNOWN_WORDS =
+  'This could not be worked out just now. ED-Finder first looks for missing parts of the journals, and that took too long. This page tries again by itself.';
+
+/** And of what is on board, where the same took too long. */
+export const NOT_CHECKED_WORDS =
+  'Some of this may be sold already. ED-Finder could not look for missing parts of the journals in time. This page tries again by itself.';
+
+/** The same on Home, where there is room for one line. */
+export const NOT_CHECKED_SHORT =
+  'Some of it may be sold: ED-Finder could not look for missing parts of the journals just now.';
 
 /** "3 samples that would have paid 115 M." */
 export function lostSum(taken: ExobiologyTaken): string {

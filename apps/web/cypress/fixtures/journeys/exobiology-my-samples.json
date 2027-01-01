@@ -100,6 +100,8 @@
       "unseen": [],
       "last_death": null,
       "taken": [],
+      "taken_not_known": [],
+      "not_checked": false,
       "income": [
         {
           "month": "2023-08",
@@ -222,6 +224,8 @@
         "ship_lost": false
       },
       "taken": [],
+      "taken_not_known": [],
+      "not_checked": false,
       "income": [
         {
           "month": "2023-08",
@@ -293,6 +297,8 @@
       "unseen": [],
       "last_death": null,
       "taken": [],
+      "taken_not_known": [],
+      "not_checked": false,
       "income": [
         {
           "month": "2026-10",
