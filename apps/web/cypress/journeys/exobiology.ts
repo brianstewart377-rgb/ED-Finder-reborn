@@ -781,11 +781,13 @@ describe('What a member does on the Exobiology page', () => {
         cy.get('#exo-view-unreported')
           .contains('button', 'First 10 in a good order')
           .click();
-        cy.contains('[role=status]', /^10 stops, \d+ jumps/u);
-        cy.contains(
-          'button',
-          /^Fly these 10 tonight, about \d+ jumps$/u,
-        ).click();
+        cy.get('#exo-view-unreported').contains(
+          '[role=status]',
+          /^10 stops, \d+ jumps/u,
+        );
+        cy.get('#exo-view-unreported')
+          .contains('button', /^Fly these 10 tonight, about \d+ jumps$/u)
+          .click();
         cy.wait('@send').then(() => {
           expect(sent[0].stops).to.have.length(10);
           expect(sent[0].stops[0].words).to.match(/^Known by name only/u);
