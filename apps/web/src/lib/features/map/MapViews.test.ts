@@ -28,6 +28,7 @@ import {
 import { forgetKeptResults } from '$lib/features/explore/kept-results';
 import { whosePlace } from '$lib/features/last-seen/whose-place';
 import {
+  failNextMap,
   fakeMaps,
   resetFakeMaps,
   type FakeMap,
@@ -927,7 +928,7 @@ describe('the Exploring view', () => {
     await fireEvent.click(nearest()[1].querySelector('[data-map-pick]')!);
     const card = await screen.findByRole('region', { name: 'LP 634-1' });
     expect(card.querySelector('[data-card-part="rare"]')).toHaveTextContent(
-      /White dwarf.*The star you arrive at.*one and a half times as far.*Risky: /u,
+      /White dwarf.*The star you arrive at.*With a fuel scoop fitted.*Risky: /u,
     );
     expect((await axe.run(tools())).violations).toEqual([]);
   });
@@ -942,6 +943,13 @@ describe('the Exploring view', () => {
     expect(noteOf('rare')).toBeUndefined();
     await fireEvent.click(sign('rare'));
     await waitFor(() => expect(api.getRareStars).toHaveBeenCalledTimes(1));
+  });
+
+  it('with no map to read the names of nebulae from, it does not go on waiting', async () => {
+    failNextMap('WebGL2 is not available.');
+    open(EXPLORE);
+    await read();
+    await waitFor(() => expect(many('nebulae')).toBe('not read'));
   });
 
   it('says so where the list could not be read, and the rest stands', async () => {

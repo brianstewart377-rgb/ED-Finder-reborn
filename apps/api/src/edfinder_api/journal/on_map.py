@@ -12,8 +12,7 @@ system's own history (journal/firsts.py): the same jumps and light years as ther
   stars and planets there are (``FSSDiscoveryScan``), and by all of the member's journals some are still unscanned and no
   line says that every body was found. So there is something to do there: open the scanner once more. A system where they
   only fuelled is not one, whatever the ship scanned by itself on arriving.
-- *Rare stars*: a neutron star, black hole or white dwarf they scanned, or came to by the class the jump gives, and an
-  earth-like world they scanned. By the class alone (``rare_stars.kind_of_star``), found by whomever.
+- *Rare stars*: a neutron star, black hole, white dwarf or earth-like world they scanned. By the class alone (``rare_stars.kind_of_star``), found by whomever.
 - *Worth a map*: by exobiology/scan_worth.py, the site's one sum. Mapped by nobody at their newest scan in those days, and
   by the member never.
 
@@ -81,7 +80,7 @@ LINES_SQL: Final = f"""
            e.event_key->>'BodyID' AS body_id,
            CASE WHEN e.event_type = ANY('{{FSDJump,CarrierJump}}'::text[]) THEN jsonb_build_object(
                'StarSystem', e.event_payload->'StarSystem', 'StarPos', e.event_payload->'StarPos',
-               'JumpDist', e.event_payload->'JumpDist', 'StarClass', e.event_payload->'StarClass') END AS payload,
+               'JumpDist', e.event_payload->'JumpDist') END AS payload,
            e.event_payload ? 'StarType' OR e.event_payload ? 'PlanetClass' AS body,
            {NOBODY_HAD_FOUND_SQL} AS new,
            e.event_payload->>'ScanType' = 'Detailed'
@@ -197,8 +196,6 @@ class Lines:
             self.read_to = row["event_timestamp"]
             if kind in JUMPS:
                 self.jumps.append(row)
-                if system is not None and (rare := rare_stars.kind_of_star((row["payload"] or {}).get("StarClass"))):
-                    self._rare(system, rare).arrival = True
                 continue
             if system is None:
                 continue
@@ -360,7 +357,7 @@ def found_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Ite
              for (system, body), one in to_map(lines)[:ASKED_MAX] if body not in ever.get(system, Ever()).mapped]
 
     rare = [{"system_id64": system, "kinds": [
-        {"kind": kind, "many": max(1, len(one.bodies)), "arrival": one.arrival} for kind, one in kinds.items()]}
+        {"kind": kind, "many": len(one.bodies), "arrival": one.arrival} for kind, one in kinds.items()]}
         for system, kinds in reversed(lines.rare.items())]
 
     places: dict[str, dict[str, Any]] = {}

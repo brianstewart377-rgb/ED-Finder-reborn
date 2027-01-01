@@ -256,6 +256,19 @@ def test_only_the_nearest_of_each_kind_are_shown_and_all_are_counted(ask, monkey
 
 
 @pytest.mark.db
+def test_a_system_shown_for_one_kind_has_all_its_kinds(ask, around, monkeypatch):
+    """LP 634-1 is the nearest white dwarf to Sol. CHANGED to have an earth-like world: of those Sol has the nearest."""
+    monkeypatch.setattr(rare_stars, "SHOWN_EACH", 1)
+    say = "UPDATE v3_state.economy_facts SET elw_count = %s WHERE system_id64 = %s"
+    around.connection.execute(say, (1, WHITE_DWARF))
+    try:
+        answer = ask((0.0, 0.0, 0.0))
+    finally:
+        around.connection.execute(say, (0, WHITE_DWARF))
+    assert [[one["kind"] for one in system["kinds"]] for system in answer["shown"]] == [["earth-like"], ["earth-like", "white-dwarf"]]
+
+
+@pytest.mark.db
 def test_it_is_for_members_and_for_places_in_the_galaxy(around, monkeypatch):
     nobody, = asked(around, (0, 0, 0), signed_in=False, monkeypatch=monkeypatch)
     assert nobody.status_code == 401

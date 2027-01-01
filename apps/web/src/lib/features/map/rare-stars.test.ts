@@ -147,16 +147,14 @@ describe('the card', () => {
   it('never says what a jet gives without that it is risky', () => {
     for (const kind of ['neutron', 'white-dwarf'] as const) {
       expect(says({ kind })).toMatch(
-        /your next jump goes .* as far\. Risky: .*Drop out of supercruise in one and it can wreck the ship/u,
+        /With a fuel scoop fitted, fly through one of its jets in supercruise and your next jump goes further\. Risky: .*Drop out of supercruise in one and it can wreck the ship$/u,
       );
+      // How much further is not the same for every ship.
+      expect(says({ kind })).not.toMatch(/\d|times|half|%/u);
       expect(rareToDo({ ...neutron, kind })).toMatch(
-        /boost the next jump\. Its jets are risky$/u,
+        /: with a fuel scoop, a jet boosts the next jump\. Risky$/u,
       );
     }
-    expect(says({ kind: 'neutron' })).toContain('4 times as far');
-    expect(says({ kind: 'white-dwarf' })).toContain(
-      'one and a half times as far',
-    );
     for (const kind of ['black-hole', 'earth-like'] as const) {
       expect(says({ kind })).not.toMatch(/jump|jet/u);
       expect(rareToDo({ ...neutron, kind })).not.toMatch(/jump|jet/u);
@@ -171,6 +169,22 @@ describe('the card', () => {
     );
     expect(says({ kind: 'earth-like', arrival: false })).toBe(
       'From ED-Finder’s list',
+    );
+  });
+
+  it('of several it says of none what is known of one', () => {
+    const two = { many: 2, scanned: true };
+    expect(says(two)).toMatch(
+      /^One of them is the star you arrive at\. You scanned one or more of them\. .*one of their jets/u,
+    );
+    expect(says({ ...two, arrival: false })).toMatch(
+      /^None of them is the star you arrive at: they are further in\. /u,
+    );
+    expect(says({ ...two, arrival: null })).toMatch(
+      /^Whether one of them is the star you arrive at is not known\. /u,
+    );
+    expect(says({ ...two, kind: 'earth-like', arrival: false })).toBe(
+      'You scanned one or more of them',
     );
   });
 
@@ -229,7 +243,7 @@ describe('how far it is known', () => {
           { kind: 'earth-like', systems: 1 },
         ],
       }),
-    ).toContain('The nearest 1 of 431 white dwarfs.');
+    ).toContain('On the map: 1 of 431 white dwarfs.');
   });
 
   it('says so where it could not be read, or they are nowhere', () => {

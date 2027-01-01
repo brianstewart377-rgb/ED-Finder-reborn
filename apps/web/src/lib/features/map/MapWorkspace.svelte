@@ -536,7 +536,8 @@
           near: rare.near,
           nearAsked: rare.asked,
           nebulae: rare.nebulae,
-          nebulaeFailed: rare.nebulaeFailed,
+          // With no map to read them from they will not come.
+          nebulaeFailed: rare.nebulaeFailed || phase === 'failed',
           off: exploringOff,
           // A way goes from side to side of the picture.
           room: onPhone() ? 2.2 : 1,

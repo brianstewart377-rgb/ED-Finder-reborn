@@ -181,10 +181,10 @@ THAILE = records()[31639717276]
 THERE = {"StarSystem": THAILE["name"], "SystemAddress": THAILE["id64"]}
 
 
-def came_to(when: str, **more) -> dict:
+def came_to(when: str) -> dict:
     """PUT TOGETHER: a jump to it."""
     return {"timestamp": when, "event": "FSDJump", **THERE, "StarPos": [THAILE["coords"][axis] for axis in "xyz"],
-            "JumpDist": 30.1, "FuelUsed": 1.9, "FuelLevel": 14.1, **more}
+            "JumpDist": 30.1, "FuelUsed": 1.9, "FuelLevel": 14.1}
 
 
 def scanned(kind: str, when: str, **more) -> dict:
@@ -211,10 +211,8 @@ def test_a_rare_star_or_an_earth_like_they_scanned_is_named_with_its_place():
     again = {**NEUTRON, "timestamp": "2026-12-20T23:14:00Z"}
     assert read([*MINE, came_to("2026-12-20T23:10:00Z"), NEUTRON, further, again])["rare"]["shown"][0]["kinds"] == [
         {"kind": "neutron", "many": 1, "arrival": True}, {"kind": "white-dwarf", "many": 1, "arrival": False}]
-    # The class that the jump gives says it too, with no scan. An ordinary star is none.
-    assert read([*MINE, came_to("2026-12-20T23:10:00Z", StarClass="H")])["rare"]["shown"] == [
-        {"system_id64": ours, "kinds": [{"kind": "black-hole", "many": 1, "arrival": True}]}]
-    assert read([*MINE, came_to("2026-12-20T23:10:00Z", StarClass="K")])["rare"]["systems"] == 0
+    # Where they only came to it and scanned nothing it is not told.
+    assert read([*MINE, came_to("2026-12-20T23:10:00Z")])["rare"]["systems"] == 0
 
 
 def test_no_more_rare_stars_than_the_map_can_show_and_the_last_first(monkeypatch):

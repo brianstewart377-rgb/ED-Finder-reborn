@@ -407,7 +407,7 @@ export function exploringView(given: ExploringGiven): ExploringView {
       row(
         'rare',
         'Rare stars and worlds',
-        'Neutron stars, black holes, white dwarfs and Earth-like worlds: near you from ED-Finder’s list, and anywhere those you scanned yourself. The list goes as far as 500 ly from where people live.',
+        'Neutron stars, black holes, white dwarfs and Earth-like worlds: near you the nearest 50 of each from ED-Finder’s list, and anywhere those you scanned yourself. The list goes as far as 500 ly from where people live.',
         rareCount(given, onTheMap('rare').length),
         leaves(
           found !== null &&

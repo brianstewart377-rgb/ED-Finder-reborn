@@ -90,7 +90,7 @@ class OnMapWorths(_Model):
 
 class OnMapRareSystem(_Model):
     system_id64: str
-    # By what they scanned, or the class their jump there gives.
+    # Those of it they scanned: there can be more.
     kinds: list[RareOfKind] = Field(min_length=1)
 
 
@@ -120,7 +120,7 @@ class OnMapFound(_Model):
     first: OnMapFirsts
     unfinished: OnMapUnfinished
     worth: OnMapWorths
-    # Systems with a rare star or an earth-like world that their own journals of these days name.
+    # Systems with a rare star or an earth-like world that they scanned in these days.
     rare: OnMapRare
 
 

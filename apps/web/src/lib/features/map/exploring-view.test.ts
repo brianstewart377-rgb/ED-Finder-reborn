@@ -273,7 +273,7 @@ describe('rare stars and worlds', () => {
     expect(shown.lines.get(DWARF)!.map(({ title }) => title)).toEqual([
       'White dwarf',
     ]);
-    expect(shown.todo.get(DWARF)).toMatch(/risky/u);
+    expect(shown.todo.get(DWARF)).toMatch(/Risky/u);
     expect(shown.all.at(-1)!.systems).toHaveLength(3);
   });
 

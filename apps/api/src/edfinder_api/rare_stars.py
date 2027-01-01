@@ -57,7 +57,8 @@ Here = tuple[float, float, float]
 CELLS_SQL: Final = f"SELECT f.cell, count(*) AS systems FROM {FACTS} f WHERE f.cell = ANY($1::bigint[]) GROUP BY f.cell"
 
 _SQUARED: Final = "(f.x_ly - $2::float8) ^ 2 + (f.y_ly - $3::float8) ^ 2 + (f.z_ly - $4::float8) ^ 2"
-# $1 the cells, $2 to $4 the place, $5 how far, $6 how many of each kind. At least one row, also where there is none.
+# $1 the cells, $2 to $4 the place, $5 how far, $6 how many of each kind. A system that is
+# among those of one kind has all its kinds. At least one row, also where there is none.
 NEAR_SQL: Final = f"""
 WITH near AS MATERIALIZED (
     SELECT f.system_id64, f.x_ly, f.y_ly, f.z_ly, sqrt({_SQUARED}) AS ly, {", ".join(f"f.{one}" for one in KINDS.values())},
@@ -71,11 +72,13 @@ WITH near AS MATERIALIZED (
       FROM near
      CROSS JOIN LATERAL (VALUES {", ".join(f"('{kind}', near.{column})" for kind, column in KINDS.items())}) AS kind(name, many)
      WHERE kind.many > 0
+), shown AS (
+    SELECT rare.*, min(rare.place) OVER (PARTITION BY rare.system_id64) AS best FROM rare
 )
-SELECT looked.systems, looked.not_known, rare.*
+SELECT looked.systems, looked.not_known, shown.*
   FROM (SELECT count(*) AS systems, count(*) FILTER (WHERE near.stars = 0) AS not_known FROM near) looked
-  LEFT JOIN rare ON rare.place <= $6::integer
- ORDER BY rare.ly, rare.system_id64, rare.kind
+  LEFT JOIN shown ON shown.best <= $6::integer
+ ORDER BY shown.ly, shown.system_id64, shown.kind
 """
 NAMES_SQL: Final = f"""
 SELECT s.system_id64, s.name, s.main_star_class

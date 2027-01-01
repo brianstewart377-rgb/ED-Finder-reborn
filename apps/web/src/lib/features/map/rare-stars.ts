@@ -32,17 +32,32 @@ const NAMES: Readonly<Record<RareKind, readonly [string, string]>> = {
   'earth-like': ['Earth-like world', 'Earth-like worlds'],
 };
 
-/** What a jet does to the next jump, and to the ship. */
-const jet = (times: string): string =>
-  `Fly through one of its jets in supercruise and your next jump goes ${times} as far`;
-const RISK =
-  'Risky: a jet throws the ship about and wears its drive. Drop out of supercruise in one and it can wreck the ship';
-const USE: Readonly<Record<RareKind, readonly string[]>> = {
-  neutron: [jet('4 times'), RISK],
-  'black-hole': ['Only a sight: it gives the ship nothing'],
-  'white-dwarf': [jet('one and a half times'), RISK],
-  'earth-like': [],
-};
+/** What a jet does to the next jump, and to the ship. How much further it goes is not
+ * told: that is not the same for every ship's drive. */
+function use({ kind, many }: Pick<RareOf, 'kind' | 'many'>): string[] {
+  if (kind === 'neutron' || kind === 'white-dwarf')
+    return [
+      `With a fuel scoop fitted, fly through one of ${many > 1 ? 'their' : 'its'} jets in supercruise and your next jump goes further`,
+      'Risky: a jet throws the ship about and wears its drive. Drop out of supercruise in one and it can wreck the ship',
+    ];
+  return kind === 'black-hole'
+    ? ['Only a sight: it gives the ship nothing']
+    : [];
+}
+
+/** Where in the system it is. Of several only one can be the star they arrive at. */
+function where({ kind, many, arrival }: RareOf): string | null {
+  if (kind === 'earth-like') return null;
+  if (arrival === null)
+    return `Whether ${many > 1 ? 'one of them' : 'it'} is the star you arrive at is not known`;
+  if (arrival)
+    return many > 1
+      ? 'One of them is the star you arrive at'
+      : 'The star you arrive at';
+  return many > 1
+    ? 'None of them is the star you arrive at: they are further in'
+    : 'Not the star you arrive at: it is further in';
+}
 
 export type RareOf = Readonly<{
   kind: RareKind;
@@ -120,29 +135,26 @@ export function rareInWords({
 
 /** What the card says of one: where in the system, who says so, and what it is good for. */
 export function rareLine(one: RareOf): CardLine {
-  const star = one.kind !== 'earth-like';
-  const where = !star
-    ? null
-    : one.arrival === null
-      ? 'Whether it is the star you arrive at is not known'
-      : one.arrival
-        ? 'The star you arrive at'
-        : 'Not the star you arrive at: it is further in';
+  const place = where(one);
   return {
     sign: one.kind,
     title: rareInWords(one),
     planet: null,
     says: [
-      ...(where ? [where] : []),
-      one.scanned ? 'You scanned it' : 'From ED-Finder’s list',
-      ...USE[one.kind],
+      ...(place ? [place] : []),
+      !one.scanned
+        ? 'From ED-Finder’s list'
+        : one.many > 1
+          ? 'You scanned one or more of them'
+          : 'You scanned it',
+      ...use(one),
     ],
   };
 }
 
 /** What to say of it in EDMC, when they fly there. */
 export const rareToDo = (one: RareOf): string =>
-  `${rareInWords(one)}${one.kind === 'neutron' || one.kind === 'white-dwarf' ? ': it can boost the next jump. Its jets are risky' : ''}`;
+  `${rareInWords(one)}${one.kind === 'neutron' || one.kind === 'white-dwarf' ? ': with a fuel scoop, a jet boosts the next jump. Risky' : ''}`;
 
 /** How what is near them is known. */
 export type NearAsked = 'waiting' | 'failed' | 'there';
@@ -179,7 +191,7 @@ export function rareNote(
     people !== null && people + near.searched_ly > near.band_ly
       ? `Within ${reach} of you, as far as ED-Finder’s list goes: ${band} from where people live. What is past that is not known.`
       : `Within ${reach} of you, from ED-Finder’s list.`,
-    more.length > 0 && `The nearest ${listed(more, 'and')}.`,
+    more.length > 0 && `On the map: ${listed(more, 'and')}.`,
     near.not_known > 0 &&
       `${figure(near.not_known)} of the ${counted(near.systems, 'system')} there ${near.not_known === 1 ? 'has' : 'have'} no star on record.`,
     near.updating && 'The list is being written again, so some can be missing.',
