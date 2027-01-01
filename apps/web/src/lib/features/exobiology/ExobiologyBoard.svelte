@@ -1106,7 +1106,9 @@
               {isOver}
               commander={whoseList}
               here={waiting[0] !== undefined &&
-                own?.system.id64 === waiting[0].stop.system.id64}
+                own != null &&
+                isLately(own, where.now) &&
+                own.system.id64 === waiting[0].stop.system.id64}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
               further={canLookFurther(answer) ? further : undefined}
               goesAlong={follows && own !== null}

@@ -419,10 +419,20 @@
    * system and there is life to sample: that is what a member opens its page
    * for from EDMC, and it was on the second screen. Not while it is still being
    * asked whether somebody lives there: it would move once that is known. */
+  const lifeFirstNow = $derived(
+    !(mayBeLived && seenPorts.isPending) &&
+      lifeComesFirst(life.life, lived !== null),
+  );
+  /** The system it has stood first for on this visit. It stays there when the
+   * last kind is sampled with the page open: the answer comes again as they
+   * sample, and the panel they are reading must not leave for the bottom. */
+  let stoodFirst = $state<Id64 | null>(null);
+  $effect(() => {
+    if (lifeFirstNow) stoodFirst = id64;
+  });
   const lifeFirst = $derived(
     onPhone.current &&
-      !(mayBeLived && seenPorts.isPending) &&
-      lifeComesFirst(life.life, lived !== null),
+      (lifeFirstNow || (stoodFirst === id64 && life.life !== null)),
   );
   // A link to "#life" (the Exobiology page has one) is followed once the answer
   // is there: it comes after the page, so the browser finds nothing to go to.
