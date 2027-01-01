@@ -1886,6 +1886,8 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert whole._target.on_trip == whole.wiring._route.leads
         # Both say how many jumps the route plotted in the game has left to what they name.
         assert whole._target.plotted == whole.wiring._route.plotted == whole.wiring._flight.jumps_to
+        # And that the fuel does not last is said in the window, and over the game where there is an overlay.
+        assert whole.wiring._flight.fuel_changed is whole.window._show_fuel and (whole.wiring._flight.on_note == whole.wiring._over.note)
         # And the stops hear what is sampled here, from the planets.
         assert whole.wiring._route.sampled() == {} and "stratum" in whole.wiring._route.kinds
         # A stop's own key ends that the place to sell at stays on the clipboard.

@@ -525,6 +525,28 @@ an overlay, and no other box: it is drawn with **Draw what to do here over the g
 too, and then nothing else is drawn with it. It goes by the game's Status.json and journal on this
 PC, and nothing is sent for it.
 
+### When your fuel does not last to the next star you can scoop at
+
+A fuel scoop fills the tank at a star of class K, G, B, F, O, A or M, and at no other. When you have plotted a
+route in the game and the tank does not last until the next star on it that gives fuel, the plugin says so: at the
+top of the screen as you arrive, in one red row of the panel, and in EDMC's main window. It is silent
+otherwise: a brown dwarf on the way is no news while your tank reaches past it, and neither is a low tank where
+this star and the next both give fuel.
+
+- **Scoop fuel here**: "No fuel at the next 3 stars on your route, and yours lasts for 2 jumps". It goes by itself
+  as the tank fills, once there is enough in it to reach the next star that gives fuel.
+- **Not enough fuel for your route**: this star gives none either. "No fuel here or at the next 2 stars, and
+  yours lasts for 1 jump. Plot to a nearer star that gives fuel: class K, G, B, F, O, A or M". It says the
+  same where even a full tank does not reach: "and a full tank lasts for 6 jumps. Plot another way".
+
+How much a jump burns is reckoned from what this ship burnt on its last jumps, by how far each was and what the ship
+weighed, and rather a little too much than too little. So nothing is said before you have made one jump since EDMC
+was started, or since you changed ship or modules. Nothing is said either of a ship without a fuel scoop, while you
+are docked, or where the route has a jump that the ship can make only with materials or a neutron star. Over the
+game it needs an overlay, and the note at the top goes with **Short notes at the top**.
+
+It goes by the game's journal, Status.json and NavRoute.json on this PC. Nothing is sent or kept for it.
+
 ### When your carrier jumps
 
 Once you have asked for a jump, EDMC's main window counts down: "Your carrier leaves in 6

@@ -642,7 +642,7 @@ class OverGame:
             return {}
         # With "Draw what to do here" switched off no planet is said here either.
         spots = (*((told.here,) if told.here else ()), *told.spots) if self.here is not None and self.here.on() else ()
-        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold).drawn(self.prefix, *place.corner(), self.solid())
+        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold, told.fuel).drawn(self.prefix, *place.corner(), self.solid())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         lines = lines_of(self.tracker.view(), place)
