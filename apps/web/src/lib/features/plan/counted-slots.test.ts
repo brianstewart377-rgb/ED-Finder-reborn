@@ -106,7 +106,7 @@ describe('what the counts change in what Find says', () => {
     // Two of the seven slots at body 16 i: the port there would reach 3.8, and
     // body 6 does better.
     expect(countChangesWords(refinery(plain), refinery(mine), 'HD 52057')).toBe(
-      'Refinery up to 7.2 at body 6',
+      'Refinery up to 720% at body 6',
     );
     expect(
       countChangesWords(
