@@ -117,6 +117,8 @@ class Reader:
                 self.sender.target.line(self.fid, entry, place)
             if self.sender.life is not None:
                 self.sender.life.line(self.fid, entry)
+        if self.live and self.fid is None and self.sender.mining is not None:
+            self.sender.mining.nobodys(kind)
         if kind == "Docked":
             self.docked = slim(entry)
         elif kind == "Location":

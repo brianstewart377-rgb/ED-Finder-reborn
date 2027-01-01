@@ -41,6 +41,7 @@ def at(seconds: float, entry: dict, **changes) -> dict:
     return {name: value for name, value in entry.items() if value is not None}
 
 
+
 def system(number=1, name=HOME, far=0.0, **power) -> dict:
     return {**ARRIVED, "SystemAddress": number, "StarSystem": name, "StarPos": [far, 0.0, 0.0], **power}
 
@@ -103,7 +104,7 @@ def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
 
 @pytest.mark.parametrize("mined_in, sold_in, title, why", [
     # A system that another power holds: the same rule.
-    (system(ControllingPower=THEM), None, "Merits: yes", "Mined in this system, which Other Power 1 holds."),
+    (system(ControllingPower=THEM), None, "Merits: yes", "Mined in this system, which Other Power 1 holds. That counts, players say, unless an enemy Stronghold Carrier is here."),
     # Sold elsewhere, where a power holds the system.
     (system(), system(2, "Achenar", 12.34), "No merits for this hold",
      "You mined it in Example System. Merits come only when it is sold in the same system, players say. It pays in Example System, 12.3 ly from here, "
@@ -117,8 +118,8 @@ def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
     (system(), system(2, "Achenar", 12.34, **NO_POWER), "No merits for this hold",
      "No power has a hand in this system, so a sale here gives none. It pays in Example System, 12.3 ly from here, or in a free system within 30 ly of it."),
     # A free system: from a Stronghold up to 30 ly, from a Fortified system up to 20.
-    (system(), system(2, "Achenar", 29.9, **FREE), "Merits: yes", "Mined in reach of this free system, by your power."),
-    (system(PowerplayState="Fortified"), system(2, "Achenar", 19.9, **FREE), "Merits: yes", "Mined in reach of this free system, by your power."),
+    (system(), system(2, "Achenar", 29.9, **FREE), "Merits: yes", "Mined in reach of this free system, in one of your power's. That counts, players say."),
+    (system(PowerplayState="Fortified"), system(2, "Achenar", 19.9, **FREE), "Merits: yes", "Mined in reach of this free system, in one of your power's. That counts, players say."),
     (system(), system(2, "Achenar", 30.1, **FREE), "No merits for this hold", "You mined it in Example System, 30.1 ly away. From a Stronghold system it counts up to 30 ly, players say."),
     (system(PowerplayState="Fortified"), system(2, "Achenar", 20.1, **FREE), "No merits for this hold",
      "You mined it in Example System, 20.1 ly away. From a Fortified system it counts up to 20 ly, players say."),
@@ -236,6 +237,46 @@ def test_the_last_tons_of_a_full_refinery_come_at_the_station():
     assert one.one.each[MY_FID].lots["platinum"].tons == {1: 5, mining.NOT_KNOWN: 2} and 2 not in one.one.each[MY_FID].places
 
 
+def waits(one, seconds):
+    one.now[0] += seconds
+    return one
+
+
+@pytest.mark.parametrize("state", ["Exploited", "Fortified", "Stronghold"])
+def test_after_a_turn_of_the_week_how_the_place_stands_is_not_known(state):
+    here, free = system(PowerplayState=state), system(2, "Achenar", 5.0, **FREE)
+    one = waits(started().say(here).mined(platinum=5), 8 * 86_400).say(free, DOCKED)
+    assert one.title() == "Merits: not known" and "The week has turned since you were there" in one.lines()[0] and not one.notes
+    # Seen again this week, on passing through, it is known.
+    one.say(LEFT, here, free, DOCKED)
+    assert one.title() == ("No merits for this hold" if state == "Exploited" else "Merits: yes")
+
+
+def test_in_a_held_system_the_turn_changes_only_where_it_is_said_to_pay():
+    for power, said in (({}, "It pays in Example System if a power holds it now: the week has turned since you were there."),
+                        (FREE, "It pays in Example System if a power holds it now: the week has turned since you were there.")):
+        one = waits(started().say(system(**power)).mined(platinum=5), 8 * 86_400).say(system(2, "Achenar", 5.0), DOCKED)
+        assert one.title() == "No merits for this hold" and one.lines()[0].endswith(said)
+
+
+def test_the_week_turns_on_thursdays_at_seven():
+    def stands(seen, now):
+        return mining.where_of({**ARRIVED, "timestamp": seen}).still(mining.seconds_of(now))
+    # 31 December 2026 was a Thursday.
+    assert stands("2026-12-24T07:00:00Z", "2026-12-31T06:59:59Z") and not stands("2026-12-31T06:59:59Z", "2026-12-31T07:00:00Z")
+
+
+def test_the_most_that_was_mined_is_spoken_of_where_more_was_bought():
+    one = started().mined(platinum=5).say(system(2, "Achenar", 9.0), {"event": "MarketBuy", "Type": "platinum", "Count": 50}, DOCKED)
+    assert one.title() == "No merits for this hold" and "You mined it in Example System." in one.lines()[0] and "It pays in Example System" in one.lines()[0]
+
+
+def test_what_is_not_known_stands_before_what_gives_none():
+    one = started().mined(platinum=20).say(CARRIER, transfer("tocarrier", 20), transfer("toship", 5), LEFT).mined(gold=20).say(system(2, "Achenar", 9.0), DOCKED)
+    assert one.title() == "Merits: not known" and not one.notes
+    assert [said.split(".")[0] for said in one.one.told().why] == ["It has been on a carrier", "You mined it in Example System"]
+
+
 def test_tons_mined_in_two_systems_count_each_by_its_own():
     one = started().mined(platinum=10).say(system(2, "Achenar", 12.0)).mined(platinum=5, gold=5).say(DOCKED)
     assert one.title() == "Merits for 10 of 20 t"
@@ -266,7 +307,7 @@ def test_nothing_is_said_to_who_is_not_pledged_or_has_no_market_before_them(befo
 
 def test_a_new_power_counts_from_then_on():
     one = started().mined(platinum=5).say({"event": "PowerplayDefect", "FromPower": US, "ToPower": THEM}, DOCKED)
-    assert one.lines()[0] == "Merits: yes. Mined in this system, which Example Power holds."
+    assert one.lines()[0].startswith("Merits: yes. Mined in this system, which Example Power holds.")
 
 
 def test_with_its_box_unticked_nothing_is_said_and_it_starts_ticked():
@@ -291,6 +332,26 @@ def test_each_commander_has_a_hold_of_their_own_and_an_old_docking_is_no_news():
     one.now[0] += 3600
     one.one.line(MY_FID, at(one.now[0] - NOW - 300, DOCKED))
     assert not one.notes
+
+
+def test_edmc_is_told_of_each_change_until_the_window_has_looked():
+    one = started()
+    one.lines()
+    one.changes.clear()
+    one.say(ARRIVED, ARRIVED)
+    assert len(one.changes) == 1, "a journal read from its start does not wake the window for each line"
+    one.lines()
+    one.say(ARRIVED)
+    assert len(one.changes) == 2
+
+
+def test_at_the_next_docking_it_is_another_market(tmp_path):
+    market(tmp_path)
+    one = with_the_market(tmp_path, {"osmium": 50})
+    assert "All 50 t" in one.lines()[1]
+    # No line said that they left.
+    one.say(DOCKED)
+    assert "Open the market" in one.lines()[-1]
 
 
 def test_edmcs_count_of_the_hold_rules_over_what_was_seen_to_come_in():
@@ -418,6 +479,30 @@ def test_what_was_mined_before_edmc_was_started_counts_and_once(tmp_path):
     assert one.one.each[MY_FID].lots["osmium"].tons == {1: 22}
     # And nothing of it is queued to be sent: of these lines only the start of a game, a docking and the system are.
     assert {item[2]["event"] for item in out.items} <= {"Docked", "LoadGame", "Location"}
+
+
+@pytest.mark.parametrize("old_one", [True, False])
+def test_a_journal_that_names_nobody_makes_every_place_unknown(tmp_path, old_one):
+    """10 t mined in one system; then, in a journal without a name, sold, and as many mined in the next."""
+    one = Told(folder=tmp_path)
+    first, second, live = (tmp_path / ("Journal.2026-0%d-01T100000.01.log" % number) for number in (1, 2, 3))
+    write(first, at(-30_000, commander(MY_FID)), at(-30_000, ARRIVED), at(-30_000, PLEDGED), *(at(-29_000, REFINED) for _ in range(10)))
+    write(second, at(-20_000, {"event": "Fileheader", "part": 2}), at(-19_000, {"event": "MarketSell", "Type": "osmium", "Count": 10, "TotalSale": 5}),
+          at(-18_000, system(2, "Achenar", 9.0)), *(at(-17_000, REFINED) for _ in range(10)))
+    write(live, at(-60, commander(MY_FID)), at(-60, system(2, "Achenar", 9.0)), at(-60, PLEDGED), at(-60, whole_hold(osmium=10)), at(-50, DOCKED))
+    old(first, 1)
+    os.utime(second, (NOW - (86_400 if old_one else 60),) * 2)
+    os.utime(live, (NOW, NOW))
+    follower(tmp_path, one, [NOW])[0].look()
+    assert one.title() == "Merits: not known" and not one.notes
+
+
+def test_a_journal_without_a_name_that_says_nothing_of_a_hold_changes_nothing(tmp_path):
+    one = started().mined(platinum=5)
+    one.one.nobodys("Fileheader")
+    one.one.nobodys("Music")
+    one.say(DOCKED)
+    assert one.title() == "Merits: yes"
 
 
 def test_a_hold_older_than_the_journals_that_are_read_is_not_known(tmp_path):
