@@ -41,10 +41,13 @@ os.environ.setdefault("CORS_ORIGINS", "https://plugin-targets-test.invalid")
 from edfinder_api import member_marks  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import codex_marks, ranking, rules, targets  # noqa: E402
+from edfinder_api.exobiology import (  # noqa: E402
+    codex_marks, flown_past, my_samples, own_visits, people, ranking, rules, sightings, targets,
+)
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import my_route, plugin_targets as route  # noqa: E402
+from tests import test_flown_past as flown  # noqa: E402
 from tests.helpers import exobiology_systems as real, my_journal  # noqa: E402
 from tests.test_edmc_plugin import (  # noqa: E402
     Box, Clock, FakeConfig, commander, depot, jumped, loadouts, plugin, samples, write,
@@ -378,6 +381,92 @@ def test_in_such_a_system_only_what_a_map_or_a_sighting_names_is_left(site):
     assert FIRST in [one.system.id64 for one in targets.best_paid(species, replace(both, been=frozenset()), now)]
 
 
+class OwnLines(NoDatabase):
+    """The database as ``targets.about`` asks it: the galaxy's bodies of one real system, and of the member's
+    journals only the lines that count life. ``asked``: the systems those were asked for."""
+
+    def __init__(self, lines: list[dict], mapped_before: dict[int, datetime] | None = None):
+        """``mapped_before``: the planets that somebody else mapped, with a Bacterium and a Stratum, and when."""
+        super().__init__()
+        self.lines, self.asked, self.mapped_before = lines, [], mapped_before or {}
+        kinds = {number: "_".join(token.split()) for number, token in real._names("body_type", 0).items()}
+        self.bodies = [{**row, "kind": kinds.get(row["body_type_id"])} for row in real.table_rows(real.records()[FIRST], "bodies")]
+
+    async def fetch(self, sql, *values):
+        if sql == flown_past.LIFE_IN_SQL:
+            self.asked.append(values[2])
+            return [row for row in flown.life_rows(self.lines) if row["system_id64"] in values[2]]
+        if sql == targets.SIGNALS_SQL.format(schema="v3_gen_test"):
+            return [{"body_pk": pk, "signal": "Biological", "signal_count": 2, "observed_at": when}
+                    for pk, when in self.mapped_before.items()]
+        if sql == targets.GENERA_SQL.format(schema="v3_gen_test"):
+            return [{"body_pk": pk, "genus": genus} for pk in self.mapped_before for genus in ("Bacterium", "Stratum")]
+        return self.bodies if sql == targets.NEIGHBOURS_SQL.format(schema="v3_gen_test") else []
+
+    async def fetchval(self, sql, *_):
+        assert sql == sightings.READY_SQL
+        return False
+
+
+def test_their_own_map_of_a_planet_they_left_brings_it_back_and_is_read_for_such_systems_alone(monkeypatch):
+    """They took one planet's Stratum, mapped the one beside it and left. Their own map names a Stratum there:
+    that is no chance, and it is offered again, as by anybody else's map."""
+    species = rules.CHOICES[rules.STRATUM].species
+    at, now = datetime(2026, 12, 1, tzinfo=timezone.utc), datetime(2026, 12, 22, tzinfo=timezone.utc)
+    d4, d6 = flown.D_4, flown.D_6
+
+    async def sampled_there(*_):
+        return my_samples.SampledThere({d4: {"stratum_07": at}}, {my_journal.FIRST: frozenset({FIRST})})
+
+    async def nothing(*_):
+        return {}
+    monkeypatch.setattr(my_samples, "sampled_there", sampled_there)
+    monkeypatch.setattr(own_visits, "read", nothing)
+    monkeypatch.setattr(people, "nearest", nothing)
+
+    def left_to_sample(lines: list[dict], left: bool = True, mapped_before: bool = False) -> tuple[list[targets.Target], list]:
+        async def left_behind(*_):
+            return frozenset({FIRST} if left else ())
+        monkeypatch.setattr(targets, "_left_behind", left_behind)
+        system = real.found_near(species, radius_ly=50).systems[FIRST]
+        rows = [row for row in OwnLines([]).bodies if (FIRST, row["frontier_body_id"]) in (d4, d6)]
+        lines_ = OwnLines(lines, {row["body_pk"]: at for row in rows if mapped_before and row["frontier_body_id"] == d6[1]})
+        parts = asyncio.run(targets.about(lines_, "v3_gen_test", species, rows, {FIRST: system}, real._names(
+            "atmosphere_classification", 1), real._names("volcanism_type", 1), MEMBER))
+        found = targets.Found(centre=system.at, systems_looked_at=1, searched_ly=50.0, systems={FIRST: system}, **parts)
+        return [one for stop in targets.ranked(species, found, 30, now) for one in stop.targets
+                if one.sampled_at is None], lines_.asked
+
+    def offered(lines: list[dict], left: bool = True) -> tuple[list[tuple[str, str]], list]:
+        there, asked = left_to_sample(lines, left)
+        return [(one.planet.name[-3:], one.finds[0].likely.basis) for one in there], asked
+
+    mapped = flown.line(d6, "2026-12-01T12:10:00Z", mapped=True)
+    assert {one["Genus_Localised"] for one in mapped["Genuses"]} == {"Bacterium", "Stratum"}
+    # Left, and nothing of their own says what is on the planet beside it: not offered, as before.
+    assert offered([]) == ([], [[str(FIRST)]])
+    # A count from afar is still only a chance.
+    assert offered([flown.line(d6, "2026-12-01T12:00:00Z")])[0] == []
+    # Their own map names the kind: offered, by that map.
+    assert offered([flown.line(d6, "2026-12-01T12:00:00Z"), mapped])[0] == [("D 6", rules.BASIS_GENUS)]
+    # A map of theirs with no Stratum on it brings nothing back.
+    no_stratum = {**mapped, "Genuses": [one for one in mapped["Genuses"] if one["Genus_Localised"] != "Stratum"]}
+    assert offered([no_stratum])[0] == []
+    # The planet they sampled is not offered again for their own map of it.
+    assert offered([flown.line(d4, "2026-12-01T11:00:00Z", mapped=True)])[0] == []
+    # Somebody else mapped it before them: their own, newer map says the same, and takes nothing from what all
+    # its life pays. (A kind that is not looked for, the Bacterium, was lost from it once: "bacterial".)
+    [before], _ = left_to_sample([], mapped_before=True)
+    [after], _ = left_to_sample([mapped], mapped_before=True)
+    assert before.planet.genera == {"Bacterium", "Stratum"} and len(after.planet.genera) == 2
+    assert before.all_life == after.all_life and after.all_life.most_cr > max(one.species["value_cr"] for one in after.finds)
+    # And by their own map alone it pays the same.
+    assert left_to_sample([mapped])[0][0].all_life == after.all_life
+    # While they are there, or where they never sampled, nothing more is read, and it is offered by its make as ever.
+    there, asked = offered([mapped], left=False)
+    assert asked == [] and [name for name, _ in there] == ["D 6"] and there[0][1] != rules.BASIS_GENUS
+
+
 def test_a_system_they_only_flew_through_is_offered_as_ever(site):
     """Nothing of theirs was sampled there: whatever else they did, it stays."""
     assert site(ASKED).json()["stops"][0]["id64"] == str(FIRST)
@@ -669,6 +758,29 @@ def test_on_arriving_it_moves_on_and_says_what_to_do_here_until_it_is_done(site)
     pilot.later()
     assert not [line for line in pilot.shows() if line.startswith("Here")]
     assert len(pilot.asked) == 2 and FIRST in pilot.target.passed
+
+
+def test_what_they_came_for_is_said_for_over_the_game_in_the_windows_words_until_it_is_sampled(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.target.here_words() == ""
+    pilot.jump(FIRST)
+    # At once on arriving, while the next one is still looked for.
+    assert pilot.target.here_words() == pilot.shows()[0] == "Here: Stratum Tectonicas on D 4 and D 6"
+    pilot.later()
+    day = "2026-12-22T12:00:00Z"
+    pilot.line(my_journal.sampled("Stratum Tectonicas", my_journal.YU_P_D4, day))
+    assert pilot.target.here_words() == pilot.shows()[0] == "Here: Stratum Tectonicas on D 6"
+    pilot.line(my_journal.sampled("Stratum Tectonicas", (str(FIRST), 39), day))
+    assert pilot.target.here_words() == "" and not pilot.shows()[0].startswith("Here")
+    # Nothing in a system that is no target, and nothing with the box empty.
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    pilot.jump(FIRST)
+    plugin.TargetChoice(lambda: pilot.config).choose(False, "30", "", rules.STRATUM)
+    assert pilot.target.here_words() == ""
 
 
 def test_the_next_target_in_short_is_the_windows_and_says_what_is_left_here(site):

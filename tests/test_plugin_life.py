@@ -254,7 +254,7 @@ def test_a_kind_that_pays_less_than_the_members_limit_with_the_bonus_is_small():
     for line in (sampled("Bacterium", "Bacterial_01", "Log"), sampled("Bacterium", "Bacterial_01")):
         life.line(MY_FID, line)
     done = life.spots_now(4)[0].kinds[-1]
-    assert (done.done, done.small) == (True, False) and life.lines_now()[-1].endswith("✓ Bacterium, with the bonus")
+    assert (done.done, done.small) == (True, False) and life.lines_now()[-1].endswith(", with the bonus · ✓ Bacterium")
     life.line(MY_FID, sampled("Frutexa", "Shrubs_05", "Log"))
     assert plugin.PRICES["shrubs_05"] * 5 < LIMIT
     assert [kind.small for kind in life.spots_now(4)[0].kinds] == [False, True, False]
@@ -278,7 +278,7 @@ def test_a_planet_with_only_small_kinds_left_is_not_offered_and_one_line_says_wh
              mapped("Bacterium", "Stratum"), near("ApproachBody"), *taken, near("LeaveBody")]
     # With no limit it is offered again, with what the Bacterium pays.
     assert shown(*lines, under=0) == ["A 5 first: 2 life signals · not walked on · 812 ls · 0.24 g", "A 4: 1 kind left to sample · 812 ls · 0.24 g",
-                                      "Bacterium 8.4 to 9.7 M · ✓ Stratum, with the bonus"]
+                                      "Bacterium 8.4 to 9.7 M, with the bonus · ✓ Stratum"]
     assert shown(*lines, under=LIMIT) == ["A 5: 2 life signals · not walked on · 812 ls · 0.24 g"]
     # The other one done the same way: nothing is offered, one line says what is left, and the next system leads.
     other = [mapped("Bacterium", "Stratum", name="A 5", number=14), near("ApproachBody", 14), sampled(scan="Log", number=14), sampled(number=14)]
@@ -313,7 +313,9 @@ def test_a_sample_gives_one_figure_then_a_tick_and_says_what_is_left():
     before = [planet(), mapped("Bacterium", "Stratum", "Frutexa")]
     assert shown(*before, sampled(scan="Log"))[1].startswith("Stratum 95 M · Frutexa")
     done = [*before, sampled(scan="Log"), sampled()]
-    assert shown(*done) == ["A 4: 2 kinds left to sample · 812 ls · 0.24 g", "Frutexa 8.2 to 52 M · Bacterium 8.4 to 9.7 M · ✓ Stratum, with the bonus"]
+    # The word of the bonus is about the figures: the tick stands behind it, as one that is sold does.
+    assert shown(*done) == ["A 4: 2 kinds left to sample · 812 ls · 0.24 g", "Frutexa 8.2 to 52 M · Bacterium 8.4 to 9.7 M, with the bonus · ✓ Stratum"]
+    assert shown(*done, sampled("Frutexa", "Shrubs_05"))[1] == "Bacterium 8.4 to 9.7 M, with the bonus · ✓ Stratum · ✓ Frutexa"
     all_done = [*done, sampled("Frutexa", "Shrubs_05"), sampled("Bacterium", "Bacterial_01")]
     assert shown(*all_done) == ["✓ A 4: all sampled"]
     assert shown(*all_done, near("LeaveBody")) == []
@@ -501,7 +503,7 @@ def test_what_was_sampled_the_evening_before_is_done_when_edmc_is_started_again(
     assert (list(played.out.items), list(played.out.explored), played.told, played.board) == ([], [], [], [])
     assert played.plays() == []
     lines = played.plays(jumped(HOME_ADDRESS, "Location", name=HOME))
-    assert [line.split(" · ")[0] for line in lines] == ["A 2 first: 1 life signal", "A 1: 1 kind left to sample", "Bacterium 8.4 to 9.7 M"]
+    assert [line.split(" · ")[0] for line in lines] == ["A 2 first: 1 life signal", "A 1: 1 kind left to sample", "Bacterium 8.4 to 9.7 M, with the bonus"]
     # The window was told, though the system is the one it was.
     assert len(played.told) == 1
 

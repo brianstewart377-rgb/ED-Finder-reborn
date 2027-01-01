@@ -24,6 +24,11 @@ THE_SYSTEM = [jumped(HOME_ADDRESS, name=HOME), honk(2), *planet("A 1", 1), *plan
 
 class Target:
     """edfinder_target.py's, as far as it is asked here."""
+    # What the window's first line says of the target they are in; empty where it is none.
+    came_for = ""
+
+    def here_words(self):
+        return self.came_for
 
     def __init__(self):
         self.now = (HOME_ADDRESS, "Achenar", "2 jumps", False)
@@ -211,6 +216,28 @@ def test_on_a_trip_its_stop_is_named_first(here, monkeypatch):
     lines, much = plugin.wiring._over_here()
     assert lines[:2] == ["At stop 1 of 2: Achenar", "Here: Stratum Tectonicas on A 2"] and much
     assert lines[2].startswith("A 2 first")
+
+
+def test_without_a_trip_what_they_came_for_is_said_first_as_a_trips_stop_says_it(here, monkeypatch):
+    assert not [line for line in plugin.wiring._over_here()[0] if line.startswith("Here")] and plugin.wiring._over_panel().came_for == ""
+    here.target.came_for = "Here: Stratum Tectonicas on A 2"
+    lines, much = plugin.wiring._over_here()
+    assert lines[0] == "Here: Stratum Tectonicas on A 2" and lines[1].startswith("A 2 first") and lines[-1] == "Next: Achenar · 2 jumps" and much
+    told = plugin.wiring._over_panel()
+    assert (told.came_for, told.stop) == ("Here: Stratum Tectonicas on A 2", None)
+    # It is the panel's first line, above the planets.
+    drawn = [item.text for item in plugin.having("system_panel")[0].system_panel(told).items if hasattr(item, "text")]
+    assert drawn[0] == "Here: Stratum Tectonicas on A 2" and "Next: Achenar" in drawn
+    # On a trip the stop says it, once.
+    monkeypatch.setattr(plugin.wiring, "_route", Trip())
+    lines, _ = plugin.wiring._over_here()
+    assert lines[:2] == ["At stop 1 of 2: Achenar", "Here: Stratum Tectonicas on A 2"] and lines.count("Here: Stratum Tectonicas on A 2") == 1
+    told = plugin.wiring._over_panel()
+    assert told.came_for == "" and told.stop is not None
+    # And while they are docked nothing of the system is said.
+    monkeypatch.setattr(plugin.wiring, "_route", None)
+    plugin.wiring._watcher.in_dock = True
+    assert plugin.wiring._over_here() == ([], False) and plugin.wiring._over_panel().came_for == ""
 
 
 # -- the clipboard ----------------------------------------------------------------------------

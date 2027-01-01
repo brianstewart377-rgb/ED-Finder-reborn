@@ -578,8 +578,9 @@ class Planet:
 
     def kinds_line(self, under: int = 0) -> str:
         """For the older overlay."""
-        # What is sold or was sampled before stands behind the word of the bonus, which is not about it.
-        gone = [kind for kind in self.sorted_kinds() if kind.done and kind.said()]
+        # What is done stands behind the word of the bonus, which is about the figures of what is left: "✓ Stratum,
+        # with the bonus" read as if the tick had one.
+        gone = [kind for kind in self.sorted_kinds() if kind.done]
         said = " · ".join(kind.words(self.bonus(), under) for kind in self.sorted_kinds() if kind not in gone)
         figures = any(kind.pays() and not kind.done and not kind.small(under) for kind in self.kinds.values())
         return " · ".join(one for one in ("%s, with the bonus" % said if not self.people and figures else said,
