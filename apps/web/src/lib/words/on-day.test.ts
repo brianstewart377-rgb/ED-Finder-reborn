@@ -2,16 +2,30 @@
 // was written four times, and two went by the reader's clock while one went
 // by the game's: each still goes by its own, and the year is counted on the
 // same clock as the day.
-import { describe, expect, it } from 'vitest';
+import { render } from '@testing-library/svelte';
+import { afterEach, describe, expect, it } from 'vitest';
 import { dayOf } from '$lib/features/claims/can-claim';
 import { atTime } from '$lib/features/exobiology/as-of';
+import LeftOff from '$lib/features/home/LeftOff.svelte';
 import { dayWords } from '$lib/features/ports/ports';
 import { dayInYear, onDay } from './on-day';
 
 const at = (text: string) => new Date(text);
 const NOW = at('2026-12-23T12:00:00Z');
 /** The clock of whoever runs this: the reader's own, when no zone is given. */
-const HERE = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+const here = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+const MACHINE = process.env.TZ;
+/** The reader's clock for the rest of one test. */
+function readerIn(zone: string) {
+  process.env.TZ = zone;
+  // It really is: a test that could not move the clock would prove nothing.
+  expect(here()).toBe(zone);
+}
+
+afterEach(() => {
+  if (MACHINE === undefined) delete process.env.TZ;
+  else process.env.TZ = MACHINE;
+});
 
 describe('a day, with the year when it is not this one', () => {
   it('leaves the year out of a day of this year, and writes it otherwise', () => {
@@ -54,8 +68,37 @@ describe('a day, with the year when it is not this one', () => {
     for (const day of ['2026-12-31T23:30:00Z', '2027-01-01T00:30:00Z'])
       for (const now of ['2026-12-31T12:00:00Z', '2027-01-01T13:00:00Z'])
         expect(dayInYear(at(day), at(now))).toBe(
-          dayInYear(at(day), at(now), HERE),
+          dayInYear(at(day), at(now), here()),
         );
+  });
+
+  it('keeps each page on its own clock', () => {
+    // New Year's Eve by the game's clock, read half an hour into the new year
+    // by somebody in Auckland, where both moments are on 1 January 2027.
+    readerIn('Pacific/Auckland');
+    const eve = '2026-12-31T23:30:00Z';
+    const now = at('2027-01-01T00:30:00Z');
+    // Ports, Plan and Exobiology: the reader's own day.
+    expect(dayWords(eve, now)).toBe('1 January');
+    expect(atTime(eve, now)).toBe('1 January, 12:30');
+    // "Where you left off", on Home: the reader's own day too.
+    const { container } = render(LeftOff, {
+      left: { builds: [], at: eve, left_t: 0 },
+      more: false,
+      now,
+    });
+    expect(container.querySelector('strong')?.textContent).toContain(
+      'last read 1 January,',
+    );
+    // Find and Compare: the game's day, which was last year's.
+    expect(dayOf(eve, now.valueOf())).toBe('31 December 2026');
+
+    // And in Los Angeles, a day read on New Year's morning by the game's clock.
+    readerIn('America/Los_Angeles');
+    const morning = '2027-01-01T05:00:00Z';
+    const then = at('2027-01-01T12:00:00Z');
+    expect(dayWords(morning, then)).toBe('31 December 2026');
+    expect(dayOf(morning, then.valueOf())).toBe('1 January');
   });
 
   it('writes the year rather than guess, when now is not a time', () => {
@@ -75,7 +118,7 @@ describe('a day, with the year when it is not this one', () => {
     expect(dayOf(null, NOW.valueOf())).toBeNull();
     // Ports, Plan and "Where you left off", by the reader's own clock.
     for (const day of [last, late])
-      expect(dayWords(day, NOW)).toBe(dayInYear(at(day), NOW, HERE));
+      expect(dayWords(day, NOW)).toBe(dayInYear(at(day), NOW, here()));
     expect(dayWords('not a day', NOW)).toBe('');
     expect(dayWords(null, NOW)).toBe('');
     // Exobiology, with the time behind it.
