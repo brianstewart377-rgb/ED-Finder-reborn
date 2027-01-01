@@ -401,7 +401,12 @@ def selling(clipboard, monkeypatch):
     return clipboard
 
 
-def test_the_place_to_sell_at_that_they_copied_stays_until_they_are_there(selling, monkeypatch):
+def jump(clipboard, name, system):
+    """The game's line of an arrival, as EDMC hands it over and as the plugin reads it in the journal."""
+    plugin.journal_entry("Test Commander One", False, name, None, jumped(system, name=name), {})
+
+
+def test_the_place_to_sell_at_that_they_copied_stays_until_they_have_jumped(selling, monkeypatch):
     selling.press()
     assert music(selling, "GalaxyMap", "NoTrack", "GalaxyMap", "NoTrack") == [] and selling.copied == ["Sol"]
     # Nor does a trip's stop take its place, nor the next name once nothing is left here.
@@ -413,10 +418,10 @@ def test_the_place_to_sell_at_that_they_copied_stays_until_they_are_there(sellin
     selling.say(*planet("A 2", 2, life=3), *ALL_DONE)
     plugin._copy_when_done()
     assert selling.copied == ["Sol"]
-    # On the way, and there: then the next target again.
-    plugin.journal_entry("Test Commander One", False, "Barnard's Star", None, jumped(78, name="Barnard's Star"), {})
+    # Coming into the game is no jump. After one it has done its work.
+    plugin.journal_entry("Test Commander One", False, HOME, None, jumped(HOME_ADDRESS, event="Location", name=HOME), {})
     assert music(selling, "GalaxyMap", "NoTrack") == []
-    plugin.journal_entry("Test Commander One", False, "Sol", None, jumped(10477373803, name="Sol"), {})
+    jump(selling, "Barnard's Star", 78)
     assert music(selling, "GalaxyMap", "NoTrack") == ["Achenar"]
 
 
@@ -468,16 +473,29 @@ def test_what_is_on_the_clipboard_no_longer_is_not_said_to_be_copied(selling, mo
     assert music(selling, "GalaxyMap", "NoTrack") == [] and said() == (False, False)
 
 
-def test_the_next_target_does_not_replace_what_another_program_put_on_the_clipboard(clipboard, monkeypatch):
+def test_what_another_program_copied_since_they_arrived_stays_and_older_things_do_not(clipboard, monkeypatch):
     """Windows says that somebody else wrote it, and the number of that change; what it is nobody reads."""
     number, window = [7], plugin.having("_not_by_edmc")[0]
     monkeypatch.setattr(window, "_not_by_edmc", lambda: number[0])
-    clipboard.ui["clipboard_before"] = 7
-    # There since before EDMC was started: no name that they have just copied.
-    assert music(clipboard, "GalaxyMap", "NoTrack") == ["Achenar"]
+
+    def copied():
+        return plugin.wiring._over_panel().copied
+    # EDMC has just been started and has seen no jump: it may be the name they want.
+    assert music(clipboard, "GalaxyMap", "NoTrack") == [] and not copied()
+    # Copied before the last jump: it has done its work.
+    jump(clipboard, "Barnard's Star", 78)
+    assert music(clipboard, "GalaxyMap", "NoTrack") == ["Achenar"] and copied()
+    # After it: kept, at every opening here, and nobody says that the target was copied.
     number[0] = 9
-    assert music(clipboard, "GalaxyMap", "NoTrack", "GalaxyMap", "NoTrack") == []
+    assert music(clipboard, "GalaxyMap", "NoTrack", "GalaxyMap", "NoTrack") == [] and not copied()
+    jump(clipboard, "Sol", 10477373803)
+    assert music(clipboard, "GalaxyMap", "NoTrack") == ["Achenar"]
+    # A screenshot between two jumps goes the same way, with the map not opened in between.
+    number[0] = 12
+    jump(clipboard, "Barnard's Star", 78)
+    assert music(clipboard, "GalaxyMap", "NoTrack") == ["Achenar"]
     # A list that they sent goes on, as its words say.
+    number[0] = 13
     trip = Trip()
     trip.at_the_map, trip.entry = lambda: "Sol", lambda *line: None
     monkeypatch.setattr(plugin.wiring, "_route", trip)

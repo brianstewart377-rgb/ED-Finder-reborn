@@ -199,7 +199,7 @@ if WHOLE:
     from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
-    from edfinder_window import _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
+    from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _life_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
@@ -359,6 +359,7 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         _show_site()
     if not is_beta:
         wiring._sell_here(entry)
+        _arrived(entry)
         _at_the_map(entry)
     _say_not_sent(entry, is_beta)
     # Heard of while they were docking.

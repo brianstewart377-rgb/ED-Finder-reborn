@@ -180,9 +180,9 @@ COPY_NEXT_MEANS = (
     "When every body was scanned and no life is left to sample, your next target or your trip's next stop goes on the "
     "clipboard. While you shop for a build: the next shop, or the site. And at once the first stop of what you send from "
     "ED-Finder, from your phone too. While a list you sent has stops left, its next system goes there again each time you open the "
-    "galaxy map, in the place of what you had copied. With no such list your next target goes there, but not over what you "
-    "have copied in another program: on Windows the plugin sees that something was copied, and does not read what. What you "
-    "copied with the key under \"Sell at\" stays until you are there. Paste it in the map.")
+    "galaxy map, in the place of what you had copied. With no such list your next target goes there. What you copied yourself "
+    "since you arrived in the system you are in stays: with the key under \"Sell at\", and with no such list in another program "
+    "too. For that the plugin asks Windows that something was copied, and does not read what. Paste it in the map.")
 DRAW_HERE = "Draw what to do here over the game"
 DRAW_HERE_MEANS = (
     "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "

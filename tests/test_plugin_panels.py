@@ -971,7 +971,7 @@ def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_pr
         assert len(getattr(plugin, name + "_SHORT")) <= 130, name
     # What the galaxy map does to the clipboard is said there, for a list of stops and without one.
     assert "when the galaxy map opens: your next stop, or else your next target" in plugin.COPY_NEXT_SHORT
-    assert "With no such list your next target goes there, but not over what you have copied in another program" in full[plugin.COPY_NEXT]
+    assert "With no such list your next target goes there. What you copied yourself since you arrived in the system you are in stays" in full[plugin.COPY_NEXT]
 
 
 def test_an_overlay_that_another_plugin_has_loaded_is_found(monkeypatch):

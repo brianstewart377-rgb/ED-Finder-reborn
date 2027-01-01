@@ -166,11 +166,16 @@ def _copy_buyer(number: int, button: str) -> None:
 
 
 def _going_to_sell() -> bool:
-    """They copied with a key of this window where to sell, and are not there yet: nothing takes that
+    """They copied with a key of this window where to sell, and have not jumped since: nothing takes that
     name's place but another key, or stops that they send after it."""
-    if _ui.get("to_sell_at") == wiring._where.get("name"):
-        _ui["to_sell_at"] = None
     return _ui.get("to_sell_at") is not None
+
+
+def _arrived(entry: Any) -> None:
+    """They have jumped: the name they copied for that has done its work. What another program wrote
+    last is noted, to tell it from what is copied in this system."""
+    if isinstance(entry, dict) and entry.get("event") in ("FSDJump", "CarrierJump"):
+        _ui["to_sell_at"], _ui["clipboard_then"] = None, _not_by_edmc()
 
 
 def _not_by_edmc() -> Optional[int]:
@@ -195,9 +200,10 @@ def _not_by_edmc() -> Optional[int]:
 
 
 def _copied_elsewhere() -> bool:
-    """Another program has put something on the clipboard since EDMC was started, and the plugin nothing after it."""
+    """Another program has put something on the clipboard since they arrived in this system, and the plugin
+    nothing after it. Before the first jump that EDMC sees, whenever it was."""
     number = _not_by_edmc()
-    return number is not None and number != _ui.get("clipboard_before")
+    return number is not None and number != _ui.get("clipboard_then")
 
 
 def _show_unread() -> None:
@@ -256,7 +262,8 @@ GALAXY_MAP, MAPS = "GalaxyMap", ("GalaxyMap", "SystemMap")
 def _at_the_map(entry: Any) -> None:
     """The galaxy map opens: the next stop of what they sent goes on the clipboard, whatever they
     have copied since; with no list that leads anywhere, the next target, but not over what they have
-    copied in another program. Neither over the place to sell at that they copied here. Once for each
+    copied in another program since they arrived here. Neither over the place to sell at that they
+    copied in this system with the key for it. Once for each
     opening, so that a name they copy inside the map stays, also when they look at a system from there
     and come back. Never the name of the system they are in."""
     if not isinstance(entry, dict) or entry.get("event") != "Music":
@@ -466,8 +473,6 @@ def plugin_app(parent: Any) -> Any:
     import tkinter as tk
     wide = scaled(parent, WIDEST)
     frame = tk.Frame(parent)
-    # What was there before EDMC was started is no name that they have just copied.
-    _ui["clipboard_before"] = _not_by_edmc()
     frame.columnconfigure(1, weight=1)
     # What has keys stands on top, and below it what grows and shrinks as they fly: a key that
     # moves under the pointer is another key, and Skip is one of them.

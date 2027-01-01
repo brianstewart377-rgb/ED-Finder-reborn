@@ -191,13 +191,13 @@ decided. The words on the page are in the pull requests.
   it where the file did not. It is said once for a planet and no longer once
   for a system, so who stays for one planet is told of the next. Not tried in
   the game: how many seconds the charge leaves. Nothing is sent for either.
-  What he copied himself stays: the place to sell at, copied with the
-  window's own key, until he is there, sells, or presses another key (a trip's
-  stop took its place too, before); and with no list what another program put
-  on the clipboard since EDMC was started. For that Windows is asked whose the
-  clipboard is (`GetClipboardOwner`, `GetClipboardSequenceNumber`); what is on
-  it is not read, and elsewhere than on Windows it is not known. Not tried on
-  Windows.
+  What he copied himself since he arrived in the system stays; after the next
+  jump it has done its work. That is the place to sell at, copied with the
+  window's own key (a trip's stop took its place too, before), and with no
+  list whatever another program put on the clipboard. For that Windows is
+  asked at each arrival and at the map whose the clipboard is
+  (`GetClipboardOwner`, `GetClipboardSequenceNumber`); what is on it is not
+  read, and elsewhere than on Windows it is not known. Not tried on Windows.
 - **A panel that was not there (plugin 0.25.1; the owner, 28 December).** On
   one PC the system's panel and its example had gone, while the tracker's
   panel came. Run in EDMC beside EDMCModernOverlay 0.9.2 itself, plugin 0.25.0

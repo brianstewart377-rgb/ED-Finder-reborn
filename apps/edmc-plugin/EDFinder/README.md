@@ -375,12 +375,13 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   way each time you open the galaxy map, also while life is left to sample where you are. Nothing is
   copied while there is no next target, and never the name of the system you are in. To go somewhere
   else than the target, copy that name with the map open.
-  Two things that you copied yourself stay. What you copied with the key under **Sell at** is not
-  replaced until you are there, until the samples are gone, or until you press another **Copy** key or
-  send new stops. And your next target does not replace what you have copied in another program since EDMC
-  was started, a name from ED-Finder's page, say: press **Copy** beside the target if you want the target. For that the
-  plugin asks Windows which program wrote the clipboard last. It does not read what is there. On Linux it
-  cannot know, and the target takes its place.
+  **What you copied yourself since you arrived in the system you are in stays**; after your next jump it has
+  done its work, and the map copies again. That holds for the key under **Sell at**, also with a list to
+  follow, until you press another **Copy** key, send new stops or have sold. With no list it holds for
+  whatever you copied in another program too, a name from ED-Finder's page, say. Before the first jump
+  that EDMC sees, all that another program copied stays. For this the plugin asks Windows which program
+  wrote the clipboard last. It does not read what is there. On Linux it cannot know, and the target takes
+  its place.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
