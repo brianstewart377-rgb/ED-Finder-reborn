@@ -269,6 +269,21 @@ class Mined(NamedTuple):
         return [part.strip() for part in parts if part.strip()]
 
 
+class Digging(NamedTuple):
+    """What it says while they mine. ``share``: how full the hold is, None where its size is not known; ``rows``: words, what
+    ends at the right edge, and the colour of that; ``merits``: whether goods from here can give any, and its colour."""
+    title: str
+    full: bool
+    share: Optional[float]
+    rows: "tuple[tuple[str, str, str], ...]"
+    merits: "tuple[str, str]"
+
+    def lines(self) -> "list[str]":
+        """As ``Mined.lines``."""
+        said = ["%s %s" % (right, left.lower()) if left == "Limpets left" else ": ".join(one for one in (left, right) if one) for left, right, _ in self.rows]
+        return ["%s. %s." % (self.title, ". ".join(said)) if said else "%s." % self.title, self.merits[0]]
+
+
 class Told(NamedTuple):
     """All that the panel of the system can say. ``here``: the planet they are at, or have
     just mapped; ``spots``: the others, the best first; ``nothing``: what is said where there
@@ -295,7 +310,7 @@ class Told(NamedTuple):
     # What is worth mapping for the map's own pay, in words, and how far that is.
     to_map: "tuple[str, str]" = ("", "")
     # What they mined, and whether it gives merits here. Then nothing is said of the system but what is at the foot.
-    mined: Optional[Mined] = None
+    mined: "Optional[Mined | Digging]" = None
 
 
 class Stock(NamedTuple):
@@ -514,10 +529,25 @@ def _mined(panel: Panel, mined: Mined) -> None:
         panel.pair(*mined.so_far, QUIET, GREEN)
 
 
+def _digging(panel: Panel, said: Digging) -> None:
+    panel.words(said.title, GREEN if said.full else WHITE, size=LARGE)
+    panel.y += TITLE_ROW - 2
+    if said.share is not None:
+        panel.bar(said.share, high=8, colour=GREEN if said.full else ORANGE)
+        panel.y += 14
+    for left, right, colour in said.rows:
+        panel.pair(left, right, colour if not right else ORANGE, colour)
+    panel.rule()
+    panel.lines(said.merits[0], said.merits[1], 3)
+
+
 def system_panel(told: Told) -> Panel:
     panel = Panel()
     if told.mined is not None:
-        _mined(panel, told.mined)
+        if isinstance(told.mined, Digging):
+            _digging(panel, told.mined)
+        else:
+            _mined(panel, told.mined)
         if told.stop is not None:
             panel.rule()
             _stop(panel, told.stop)
