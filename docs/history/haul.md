@@ -543,3 +543,23 @@ which is built around Raven Colonial's own server.
   counts as the jump made only from half a minute before the time to leave:
   the game can write that the carrier has arrived some seconds early. With
   the same good on two carriers, each ship is given what it can take.
+- **The carrier and the second commander at Haul's top (1 January 2027).**
+  Three seams found by walking a first port of 21,835 t with a carrier and two
+  commanders. (1) With less left to buy than a carrier has free, the top
+  counted ship trips and led with Where to buy. It now says "One load of your
+  carrier finishes it", with the tonnes and the room, in the words of a ship's
+  last trip, and Fill a carrier is the orange key then. A ship's own last trip
+  is still said before it. (2) "Trips left: A 64, B 41" stood above a
+  share-out of 24 and 25 trips. Each figure is one commander alone, so they
+  read "A 64 alone, or B 41 alone, or together, up to 25 each": what is left
+  over both holds added up, which is the figure the share-out goes by
+  (`tripsTogether` in `haul.ts`, used by `share-out.ts`). Plan's cargo words
+  joined the two with "and", which read as a sum; they say "or" and the same
+  third figure. (3) Fill a carrier takes the most whole sites and then the
+  least to load, so of two sites that each fit alone it took the smaller and
+  left most of the room empty. Under the result it now says what the room that
+  is left would take of the next site in the list, and "Fill the rest" puts
+  that on: the most of a good first, the last one cut to fit, what is aboard
+  counted once. Where to buy is then for that one load, to the tonne. Not
+  done: among sets of as many sites, preferring one whose first port has a
+  clock.

@@ -632,45 +632,57 @@ describe('the stops sent to EDMC for a shared build', () => {
     await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
   }
 
-  it('take the place of Where to buy as what the page is about, until the last is done', async () => {
-    const where = () => screen.getByTestId('haul-where-open');
-    vi.mocked(api.getHaul).mockResolvedValue(answerOf([own], [shared]));
-    const first = render(HaulBoard);
-    await waitFor(() => expect(where()).toHaveClass('main'));
-    first.unmount();
-    await sent(shared.market_id);
-    await waitFor(() => expect(where()).not.toHaveClass('main'));
-    cleanup();
-    const [all] = theRoutes.routes;
-    // Left for planets, as in EDMC.
-    const seen = (explored_at: string) =>
-      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
-        system: { id64: '10477373803', name: 'Sol' },
-        seen_at: explored_at,
-        explored_at,
-      });
-    const after = (minutes: number) =>
-      new Date(Date.parse(all.sent_at) + minutes * 60_000).toISOString();
-    for (const [minutes, main] of [
-      [60, true],
-      [5, false],
-    ] as const) {
-      vi.mocked(api.getExobiologyLastSeen).mockClear();
-      seen(after(minutes));
-      render(HaulBoard);
-      // The list is there, and who explored is known.
-      await screen.findByTestId('route-box');
-      await waitFor(() => expect(api.getExobiologyLastSeen).toHaveBeenCalled());
-      await vi.mocked(api.getExobiologyLastSeen).mock.results[0].value;
-      await waitFor(() =>
-        expect(where().classList.contains('main')).toBe(main),
-      );
+  // The orange key is Where to buy, or Fill a carrier where the top says that
+  // one load of a carrier finishes the build: the recorded carrier has the
+  // room for it. Either gives way to the stops.
+  it.each<[string, string, Partial<HaulAnswer>]>([
+    ['Where to buy', 'haul-where-open', { carriers: [] }],
+    ['Fill a carrier', 'haul-fit-open', {}],
+  ])(
+    'take the place of %s as what the page is about, until the last is done',
+    async (_, key, more) => {
+      const where = () => screen.getByTestId(key);
+      const told = answerOf([own], [shared], more);
+      vi.mocked(api.getHaul).mockResolvedValue(told);
+      const first = render(HaulBoard);
+      await waitFor(() => expect(where()).toHaveClass('main'));
+      first.unmount();
+      await sent(shared.market_id, told);
+      await waitFor(() => expect(where()).not.toHaveClass('main'));
       cleanup();
-    }
-    theRoutes.routes = [{ ...all, done: all.stops.length }];
-    render(HaulBoard);
-    await waitFor(() => expect(where()).toHaveClass('main'));
-  });
+      const [all] = theRoutes.routes;
+      // Left for planets, as in EDMC.
+      const seen = (explored_at: string) =>
+        vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+          system: { id64: '10477373803', name: 'Sol' },
+          seen_at: explored_at,
+          explored_at,
+        });
+      const after = (minutes: number) =>
+        new Date(Date.parse(all.sent_at) + minutes * 60_000).toISOString();
+      for (const [minutes, main] of [
+        [60, true],
+        [5, false],
+      ] as const) {
+        vi.mocked(api.getExobiologyLastSeen).mockClear();
+        seen(after(minutes));
+        render(HaulBoard);
+        // The list is there, and who explored is known.
+        await screen.findByTestId('route-box');
+        await waitFor(() =>
+          expect(api.getExobiologyLastSeen).toHaveBeenCalled(),
+        );
+        await vi.mocked(api.getExobiologyLastSeen).mock.results[0].value;
+        await waitFor(() =>
+          expect(where().classList.contains('main')).toBe(main),
+        );
+        cleanup();
+      }
+      theRoutes.routes = [{ ...all, done: all.stops.length }];
+      render(HaulBoard);
+      await waitFor(() => expect(where()).toHaveClass('main'));
+    },
+  );
 
   it('are what the member is bringing, told in one press', async () => {
     await sent(shared.market_id);

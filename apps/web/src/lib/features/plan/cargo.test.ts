@@ -84,17 +84,36 @@ describe("a plan's cargo", () => {
           one('Test Commander Two', 1_168),
         ],
       };
-      // 14,000 t: 12 trips at 1,232 t (11.4), 12 at 1,168 t (11.99).
+      // 14,000 t: 12 trips at 1,232 t (11.4), 12 at 1,168 t (11.99). They
+      // are two ways to fly it, and never a sum: "or". Both at once is the
+      // third, at both holds added up (14,000 / 2,400 is 5.8).
       expect(tripsPhrase(14_000, ships)).toBe(
-        "12 trips at Test Commander One's hold of 1,232 t and 12 trips at Test Commander Two's hold of 1,168 t",
+        "12 trips at Test Commander One's hold of 1,232 t or 12 trips at Test Commander Two's hold of 1,168 t, or up to 6 trips each flying together",
       );
       expect(tripsShort(14_000, ships)).toBe('12 trips');
       // 14,100 t: 12 trips (11.44) and 13 (12.07).
       expect(tripsPhrase(14_100, ships)).toBe(
-        "12 trips at Test Commander One's hold of 1,232 t and 13 trips at Test Commander Two's hold of 1,168 t",
+        "12 trips at Test Commander One's hold of 1,232 t or 13 trips at Test Commander Two's hold of 1,168 t, or up to 6 trips each flying together",
       );
       expect(tripsShort(14_100, ships)).toBe('12 or 13 trips');
-      // Three, one of them not named.
+      // A first port of 21,835 t at 784 t and 1,232 t: the figure that Haul's
+      // top and its share-out give for the two together.
+      const haulers = {
+        hold_size_t: 784,
+        commanders: [
+          one('Test Commander One', 784),
+          one('Test Commander Two', 1_232),
+        ],
+      };
+      expect(tripsPhrase(21_835, haulers)).toBe(
+        "28 trips at Test Commander One's hold of 784 t or 18 trips at Test Commander Two's hold of 1,232 t, or up to 11 trips each flying together",
+      );
+      // One trip each is not "up to".
+      expect(tripsPhrase(1_500, haulers)).toBe(
+        "2 trips at Test Commander One's hold of 784 t or 2 trips at Test Commander Two's hold of 1,232 t, or 1 trip each flying together",
+      );
+      // Three, one of them not named. One of them does it in one trip, so
+      // flying together is no fewer and is not said.
       expect(
         tripsPhrase(1_000, {
           hold_size_t: 500,
@@ -105,7 +124,7 @@ describe("a plan's cargo", () => {
           ],
         }),
       ).toBe(
-        "2 trips at Test Commander One's hold of 500 t, 4 trips at A commander's hold of 250 t and 1 trip at Test Commander Two's hold of 1,000 t",
+        "2 trips at Test Commander One's hold of 500 t or 4 trips at A commander's hold of 250 t or 1 trip at Test Commander Two's hold of 1,000 t",
       );
     });
 
