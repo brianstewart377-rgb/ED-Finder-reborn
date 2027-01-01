@@ -51,7 +51,7 @@ from edfinder_panels import GREEN, RED, Mined, MinedRow, Note
 
 # Kept by EDMC on this PC: "no" where the member does not want it.
 MINING_SETTING, NOT_WANTED = "edfinder_mining_merits", "no"
-MINING_BOX = "Mining for merits: whether my hold gives any where I dock, about how many, and what each sale gave"
+MINING_BOX = "Mining for merits: whether a port gives any for my hold, and what each sale gave"
 MINING_MEANS = (
     "When you dock with goods you mined: whether they give merits there, why not and where they would, and about how many once "
     "you have opened the market. After a sale: what it gave, by the good and a ton. From your own sales it learns how many credits "
@@ -369,8 +369,7 @@ class Run:
 
     def match(self, usual: int) -> None:
         """Which line is of which sale: by the one rate that explains the most of them, and of two such the one nearer to the usual."""
-        rates = {sale.credits / merits for sale in self.sales for at, merits in self.gains
-                 if 0 <= at - sale.at <= MERITS_WITHIN and usual / FAR <= sale.credits / merits <= usual * FAR}
+        rates = {sale.credits / merits for sale in self.sales for _, merits in self.gains if usual / FAR <= sale.credits / merits <= usual * FAR}
         best: "list[Optional[int]]" = [None] * len(self.sales)
         for rate in sorted(rates, key=lambda rate: abs(math.log(rate / usual))):
             found = self._at(rate)

@@ -146,6 +146,11 @@ def test_two_sales_together_and_then_their_two_lines():
         assert [row[:2] for row in rows(one)] == [("Platinum 50 t", "2,440"), ("Gold 50 t", "1,220")]
 
 
+def test_what_goes_to_a_carrier_is_no_sale_for_merits():
+    one = started().mined(platinum=10).say({**DOCKED, "StationType": "FleetCarrier"}, sold(), gained(781))
+    assert one.one.each[MY_FID].run is None and one.lines() == []
+
+
 def test_what_was_bought_is_no_sale_of_a_miner():
     one = started().mined(platinum=10).say(DOCKED, {"event": "MarketBuy", "Type": "gold", "Count": 9}, sold("gold", 9), gained(700))
     assert one.one.each[MY_FID].run is None
@@ -227,6 +232,7 @@ def test_little_or_mixed_teaches_nothing_and_the_newest_forty_are_kept():
     one = started()
     sells(one, system(), 78, tons=1, price=199_999)
     one.say(system()).mined(platinum=5).say(system(2, "Achenar", 5.0)).mined(platinum=5).say(DOCKED, sold(), gained(781), LEFT)
+    one.say(system(2, "Achenar", 5.0)).mined(platinum=5).say(system()).mined(platinum=5).say(system(2, "Achenar", 5.0), DOCKED, sold(), gained(781), LEFT)
     assert mining.SALES_SETTING not in one.config.saved
     for number in range(45):
         sells(one, system(), 780)
