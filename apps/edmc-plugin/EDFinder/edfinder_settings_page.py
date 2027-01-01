@@ -245,6 +245,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         wiring._over.choose_solid(_ui["solid_var"].get())
     if _ui.get("srv_var") is not None and wiring._srv is not None:
         wiring._srv.choose(bool(_ui["srv_var"].get()), _ui["srv_low_var"].get(), _ui["srv_red_var"].get())
+        if wiring._over is not None and wiring._over.begun:
+            # Its warning is drawn over the game with "Draw what to do here" unticked too.
+            wiring._over.begin()
     if _ui.get("place_var") is not None:
         _choice().choose(bool(_ui["place_var"].get()))
     if _ui.get("carrier_var") is not None:

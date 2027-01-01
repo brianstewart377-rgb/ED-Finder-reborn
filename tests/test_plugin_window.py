@@ -111,8 +111,7 @@ def test_what_is_said_without_a_planet_and_that_the_table_is_large_enough():
 
 def test_a_line_goes_on_between_its_parts_and_never_inside_a_figure():
     """"walked on" alone on the next row would say the opposite."""
-    from importlib import import_module
-    whole = import_module("edfinder_planets").whole_parts
+    whole = plugin.whole_parts
     def pieces(text):
         return [one.replace("\u00a0", " ") for one in whole(text).split(" ")]
     assert pieces("Likely Stratum Tectonicas and 2 more kinds · not walked on") == ["Likely Stratum Tectonicas and 2 more kinds ·", "not walked on"]
