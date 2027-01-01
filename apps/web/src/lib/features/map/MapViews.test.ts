@@ -34,6 +34,7 @@ import {
 } from '$lib/galaxy-map/fake-almanac';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { mapPanel } from '$lib/persistence/stores';
+import exploringAnswer from '../../../../cypress/fixtures/journeys/exploring.json';
 import flownPast from '../../../../cypress/fixtures/journeys/exobiology-flown-past.json';
 import samplesOnMap from '../../../../cypress/fixtures/journeys/exobiology-my-samples-on-map.json';
 import nearEtaCarinae from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
@@ -71,6 +72,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemsHistory: vi.fn(),
   getExobiologySystem: vi.fn(),
   getSystemFirsts: vi.fn(),
+  getJournalOnMap: vi.fn(),
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
@@ -83,6 +85,7 @@ const found = nearEtaCarinae as unknown as api.ExobiologyTargets;
 const samples = samplesOnMap as unknown as api.ExobiologyMySamples;
 const passed = flownPast as unknown as api.ExobiologyFlownPast;
 const selling = whereToSell as unknown as api.ExobiologyWhereToSell;
+const EXPLORED = exploringAnswer as unknown as api.JournalOnMap;
 const ETA = found.places[found.start.id64];
 const SOL = { id64: '10477373803', name: 'Sol' };
 const YU_P = 'NGC 3324 Sector YU-P d5-18';
@@ -256,6 +259,10 @@ beforeEach(() => {
   vi.mocked(api.getSystemNotes).mockResolvedValue([]);
   vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
   vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+  vi.mocked(api.getJournalOnMap).mockImplementation(async (span) => ({
+    ...EXPLORED,
+    span,
+  }));
   vi.mocked(api.getExobiologySystem).mockRejectedValue(
     new ApiError(404, '', null),
   );
@@ -369,6 +376,17 @@ describe('the Exobiology view', () => {
     await fireEvent.click(key('Exobiology'));
     await everything();
     expect(order).toHaveLength(3);
+  });
+
+  it('asks nothing of Exploring, and nothing of where they flew while the layers are open', async () => {
+    const first = open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    first.unmount();
+    open('/map?view=layers');
+    await theMap(1);
+    await waitFor(() => expect(api.getHaulColonies).toHaveBeenCalled());
+    expect(api.getJournalOnMap).not.toHaveBeenCalled();
   });
 
   it('asks nothing of it while another part of the map is open', async () => {
@@ -682,7 +700,7 @@ describe('the card of a system', () => {
       /Target 5: D 6 Stratum Tectonicas and 6 more.*D 8 Stratum Tectonicas and 6 more *71 M, or 356 M with the bonus/u,
     );
     expect(part('exploring')).toHaveTextContent(
-      /You have been here 2 times.*Found first by you The body you scanned.*Every body scanned by you.*B 4 Water world, can be terraformed.*2\.7 M/u,
+      /B 4 Water world, can be terraformed.*2\.7 M.*Found first by you The body you scanned.*Every body scanned by you.*You have been here 2 times/u,
     );
     expect(card).not.toHaveTextContent('Looking up what is here…');
     expect((await axe.run(card)).violations).toEqual([]);
@@ -712,6 +730,53 @@ describe('the card of a system', () => {
     await waitFor(() => expect(part('failed')).toBeNull());
   });
 
+  it('goes by the same commander as the panel, and names the other', async () => {
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(two());
+    vi.mocked(api.getExobiologySystem).mockImplementation(async (id) => {
+      const life = yuP(id);
+      return {
+        ...life,
+        planets: life.planets.map((each) => ({
+          ...each,
+          sampled_kinds: [
+            {
+              name: 'Stratum Tectonicas',
+              fate: 'on_board',
+              commander: 'Test Commander Two',
+              journal_fid: 'F1000003',
+            },
+          ],
+        })),
+      };
+    });
+    const card = await openFifth();
+    await waitFor(() =>
+      expect(part('life')).toHaveTextContent(
+        'Test Commander Two sampled Stratum Tectonicas: on board',
+      ),
+    );
+    expect(part('life')).not.toHaveTextContent('You sampled');
+    expect(card.querySelector('[data-card-line=aboard]')).toBeNull();
+  });
+
+  it.each([
+    ['on a phone what is to be done there comes first', true],
+    ['at a desk where it is comes first', false],
+  ])('%s', async (_, small) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: small && query === '(max-width: 40rem)',
+    }));
+    vi.mocked(api.getExobiologySystem).mockImplementation(async (id) =>
+      yuP(id),
+    );
+    const card = await openFifth();
+    await waitFor(() => expect(part('life')).toHaveTextContent('D 8'));
+    const words = card.textContent!;
+    expect(words.indexOf('Target 5: D 6') < words.indexOf('ly from Sol')).toBe(
+      small,
+    );
+  });
+
   it('says so of a system that is in none of their journals, and nothing of one the site does not have', async () => {
     const card = await openFifth();
     await waitFor(() =>
@@ -720,6 +785,307 @@ describe('the card of a system', () => {
       ),
     );
     expect(within(card).queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('the Exploring view', () => {
+  const TRIP = EXPLORED.trips[0].trip_id;
+  const EXPLORE = '/map?view=exploring';
+  const read = () =>
+    waitFor(() =>
+      expect(screen.getByTestId('map-light-years')).toHaveTextContent('282'),
+    );
+  const asked = () =>
+    vi.mocked(api.getJournalOnMap).mock.calls.map(([span, who]) => [span, who]);
+  const group = () => within(screen.getByRole('group', { name: 'Which days' }));
+
+  it('asks for the last thirty days of the one the page goes by, once that is known, and for nothing else', async () => {
+    let answer: (seen: api.ExobiologyWhereSeen) => void = () => {};
+    vi.mocked(api.getExobiologyLastSeen).mockReturnValue(
+      new Promise((done) => (answer = done as typeof answer)),
+    );
+    open(EXPLORE);
+    const map = await theMap();
+    await waitFor(() => expect(api.getExobiologyLastSeen).toHaveBeenCalled());
+    expect(api.getJournalOnMap).not.toHaveBeenCalled();
+    answer(two());
+    await read();
+    expect(asked()).toEqual([['30-days', 'F1000001']]);
+    for (const one of THEIRS) expect(one).not.toHaveBeenCalled();
+    expect(api.getCommanderTravelHeatmap).not.toHaveBeenCalled();
+    expect(key('Exploring')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('map-firsts')).toHaveTextContent('9');
+    expect(['way', 'first', 'unfinished', 'map-it'].map(many)).toEqual([
+      '9 jumps',
+      '2',
+      '1',
+      '1',
+    ]);
+    expect([...next()].map((one) => one.textContent)).toEqual([
+      expect.stringMatching(/YU-P d5-18.*D 1: water world.* ly.*2\.8 M/u),
+    ]);
+    expect(screen.getByTestId('map-read-to')).toHaveTextContent(
+      /^Your journals up to 20 December( 2026)?, \d\d:15\.$/u,
+    );
+    expect(
+      screen.getByText('Where you flew, 21 November to 20 December 2026'),
+    ).toBeVisible();
+    // Signs for systems, and never a point for every jump.
+    expect(names(map)).toEqual(
+      expect.arrayContaining([YU_P, 'NGC 3324 Sector UU-F c11-4']),
+    );
+    expect(map.systems.size).toBe(3);
+    expect(map.flights).toHaveLength(1);
+    expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('goes to a trip and to a year, by an address of its own each, and back to thirty days', async () => {
+    open(EXPLORE);
+    await theMap();
+    await read();
+    await fireEvent.click(group().getByRole('button', { name: 'A trip' }));
+    expect(address()).toBe(`${EXPLORE}&span=${TRIP}`);
+    await waitFor(() => expect(asked().at(-1)![0]).toBe(TRIP));
+    expect(
+      await screen.findByRole('combobox', { name: 'Which trip' }),
+    ).toHaveDisplayValue('Out to Eta Carinae, still going');
+    await fireEvent.click(group().getByRole('button', { name: 'A year' }));
+    expect(address()).toBe(`${EXPLORE}&span=2026`);
+    await waitFor(() => expect(asked().at(-1)![0]).toBe('2026'));
+    await fireEvent.click(group().getByRole('button', { name: '30 days' }));
+    expect(address()).toBe(EXPLORE);
+    await read();
+    // It was kept.
+    expect(asked()).toHaveLength(3);
+  });
+
+  it('takes no days from the address that are none', async () => {
+    open(`${EXPLORE}&span=all`);
+    await theMap();
+    await read();
+    expect(asked()[0][0]).toBe('30-days');
+  });
+
+  it('has no choice of a trip for who has none', async () => {
+    vi.mocked(api.getJournalOnMap).mockResolvedValue({
+      ...EXPLORED,
+      trips: [],
+    });
+    open(EXPLORE);
+    await theMap();
+    await read();
+    expect(group().queryByRole('button', { name: 'A trip' })).toBeNull();
+    expect(group().getByRole('button', { name: 'A year' })).toBeVisible();
+  });
+
+  it('is what the map opens on once it was used last, and keeps which signs are off', async () => {
+    const first = open('/map?view=layers');
+    await theMap();
+    await fireEvent.click(key('Exploring'));
+    expect(address()).toBe(EXPLORE);
+    await read();
+    await fireEvent.click(sign('map-it'));
+    expect(sign('map-it')).toHaveAttribute('aria-checked', 'false');
+    // What is not finished comes up in its place.
+    expect(next()[0]).toHaveTextContent('3 of 11 bodies left to find');
+    first.unmount();
+    open('/map');
+    await theMap(1);
+    await read();
+    expect(key('Exploring')).toHaveAttribute('aria-pressed', 'true');
+    expect(sign('map-it')).toHaveAttribute('aria-checked', 'false');
+    expect(sign('first')).toHaveAttribute('aria-checked', 'true');
+    // The one view is no other: going to Exobiology, that is the last.
+    await fireEvent.click(key('Exobiology'));
+    expect(mapPanel.read().value).toMatchObject({
+      'view:exobiology': true,
+      'view:exploring': false,
+    });
+  });
+
+  it('says on a system’s card what is left to do there, and sends it to EDMC with it', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue({ routes: [], commanders: [] });
+    vi.mocked(api.sendMyRoute).mockResolvedValue({
+      routes: [],
+      commanders: [],
+    });
+    open(EXPLORE);
+    await theMap();
+    await read();
+    await fireEvent.click(next()[0].querySelector('[data-map-pick]')!);
+    const card = await screen.findByRole('region', { name: YU_P });
+    expect(card).toHaveTextContent(/3 of 11 bodies left to find/u);
+    await fireEvent.click(
+      await within(card).findByRole('button', {
+        name: `Next stop in EDMC: ${YU_P}`,
+      }),
+    );
+    await waitFor(() => expect(api.sendMyRoute).toHaveBeenCalled());
+    expect(vi.mocked(api.sendMyRoute).mock.lastCall![1].stops[0].words).toBe(
+      'Map D 1: water world, can be terraformed, 2.8 M',
+    );
+  });
+
+  it('says what it does not know: a PC that did not send, and one flown by the other commander', async () => {
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(two());
+    vi.mocked(api.getJournalOnMap).mockResolvedValue({
+      ...EXPLORED,
+      commander: 'F1000003',
+    });
+    const until = '2026-12-19T21:30:00Z';
+    vi.mocked(api.getPluginKeys).mockResolvedValue([
+      {
+        plugin_key_id: '00000000-0000-4000-8000-000000000002',
+        label: 'laptop',
+        created_at: until,
+        last_used_at: until,
+        commanders: [
+          {
+            name: 'Test Commander Two',
+            game_at: until,
+            explored_at: null,
+            sends_no_exploration: true,
+            silent_until: until,
+          },
+        ],
+      },
+    ]);
+    open(`${EXPLORE}&span=${TRIP}`);
+    await theMap();
+    expect(await screen.findByTestId('map-not-sent')).toHaveTextContent(
+      /^You played on the laptop until 19 December( 2026)?, \d\d:30, and it sent no exploration: what you flew there is not on this map\.$/u,
+    );
+    expect(screen.getByTestId('map-flown-by')).toHaveTextContent(
+      'Test Commander Two flew this trip.',
+    );
+  });
+
+  it('says nothing of a PC they played on only after days that are over', async () => {
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(two());
+    const until = '2026-12-28T21:30:00Z';
+    vi.mocked(api.getPluginKeys).mockResolvedValue([
+      {
+        plugin_key_id: '00000000-0000-4000-8000-000000000002',
+        label: 'laptop',
+        created_at: until,
+        last_used_at: until,
+        commanders: [
+          {
+            name: 'Test Commander One',
+            game_at: until,
+            explored_at: null,
+            sends_no_exploration: true,
+            silent_until: until,
+          },
+        ],
+      },
+    ]);
+    open(EXPLORE);
+    await theMap();
+    await read();
+    await waitFor(() => expect(api.getPluginKeys).toHaveBeenCalled());
+    expect(screen.queryByTestId('map-not-sent')).toBeNull();
+  });
+
+  it('says so with no jump in these days, and with no journals at all', async () => {
+    const none: api.JournalOnMap['found'] = {
+      ...EXPLORED.found!,
+      read_to: null,
+      jumps: 0,
+      carrier_jumps: 0,
+      light_years: 0,
+      gaps: 0,
+      way: [],
+      places: {},
+      first: { systems: 0, bodies: 0, shown: [] },
+      unfinished: { systems: 0, not_counted: 0, not_looked_up: 0, shown: [] },
+      worth: { planets: 0, shown: [] },
+    };
+    vi.mocked(api.getJournalOnMap).mockResolvedValue({
+      ...EXPLORED,
+      found: none,
+    });
+    const first = open(EXPLORE);
+    await theMap();
+    expect(await screen.findByTestId('map-no-jumps')).toHaveTextContent(
+      'Your journals have no jump from 21 November to 20 December 2026.',
+    );
+    expect(many('first')).toBe('none');
+    expect(screen.queryByText('Worth going back for')).toBeNull();
+    first.unmount();
+    queryClient.clear();
+    vi.mocked(api.getJournalOnMap).mockResolvedValue({
+      ...EXPLORED,
+      years: [],
+      trips: [],
+      found: none,
+    });
+    open(EXPLORE);
+    await theMap(1);
+    expect(await screen.findByTestId('map-no-journals')).toHaveTextContent(
+      'Send past journals',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Upload journals' }),
+    ).toHaveAttribute('href', '/account');
+  });
+
+  it('with nothing left says so only where that is known', async () => {
+    const left = (not_counted: number): api.JournalOnMap => ({
+      ...EXPLORED,
+      found: {
+        ...EXPLORED.found!,
+        unfinished: { systems: 0, not_counted, not_looked_up: 0, shown: [] },
+        worth: { planets: 0, shown: [] },
+      },
+    });
+    vi.mocked(api.getJournalOnMap).mockResolvedValue(left(0));
+    const first = open(EXPLORE);
+    await theMap();
+    expect(await screen.findByTestId('map-nothing-left')).toHaveTextContent(
+      'Nothing: you left no system half scanned, and no planet that is worth a map.',
+    );
+    first.unmount();
+    queryClient.clear();
+    vi.mocked(api.getJournalOnMap).mockResolvedValue(left(3));
+    open(EXPLORE);
+    await theMap(1);
+    expect(await screen.findByTestId('map-nothing-left')).toHaveTextContent(
+      'Nothing that is on the map. The lines above say what is not.',
+    );
+  });
+
+  it('says when it could not be read, and asks again when told to', async () => {
+    vi.mocked(api.getJournalOnMap).mockRejectedValueOnce(
+      new ApiError(503, '', null),
+    );
+    open(EXPLORE);
+    await theMap();
+    const alert = await screen.findByTestId('map-view-trouble');
+    expect(alert).toHaveTextContent(
+      'Just now your journals could not be read.',
+    );
+    expect(screen.getByTestId('map-light-years')).toHaveTextContent(
+      'not known',
+    );
+    expect(many('first')).toBe('not known');
+    await fireEvent.click(within(alert).getByRole('button'));
+    await read();
+    expect(screen.queryByTestId('map-view-trouble')).toBeNull();
+  });
+
+  it('asks a visitor to sign in, and the site for nothing', async () => {
+    vi.mocked(api.getAuthSession).mockResolvedValue({
+      authenticated: false,
+      user: null,
+    });
+    await auth.bootstrap();
+    open(EXPLORE);
+    await theMap();
+    expect(await screen.findByTestId('map-view-signed-out')).toHaveTextContent(
+      'Sign in to see where you flew',
+    );
+    expect(api.getJournalOnMap).not.toHaveBeenCalled();
   });
 });
 

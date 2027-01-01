@@ -94,6 +94,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemsHistory: vi.fn(),
   getExobiologySystem: vi.fn(),
   getSystemFirsts: vi.fn(),
+  getJournalOnMap: vi.fn(),
   getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),

@@ -16,6 +16,8 @@
     key: string;
     cursor: readonly [number, number, number];
     distance: number;
+    /** From how far above, in degrees; the map's own way of opening without it. */
+    pitch?: number;
     /** The system to pick on arrival, if it is a system. */
     pick: string | null;
   }>;
@@ -127,7 +129,7 @@
       .flyTo({
         cursor: [...to.cursor],
         distance: to.distance,
-        pitch: OPENING_PITCH_DEG,
+        pitch: to.pitch ?? OPENING_PITCH_DEG,
       })
       .then(() => {
         // Landed, or the player took the camera. A newer flight of ours

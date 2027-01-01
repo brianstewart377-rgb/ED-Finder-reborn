@@ -99,7 +99,7 @@ def test_what_became_of_each_sample_is_told_with_its_planet():
     assert kinds == {"A 4": [], "A 7": [("Bacterium Aurasus", "sold"), ("Tussock Ventusa", "lost")], "A 8": []}
 
 
-def test_of_two_commanders_the_surest_word_is_said_of_a_species(monkeypatch):
+def test_of_each_commander_the_surest_word_is_said_of_a_species(monkeypatch):
     first, second = uuid.uuid4(), uuid.uuid4()
     theirs = {first: [before("Bacterium Aurasus", 7, "lost"), before("Tussock Ventusa", 7, "sold", 2)],
               second: [before("Bacterium Aurasus", 7, "sold", 3), before("Tussock Ventusa", 7, "on_board", 4),
@@ -111,7 +111,14 @@ def test_of_two_commanders_the_surest_word_is_said_of_a_species(monkeypatch):
     monkeypatch.setattr(unsold_now, "of", of)
     found = asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first, second, uuid.uuid4()], SEVEN))
     assert {body: [(one.sample.species, one.fate) for one in each] for body, each in found.items()} == {
-        "7": [("bacterial_01", "sold"), ("tussocks_02", "on_board")], "9": [("tussocks_02", "gone")]}
+        "7": [("bacterial_01", "lost"), ("tussocks_02", "sold"), ("bacterial_01", "sold"), ("tussocks_02", "on_board")],
+        "9": [("tussocks_02", "gone")]}
+    # And whose each is: what one has on board hides nothing of the other's.
+    assert [one.commander_id for one in found["7"]] == [first, first, second, second]
+    # One that was lost and taken again is one.
+    theirs[first] = [before("Bacterium Aurasus", 7, "lost"), before("Bacterium Aurasus", 7, "on_board", 2)]
+    again = asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first], SEVEN))
+    assert [(one.sample.species, one.fate) for one in again["7"]] == [("bacterial_01", "on_board")]
     assert asyncio.run(unsold_now.before_in(None, uuid.uuid4(), [first], SEVEN + 1)) == {}
 
 
@@ -196,7 +203,23 @@ def test_the_address(site, monkeypatch):  # noqa: F811
     monkeypatch.setattr(route, "verified_commanders", commanders)
     monkeypatch.setattr(unsold_now, "before_in", before_in)
     assert [one["sampled_kinds"] for one in site(address).json()["planets"]] == [
-        [], [{"name": "Bacterium Aurasus", "fate": "sold"}], []]
+        [], [{"name": "Bacterium Aurasus", "fate": "sold", "commander": None, "journal_fid": None}], []]
+
+
+def test_with_two_commanders_it_is_said_whose_sample_it_is():
+    whole, first, second = real.system_alone(SEVEN, SIGHTINGS), uuid.uuid4(), uuid.uuid4()
+    third = next(one for one in whole.planets if one.name == f"{MARKS}A 7")
+    both = [{"commander_id": first, "commander_name": "Test Commander One", "journal_fid": "F1000001"},
+            {"commander_id": second, "commander_name": "Test Commander Two", "journal_fid": "F1000003"}]
+    theirs = {str(third.frontier_body_id): [replace(before("Bacterium Aurasus", third.frontier_body_id, "on_board"), commander_id=second)]}
+
+    def whose(commanders: list[dict]) -> list[tuple]:
+        told = route.system_answer(route.ExobiologyPlace(id64=str(SEVEN), name="Stock 14 Sector GW-W d1-14"), whole, None, real.RECORDED,
+                                   before=theirs, commanders=commanders)
+        return [(kind.commander, kind.journal_fid) for one in told.planets for kind in one.sampled_kinds]
+    assert whose(both) == [("Test Commander Two", "F1000003")]
+    # With one commander nobody has to be told apart.
+    assert whose(both[1:]) == [(None, None)]
 
 
 def test_the_bonus_is_judged_as_for_a_target():

@@ -4,11 +4,17 @@ import { findHome, findOptions } from '$lib/features/explore/find-home';
 /** In the map's address: one of its views by name, or all its layers. Without one
  *  the map opens as it was used last. */
 export const EXOBIOLOGY_VIEW = 'exobiology';
+export const EXPLORING_VIEW = 'exploring';
 export const LAYERS_VIEW = 'layers';
 
-/** The map's Exobiology view. */
-export const viewHref = (): string =>
-  mapHref(null, null, null, EXOBIOLOGY_VIEW);
+/** One of the map's views; of Exploring also which days: "30-days" without one. */
+export function viewHref(
+  view: string = EXOBIOLOGY_VIEW,
+  span: string | null = null,
+): string {
+  const href = mapHref(null, null, null, view);
+  return span ? `${href}&span=${encodeURIComponent(span)}` : href;
+}
 
 /**
  * The Map tab, on one system where there is one, with its flight log open on

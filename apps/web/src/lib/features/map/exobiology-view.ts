@@ -80,8 +80,8 @@ export const KEY_ROWS = [
 export type KeyRowId = (typeof KEY_ROWS)[number];
 
 /** A line of the key: pressed, its signs go or come back. */
-export type KeyRow = Readonly<{
-  id: KeyRowId;
+export type KeyRow<T extends string = KeyRowId> = Readonly<{
+  id: T;
   name: string;
   /** What it is, for its tooltip. */
   about: string;

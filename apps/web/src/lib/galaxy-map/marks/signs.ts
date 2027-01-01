@@ -5,7 +5,7 @@
  *
  * Each can be told from the others by its shape alone; the colour says it a
  * second time. Six-sided is life, four-sided is a sample of yours, a tick is done,
- * a star is found first, cross-hairs are worth a map.
+ * a star is found first, half a disc is half done, cross-hairs are worth a map.
  */
 export type SignId =
   | 'target'
@@ -15,6 +15,7 @@ export type SignId =
   | 'lost'
   | 'sold'
   | 'first'
+  | 'unfinished'
   | 'map-it'
   | 'me'
   | 'sell';
@@ -63,6 +64,12 @@ export const SIGNS: Readonly<Record<SignId, Sign>> = {
   first: {
     tone: '--mark-first',
     fill: 'M12 1.5 15.2 8.4 22.7 9.3 17.1 14.4 18.6 21.8 12 18.1 5.4 21.8 6.9 14.4 1.3 9.3 8.8 8.4Z',
+  },
+  unfinished: {
+    tone: '--mark-left',
+    body: RING,
+    line: RING,
+    fill: 'M12 3A9 9 0 0 0 12 21Z',
   },
   'map-it': {
     tone: '--mark-map',

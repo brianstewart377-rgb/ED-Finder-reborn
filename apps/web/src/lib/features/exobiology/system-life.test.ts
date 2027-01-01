@@ -190,6 +190,37 @@ describe('the words', () => {
     ).toBe(
       'You sampled Stratum Tectonicas: sold; Bacterium Aurasus: on board; Tussock Ventusa: lost, so it is there to sample again; Frutexa Acus: no longer on board',
     );
+    // With two commanders the one the page does not go by is named.
+    const theirs = {
+      ...stratum,
+      commander: 'Test Commander One',
+      journal_fid: 'F1000001',
+    };
+    const other = {
+      name: 'Bacterium Aurasus',
+      fate: 'on_board' as const,
+      commander: 'Test Commander Two',
+      journal_fid: 'F1000003',
+    };
+    const both = { ...THREE, sampled_kinds: [theirs, other] };
+    expect(sampledBefore(both, 'F1000001')).toBe(
+      'You sampled Stratum Tectonicas: sold. Test Commander Two sampled Bacterium Aurasus: on board',
+    );
+    expect(
+      sampledBefore({ ...THREE, sampled_kinds: [other] }, 'F1000001'),
+    ).toBe('Test Commander Two sampled Bacterium Aurasus: on board');
+    // Both have the same on board: each is told.
+    const same = [
+      { ...theirs, fate: 'on_board' as const },
+      { ...other, name: theirs.name },
+    ];
+    expect(sampledBefore({ ...THREE, sampled_kinds: same }, 'F1000003')).toBe(
+      'You sampled Stratum Tectonicas: on board. Test Commander One sampled Stratum Tectonicas: on board',
+    );
+    // Nobody knows whom it goes by: both are.
+    expect(sampledBefore(both)).toBe(
+      'Test Commander One sampled Stratum Tectonicas: sold. Test Commander Two sampled Bacterium Aurasus: on board',
+    );
     // An answer from before the site said it.
     const older = { ...THREE, sampled_kinds: undefined };
     expect(sampledBefore(older)).toBeNull();

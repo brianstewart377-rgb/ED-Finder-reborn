@@ -56,6 +56,10 @@ export function createMyPlaces(wanted: () => boolean = () => true) {
     get measured(): Measured | null {
       return seen.measured;
     },
+    /** The one the page goes by, by their Frontier ID; null while nobody is. */
+    get whose(): string | null {
+      return seen.whose;
+    },
     /** The one the page goes by, of whom no system is known: no distance is from
      * them, and none of another one's stands for theirs. */
     get notKnown(): { from: string; why: string } | null {

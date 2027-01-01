@@ -4,7 +4,6 @@
   // that has a sign as lists, for the keyboard and for names with no room on the map.
   import type { Snippet } from 'svelte';
   import { resolve } from '$app/paths';
-  import CopyText from '$lib/components/CopyText.svelte';
   import { auth } from '$lib/auth/auth';
   import SignInKey from '$lib/components/SignInKey.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -13,8 +12,10 @@
   import { figure } from '$lib/words/figures';
   import PlaceNotKnown from '$lib/features/last-seen/PlaceNotKnown.svelte';
   import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
-  import type { ExobiologyView, KeyRowId, Listed } from './exobiology-view';
+  import type { ExobiologyView, KeyRowId } from './exobiology-view';
   import type { createMyLife } from './my-life.svelte';
+  import SignedSystem from './SignedSystem.svelte';
+  import SignKey from './SignKey.svelte';
 
   /** How many systems a list shows, as the layers' lists do. */
   const LISTED = 50;
@@ -63,27 +64,8 @@
     id === 'passed'
       ? life.asked.passed === 'waiting'
       : id !== 'target' && id !== 'rings' && life.asked.samples === 'waiting';
-  const many = (id: KeyRowId, count: string | null): string =>
-    count ?? (waits(id) ? '…' : 'not known');
+  const many = (id: KeyRowId): string => (waits(id) ? '…' : 'not known');
 </script>
-
-{#snippet system(row: Listed)}
-  <li class:picked={row.id64 === picked}>
-    <button
-      type="button"
-      data-map-pick={row.id64}
-      onclick={() => onpick(row.id64)}
-    >
-      <Sign of={row.sign} size={23} number={row.number} />
-      <span class="what">
-        <b>{row.name}</b>
-        {#if row.words}<small>{row.words}</small>{/if}
-      </span>
-      {#if row.pay}<span class="pay">{row.pay}</span>{/if}
-    </button>
-    <CopyText text={row.name} />
-  </li>
-{/snippet}
 
 {#if life.visitor === 'checking'}
   <p class="quiet" role="status">Checking your sign-in…</p>
@@ -151,38 +133,7 @@
 
   <section aria-labelledby="map-signs">
     <h2 id="map-signs">On the map</h2>
-    <ul class="key">
-      {#each view.rows as row (row.id)}
-        <li>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={!off.has(row.id)}
-            aria-describedby={row.note ? `map-note-${row.id}` : undefined}
-            title={row.about}
-            data-map-sign={row.id}
-            onclick={() => onswitch(row.id)}
-          >
-            <span class="sign">
-              {#if row.id === 'rings'}<span class="rings" aria-hidden="true"
-                ></span>
-              {:else}<Sign of={row.id} size={21} />{/if}
-            </span>
-            <span class="name">{row.name}</span>
-            <span class="many" data-map-many={row.id}
-              >{many(row.id, row.count)}</span
-            >
-          </button>
-          {#if row.note}<p
-              class="note"
-              id={`map-note-${row.id}`}
-              data-map-note={row.id}
-            >
-              {row.note}
-            </p>{/if}
-        </li>
-      {/each}
-    </ul>
+    <SignKey rows={view.rows} {off} {many} {onswitch} />
     {@render camera()}
   </section>
 
@@ -193,7 +144,11 @@
           Found for {foundFor}.
         </p>{/if}
       <ol class="next">
-        {#each view.next as row (row.id64)}{@render system(row)}{/each}
+        {#each view.next as row (row.id64)}<SignedSystem
+            {row}
+            {picked}
+            {onpick}
+          />{/each}
       </ol>
     {:else}
       <p class="quiet" data-testid="map-no-targets">
@@ -216,7 +171,7 @@
         <h3>{part.name}</h3>
         <ol class="next">
           {#each part.systems.slice(0, LISTED) as row (row.id64)}
-            {@render system(row)}
+            <SignedSystem {row} {picked} {onpick} />
           {/each}
         </ol>
         {#if part.systems.length > LISTED}<p class="quiet">
@@ -246,8 +201,7 @@
     padding: 0;
     list-style: none;
   }
-  .quiet,
-  .note {
+  .quiet {
     color: var(--text-muted);
     font-size: 0.8rem;
     line-height: 1.45;
@@ -307,121 +261,12 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  .key {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--row-face);
-  }
-  .key li + li {
-    border-top: 1px solid var(--line);
-  }
-  .key button {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    width: 100%;
-    min-height: 2.3rem;
-    padding: 0.2rem 0.75rem;
-    border: 0;
-    background: none;
-    color: var(--text);
-    font-size: 0.86rem;
-    text-align: left;
-    cursor: pointer;
-  }
-  .key button:hover .name {
-    color: var(--accent-hi);
-  }
-  .key button[aria-checked='false'] {
-    color: var(--text-muted);
-  }
-  .key button[aria-checked='false'] .name {
-    text-decoration: line-through;
-  }
-  .key button[aria-checked='false'] .sign {
-    opacity: 0.35;
-  }
-  .note {
-    padding: 0 0.75rem 0.5rem 2.9rem;
-    font-size: 0.76rem;
-  }
-  .sign {
-    display: grid;
-    flex: 0 0 1.5rem;
-    place-items: center;
-  }
-  .rings {
-    width: 1.45rem;
-    height: 0.8rem;
-    border: 1.5px solid var(--mark-ring);
-    border-radius: 50%;
-  }
-  .many {
-    margin-left: auto;
-    color: var(--number);
-    font-family: var(--font-hud);
-    font-size: 0.95rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
   .look {
     margin-top: 0.5rem;
   }
   .next {
     display: grid;
     gap: 0.3rem;
-  }
-  .next li {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    padding-right: 0.3rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--row-face);
-  }
-  .next li.picked {
-    border-color: var(--accent);
-  }
-  .next button[data-map-pick] {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 0.6rem;
-    min-width: 0;
-    min-height: 2.7rem;
-    padding: 0.25rem 0.3rem 0.25rem 0.6rem;
-    border: 0;
-    background: none;
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-  }
-  .what {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    line-height: 1.3;
-  }
-  .what b {
-    overflow: hidden;
-    color: var(--name);
-    font-size: 0.84rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .what small {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-  }
-  .pay {
-    color: var(--number);
-    font-family: var(--font-hud);
-    font-size: 1rem;
-    font-weight: 600;
-    white-space: nowrap;
   }
   button:focus-visible,
   summary:focus-visible {

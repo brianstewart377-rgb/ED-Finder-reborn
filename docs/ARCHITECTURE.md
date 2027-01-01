@@ -39,6 +39,9 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   asked for, by an index and within limits. The most at once is "Your 2026"
   (`journal/year.py`): a month's lines at a time, one member at a time, and only
   what they come to is kept, for a day.
+  The map's Exploring view (`journal/on_map.py`) reads the same way, the newest month
+  first, and stops at a whole month after 40,000 jumps or 12 seconds: the page then says
+  from which day on it is. All of it is over in 25 seconds.
   "My samples" has 15 seconds for the whole answer, and its searches for missing time
   5 seconds together, the newest death first (`exobiology/missing_time.py`): after one that
   ran out of time it makes no more, and the page says what is not known.

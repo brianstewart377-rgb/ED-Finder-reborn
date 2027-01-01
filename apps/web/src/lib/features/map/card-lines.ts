@@ -16,6 +16,7 @@ import type {
 import { shortBody } from '$lib/features/exobiology/exobiology';
 import { credits } from '$lib/features/exobiology/my-samples';
 import {
+  isTheirs,
   lifeOnPlanet,
   lifePays,
   namesOf,
@@ -57,9 +58,14 @@ const howFar = (one: ExobiologyPlanetLife): string | false =>
   Boolean(one.biological_signals) &&
   `${one.sampled} of ${one.biological_signals} sampled`;
 
-/** A planet of which the view has nothing: by what became of their samples. */
-function signOf(one: ExobiologyPlanetLife): SignId {
-  const fates = new Set((one.sampled_kinds ?? []).map(({ fate }) => fate));
+/** A planet of which the view has nothing: by what became of the samples of the one
+ * the page goes by. What only their other commander has is no sample here. */
+function signOf(one: ExobiologyPlanetLife, whose: string | null): SignId {
+  const fates = new Set(
+    (one.sampled_kinds ?? [])
+      .filter((kind) => isTheirs(kind, whose))
+      .map(({ fate }) => fate),
+  );
   if (fates.has('lost')) return 'lost';
   if (fates.has('on_board')) return 'aboard';
   return one.done ? 'sold' : 'life';
@@ -78,6 +84,8 @@ const isSample = ({ sign }: CardLine): boolean =>
 export function lifeLines(
   ofView: readonly CardLine[],
   life: ExobiologySystemLife | null,
+  /** The commander the page goes by, by their Frontier ID. */
+  whose: string | null = null,
 ): { lines: readonly CardLine[]; more: number; open: string | null } {
   if (!life) return { lines: ofView, more: 0, open: null };
   const planets = withLife(life).map((one) => ({
@@ -99,26 +107,33 @@ export function lifeLines(
         : said(
             lifeOnPlanet(here),
             ...line.says,
-            !toldBelow && sampledBefore(here),
+            !toldBelow && sampledBefore(here, whose),
           ),
     };
   });
   const soldHere = planets.some(({ one }) =>
-    one.sampled_kinds?.some(({ fate }) => fate === 'sold'),
+    one.sampled_kinds?.some(
+      (kind) => kind.fate === 'sold' && isTheirs(kind, whose),
+    ),
   );
   const others = planets
     .filter(({ name }) => !ofView.some(({ planet }) => planet === name))
     .map(({ one, name }): CardLine => ({
-      sign: signOf(one),
+      sign: signOf(one, whose),
       title: name,
       planet: name,
       says: said(
         lifeOnPlanet(one),
         !one.done && lifePays(one, life.lived_in),
-        sampledBefore(one),
+        sampledBefore(one, whose),
         howFar(one),
       ),
-    }));
+    }))
+    // What is still to be done there before what is done.
+    .toSorted(
+      (one, other) =>
+        Number(one.sign === 'sold') - Number(other.sign === 'sold'),
+    );
   // That they sampled and sold here is told planet by planet.
   const lines = [
     ...ours.filter((line) => !(line.sign === 'sold' && soldHere)),
@@ -150,11 +165,19 @@ export const worthInWords = ({
 }: Pick<WorthMapping, 'planet_class' | 'terraformable'>): string =>
   `${kindOfPlanet(planet_class)}${terraformable ? ', can be terraformed' : ''}`;
 
-/** What they found first there, and what is worth a map. */
+/** A sign of what they found or left, and not of life. */
+export const isFound = (sign: SignId): boolean =>
+  sign === 'first' || sign === 'unfinished' || sign === 'map-it';
+
+/** What is not finished there and what is worth a map, and after them what they found
+ * first. Of all but the first their journals know more than the view, which has only what
+ * is of its days: its own lines stand while there is no other answer. */
 export function foundLines(
-  history: JournalSystemFirsts,
+  ofView: readonly CardLine[],
+  history: JournalSystemFirsts | null,
   system: string,
 ): { lines: readonly CardLine[]; more: number } {
+  if (!history) return { lines: ofView, more: 0 };
   const bodies = history.bodies.filter((one) => one.star_or_planet);
   const scanned = bodies.filter(({ done }) => done.scanned).length;
   const first = (fact: 'discovered' | 'mapped' | 'walked') =>
@@ -194,6 +217,17 @@ export function foundLines(
     .toSorted((one, other) => other.adds_cr - one.adds_cr);
   return {
     lines: [
+      ...(history.every_body_scanned
+        ? []
+        : ofView.filter(({ sign }) => sign === 'unfinished')),
+      ...worth.slice(0, LISTED).map((one) => ({
+        sign: 'map-it' as const,
+        title: one.name,
+        planet: one.name,
+        says: [worthInWords(one), 'Not mapped when you scanned it'],
+        pay: credits(one.adds_cr),
+        means: 'for the map',
+      })),
       ...(firsts.length
         ? [
             {
@@ -219,14 +253,6 @@ export function foundLines(
             },
           ]
         : []),
-      ...worth.slice(0, LISTED).map((one) => ({
-        sign: 'map-it' as const,
-        title: one.name,
-        planet: one.name,
-        says: [worthInWords(one), 'Nobody had mapped it when you scanned it'],
-        pay: credits(one.adds_cr),
-        means: 'for the map',
-      })),
     ],
     more: Math.max(0, worth.length - LISTED),
   };

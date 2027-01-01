@@ -27,11 +27,14 @@
     now = new Date(),
     onbody,
     id,
+    whose = null,
   }: {
     of: SystemLife;
     /** Its name in the page's address, where a link leads straight to it. */
     id?: string;
     now?: Date;
+    /** The commander the page goes by, by their Frontier ID: the other is named. */
+    whose?: string | null;
     /** Shows a body on the page, by its number there. */
     onbody?: (bodyId: string) => void;
   } = $props();
@@ -65,7 +68,7 @@
         {#each planets as one (one.body_id)}
           {@const name = shortBody(one, life.system.name)}
           {@const pays = lifePays(one, life.lived_in)}
-          {@const before = sampledBefore(one)}
+          {@const before = sampledBefore(one, whose)}
           {@const kinds = kindsOnPlanet(one)}
           {@const words =
             kinds &&
