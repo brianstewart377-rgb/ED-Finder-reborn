@@ -260,7 +260,7 @@ had logged there before you has none, and says **no bonus**.
 **small** stands beside a kind that is not worth the walk next to better ones: one that pays less
 than 40 M with the bonus, at the most it can be. On a planet with several kinds the few well paid ones bring
 most of the money in a small part of the time. To change the 40, type your own figure in **File → Settings →
-ED-Finder**, at **Call a kind of life small under**; 0 marks none. It goes by the figure with the bonus
+ED-Finder**, at **Planets: call a kind of life small under**; 0 marks none. It goes by the figure with the bonus
 also where there is no bonus to be had. What the planet pays is still all of its life. The figure is kept
 on this PC and nothing is sent for it. Over the game a small kind is as quiet as one that is done, with
 **small** before its figure; the older EDMCOverlay's line says `small: Bacterium` with no figure.
@@ -490,7 +490,7 @@ or after three minutes with no reading at all, what was measured before stands u
 have been measured anew.
 
 In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is low, and when its
-shields drop** to have none of it. Beside it are the two shares: **Low under** (empty: 49) and
+shields drop** to have none of it. Under it are the two shares: **Low under** (empty: 49) and
 **Nearly gone under** (empty: 11), each of a hundred of a full tank. Left empty they are exactly
 0.22 and 0.05 tonnes on a Scorpion, and the same shares of another SRV's tank. Over the game it needs
 an overlay, and no other box: it is drawn with **Draw what to do here over the game** unticked

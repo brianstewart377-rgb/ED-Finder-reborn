@@ -32,6 +32,15 @@ logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 WIDE = 700
 # Where the stops are asked for (route.py): with the key alone it says whether that is right.
 STOPS_ADDRESS = "/api/v1/plugin/route"
+# The one plain line under the SRV's box, with an overlay plugin there and without one.
+SRV_SHORT = "In EDMC's main window. Nothing is sent."
+SRV_SHORT_OVER = "In EDMC's main window, and over the game while \"%s\" is ticked. Nothing is sent." % DRAW_HERE
+# The SRV's box in the line that says what was saved: its own first words, which have no comma in them.
+SRV_SAVED = SRV_WARN.split(",")[0]
+# Every box of the tab, in its order, with its words in "Saved ... Ticked:" (_save_all). A test holds
+# that every box of the tab is here (tests/test_plugin_settings_tab.py).
+BOXES = {"place_var": TELL_PLACE, "carrier_var": TELL_CARRIER, "explore_var": SEND_EXPLORATION, "target_var": SHOW_TARGET,
+         "copy_var": COPY_NEXT, "over_var": DRAW_HERE, "srv_var": SRV_SAVED}
 
 
 def _tidy_up(_event: Any = None) -> None:
@@ -107,10 +116,11 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     nb.EntryMenu(far, textvariable=_ui["distance_var"], width=7).grid(row=0, column=3, sticky=tk.W, padx=(6, 0))
     box(14, "copy_var", COPY_NEXT, _copy_choice().on())
     means(15, COPY_NEXT_SHORT)
-    # For the planets in EDMC's window and over the game: it is with the exploring, and sends nothing.
+    # For the planets in EDMC's window and over the game: it sends nothing. It is no part of the copying
+    # above it, so it begins at the edge as the boxes do, and says what it is about.
     _ui["small_var"] = tk.StringVar(value=_small_choice().typed())
     small = nb.Frame(frame)
-    small.grid(row=16, column=0, columnspan=2, sticky=tk.W, padx=(30, 10), pady=(3, 0))
+    small.grid(row=16, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(small, text=SMALL_UNDER).grid(row=0, column=0, sticky=tk.W)
     nb.EntryMenu(small, textvariable=_ui["small_var"], width=7).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["over_var"] = None
@@ -118,7 +128,12 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         box(17, "over_var", DRAW_HERE, wiring._over.on(), 1)
         where = nb.Button(frame, text="Where on the screen", command=lambda: _where_on_the_screen(where))
         where.grid(row=17, column=1, sticky=tk.W, padx=10, pady=(3, 0))
-    means(18, NO_OVERLAY if _ui["over_var"] is None else DRAW_HERE_SHORT)
+    if _ui["over_var"] is None:
+        # No box is above it: it stands at the edge, by itself, and not as if it were about the planets' figure.
+        nb.Label(frame, text=NO_OVERLAY, justify=tk.LEFT, wraplength=wide).grid(
+            row=18, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+    else:
+        means(18, DRAW_HERE_SHORT)
     _ui["solid_var"] = None
     if _ui["over_var"] is not None:
         # For EDMCModernOverlay's panels: the older overlay has plain lines and no ground.
@@ -133,11 +148,13 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         _say_over(state)
     _ui["srv_var"] = None
     if wiring._srv is not None:
-        # On this PC only, and with or without an overlay: EDMC's window says it too.
-        box(21, "srv_var", SRV_WARN, wiring._srv.on(), 1)
+        # On this PC only, and with or without an overlay: EDMC's window says it too. Its two figures are
+        # on a row of their own, set in: beside the box they made the settings 1,052 pixels wide.
+        box(21, "srv_var", SRV_WARN, wiring._srv.on())
+        means(22, SRV_SHORT if _ui["over_var"] is None else SRV_SHORT_OVER)
         _ui["srv_low_var"] = tk.StringVar(value=wiring._srv.low_typed())
         low = nb.Frame(frame)
-        low.grid(row=21, column=1, sticky=tk.W, padx=10, pady=(3, 0))
+        low.grid(row=23, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
         nb.Label(low, text=SRV_LOW).grid(row=0, column=0, sticky=tk.W)
         nb.EntryMenu(low, textvariable=_ui["srv_low_var"], width=5).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
         _ui["srv_red_var"] = tk.StringVar(value=wiring._srv.red_typed())
@@ -165,9 +182,7 @@ def _save_all(cmdr: str, is_beta: bool) -> None:
     _ui["tab_seen"] = True
     prefs_changed(cmdr, is_beta)
     _say_in_prefs("Saved %s. Ticked: %s" % (time.strftime("%H:%M"), ", ".join(
-        text for name, text in (("place_var", TELL_PLACE), ("carrier_var", TELL_CARRIER), ("explore_var", SEND_EXPLORATION),
-                                ("target_var", SHOW_TARGET), ("copy_var", COPY_NEXT), ("over_var", DRAW_HERE))
-        if _ui.get(name) is not None and _ui[name].get()) or "nothing"))
+        text for name, text in BOXES.items() if _ui.get(name) is not None and _ui[name].get()) or "nothing"))
 
 
 def _show_in_full(parent: Any) -> None:
