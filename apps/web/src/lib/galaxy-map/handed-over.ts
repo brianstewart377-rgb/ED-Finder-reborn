@@ -9,6 +9,8 @@
  */
 export type HandedOver<T> = Readonly<{
   keep: (value: T) => void;
+  /** What was handed over has changed. It is not handed over again by that. */
+  renew: (value: T) => void;
   /** The last that was handed over in this tab. */
   kept: () => T | null;
   /** Whether it was handed over just now; true once for each time. */
@@ -30,17 +32,21 @@ export function handedOver<T>(
   let readFromTab = false;
   /** Show on map was pressed, and the map has not opened since. */
   let justHanded = false;
+  function hold(value: T): void {
+    held = value;
+    readFromTab = true;
+    try {
+      sessionStorage.setItem(storedAs, JSON.stringify(value));
+    } catch {
+      // Storage is blocked or full: it is still held in memory.
+    }
+  }
   return {
     keep(value) {
-      held = value;
-      readFromTab = true;
       justHanded = true;
-      try {
-        sessionStorage.setItem(storedAs, JSON.stringify(value));
-      } catch {
-        // Storage is blocked or full: it is still held in memory.
-      }
+      hold(value);
     },
+    renew: hold,
     kept() {
       if (!readFromTab) {
         readFromTab = true;

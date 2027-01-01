@@ -247,6 +247,7 @@
           counted={counting}
           memory={whereMemory}
           bringTo={toTheSites}
+          rooms={answer.carriers}
           holds={answer?.commanders}
           tell={tellOf && {
             build: tellOf,
