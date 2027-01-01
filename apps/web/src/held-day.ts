@@ -1,5 +1,5 @@
-// The day that every web test and every journey starts on, whatever the day
-// really is.
+// The day that every file of web tests and every run of the journeys starts
+// on, whatever the day really is.
 //
 // Main went red three times in December 2026 with no change to the code: a
 // test compared a recorded date with today's, and today had moved on. So the

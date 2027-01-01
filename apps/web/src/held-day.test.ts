@@ -4,13 +4,16 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { HELD_DAY, holdTheDay } from './held-day';
 
-const A_MINUTE = 60_000;
+// A file of tests starts on the held day and is done long before this.
+const SOON = 10 * 60_000;
+const startedAt = Date.now();
 
-it('starts every test on the held day, and the clock goes on from there', async () => {
+it('starts on the held day, and the clock goes on from there', async () => {
   const first = Date.now();
   expect(first - HELD_DAY).toBeGreaterThanOrEqual(0);
-  expect(first - HELD_DAY).toBeLessThan(A_MINUTE);
-  expect(new Date().getTime() - HELD_DAY).toBeLessThan(A_MINUTE);
+  expect(first - HELD_DAY).toBeLessThan(SOON);
+  expect(new Date().getTime() - HELD_DAY).toBeGreaterThanOrEqual(0);
+  expect(new Date().getTime() - HELD_DAY).toBeLessThan(SOON);
   expect(Date()).toContain('2027');
   await new Promise((done) => setTimeout(done, 20));
   expect(Date.now()).toBeGreaterThan(first);
@@ -25,13 +28,19 @@ it('leaves a date that is made from a value as it is', () => {
   expect(new Date() instanceof Date).toBe(true);
 });
 
+it('has the held day from before the file is read', () => {
+  expect(startedAt - HELD_DAY).toBeGreaterThanOrEqual(0);
+  expect(startedAt - HELD_DAY).toBeLessThan(SOON);
+});
+
 it('gives a test its own day, and the held one back after it', () => {
   const own = Date.parse('2026-12-23T10:00:00Z');
   vi.useFakeTimers({ toFake: ['Date'], now: own });
   onTestFinished(() => void vi.useRealTimers());
   expect(Date.now()).toBe(own);
   vi.useRealTimers();
-  expect(Date.now() - HELD_DAY).toBeLessThan(A_MINUTE);
+  expect(Date.now() - HELD_DAY).toBeGreaterThanOrEqual(0);
+  expect(Date.now() - HELD_DAY).toBeLessThan(SOON);
 });
 
 it('can be let go of', () => {
