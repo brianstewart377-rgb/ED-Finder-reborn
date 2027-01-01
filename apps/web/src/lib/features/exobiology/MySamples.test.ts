@@ -23,6 +23,7 @@ import { commanderShown } from '$lib/persistence/stores';
 import { fakeChanges } from '$lib/api/fake-changes';
 import { auth, type AuthState } from '$lib/auth/auth';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
+import diedAnswer from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died.json';
 import places from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 import {
   axis,
@@ -1459,6 +1460,112 @@ describe('samples that were sold and never seen here', () => {
     asked.mockResolvedValue(only({}));
     await openAndRead();
     expect(screen.queryByTestId('exo-unseen')).toBeNull();
+  });
+});
+
+describe('after a death', () => {
+  const DIED = diedAnswer as ExobiologyMySamples;
+  /** Four minutes after it. */
+  const THEN = new Date('2026-12-22T20:04:00Z');
+  beforeEach(() => {
+    vi.setSystemTime(THEN);
+    asked.mockResolvedValue(DIED);
+    vi.mocked(api.getMyRoute).mockResolvedValue({ ready: true, routes: [] });
+  });
+
+  it('says first what went, on which planets, and offers the way back', async () => {
+    await openAndRead();
+    const lost = screen.getByTestId('exo-lost');
+    // It stands before what is on board: that is what they came to see.
+    expect(
+      lost.compareDocumentPosition(screen.getByTestId('exo-lose')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(lost).getByRole('heading', {
+        name: 'Lost when Test Pilot died 4 minutes ago',
+      }),
+    ).toBeVisible();
+    expect(lost).toHaveTextContent('3 samples that would have paid 115 M.');
+    expect(lost).toHaveTextContent(
+      'They were on foot or in the SRV, and kept their scans.',
+    );
+    const [far, near] = within(lost).getAllByTestId('exo-lost-system');
+    expect(far).toHaveTextContent('NGC 3324 Sector YU-P d5-18');
+    expect(far).toHaveTextContent('1 sample to take again, 95.1 M');
+    expect(far).toHaveTextContent('Planet D 4');
+    expect(far).toHaveTextContent('Stratum Tectonicas 95.1 M');
+    expect(near).toHaveTextContent('2 samples to take again, 19.5 M');
+    expect(near).toHaveTextContent('Planet A 3');
+    expect(near).toHaveTextContent('Planet A 2');
+    expect(
+      within(far).getByRole('link', {
+        name: 'System page: NGC 3324 Sector YU-P d5-18',
+      }),
+    ).toHaveAttribute('href', '/system?system=630496135763');
+    // Said once: the small line under the figures is not there too.
+    expect(screen.getByTestId('exo-lose')).not.toHaveTextContent(
+      'You last died',
+    );
+    expect((await axe.run(lost)).violations).toEqual([]);
+  });
+
+  it('sends the system to the EDMC of the one who died, with what to sample again', async () => {
+    const send = vi.mocked(api.sendMyRoute).mockResolvedValue({
+      ready: true,
+      routes: [],
+    });
+    await openAndRead();
+    const [far] = screen.getAllByTestId('exo-lost-system');
+    await fireEvent.click(
+      await within(far).findByRole('button', { name: /Next stop in EDMC/u }),
+    );
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(JSON.stringify(send.mock.calls[0])).toContain(
+      'Sample again: Stratum Tectonicas on D 4',
+    );
+    expect(JSON.stringify(send.mock.calls[0])).toContain('F1000001');
+  });
+
+  it('ticks what is taken again, and is gone once all of it is', async () => {
+    const [together, first, second] = DIED.holdings;
+    const [taken] = first.taken!;
+    const again = (names: string[]) => ({
+      ...taken,
+      samples: taken.samples.map((one) => ({
+        ...one,
+        taken_again: names.includes(one.name),
+      })),
+      taken_again: names.length,
+    });
+    const one = again(['Stratum Tectonicas']);
+    asked.mockResolvedValue({
+      holdings: [{ ...together, taken: [one] }, first, second],
+    });
+    await openAndRead();
+    const systems = screen.getAllByTestId('exo-lost-system');
+    expect(systems[1]).toHaveTextContent('All taken again');
+    expect(systems[1]).toHaveTextContent('Stratum Tectonicas taken again');
+    expect(
+      within(systems[1]).queryByRole('button', { name: /Next stop in EDMC/u }),
+    ).toBeNull();
+    expect(screen.getByTestId('exo-lost')).toHaveTextContent(
+      '1 of the 3 they have sampled again since: it is ticked.',
+    );
+    cleanup();
+    const all = again(taken.samples.map((each) => each.name));
+    asked.mockResolvedValue({
+      holdings: [{ ...together, taken: [all] }, first, second],
+    });
+    await openAndRead();
+    expect(screen.queryByTestId('exo-lost')).toBeNull();
+  });
+
+  it('says nothing of a death that took no sample', async () => {
+    asked.mockResolvedValue(real);
+    vi.setSystemTime(NOW);
+    await openAndRead();
+    expect(screen.queryByTestId('exo-lost')).toBeNull();
   });
 });
 
