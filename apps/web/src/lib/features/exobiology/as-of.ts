@@ -26,6 +26,7 @@ import {
 } from '$lib/features/pcs/who-sends';
 import { LANGUAGE } from '$lib/words/figures';
 import { inARow } from '$lib/words/in-a-row';
+import { dayInYear } from '$lib/words/on-day';
 
 const MINUTE = 60_000;
 /** Journals that end longer ago than this say nothing of now. */
@@ -313,12 +314,10 @@ export function whoseEnd(asOf: AsOf | null, now: Date): string | null {
  * not this one. */
 export function atTime(when: string, now: Date, timeZone?: string): string {
   const date = new Date(when);
-  const part = (options: Intl.DateTimeFormatOptions, of = date) =>
-    new Intl.DateTimeFormat(LANGUAGE, { ...options, timeZone }).format(of);
-  const year = { year: 'numeric' } as const;
-  return `${part({
-    day: 'numeric',
-    month: 'long',
-    ...(part(year) === part(year, now) ? {} : year),
-  })}, ${part({ hour: '2-digit', minute: '2-digit' })}`;
+  const time = new Intl.DateTimeFormat(LANGUAGE, {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(date);
+  return `${dayInYear(date, now, timeZone)}, ${time}`;
 }
