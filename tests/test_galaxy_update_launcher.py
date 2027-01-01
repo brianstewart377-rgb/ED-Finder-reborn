@@ -141,6 +141,9 @@ def settings(spansh: Spansh, directory: Path, **extra: str):
         "EDFINDER_GALAXY_DIR": str(directory),
         "EDFINDER_GALAXY_URL": "%s/%s" % (spansh.origin, FILE),
         "EDFINDER_API_ENV_FILE": str(env_file),
+        # Most tests here are about the galaxy alone. The ones about Find say "on",
+        # which is also what a machine gets that says nothing (the last tests here).
+        "EDFINDER_GALAXY_SCORES": "off",
     }
     environ.update(extra)
     return tool.Settings(environ=environ, conf={})
@@ -1125,13 +1128,13 @@ def test_a_failed_find_row_update_is_what_is_told_first(spansh, docker, tmp_path
 def test_after_a_run_only_the_file_just_applied_is_kept(spansh, docker, tmp_path):
     directory = tmp_path / "galaxy"
     # Left by the one-day launcher: its file, and the record of applying it.
-    old = settings(spansh, directory)
+    old = settings(spansh, directory, EDFINDER_GALAXY_SCORES="on")
     spansh.publish(FILE, b"one day", MONDAY)
     assert tool.cmd_apply(old, "run", None) == 0
     assert old.path(FILE).is_file()
 
     spansh.publish(WEEK, b"seven days", TONIGHT)
-    chosen = choosing(spansh, directory)
+    chosen = choosing(spansh, directory, EDFINDER_GALAXY_SCORES="on")
     database_says(docker, "2026-11-11 03:19:43")
     assert tool.cmd_apply(chosen, "run", None) == 0
     assert sorted(path.name for path in directory.iterdir()) == [
@@ -1450,3 +1453,128 @@ def test_main_knows_markets_and_the_state_refresh_runs_them_after_it(spansh, doc
     assert [line for line in unit.splitlines() if line.startswith("ExecStart=")] == [
         "ExecStart=/usr/bin/python3 /opt/edfinder/state_refresh.py run",
         "ExecStart=/usr/bin/python3 /opt/edfinder/galaxy_update.py markets"]
+
+
+# -- the Find-row update switched off ------------------------------------------------------
+#
+# With it off, a run brings the galaxy up to date and not Find, and used to end well
+# without a word, night after night. The repository's own settings file for the Pi
+# said "off", and so did the tool where nothing was said.
+
+REPO_CONF = ROOT / "deploy" / "pi" / "deploy.conf"
+SWITCHED_OFF = "The Find-row update is switched OFF (EDFINDER_GALAXY_SCORES=off, in "
+
+
+def bare(tmp_path: Path, conf: dict[str, str], **environ: str):
+    """Settings as a machine gets them: its environment, its own deploy.conf, the tool's defaults."""
+    return tool.Settings(environ={"EDFINDER_GALAXY_DIR": str(tmp_path / "galaxy"), **environ}, conf=conf)
+
+
+def test_where_nothing_is_said_the_find_row_update_is_on(tmp_path):
+    assert tool.DEFAULTS["EDFINDER_GALAXY_SCORES"] == "on"
+    assert bare(tmp_path, {}).scores is True
+
+
+def test_a_machines_own_file_wins_over_the_tools_default_and_the_environment_over_both(tmp_path):
+    """Why the Pi's run is the same before and after: its own deploy.conf says what
+    it says, and the tool's default is only read where that file says nothing."""
+    assert bare(tmp_path, {"EDFINDER_GALAXY_SCORES": "on"}).scores is True
+    assert bare(tmp_path, {"EDFINDER_GALAXY_SCORES": "off"}).scores is False
+    assert bare(tmp_path, {"EDFINDER_GALAXY_SCORES": "on"}, EDFINDER_GALAXY_SCORES="off").scores is False
+    assert bare(tmp_path, {"EDFINDER_GALAXY_SCORES": "off"}, EDFINDER_GALAXY_SCORES="on").scores is True
+    # The file is the one beside the script, and no other.
+    source = (ROOT / "deploy" / "galaxy_update.py").read_text(encoding="utf-8")
+    assert 'conf = fetch.read_conf(HERE / "deploy.conf") if conf is None else conf' in source
+    assert "environ.get(key, conf.get(key, default))" in source
+
+
+def test_the_repositorys_settings_file_for_the_pi_has_the_find_row_update_on(tmp_path):
+    conf = tool.fetch.read_conf(REPO_CONF)
+    assert conf["EDFINDER_GALAXY_SCORES"] == "on"
+    assert bare(tmp_path, conf).scores is True
+    # The site has been at its public address since 14 November 2026: a deploy checks it.
+    assert "EDFINDER_PUBLIC_ORIGIN" not in conf
+
+
+def test_the_update_tool_never_puts_the_repositorys_settings_file_on_a_pi():
+    """So a change to deploy/pi/deploy.conf in the repository changes no Pi."""
+    spec = importlib.util.spec_from_file_location("update_for_the_conf", ROOT / "deploy" / "update.py")
+    update = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(update)
+    assert "deploy/pi/deploy.conf" in update.NOT_LOOKED_AT
+
+
+def nights_off(spansh, docker, tmp_path, clock, capsys, chosen, *days: int) -> list[tuple[int, list[str]]]:
+    """A run on each of these days of November 2026; each one's code and what it said of the switch."""
+    ended = []
+    for day in days:
+        clock["now"] = tool.datetime(2026, 11, day, 4, 30, tzinfo=tool.timezone.utc)
+        code = tool.cmd_apply(chosen, "run", None)
+        said = capsys.readouterr().out.splitlines()
+        ended.append((code, [line for line in said if "switched" in line or "off on purpose" in line]))
+    return ended
+
+
+def test_with_it_off_every_run_says_so_and_the_third_night_is_a_failed_run(spansh, docker, tmp_path, clock, capsys):
+    spansh.publish(WEEK, b"seven days", TONIGHT)
+    chosen = choosing(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="off")
+    database_says(docker, "2026-11-12 03:05:00")
+    where = "%s or in the environment)" % (tool.HERE / "deploy.conf")
+    first, again, second, third, fourth = nights_off(spansh, docker, tmp_path, clock, capsys, chosen, 12, 12, 13, 14, 15)
+
+    assert first == (0, [
+        SWITCHED_OFF + where + ". The galaxy is brought up to date, but Find is not: its rows, facts and lists "
+        "stay as they were. This is night 1 of that.",
+        "If it is off on purpose, there is nothing to do; from night 3 this run counts as failed, so that it is "
+        "not forgotten."])
+    # The afternoon's run of the same day is the same night.
+    assert again == first
+    assert second[0] == 0 and "This is night 2 of that." in second[1][0]
+    assert third[0] == 1 and "This is night 3 of that." in third[1][0]
+    assert third[1][1] == (
+        "FAILED: the Find-row update has been switched off for 3 nights. Find shows every system as it was on "
+        "2026-11-12. To switch it on, make the line in %s read EDFINDER_GALAXY_SCORES=on (or take the line out: "
+        "on is the usual setting). The next run then works through everything that has waited."
+        % (tool.HERE / "deploy.conf"))
+    assert fourth[0] == 1 and "for 4 nights" in fourth[1][1]
+    # Nothing was written for Find on any of them.
+    assert modules(docker) == []
+
+
+def test_it_is_said_after_a_file_was_applied_too(spansh, docker, tmp_path, capsys):
+    spansh.publish(FILE, b"one day", MONDAY)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="off")
+    assert tool.cmd_apply(chosen, "run", None) == 0
+    assert applied(docker) == ["/data/" + FILE] and modules(docker) == [("spansh_delta.apply", "apply")]
+    assert SWITCHED_OFF in capsys.readouterr().out
+    # A check, or a run on trial with a limit, changes nothing and counts no night.
+    before = chosen.scores_off_record.read_text()
+    assert tool.cmd_apply(chosen, "check", None) == 0 and tool.cmd_apply(chosen, "run", 1000) == 0
+    assert chosen.scores_off_record.read_text() == before and SWITCHED_OFF not in capsys.readouterr().out
+
+
+def test_switched_on_again_the_count_is_over_and_find_is_written(spansh, docker, tmp_path, clock, capsys):
+    spansh.publish(WEEK, b"seven days", TONIGHT)
+    directory = tmp_path / "galaxy"
+    off = choosing(spansh, directory, EDFINDER_GALAXY_SCORES="off")
+    database_says(docker, "2026-11-12 03:05:00")
+    assert [code for code, _ in nights_off(spansh, docker, tmp_path, clock, capsys, off, 12, 13)] == [0, 0]
+    assert off.scores_off_record.is_file()
+
+    on = choosing(spansh, directory, EDFINDER_GALAXY_SCORES="on")
+    assert nights_off(spansh, docker, tmp_path, clock, capsys, on, 14) == [(0, [])]
+    assert modules(docker) == [("spansh_delta.find_rows", "apply")] and not on.scores_off_record.exists()
+    # Off once more starts at night one: the nights are the ones in a row.
+    assert "This is night 1 of that." in nights_off(spansh, docker, tmp_path, clock, capsys, off, 15)[0][1][0]
+
+
+def test_a_run_with_it_on_says_nothing_of_the_switch_and_leaves_no_file(spansh, docker, tmp_path, capsys):
+    """As the Pi runs it. What the run does is what it did before."""
+    spansh.publish(WEEK, b"seven days", TONIGHT)
+    chosen = choosing(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")
+    database_says(docker, "2026-11-12 03:05:00")
+    assert tool.cmd_apply(chosen, "run", None) == 0
+    said = capsys.readouterr().out
+    assert "Looking at the waiting list ..." in said and "switched" not in said
+    assert modules(docker) == [("spansh_delta.find_rows", "apply")]
+    assert sorted(path.name for path in (tmp_path / "galaxy").iterdir()) == ["lock"]

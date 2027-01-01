@@ -233,7 +233,7 @@ reaches back far enough (see "Which file" below) and applies it:
 | Command | What it does |
 |---|---|
 | `check` | Downloads the file and says what would change. Read only: the database is not touched. |
-| `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. With the Find-row update switched on (`EDFINDER_GALAXY_SCORES=on`), it then writes the Find rows of the systems on the waiting list, either way. |
+| `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. It then writes the Find rows of the systems on the waiting list, either way (the Find-row update). Only where a machine's own `deploy.conf` says `EDFINDER_GALAXY_SCORES=off` is that left out: the run then says so every time, and from the third night of it the run counts as failed. |
 | `status` | Shows the last update, how many systems are on the waiting list, whether the Find-row update is switched on, how far Find's facts for each system have got (migration `031`), when Find's lists across the band were last written (migration `033`), whether Haul's markets read their file to its end, which file each run takes, and the file on disk. |
 | `markets` | Keeps what stations sell for Haul (migration `034`), from the stations file that the state refresh has downloaded, and the histories of the factions and the population. It runs straight after the state refresh and stops at `EDFINDER_MARKETS_STOP_AT` (04:15 UTC unless set); the next night carries on. |
 | `check-find-rows` | Builds the Find row of systems within 500 ly taken at random from the galaxy tables alone, and compares each with the row stored. Read only. |
@@ -322,10 +322,14 @@ Pi filled every row, so on the Pi no body row is without its class.
 through the waiting list. Each system on it gets its Find row written again
 and leaves the list, 200 systems to a transaction. A system whose row cannot
 be written stays on the list, keeping the row it had, and the report says why.
-With `EDFINDER_GALAXY_SCORES=on` in `deploy.conf` (the setting keeps the name
-it had when this step scored each system), `run` does this itself every time,
-whether or not Spansh had anything new, so a night when it fails is made up by
-the next run.
+`run` does this itself every time, whether or not Spansh had anything new, so a
+night when it fails is made up by the next run. That is the setting
+`EDFINDER_GALAXY_SCORES=on` (it keeps the name it had when this step scored each
+system), which is what the tool takes where `deploy.conf` says nothing. With
+`off` the galaxy is kept up to date and Find is not, and each run would still
+end well: so a run with it off says so in its log every time, counts the nights
+(`find-rows-off.json` beside the downloaded file), and from the third night in a
+row ends as failed, so that an email says so. `pi_report.py` names it too.
 
 One reason a row is not written is "the class of one of its bodies is not in
 the database". That is a system which a galaxy update from before migration
@@ -914,7 +918,8 @@ healthchecks.io emails the owner:
 A job also says it failed when it ran well and still brought nothing: Spansh has
 made no new file for three and a half days, Spansh's galaxy file cannot be read
 (it is empty, or more than 2% of its systems are not understood), or Haul's
-markets were cut off three nights in a row. A single night with nothing new, or
+markets were cut off three nights in a row, or the Find-row update has been
+switched off for three nights. A single night with nothing new, or
 one that was cut off, is no failure.
 
 systemd runs it when a job ends, whichever way the job ended (the
