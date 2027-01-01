@@ -118,6 +118,8 @@
     color: inherit;
     font: inherit;
     letter-spacing: inherit;
+    /* A button centres its words. These stand in a line of text, and wrap as it does. */
+    text-align: inherit;
     text-transform: inherit;
     cursor: help;
   }

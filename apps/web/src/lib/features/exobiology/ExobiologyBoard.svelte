@@ -25,6 +25,7 @@
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import SignInKey from '$lib/components/SignInKey.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -404,6 +405,14 @@
         )) ?? waiting[0],
   );
   const afterIt = $derived(waiting.find((one) => one !== leads));
+  /** The large card says "You are here", with the system's name. */
+  const isHere = $derived(
+    leads !== undefined && leads.stop.system.id64 === isAt,
+  );
+  const phone = createOnPhone();
+  /** On a phone that is said once: who plays where comes after the card then, so that
+   * its large key is on the first screen. */
+  const placeBelow = $derived(phone.current && isHere);
   /** They are flying along the list: it is not taken from under them. */
   const inUse = $derived(used && waiting.length > 0);
   /** The number of each on the list, and on the map: the next stop is 1. */
@@ -1098,22 +1107,7 @@
            under a finger when they have jumped. -->
       {#if (follows && (own || listOf)) || (aside && where.named(aside.begun.fid))}
         <div class="summary">
-          {#if own && follows}
-            {@const [who, place, when] = whereNow(own, where.now)}
-            <p class="whose" data-testid="exo-last-place">
-              <span role="status"
-                >{who} <strong>{place}</strong>{when}.{moved?.place
-                  ? ' Distances are from there.'
-                  : ''}</span
-              >
-              {#if moved}<Key onclick={() => lookFrom(moved)}
-                  >Look from there</Key
-                >{:else if placeIsOld(own, where.now)}<Term
-                  label="Why so old?"
-                  help={whyOld(own)}
-                />{/if}
-            </p>
-          {/if}
+          {#if !placeBelow}{@render whereTheyAre()}{/if}
           {#if other}
             {@const [who, place, when] = whereNow(other, where.now)}
             <p class="whose" data-testid="exo-other-place">
@@ -1162,13 +1156,16 @@
               )}
               {isOver}
               commander={whoseList}
-              here={leads !== undefined && leads.stop.system.id64 === isAt}
+              here={isHere}
               onwhy={(target) => (opened = { stop: leads!.stop, target })}
               further={canLookFurther(answer) ? further : undefined}
               goesAlong={follows && own !== null}
             />{/if}
         {/key}
       </div>
+      {#if placeBelow && own && follows}
+        <div class="summary">{@render whereTheyAre()}</div>
+      {/if}
       {@render below()}
 
       <div class="summary">
@@ -1505,6 +1502,24 @@
   {/if}
 {/snippet}
 
+{#snippet whereTheyAre()}
+  {#if own && follows}
+    {@const [who, place, when] = whereNow(own, where.now)}
+    <p class="whose" data-testid="exo-last-place">
+      <span role="status"
+        >{who} <strong>{place}</strong>{when}.{moved?.place
+          ? ' Distances are from there.'
+          : ''}</span
+      >
+      {#if moved}<Key onclick={() => lookFrom(moved)}>Look from there</Key
+        >{:else if placeIsOld(own, where.now)}<Term
+          label="Why so old?"
+          help={whyOld(own)}
+        />{/if}
+    </p>
+  {/if}
+{/snippet}
+
 <style>
   form {
     display: grid;
@@ -1555,6 +1570,9 @@
   }
   .summary {
     padding-inline: 0.35rem;
+  }
+  .summary:not(:has(*)) {
+    display: none;
   }
   .summary h2 {
     margin: 0 0 0.2rem;

@@ -196,6 +196,37 @@ it('does not send them to the system they are in: done there sends the one after
   expect(card()).toHaveTextContent(`Done with ${FIRST.system.name}.`);
 });
 
+it('says where they are once: what else is said of it stands after the card', async () => {
+  const after = () =>
+    card().compareDocumentPosition(screen.getByTestId('exo-last-place')) ===
+    Node.DOCUMENT_POSITION_FOLLOWING;
+  await open();
+  expect(card()).toHaveTextContent('Next target');
+  expect(after()).toBe(false);
+  cleanup();
+  forgetSearch();
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+    system: FIRST.system,
+    place: real.places[FIRST.system.id64],
+    seen_at: new Date().toISOString(),
+    source: 'plugin',
+    longest_jump: { ly: 30, at: new Date().toISOString() },
+  });
+  await open();
+  expect(card()).toHaveTextContent('You are here');
+  expect(after()).toBe(true);
+  expect(
+    screen.getAllByTestId('exo-last-place').map((one) => one.textContent),
+  ).toEqual([expect.stringContaining('Look from there')]);
+  cleanup();
+  // At a desk there is room, and nothing moves as they arrive.
+  phone = false;
+  forgetSearch();
+  await open();
+  expect(card()).toHaveTextContent('You are here');
+  expect(after()).toBe(false);
+});
+
 it('is still to be sent where it only comes later in a trip', async () => {
   await open();
   await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());

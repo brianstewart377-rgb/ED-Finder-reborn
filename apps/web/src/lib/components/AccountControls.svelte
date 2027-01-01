@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { LogIn, UserRound } from '@lucide/svelte';
   import { auth } from '$lib/auth/auth';
+  import { signInHere } from './sign-in-here.svelte';
 
   // Every commander the account holds, so nobody has to guess which one is
   // signed in; an older answer with only one name still shows that name.
@@ -52,7 +53,10 @@
     </a>
   {:else}
     <button
-      class="primary-button sign-in-button"
+      class={[
+        signInHere.isOnPage ? 'quiet-button' : 'primary-button',
+        'sign-in-button',
+      ]}
       type="button"
       onclick={() => auth.signIn()}
     >

@@ -99,6 +99,14 @@ export function lostSum(taken: ExobiologyTaken): string {
   return `${counted(all, 'sample')} that would have paid ${paid}.`;
 }
 
+/** "3 samples, 115 M", beside the heading of one that is folded; and of which so many
+ * are still to be taken again, once some are. */
+export function lostInFew(taken: ExobiologyTaken): string {
+  const { samples_total: all, taken_again: again } = taken;
+  const sum = `${counted(all, 'sample')}, ${taken.at_least ? 'at least ' : ''}${credits(taken.worth_cr)}`;
+  return again > 0 ? `${sum}, ${all - again} to take again` : sum;
+}
+
 /** What else went, or did not. */
 export const lostBeside = (taken: ExobiologyTaken): string => {
   const who = taken.commander ? 'They' : 'You';

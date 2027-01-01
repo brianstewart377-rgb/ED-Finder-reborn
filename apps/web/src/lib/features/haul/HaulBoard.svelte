@@ -266,6 +266,7 @@
     <HaulStatus
       {asking}
       onpcs={somethingListed ? () => void setup?.show() : undefined}
+      guide={setUpFirst && parts !== null}
     />
   {/if}
 {/snippet}

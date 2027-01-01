@@ -21,6 +21,7 @@
     lostBeside,
     lostBySystem,
     lostHeading,
+    lostInFew,
     lostNotes,
     lostSum,
     takeAgainStop,
@@ -35,7 +36,8 @@
   }: {
     taken: ExobiologyTaken;
     now: Date;
-    /** It stands first: the large key is in it, and what it means is said once. */
+    /** It stands first and open: the large key is in it, and what it means is said
+     * once. One before it is folded to its heading and its sum. */
     newest?: boolean;
     /** The site tells of no death before it (`isLastTold`). */
     lastTold?: boolean;
@@ -49,7 +51,7 @@
   const first = $derived(systems.find((one) => one.left > 0)?.id64);
 </script>
 
-<Panel title={lostHeading(taken, now)} class="lost" data-testid="exo-lost">
+{#snippet whatWent()}
   <p class="sum">
     <strong>{lostSum(taken)}</strong>
     {lostBeside(taken)}
@@ -122,11 +124,52 @@
       {notes.join(' ')}
     </p>
   {/if}
-</Panel>
+{/snippet}
+
+{#if newest}
+  <Panel title={lostHeading(taken, now)} class="lost" data-testid="exo-lost"
+    >{@render whatWent()}</Panel
+  >
+{:else}
+  <!-- On board is what the page is opened for on other evenings: an earlier death is
+       one line above it. -->
+  <details class="kit-panel lost earlier" data-testid="exo-lost">
+    <summary
+      ><h2>{lostHeading(taken, now)}</h2>
+      <span>{lostInFew(taken)}</span></summary
+    >
+    {@render whatWent()}
+  </details>
+{/if}
 
 <style>
   :global(.lost) {
     margin-bottom: 0.9rem;
+  }
+  .earlier {
+    min-width: 0;
+    padding: 0.6rem 1rem;
+  }
+  .earlier[open] {
+    padding-bottom: 1rem;
+  }
+  summary {
+    min-height: 2.25rem;
+    align-content: center;
+    cursor: pointer;
+  }
+  .earlier[open] summary {
+    margin-bottom: 0.5rem;
+  }
+  summary h2 {
+    display: inline;
+    margin: 0 0.6rem 0 0.15rem;
+    color: var(--heading);
+    font-size: 1.1rem;
+    line-height: 1.3;
+  }
+  summary span {
+    white-space: nowrap;
   }
   .sum {
     margin: 0 0 0.8rem;

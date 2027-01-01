@@ -363,6 +363,10 @@ describe('This system | All ticked', () => {
     expect(said()).toHaveTextContent(
       /^Ticked builds in other systems need some of what is aboard too\.$/u,
     );
+    // The trips are read before it.
+    expect(
+      screen.getByTestId('haul-trips').compareDocumentPosition(said()!),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await fireEvent.click(key('All ticked (2)'));
     expect(said()).toBeNull();
     cleanup();
