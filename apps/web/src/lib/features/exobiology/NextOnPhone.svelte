@@ -17,6 +17,7 @@
     after,
     commander,
     isOver = () => false,
+    here = false,
     ondone,
     children,
   }: {
@@ -28,6 +29,8 @@
     /** Whether nothing is left to do in a system of the list: the trip goes past
      * those. */
     isOver?: (id64: string) => boolean;
+    /** They are in this system now: sending them there is no use. */
+    here?: boolean;
     /** Marks this one done. */
     ondone: () => void;
     children: Snippet;
@@ -96,17 +99,19 @@
 </script>
 
 {#if route.ready}
-  {#if isNext || !behind}
+  {#if !here && (isNext || !behind)}
     <NextInEdmc {route} stop={inTrip ?? stop} {commander} {over} main />
   {/if}
-  {#if isNext || behind}
+  {#if isNext || behind || here}
     <Key
       kind="main"
       class="exo-go exo-go-on"
       disabled={route.busy}
       onclick={goOn}
       data-testid="exo-go-on"
-      >{after || goesOn ? 'Done, send the next' : 'Done'}</Key
+      >{after || goesOn
+        ? `Done${here ? ' here' : ''}, send the next`
+        : `Done${here ? ' here' : ''}`}</Key
     >
   {:else}
     <Key onclick={ondone} data-testid="exo-done">Done</Key>
