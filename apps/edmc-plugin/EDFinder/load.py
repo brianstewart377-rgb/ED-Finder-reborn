@@ -123,6 +123,7 @@ it uses:
 - edfinder_follow.py: reading the journals as the game writes them;
 - edfinder_past.py: "Send past journals";
 - edfinder_missed.py: the exploration flown while EDMC was closed;
+- edfinder_flight.py: the jumps left of the route plotted in the game: never sent;
 - edfinder_target.py: the next exobiology target;
 - edfinder_this_pc.py: what this PC sends, and what another of yours sends beside it;
 - edfinder_wiring.py: what is running, and the way to EDMC and to ED-Finder;
@@ -178,7 +179,7 @@ def _own_file(name: str) -> Any:
 # The files nothing works without, each after those it uses: it finds them loaded.
 NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
           "edfinder_unsold", "edfinder_srv", "edfinder_sending",
-          "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
+          "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_flight", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
 # After the first that is not there, no other is tried.
 WHOLE = all(_own_file(name) is not None for name in NEEDED)
@@ -189,6 +190,7 @@ if WHOLE:
     from edfinder_bank import Banks
     from edfinder_carriers import Carriers
     from edfinder_choices import tell_of_the_new
+    from edfinder_flight import Flight
     from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
     from edfinder_journal import _capi_time, fleet_carrier_event
     from edfinder_life import KIND_NAMES, Life
@@ -256,6 +258,10 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice(),
                                 on_trip=wiring._route.leads if wiring._route is not None else lambda: False)
     wiring._sender.target = wiring._target
+    wiring._flight = Flight(_target_changed)
+    wiring._target.plotted = wiring._flight.jumps_to
+    if wiring._route is not None:
+        wiring._route.plotted = wiring._flight.jumps_to
     wiring._life = wiring._sender.life = Life(_life_changed, wiring._target.new_here)
     wiring._life.on_board = wiring._unsold.happened
     wiring._life.small_under = _small_choice().under
@@ -345,6 +351,11 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         # The journals are read here by themselves (edfinder_follow.py), and know a beta by what the
         # file says. EDMC's own word for it is obeyed as well.
         wiring._follower.edmc_says_beta(fid)
+    if wiring._flight is not None and not is_beta:
+        try:
+            wiring._flight.entry(entry, state, wiring._where.get("number"))
+        except Exception:  # noqa: BLE001 - whatever it is, the line goes on to the rest of the plugin
+            logger.exception("ED-Finder: could not read the route plotted in the game")
     if wiring._srv is not None and not is_beta:
         try:
             # EDMC's own count of the raw materials, for whether SRV Refuel can be made: not sent.

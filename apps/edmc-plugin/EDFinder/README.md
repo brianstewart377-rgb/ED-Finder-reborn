@@ -155,6 +155,9 @@ clipboard, to paste into the game's galaxy map.
   carrier when the list is a load for it. EDMC says "bring the goods to", with the system to copy.
   When you leave a shop with only a part of what is to buy there, it names the site first,
   and then the shop you are coming back to.
+- **How many jumps it is** stands beside the system once the route you plotted in the game ends there:
+  `Next stop 2 of 5: Achenar · 3 jumps`. It is the game's own route, so it is exact, and it is one less after
+  each jump. If you plotted to the stop and no figure is there, the route ends somewhere else.
 - **Sold out:** when something you still have to buy there was gone the last time a
   player looked at that market, a line says so: "Steel sold out 20 minutes ago". That
   is ED-Finder's to know, the same as on its pages. It is off the shelf then, but may
@@ -609,7 +612,9 @@ switch it on:
 
 The range is less than the one the game calls the most: that is for an empty hold and next to no fuel.
 On a way of several jumps the next star is hardly ever just where you would want it, so the window can say
-`3 or 4 jumps`.
+`3 or 4 jumps`. Once you have plotted a route to the target in the game's galaxy map, that figure is the
+route's own: `4 jumps`, and one less after each jump. The plugin gets it from the file that the game
+writes on this PC when you plot (`NavRoute.json`), which EDMC reads. Nothing of it is sent or kept.
 
 The window names the best two kinds of life on a planet and counts the others: `a Recepta,
 Tussock Stigmasis and 3 more kinds on D 4`. **a Recepta** is one of several species of Recepta:
