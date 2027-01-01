@@ -354,8 +354,9 @@ def test_with_the_planets_switched_off_it_says_only_what_the_trackers_panel_said
     two.look()
     left = words(two.screen, LEFT)
     assert "Next stop 2 of 3: Dawes Hub" in left and "Your carrier leaves for Sol" in left and not any("Next: " in one for one in left)
-    # And with the tracker's switched off no build and no stop to buy at; with neither, nothing.
+    # And with the tracker's switched off no build and no stop to buy at, also of one who hauls; with neither, nothing.
     two.here.choose(True)
+    two.say(DELIVERED, at=DELIVERED["timestamp"])
     two.choices[over.ON_SETTING] = ""
     two.look()
     left = words(two.screen, LEFT)
@@ -472,6 +473,10 @@ def test_what_they_did_last_says_it_and_not_the_system_they_are_in(two):
         two.say(entry, at="2026-12-26T12:18:%02dZ" % number)
         assert hauls(), entry["event"]
     # They look at a body, map a planet or take a sample: they explore.
+    two.say({**planet("A 1", 1)[1], "ScanType": "Detailed"}, at="2026-12-26T12:19:00Z")
+    assert not hauls()
+    two.say(line("ColonisationConstructionDepot"), at="2026-12-26T12:19:30Z")
+    assert hauls()
     two.say(mapped(2, "Stratum"), at="2026-12-26T12:20:00Z")
     assert not hauls()
     two.say(line("MarketBuy"), at="2026-12-26T12:21:00Z")
@@ -642,6 +647,15 @@ def test_the_oldest_of_a_species_is_sold_first_also_one_of_an_earlier_evening():
     assert one.said(MY_FID) == ("This evening: 1 sample", "10 M")
     one.line(MY_FID, line("Died", "2026-12-27T18:40:00Z"), 0)
     assert one.said(MY_FID) is None
+
+
+def test_a_sale_that_is_read_twice_sells_no_other():
+    one = evenings("2026-12-26T20:00:00Z")
+    for body in (1, 2):
+        one.line(MY_FID, sample("2026-12-26T18:00:00Z", body), 10_000_000)
+    for _ in range(2):
+        one.line(MY_FID, sale("2026-12-26T18:30:00Z", "Stratum_07", value=5_000_000, bonus=0), 0)
+    assert one.said(MY_FID) == ("This evening: 2 samples", "15 M")
 
 
 def test_without_a_price_for_one_of_them_there_is_no_sum():

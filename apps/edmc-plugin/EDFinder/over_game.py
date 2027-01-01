@@ -847,10 +847,7 @@ class HereOverGame(OverGame):
     def _shopping(self) -> bool:
         """There are stops to buy at, and the tracker's lines say which is next."""
         route = getattr(self.tracker, "route", None)
-        if route is None or not self.beside.on() or not route.shopping():
-            return False
-        # With the stop in the second panel there is only a build to keep the place for.
-        return self.beside.has or not self.beside_the_way()
+        return route is not None and self.beside.on() and route.shopping()
 
     def has_the_screen(self) -> bool:
         if not self.on():
