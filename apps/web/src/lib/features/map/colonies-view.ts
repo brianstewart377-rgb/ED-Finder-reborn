@@ -29,7 +29,7 @@ import {
 import type { Candidate } from '$lib/features/claims/next-colony';
 import type { MayClaim } from '$lib/features/claims/who-may-claim';
 import { percentDone, tonnes } from '$lib/features/haul/haul';
-import { aimAtAll } from '$lib/galaxy-map/flight-log';
+import { aimAtAll, fitting, roundIt } from '$lib/galaxy-map/flight-log';
 import type { MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
 import {
   starGroup,
@@ -572,6 +572,16 @@ export function coloniesView(given: ColoniesGiven): ColoniesView {
           ]
         : [one],
     );
+  /** All of these in the picture, each with the whole of the ground round it. */
+  const lookAtAll = (key: string, systems: readonly MapSystem[]) =>
+    fitting(
+      aimAtAll(key, withGround(systems), room),
+      systems.flatMap((one) =>
+        sold.has(`${one.x} ${one.y} ${one.z}`)
+          ? [one, ...roundIt(one, CLAIM_REACH_LY)]
+          : [one],
+      ),
+    );
 
   const stars: MapSystem[] = [
     ...(given.me ? [given.me] : []),
@@ -738,10 +748,10 @@ export function coloniesView(given: ColoniesGiven): ColoniesView {
         groups: [starGroup(system.star).name],
       })),
     },
-    aim: given.settled ? aimAtAll(COLONIES_AIM, withGround(look), room) : null,
+    aim: given.settled ? lookAtAll(COLONIES_AIM, look) : null,
     whole:
       given.settled && first.length < everything.length
-        ? aimAtAll(COLONIES_WHOLE_AIM, withGround(everything), room)
+        ? lookAtAll(COLONIES_WHOLE_AIM, everything)
         : null,
     lines: cards,
     todo,

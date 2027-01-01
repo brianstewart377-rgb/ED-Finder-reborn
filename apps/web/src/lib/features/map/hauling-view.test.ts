@@ -795,23 +795,38 @@ describe('the builds', () => {
     );
   });
 
-  it('are the ones that count in Haul and need something, and those they help with', () => {
-    const old = build(3, '32', 0.5, 10, { read_at: minutes(-60 * 24 * 20) });
-    const shared = { ...build(5, '32', 0.5, 10), owner_name: 'A friend' };
-    const found = (choices: Record<string, boolean>) =>
-      waitingBuilds(
-        haulOf({
-          builds: [build(1, '32', 0.5, 10), build(2, '32', 1, 0), old],
-          shared: [
-            { ...shared, helping: false },
-            { ...shared, market_id: 6, helping: true },
-          ],
-        }),
-        choices,
-        new Date(NOW),
-      ).map(({ market_id }) => market_id);
-    expect(found({})).toEqual([1, 6]);
-    expect(found({ '1': false, '3': true })).toEqual([3, 6]);
+  it('are those of the ones that count that still need something', () => {
+    const counted = [build(1, '32', 0.5, 10), build(2, '32', 1, 0)];
+    expect(waitingBuilds(counted).map(({ market_id }) => market_id)).toEqual([
+      1,
+    ]);
+  });
+
+  it('are not said to be none while it is not known which count', () => {
+    expect(row(haulingView(given({ builds: null })), 'waiting').count).toBe(
+      null,
+    );
+    expect(row(haulingView(given()), 'waiting').count).toBe('none');
+  });
+
+  it('say on the card that one is only planned', () => {
+    const step = {
+      ...build(-1, '32', 0, 900, { site_name: 'Step 2: Refinery hub' }),
+      planned: {
+        id: 'a',
+        number: 2,
+        label: 'Refinery hub',
+        facility: 'refinery-hub',
+        body: null,
+      },
+    };
+    const view = haulingView(
+      given({ places: { ...PLACES, ...far }, builds: [step] }),
+    );
+    expect(view.lines.get('32')![0]).toMatchObject({
+      title: 'Step 2: Refinery hub',
+      says: expect.arrayContaining(['Planned, an estimate', '900 t to bring']),
+    });
   });
 });
 
@@ -829,6 +844,10 @@ describe('the first look', () => {
     ).aim!;
     expect(away.distance).toBe(near.distance);
     expect(haulingView(given({ settled: false })).aim).toBeNull();
+    // The same places are what the map fits to its picture.
+    expect(near.all).toContainEqual([ME.x, ME.y, ME.z]);
+    expect(near.all).toContainEqual([0, 0, 0]);
+    expect(away.all).toEqual(near.all);
     // Another list is another look.
     expect(
       haulingView(given({ list: list(null, [sent()]) })).aim!.key,

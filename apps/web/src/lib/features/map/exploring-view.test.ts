@@ -13,6 +13,7 @@ import {
   THIRTY_DAYS,
   type ExploringGiven,
   type ExploringRowId,
+  EXPLORING_ROWS,
 } from './exploring-view';
 
 const FOUND = (recorded as unknown as JournalOnMap).found!;
@@ -146,6 +147,15 @@ describe('the way', () => {
     const xs = FOUND.way.flat().map(([x]) => x);
     expect(aim!.cursor[0]).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2);
     expect(view({}, { span: '2026' }).aim!.key).not.toBe(aim!.key);
+    // All that is drawn has to be in the picture, and nothing that is not.
+    const places = (off: ExploringRowId[]) =>
+      view({}, { me: null, off: new Set(off) }).aim!.all!;
+    const way = FOUND.way.flat();
+    for (const [x, y, z] of way) expect(aim!.all).toContainEqual([x, y, z]);
+    expect(aim!.all!.length).toBeGreaterThan(way.length);
+    expect(places(EXPLORING_ROWS.filter((row) => row !== 'way'))).toHaveLength(
+      way.length,
+    );
     // Not before there is an answer: then the map would fly twice.
     expect(view({}, { found: null }).aim).toBeNull();
   });

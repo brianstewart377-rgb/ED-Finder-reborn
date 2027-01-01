@@ -44,13 +44,17 @@ export function createPlannedBuilds(page: {
   readonly answer: HaulAnswer | null;
   /** The system the address asks for, by its number. */
   readonly asked: string | null;
+  /** Whether it is wanted now, for a page that is not about builds alone. */
+  readonly on?: boolean;
 }) {
   const signedIn = fromStore(auth);
   const projects = fromStore(colonyProjects);
   const links = createSiteLinks();
   const ticks = fromStore(plannedTicks);
 
-  const authenticated = $derived(signedIn.current.authenticated);
+  const authenticated = $derived(
+    signedIn.current.authenticated && page.on !== false,
+  );
   const plans = $derived(projects.current.value.state.projects);
   const anyPlanned = $derived(
     Object.values(plans).some(({ build_plan_placements: steps }) =>

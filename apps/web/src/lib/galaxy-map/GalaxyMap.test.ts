@@ -27,6 +27,7 @@ import {
   type MapSystem,
   type Showing,
 } from './map-content';
+import { projector } from './marks/projection';
 
 // The map draws with WebGL2, which the test browser does not have. A
 // stand-in keeps what the page hands the map (see fake-almanac.ts).
@@ -289,6 +290,48 @@ describe('a system chosen in Find', () => {
       pitch: 35,
     });
     expect(map.isFlying()).toBe(true);
+  });
+
+  it('is looked at with all that belongs in the picture, by the size the picture has', async () => {
+    const aim = (key: string): MapAim => ({
+      key,
+      cursor: [0, 0, 0],
+      distance: 9_000,
+      pitch: 62,
+      pick: null,
+      all: [
+        [0, 0, -400],
+        [300, 40, 900],
+      ],
+    });
+    // Not laid out yet, as in a test's page: the look that came with it.
+    const { map, rerender } = await started({ aim: aim('one') });
+    expect(map.flights[0].target).toEqual({
+      cursor: [0, 0, 0],
+      distance: 9_000,
+      pitch: 62,
+    });
+    const size = { width: 1136, height: 740 };
+    vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(
+      size.width,
+    );
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'clientHeight',
+      'get',
+    ).mockReturnValue(size.height);
+    await rerender({ aim: aim('two') });
+    const { yaw } = map.getView();
+    const { target } = map.flights.at(-1)!;
+    expect(target).toMatchObject({ pitch: 62, yaw });
+    const put = projector(target as never, size);
+    for (const place of aim('two').all!) {
+      const { x, y } = put(place);
+      expect(x).toBeGreaterThan(100);
+      expect(x).toBeLessThan(size.width - 100);
+      expect(y).toBeGreaterThan(50);
+      expect(y).toBeLessThan(size.height - 40);
+    }
   });
 
   it('gets its real stars when they arrive, each star class its own group, with nothing taken off the map first', async () => {

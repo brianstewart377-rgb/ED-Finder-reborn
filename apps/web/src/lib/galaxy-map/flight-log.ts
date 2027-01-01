@@ -137,6 +137,25 @@ export function aimAtAll(
   };
 }
 
+/** The same, for the map to fit to its own picture: these, and nothing else. */
+export const fitting = (
+  aim: MapAim | null,
+  places: readonly Pick<MapSystem, 'x' | 'y' | 'z'>[],
+): MapAim | null =>
+  aim && places.length
+    ? { ...aim, all: places.map(({ x, y, z }) => [x, y, z] as const) }
+    : aim;
+/** The edge of a circle on the plane round a place. */
+export const roundIt = (
+  { x, y, z }: Pick<MapSystem, 'x' | 'y' | 'z'>,
+  reach: number,
+): Pick<MapSystem, 'x' | 'y' | 'z'>[] =>
+  [...Array(12).keys()].map((n) => ({
+    x: x + reach * Math.cos((n * Math.PI) / 6),
+    y,
+    z: z + reach * Math.sin((n * Math.PI) / 6),
+  }));
+
 // -- words ------------------------------------------------------------------
 
 /** "19:14", on the clock of the day's own time zone. */

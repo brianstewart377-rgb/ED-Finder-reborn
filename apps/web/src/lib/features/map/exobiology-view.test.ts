@@ -703,6 +703,22 @@ describe('with nothing yet', () => {
       cursor: [ETA.x, ETA.y, ETA.z],
       distance: 132,
     });
+    // Each target and where they are have to be in the picture.
+    expect(shown.aim!.all).toContainEqual([ETA.x, ETA.y, ETA.z]);
+    expect(shown.aim!.all!.length).toBeGreaterThan(1);
+    // With none, the whole of what two jumps reach, on every side.
+    const alone = view({ ...nothing, rangeLy: 42.5 }).aim!.all!;
+    for (const [x, z] of [
+      [85, 0],
+      [-85, 0],
+      [0, 85],
+      [0, -85],
+    ])
+      expect(
+        alone.some(
+          ([ax, , az]) => Math.hypot(ax - ETA.x - x, az - ETA.z - z) < 0.001,
+        ),
+      ).toBe(true);
   });
 
   it('looks nowhere until it is known where they are, and then not where nobody knows', () => {

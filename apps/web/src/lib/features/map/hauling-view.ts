@@ -30,7 +30,6 @@ import {
 } from '$lib/features/haul/carrier-where';
 import {
   buildNames,
-  countedIds,
   fromArrival,
   lightSeconds,
   lightYears,
@@ -38,12 +37,12 @@ import {
   shareDelivered,
   tableFor,
   tonnes,
-  type CountChoices,
 } from '$lib/features/haul/haul';
 import { carrierIsOld } from '$lib/features/haul/loads';
+import { isPlanned } from '$lib/features/haul/planned';
 import { isBringTo, isCarrier } from '$lib/features/route/my-route.svelte';
 import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
-import { aimAtAll } from '$lib/galaxy-map/flight-log';
+import { aimAtAll, fitting } from '$lib/galaxy-map/flight-log';
 import type { MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
 import {
   starGroup,
@@ -78,6 +77,8 @@ export const haulingAim = (list: string | null): string =>
 const NEAR_LY = 250;
 /** So many goods of a stop are on its line; all of them are on its card. */
 const NAMED_GOODS = 2;
+/** What a card says of a build that has no site yet. */
+const PLANNED = 'Planned, an estimate';
 /** The way is neither new nor old: it is still to be flown. */
 const WAY_AGE = 0.45;
 
@@ -280,20 +281,9 @@ export function shoppingList({
   };
 }
 
-/** The builds that count in Haul and still need something: theirs, and the ones they help
- * with. */
-export function waitingBuilds(
-  haul: HaulAnswer | null,
-  choices: CountChoices,
-  now: Date,
-): HaulBuild[] {
-  if (!haul) return [];
-  const on = new Set(countedIds(haul.builds, choices, now));
-  return [
-    ...haul.builds.filter(({ market_id }) => on.has(market_id)),
-    ...(haul.shared ?? []).filter(({ helping }) => helping),
-  ].filter(({ needs }) => needs.left_t > 0);
-}
+/** Of the builds that count in Haul (../haul/counted.ts), those that still need something. */
+export const waitingBuilds = (counted: readonly HaulBuild[]): HaulBuild[] =>
+  counted.filter(({ needs }) => needs.left_t > 0);
 
 export type HaulingGiven = Readonly<{
   me: MapSystem | null;
@@ -303,7 +293,8 @@ export type HaulingGiven = Readonly<{
   list: ShoppingList | null;
   /** Null until it is read, or where it could not be. */
   haul: HaulAnswer | null;
-  builds: readonly HaulBuild[];
+  /** Those that count and wait for goods; null while it is not known which count. */
+  builds: readonly HaulBuild[] | null;
   carriers: HaulCarriersAnswer | null;
   /** Where the systems are, by their numbers. */
   places: Readonly<Record<string, Place>>;
@@ -351,6 +342,7 @@ function unplaced(names: readonly string[]): string | null {
 
 export function haulingView(given: HaulingGiven): HaulingView {
   const { me, shopper, list, haul, off, now } = given;
+  const waits = given.builds ?? [];
   const placed = (
     id64: string | null | undefined,
     name: string,
@@ -372,11 +364,9 @@ export function haulingView(given: HaulingGiven): HaulingView {
   );
   /** One house for a system, with all that is being built in it. */
   const sites = [
-    ...new Set(
-      given.builds.map((one) => one.system_id64 ?? buildNames(one).system),
-    ),
+    ...new Set(waits.map((one) => one.system_id64 ?? buildNames(one).system)),
   ].map((of) => {
-    const builds = given.builds.filter(
+    const builds = waits.filter(
       (one) => (one.system_id64 ?? buildNames(one).system) === of,
     );
     const { system } = buildNames(builds[0]);
@@ -697,8 +687,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
           ? ('carrier-next' as const)
           : ('carrier' as const)
         : ('building' as const),
-      share: given.builds.find(({ market_id }) => market_id === market)
-        ?.progress,
+      share: waits.find(({ market_id }) => market_id === market)?.progress,
       words: !jump
         ? `in ${system}`
         : ship!.late
@@ -747,6 +736,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
         title: buildNames(one).site,
         planet: null,
         says: [
+          ...(isPlanned(one) ? [PLANNED] : []),
           `${tonnes(one.needs.left_t)} to bring`,
           ...(one.needs.to_buy_t < one.needs.left_t
             ? [`${tonnes(one.needs.to_buy_t)} of it still to buy`]
@@ -885,9 +875,9 @@ export function haulingView(given: HaulingGiven): HaulingView {
         name: 'Builds that wait for goods',
         about:
           'The builds that count in Haul. The house fills with what has been brought.',
-        count: haul
+        count: given.builds
           ? sites.length
-            ? figure(given.builds.length)
+            ? figure(waits.length)
             : 'none'
           : null,
         note: unplaced(
@@ -956,7 +946,10 @@ export function haulingView(given: HaulingGiven): HaulingView {
     },
     aim:
       given.settled && look.length
-        ? aimAtAll(haulingAim(list?.id ?? null), look, given.phone ? 1.5 : 1)
+        ? fitting(
+            aimAtAll(haulingAim(list?.id ?? null), look, given.phone ? 1.5 : 1),
+            look,
+          )
         : null,
     lines: cards,
     todo,

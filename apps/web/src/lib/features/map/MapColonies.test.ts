@@ -88,7 +88,8 @@ const WREGOE = NEAR.seller!;
 const later = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString();
 
-/** Theirs: Wregoe ZN-X c28-28, whose port sells, and a system whose first is built. */
+/** The colonies of a made-up member. They are laid in systems that the recorded answers
+ * name, and are nobody's: one whose port sells claims, and one whose first is being built. */
 const theirs = (commanders = [ONE, TWO]): api.HaulColoniesAnswer => ({
   claims_known: true,
   my_commanders: commanders,

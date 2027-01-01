@@ -22,6 +22,10 @@
     pitch?: number;
     /** The system to pick on arrival, if it is a system. */
     pick: string | null;
+    /** What has to be in the picture: the map then looks from where all of it just fits
+     *  the picture it has (./marks/fit.ts). `cursor` and `distance` are for a map whose
+     *  size is not known. */
+    all?: readonly (readonly [number, number, number])[];
   }>;
 </script>
 
@@ -46,9 +50,11 @@
   import type { GalaxyMap } from '@elite-dangerous-almanac/galaxy-map';
   import Key from '$lib/components/kit/Key.svelte';
   import type { MapLooks } from './layers';
+  import { fitted } from './marks/fit';
   import type { Marks } from './marks/draw';
   import MapMarks from './marks/MapMarks.svelte';
   import {
+    OPENING_DISTANCE_LY,
     OPENING_PITCH_DEG,
     whatToAdd,
     type MapContent,
@@ -131,11 +137,24 @@
     if (!map) return;
     const mine = ++flight;
     flyingTo = to.key;
+    const pitch = to.pitch ?? OPENING_PITCH_DEG;
+    const { yaw } = map.getView();
+    const fit =
+      to.all && canvas
+        ? fitted(
+            to.all,
+            { yaw, pitch },
+            { width: canvas.clientWidth, height: canvas.clientHeight },
+            OPENING_DISTANCE_LY,
+          )
+        : null;
     void map
       .flyTo({
-        cursor: [...to.cursor],
-        distance: to.distance,
-        pitch: to.pitch ?? OPENING_PITCH_DEG,
+        cursor: [...(fit ?? to).cursor],
+        distance: (fit ?? to).distance,
+        pitch,
+        // It fits only as it is turned now.
+        ...(fit ? { yaw } : {}),
       })
       .then(() => {
         // Landed, or the player took the camera. A newer flight of ours

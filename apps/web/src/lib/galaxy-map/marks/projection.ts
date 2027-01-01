@@ -12,13 +12,15 @@ export type Screen = Readonly<{ width: number; height: number }>;
 export type OnScreen = Readonly<{ x: number; y: number; depth: number }>;
 
 const RAD = Math.PI / 180;
-const dot = (one: Point, other: Point) =>
+export const dot = (one: Point, other: Point) =>
   one[0] * other[0] + one[1] * other[1] + one[2] * other[2];
 
-export function projector(
-  view: MapView,
-  { width, height }: Screen,
-): (point: Point) => OnScreen {
+/** The camera's own directions: what is ahead of it, to its right and over it. */
+export function axesOf(view: Readonly<{ yaw: number; pitch: number }>): {
+  ahead: Point;
+  right: Point;
+  up: Point;
+} {
   const yaw = view.yaw * RAD;
   const pitch = view.pitch * RAD;
   const [sy, cy, sp, cp] = [
@@ -27,13 +29,25 @@ export function projector(
     Math.sin(pitch),
     Math.cos(pitch),
   ];
-  const ahead: Point = [sy * cp, -sp, cy * cp];
-  const right: Point = [cy, 0, -sy];
-  const up: Point = [sy * sp, cp, cy * sp];
+  return {
+    ahead: [sy * cp, -sp, cy * cp],
+    right: [cy, 0, -sy],
+    up: [sy * sp, cp, cy * sp],
+  };
+}
+/** So many pixels is something as wide as it is far off. */
+export const focalOf = ({ height }: Pick<Screen, 'height'>): number =>
+  height / 2 / Math.tan(30 * RAD);
+
+export function projector(
+  view: MapView,
+  { width, height }: Screen,
+): (point: Point) => OnScreen {
+  const { ahead, right, up } = axesOf(view);
   const camera = view.cursor.map(
     (at, axis) => at - ahead[axis] * view.distance,
   ) as unknown as Point;
-  const focal = height / 2 / Math.tan(30 * RAD);
+  const focal = focalOf({ height });
   return (point) => {
     const from: Point = [
       point[0] - camera[0],
