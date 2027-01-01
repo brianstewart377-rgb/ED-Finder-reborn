@@ -800,8 +800,14 @@ def test_their_own_map_of_a_planet_in_a_system_they_left_is_read_and_for_them_al
     assert left.been == {d4[0]}
     genera, offered = the_other(left)
     assert "Stratum" in genera and len(genera) == 2 and offered == nobodys[1]
-    # Somebody else's map is nothing to another member.
+    # Somebody else's map is nothing to another member: one who sampled there and left too is asked for their
+    # own lines, finds no map among them, and is not offered the planet for what is only a chance.
     assert the_other(read_as_the_site(THEIRS)) == nobodys
+    for line in (j.sampled("Stratum Tectonicas", (str(d4[0]), d4[1], "", ""), "2026-12-01T12:00:00Z"),
+                 flights.jump(flights.YU_P, flights.ETA, "2026-12-02T12:00:00Z")):
+        uploaded(no_lines, line, THEIRS, j.SECOND)
+    theirs = read_as_the_site(THEIRS)
+    assert theirs.been == {d4[0]} and the_other(theirs) == (frozenset(), [])
 
 
 async def as_the_sites_own(connection) -> None:

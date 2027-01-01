@@ -385,9 +385,10 @@ class OwnLines(NoDatabase):
     """The database as ``targets.about`` asks it: the galaxy's bodies of one real system, and of the member's
     journals only the lines that count life. ``asked``: the systems those were asked for."""
 
-    def __init__(self, lines: list[dict]):
+    def __init__(self, lines: list[dict], mapped_before: dict[int, datetime] | None = None):
+        """``mapped_before``: the planets that somebody else mapped, with a Bacterium and a Stratum, and when."""
         super().__init__()
-        self.lines, self.asked = lines, []
+        self.lines, self.asked, self.mapped_before = lines, [], mapped_before or {}
         kinds = {number: "_".join(token.split()) for number, token in real._names("body_type", 0).items()}
         self.bodies = [{**row, "kind": kinds.get(row["body_type_id"])} for row in real.table_rows(real.records()[FIRST], "bodies")]
 
@@ -395,6 +396,11 @@ class OwnLines(NoDatabase):
         if sql == flown_past.LIFE_IN_SQL:
             self.asked.append(values[2])
             return [row for row in flown.life_rows(self.lines) if row["system_id64"] in values[2]]
+        if sql == targets.SIGNALS_SQL.format(schema="v3_gen_test"):
+            return [{"body_pk": pk, "signal": "Biological", "signal_count": 2, "observed_at": when}
+                    for pk, when in self.mapped_before.items()]
+        if sql == targets.GENERA_SQL.format(schema="v3_gen_test"):
+            return [{"body_pk": pk, "genus": genus} for pk in self.mapped_before for genus in ("Bacterium", "Stratum")]
         return self.bodies if sql == targets.NEIGHBOURS_SQL.format(schema="v3_gen_test") else []
 
     async def fetchval(self, sql, *_):
@@ -418,17 +424,22 @@ def test_their_own_map_of_a_planet_they_left_brings_it_back_and_is_read_for_such
     monkeypatch.setattr(own_visits, "read", nothing)
     monkeypatch.setattr(people, "nearest", nothing)
 
-    def offered(lines: list[dict], left: bool = True) -> tuple[list[tuple[str, str]], list]:
+    def left_to_sample(lines: list[dict], left: bool = True, mapped_before: bool = False) -> tuple[list[targets.Target], list]:
         async def left_behind(*_):
             return frozenset({FIRST} if left else ())
         monkeypatch.setattr(targets, "_left_behind", left_behind)
-        lines_, system = OwnLines(lines), real.found_near(species, radius_ly=50).systems[FIRST]
-        rows = [row for row in lines_.bodies if (FIRST, row["frontier_body_id"]) in (d4, d6)]
+        system = real.found_near(species, radius_ly=50).systems[FIRST]
+        rows = [row for row in OwnLines([]).bodies if (FIRST, row["frontier_body_id"]) in (d4, d6)]
+        lines_ = OwnLines(lines, {row["body_pk"]: at for row in rows if mapped_before and row["frontier_body_id"] == d6[1]})
         parts = asyncio.run(targets.about(lines_, "v3_gen_test", species, rows, {FIRST: system}, real._names(
             "atmosphere_classification", 1), real._names("volcanism_type", 1), MEMBER))
         found = targets.Found(centre=system.at, systems_looked_at=1, searched_ly=50.0, systems={FIRST: system}, **parts)
-        return [(one.planet.name[-3:], one.finds[0].likely.basis) for stop in targets.ranked(species, found, 30, now)
-                for one in stop.targets if one.sampled_at is None], lines_.asked
+        return [one for stop in targets.ranked(species, found, 30, now) for one in stop.targets
+                if one.sampled_at is None], lines_.asked
+
+    def offered(lines: list[dict], left: bool = True) -> tuple[list[tuple[str, str]], list]:
+        there, asked = left_to_sample(lines, left)
+        return [(one.planet.name[-3:], one.finds[0].likely.basis) for one in there], asked
 
     mapped = flown.line(d6, "2026-12-01T12:10:00Z", mapped=True)
     assert {one["Genus_Localised"] for one in mapped["Genuses"]} == {"Bacterium", "Stratum"}
@@ -443,6 +454,14 @@ def test_their_own_map_of_a_planet_they_left_brings_it_back_and_is_read_for_such
     assert offered([no_stratum])[0] == []
     # The planet they sampled is not offered again for their own map of it.
     assert offered([flown.line(d4, "2026-12-01T11:00:00Z", mapped=True)])[0] == []
+    # Somebody else mapped it before them: their own, newer map says the same, and takes nothing from what all
+    # its life pays. (A kind that is not looked for, the Bacterium, was lost from it once: "bacterial".)
+    [before], _ = left_to_sample([], mapped_before=True)
+    [after], _ = left_to_sample([mapped], mapped_before=True)
+    assert before.planet.genera == {"Bacterium", "Stratum"} and len(after.planet.genera) == 2
+    assert before.all_life == after.all_life and after.all_life.most_cr > max(one.species["value_cr"] for one in after.finds)
+    # And by their own map alone it pays the same.
+    assert left_to_sample([mapped])[0][0].all_life == after.all_life
     # While they are there, or where they never sampled, nothing more is read, and it is offered by its make as ever.
     there, asked = offered([mapped], left=False)
     assert asked == [] and [name for name, _ in there] == ["D 6"] and there[0][1] != rules.BASIS_GENUS
