@@ -120,6 +120,25 @@ export function countedHereWords(
   return parts.length ? `You counted ${parts.join(' and ')} at ${name}` : null;
 }
 
+/**
+ * Find's figure for a body takes its port to stand in orbit there. About 1
+ * body in 13 that Find names has no slot in orbit: the port then stands on the
+ * ground, takes one of the ground slots, and the figure is lower (8.4 became
+ * 7.2 in one real case). The figure itself is the nightly work's and is not
+ * changed here. This is said only where the member counted no orbital slot at
+ * that body, which is all the page has to know it by; null otherwise.
+ */
+export function noOrbitWords(
+  at: CountedAt | undefined,
+  body: Pick<EconomyCardBody, 'name' | 'is_landable'>,
+): string | null {
+  if (at?.orbital !== 0) return null;
+  const needs = `The sum below needs one free slot in orbit at ${body.name} for the port, and you counted none.`;
+  return body.is_landable === true
+    ? `${needs} With the port on the ground it takes one ground slot, and the figure is lower.`
+    : needs;
+}
+
 /** "You counted 40 ground slots at 9 bodies and 28 orbital slots at 12", or
  * one kind alone where the other is said elsewhere. */
 export function countedSystemWords(

@@ -23,6 +23,7 @@ import uuid
 
 import asyncpg
 
+from edfinder_api import failures
 from edfinder_api.exobiology import position
 from edfinder_api.haul import carrier_place, heard
 
@@ -37,7 +38,7 @@ async def of(conn: Any, account_id: uuid.UUID, plugin_key_id: uuid.UUID) -> Opti
     try:
         return await _look(conn, account_id, plugin_key_id)
     except asyncpg.PostgresError as error:
-        log.warning("plugin: what another PC sends could not be read: %s", type(error).__name__)
+        log.warning("plugin: what another PC sends could not be read: %s", failures.where(error))
         return None
 
 

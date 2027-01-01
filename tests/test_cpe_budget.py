@@ -285,6 +285,56 @@ def test_military_hub_requires_the_installation_not_only_a_settlement() -> None:
     assert balances(satisfied) == ((2, 0), (0, 2))
 
 
+def real_plan(name: str) -> Plan:
+    """A real colonised system as the Plan page sends it to be checked
+    (tests/fixtures/layout_solver/README.md says where its facts come from)."""
+    data = json.loads((ROOT / 'tests' / 'fixtures' / 'layout_solver' / f'{name}.json').read_text(encoding='utf-8'))['plan']
+    bodies = tuple(Body(body['body_ref'], body['orbital_slots'], body['surface_slots'], body['is_landable'],
+                        body['is_ringed'], body.get('is_belt', False)) for body in data['bodies'])
+    sites = tuple(Site(entry['site_id'], entry['facility_id'], entry['body_ref'], entry['slot_kind'], entry['status'])
+                  for entry in data['sites'])
+    return Plan(int(data['system_id64']), bodies, sites)
+
+
+def test_the_first_port_of_a_real_system_is_not_asked_for_a_slot_count() -> None:
+    # Col 359 Sector BA-X c2-7 as it was on the day of the claim: nothing
+    # built, the first port where the game put it, and no count typed in yet
+    # for that body. The game chose the place, so a slot is there.
+    real = real_plan('col-359-sector-ba-x-c2-7')
+    port = real.sites[0]
+    assert (port.body_ref, port.slot_kind) == ('10', 'orbital')
+    claimed = Plan(
+        real.system_id64,
+        tuple(replace(body, orbital_slots=None) if body.body_ref == port.body_ref else body for body in real.bodies),
+        tuple(replace(entry, status='planned') for entry in real.sites),
+    )
+    result = evaluate_plan(claimed)
+    first = result.steps[0]
+    assert (first.site_id, first.result, first.reasons) == (port.site_id, 'OK', ())
+    assert result.summary['NEEDS_INFO'] == 0
+    # A second build at the same body is still asked for the count.
+    more = Plan(claimed.system_id64, claimed.bodies,
+                (*claimed.sites, Site('more', 'orbital_installation_space_farm', port.body_ref, 'orbital', 'planned')))
+    again = evaluate_plan(more)
+    assert (again.steps[0].result, again.steps[0].reasons) == ('OK', ())
+    assert (again.steps[-1].result, again.steps[-1].reasons) == ('NEEDS_INFO', ('SLOTS_UNKNOWN',))
+
+
+def test_the_first_port_still_answers_to_a_count_that_is_known_and_to_what_else_is_unknown() -> None:
+    # A count of none, typed in, blocks the first port as it blocks any build.
+    full = evaluate_plan(plan(site('primary', 'coriolis_station'), bodies=(replace(BODY, orbital_slots=0),)))
+    assert (full.steps[0].result, full.steps[0].reasons) == ('BLOCKED', ('NO_FREE_SLOT',))
+    # On the ground, "can it be landed on?" is another question, still asked.
+    ground = evaluate_plan(plan(site('primary', 'surface_planetary_port_outpost_civilian'),
+                                bodies=(Body('A', None, None, None, False),)))
+    assert (ground.steps[0].result, ground.steps[0].reasons) == ('NEEDS_INFO', ('LANDABLE_UNKNOWN',))
+    # The port takes its slot: with a count of one, the next build there
+    # has no room.
+    one = evaluate_plan(plan(site('primary', 'coriolis_station'), site('farm', 'orbital_installation_space_farm'),
+                             bodies=(replace(BODY, orbital_slots=1),)))
+    assert [(step.result, step.reasons) for step in one.steps] == [('OK', ()), ('BLOCKED', ('NO_FREE_SLOT',))]
+
+
 def test_known_slots_fill_and_block_the_next_site() -> None:
     result = evaluate_plan(plan(PRIMARY, site('first', 'orbital_installation_space_farm'),
                                 site('second', 'orbital_installation_space_farm'),

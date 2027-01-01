@@ -50,6 +50,7 @@
   import { timeZone } from '$lib/features/map/flight-log.svelte';
   import { createTrips } from '$lib/features/map/trips.svelte';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import PlaceNotKnown from '$lib/features/last-seen/PlaceNotKnown.svelte';
   import { lastStop, tripToEnd } from '$lib/features/trips-ahead/flown';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import { newsPutAway } from '$lib/marks/news-marks';
@@ -63,6 +64,8 @@
   import HomeFind from './HomeFind.svelte';
   import { carriedBy } from '$lib/features/exobiology/selling';
   import LeftOff from './LeftOff.svelte';
+  import LostNow from './LostNow.svelte';
+  import { freshlyTaken } from '$lib/features/exobiology/lost';
   import { listOf } from '$lib/features/route/at-it';
   import NextColony from './NextColony.svelte';
   import NextStop from './NextStop.svelte';
@@ -162,6 +165,11 @@
   });
   const deciding = $derived(builds.isPending || (!waited && !lastSeen.settled));
   const who = $derived(lastSeen.chosen);
+  /** The one the page goes by plays, or EDMC said a system for them, and nobody
+   * knows which system it is. Not for one who has never sent anything. */
+  const playsNowhere = $derived(
+    Boolean(lastSeen.noPlace?.plays?.now || lastSeen.noPlace?.told),
+  );
   let was = $state<Lead | null>(null);
   const lead = $derived(
     deciding
@@ -227,6 +235,8 @@
         }
       : null;
   }
+  /** What a death took in the last day, of whichever commander. */
+  const lost = $derived(freshlyTaken(journals.data?.holdings[0], now));
   const kept = $derived($nextTargets.value);
   const searcher = $derived(
     kept?.whose ? lastSeen.of(kept.whose) : lastSeen.chosen,
@@ -239,6 +249,7 @@
       clocks.length > 0 ||
       placed.length > 0 ||
       unsoldOf(journals.data) !== null ||
+      lost !== null ||
       justSaid ||
       target !== null ||
       left !== null ||
@@ -426,7 +437,15 @@
   </div>
 {/if}
 <TripWaits {route} />
+<!-- The one who plays has no known system: no card here is about the other one's
+     place in their stead. -->
+{#if !deciding && playsNowhere}
+  <div class="kit-panel nowhere" data-testid="now-place-not-known">
+    <PlaceNotKnown where={lastSeen} />
+  </div>
+{/if}
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
+{#if lost}<LostNow taken={lost} {now} />{/if}
 <!-- There is no year behind who has sent no journal yet. -->
 {#if hasJournals(journals.data)}<YearNow {now} />{/if}
 <div
@@ -549,6 +568,14 @@
 {/snippet}
 
 <style>
+  .nowhere {
+    margin-bottom: 0.9rem;
+    padding: 0.6rem 0.9rem;
+  }
+  .nowhere :global(.place-not-known) {
+    margin: 0;
+    font-size: 0.95rem;
+  }
   .now {
     display: grid;
     gap: 0.9rem;

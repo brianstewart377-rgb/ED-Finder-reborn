@@ -9,7 +9,13 @@ import {
 } from '$lib/features/haul/__fixtures__/plans';
 import { claimLine } from './can-claim';
 import { CLAIM_STATES } from './fixtures';
-import { candidates, claimableNow, nextToLast } from './next-colony';
+import {
+  candidates,
+  claimableNow,
+  findTheNextOne,
+  nextToLast,
+} from './next-colony';
+import { ANYBODY } from './who-may-claim';
 
 /** The second has signals the game refuses: no claim to count on. */
 const [IN_REACH, REFUSED, FAR] = CLAIM_STATES.map((one) => one.system_id64);
@@ -88,5 +94,77 @@ describe('where the next colony could be', () => {
       ]),
     ).toBe('/find?by=economy&claimable=now&near=2');
     expect(nextToLast([])).toBe('/find?by=economy&claimable=now');
+  });
+
+  describe("Build's key to the next one", () => {
+    const ONE = {
+      journal_fid: 'F1000001',
+      commander_name: 'Test Commander One',
+    };
+    const TWO = {
+      journal_fid: 'F1000002',
+      commander_name: 'Test Commander Two',
+    };
+    const claims = [
+      {
+        system_id64: '1',
+        claimed_at: '2026-10-01T12:00:00Z',
+        journal_fid: ONE.journal_fid,
+      },
+      {
+        system_id64: '2',
+        claimed_at: '2026-11-01T12:00:00Z',
+        journal_fid: TWO.journal_fid,
+      },
+      {
+        system_id64: '3',
+        claimed_at: '2026-12-01T12:00:00Z',
+        journal_fid: ONE.journal_fid,
+      },
+    ];
+
+    it('is for everybody where nobody has a first port to finish', () => {
+      expect(findTheNextOne(ANYBODY, claims, [ONE, TWO])).toEqual({
+        label: 'Find the next one',
+        title: 'What you can claim now, near the colony you claimed last',
+        href: '/find?by=economy&claimable=now&near=3',
+      });
+    });
+
+    it('is for nobody while nobody may claim, or before that is known', () => {
+      expect(
+        findTheNextOne({ who: null, waits: [] }, claims, [ONE]),
+      ).toBeNull();
+      expect(findTheNextOne(null, claims, [ONE, TWO])).toBeNull();
+    });
+
+    it("names the one of two who may, and looks near that commander's last colony", () => {
+      expect(
+        findTheNextOne({ who: TWO, waits: [] }, claims, [ONE, TWO]),
+      ).toEqual({
+        label: 'Find the next one for Test Commander Two',
+        title:
+          'What can be claimed now, near the colony Test Commander Two claimed last',
+        href: '/find?by=economy&claimable=now&near=2',
+      });
+      // One who has claimed nothing yet starts near the newest of them all.
+      expect(
+        findTheNextOne(
+          { who: TWO, waits: [] },
+          claims.filter((one) => one.journal_fid !== TWO.journal_fid),
+          [ONE, TWO],
+        ),
+      ).toEqual({
+        label: 'Find the next one for Test Commander Two',
+        title: 'What can be claimed now, near the colony you claimed last',
+        href: '/find?by=economy&claimable=now&near=3',
+      });
+    });
+
+    it('names nobody where the member has one commander', () => {
+      expect(
+        findTheNextOne({ who: ONE, waits: [] }, claims, [ONE])?.label,
+      ).toBe('Find the next one');
+    });
   });
 });

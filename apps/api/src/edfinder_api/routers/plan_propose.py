@@ -36,7 +36,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
-from edfinder_api.routers.plan import PlanKeepFreeV1, PlanModel, PlanRequestV1, PlanStatsV1, PlanTotalsV1
+from edfinder_api.routers.plan import (
+    PlanKeepFreeV1,
+    PlanModel,
+    PlanRequestV1,
+    PlanStatsV1,
+    PlanTotalsV1,
+    as_the_game_shows,
+)
 
 router = APIRouter(prefix="/api/v1/plan", tags=["v3-plan"])
 
@@ -382,7 +389,8 @@ def _answer(found: dict[str, Any]) -> PlanProposalsV1:
             targets=[PlanProposedTargetV1(
                 site_id=target["site_id"], body_ref=target["body_ref"],
                 first=target["first"], second=target["second"], second_to=target["second_to"],
-                economies=[PlanProposedEconomyV1(name=name, strength=strength, weak=target["weak"].get(name, 0.0))
+                economies=[PlanProposedEconomyV1(name=name, strength=as_the_game_shows(strength),
+                                                 weak=target["weak"].get(name, 0.0))
                            for name, strength in target["economies"].items()],
                 short_by=[PlanProposedShortV1(lead=lead, by=by) for lead, by in target["short_by"].items()],
             ) for target in stop["targets"]],

@@ -41,11 +41,35 @@ const providedOf = ({ needs }: HaulBuild) =>
     ]),
   );
 
-/** `told`, brought up to date by an answer that takes the place of `was`. */
+/** The most that was ever seen delivered of each good at each site, while the
+ * page is open. What a site has had never goes down, but the list of it can:
+ * a second commander's game goes on writing the list from before for some
+ * seconds after he docks. A load is counted only above this, so that the same
+ * load is not said again when the right list comes back. */
+export type Most = ReadonlyMap<string, number>;
+const key = (market_id: number, symbol: string) => `${market_id} ${symbol}`;
+/** Before the first answer. */
+export const NOTHING_SEEN: Most = new Map();
+
+/** `most`, with what this answer has more of. */
+export function mostSeen(most: Most, answer: Lists | null): Most {
+  if (!answer) return most;
+  const next = new Map(most);
+  for (const build of every(answer))
+    for (const good of providedOf(build).values()) {
+      const at = key(build.market_id, good.symbol);
+      next.set(at, Math.max(next.get(at) ?? 0, good.provided));
+    }
+  return next;
+}
+
+/** `told`, brought up to date by an answer that takes the place of `was`.
+ * `most`: of every answer before `next`; left out, `was` is all there was. */
 export function withBrought(
   told: readonly Brought[],
   was: Lists | null,
   next: Lists,
+  most: Most = mostSeen(NOTHING_SEEN, was),
 ): readonly Brought[] {
   if (!was) return told;
   const before = new Map(every(was).map((build) => [build.market_id, build]));
@@ -53,9 +77,10 @@ export function withBrought(
     const old = before.get(build.market_id);
     if (!old || !(Date.parse(build.read_at) > Date.parse(old.read_at)))
       return [];
-    const had = providedOf(old);
     const goods = [...providedOf(build).values()].flatMap((good) => {
-      const more = good.provided - (had.get(good.symbol)?.provided ?? Infinity);
+      const more =
+        good.provided -
+        (most.get(key(build.market_id, good.symbol)) ?? Infinity);
       return more > 0
         ? [
             {

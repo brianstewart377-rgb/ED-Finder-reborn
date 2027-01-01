@@ -4,7 +4,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import { countBuilds } from '$lib/features/haul/build-marks';
   import { buildNames, tonnes } from '$lib/features/haul/haul';
-  import { LANGUAGE } from '$lib/words/figures';
+  import { dayInYear } from '$lib/words/on-day';
   import type { LeftOff } from './now';
 
   let {
@@ -20,15 +20,7 @@
 
   const NAMED = 3;
   const count = $derived(left.builds.length);
-  /** With the year when it is not this one. */
-  const day = $derived.by(() => {
-    const at = new Date(left.at);
-    return new Intl.DateTimeFormat(LANGUAGE, {
-      day: 'numeric',
-      month: 'long',
-      ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-    }).format(at);
-  });
+  const day = $derived(dayInYear(new Date(left.at), now));
   const names = $derived(
     left.builds.slice(0, NAMED).map((build) => buildNames(build).site),
   );

@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { EconomyNoteV1, PlanEvaluationV1 } from '$lib/api';
 import {
   ECONOMY_COLOURS,
+  GAME_SHOWS_AT_MOST,
   economyColour,
   economyShareSegments,
   groupEconomyNotes,
   isPlanChartChoice,
   marketLinkCounts,
   marketLinkSegments,
+  pastWhatTheGameShows,
   portChart,
   strongestEconomies,
 } from './economy-presentation';
@@ -208,6 +210,34 @@ describe('economy colours', () => {
 
   it('falls back to the muted text colour for an economy it does not know', () => {
     expect(economyColour('New returned kind')).toContain('--text-muted');
+  });
+});
+
+describe('an economy past what the game shows', () => {
+  const parts = (...values: number[]) =>
+    values.map((value) => ({ value })) as unknown as Parameters<
+      typeof pastWhatTheGameShows
+    >[0]['items'];
+
+  it('is one at 999% whose parts add up to more, and says what they add up to', () => {
+    expect(GAME_SHOWS_AT_MOST).toBe(9.99);
+    expect(
+      pastWhatTheGameShows({ strength: 9.99, items: parts(4, 4, 3.2) }),
+    ).toBeCloseTo(11.2);
+    // Exactly 999% is a figure like any other.
+    expect(
+      pastWhatTheGameShows({ strength: 9.99, items: parts(9.99) }),
+    ).toBeNull();
+    expect(
+      pastWhatTheGameShows({ strength: 9.99, items: parts(3.33, 3.33, 3.33) }),
+    ).toBeNull();
+    // Under it nothing is said, whatever the parts are.
+    expect(
+      pastWhatTheGameShows({ strength: 9.6, items: parts(9.6) }),
+    ).toBeNull();
+    expect(
+      pastWhatTheGameShows({ strength: 1.4, items: parts(8, 8) }),
+    ).toBeNull();
   });
 });
 

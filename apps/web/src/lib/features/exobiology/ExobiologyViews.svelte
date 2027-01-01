@@ -60,7 +60,7 @@
   const member = $derived(!$auth.loading && $auth.authenticated);
   const where = createLastSeen();
   // What is not sold is said above the targets too.
-  const carried = createCarried(() => where.chosen?.fid ?? null);
+  const carried = createCarried(() => where.whose);
   const pcs = createYourPcs(() => Boolean(carried.answer?.plugin_heard_at));
   /** The planned trip that "Add to trip" adds to: the one changed last. */
   const trips = createTripsAhead(() => member);
@@ -84,8 +84,9 @@
   const places = $derived(
     where.each.map(({ fid, system }) => `${fid} ${system.id64}`).sort(),
   );
-  /** Before that is known the site itself goes by whoever was seen last. */
-  const ofWhom = $derived(where.chosen?.fid ?? where.each[0]?.fid ?? '');
+  /** Before that is known the site itself goes by whoever was seen last. One who
+   * plays is the one, with a known system or without. */
+  const ofWhom = $derived(where.whose ?? where.each[0]?.fid ?? '');
   let from = '';
   $effect(() => {
     if (!where.settled) return;

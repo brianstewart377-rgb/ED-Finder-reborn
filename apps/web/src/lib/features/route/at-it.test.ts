@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import type { MyRoute } from '$lib/api/client';
 import type { Seen } from '$lib/features/last-seen/last-seen';
 import { ONE, TWO } from './__fixtures__/the-routes';
-import { isAtIt, isShopping } from './at-it';
+import { isAtIt, isShopping, shopsNow } from './at-it';
 
 const SENT = Date.parse('2026-12-20T18:00:00Z');
 const MINUTE = 60_000;
@@ -73,4 +73,25 @@ it('is, of two commanders, for the one who is gone by or another who plays', () 
   const mine = list({ commander: ONE.journal_fid });
   expect(shopping([mine], null)).toBe(true);
   expect(shopping([{ ...mine, kind: 'trip' }], null)).toBe(false);
+});
+
+it('is for one who plays and shops, also where no system of theirs is known', () => {
+  const theirs = list({ commander: TWO.journal_fid });
+  const route = {
+    theirs: (fid?: string | null) => fid ?? ONE.journal_fid,
+    before: (fid?: string | null) => (fid === theirs.commander ? theirs : null),
+  };
+  const two = (now: boolean) => ({
+    commander: TWO.commander_name,
+    fid: TWO.journal_fid,
+    plays: { now, since: '2026-12-20T17:00:00Z', pc: null },
+    explored: 0,
+    told: '',
+  });
+  const nobody = { chosen: null, noPlace: null, each: [], without: [] };
+  // The one the page goes by, with no system known.
+  expect(shopsNow(route, { ...nobody, noPlace: two(true) })).toBe(true);
+  // Not the one gone by, and plays.
+  expect(shopsNow(route, { ...nobody, without: [two(true)] })).toBe(true);
+  expect(shopsNow(route, { ...nobody, without: [two(false)] })).toBe(false);
 });
