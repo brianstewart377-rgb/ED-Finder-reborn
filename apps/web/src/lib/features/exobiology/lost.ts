@@ -78,7 +78,7 @@ export const isLastTold = (
  * stops counting as sampled. Targets lists it when it is within a search from
  * where they are, and for the life that is looked for. */
 export const AGAIN_WORDS =
-  'They count as not sampled again: Targets offers them when you search near them, and the plugin says “lost before” when you are back there.';
+  'They no longer count as sampled, so Targets offers them again when you search near them. When you are back in the system, the plugin names the planet and says “lost before”.';
 
 /** "4 minutes ago", and from two days on "on 22 December, 20:00". */
 function when(taken: ExobiologyTaken, now: Date): string {
@@ -128,7 +128,7 @@ export function lostNotes(taken: ExobiologyTaken, lastTold = false): string[] {
       : []),
     ...(lastTold
       ? [
-          `Only the last ${DEATHS_TOLD} deaths are shown. What an older one took counts as not sampled too.`,
+          `Only the last ${DEATHS_TOLD} deaths are shown. What an older one took no longer counts as sampled either.`,
         ]
       : []),
   ];

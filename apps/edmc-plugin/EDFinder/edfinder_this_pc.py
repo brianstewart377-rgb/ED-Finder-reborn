@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable, Optional
 
-from edfinder_target import in_words
+from edfinder_life import in_words
 
 # The kinds that go only with a box ticked, by ED-Finder's word for each, with the short one for
 # the line and what it is in full, for the button: it is what they say yes to.

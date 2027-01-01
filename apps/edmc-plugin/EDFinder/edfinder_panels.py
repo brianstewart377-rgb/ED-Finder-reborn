@@ -229,6 +229,8 @@ class Spot(NamedTuple):
     bonus: bool = True
     # The game said that nobody had walked there, and then the member did.
     own: bool = False
+    # A death took some of its life, and ``likely`` says so: that is said of every planet, not of the first alone.
+    lost: bool = False
 
 
 class Clock(NamedTuple):
@@ -359,9 +361,9 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: str, beside: bool) -> 
         panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 250)
         panel.at_right(spot.distance, QUIET)
         panel.y += ROW + 3
-        if first and spot.likely and spot.likely != PAYS_LITTLE:
-            panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET, 2)
-    panel.lines(more, QUIET)
+        if spot.likely and (spot.lost or first and spot.likely != PAYS_LITTLE):
+            panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET, 3 if spot.lost else 2)
+    panel.lines(more, QUIET, 2)
 
 
 def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None, perhaps_sold: str = "") -> None:

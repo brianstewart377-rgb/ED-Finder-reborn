@@ -242,7 +242,7 @@ describe('who died again before all of it was sampled again', () => {
     const other = { ...first, journal_fid: 'F1000003' };
     expect(isLastTold(four[3], [...four, other])).toBe(false);
     expect(lostNotes(TAKEN, true)).toEqual([
-      'Only the last 5 deaths are shown. What an older one took counts as not sampled too.',
+      'Only the last 5 deaths are shown. What an older one took no longer counts as sampled either.',
     ]);
   });
 });
