@@ -160,7 +160,8 @@ def _copy_buyer(number: int, button: str) -> None:
         return
     frame.clipboard_clear()
     frame.clipboard_append(names[number])
-    _ui["to_sell_at"] = names[number]
+    # What the plugin had copied by itself is there no longer, and is not said to be.
+    _ui["to_sell_at"], _ui["copied_by_itself"] = names[number], None
     _ui[button]["text"] = copy_words(names[number], True)
 
 
@@ -263,10 +264,16 @@ def _at_the_map(entry: Any) -> None:
     track, was_open = entry.get("MusicTrack"), _ui.get("map_open")
     _ui["map_open"] = track in MAPS and (was_open or track == GALAXY_MAP)
     frame = _ui.get("frame")
-    if was_open or track != GALAXY_MAP or frame is None or not _copy_choice().on() or _going_to_sell():
+    if was_open or track != GALAXY_MAP or frame is None or not _copy_choice().on():
+        return
+    if _going_to_sell():
+        _ui["copied_by_itself"] = None
         return
     name = wiring._route.at_the_map() if wiring._route is not None else None
-    if name is None and wiring._target is not None and not _copied_elsewhere():
+    if name is None and _copied_elsewhere():
+        _ui["copied_by_itself"] = None
+        return
+    if name is None and wiring._target is not None:
         name = wiring._target.at_the_map()
     if name is not None and name != wiring._where.get("name"):
         _copied(frame, name)

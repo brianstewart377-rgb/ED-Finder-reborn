@@ -448,6 +448,26 @@ def test_another_key_new_stops_or_a_sale_end_that(selling, monkeypatch, instead)
     assert music(selling, "GalaxyMap", "NoTrack") == ["Achenar"] and len(selling.copied) == before + 1
 
 
+def test_what_is_on_the_clipboard_no_longer_is_not_said_to_be_copied(selling, monkeypatch):
+    """Beside the next target, in the panel over the game and in the older overlay's lines."""
+    number, window = [None], selling.window
+    monkeypatch.setattr(window, "_not_by_edmc", lambda: number[0])
+
+    def said():
+        return plugin.wiring._over_panel().copied, "Copied: Achenar" in plugin.wiring._over_here()[0]
+    assert music(selling, "GalaxyMap", "SystemMap", "GalaxyMap", "NoTrack") == ["Achenar"] and said() == (True, True)
+    # Another program has written it since.
+    number[0] = 9
+    assert music(selling, "GalaxyMap", "NoTrack") == [] and said() == (False, False)
+    number[0] = None
+    assert music(selling, "GalaxyMap", "NoTrack") == ["Achenar"] and said() == (True, True)
+    # The place to sell at: as its key is pressed, and when the map opens after that.
+    selling.press()
+    assert said() == (False, False)
+    selling.ui["copied_by_itself"] = "Achenar"
+    assert music(selling, "GalaxyMap", "NoTrack") == [] and said() == (False, False)
+
+
 def test_the_next_target_does_not_replace_what_another_program_put_on_the_clipboard(clipboard, monkeypatch):
     """Windows says that somebody else wrote it, and the number of that change; what it is nobody reads."""
     number, window = [7], plugin.having("_not_by_edmc")[0]
