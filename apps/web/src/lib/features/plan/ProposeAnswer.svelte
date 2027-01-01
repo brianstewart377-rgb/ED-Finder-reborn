@@ -181,6 +181,9 @@
   }
   // Whether there is any hold to count trips by.
   const counts = $derived(tripsPhrase(1, ships) !== null);
+  /** The trips by ship. Two commanders are "or" already, so the carrier's
+   * loads then come after a semicolon. */
+  const byShip = $derived(tripsPhrase(stop.tonnes, ships));
   function stopText(item: PlanProposalV1, at: number): string {
     const end = ends(item);
     return `Layout ${at} of ${stops.length}${end ? `, ${end}` : ''}: ${builds(item.new_sites.length)}`;
@@ -281,7 +284,7 @@
       >
     </h3>
     <p class="haul" data-testid="plan-propose-haul">
-      {#if counts}About {tripsPhrase(stop.tonnes, ships)}, or{:else}About{/if}
+      {#if byShip}About {byShip}{byShip.includes(' or ') ? ';' : ','} or{:else}About{/if}
       {loadsPhrase(stop.tonnes, ships)}: {tonnes(stop.tonnes)} of cargo.
       {#if !counts && !shipsLoading}Trips are counted once Haul knows your
         ship's hold size.{/if}
