@@ -571,8 +571,8 @@ thing's merits that fit by chance, just after a sale that gave none.
 **About how many.** Merits follow the credits of the sale, whatever the good. Your own power's system gives 1 merit for 2,560 credits
 while it is under attack, and 1 merit for 4,100 credits while it is quiet. Both were measured in a member's own sales (38 sales, 2026).
 Under attack means that at least half as much was done against the system this week as for it, and at least 10,000 points; quiet, less
-than a tenth. Between the
-two it shows both ends. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
+than a tenth. Under about 14,000 points nothing was measured. Anything else is not known, and then it
+shows both ends. ED-Finder's Mining page goes by the same rule. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
 measured. For another power's system nobody has measured it, so there is no figure. If the market wants less than four
 times your load, the price may drop as you sell.
 

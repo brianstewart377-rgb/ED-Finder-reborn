@@ -72,8 +72,9 @@ MINING_MEANS = (
 ATTACKED, CALM, FREE = "attacked", "quiet", "free"
 RATES = {ATTACKED: 2_560, CALM: 4_100, FREE: 2_150}
 # Of what was done for the system this week, by the game's own two figures on arriving: this much done against it, and
-# at least so many points, is an attack; and less than this is quiet. Between the two both figures are shown. The
-# same on ED-Finder's page: many systems where nothing happens show 0 for them and 75 against.
+# at least so many points, is an attack; and less than this is quiet. Anything else is not known, and both figures are
+# shown. The same rule as on ED-Finder's page (standsOf in apps/web, mining/sum.ts), with the same cases in both tests: many
+# systems where nothing happens show 0 for them and 75 against. Under about 14,000 points against nothing was measured.
 ATTACKED_FROM, ATTACKED_AT_LEAST, QUIET_UNDER = 0.5, 10_000, 0.1
 # How far a system of one's own power reaches, in light years, by what the game calls it.
 REACH = {"Fortified": 20.0, "Stronghold": 30.0}
@@ -143,9 +144,9 @@ class Where(NamedTuple):
     def held(self) -> bool:
         return self.holder is not None and not self.free()
 
-    def under_attack(self) -> Optional[str]:
-        """ATTACKED or CALM; None for what lies between, or where the game did not say."""
-        if self.done_for is None or self.done_against is None:
+    def under_attack(self, now: float) -> Optional[str]:
+        """ATTACKED or CALM; None for what lies between, where the game did not say, and for what is of the week before."""
+        if self.done_for is None or self.done_against is None or not self.still(now):
             return None
         if self.done_against == 0 or self.done_against < self.done_for * QUIET_UNDER:
             return CALM
@@ -299,9 +300,9 @@ def pays_where(mined_in: Where, here: Where, power: str, now: float) -> str:
 WEAKENED, BETWEEN = "another's", "between"
 
 
-def kind_of(why: str, here: Where) -> str:
+def kind_of(why: str, here: Where, now: float) -> str:
     """By what the rates are kept apart."""
-    return WEAKENED if why == WEAKENS else FREE if why == WINS else here.under_attack() or BETWEEN
+    return WEAKENED if why == WEAKENS else FREE if why == WINS else here.under_attack(now) or BETWEEN
 
 
 class Visit(NamedTuple):
@@ -333,24 +334,24 @@ def own_rate(visits: "list[Visit]", kind: str) -> Optional[int]:
     return min(rates[(len(rates) - 1) // 2:len(rates) // 2 + 1], key=lambda rate: apart(rate, RATES.get(kind, RATES[FREE])))
 
 
-def rates_here(why: str, here: Where, visits: "list[Visit]") -> "tuple[tuple[int, int], tuple[str, ...]]":
+def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tuple[tuple[int, int], tuple[str, ...]]":
     """Credits for one merit, the fewest and the most, and the words for where that is from. (0, 0): no figure."""
-    kind = kind_of(why, here)
+    kind = kind_of(why, here, now)
     there = own_rate([one for one in visits if one.system == here.number], kind)
     own = there if there is not None else own_rate(visits, kind)
     if own is not None:
         return (own, own), ("By your own sales %s: 1 merit for %s credits." % ("here" if there is not None else "in systems like this", "{:,}".format(own)),)
     if kind == BETWEEN and (ends := (own_rate(visits, ATTACKED), own_rate(visits, CALM))) != (None, None):
         low, high = sorted((ends[0] or RATES[ATTACKED], ends[1] or RATES[CALM]))
-        return (low, high), ("Between under attack and quiet: 1 merit for {:,} to {:,} credits, by your own sales.".format(low, high),)
+        return (low, high), ("Whether it is under attack is not known: 1 merit for {:,} to {:,} credits, by your own sales.".format(low, high),)
     if why == WEAKENS:
         return (0, 0), ("How many is not known: nobody has measured it for another power's system.",)
     if why == WINS:
         return (RATES[FREE], RATES[FREE]), ("A free system: 1 merit for about {:,} credits. Worked out, not measured.".format(RATES[FREE]),)
-    state = here.under_attack()
+    state = here.under_attack(now)
     if state is None:
         return (RATES[ATTACKED], RATES[CALM]), (
-            "Between under attack and quiet: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
+            "Whether it is under attack is not known: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
     said = "Under attack: likely pays best." if state == ATTACKED else "Quiet: likely pays least."
     return (RATES[state], RATES[state]), ("{} 1 merit for {:,} credits.".format(said, RATES[state]), FROM_ONE)
 
@@ -446,7 +447,7 @@ class Run:
     def visit(self) -> Optional[Visit]:
         clean = [sale for sale in self.sales if sale.clean and sale.merits]
         credits_, merits = sum(sale.credits for sale in clean), sum(sale.merits or 0 for sale in clean)
-        return Visit(self.at, self.here.number, kind_of(self.why, self.here), credits_, merits, len(clean)) if credits_ >= TELLS_FROM else None
+        return Visit(self.at, self.here.number, kind_of(self.why, self.here, self.at), credits_, merits, len(clean)) if credits_ >= TELLS_FROM else None
 
 
 class Miner:
@@ -547,7 +548,7 @@ class Miner:
 
     def _match(self) -> None:
         if self.run is not None:
-            self.run.match(*self.usual(kind_of(self.run.why, self.run.here)))
+            self.run.match(*self.usual(kind_of(self.run.why, self.run.here, self.run.at)))
 
     def sum_up(self) -> None:
         if self.run is not None:
@@ -732,7 +733,7 @@ def _with_figures(miner: Miner, found: "dict[str, list[tuple[Any, int, Verdict]]
     """The same with each good, what it pays and how much of it the market wants; once the market has been opened."""
     if miner.market is None:
         return mined._replace(basis=("Open the market here to see about how many.",))
-    rates, basis = rates_here(why, here, visits)
+    rates, basis = rates_here(why, here, visits, miner.newest)
     paying = {good: sum(tons for _, tons, verdict in of_one if verdict.what == PAYS) for good, of_one in found.items()}
     rows, credits_, sold, little = [], 0, 0, False
     for good in sorted((good for good in paying if paying[good]), key=lambda good: -paying[good] * miner.market.get(good, (0, 0))[0]):  # type: ignore[union-attr]
