@@ -253,13 +253,23 @@
 {/snippet}
 
 <!-- To the goods, where there are any to bring: of a build under way, of the
-     first port, or of what is planned next. -->
-{#snippet haulKey()}
-  {#if goesOn(system)}<a
+     first port, or of what is planned next.
+     Then to the plan: the same key in the same place on every card, whether
+     a plan is kept for the system or not. -->
+{#snippet keys()}
+  <div class="card-keys">
+    {#if goesOn(system)}<a
+        class="secondary-button card-open"
+        href={resolve(`/build/haul?system=${system.id64}`)}
+        aria-label={`Haul for ${label}`}>Haul</a
+      >{/if}
+    <a
       class="secondary-button card-open"
-      href={resolve(`/build/haul?system=${system.id64}`)}
-      aria-label={`Haul for ${label}`}>Haul</a
-    >{/if}
+      href={resolve(`/build/plan?system=${system.id64}`)}
+      aria-label={`Plan ${label}`}
+      data-card-plan>Plan</a
+    >
+  </div>
 {/snippet}
 
 {#snippet counts()}
@@ -404,7 +414,7 @@
     </div>
     <div class="card-foot">
       {@render changes()}
-      <div class="card-keys">{@render haulKey()}</div>
+      {@render keys()}
     </div>
   {:else}
     <!-- With no plan it is as small as what is known of it. -->
@@ -425,14 +435,7 @@
     </div>
     <div class="card-foot">
       {@render changes()}
-      <div class="card-keys">
-        {@render haulKey()}
-        <a
-          class="secondary-button card-open"
-          href={resolve(`/build/plan?system=${system.id64}`)}
-          aria-label={`Plan ${label}`}>Plan</a
-        >
-      </div>
+      {@render keys()}
     </div>
   {/if}
 </article>
