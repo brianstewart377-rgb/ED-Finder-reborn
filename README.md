@@ -537,6 +537,15 @@ a carrier's fuel go by the newer of that and Spansh's nightly file
 stops" says what has sold out since. The nightly work clears what its file
 knows as well. Until `061` is applied it is the file alone.
 
+Since migration `070` the site keeps the other half of a market too, for "Mining for
+merits": what a station pays for 20 mined goods and how many tonnes of each it wants.
+The nightly run that keeps Haul's markets writes it on the way through the same file
+(`v3_state.mining_market`, `apps/importer/src/spansh_delta/mining_markets.py`), for the
+stations in systems where some power is at work that a player has looked at in the last
+180 days; the listener writes it in its own row of each station (three columns of
+`market_seen`). `GET /api/v1/mining/places` reads both, and the newer counts
+(`apps/api/src/edfinder_api/mining_places.py`). No page asks it yet.
+
 Since migration `062` it does the same for who runs a system, its factions and
 its population (`v3_observe.system_seen`), but only for the systems on members' own
 lists. That a system is there tells that somebody has it, so the site gives the
@@ -821,7 +830,7 @@ Then go on above, with the command that comes after it there.
 
 Into a database that has every table: a galaxy built again from all the migrations
 and Spansh's files, say. (Without `052` the first port with an economy over 100% is
-refused, and without `055`, `061`, `062` and `065` the tables of when each was last seen, what it had in stock, who runs members' systems and how many people live in them; nothing is changed then.) Look first. This prints every table with its rows in the
+refused, and without `055`, `061` (and the columns `070` adds to its table), `062` and `065` the tables of when each was last seen, what it had in stock, who runs members' systems and how many people live in them; nothing is changed then.) Look first. This prints every table with its rows in the
 backup and in the database, and changes nothing:
 
 ```bash

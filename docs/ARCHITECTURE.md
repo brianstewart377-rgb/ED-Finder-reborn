@@ -52,7 +52,10 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   are read the same way: the cells within 50 ly of where the member is, no more than
   150,000 rows and 50 systems of each kind, in 5 seconds together. What those facts do not
   have (further than 500 ly from people, no star on record, a list that is being written)
-  is said to be not known, and never to be none. One system by the slots a member counted
+  is said to be not known, and never to be none. Where to mine and sell for a power's merits
+  (`edfinder_api/mining_places.py`) is read so too: the inhabited systems within 50 or 100 ly, the
+  nearest 3,000 that fit, what their stations pay as the nightly work and the listener have written it
+  down, and the rings of at most 800 of them, in 5 seconds together. One system by the slots a member counted
   (`POST /api/find/economy/system/{id64}`) is worked out from that system's own
   bodies, 120 a minute, and neither the counts nor the answer are kept. Which
   body a station in orbit is at (`edfinder_api/orbits.py`, through
