@@ -30,8 +30,8 @@ from shared_contracts.ring_radius import METRES_PER_KILOMETRE, true_kilometres  
 from tests.test_atmosphere_and_pressure import ask, real_records  # noqa: E402
 from tests.test_galaxy_scores import galaxy, template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL  # noqa: E402
+from v3_spansh.adapter import SpanshAdapter  # noqa: E402
 from v3_spansh.contracts import COPY_COLUMNS  # noqa: E402
-from v3_spansh_classified.adapter import ClassifiedSpanshAdapter  # noqa: E402
 
 KM_PER_AU = 149_597_870.7
 SUN_RADIUS_KM = 695_700.0
@@ -49,7 +49,7 @@ def given_rings(record: dict) -> dict[str, dict]:
 
 def stored_rings(record: dict) -> dict[str, dict]:
     """Each ring's and belt's row as the import writes it to the database, by name."""
-    batch = ClassifiedSpanshAdapter(
+    batch = SpanshAdapter(
         source_id=40, source_run_id=UUID(int=40), observed_at=datetime(2026, 11, 13, tzinfo=timezone.utc),
     ).adapt_system(record)
     rows = [dict(zip(COPY_COLUMNS["rings"], row, strict=True)) for row in batch.rows["rings"]]
