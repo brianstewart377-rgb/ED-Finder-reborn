@@ -500,9 +500,10 @@ def before_a_sale(miner: Miner, counted: "Optional[dict[str, int]]") -> Optional
     if not tons[PAYS]:
         none = not tons[UNSURE]
         if not none:
-            # What is not known stands before what is known to give none.
+            # What is not known stands before what gives none, and both are said.
             unsure = {verdict.why for _, _, verdict in parts if verdict.what == UNSURE}
-            return Docked(Mined("Merits: not known", None, (next(why for why in reasons if why in unsure),)), False)
+            said = [next((why for why in reasons if (why in unsure) is first), "") for first in (True, False)]
+            return Docked(Mined("Merits: not known", None, tuple(filter(None, said))), False)
         # Of what was mined the most: what was bought beside it is not what they ask about.
         origin, _, verdict = max((part for part in parts if part[0] in miner.places), key=lambda part: part[1])
         where = pays_where(miner.places[origin], here, power, miner.newest)

@@ -273,6 +273,12 @@ def test_the_most_that_was_mined_is_spoken_of_where_more_was_bought():
     assert one.title() == "No merits for this hold" and "You mined it in Example System." in one.lines()[0] and "It pays in Example System" in one.lines()[0]
 
 
+def test_what_is_not_known_stands_before_what_gives_none():
+    one = started().mined(platinum=20).say(CARRIER, transfer("tocarrier", 20), transfer("toship", 5), LEFT).mined(gold=20).say(system(2, "Achenar", 9.0), DOCKED)
+    assert one.title() == "Merits: not known" and not one.notes
+    assert [said.split(".")[0] for said in one.one.told().why] == ["It has been on a carrier", "You mined it in Example System"]
+
+
 def test_tons_mined_in_two_systems_count_each_by_its_own():
     one = started().mined(platinum=10).say(system(2, "Achenar", 12.0)).mined(platinum=5, gold=5).say(DOCKED)
     assert one.title() == "Merits for 10 of 20 t"
