@@ -15,6 +15,7 @@ One page of facts to read, or to paste to whoever is tuning the machine:
   the database   its size, the settings that matter for speed, how often it
                  finds what it wants in memory, slow statements in the last day
   the site       how long the health check and a Find search take, three times
+  the nightly work  whether the galaxy update also brings Find up to date
 
 It only reads: files under /proc and /sys, "docker" to list and to ask the
 database questions, and the site's own address on this machine. It writes no
@@ -59,6 +60,9 @@ DEFAULTS: Dict[str, str] = {
     "EDFINDER_DB_CONTAINER": "edfinder-v3-phase4c-full-20260827_r5-postgres",
     "EDFINDER_DB_USER": "edfinder_v3",
     "EDFINDER_DB_NAME": "edfinder_v3_phase4c_full_20260827_r5",
+    # Whether the nightly galaxy update also brings Find up to date (as in
+    # galaxy_update.py, whose own setting this is).
+    "EDFINDER_GALAXY_SCORES": "on",
     # For tests: a folder that stands in for "/" when reading /proc and /sys.
     "EDFINDER_REPORT_ROOT": "/",
 }
@@ -146,6 +150,7 @@ class Machine:
         self.db_container = values["EDFINDER_DB_CONTAINER"]
         self.db_user = values["EDFINDER_DB_USER"]
         self.db_name = values["EDFINDER_DB_NAME"]
+        self.find_rows = values["EDFINDER_GALAXY_SCORES"].strip()
         self.problems: List[str] = []
         for key, value in (("EDFINDER_DB_CONTAINER", self.db_container), ("EDFINDER_DB_USER", self.db_user),
                            ("EDFINDER_DB_NAME", self.db_name)):
@@ -512,6 +517,18 @@ def the_site(machine: Machine, report: Report) -> None:
             report.note("A Find search takes over 2 s even when asked again straight away.")
 
 
+def the_nightly_work(machine: Machine, report: Report) -> None:
+    """Only what no failed run would say: a switch that makes a run end well and do less."""
+    report.title("The nightly work")
+    if machine.find_rows == "on":
+        report.row("Find, after the galaxy", "brought up to date by each galaxy update")
+        return
+    report.row("Find, after the galaxy", "NOT brought up to date: EDFINDER_GALAXY_SCORES=%s" % machine.find_rows)
+    report.note("The nightly galaxy update does not bring Find up to date (EDFINDER_GALAXY_SCORES=%s in %s "
+                "or in the environment). Find's rows, facts and lists stay as they were until it says on."
+                % (machine.find_rows, HERE / "deploy.conf"))
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments:
@@ -533,6 +550,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         the_database(machine, report)
     if not any("EDFINDER_LIVE_BIND" in problem for problem in machine.problems):
         the_site(machine, report)
+    the_nightly_work(machine, report)
     sys.stdout.write(report.text())
     sys.stdout.flush()
     return 0
