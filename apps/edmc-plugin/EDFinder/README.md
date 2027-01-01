@@ -437,13 +437,26 @@ nearly gone at 0.05; how long the fuel lasts is measured over the last three min
     is empty the SRV blows up in 3:32" and the two lines above.
 - A tank that reads empty is **SRV OUT OF FUEL** at once, whatever the shields do.
 
+**Whether you can make fuel.** EDMC keeps its own count of your raw materials from the game's
+journal. Where it has one, the red blocks say under the line to make fuel: "You have sulphur 291,
+phosphorus 282". If you have none of one of the two, they do not say to make fuel. They say
+**You have no phosphorus: SRV Refuel needs 1 sulphur and 1 phosphorus** instead, and with a
+timer "Get out and walk to your ship. The timer stops while you are on foot." The small amber
+line gets that row too, while there is time to fetch what is missing. The plugin reads only
+those two counts, keeps them nowhere, and sends nothing of them.
+
+**In EDMC's window** the same words stand in one line, below the keys: red for what is red over
+the game, amber for the rest, in colours that can be read on EDMC's dark and light windows.
+
 **The timer** starts at four minutes. It runs while you sit in the SRV and stops while you are
 on foot. On foot it says **SRV out of fuel. Timer stopped: 3:32 left**, "Do not get back in
 unless you make fuel at once" and "Walk to your ship: your samples are safe on foot": you can
 leave the SRV behind and fetch another. Each time you get back in, the time left is the largest
 thing on the screen. With 30 seconds left in the seat: **GET OUT NOW: 0:30 until the SRV blows
 up**. It all goes when the shields are up again, when the tank fills, when the SRV is docked or
-gone, and with a death. While a timer shows, running or stopped, nothing is said of what the
+gone, and with a death. While the game does not run nothing is said; and a timer that has stood
+at 0:00 for a minute in the seat is taken away, because by then the game has stopped writing
+(it crashed, or the PC was switched off). While a timer shows, running or stopped, nothing is said of what the
 tank reads: "About 8% of a tank of fuel left" under "SRV OUT OF FUEL" read as the opposite.
 
 Four minutes is the shorter of two losses in the game in December 2026: one after five minutes
@@ -480,7 +493,8 @@ In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is lo
 shields drop** to have none of it. Beside it are the two shares: **Low under** (empty: 49) and
 **Nearly gone under** (empty: 11), each of a hundred of a full tank. Left empty they are exactly
 0.22 and 0.05 tonnes on a Scorpion, and the same shares of another SRV's tank. Over the game it needs
-**Draw what to do here over the game**. It goes by the game's Status.json and journal on this
+an overlay, and no other box: it is drawn with **Draw what to do here over the game** unticked
+too, and then nothing else is drawn with it. It goes by the game's Status.json and journal on this
 PC, and nothing is sent for it.
 
 ### When your carrier jumps

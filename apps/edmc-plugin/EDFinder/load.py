@@ -238,6 +238,7 @@ def plugin_start3(plugin_dir: str) -> str:
             wiring._tracker.over = over_game.OverGame(wiring._tracker)
             wiring._over = over_game.HereOverGame(wiring._tracker.over, wiring._over_here, wiring._over_panel, wiring._new_notes)
             wiring._over.above = wiring._srv_warning
+            wiring._over.warns = lambda: wiring._srv is not None and wiring._srv.on()
         wiring._tracker.route = wiring._route
         if wiring._route is not None:
             wiring._route.shown_elsewhere = wiring._tracker.is_open
@@ -341,7 +342,8 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
     wiring._now_in(entry)
     if wiring._srv is not None and not is_beta:
         try:
-            wiring._srv.entry(entry)
+            # EDMC's own count of the raw materials, for whether SRV Refuel can be made: not sent.
+            wiring._srv.entry(entry, state.get("Raw") if isinstance(state, dict) else None)
         except Exception:  # noqa: BLE001 - whatever it is, the line goes on to the rest of the plugin
             logger.exception("ED-Finder: could not read the line for the SRV's warning")
     if wiring._tracker is not None:

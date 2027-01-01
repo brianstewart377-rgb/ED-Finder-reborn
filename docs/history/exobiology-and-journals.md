@@ -251,6 +251,19 @@ decided. The words on the page are in the pull requests.
   run: `tests/test_edmc_plugin.py` was loaded under two names and loaded the
   plugin twice. Not tried in the game; not known: whether the game ever gives
   the ship's tank with the SRV's flag.
+- **The SRV's warning: can fuel be made, and four small things (1 January
+  2027).** EDMC hands its own count of the raw materials over with every
+  journal line; the plugin dropped it. Now the warning reads the two that SRV
+  Refuel takes: with both it adds "You have sulphur 291, phosphorus 282"; with
+  none of one it no longer says to make fuel, and says "You have no
+  phosphorus: SRV Refuel needs 1 sulphur and 1 phosphorus". Nothing of it is
+  kept or sent. In EDMC's window the line is red or amber, in colours for a
+  dark and for a light window. While the game does not run nothing is said,
+  and a timer that stood at 0:00 for a minute in the seat is taken away: after
+  a crash "GET OUT NOW: 0:00" stood for hours. And the warning is drawn over
+  the game with "Draw what to do here over the game" unticked too: it has its
+  own box. Seen in the real EDMC here, in its three looks; not tried in the
+  game, on Windows, or with the real overlay program.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took
