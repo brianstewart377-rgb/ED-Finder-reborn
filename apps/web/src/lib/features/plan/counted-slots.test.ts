@@ -114,7 +114,7 @@ describe('what the counts change in what Find says', () => {
         hd52057('counted_pair').asked!.picks,
         'HD 52057',
       ),
-    ).toBe('Industrial up to 2.4 and Refinery up to 1.4 at body 7 a');
+    ).toBe('Industrial up to 240% and Refinery up to 140% at body 7 a');
     expect(
       countChangesWords(refinery(plain), refinery(plain), 'HD 52057'),
     ).toBeNull();
