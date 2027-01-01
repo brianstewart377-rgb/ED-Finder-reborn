@@ -2052,13 +2052,44 @@ describe('the Haul page', () => {
       expect(line).toHaveClass('haul-plugin-quiet');
     });
 
-    it('says so when no plugin has ever reported', async () => {
+    it('sends a member with no key to Account, and does not ask about an EDMC they do not have', async () => {
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       render(HaulBoard);
       await screen.findByTestId('haul-table');
-      expect(screen.getByTestId('haul-plugin-line')).toHaveTextContent(
-        'Plugin: not heard from yet. Is EDMC running?',
+      const line = screen.getByTestId('haul-plugin-line');
+      await waitFor(() =>
+        expect(line).toHaveTextContent(
+          /^Plugin: none on this account yet\. Get the plugin and make a key on Account$/u,
+        ),
       );
+      expect(line).not.toHaveClass('haul-plugin-quiet');
+      expect(screen.getByTestId('haul-get-plugin')).toHaveAttribute(
+        'href',
+        '/account',
+      );
+    });
+
+    it('asks whether EDMC is running where a key was made and never used', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      vi.mocked(api.getPluginKeys).mockResolvedValue([
+        {
+          plugin_key_id: '00000000-0000-4000-8000-000000000001',
+          label: 'gaming PC',
+          created_at: '2026-11-28T09:30:00Z',
+          last_used_at: null,
+          revoked_at: null,
+        },
+      ]);
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const line = screen.getByTestId('haul-plugin-line');
+      await waitFor(() =>
+        expect(line).toHaveTextContent(
+          /^Plugin: your key has not been used yet\. Is EDMC running\?$/u,
+        ),
+      );
+      expect(line).toHaveClass('haul-plugin-quiet');
+      expect(screen.queryByTestId('haul-get-plugin')).toBeNull();
     });
 
     it('goes along with a delivery within a beat, without a spinner, and asks little while nothing changes', async () => {

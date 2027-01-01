@@ -192,17 +192,27 @@ const minutesSince = (date: Date, now: Date): number =>
 
 /** What the page says after "Plugin:", which is when the plugin last reached
  * the site. The game or EDMC may simply be closed, so the amber line asks, and
- * does not say that anything is wrong. */
+ * does not say that anything is wrong.
+ *
+ * Never heard from: `keys` says whether the member has a key. With none there
+ * is no EDMC to ask about: `get` is then set, and the page links to Account,
+ * where the plugin and its key are. While that is not known, nothing is asked. */
 export function pluginLine(
   value: string | null | undefined,
   now: Date = new Date(),
-): { text: string; quiet: boolean } {
+  keys?: 'none' | 'some',
+): { text: string; quiet: boolean; get?: true } {
   const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.valueOf()))
-    return {
-      text: 'not heard from yet. Is EDMC running?',
-      quiet: true,
-    };
+  if (!date || Number.isNaN(date.valueOf())) {
+    if (keys === 'none')
+      return { text: 'none on this account yet.', quiet: false, get: true };
+    return keys === 'some'
+      ? {
+          text: 'your key has not been used yet. Is EDMC running?',
+          quiet: true,
+        }
+      : { text: 'not heard from yet.', quiet: false };
+  }
   const ago = heardAgo(date, now);
   const quiet = minutesSince(date, now) >= PLUGIN_QUIET_AFTER_MINUTES;
   return {

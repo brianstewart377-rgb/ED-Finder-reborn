@@ -273,6 +273,7 @@
             {answer}
             {holding}
             {saying}
+            explain
           />{/if}
         {#if scans && much}
           <div class="shares" aria-hidden="true">

@@ -13,10 +13,11 @@
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
   import { newInWords, type Whose } from './codex-mark';
+  import { aboutHowLong } from './selling';
   import {
     bonusBadge,
     CAN_GROW,
-    bonusReason,
+    bonusReasonParts,
     chanceReasons,
     chanceText,
     millions,
@@ -68,6 +69,9 @@
     target.finds.find((find) => find.grows_on === 'fumaroles'),
   );
   const others = $derived(stop.targets.length - 1);
+  const bonus = $derived(bonusReasonParts(target));
+  /** "About 5 hours": as the way to where the samples sell is written. */
+  const howLong = $derived(aboutHowLong(stop.minutes).replace(/^a/u, 'A'));
   const arrival = $derived(target.distance_to_arrival_ls ?? null);
   const [first, there] = $derived(
     payFigures({ ...stop, evidence: target.evidence }, [target]),
@@ -135,7 +139,7 @@
       <dt>First-time bonus</dt>
       <dd>
         <strong>{bonusBadge(target, now).text}.</strong>
-        {bonusReason(target)}
+        {bonus.short}
       </dd>
       {#if target.star}
         <dt><Term of="star-class" label="Star" /></dt>
@@ -150,26 +154,13 @@
       <dt>Worth</dt>
       <dd>
         <strong>{planetPay(target)}.</strong>
-        {target.all_life
-          ? 'That is all the life here that you have not sampled. The list goes by the well paid species alone.'
-          : 'Nobody has counted the life here: that is the well paid species alone.'}
         {#if there}
-          About {first.text} on average: how likely it is to be there, and the odds
-          of the bonus, counted.
+          About {first.text} on average.
         {:else}
           About {millions(target.pay_cr, 0)}, the odds of the bonus counted{target.evidence ===
           'known'
             ? ''
             : `, if ${counted[0].name} is there`}.
-        {/if}
-        {#each oneOfSeveral as { genus, chance } (genus)}
-          A planet has one {genus} at most, so one is counted: some {genus} is here
-          {percent(chance)} of the time.
-        {/each}
-        {#if target.finds.length > counted.length}
-          {target.evidence === 'known'
-            ? 'What only can grow here adds nothing.'
-            : 'Where several can grow, only the best paid counts.'}
         {/if}
       </dd>
       <dt>The trip</dt>
@@ -178,14 +169,11 @@
           {others === 1 ? '1 more planet' : `${others} more planets`} in this system,
           on the same trip.
         {/if}
-        About {Math.round(stop.minutes)} minutes{stop.evidence === 'known'
-          ? ' on average'
-          : ', if you land'}, the way there included{#if target.far_minutes},
-          with
-          {target.far_minutes} more for a planet this far from the star{/if}{#if stop.evidence === 'known'}:
+        {howLong}{stop.evidence === 'known' ? ' on average' : ', if you land'},
+        the way there included{#if target.far_minutes}, with
+          {target.far_minutes} minutes more for a planet this far from the star{/if}{#if stop.evidence === 'known'}:
           roughly
-          {millions(stop.cr_per_hour, 0)} an hour. That is a rough guide and on the
-          high side, as pauses and the way to sell are not in it; use it to compare{/if}.
+          {millions(stop.cr_per_hour, 0)} an hour{/if}.
       </dd>
       {#if target.record_at}
         <dt>Last reported</dt>
@@ -195,6 +183,42 @@
         </dd>
       {/if}
     </dl>
+    <!-- What he needs beside the game stands above. How each figure comes
+         about is here, for when he wants it. -->
+    <details class="worked" data-testid="exo-worked-out">
+      <summary>How this is worked out</summary>
+      <dl>
+        <dt>First-time bonus</dt>
+        <dd>{bonus.more}</dd>
+        <dt>Worth</dt>
+        <dd>
+          {target.all_life
+            ? 'That is all the life here that you have not sampled. The list goes by the well paid species alone.'
+            : 'Nobody has counted the life here: that is the well paid species alone.'}
+          {#if there}
+            The average counts in how likely the life is to be there, and the
+            odds of the bonus.
+          {/if}
+          {#each oneOfSeveral as { genus, chance } (genus)}
+            A planet has one {genus} at most, so one is counted: some {genus} is here
+            {percent(chance)} of the time.
+          {/each}
+          {#if target.finds.length > counted.length}
+            {target.evidence === 'known'
+              ? 'What only can grow here adds nothing.'
+              : 'Where several can grow, only the best paid counts.'}
+          {/if}
+        </dd>
+        {#if stop.evidence === 'known'}
+          <dt>The trip</dt>
+          <dd>
+            The time and the pay an hour are a rough guide, and on the high
+            side: pauses and the way to sell are not in them. Use them to
+            compare.
+          </dd>
+        {/if}
+      </dl>
+    </details>
   </section>
 
   {#if !target.sampled_at}<section aria-labelledby="exo-before-landing">
@@ -301,6 +325,16 @@
   dd strong {
     margin-right: 0.35rem;
     color: var(--text);
+  }
+  .worked {
+    margin-top: 0.9rem;
+  }
+  .worked summary {
+    width: fit-content;
+    margin-bottom: 0.6rem;
+    color: var(--neon);
+    font-size: 0.9rem;
+    cursor: pointer;
   }
   ol {
     margin: 0;

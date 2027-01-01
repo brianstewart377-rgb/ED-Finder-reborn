@@ -37,7 +37,7 @@ export const MINUTES_A_JUMP = 1.2;
 const LONG_ENOUGH_TO_SAY = 10;
 
 /** "about 25 minutes", "about an hour", "about 2.5 hours". */
-function aboutHowLong(minutes: number): string {
+export function aboutHowLong(minutes: number): string {
   if (minutes < 55) return `about ${Math.round(minutes / 5) * 5} minutes`;
   return minutes < 75
     ? 'about an hour'

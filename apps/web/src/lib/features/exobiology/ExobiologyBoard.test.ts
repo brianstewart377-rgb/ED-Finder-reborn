@@ -856,7 +856,7 @@ describe('all the high-value species', () => {
       const panel = await screen.findByTestId('exo-panel');
       expect(panel).toHaveTextContent(stop.targets[0].body_name);
       const words =
-        'included, with 5 more for a planet this far from the star:';
+        'included, with 5 minutes more for a planet this far from the star:';
       expect(panel.textContent!.replace(/\s+/gu, ' ').includes(words)).toBe(
         said,
       );
@@ -1145,13 +1145,59 @@ describe('one target', () => {
       'The nearest people live 3,155 ly away. Of planets like this one that far from people, about 1 in 10 had been walked on.',
     );
     expect(panel).toHaveTextContent('2 more planets in this system');
-    expect(panel).toHaveTextContent('About 36 minutes on average');
+    // Written as the way to sell is: to five minutes, and in hours when long.
+    expect(Math.round(FIRST.minutes)).toBe(36);
+    expect(panel).toHaveTextContent(
+      'About 35 minutes on average, the way there included: roughly',
+    );
     expect(within(panel).getByTestId('exo-checklist')).toHaveTextContent(
       'Check the system map says you can land',
     );
     expect(
       within(panel).getByRole('link', { name: 'System page' }),
     ).toHaveAttribute('href', `/system?system=${FIRST.system.id64}`);
+  });
+
+  it('keeps each row to its fact and one short sentence, with how it is worked out under one fold', async () => {
+    // The real stop, with the time of a planet far out: 310 minutes.
+    asked.mockResolvedValue({
+      ...real,
+      stops: [{ ...FIRST, minutes: 310 }, ...real.stops.slice(1)],
+    });
+    const panel = await openFirst();
+    const fold =
+      within(panel).getByTestId<HTMLDetailsElement>('exo-worked-out');
+    expect(fold.open).toBe(false);
+    expect(within(fold).getByText('How this is worked out')).toBeTruthy();
+    const rows = within(panel).getByRole('heading', {
+      name: 'Why this one',
+    }).nextElementSibling!;
+    expect(rows.contains(fold)).toBe(false);
+    const row = (name: string) =>
+      [...rows.querySelectorAll('dt')]
+        .find((term) => term.textContent.trim() === name)!
+        .nextElementSibling!.textContent.replace(/\s+/gu, ' ')
+        .trim();
+    // Hours, as the rest of the page writes a long time, and no "310 minutes".
+    expect(row('The trip')).toMatch(
+      /^2 more planets in this system, on the same trip\. About 5 hours on average, the way there included: roughly [\d.]+ M an hour\.$/u,
+    );
+    expect(row('First-time bonus')).toMatch(
+      /^Not walked on: \d in 10\. An estimate: ED-Finder has no record of who has walked here\.$/u,
+    );
+    expect(row('Worth')).toMatch(
+      /^[\d.]+ M, or [\d.]+ M with the bonus\. About [\d.]+ M on average\.$/u,
+    );
+    // What was taken out of the rows is all under the fold.
+    expect(fold).toHaveTextContent(
+      'The nearest people live 3,155 ly away. Of planets like this one that far from people, about 1 in 10 had been walked on.',
+    );
+    expect(fold).toHaveTextContent(
+      'Nobody has counted the life here: that is the well paid species alone. The average counts in how likely the life is to be there, and the odds of the bonus.',
+    );
+    expect(fold).toHaveTextContent(
+      'The time and the pay an hour are a rough guide, and on the high side: pauses and the way to sell are not in them. Use them to compare.',
+    );
   });
 
   it('says what an old record cannot tell, and what a light planet needs', async () => {
