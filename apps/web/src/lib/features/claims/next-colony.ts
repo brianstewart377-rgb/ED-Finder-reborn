@@ -1,11 +1,16 @@
 // Where the member's next colony could be: the systems they have planned and not
 // claimed yet, the ones they saved, and where a search for another one begins.
-import type { HaulColoniesAnswer, SystemNote } from '$lib/api/client';
+import type {
+  HaulColoniesAnswer,
+  HaulCommander,
+  SystemNote,
+} from '$lib/api/client';
 import { isId64, type Id64 } from '$lib/domain/id64';
 import { findClaimable } from '$lib/features/explore/find-link';
 import { systemOverviews } from '$lib/features/plan/overview';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
 import type { ClaimLine } from './can-claim';
+import type { MayClaim } from './who-may-claim';
 
 type Colony = HaulColoniesAnswer['colonies'][number];
 
@@ -72,4 +77,43 @@ export function nextToLast(
     null,
   );
   return last ? `${findClaimable()}&near=${last.system_id64}` : findClaimable();
+}
+
+export interface NextOne {
+  readonly label: string;
+  readonly title: string;
+  readonly href: `/find?${string}`;
+}
+
+/** Build's key to Find for the next system, by the one rule for who may claim
+ * (`mayClaim`): there for whoever has no first port to finish, whatever else
+ * is planned or being built. Where the member has two commanders and one of
+ * them may not, it names the one who may, and looks near the colony that one
+ * claimed last (near the newest of them all if that one has none yet). Null:
+ * nobody may claim, or it is not known yet. */
+export function findTheNextOne(
+  may: MayClaim | null,
+  claims: readonly (Pick<Colony, 'system_id64' | 'claimed_at'> & {
+    journal_fid?: string | null;
+  })[],
+  commanders: readonly HaulCommander[],
+): NextOne | null {
+  if (!may || may.who === null) return null;
+  const one = may.who !== 'all' && commanders.length > 1 ? may.who : null;
+  if (!one)
+    return {
+      label: 'Find the next one',
+      title: 'What you can claim now, near the colony you claimed last',
+      href: nextToLast(claims),
+    };
+  const theirs = claims.filter(
+    (claim) => claim.journal_fid === one.journal_fid,
+  );
+  return {
+    label: `Find the next one for ${one.commander_name}`,
+    title: theirs.length
+      ? `What can be claimed now, near the colony ${one.commander_name} claimed last`
+      : 'What can be claimed now, near the colony you claimed last',
+    href: nextToLast(theirs.length ? theirs : claims),
+  };
 }

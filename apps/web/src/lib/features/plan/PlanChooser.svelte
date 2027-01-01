@@ -33,7 +33,7 @@
   } from '$lib/features/build/commanders';
   import { claimName, clocksOf } from '$lib/features/build/first-port';
   import { createCanClaim } from '$lib/features/claims/can-claim.svelte';
-  import { nextToLast } from '$lib/features/claims/next-colony';
+  import { findTheNextOne } from '$lib/features/claims/next-colony';
   import { mayClaim } from '$lib/features/claims/who-may-claim';
   import { findHome } from '$lib/features/explore/find-link';
   import { peopleOnCard } from '$lib/features/factions/people';
@@ -160,6 +160,12 @@
         )
       : [],
   );
+  // On to the next system, for whoever may claim one: the game gives a
+  // commander one claim at a time, and the next once its first port is
+  // finished. What else is planned or being built does not keep them from it.
+  const next = $derived(
+    systems.length > 0 ? findTheNextOne(may, claims, commanders) : null,
+  );
   const canClaim = createCanClaim(
     () => noClaim.map(({ id64 }) => id64 as Id64).toSorted(),
     { may: () => may },
@@ -258,12 +264,12 @@
             data-testid="build-saved">Bookmarks</Key
           >
           <Key href={resolve('/system/factions')}>Factions</Key>
-          {#if haul && systems.length > 0 && !systems.some(goesOn)}
+          {#if next}
             <Key
               kind="main"
-              href={resolve(nextToLast(claims) as '/find')}
-              title="What you can claim now, near the colony you claimed last"
-              >Find the next one</Key
+              href={resolve(next.href as '/find')}
+              title={next.title}
+              data-testid="build-find-next">{next.label}</Key
             >
           {/if}
         </div>
@@ -540,7 +546,17 @@
   }
   .plan-choose-ways {
     display: flex;
+    /* The key to the next system can name a commander: on a phone it goes
+       under the other two, and a long name goes over two lines. */
+    flex-wrap: wrap;
+    min-width: 0;
     gap: 0.5rem;
+  }
+  .plan-choose-ways :global(.kit-key.main) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+    white-space: normal;
   }
   .plan-choose-only {
     display: flex;
