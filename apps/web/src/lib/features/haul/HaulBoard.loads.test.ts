@@ -83,12 +83,16 @@ const ANSWERS = new Map(
   ]),
 );
 
+/** What each commander's ship holds. */
+let ships: HaulAnswer['commanders'] = [];
+
 async function openLoads(...carriers: HaulCarrier[]): Promise<HTMLElement> {
   vi.mocked(api.getHaul).mockResolvedValue({
     ...(haul as unknown as HaulAnswer),
     builds: [],
     together: NOTHING,
     carriers,
+    commanders: ships,
   });
   render(HaulBoard, { system: PLAN_SYSTEM });
   await screen.findByTestId(`haul-plan-${PORT.site_id}`);
@@ -114,6 +118,7 @@ beforeEach(async () => {
   vi.resetAllMocks();
   localStorage.clear();
   theAccount.clear();
+  ships = [];
   planLinks.set({});
   commanderShown.set('all');
   const record = planRecord([PORT]);
@@ -211,6 +216,23 @@ describe('a site bigger than a carrier', () => {
     expect(screen.getByTestId('haul-fit-panel')).toBeVisible();
   });
 
+  it('is for its own carrier in Where to buy too: two commanders do not share it out', async () => {
+    theRoutes.commanders = [FIRST, SECOND];
+    ships = [FIRST, SECOND].map(({ commander_name }) => ({
+      commander_name,
+      hold_size_t: 1_232,
+      hold_size_at: NOW,
+    }));
+    await openOne();
+    await waitFor(() => expect(sum(ONE)).toHaveTextContent('1 stop'));
+    await fireEvent.click(within(load(ONE)).getByTestId('haul-load-where'));
+    const where = within(screen.getByTestId('haul-where-panel'));
+    expect(await where.findAllByTestId('edmc-for')).toHaveLength(2);
+    expect(where.queryByTestId('haul-where-stale')).toBeNull();
+    expect(where.queryByTestId('haul-share-it')).toBeNull();
+    expect(where.queryByTestId('haul-share-out')).toBeNull();
+  });
+
   it('has its stops in the order of the way from who loads to their carrier', async () => {
     // The stations are of another recorded search: four, in three systems.
     const four = whereToBuy.within_150;
@@ -222,6 +244,11 @@ describe('a site bigger than a carrier', () => {
       return { system_id64: id64, place: four.places[id64] };
     };
     theRoutes.commanders = [SECOND, FIRST];
+    ships = [FIRST, SECOND].map(({ commander_name }) => ({
+      commander_name,
+      hold_size_t: 1_232,
+      hold_size_at: NOW,
+    }));
     vi.mocked(api.getHaulSellersOfGoods).mockResolvedValue(four as never);
     vi.mocked(api.getHaulCarriers).mockResolvedValue({
       ready: true,
@@ -251,7 +278,7 @@ describe('a site bigger than a carrier', () => {
       commanders,
     } as never);
     const words =
-      "In the order of the shortest way from Sol to Test Commander One's carrier in Alioth: 175.7 ly.";
+      "In the order of the shortest way from Sol to Test Commander One's carrier in Alioth: 175.7 ly once through. It takes 13 trips of 1,232 t.";
     const [furukawa, daedalus, crosby, stillman] = four.stops.map(
       ({ station }) => station.market_id,
     );

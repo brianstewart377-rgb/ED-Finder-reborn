@@ -511,6 +511,9 @@ describe('the order of the stops', () => {
     await waitFor(() =>
       expect(cards()[1]).toHaveTextContent('from Deriv-Dar to'),
     );
+    // How many trips it is stands on each card once.
+    for (const card of cards())
+      expect(card.textContent!.match(/trips? of/gu)).toHaveLength(1);
     const theirs = cards().map(shown);
     expect(theirs[1]).toEqual([STILLMAN, CROSBY]);
     const split = shareOut(
