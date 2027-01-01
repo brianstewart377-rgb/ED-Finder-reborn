@@ -28,6 +28,7 @@ import {
 } from '$lib/persistence/stores';
 import haul from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import told from '../../../../cypress/fixtures/journeys/haul/loads.json';
+import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import {
   FACILITIES,
@@ -43,6 +44,7 @@ vi.mock('$lib/api/client', async () => ({
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
   getHaulSites: vi.fn(),
   getHaulSellers: vi.fn(),
   getHaulSellersOfGoods: vi.fn(),
@@ -207,6 +209,75 @@ describe('a site bigger than a carrier', () => {
     expect(api.getHaulSellersOfGoods).toHaveBeenCalledTimes(asked);
     await fireEvent.click(screen.getByTestId('haul-back-to-loads'));
     expect(screen.getByTestId('haul-fit-panel')).toBeVisible();
+  });
+
+  it('has its stops in the order of the way from who loads to their carrier', async () => {
+    // The stations are of another recorded search: four, in three systems.
+    const four = whereToBuy.within_150;
+    const at = (name: string) => {
+      const { station } = four.stations.find(
+        (one) => one.station.system_name === name,
+      )!;
+      const id64 = station.system_id64 as keyof typeof four.places;
+      return { system_id64: id64, place: four.places[id64] };
+    };
+    theRoutes.commanders = [SECOND, FIRST];
+    vi.mocked(api.getHaulSellersOfGoods).mockResolvedValue(four as never);
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [
+        {
+          carrier_id: ONE.carrier_id,
+          callsign: ONE.callsign,
+          commander_name: ONE.commander_name,
+          system_name: 'Alioth',
+          ...at('Alioth'),
+        },
+      ],
+    } as never);
+    const seen = (
+      { journal_fid, commander_name }: typeof FIRST,
+      name: string,
+    ) => ({
+      journal_fid,
+      commander: commander_name,
+      system: { id64: at(name).system_id64, name },
+      place: at(name).place,
+      seen_at: NOW,
+    });
+    const commanders = [seen(SECOND, 'Alioth'), seen(FIRST, 'Sol')];
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...commanders[0],
+      commanders,
+    } as never);
+    const words =
+      "In the order of the shortest way from Sol to Test Commander One's carrier in Alioth.";
+    const [furukawa, daedalus, crosby, stillman] = four.stops.map(
+      ({ station }) => station.market_id,
+    );
+    const order = [furukawa, daedalus, stillman, crosby];
+    await openOne();
+    await waitFor(() => expect(sum(ONE)).toHaveTextContent('4 stops'));
+    await waitFor(() =>
+      expect(
+        within(load(ONE)).getByTestId('haul-stops-order'),
+      ).toHaveTextContent(words),
+    );
+    // Where to buy of this load says the same, and neither shares it out.
+    await fireEvent.click(within(load(ONE)).getByTestId('haul-load-where'));
+    const where = screen.getByTestId('haul-where-panel');
+    expect(within(where).getByTestId('haul-stops-order')).toHaveTextContent(
+      words,
+    );
+    expect(within(where).queryByTestId('haul-share-it')).toBeNull();
+    await fireEvent.click(await within(load(ONE)).findByTestId('edmc-send'));
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+    const [sent] = theRoutes.routes;
+    expect(sent.commander).toBe(FIRST.journal_fid);
+    expect(sent.stops.map((stop) => stop.market_id)).toEqual([
+      ...order,
+      Number(ONE.carrier_id),
+    ]);
   });
 
   it('is told by tonnes alone when the stations cannot be looked up', async () => {

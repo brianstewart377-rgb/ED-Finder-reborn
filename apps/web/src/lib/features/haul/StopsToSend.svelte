@@ -31,6 +31,7 @@
     tell = null,
     bringTo = [],
     quiet = false,
+    order = null,
     beside,
   }: {
     answer: HaulSellersAnswer;
@@ -45,6 +46,8 @@
     bringTo?: readonly RouteStop[];
     /** No key of its own while they have not been sent: another one sends them. */
     quiet?: boolean;
+    /** What is said of the order they are in (in-order.ts). */
+    order?: string | null;
     /** Under the keys, until the first stop is behind them. */
     beside?: Snippet;
   } = $props();
@@ -89,6 +92,7 @@
 {#if tell && sent && !stale}
   <TellOthers build={tell.build} stops={answer.stops} ontold={tell.ontold} />
 {/if}
+{#if order}<p class="order" data-testid="haul-stops-order">{order}</p>{/if}
 <ol class="haul-stops" data-testid="haul-stops">
   {#each answer.stops as stop, index (stop.station.market_id)}
     <li>
@@ -145,6 +149,12 @@
 <style>
   .to-edmc {
     margin: 0.6rem 0 0.8rem;
+  }
+  .order {
+    margin: 0 0 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
   .haul-stops {
     display: grid;

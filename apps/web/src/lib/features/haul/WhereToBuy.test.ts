@@ -1449,8 +1449,10 @@ describe('a long flight in from the star', () => {
     render(WhereToBuy, { marketId: SITE, needs: needsOf(four) });
     await findStations();
     const stops = [...screen.getByTestId('haul-stops').children];
-    expect(stops.map(marks)).toEqual([0, 0, 0, 1]);
-    expect(stops[3]).toHaveTextContent('124,809 ls from the star');
+    expect(stops.map(marks).toSorted()).toEqual([0, 0, 0, 1]);
+    expect(stops.find((stop) => marks(stop))).toHaveTextContent(
+      '124,809 ls from the star',
+    );
     // How old each stop's market is, too.
     for (const stop of stops) expect(stop).toHaveTextContent(/Market .+ old/u);
     const others = screen.getByTestId(`haul-elsewhere-${good.symbol}`);
@@ -1485,9 +1487,11 @@ describe('a long flight in from the star', () => {
     });
     render(WhereToBuy, { marketId: SITE, needs: needsOf(four) });
     await findStations();
-    expect(screen.getByTestId('haul-stops').children[0]).toHaveTextContent(
-      'distance from the star not known',
-    );
+    expect(
+      [...screen.getByTestId('haul-stops').children].filter((one) =>
+        one.textContent?.includes('distance from the star not known'),
+      ),
+    ).toHaveLength(1);
     expect(
       screen.getByTestId(`haul-station-${unknown.market_id}`),
     ).toHaveTextContent('not known');

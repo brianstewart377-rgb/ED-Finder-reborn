@@ -45,7 +45,7 @@ export interface Loads {
 /** A good at one stop. What no stop in reach sells is a stop of its own, and
  * comes last. */
 interface Part extends LoadGood {
-  /** Its place among the stops, nearest first. */
+  /** Its place among the stops, as the site gives them: nearest first. */
   stop: number;
   far: boolean;
 }

@@ -5,15 +5,18 @@
     getHaulSellersOfGoods,
     type HaulCarrier,
     type HaulCarrierPlace,
+    type HaulCommanderHold,
     type HaulSellersOptions,
   } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import { carrierToBringTo } from './bring-to';
   import { aboardAll, carrierRoom } from './carrier-fit';
   import { jumpsTo } from './carrier-fuel';
   import CarrierFuelLine from './CarrierFuelLine.svelte';
   import GoodsToBuy from './GoodsToBuy.svelte';
   import { asOf, tonnes } from './haul';
+  import { createInOrder } from './in-order.svelte';
   import { goodsKey, loadTable, type LoadToBuy } from './load-to-buy';
   import { carrierIsOld, type CarrierLoad } from './loads';
   import StopsToSend from './StopsToSend.svelte';
@@ -29,6 +32,7 @@
     what,
     options,
     place,
+    holds,
     lookUp,
     onwhere,
   }: {
@@ -44,6 +48,8 @@
     what: string;
     options: HaulSellersOptions;
     place: HaulCarrierPlace | null;
+    /** What each commander's ship holds. */
+    holds: readonly HaulCommanderHold[];
     /** Whether to look for the stations. */
     lookUp: boolean;
     onwhere?: (load: LoadToBuy) => void;
@@ -69,6 +75,25 @@
   const notKnown = $derived(aboardAll(carrier) - carrier.counted_t);
   const jumps = $derived(jumpsTo(place?.distance_ly));
   const bringTo = $derived(carrierToBringTo(place));
+  const route = createMyRoute();
+  const ways = createInOrder({
+    route,
+    get carriers() {
+      return place ? [place] : [];
+    },
+    get holds() {
+      return holds;
+    },
+    get open() {
+      return lookUp;
+    },
+  });
+  const owner = $derived(
+    route.commanders.find(
+      (one) => one.commander_name === carrier.commander_name,
+    )?.journal_fid,
+  );
+  const inOrder = $derived(answer && ways.of(answer, bringTo, owner));
 </script>
 
 <section
@@ -97,8 +122,13 @@
     {#if old}Open Carrier Management in the game to bring this up to date.{/if}
   </p>
   {#if load.tonnes > 0}
-    {#if answer && stops > 0}
-      <StopsToSend {answer} commander={carrier.commander_name} {bringTo} />
+    {#if inOrder && stops > 0}
+      <StopsToSend
+        answer={inOrder.answer}
+        order={inOrder.words}
+        commander={carrier.commander_name}
+        {bringTo}
+      />
     {:else}
       {#if lookUp && search.isPending}
         <p role="status">Looking for the stops…</p>
