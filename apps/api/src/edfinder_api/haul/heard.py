@@ -48,6 +48,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple, Optional
 
+from edfinder_api import failures
 from edfinder_api.config import log
 from edfinder_api.journal.commanders import verified_commanders
 
@@ -194,7 +195,7 @@ async def _note(conn: Any, plugin_key_id: uuid.UUID, journal_fid: str, new: Hear
         if await ready(conn):
             await _keep(conn, plugin_key_id, journal_fid, new)
     except Exception as error:
-        log.warning("Your PCs: could not note what a plugin sent (%s)", type(error).__name__)
+        log.warning("Your PCs: could not note what a plugin sent (%s)", failures.where(error))
     return new.game_at
 
 

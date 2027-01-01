@@ -32,6 +32,7 @@ import uuid
 
 import asyncpg
 
+from edfinder_api import failures
 from edfinder_api.config import log
 from edfinder_api.exobiology import codex, regions, rules, targets
 
@@ -158,7 +159,7 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
                 return Marks()
             rows = await connection.fetch(METALS_SQL.format(schema=schema), planets) if _by_metal(species) else ()
     except (asyncpg.QueryCanceledError, codex.TooManyFinds) as error:
-        log.warning("exobiology: a list goes without its codex marks: %s", type(error).__name__)
+        log.warning("exobiology: a list goes without its codex marks: %s", failures.where(error))
         return Marks()
     return marks_from(*mine, _metals(rows))
 

@@ -14,6 +14,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import Nothing from '$lib/components/kit/Nothing.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import SignInKey from '$lib/components/SignInKey.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import {
@@ -267,8 +268,8 @@
       title="Sign in to see your systems"
       data-testid="my-factions-sign-in"
     >
-      Factions shows who runs your colonies, your plans and your bookmarks. Use
-      the sign-in button above to continue with Frontier.
+      Factions shows who runs your colonies, your plans and your bookmarks.
+      {#snippet keys()}<SignInKey />{/snippet}
     </Nothing>
   {:else if asked.isError && !answer}
     <Nothing trouble title="Your systems could not be read">

@@ -19,6 +19,7 @@ import pytest
 from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
 from tests.test_codex_pictures import canonn, picture_file  # noqa: E402, F401
+from tests.test_codex_pictures import tool as launcher  # noqa: E402 (deploy/codex_pictures.py)
 from tests.test_my_samples_database import DAY, many_members, on_a_pool, send, site  # noqa: E402, F401
 from tests.helpers import my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import plan_nodes  # noqa: E402
@@ -235,3 +236,19 @@ def test_the_table_takes_nothing_else(pictures, change):
     put(row)
     with pytest.raises(psycopg.errors.CheckViolation):
         put({**row, "code": "a_02", **change})
+
+
+def test_what_the_job_on_the_machine_asks_at_its_end_is_answered(pictures):
+    """deploy/codex_pictures.py ends every run with how many are here and how many days
+    ago Canonn's list was last read; two weeks without a reading is a failed run. The
+    question goes through psql there; here PostgreSQL is asked the same words."""
+    ask = pictures.connection.execute
+    assert ask(launcher.STATUS_SQL).fetchone() == (0, 0, "", 0, "")
+    pictures.round()
+    listed, there, read, size, days = ask(launcher.STATUS_SQL).fetchone()
+    assert (listed, days) == (len(CODES), "0") and 0 < there <= listed and size > 0
+    assert len(read) == 10 and read[4] == read[7] == "-" and read.replace("-", "").isdigit()
+    pictures.later(13)
+    assert ask(launcher.STATUS_SQL).fetchone()[4] == "13" == str(launcher.LIST_STOPPED_DAYS - 1)
+    pictures.later(1)
+    assert ask(launcher.STATUS_SQL).fetchone()[4] == str(launcher.LIST_STOPPED_DAYS)

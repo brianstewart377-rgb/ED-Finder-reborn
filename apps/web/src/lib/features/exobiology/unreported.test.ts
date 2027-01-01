@@ -356,7 +356,9 @@ it('says so where there are none, where nobody was seen, and when it fails', asy
   cleanup();
   vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({});
   render(ExobiologyViews, { first: 'unreported' });
-  await screen.findByText(/does not know where you are/u);
+  expect(await screen.findByTestId('exo-unreported-nowhere')).toHaveTextContent(
+    'ED-Finder does not know where you are. It comes from EDMC after each jump',
+  );
 });
 
 it('words what is known, and no more', () => {

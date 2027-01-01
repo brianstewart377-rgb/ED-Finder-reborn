@@ -2,7 +2,7 @@
 // finished step of a plan became, and how that stands beside the plan's own
 // figures. Nothing here changes a plan.
 import { daysBefore, nearDay } from '$lib/words/ago';
-import { LANGUAGE } from '$lib/words/figures';
+import { dayInYear } from '$lib/words/on-day';
 import { thisMinute } from '$lib/words/this-minute';
 import type { HaulSite, SeenPort } from '$lib/api/client';
 import { economyWords } from '$lib/features/plan/economy-presentation';
@@ -17,12 +17,7 @@ export function dayWords(
   now: Date = thisMinute(),
 ): string {
   const date = new Date(time ?? '');
-  if (Number.isNaN(date.valueOf())) return '';
-  return date.toLocaleDateString(LANGUAGE, {
-    day: 'numeric',
-    month: 'long',
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-  });
+  return Number.isNaN(date.valueOf()) ? '' : dayInYear(date, now);
 }
 
 /** "today", "yesterday", or the day. */

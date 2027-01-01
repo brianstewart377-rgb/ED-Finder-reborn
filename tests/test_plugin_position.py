@@ -284,6 +284,30 @@ def test_the_page_starts_from_it_when_it_is_the_newest_and_only_for_its_own_memb
 
 
 @pg
+def test_a_system_nobody_can_name_is_said_to_have_been_told_and_only_to_its_own_member(database):
+    """The galaxy here does not have it and no line of theirs names it: the page has no system,
+    and knows that the plugin said one, so that it does not say to tick a box that is ticked."""
+    nowhere = 987_654_321
+
+    async def scenario(ask):
+        await ask.send(nowhere)
+        told = await ask.page(), await ask.page("theirs")
+        await ask.send(HERE, NOON + timedelta(hours=2))
+        named = await ask.page()
+        await ask.forget()
+        return (*told, named, await ask.page())
+
+    mine, theirs, named, forgotten = through(database, scenario)
+    assert mine["system"] is None and datetime.fromisoformat(mine["told_at"]) == NOON
+    assert [(one["journal_fid"], one["system"], one["told_at"] and datetime.fromisoformat(one["told_at"]))
+            for one in mine["commanders"]] == [(MY_FID, None, NOON), (SECOND_FID, None, None)]
+    assert (theirs["system"], theirs["told_at"], theirs["commanders"]) == (None, None, [])
+    # With a system that has a name it goes by that, and says nothing more.
+    assert (named["system"]["id64"], named["told_at"]) == (str(HERE), None)
+    assert (forgotten["system"], forgotten["told_at"]) == (None, None)
+
+
+@pg
 def test_the_pages_say_who_is_playing_and_on_which_pc(database):
     async def scenario(ask):
         laptop_id, laptop = await ask.another_key()

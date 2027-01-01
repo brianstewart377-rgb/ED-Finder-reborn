@@ -315,7 +315,6 @@
           id="plugin-key-label"
           type="text"
           maxlength="60"
-          placeholder="gaming PC"
           bind:value={label}
           disabled={busy !== null}
         />
@@ -323,9 +322,18 @@
           type="submit"
           class="secondary-button"
           disabled={busy !== null || !label.trim()}
+          aria-describedby={label.trim() ? undefined : 'plugin-key-why'}
           data-testid="make-plugin-key"
           >{busy === 'make' ? 'Making…' : 'Make a key'}</button
         >
+        <!-- The key is grey until the box holds a name: said beside it. The
+             box is empty, with no grey example that looks filled in. -->
+        {#if !label.trim() && busy === null}<span
+            class="state-copy"
+            id="plugin-key-why"
+            data-testid="plugin-key-why"
+            >Type a name for this PC first, for example “gaming PC”.</span
+          >{/if}
       </form>
       {#if problem}
         <p role="alert" data-testid="plugin-keys-problem">{problem}</p>
