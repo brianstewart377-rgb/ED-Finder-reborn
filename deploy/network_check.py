@@ -197,8 +197,18 @@ def load(path: Path) -> Dict:
 def save(path: Path, state: Dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     spare = path.with_suffix(".new")
-    spare.write_text(json.dumps(state), encoding="utf-8")
+    # Pushed to the drive before the swap and the folder after it: a power cut
+    # then leaves the old file or the new one, whole, and never an empty one.
+    with open(spare, "w", encoding="utf-8") as out:
+        out.write(json.dumps(state))
+        out.flush()
+        os.fsync(out.fileno())
     os.replace(spare, path)
+    folder = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
 
 
 def one_round(ask: Run, state_path: Path, routes: Path, uptime_path: Path,
