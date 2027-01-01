@@ -10,6 +10,7 @@
     HaulBuild,
     HaulCarrier,
     HaulCarrierPlace,
+    HaulCommanderHold,
   } from '$lib/api/client';
   import { asOf, buildNames, carrierLabel, siteType, tonnes } from './haul';
   import { Check } from '@lucide/svelte';
@@ -52,6 +53,7 @@
     carrierAt = null,
     systemName,
     places = [],
+    holds = [],
     shown = true,
     named = null,
     plan = [],
@@ -65,6 +67,8 @@
     carrierAt?: string | null;
     systemName: string;
     places?: readonly HaulCarrierPlace[];
+    /** What each commander's ship holds. */
+    holds?: readonly HaulCommanderHold[];
     /** Whether the panel is open. */
     shown?: boolean;
     plan?: readonly PlannedBuild[];
@@ -353,6 +357,7 @@
     mine={carriers}
     {systemName}
     {places}
+    {holds}
     {shown}
     onwhere={onload}
   />

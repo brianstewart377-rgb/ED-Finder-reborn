@@ -41,6 +41,7 @@
   } from '$lib/features/route/my-route.svelte';
   import { withGoods } from '$lib/features/route/load-and-bring';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
+  import { createInOrder } from './in-order.svelte';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
   import Term from '$lib/features/explore/Term.svelte';
@@ -89,6 +90,7 @@
     tell = null,
     bringTo = () => [],
     holds = null,
+    alone = false,
     shown = false,
   }: {
     marketId: number | null;
@@ -104,8 +106,10 @@
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
     /** Where what is bought at the stops of an answer goes. */
     bringTo?: (answer: HaulSellersAnswer) => readonly RouteStop[];
-    /** What each commander's ship holds, where they can share it out. */
+    /** What each commander's ship holds. */
     holds?: readonly HaulCommanderHold[] | null;
+    /** It is a load for one carrier: two commanders do not share it out. */
+    alone?: boolean;
     /** Whether its panel is open: nothing is looked up while it is shut. */
     shown?: boolean;
   } = $props();
@@ -182,13 +186,6 @@
   // Fewer stops that the site found and did not give; as long as that holds.
   const fewer = $derived(answer && !stale ? fewerStopsText(answer) : null);
   let stopsHeading = $state<HTMLElement>();
-
-  // The answer as the map takes it; null when there is nothing to show there.
-  const forMap = $derived(
-    answer && searchedAt && Array.isArray(answer.stations)
-      ? whereToBuyFrom(answer, searchedAt, stale)
-      : null,
-  );
 
   /** Hands the map the answer that is on screen, so that it asks for nothing. */
   function showOnMap(): void {
@@ -296,6 +293,30 @@
   // others must not take their place while they are being flown. Where the
   // goods go is left out: a carrier may have jumped since.
   const route = createMyRoute();
+  // The stops in the order of the shortest way, for one who shops alone. This is
+  // what is shown, sent and handed to the map.
+  const ways = createInOrder({
+    route,
+    get carriers() {
+      return carriers;
+    },
+    get holds() {
+      return holds;
+    },
+    get open() {
+      return shown;
+    },
+  });
+  const whole = $derived(
+    answer?.stops ? ways.of(answer, bringTo(answer)) : null,
+  );
+  // The answer as the map takes it; null when there is nothing to show there.
+  const forMap = $derived(
+    whole && searchedAt && Array.isArray(whole.answer.stations)
+      ? whereToBuyFrom(whole.answer, searchedAt, stale)
+      : null,
+  );
+
   /** One station of the many, for whoever would rather buy there. */
   const buyAt = (
     station: HaulOffer,
@@ -310,10 +331,10 @@
         .map((good) => ({ ...good, name: good.name ?? good.symbol })),
     ),
   });
-  const flyers = $derived(flyersOf(route.commanders, holds));
+  const flyers = $derived(alone ? null : flyersOf(route.commanders, holds));
   const underWay = $derived.by(() => {
-    const found = answer;
-    if (!found?.stops) return false;
+    const found = whole?.answer;
+    if (!found) return false;
     if (flyers && isFlown(found.stops, route.routes, flyers)) return true;
     const shops = stopsOf(found);
     return route.routes.some(
@@ -614,7 +635,7 @@
           Fewest stops
         </h3>
         <p class="about">
-          These stations, nearest first, cover the most of what is still to buy.
+          These stations cover the most of what is still to buy.
           {#if fewer}
             <strong data-testid="haul-fewer-stops">{fewer}</strong>
           {/if}
@@ -633,7 +654,16 @@
             >
           </div>
         {/if}
-        <StopsForWhom {route} {answer} {flyers} {stale} {tell} {bringTo} />
+        {#if whole}<StopsForWhom
+            {route}
+            {answer}
+            {whole}
+            {ways}
+            {flyers}
+            {stale}
+            {tell}
+            {bringTo}
+          />{/if}
         {#if answer.not_covered.length > 0 && !answer.elsewhere?.length}
           <!-- An answer kept on this browser from before each good said
                where the rest of it can be had. -->

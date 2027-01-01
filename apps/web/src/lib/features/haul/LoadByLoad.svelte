@@ -9,6 +9,7 @@
     type HaulBuild,
     type HaulCarrier,
     type HaulCarrierPlace,
+    type HaulCommanderHold,
     type HaulSellersAnswer,
     type HaulSellersOptions,
   } from '$lib/api/client';
@@ -30,6 +31,7 @@
     mine,
     systemName,
     places,
+    holds,
     shown,
     onwhere,
   }: {
@@ -41,6 +43,8 @@
     mine: readonly HaulCarrier[];
     systemName: string;
     places: readonly HaulCarrierPlace[];
+    /** What each commander's ship holds. */
+    holds: readonly HaulCommanderHold[];
     /** Whether the panel is open: nothing is looked up while it is shut. */
     shown: boolean;
     /** Opens Where to buy for one load. */
@@ -137,6 +141,7 @@
           what={builds.length === 1 ? 'the site' : 'the sites'}
           {options}
           place={places.find((one) => one.carrier_id === load.id) ?? null}
+          {holds}
           lookUp={shown &&
             !search.isPlaceholderData &&
             found?.position_known === true}
