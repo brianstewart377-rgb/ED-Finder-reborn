@@ -93,6 +93,8 @@ class OnBoard:
 
     def __init__(self) -> None:
         self.worth: Optional[int] = None
+        # How many samples that is; None from an ED-Finder that does not say.
+        self.samples: Optional[int] = None
         self.as_of = 0.0
         self.since: "list[tuple[float, int]]" = []
         self.gone_at = 0.0
@@ -130,6 +132,8 @@ class Unsold:
                 one.worth = None
                 return
             one.worth, one.as_of, one.perhaps_sold = worth, as_of, not_sent(told.get("not_sent_from"))
+            count = told.get("samples")
+            one.samples = count if isinstance(count, int) and not isinstance(count, bool) and count > 0 else None
             one.buyers = tuple(found for found in (buyer(told.get(name), told.get("sell_from"))
                                                    for name in ("sell_at", "sell_at_large_pad")) if found)
             one.since = [(when, much) for when, much in one.since if when > as_of]
@@ -146,6 +150,14 @@ class Unsold:
             return ""
         said = millions(total)
         return "%s M" % said if said != "0" else "under 0.1 M"
+
+    def number(self, fid: Optional[str]) -> Optional[int]:
+        """How many samples ``words`` is about. None while it says nothing, and where ED-Finder did not say how many."""
+        if not self.words(fid):
+            return None
+        with self.lock:
+            one = self.each[fid or ""]
+            return None if one.samples is None else one.samples + sum(when > one.as_of for when, _ in one.since)
 
     def perhaps_sold(self, fid: Optional[str]) -> str:
         """That some of it may be sold already. Nothing while ``words`` says nothing."""

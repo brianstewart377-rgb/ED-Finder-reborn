@@ -967,7 +967,7 @@ def test_save_does_what_ok_does_and_says_what_is_ticked(monkeypatch):
 
 def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_press_away():
     full = dict(plugin.in_full())
-    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 7
+    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 8
     for kind in ("jumps", "boost", "scans", "mapping", "samples", "codex entries", "sales of scans and samples", "deaths"):
         assert kind in plugin.SEND_EXPLORATION_SHORT and kind in full[plugin.SEND_EXPLORATION], kind
     # And the game's own count, in few words here and in full there.
@@ -975,7 +975,7 @@ def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_pr
     assert "how many samples you have ever sold, what they paid, and how many ships you have lost" in full[plugin.SEND_EXPLORATION]
     assert "Nothing else of that line is sent: not your money, fines or crimes." in full[plugin.SEND_EXPLORATION]
     # As long as they are, OK went below the screen: a line or two for each box.
-    for name in ("TELL_PLACE", "TELL_CARRIER", "SEND_EXPLORATION", "SHOW_TARGET", "COPY_NEXT", "DRAW_HERE"):
+    for name in ("TELL_PLACE", "TELL_CARRIER", "SEND_EXPLORATION", "SHOW_TARGET", "COPY_NEXT", "DRAW_HERE", "DRAW_WAY"):
         assert len(getattr(plugin, name + "_SHORT")) <= 132, name
     # What the galaxy map does to the clipboard is said there, for a list of stops and without one.
     assert "when the galaxy map opens: your next stop, or else your next target" in plugin.COPY_NEXT_SHORT

@@ -17,6 +17,9 @@ EDMCModernOverlay is given panels to draw (edfinder_panels.py): boxes, bars and 
 both of these in the one place on the screen, and a short note at the top of it for a
 few seconds. The older EDMCOverlay is given plain lines, as before the panels.
 
+There can be a second panel on the other side (``WayOverGame``), for who ticks its box: where next, and what
+they carry. Its lines are then in neither of these two, whether it is on the screen or not.
+
 The two are never there at once. While there is something to do in this system its lines
 have the screen; otherwise the tracker's have, where they are switched on. With stops to buy
 at the tracker's keep it, but for a planet that they have mapped or sampled: one that is only
@@ -61,6 +64,8 @@ HERE_SETTINGS = ("edfinder_here_over_game", "edfinder_here_over_side", "edfinder
 # The panels have one place, whichever is there; and the notes a choice of their own.
 PANEL_SETTINGS = ("edfinder_panel_side", "edfinder_panel_moved")
 NOTES_SETTING = "edfinder_notes_over_game"
+# The second panel: whether it is wanted, and how far it is moved. Its side is the one that the first has not.
+WAY_SETTINGS = ("edfinder_way_over_game", "edfinder_way_moved")
 YES, NO = "yes", "no"
 # How much of the game a panel's ground hides, of a hundred, as the member typed it; nothing for the
 # plugin's own figure. Kept on this PC like the rest, and sent nowhere.
@@ -82,6 +87,8 @@ HERE_TOP, HERE_UP_MOST, HERE_DOWN_MOST = 660, -15, 2
 HERE_ROWS = 10
 # The panels start on the right, high enough to grow downwards. The note is in the middle, at the top.
 PANEL_TOP, PANEL_UP_MOST, PANEL_DOWN_MOST = 150, -3, 11
+# The second starts a third of the way down: above it, on the left, the game writes its messages.
+WAY_TOP, WAY_UP_MOST, WAY_DOWN_MOST = 290, -7, 10
 NOTE_LEFT, NOTE_TOP = WIDE // 2, 100
 NOTE_SECONDS = 8.0
 # Between a warning and the note below it; and how far left of the middle its plain lines begin.
@@ -104,8 +111,9 @@ ON_NOTHING = ("#f07000", "#0095ff", "#f07000")
 GROUP, PREFIX, HERE_PREFIX, NOTE_PREFIX = "ED-Finder", "edfinder-tracker-", "edfinder-here-", "edfinder-note-"
 # A warning that stands over everything else, at the top: the SRV's fuel (edfinder_srv.py).
 ABOVE_PREFIX = "edfinder-above-"
+WAY_PREFIX, WAY_NAME = "edfinder-way-", "Second panel"
 # The names the overlay keeps our pieces together by, as its user sees them: by the first part of a piece's name.
-GROUPS = ((PREFIX, "Tracker"), (HERE_PREFIX, "Here"), (NOTE_PREFIX, "Note"), (ABOVE_PREFIX, "Warning"))
+GROUPS = ((WAY_PREFIX, WAY_NAME), (PREFIX, "Tracker"), (HERE_PREFIX, "Here"), (NOTE_PREFIX, "Note"), (ABOVE_PREFIX, "Warning"))
 # A name of none of the groups: for asking EDMCModernOverlay whether it takes a message at all.
 ASKED = "edfinder-asked"
 
@@ -239,6 +247,10 @@ class PanelPlace(Place):
     def corner(self) -> "tuple[int, int]":
         x = EDGE + self.across * ACROSS_STEP
         return (x if self.side == LEFT else WIDE - x - panels.WIDTH), self.top + self.down * DOWN_STEP
+
+
+class WayPlace(PanelPlace):
+    top, up_most, down_most = WAY_TOP, WAY_UP_MOST, WAY_DOWN_MOST
 
 
 class Notes:
@@ -633,13 +645,16 @@ class OverGame:
     def _panel(self, place: Place) -> "dict[str, Any]":
         view = self.tracker.view()
         told = self.here.told_safely() if self.here is not None else panels.Told()
-        self.has = view.stop is not None or not (view.other or view.progress is None or not view.rows)
+        beside = self.here is not None and self.here.beside_the_way()
+        self.has = (view.stop is not None and not beside) or not (view.other or view.progress is None or not view.rows)
         if self.here is not None and self.here.on() and (not self.has or self.here.has_the_screen()):
             # Without a build or a stop the rest, the clocks, is the other's to say.
             return {}
         # With "Draw what to do here" switched off no planet is said here either.
         spots = (*((told.here,) if told.here else ()), *told.spots) if self.here is not None and self.here.on() else ()
-        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold).drawn(self.prefix, *place.corner(), self.solid())
+        if beside:
+            told = panels.beside_the_way(told)
+        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold, beside).drawn(self.prefix, *place.corner(), self.solid())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         lines = lines_of(self.tracker.view(), place)
@@ -675,17 +690,19 @@ class OverGame:
             self.troubled(NOT_TAKEN % ("asked it to keep the panel on the %s; it answered %s" % (side, said_by(failure))))
 
     def _define(self, side: str) -> None:
-        """A panel on the right keeps its right edge on every screen: a size does not grow
+        """``side``: of the first panel. One on the right keeps its right edge on every screen: a size does not grow
         with the screen, and a place does. The overlay puts the point it is told where the
         left edge was given, so the width goes on top (edfinder_panels.py).
 
         All of ours are named each time, whichever is drawn first. The overlay switches off and on
         the groups it knows of at that moment ("!ovr off"): one that it first hears of later would stay on
         while the others are off, or the other way round."""
-        for prefix, name in GROUPS[:2]:
-            self._together(prefix, name, "nw" if side == LEFT else "ne", 0 if side == LEFT else panels.WIDTH)
-        for prefix, name in GROUPS[2:]:
-            self._together(prefix, name, "top", 0)
+        for prefix, name in GROUPS:
+            if prefix in (NOTE_PREFIX, ABOVE_PREFIX):
+                self._together(prefix, name, "top", 0)
+                continue
+            left = (side == LEFT) != (prefix == WAY_PREFIX)
+            self._together(prefix, name, "nw" if left else "ne", 0 if left else panels.WIDTH)
 
     def _together(self, prefix: str, name: str, anchor: str, offset: int) -> None:
         from overlay_plugin.overlay_api import define_plugin_group
@@ -722,7 +739,23 @@ class HereOverGame(OverGame):
         # do here over the game" unticked too, and then nothing else of this is.
         self.warns: "Callable[[], bool]" = lambda: False
         self.example_until = 0.0
+        # The second panel, for who ticks its box.
+        self.way: "Optional[WayOverGame]" = None
         beside.here = self
+
+    def beside_the_way(self) -> bool:
+        """Where next and what they carry is the second panel's to say, whether or not it is on the screen now."""
+        return self.way is not None and self.way.on()
+
+    def begin(self) -> None:
+        super().begin()
+        if self.way is not None:
+            self.way.begin()
+
+    def stop(self) -> None:
+        if self.way is not None:
+            self.way.stop()
+        super().stop()
 
     def on(self) -> bool:
         """Until the member has said yes or no to these, as they have it for the tracker's."""
@@ -756,9 +789,13 @@ class HereOverGame(OverGame):
         nothing: not for the end of a wait after a failure, and not for a thread that has ended."""
         self.example_until = self.clock() + EXAMPLE_SECONDS
         self.failures, self.not_before = 0, 0.0
+        if self.way is not None:
+            self.way.failures, self.way.not_before = 0, 0.0
         if self.begun:
             self.begin()
         self.wake.set()
+        if self.way is not None:
+            self.way.wake.set()
 
     def told_safely(self) -> "panels.Told":
         """What there is to say here. If that cannot be worked out, nothing is said here; the example,
@@ -785,18 +822,20 @@ class HereOverGame(OverGame):
 
     def state(self) -> str:
         """One line for Settings: what stands in the way of the panels, or when one was last sent."""
-        for one in (self, self.beside):
+        drawing = (self, self.beside, *((self.way,) if self.way is not None and self.way.on() else ()))
+        for one in drawing:
             if one.trouble_now():
                 return one.trouble_now()
         if not self.on() and not self.beside.on():
             return ""
         if self.draws_panels():
-            off = switched_off()
+            # Of the second panel only for who has it.
+            off = [name for name in switched_off() if name != WAY_NAME or len(drawing) == 3]
             if off:
                 return SWITCHED_OFF % in_words(off)
         if not self.running():
             return NO_GAME
-        sent = [one.sent for one in (self, self.beside) if one.sent is not None]
+        sent = [one.sent for one in drawing if one.sent is not None]
         if not sent:
             return NOT_SENT_YET
         count, at = max(sent, key=lambda one: one[1])
@@ -808,7 +847,10 @@ class HereOverGame(OverGame):
     def _shopping(self) -> bool:
         """There are stops to buy at, and the tracker's lines say which is next."""
         route = getattr(self.tracker, "route", None)
-        return route is not None and self.beside.on() and route.shopping()
+        if route is None or not self.beside.on() or not route.shopping():
+            return False
+        # With the stop in the second panel there is only a build to keep the place for.
+        return self.beside.has or not self.beside_the_way()
 
     def has_the_screen(self) -> bool:
         if not self.on():
@@ -826,6 +868,8 @@ class HereOverGame(OverGame):
 
     def places(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
         super().places(menu, tk, held, safely)
+        if self.beside_the_way():
+            self.way.places(menu, tk, held, safely)  # type: ignore[union-attr]
         if not self.on() or not self.draws_panels():
             return
         notes = tk.BooleanVar(menu, self.says_notes())
@@ -844,6 +888,8 @@ class HereOverGame(OverGame):
             self.note(one)
         example = self.example()
         told = panels.EXAMPLE if example else self.told_safely()
+        if self.beside_the_way():
+            told = panels.beside_the_way(told)
         note = panels.EXAMPLE_NOTE if example else self.notes.now() if self.says_notes() else None
         out: "dict[str, Any]" = {}
         if example or self.has_the_screen() or not (self.beside.on() and self.beside.has):
@@ -874,3 +920,84 @@ class HereOverGame(OverGame):
         if not self.on() or (not self.has_the_screen() and self.beside.on() and self.beside.has):
             return out
         return {**lines_here(self.told()[0], place), **out}
+
+
+class WayOverGame(OverGame):
+    """The second panel: where next, and what they carry (edfinder_way.py says what it goes by). It is on the side
+    that the first has not, in EDMCModernOverlay alone, and only for who ticks its box. Then it is there while either
+    of the other two is switched on, and only what those say is moved here: with the planets switched off no
+    planet is said here, and with the tracker's no stop to buy at and no carrier's goods.
+
+    ``way_told`` makes what it says of what the other two would: of the system, and the tracker's ``View``, None where that is switched
+    off. ``free``: whether nothing of the game's has its place on the screen."""
+
+    on_setting, moved_setting = WAY_SETTINGS
+    prefix = WAY_PREFIX
+
+    def __init__(self, first: HereOverGame, way_told: "Callable[[panels.Told, Any], panels.Way]", free: Callable[[], bool] = lambda: True):
+        super().__init__(first.tracker, first.look_for, first.running, first.clock)
+        self.first = first
+        self.way_told = way_told
+        self.free = free
+        first.way = self
+
+    def ticked(self) -> bool:
+        return self.choices.kept(self.on_setting) == YES
+
+    def on(self) -> bool:
+        return self.ticked() and self.there() and (self.first.on() or self.first.beside.on()) and self.draws_panels()
+
+    def choose(self, on: bool) -> None:
+        """Nothing is asked of ED-Finder for it. The other two are drawn anew at once, with its lines or without."""
+        self.choices.keep(self.on_setting, YES if on else "")
+        if self.begun:
+            self.begin()
+        for one in (self, self.first, self.first.beside):
+            one.wake.set()
+
+    def place(self) -> Place:
+        moved = MOVED.fullmatch(self.choices.kept(self.moved_setting))
+        across, down = (int(moved.group(1)), int(moved.group(2))) if moved else (0, 0)
+        return self._placed(RIGHT if self.first.place().side == LEFT else LEFT, across, down)
+
+    def _placed(self, side: str, across: int, down: int) -> Place:
+        return WayPlace(side, across, down)
+
+    def move_to(self, place: Place) -> None:
+        """Its side is not kept: it goes with the first panel's."""
+        self.choices.keep(self.moved_setting, "%d,%d" % (place.across, place.down))
+        self.wake.set()
+
+    def _define(self, side: str) -> None:
+        super()._define(RIGHT if side == LEFT else LEFT)
+
+    def places(self, menu: Any, tk: Any, held: list, safely: Callable[[Callable], Callable]) -> None:
+        inwards = "right" if self.place().side == LEFT else "left"
+        menu.add_separator()
+        for name, across, down in (("up a bit", 0, -1), ("down a bit", 0, 1), ("a bit to the %s" % inwards, 1, 0),
+                                   ("back to the edge", -ACROSS_MOST, 0)):
+            menu.add_command(label="%s: %s" % (WAY_NAME, name), command=safely(functools.partial(self.nudge, across, down)))
+
+    def example(self) -> bool:
+        return self.first.example()
+
+    def _panel(self, place: Place) -> "dict[str, Any]":
+        if self.example():
+            way = panels.EXAMPLE_WAY
+        elif not self.free():
+            return {}
+        else:
+            way = self._way_safely()
+        return panels.way_panel(way).drawn(self.prefix, *place.corner(), self.solid())
+
+    def _way_safely(self) -> "panels.Way":
+        """If it cannot be worked out nothing is said here, and Settings says what went wrong."""
+        told = self.first.told_safely()
+        if not self.first.on():
+            # What the tracker's panel says without the planets: the clocks, and what is on board.
+            told = panels.Told(clocks=told.clocks, unsold=told.unsold, perhaps_sold=told.perhaps_sold)
+        try:
+            return self.way_told(told, self.tracker.view() if self.first.beside.on() else None)
+        except Exception as failure:  # noqa: BLE001 - whatever it is, the other two are drawn
+            self.troubled(NOT_WORKED_OUT % ("where next and what you carry, %s" % said_by(failure)))
+            return panels.Way()
