@@ -1626,6 +1626,19 @@ describe('after a death', () => {
     // Taken again after the first death and lost with the second.
     expect(first).toHaveTextContent('Concha Labiata taken again');
     expect(first).toHaveTextContent('Stratum Tectonicas 95.1 M');
+    // The newest is open; the one before it is a line, and a press opens it.
+    expect(newest.tagName).toBe('SECTION');
+    expect(first).not.toHaveAttribute('open');
+    expect(
+      first.querySelector('summary')!.textContent!.replace(/\s+/gu, ' ').trim(),
+    ).toBe(
+      'Lost when Test Pilot died 1 hour ago 3 samples, 115 M, 2 to take again',
+    );
+    expect(
+      within(first).getAllByTestId('exo-lost-system')[0],
+    ).not.toBeVisible();
+    await fireEvent.click(first.querySelector('summary')!);
+    expect(within(first).getAllByTestId('exo-lost-system')[0]).toBeVisible();
     // What it means is said once, and one key is the large one.
     expect(newest).toHaveTextContent('They no longer count as sampled');
     expect(first).not.toHaveTextContent('They no longer count as sampled');

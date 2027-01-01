@@ -2207,6 +2207,26 @@ describe('the Haul page', () => {
       );
     });
 
+    it('leads to the guide where that stands on the page, and not to Account', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answerFor(257),
+        builds: [],
+        together: { goods: [], left_t: 0, to_buy_t: 0 },
+      });
+      render(HaulBoard);
+      expect(await screen.findByTestId('haul-empty')).toHaveTextContent(
+        'Set it up below',
+      );
+      const below = await screen.findByTestId('haul-set-up-below');
+      expect(screen.getByTestId('haul-plugin-line')).toHaveTextContent(
+        /^Plugin: no key on this account\. Set it up below$/u,
+      );
+      expect(screen.queryByTestId('haul-get-plugin')).toBeNull();
+      // It goes to the plugin's own heading, with the download and the key.
+      const [, id] = below.getAttribute('href')!.split('#');
+      expect(document.getElementById(id)).toHaveTextContent('The EDMC plugin');
+    });
+
     it('asks whether EDMC is running where a key was made and never used', async () => {
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       vi.mocked(api.getPluginKeys).mockResolvedValue([

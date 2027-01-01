@@ -189,6 +189,21 @@ describe('What a member meets first', () => {
             ),
           );
         });
+        if (width < 700) {
+          // The step has the whole width, and the two large figures come before
+          // the trips; a word that is explained wraps as its line does.
+          cy.get('[data-testid=haul-now]').should(([now]) => {
+            const box = (which: string) =>
+              now.querySelector(which)!.getBoundingClientRect();
+            expect(box('.haul-next').width).to.be.above(300);
+            expect(box('.haul-numbers').top).to.be.at.least(
+              box('.haul-next').bottom,
+            );
+            expect(box('.haul-trips').top).to.be.at.least(
+              box('.haul-numbers').bottom,
+            );
+          });
+        }
         cy.go('back');
         cy.contains('[data-testid=now-build] a', 'Where to buy').click();
         cy.location('pathname').should('eq', '/build/haul');

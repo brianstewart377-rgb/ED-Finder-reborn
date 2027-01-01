@@ -32,6 +32,15 @@ describe('a word with its meaning', () => {
     vi.restoreAllMocks();
   });
 
+  it('wraps as the line it stands in, and not in the middle as a button does', () => {
+    const source = readFileSync(
+      resolve('src/lib/features/explore/Term.svelte'),
+      'utf8',
+    );
+    const [, word] = /\n {2}\.term-word \{([^}]+)\}/u.exec(source)!;
+    expect(word).toMatch(/text-align: inherit;/u);
+  });
+
   it('shows its meaning to a tap, and hides it at the second', async () => {
     const word = show();
     await tap(word);

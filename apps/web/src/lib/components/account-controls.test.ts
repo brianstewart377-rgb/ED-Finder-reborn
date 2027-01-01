@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { flushSync } from 'svelte';
 import AccountControls from './AccountControls.svelte';
+import SignInKey from './SignInKey.svelte';
 
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -36,6 +38,20 @@ describe('shared account controls', () => {
       screen.getByRole('button', { name: 'Sign in with Frontier' }),
     );
     expect(auth.signIn).toHaveBeenCalledOnce();
+  });
+
+  it('is quiet while a card on the page has the orange key for it', () => {
+    render(AccountControls);
+    const top = () => screen.getAllByRole('button')[0];
+    expect(top()).toHaveClass('primary-button');
+    const card = render(SignInKey);
+    flushSync();
+    expect(top()).toHaveClass('quiet-button');
+    expect(top()).not.toHaveClass('primary-button');
+    expect(screen.getByTestId('sign-in-here')).toHaveClass('main');
+    card.unmount();
+    flushSync();
+    expect(top()).toHaveClass('primary-button');
   });
 
   it('waits for session discovery and lets a failed check retry', async () => {

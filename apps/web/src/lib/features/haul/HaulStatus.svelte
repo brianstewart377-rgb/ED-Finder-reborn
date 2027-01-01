@@ -12,10 +12,13 @@
   let {
     asking,
     onpcs,
+    guide = false,
   }: {
     asking: HaulAsking;
     /** Shows what each PC sends; not given while there is nothing listed. */
     onpcs?: () => void;
+    /** The plugin, its steps and its keys stand open on this page. */
+    guide?: boolean;
   } = $props();
 
   // A plugin that was never heard from: whether they have a key at all is
@@ -46,7 +49,11 @@
       label="Plugin"
       help="When ED-Finder's plugin for EDMC last sent something. Haul only learns what happens while the game and EDMC are running."
     />: {plugin.text}
-    {#if plugin.get}<a
+    {#if plugin.get && guide}<a
+        class="haul-text-button"
+        href="#plugin-keys-heading"
+        data-testid="haul-set-up-below">Set it up below</a
+      >{:else if plugin.get}<a
         class="haul-text-button"
         href={resolve('/account')}
         data-testid="haul-get-plugin"

@@ -122,7 +122,7 @@
 
 {#if table && answer}
   <section
-    class="kit-panel haul-now"
+    class={['kit-panel haul-now', { says: say !== null }]}
     bind:this={element}
     aria-labelledby="haul-needs-heading"
     data-testid="haul-now"
@@ -150,43 +150,40 @@
       <Gauge value={done} max={100} text={`${done}%`} label="done" />
     {/if}
     <div class="haul-about">
-      <h2 id="haul-needs-heading">
-        {about
-          ? buildTitle(about)
-          : allPlanned.length > 0
-            ? `Planned in ${active?.name}`
-            : `Ticked builds${at.inHere}`}{#if about?.system_name}<CopyText
-            text={about.system_name}
-          />{/if}
-      </h2>
-      <p data-testid="haul-about">
-        {#if estimated.length > 0 && (about || allPlanned.length > 0)}
-          <Term of="estimate" />
-        {:else if about}
-          {#if chosenShared}
-            <strong data-testid="haul-whose-build"
-              >{chosenShared.owner_name}'s build.</strong
-            >
+      <div class="haul-head">
+        <h2 id="haul-needs-heading">
+          {about
+            ? buildTitle(about)
+            : allPlanned.length > 0
+              ? `Planned in ${active?.name}`
+              : `Ticked builds${at.inHere}`}{#if about?.system_name}<CopyText
+              text={about.system_name}
+            />{/if}
+        </h2>
+        <p data-testid="haul-about">
+          {#if estimated.length > 0 && (about || allPlanned.length > 0)}
+            <Term of="estimate" />
+          {:else if about}
+            {#if chosenShared}
+              <strong data-testid="haul-whose-build"
+                >{chosenShared.owner_name}'s build.</strong
+              >
+            {/if}
+            <Term
+              label={readText(about).replace(/^a/u, 'A')}
+              help={`The game's own list from ${about.read_by ? 'the last docking' : 'your last docking'} there.`}
+            />
+          {:else}
+            <Term
+              label="Added up"
+              help="What is on your carrier is counted once."
+            />
+            {#if estimated.length > 0}{estimated.length === 1
+                ? '1 of them is only planned: an estimate.'
+                : `${estimated.length} of them are only planned: an estimate.`}{/if}
           {/if}
-          <Term
-            label={readText(about).replace(/^a/u, 'A')}
-            help={`The game's own list from ${about.read_by ? 'the last docking' : 'your last docking'} there.`}
-          />
-        {:else}
-          <Term
-            label="Added up"
-            help="What is on your carrier is counted once."
-          />
-          {#if estimated.length > 0}{estimated.length === 1
-              ? '1 of them is only planned: an estimate.'
-              : `${estimated.length} of them are only planned: an estimate.`}{/if}
-        {/if}
-      </p>
-      {#if at.aboardWantedElsewhere && !chosenBuild && allPlanned.length === 0}
-        <p data-testid="haul-aboard-elsewhere">
-          Ticked builds in other systems need some of what is aboard too.
         </p>
-      {/if}
+      </div>
       {#if say}
         <p class="haul-next" role="status" data-testid="haul-next">
           <strong>{say.what}</strong>
@@ -196,39 +193,46 @@
       {#if ahead?.room}
         <p class="haul-room" data-testid="haul-room-for-next">{ahead.room}</p>
       {/if}
-      {#if trips && table.goods.length > 0 && !next?.last}
-        <p class="haul-trips" data-testid="haul-trips">
-          <span><Term label="Trips left" help={trips.help} />:</span>
-          {#each trips.each as one, index (index)}
-            <span
-              >{one}{index < trips.each.length - 1 || trips.together
-                ? trips.either
-                  ? ', or '
-                  : ', '
-                : beforeNotKnown}</span
-            >
-          {/each}
-          {#if trips.together}
-            <span data-testid="haul-trips-together"
-              >{trips.together}{beforeNotKnown}</span
-            >
-          {/if}
-          {#if trips.notKnown.length}<span>{trips.notKnown.join(', ')}</span
-            >{/if}
-        </p>
-      {/if}
-      {#if about && !chosenShared && !isPlanned(about) && answer.sharing_ready}
-        {#key about.market_id}
-          <div class="haul-sharing">
-            <ShareBuild
-              marketId={about.market_id}
-              title={buildTitle(about)}
-              sharing={about.sharing}
-              onchanged={() => asking.refresh(true)}
-            />
-          </div>
-        {/key}
-      {/if}
+      <div class="haul-rest">
+        {#if trips && table.goods.length > 0 && !next?.last}
+          <p class="haul-trips" data-testid="haul-trips">
+            <span><Term label="Trips left" help={trips.help} />:</span>
+            {#each trips.each as one, index (index)}
+              <span
+                >{one}{index < trips.each.length - 1 || trips.together
+                  ? trips.either
+                    ? ', or '
+                    : ', '
+                  : beforeNotKnown}</span
+              >
+            {/each}
+            {#if trips.together}
+              <span data-testid="haul-trips-together"
+                >{trips.together}{beforeNotKnown}</span
+              >
+            {/if}
+            {#if trips.notKnown.length}<span>{trips.notKnown.join(', ')}</span
+              >{/if}
+          </p>
+        {/if}
+        {#if at.aboardWantedElsewhere && !chosenBuild && allPlanned.length === 0}
+          <p data-testid="haul-aboard-elsewhere">
+            Ticked builds in other systems need some of what is aboard too.
+          </p>
+        {/if}
+        {#if about && !chosenShared && !isPlanned(about) && answer.sharing_ready}
+          {#key about.market_id}
+            <div class="haul-sharing">
+              <ShareBuild
+                marketId={about.market_id}
+                title={buildTitle(about)}
+                sharing={about.sharing}
+                onchanged={() => asking.refresh(true)}
+              />
+            </div>
+          {/key}
+        {/if}
+      </div>
     </div>
     {#if table.goods.length > 0}
       <div class="haul-numbers">
@@ -418,8 +422,23 @@
       --big-number-size: 1.95rem;
       gap: 0.75rem;
     }
-    .haul-about {
-      flex-basis: 9rem;
+    .haul-about,
+    .haul-head {
+      flex: 1 1 9rem;
+      min-width: 0;
+    }
+    /* The step has the whole width under the dial, and the two large figures come
+       right after it. */
+    .says .haul-about {
+      display: contents;
+    }
+    .says .haul-about > p {
+      flex: 1 0 100%;
+      margin-top: 0;
+    }
+    .says .haul-rest {
+      flex: 1 0 100%;
+      order: 1;
     }
   }
   /* The narrowest phones, or larger letters. */
