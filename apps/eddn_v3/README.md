@@ -1,7 +1,7 @@
 # V3 EDDN station-sighting worker (`apps/eddn_v3`)
 
 **Running on the Raspberry Pi since 14 November 2026.** Its image is built with
-the others, its database changes are migrations `030`, `042`, `052`, `055`, `061` and `062`, and its
+the others, its database changes are migrations `030`, `042`, `052`, `055`, `061`, `062` and `070`, and its
 start-up file is `deploy/pi/eddn.yml`. The steps are in the main README, "The
 EDDN listener".
 
@@ -81,6 +81,14 @@ station state:
    knows as much (`spansh_delta/haul_markets.py`), so the table stays at
    about a day's stations. `markets_total` counts them by what became of them,
    `markets_unknown_total` those of no station known.
+
+   Since migration `070` the same row also has what the station pays for the 20
+   mined goods of `shared_contracts/mined_goods.py` and how many tonnes of each it
+   wants, from the same message and in the same write. There are no more rows for it.
+   A demand of 1 is left out: the game lists that for goods the station itself sells.
+   A mined good with an odd figure leaves only these three lists empty, and the shelf
+   is kept. Until `070` is applied the rows are as before; the columns are looked for
+   once a minute, and the health line says that they are missing.
 
    And who runs members' systems, `system_seen` (migration `062`): with every
    jump into a system people live in, with a carrier's jump and with starting the

@@ -59,6 +59,7 @@ from edfinder_api.routers.auth import (
 )
 from edfinder_api.routers.map import router as map_router
 from edfinder_api.routers.members import router as members_router
+from edfinder_api.routers.mining import router as mining_router
 from edfinder_api.routers.meta import router as meta_router
 from edfinder_api.routers.search import router as search_router
 from edfinder_api.routers.find_economy import router as find_economy_router
@@ -394,6 +395,7 @@ app.include_router(v3_journal_contributions_router)
 app.include_router(journal_trips_router)
 app.include_router(journal_year_router)
 app.include_router(journal_on_map_router)
+app.include_router(mining_router)
 app.include_router(rare_stars_router)
 app.include_router(plugin_keys_router)
 app.include_router(plugin_events_router)

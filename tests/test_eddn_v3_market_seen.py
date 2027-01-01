@@ -23,6 +23,7 @@ import pytest
 
 from spansh_delta import commodities
 from tests import test_eddn_v3_station_sightings_pg18 as pg18
+from tests import test_mining_markets as mining
 from tests.test_eddn_v3_worker import REAL, WINDOW, compress
 from tests.test_haul_page import database  # noqa: F401
 from tests.test_haul_sellers import markets  # noqa: F401
@@ -30,9 +31,9 @@ from tests.test_plugin_events import events_database  # noqa: F401
 
 from edfinder_observe.config import WorkerConfig
 from edfinder_observe.eddn_docked import Filtered, normalise_docked, parse_timestamp
-from edfinder_observe.market_seen import MOVED, REFRESH, Market, MarketSeen, Place, normalise_market, place_of, worth_writing
+from edfinder_observe.market_seen import LIST_SECONDS, MINED, NO_COLUMNS_SECONDS, MOVED, REFRESH, Market, MarketSeen, Place, normalise_market, place_of, worth_writing
 from edfinder_observe.metrics import Metrics
-from edfinder_observe.sightings import OBSERVER_ROLE, SightingRejected, WriteResult, configure_observer_session
+from edfinder_observe.sightings import OBSERVER_ROLE, SightingRejected, WriteResult, configure_observer_session, record_sightings
 from edfinder_observe.station_seen import StationSeen
 from edfinder_observe.worker import PostgresWriter, Worker
 
@@ -86,7 +87,7 @@ def test_a_real_market_gives_the_building_goods_on_its_shelf_and_no_others(why):
     assert (one.market_id, one.at) == (REAL_MARKETS[why]["message"]["marketId"],
                                        parse_timestamp(REAL_MARKETS[why]["message"]["timestamp"]))
     # Nothing else is taken: not the name, not who sent it.
-    assert set(one.__slots__) == {"market_id", "at", "goods"}
+    assert set(one.__slots__) == {"market_id", "at", "goods", "wanted"} and one.wanted is None
 
 
 def test_the_real_shelf_is_the_same_from_both_tools_and_then_two_goods_are_gone():
@@ -137,6 +138,65 @@ def test_a_good_listed_twice_counts_once_by_the_line_that_has_stock():
     wanted_too = {**first, "stock": 0, "buyPrice": 0}
     for both in ([wanted_too, *goods], [*goods, wanted_too]):
         assert read(changed(commodities=both)).goods == read(REAL_MARKETS[FRONTIERS]).goods
+
+
+# -- what it pays for mined goods (migration 070) -------------------------------------------------
+
+DUG = mining.NUMBERS
+
+
+def a_real_port() -> dict:
+    """A station of the real records that wants several mined goods."""
+    return mining.a_buyer(mining.real_records())
+
+
+def heard(**message) -> dict:
+    """The real message, with the whole market of a real port as Spansh has it in the words of the live feed."""
+    symbols = {good.commodity_id: good.symbol for good in commodities.read()}
+    return changed(commodities=[
+        {"name": symbols[good["commodityId"]], "buyPrice": good["buyPrice"], "stock": good["supply"], "sellPrice": good["sellPrice"],
+         "demand": good["demand"], "meanPrice": 0, "stockBracket": 0, "demandBracket": 0}
+        for good in a_real_port()["market"]["commodities"] if good["commodityId"] in symbols], **message)
+
+
+def read_both(frame: dict) -> Market:
+    return normalise_market(frame, NUMBERS, received_at=sent_at(frame), mined=DUG, **WINDOW)
+
+
+def test_what_a_real_port_wants_of_the_mined_goods_is_read_beside_its_shelf():
+    one = read_both(heard())
+    assert {number: (price, tonnes) for number, price, tonnes in one.wanted} == mining.wanted(a_real_port()) and len(one.wanted) > 2
+    assert one.goods == read(heard()).goods
+    # The live feed's own message has one of them, which a carrier burns too.
+    assert read_both(REAL_MARKETS[FRONTIERS]).wanted == ((DUG["tritium"], 54059, 3189),)
+    # Nothing wanted is said, and is not the same as not read.
+    assert read_both(changed(commodities=[])).wanted == ()
+
+
+@pytest.mark.parametrize("odd", [{"demand": None}, {"demand": "3"}, {"sellPrice": -1}, {"sellPrice": None}])
+def test_an_odd_figure_of_a_mined_good_costs_the_shelf_nothing(odd):
+    frame = heard()
+    goods = frame["message"]["commodities"]
+    first = next(good for good in goods if good["name"] in DUG and good["demand"] > 1)
+    one = read_both(changed(commodities=[{**good, **odd} if good is first else good for good in goods]))
+    assert one.wanted is None and one.goods == read(frame).goods
+
+
+@pytest.mark.parametrize("figures, wanted", [
+    ((500, 1), ()), ((500, 0), ()), ((0, 90), ()), ((500, 2), ((DUG["gold"], 500, 2),))])
+def test_a_demand_of_one_or_a_price_of_nothing_is_no_demand(figures, wanted):
+    price, tonnes = figures
+    good = {"name": "gold", "buyPrice": 0, "stock": 0, "sellPrice": price, "demand": tonnes}
+    assert read_both(changed(commodities=[good])).wanted == wanted
+
+
+@pytest.mark.parametrize("before, now, write", [
+    (((1, 9, 400),), ((1, 9, 301),), False), (((1, 9, 400),), ((1, 9, 299),), True), (((1, 9, 400),), (), True),
+    ((), ((1, 9, 400),), True), (((1, 9, 400),), ((1, 99, 400),), False), (None, ((1, 9, 400),), False), (((1, 9, 400),), None, False)])
+def test_within_the_quarter_of_an_hour_it_is_written_when_what_is_wanted_moved(before, now, write):
+    held, said = Market(1, AT, HELD.goods, before), Market(1, AT + MINUTE, HELD.goods, now)
+    assert worth_writing(held, said) is write
+    assert worth_writing(held, replace(said, at=AT + REFRESH))
 
 
 # -- when it is worth a write ---------------------------------------------------------------------
@@ -274,6 +334,7 @@ def test_a_station_gets_one_row_that_is_written_over_with_what_is_newer(markets)
         offer(FRONTIERS)
         assert writer([docking()]).inserted == 1 and metrics.markets_no_table
         markets.execute(MIGRATION.read_text(encoding="utf-8"))
+        markets.execute(mining.MIGRATION.read_text(encoding="utf-8"))
         writer([docking(minutes=1)])
         assert not metrics.markets_no_table and seen._numbers == NUMBERS
         # The same shelf from two tools is one row, with the station as its docking had it.
@@ -341,7 +402,7 @@ def test_the_listeners_role_can_add_and_write_over_and_never_remove_and_no_colum
         "SELECT column_name FROM information_schema.columns WHERE table_schema = 'v3_observe' "
         "AND table_name = 'market_seen'").fetchall()}
     assert columns == {"market_id", "system_id64", "market_at", "station_name", "station_type", "largest_pad",
-                       "distance_to_arrival_ls", "goods", "buy_prices", "stock"}
+                       "distance_to_arrival_ls", "goods", "buy_prices", "stock", "wanted", "sell_prices", "demand"}
     with markets.transaction(force_rollback=True):
         configure_observer_session(markets)
         with pytest.raises(psycopg.errors.InsufficientPrivilege), markets.transaction():
@@ -350,3 +411,89 @@ def test_the_listeners_role_can_add_and_write_over_and_never_remove_and_no_colum
         with pytest.raises(psycopg.errors.CheckViolation):
             markets.execute("INSERT INTO v3_observe.market_seen (market_id, system_id64, market_at, station_name, goods, "
                             "buy_prices, stock) VALUES (3, 2, now(), 'Test Port 1', %s)" % odd)
+
+
+class Asked:
+    """The connection, with every statement written down."""
+
+    def __init__(self, connection):
+        self.connection, self.said = connection, []
+
+    def execute(self, statement, *values):
+        self.said.append(statement)
+        return self.connection.execute(statement, *values)
+
+    def __getattr__(self, name):
+        return getattr(self.connection, name)
+
+
+WANTED = "SELECT market_at, goods, wanted, sell_prices, demand FROM v3_observe.market_seen WHERE market_id = %s"
+
+
+@pytest.mark.db
+def test_what_it_pays_is_kept_in_the_same_row_from_the_minute_the_columns_are_there(markets):  # noqa: F811
+    """The new listener on the old table, the migration put in under it, and a row an older listener wrote."""
+    now = [0.0]
+    metrics = Metrics()
+    seen = MarketSeen(metrics, clock=lambda: now[0])
+    asked = Asked(markets)
+    try:
+        markets.execute(mining.BEFORE_070)
+        markets.execute("DELETE FROM v3_observe.market_seen")
+        configure_observer_session(markets)
+        record_sightings(markets, [docking()])
+        for setting in ("ROLE", "lock_timeout", "statement_timeout"):
+            markets.execute(f"RESET {setting}")
+
+        def say(minutes: int, frame: dict | None = None) -> None:
+            frame = frame or heard(timestamp=(AT + minutes * MINUTE).isoformat().replace("+00:00", "Z"))
+            seen.offer(frame, max(sent_at(frame), AT + minutes * MINUTE))
+            asked.said.clear()
+            seen.record(asked, [])
+            assert metrics.market_failures_total == 0
+
+        seen.record(asked, [])
+        assert metrics.stations().endswith("waiting for migration 070.")
+        say(1)
+        shelf_alone = markets.execute("SELECT market_at, goods FROM v3_observe.market_seen").fetchall()
+        assert [(at, tuple(goods)) for at, goods in shelf_alone] == [(AT + MINUTE, tuple(good[0] for good in read(heard()).goods))]
+        markets.execute(mining.MIGRATION.read_text(encoding="utf-8"))
+        assert NO_COLUMNS_SECONDS == 60
+        # Not asked again within the minute; then it is, and the next market has both.
+        now[0] = NO_COLUMNS_SECONDS - 1
+        say(20)
+        assert markets.execute(WANTED, (PORT,)).fetchone()[2:] == (None, None, None) and seen._mined is None
+        now[0] = NO_COLUMNS_SECONDS
+        seen.record(asked, [])
+        assert "070" not in metrics.stations()
+        say(40)
+        at, goods, *lists = markets.execute(WANTED, (PORT,)).fetchone()
+        assert (at, goods) == (AT + 40 * MINUTE, [good[0] for good in read(heard()).goods])
+        assert {good: (price, tonnes) for good, price, tonnes in zip(*lists, strict=True)} == mining.wanted(a_real_port())
+        # Two looks at the database for a market and one write, as before.
+        assert len(asked.said) == 2 and metrics.market_rows_written_total == 3
+        # The same again five minutes on is not written; a demand that fell by half is.
+        say(45)
+        assert metrics.market_rows_written_total == 3
+        less = heard(timestamp=(AT + 46 * MINUTE).isoformat().replace("+00:00", "Z"))
+        for good in less["message"]["commodities"]:
+            if good["name"] in DUG and good["demand"] > 3:
+                good["demand"] //= 2
+        say(46, less)
+        assert metrics.market_rows_written_total == 4
+        assert markets.execute(WANTED, (PORT,)).fetchone()[4] == [tonnes for _, _, tonnes in read_both(less).wanted]
+        # The list is asked for again after hours, not each minute.
+        now[0] = NO_COLUMNS_SECONDS + LIST_SECONDS - 1
+        seen.record(asked, [])
+        asked.said.clear()
+        seen.record(asked, [])
+        assert asked.said == []
+        # With one good gone from the list nothing is said of any, rather than that it is not wanted.
+        markets.execute("UPDATE v3_vocab.commodity SET active = false WHERE symbol = 'platinum'")
+        now[0] += LIST_SECONDS
+        seen.record(asked, [])
+        assert metrics.stations().endswith("missing from the site's list of goods.") and "070" not in metrics.stations()
+        assert seen._mined is None and set(DUG) == set(MINED)
+    finally:
+        markets.execute(mining.MIGRATION.read_text(encoding="utf-8"))
+        markets.execute("DELETE FROM v3_observe.market_seen")

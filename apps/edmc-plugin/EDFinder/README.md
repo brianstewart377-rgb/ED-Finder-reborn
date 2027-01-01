@@ -576,20 +576,23 @@ where an enemy Stronghold Carrier is, they say that there are none.
 
 **After a sale** it says what each good gave, how many merits a ton, and how many credits one merit took, and a short
 note at the top says the sum: **+10,754 merits**. While you have more to sell, that leads, with **Sold so far** below it. **none came** stands
-beside a sale that the game gave no merits for. **This evening** adds up your runs on this PC, from the second on. What
-another thing gave you in the same second, a weekly reward say, is not taken for a sale's.
+beside a sale that the game gave no merits for. **This evening** adds up your runs on this PC, from the second on. **not clear**
+stands beside a sale where merits came at that moment that do not fit it, a weekly reward say. What the plugin cannot see is another
+thing's merits that fit by chance, just after a sale that gave none.
 
 **About how many.** Merits follow the credits of the sale, whatever the good. Your own power's system gives 1 merit for 2,560 credits
 while it is under attack, and 1 merit for 4,100 credits while it is quiet. Both were measured in a member's own sales (38 sales, 2026).
-Under attack means that at least half as much was done against the system this week as for it; quiet, less than a tenth. Between the
+Under attack means that at least half as much was done against the system this week as for it, and at least 10,000 points; quiet, less
+than a tenth. Between the
 two it shows both ends. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
 measured. For another power's system nobody has measured it, so there is no figure. If the market wants less than four
 times your load, the price may drop as you sell.
 
 **Your own sales** take the place of those figures from the first one on: then it says **By your own sales here**, or **in systems like this**:
-yours under attack, yours quiet, a free one, another power's. At its first start the plugin reads them from the journals of the last 14 days.
+yours under attack, yours quiet, a free one, another power's. It goes by the middle one of your newest five visits, so that one
+odd visit changes little. At its first start the plugin reads them from the journals of the last 14 days.
 What your newest 40 visits gave is kept in EDMC's settings on this PC: the time, the system's number, which of the four it was, the
-credits and the merits.
+credits, the merits and the number of sales.
 
 **How it knows where you mined.** The game writes that nowhere. It writes one line for each ton your refinery makes, and the plugin
 counts those by the system you were in. When EDMC starts it reads the journals of the last 14 days on this PC for it. What you

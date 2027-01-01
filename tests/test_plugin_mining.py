@@ -109,7 +109,7 @@ def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
     # Sold elsewhere, where a power holds the system.
     (system(), system(2, "Achenar", 12.34), "No merits for this hold",
      "You mined it in Example System. Merits come only when it is sold in the same system, players say. It pays in Example System, 12.3 ly from here, "
-     "or in a free system within 30 ly of it."),
+     "or, players say, in a free system within 30 ly of it."),
     (system(ControllingPower=THEM), system(2, "Achenar", 12.34, ControllingPower=THEM), "No merits for this hold",
      "You mined it in Example System. Merits come only when it is sold in the same system, players say. It pays in Example System, 12.3 ly from here."),
     (system(**FREE), system(2, "Achenar", 12.34), "No merits for this hold",
@@ -117,7 +117,7 @@ def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
      "Goods from there give none anywhere, players say."),
     # No power has a hand in the system.
     (system(), system(2, "Achenar", 12.34, **NO_POWER), "No merits for this hold",
-     "No power has a hand in this system, so a sale here gives none. It pays in Example System, 12.3 ly from here, or in a free system within 30 ly of it."),
+     "No power has a hand in this system, so a sale here gives none. It pays in Example System, 12.3 ly from here, or, players say, in a free system within 30 ly of it."),
     # A free system: from a Stronghold up to 30 ly, from a Fortified system up to 20.
     (system(), system(2, "Achenar", 29.9, **FREE), "Merits: yes", "Mined in reach of this free system, in one of your power's. That counts, players say."),
     (system(PowerplayState="Fortified"), system(2, "Achenar", 19.9, **FREE), "Merits: yes", "Mined in reach of this free system, in one of your power's. That counts, players say."),
@@ -394,6 +394,9 @@ def test_the_figure_for_the_real_run_is_what_the_real_run_gave(tmp_path):
     (30_000, 2_999, "All 50 t: 9.1 M, about 2,200 merits", "Quiet: likely pays least. 1 merit for 4,100 credits."),
     (0, 0, "All 50 t: 9.1 M, about 2,200 merits", "Quiet: likely pays least. 1 merit for 4,100 credits."),
     (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
+    (0, 10_000, "All 50 t: 9.1 M, about 3,500 merits", "Under attack: likely pays best. 1 merit for 2,560 credits."),
     (30_000, 14_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
     (None, None, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Between under attack and quiet: 1 merit for 2,560 to 4,100 credits."),
 ])

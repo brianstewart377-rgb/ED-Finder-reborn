@@ -51,7 +51,8 @@ Which goods count for builds is the commodity list's ``construction`` flag
 written before ``commodities.CONSTRUCTION_LIST_SINCE`` is written again when
 next read, so a change to that list reaches every station.
 
-Only the tables of migration 034 are touched. Where 034 is not applied the run
+On the way it also keeps what the stations PAY for mined goods (migration 070), from the same
+records: ``mining_markets.py``. Otherwise only the tables of migration 034 are touched. Where 034 is not applied the run
 says so and does nothing. All SQL is parameterised.
 
 Before the markets, the command keeps the night's reading of the factions of
@@ -76,8 +77,10 @@ import psycopg
 
 from . import apply as galaxy
 from . import commodities
-from . import faction_history, population_history
+from . import faction_history, mining_markets, population_history
 from .stream import SpanshStream
+
+from shared_contracts.mined_goods import NO_DEMAND
 
 BATCH_STATIONS = 2_000
 REMOVE_BATCH = 5_000
@@ -135,6 +138,8 @@ class Station:
     market_updated_at: datetime
     # (commodity_id, buy_price, supply) for each of Haul's goods in stock.
     goods: tuple[tuple[int, int, int], ...]
+    # (commodity_id, sell_price, demand) for each mined good it wants.
+    wants: tuple[tuple[int, int, int], ...] = ()
 
 
 def listed_stations(system: Mapping[str, Any]) -> Iterator[Any]:
@@ -149,9 +154,10 @@ def listed_stations(system: Mapping[str, Any]) -> Iterator[Any]:
             yield from at_body
 
 
-def stations_of(system: Mapping[str, Any], kept: frozenset[int]) -> Iterator[Station]:
+def stations_of(system: Mapping[str, Any], kept: frozenset[int],
+                mined: frozenset[int] = frozenset()) -> Iterator[Station]:
     """The fixed stations with a market in one system of the file, in orbit
-    and on the ground."""
+    and on the ground: what each sells of ``kept`` and wants of ``mined``."""
     system_id64 = system.get("id64")
     if isinstance(system_id64, bool) or not isinstance(system_id64, int) or system_id64 <= 0:
         return
@@ -168,11 +174,15 @@ def stations_of(system: Mapping[str, Any], kept: frozenset[int]) -> Iterator[Sta
         updated = _time(market.get("updateTime"))
         if updated is None:
             continue
-        goods = {}
+        goods, wants = {}, {}
         for good in market.get("commodities") or []:
             if not isinstance(good, Mapping):
                 continue
             commodity_id = good.get("commodityId")
+            if commodity_id in mined:
+                demand, pays = _whole(good.get("demand"), MAX_SUPPLY), _whole(good.get("sellPrice"), MAX_PRICE)
+                if pays and demand is not None and demand > NO_DEMAND:
+                    wants[commodity_id] = (commodity_id, pays, demand)
             if commodity_id not in kept:
                 continue
             supply, price = _whole(good.get("supply"), MAX_SUPPLY), _whole(good.get("buyPrice"), MAX_PRICE)
@@ -185,7 +195,7 @@ def stations_of(system: Mapping[str, Any], kept: frozenset[int]) -> Iterator[Sta
         yield Station(market_id, system_id64, name.strip()[:200],
                       kind.strip()[:60] if isinstance(kind, str) and kind.strip() else None,
                       largest_pad(station.get("landingPads")), distance, updated,
-                      tuple(goods[key] for key in sorted(goods)))
+                      tuple(goods[key] for key in sorted(goods)), tuple(wants[key] for key in sorted(wants)))
 
 
 @dataclass
@@ -209,6 +219,8 @@ class MarketsReport:
     seconds: float = 0.0
     commodities: commodities.CommoditiesReport | None = None
     construction_goods: int = 0
+    # What the stations pay for mined goods, kept on the way.
+    mining: mining_markets.MiningMarkets | None = None
 
     def as_dict(self) -> dict[str, Any]:
         if self.skipped is not None:
@@ -220,7 +232,8 @@ class MarketsReport:
                 "stations_removed": self.stations_removed, "seen_cleared": self.seen_cleared,
                 "whole_file": self.whole_file,
                 "stopped_at_time_limit": self.stopped_at_time_limit, "seconds": round(self.seconds, 1),
-                "construction_goods": self.construction_goods}
+                "construction_goods": self.construction_goods,
+                "mining": self.mining.as_dict() if self.mining is not None else None}
 
     def lines(self) -> list[str]:
         if self.skipped is not None:
@@ -237,6 +250,8 @@ class MarketsReport:
             row("  that sell tritium, which is now kept too:", self.fuel_added),
             row("Goods in stock written:", self.goods_written),
         ]
+        if self.mining is not None:
+            out += self.mining.lines(self.whole_file)
         if self.whole_file:
             out.append(row("Stations no longer in the file, removed:", self.stations_removed))
             out.append(row("Markets players saw that the file has now, cleared:", self.seen_cleared))
@@ -280,6 +295,8 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
     (report.fill_id,) = connection.execute(
         "INSERT INTO v3_state.haul_market_fill (file_modified_at) VALUES (%s) RETURNING fill_id",
         (file_modified_at,)).fetchone()
+    report.mining = mining = mining_markets.start(connection, file_modified_at)
+    haul_goods = construction | fuel
     deadline = None if minutes is None else started + minutes * 60
     seen: set[int] = set()
     batch: list[Station] = []
@@ -290,6 +307,7 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
         if deadline is not None and time.monotonic() >= deadline:
             if batch:
                 _write(connection, report, batch, fuel)
+                mining.keep(connection, batch)
             report.stopped_at_time_limit = True
             break
         system = next(reading, None)
@@ -297,13 +315,14 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
             finished_reading = True
         else:
             report.systems_read += 1
-            for station in stations_of(system, construction | fuel):
+            for station in stations_of(system, haul_goods, mining.goods_in(system.get("id64"))):
                 if station.market_id in seen:
                     continue
                 seen.add(station.market_id)
                 batch.append(station)
         if batch and (finished_reading or len(batch) >= BATCH_STATIONS):
             _write(connection, report, batch, fuel)
+            mining.keep(connection, batch)
             batch = []
             if progress and time.monotonic() - last_said >= galaxy.PROGRESS_SECONDS:
                 last_said = time.monotonic()
@@ -315,6 +334,11 @@ def keep(connection: psycopg.Connection[Any], path: Path, file_modified_at: date
     if finished_reading:
         report.whole_file = True
         report.stations_removed = _remove_missing(connection, seen)
+        if mining.at_work:
+            try:
+                mining.removed = _remove_missing(connection, seen, mining_markets.TABLE)
+            except psycopg.Error as error:
+                mining.failed = galaxy._reason(error)
         connection.execute(
             "UPDATE v3_state.haul_market_fill SET finished_at = greatest(now(), started_at) WHERE fill_id = %s",
             (report.fill_id,))
@@ -390,13 +414,14 @@ def _write(connection: psycopg.Connection[Any], report: MarketsReport, batch: Se
             (report.stations_read, report.stations_written + report.stations_dropped, report.fill_id))
 
 
-def _remove_missing(connection: psycopg.Connection[Any], seen: set[int]) -> int:
-    """Remove, in batches, the stations Haul holds that the file no longer
+def _remove_missing(connection: psycopg.Connection[Any], seen: set[int],
+                    table: str = "v3_state.haul_market_station") -> int:
+    """Remove, in batches, the stations a table holds that the file no longer
     has. Read in market-number order; one transaction per batch."""
     removed, after = 0, 0
     while True:
         ids = [row[0] for row in connection.execute(
-            "SELECT market_id FROM v3_state.haul_market_station WHERE market_id > %s "
+            f"SELECT market_id FROM {table} WHERE market_id > %s "
             "ORDER BY market_id LIMIT %s", (after, REMOVE_BATCH)).fetchall()]
         if not ids:
             return removed
@@ -404,16 +429,22 @@ def _remove_missing(connection: psycopg.Connection[Any], seen: set[int]) -> int:
         gone = [market_id for market_id in ids if market_id not in seen]
         if gone:
             removed += connection.execute(
-                "DELETE FROM v3_state.haul_market_station WHERE market_id = ANY(%s::bigint[])", (gone,)).rowcount
+                f"DELETE FROM {table} WHERE market_id = ANY(%s::bigint[])", (gone,)).rowcount
 
 
 def _clear_seen(connection: psycopg.Connection[Any], file_modified_at: datetime) -> int:
     """Take out, a thousand stations at a time, what players saw of the markets
-    before the file was made. Not where the file still has an older reading: then
-    the player's is the newer one, and stays. A row the listener writes over
+    before the file was made. Not where the file still has an older reading, of what
+    it sells or of what it pays for mined goods: then the player's is the newer one, and stays. A row the listener writes over
     meanwhile is newer than the file, and stays too."""
     if not connection.execute("SELECT to_regclass('v3_observe.market_seen') IS NOT NULL").fetchone()[0]:
         return 0
+    older = ["v3_state.haul_market_station"]
+    if connection.execute("SELECT to_regclass(%s) IS NOT NULL", (mining_markets.TABLE,)).fetchone()[0]:
+        older.append(mining_markets.TABLE)
+    still_newer = "".join(
+        f" AND NOT EXISTS (SELECT 1 FROM {table} s WHERE s.market_id = f.market_id AND s.market_updated_at < f.market_at)"
+        for table in older)
     cleared, after = 0, 0
     while True:
         ids = [row[0] for row in connection.execute(
@@ -423,9 +454,8 @@ def _clear_seen(connection: psycopg.Connection[Any], file_modified_at: datetime)
             return cleared
         after = ids[-1]
         cleared += connection.execute(
-            "DELETE FROM v3_observe.market_seen f WHERE f.market_id = ANY(%s::bigint[]) AND f.market_at <= %s "
-            "AND NOT EXISTS (SELECT 1 FROM v3_state.haul_market_station s "
-            "                 WHERE s.market_id = f.market_id AND s.market_updated_at < f.market_at)",
+            "DELETE FROM v3_observe.market_seen f WHERE f.market_id = ANY(%s::bigint[]) AND f.market_at <= %s"
+            + still_newer,
             (ids, file_modified_at - FILE_TAKES)).rowcount
 
 
@@ -493,6 +523,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
     if report.commodities is not None and report.commodities.failed:
         failures.append(f"Haul's list of goods is not up to date: {report.commodities.failed}.")
+    if report.mining is not None and report.mining.failed:
+        failures.append(f"What stations pay for mined goods is not up to date: {report.mining.failed}.")
     for line in report.lines():
         galaxy.say(line)
     if os.environ.get("EDFINDER_GALAXY_JSON") == "1":

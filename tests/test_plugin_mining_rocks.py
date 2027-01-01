@@ -23,7 +23,7 @@ from tests.test_plugin_tracker import hauler, site  # noqa: F401 - fixtures
 
 ROCK, AGAIN = [line for line in RUN if line["event"] == "ProspectedAsteroid"]
 GREEN, QUIET, RED, WHITE = panels.GREEN, panels.QUIET, panels.RED, panels.WHITE
-PAYS_HERE = "For merits sell it in this system, or in a free system within 30 ly."
+PAYS_HERE = "For merits sell it in this system, or, players say, in a free system within 30 ly."
 
 
 def rock(core=None, **shares):
@@ -67,6 +67,21 @@ def test_the_hold_the_tons_an_hour_when_it_is_full_and_the_limpets():
     assert full[-1] in "05", "no more exact than five minutes"
 
 
+def test_each_limpet_that_goes_makes_room_for_a_ton():
+    def hours(room, limpets, gone, rate=120.0):
+        dig = mining.Dig(0.0)
+        dig.limpets = [float(n) for n in range(1, gone + 1)]
+        return dig.hours_to_full(900.0, room, limpets, rate)
+    # 100 t of room at 120 t an hour: 50 minutes with no limpet used; with 48 an hour it is 1 hour 23 minutes.
+    assert round(hours(100, 120, 0) * 60) == 50 and round(hours(100, 120, 12) * 60) == 83
+    # They run out before: then all of their room is used, and no more.
+    assert hours(100, 20, 12) == hours(100, 20, 200) == 1.0
+    one = started().say(rock(Platinum=18.2), *[{"event": "LaunchDrone", "Type": "Collection"}] * 2)
+    assert len(one.one.each[MY_FID].dig.limpets) == 2
+    one = started().say({"event": "LaunchDrone", "Type": "Hatchbreaker"})
+    assert one.lines() == []
+
+
 def test_the_rate_is_that_of_the_last_minutes_and_not_said_too_soon():
     assert row(ship(digs(4, 600), platinum=4), "an hour") is None, "4 t tell nothing"
     assert row(ship(digs(20, 290), platinum=20), "an hour") is None, "nor do five minutes that are not over"
@@ -99,7 +114,7 @@ def test_few_limpets_and_none_are_red():
 
 @pytest.mark.parametrize("where, said, colour", [
     (system(), PAYS_HERE, QUIET),
-    (system(PowerplayState="Fortified"), "For merits sell it in this system, or in a free system within 20 ly.", QUIET),
+    (system(PowerplayState="Fortified"), "For merits sell it in this system, or, players say, in a free system within 20 ly.", QUIET),
     (system(PowerplayState="Exploited"), "For merits sell it in this system.", QUIET),
     (system(ControllingPower=THEM), "For merits sell it in this system, players say. Other Power 1 holds it.", QUIET),
     (system(**FREE), "No power holds this system. Goods from here give no merits anywhere, players say.", RED),
