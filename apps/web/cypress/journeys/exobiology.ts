@@ -580,9 +580,10 @@ describe('What a member does on the Exobiology page', () => {
             words: 'Sample again: Concha Labiata on A 3; Frutexa Acus on A 2',
           });
         });
-      // Nothing is on board, and it is said once.
+      // What the other commander carries stands under it, and the death is
+      // said once.
       cy.get('[data-testid=exo-lose]')
-        .should('contain.text', 'You are carrying nothing to lose')
+        .should('contain.text', 'Test Pilot  nothing worth selling')
         .and('not.contain.text', 'You last died');
       cy.injectAxe();
       cy.checkA11y();
