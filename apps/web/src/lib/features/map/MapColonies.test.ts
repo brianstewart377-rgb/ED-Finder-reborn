@@ -680,7 +680,7 @@ describe('on a phone', () => {
       [...document.querySelectorAll('.on-phone [data-map-view]')].map(
         (one) => one.textContent,
       ),
-    ).toEqual(['Exobiology', 'Exploring', 'Colonies']);
+    ).toEqual(['Exobiology', 'Exploring', 'Colonies', 'Hauling']);
     await fireEvent.click(key('Key and list'));
     await waitFor(() => expect(many('result-not-yet')).toBe('1'));
     const line = document.querySelector<HTMLElement>(

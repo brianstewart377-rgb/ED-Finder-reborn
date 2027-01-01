@@ -2083,7 +2083,7 @@ describe('Where to buy on the map', () => {
   it('opens on the numbered stops, with what to buy at each, and asks the site for nothing', async () => {
     aMember();
     hand();
-    open(`/map?buy=${SITE}`);
+    open(`/map?buy=${SITE}&view=layers`);
     const map = await theMap();
     await waitFor(() => expect(map.namesIn('Stops')).toHaveLength(3));
     expect(map.namesIn('The build')).toEqual([FAR.system_name]);
@@ -2115,7 +2115,7 @@ describe('Where to buy on the map', () => {
     expect(shown).toHaveTextContent('Stop 3');
     expect(shown).toHaveTextContent('Fruit and Vegetables 51 t');
     expect(shown).toHaveTextContent(/ ly from Sol/u);
-    expect(address()).toBe(`/map?buy=${SITE}`);
+    expect(address()).toBe(`/map?buy=${SITE}&view=layers`);
     expect(api.getSystemPlace).not.toHaveBeenCalled();
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
   });
@@ -2123,7 +2123,7 @@ describe('Where to buy on the map', () => {
   it('says which stop is a long flight from its star, and lists five of its goods until the rest are asked for', async () => {
     aMember();
     hand();
-    open(`/map?buy=${SITE}`);
+    open(`/map?buy=${SITE}&view=layers`);
     await theMap();
     await waitFor(() => expect(stops()).toBeVisible());
     const { station, goods } = FAR.stops[3];
@@ -2177,7 +2177,7 @@ describe('Where to buy on the map', () => {
     expect(second.namesIn('Stops')).toEqual([]);
     cleanup();
     hand();
-    open(`/map?buy=${SITE}`);
+    open(`/map?buy=${SITE}&view=layers`);
     const third = await theMap(2);
     await waitFor(() => expect(third.namesIn('Stops')).toHaveLength(3));
   });
@@ -2190,7 +2190,7 @@ describe('Where to buy on the map', () => {
     const map = await theMap();
     await waitFor(() => expect(map.namesIn('Stops')).toHaveLength(3));
     await fireEvent.click(screen.getByRole('button', { name: 'All stops' }));
-    expect(address()).toBe(`/map?buy=${SITE}`);
+    expect(address()).toBe(`/map?buy=${SITE}&view=layers`);
     await waitFor(() =>
       expect(map.flights.at(-1)!.target.distance).toBeGreaterThan(100),
     );
@@ -2198,7 +2198,7 @@ describe('Where to buy on the map', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Flight log' }));
     expect(address()).toBe('/map?log=latest');
     await fireEvent.click(screen.getByRole('button', { name: 'All layers' }));
-    expect(address()).toBe(`/map?buy=${SITE}`);
+    expect(address()).toBe(`/map?buy=${SITE}&view=layers`);
   });
 
   it.each([
@@ -2207,7 +2207,7 @@ describe('Where to buy on the map', () => {
   ])('says so when %s, with the way back', async (_, how, words) => {
     aMember();
     hand(how);
-    open(`/map?buy=${SITE}`);
+    open(`/map?buy=${SITE}&view=layers`);
     await theMap();
     await waitFor(() =>
       expect(document.querySelector('[data-buying-old]')).toHaveTextContent(
@@ -2224,7 +2224,7 @@ describe('Where to buy on the map', () => {
     async (onPhone) => {
       phone = onPhone;
       aMember();
-      open('/map?buy=together');
+      open('/map?buy=together&view=layers');
       await theMap();
       const gone = await screen.findByText(/no longer kept in this tab/u);
       expect(gone).toBeVisible();

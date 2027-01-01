@@ -191,9 +191,21 @@
   /** Hands the map the answer that is on screen, so that it asks for nothing. */
   function showOnMap(): void {
     const account = $auth.user?.account_id;
-    if (!forMap || !account) return;
+    if (!forMap || !whole || !account) return;
     const search = memory ?? marketId ?? 'together';
-    keepStations(account, search, forMap);
+    keepStations(account, search, {
+      ...forMap,
+      // Where the list ends, as it is shown and sent: that need not be a site.
+      then: whole.bringTo.map(
+        ({ system_id64, system, market_id, station }) => ({
+          id64: system_id64,
+          name: system,
+          market: market_id ?? null,
+          station: station ?? null,
+        }),
+      ),
+      shopper: whole.shops,
+    });
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
     void goto(mapHref(null, null, String(search)));
   }

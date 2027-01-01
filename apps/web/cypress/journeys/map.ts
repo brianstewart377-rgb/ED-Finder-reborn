@@ -741,7 +741,7 @@ describe('What a member does on the Map page', () => {
       );
       // The keys of the views, and of the map as a whole, each with all of its name.
       cy.get('#map-tools [data-map-view]')
-        .should('have.length', 5)
+        .should('have.length', 6)
         .each(($key) =>
           expect($key[0].scrollWidth, $key.text()).to.be.at.most(
             $key[0].clientWidth,
@@ -915,5 +915,164 @@ describe('What a member does on the Map page', () => {
       itFits();
       cy.contains('[data-map-card] button', 'Go and claim it').click();
       cy.contains('[data-map-card]', 'Next in EDMC for Test Commander Two');
+    });
+
+  // The stops, their systems and stations are real; what is bought there, the builds
+  // and the carriers are made up.
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [1280, 800, 'hud'],
+    [390, 844, 'hud'],
+  ] as const)
+    it(`sees what to buy next, and where their carriers are, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      const pilot = {
+        journal_fid: 'F1000011',
+        commander_name: 'Test Commander One',
+      };
+      aMembersStops([pilot]);
+      const minutes = (many: number) =>
+        new Date(Date.now() + many * 60_000).toISOString();
+      const needs = (left_t: number) => ({
+        goods: [],
+        left_t,
+        to_buy_t: left_t,
+        trips: null,
+        delivered: [],
+      });
+      cy.intercept('GET', '/api/v1/haul/colonies*', {
+        claims_known: true,
+        colonies: [],
+        planned: [],
+      });
+      cy.intercept('GET', '/api/v1/haul', {
+        builds: [
+          {
+            market_id: 4_300_000_201,
+            read_at: minutes(-60),
+            system_id64: String(first.id64),
+            system_name: first.name,
+            site_name: 'Test Landing',
+            progress: 0.62,
+            needs: needs(8_297),
+          },
+        ],
+        together: needs(8_297),
+        carriers: [
+          {
+            carrier_id: '3700000007',
+            callsign: 'AAA-000',
+            counted_t: 0,
+            aboard_t: 3_360,
+            capacity_t: 24_660,
+            goods: {},
+          },
+        ],
+      });
+      cy.visit('/map?buy=load', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+          page.sessionStorage.setItem(
+            'ed-finder:stations-for-map:v1',
+            JSON.stringify({
+              account: '00000000-0000-4000-8000-000000000001',
+              search: 'load',
+              buying: {
+                searchedAt: minutes(-20),
+                changed: false,
+                marketsAsOf: null,
+                withinLy: 150,
+                build: null,
+                from: null,
+                goods: 2,
+                left: [],
+                stations: [
+                  {
+                    market: 1,
+                    name: 'Davy Terminal',
+                    id64: '2037701937507',
+                    system: 'Deriv-Dar',
+                    goods: [
+                      { name: 'CMM Composite', tonnes: 3868, short: false },
+                      {
+                        name: 'Ceramic Composites',
+                        tonnes: 1216,
+                        short: false,
+                      },
+                      {
+                        name: 'Insulating Membrane',
+                        tonnes: 487,
+                        short: false,
+                      },
+                    ],
+                  },
+                  {
+                    market: 2,
+                    name: 'Crosby Agricultural Hub',
+                    id64: '1109989017963',
+                    system: 'Alioth',
+                    goods: [{ name: 'Water', tonnes: 996, short: false }],
+                  },
+                ].map((one, n) => ({
+                  distanceLy: 10,
+                  arrivalLs: 2297,
+                  pad: 'L',
+                  updatedAt: minutes(-180),
+                  old: false,
+                  stop: n + 1,
+                  enoughOf: null,
+                  ...one,
+                })),
+                places: {
+                  '2037701937507': { x: -4.47, y: 11, z: -82.72 },
+                  '1109989017963': { x: -33.66, y: 72.47, z: -20.66 },
+                },
+              },
+            }),
+          );
+        },
+      });
+      if (width < 900) cy.contains('button', 'Key and list').click();
+      cy.get('[data-testid=map-to-buy]').should('contain.text', '6,567 t');
+      cy.get('#map-tools ol.next')
+        .first()
+        .find('[data-map-pick]')
+        .should('have.length', 2)
+        .last()
+        .should('contain.text', 'Crosby Agricultural Hub')
+        .and('contain.text', 'Alioth · 2,297 ls');
+      cy.get('[data-map-note=carrier]').should(
+        'contain.text',
+        'Tell ED-Finder where my fleet carrier is',
+      );
+      const itFits = () => {
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+            panel.clientWidth,
+          ),
+        );
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+      };
+      itFits();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+      cy.contains('#map-tools summary', 'Every carrier and build').click();
+      cy.contains('#map-tools [data-map-pick]', 'AAA-000').click();
+      cy.get('[data-map-card]')
+        .should('contain.text', '21,300 t free')
+        .and('contain.text', '8,297 t to bring');
+      cy.checkA11y('[data-map-card]');
+      itFits();
+      if (width > 900) {
+        // Every layer is one press away, with what it had.
+        cy.contains('#map-tools button', 'All layers').click();
+        cy.get('[data-buying-stop]').should('have.length', 2);
+      }
     });
 });

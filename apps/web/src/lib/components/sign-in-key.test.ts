@@ -44,7 +44,7 @@ describe('the sign-in key in a card', () => {
         ),
       ].map(([card]) => ({ file, card })),
     );
-    // Account, Exobiology, the three views of the Map, Haul, Factions, Build and Your year.
+    // Account, Exobiology, the four views of the Map, Haul, Factions, Build and Your year.
     expect(cards.map(({ file }) => file.split('/').at(-1)).sort()).toEqual([
       '+page.svelte',
       'ColoniesViewPanel.svelte',
@@ -52,6 +52,7 @@ describe('the sign-in key in a card', () => {
       'ExobiologyViewPanel.svelte',
       'ExploringViewPanel.svelte',
       'HaulBoard.svelte',
+      'HaulingViewPanel.svelte',
       'MyFactions.svelte',
       'PlanChooser.svelte',
       'YourYear.svelte',

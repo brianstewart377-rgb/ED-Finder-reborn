@@ -343,7 +343,27 @@ def test_a_jump_asked_for_is_told_as_that_and_goes_when_called_off_or_made(datab
         ("HR 3635", "2026-12-20T10:00:00Z", None), ("HR 3635", "2026-12-20T10:00:00Z", to),
         *[(to, "2026-12-20T10:31:00Z", None)] * 3]
     assert found[3][0]["jump"] == {"system_id64": str(ASKED["SystemAddress"]), "system_name": to,
-                                   "leaves_at": "2026-12-20T10:30:00Z", "place": None}
+                                   "leaves_at": "2026-12-20T10:30:00Z",
+                                   # The twelve systems of the test's galaxy do not hold this one.
+                                   "place": None}
+
+
+@pytest.mark.db
+def test_a_jump_says_where_it_goes_where_the_galaxy_has_the_system(database):  # noqa: F811
+    schema = database.execute(
+        "SELECT relation_schema FROM v3_meta.current_canonical_generation JOIN v3_meta.canonical_generation "
+        "USING (generation_id)").fetchone()[0]
+    to, name, *at = database.execute(
+        f"SELECT id64, name, x_ly, y_ly, z_ly FROM {schema}.systems WHERE x_ly <> 0 ORDER BY id64 LIMIT 1").fetchone()
+
+    async def scenario(client, key):
+        await send(client, key, [stats("2026-12-20T09:00:00Z"), changed(
+            ASKED, "2026-12-20T10:10:00Z", DepartureTime="2026-12-20T10:25:00Z", SystemAddress=to, SystemName="Said")])
+        return await mine(client)
+
+    ((one,),) = [session(database, scenario)]
+    assert one["jump"] == {"system_id64": str(to), "system_name": name, "leaves_at": "2026-12-20T10:25:00Z",
+                           "place": dict(zip("xyz", at, strict=True))}
 
 
 @pytest.mark.db

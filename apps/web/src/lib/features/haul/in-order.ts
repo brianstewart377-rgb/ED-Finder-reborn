@@ -71,6 +71,9 @@ export interface InOrder extends End {
   /** The building sites that need some of it, or the carrier a load is for: what a
    * list in EDMC is known by (isThisList). */
   sites: readonly RouteStop[];
+  /** Who shops, by their Frontier ID: the way begins where they are. Null where that
+   * is not known. */
+  shops: string | null;
 }
 
 /** From where the search looked: how far it is there says whether a station is in
@@ -297,6 +300,7 @@ export function inOrder(
       whose,
       legs,
       sites,
+      shops,
     };
   };
 
