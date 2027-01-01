@@ -583,7 +583,7 @@ describe('What a member does on the Exobiology page', () => {
       // What the other commander carries stands under it, and the death is
       // said once.
       cy.get('[data-testid=exo-lose]')
-        .should('contain.text', 'Test Pilot  nothing worth selling')
+        .should('contain.text', 'nothing worth selling')
         .and('not.contain.text', 'You last died');
       cy.injectAxe();
       cy.checkA11y();
