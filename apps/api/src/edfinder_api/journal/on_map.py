@@ -7,7 +7,7 @@ system's own history (journal/firsts.py): the same jumps, light years and first 
 **What each thing means.**
 
 - *Found first*: the game said that nobody had found the body (``nobody_had_found``), and they had not scanned it before.
-- *Not finished*: they opened the full spectrum scanner there (a scan the game calls "Detailed"), the game said how many
+- *Not finished*: they opened the full spectrum scanner there (a scan the game calls "Detailed", of anything but the star they arrived at), the game said how many
   stars and planets there are (``FSSDiscoveryScan``), and by all of the member's journals some are still unscanned and no
   line says that every body was found. So there is something to do there: open the scanner once more. A system where they
   only fuelled is not one, whatever the ship scanned by itself on arriving.
@@ -78,8 +78,9 @@ LINES_SQL: Final = f"""
                'JumpDist', e.event_payload->'JumpDist') END AS payload,
            e.event_payload ? 'StarType' OR e.event_payload ? 'PlanetClass' AS body,
            {NOBODY_HAD_FOUND_SQL} AS new,
-           e.event_payload->>'ScanType' = 'Detailed' AS by_scanner,
-           CASE WHEN e.event_payload->>'DistanceFromArrivalLS' IN ('0', '0.0', '0.000000')
+           e.event_payload->>'ScanType' = 'Detailed'
+               AND (e.event_payload->'DistanceFromArrivalLS') IS DISTINCT FROM '0'::jsonb AS by_scanner,
+           CASE WHEN e.event_payload->'DistanceFromArrivalLS' = '0'::jsonb
                 THEN e.event_payload->>'StarType' END AS star,
            CASE WHEN e.event_type = 'Scan' AND (e.event_payload->>'TerraformState' = '{scan_worth.TERRAFORMABLE}'
                      OR lower(btrim(e.event_payload->>'PlanetClass')) = ANY($8::text[])) THEN jsonb_build_object(
@@ -410,15 +411,16 @@ async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UU
             flight_log.BEFORE_SQL, account_id, commander_id, list(JUMPS), lines.jumps[0]["event_timestamp"],
             timeout=limit) if lines.jumps else None
         # As on the year page: only those of the first month that has any can have been scanned before.
-        oldest = next((rows for rows in reversed(read) if rows), ())
+        oldest = next((rows for rows in reversed(read) if rows), [])
         new = sorted({(row["system_id64"], row["body_id"]) for row in oldest
                       if row["new"] and row["body"] and row["system_id64"] and row["body_id"]})
         known_before: set[Place] = set()
+        started = oldest[0]["event_timestamp"] if oldest else None
         for start in range(0, len(new), LOOKED_UP):
             some = new[start:start + LOOKED_UP]
             known_before.update((row["system_id64"], row["body_id"]) for row in await conn.fetch(
                 flight_log.SCANNED_BEFORE_SQL, account_id, commander_id, [one[0] for one in some], [one[1] for one in some],
-                oldest[0]["event_timestamp"], timeout=limit))
+                started, timeout=limit))
         asked = sorted({*to_finish(lines).asked, *(system for (system, _), _ in to_map(lines)[:ASKED_MAX])})
         ever = ever_from(await conn.fetch(EVER_SQL, account_id, asked, list(DONE), timeout=limit)) if asked else {}
     return Found(from_day, await asyncio.to_thread(found_from, lines, before, known_before, ever))

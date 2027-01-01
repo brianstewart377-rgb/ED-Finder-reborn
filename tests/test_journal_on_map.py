@@ -1,0 +1,395 @@
+"""Where a commander went in some days, for the map's Exploring view (edfinder_api/journal/on_map.py).
+
+What must hold: the jumps, the light years and the first discoveries are the year page's; a system is "not finished" only
+where they opened the scanner, the game said how many bodies there are and some are in none of the member's scans, at any
+time; a planet is worth a map only until somebody mapped it; more than the site reads at once is cut at a whole month and
+said; and nobody reads another member's.
+
+The journals are the flight log's (tests/helpers/my_flights.py): real systems, made-up flying, with the game's own count
+of bodies PUT TOGETHER in the shape of its line. The parts marked "db" need RATINGS_V4_VALIDATION_DATABASE_URL.
+"""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+from pathlib import Path
+import uuid
+
+from fastapi import FastAPI
+import httpx
+import pytest
+
+from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
+from tests.test_flight_log_database import MINUTES_APART, long_records  # noqa: E402, F401
+from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
+from tests.test_journal_year import commander, read as read_year  # noqa: E402
+from tests.test_my_samples_database import send, site  # noqa: E402, F401
+from edfinder_api import changes  # noqa: E402
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.deps import get_pool  # noqa: E402
+from edfinder_api.exobiology import scan_worth  # noqa: E402
+from edfinder_api.journal import flight_log, on_map, trips  # noqa: E402
+from edfinder_api.routers import journal_on_map as route, v3_journal as log_route  # noqa: E402
+from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
+from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
+
+ADDRESS = "/api/v1/journal/on-map"
+FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exploring.json"
+WATER = {"PlanetClass": "Water world", "TerraformState": "Terraformable", "MassEM": 1.0, "DistanceFromArrivalLS": 812.4}
+FSS = {"ScanType": "Detailed"}
+DECEMBER = on_map.Days(dt.date(2026, 12, 1), dt.date(2026, 12, 31))
+
+
+def count(name: str, when: str, bodies: int, progress: float = 0.2) -> dict:
+    return {"timestamp": when, "event": "FSSDiscoveryScan", "SystemName": name, "SystemAddress": f.BY_NAME[name]["id64"],
+            "Progress": progress, "BodyCount": bodies, "NonBodyCount": 3}
+
+
+def all_found(name: str, when: str, bodies: int) -> dict:
+    return {"timestamp": when, "event": "FSSAllBodiesFound", "SystemName": name, "SystemAddress": f.BY_NAME[name]["id64"], "Count": bodies}
+
+
+MINE = [*f.STORY[j.FIRST],
+        # Eleven there, and they have the star and the seven planets of the evening.
+        count(f.YU_P, "2026-12-20T19:15:00Z", 11), *(f.scan(f.YU_P, 31, "2026-12-20T19:25:00Z", **f.NEW, **FSS, **WATER),),
+        # Only fuelled: the ship scanned the star by itself.
+        count(f.UU_F, "2026-12-20T18:58:20Z", 9),
+        # All of it.
+        count(f.WU_F, "2026-12-20T20:23:00Z", 20), f.scan(f.WU_F, 21, "2026-12-20T20:25:00Z", **FSS),
+        all_found(f.WU_F, "2026-12-20T20:30:00Z", 20)]
+
+
+def chosen(lines: list[dict], days: on_map.Days, zone: str = "UTC") -> list[dict]:
+    """The lines as ``LINES_SQL`` gives them: its choosing, a second time."""
+    found = []
+    for row in j.rows(lines):
+        kept = row["payload"]
+        if row["event_type"] not in on_map.KINDS or not days.first <= f.local_day(row, zone) <= days.last:
+            continue
+        world = row["event_type"] == "Scan" and (kept.get("TerraformState") == "Terraformable"
+                                                 or str(kept.get("PlanetClass")).strip().lower() in scan_worth.WORLDS)
+        found.append({
+            **row, "payload": kept if row["event_type"] in flight_log.JUMPS else None,
+            "body": bool({"StarType", "PlanetClass"} & set(kept)), "new": f.found_by_nobody(kept),
+            "by_scanner": kept.get("ScanType") == "Detailed" and kept.get("DistanceFromArrivalLS") != 0,
+            "star": kept.get("StarType") if kept.get("DistanceFromArrivalLS") == 0 else None,
+            "world": {"name": kept.get("BodyName"), "planet_class": kept.get("PlanetClass"),
+                      "terraform_state": kept.get("TerraformState"), "earth_masses": kept.get("MassEM"),
+                      "was_discovered": kept.get("WasDiscovered"), "was_mapped": kept.get("WasMapped"),
+                      "arrival_ls": kept.get("DistanceFromArrivalLS")} if world else None})
+    return found
+
+
+def done(lines: list[dict]) -> dict[str, on_map.Ever]:
+    """What ``EVER_SQL`` says of every system in these journals."""
+    return on_map.ever_from({
+        "system_id64": row["system_id64"], "event_type": row["event_type"], "body_id": row["body_id"],
+        "mapped": row["payload"].get("WasMapped") is True, "bodies": row["payload"].get("BodyCount")}
+        for row in j.rows(lines) if row["event_type"] in on_map.DONE
+        and (row["event_type"] != "Scan" or {"StarType", "PlanetClass"} & set(row["payload"])))
+
+
+def read(lines: list[dict], days: on_map.Days = DECEMBER, zone: str = "UTC", everybodys: list[dict] | None = None) -> dict:
+    taken, rows = on_map.Lines(), chosen(lines, days, zone)
+    taken.take(rows)
+    known_before = {(one["system_id64"], one["body_id"]) for one in j.rows(lines)
+                    if one["event_type"] == "Scan" and rows and one["event_timestamp"] < rows[0]["event_timestamp"]}
+    before = [one for one in j.rows(lines) if one["event_type"] in flight_log.JUMPS
+              and taken.jumps and one["event_timestamp"] < taken.jumps[0]["event_timestamp"]]
+    return on_map.found_from(taken, before[-1] if before else None, known_before, done(everybodys or lines))
+
+
+def id_of(name: str) -> str:
+    return str(f.BY_NAME[name]["id64"])
+
+
+# -- without a database -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Europe/London", "America/Los_Angeles"])
+@pytest.mark.parametrize("who", [j.FIRST, j.SECOND])
+def test_it_counts_as_the_year_page_does(who, zone):
+    days = on_map.Days(dt.date(2026, 1, 1), dt.date(2026, 12, 31))
+    found, year = read(f.STORY[who], days, zone), read_year(f.STORY[who], "2026", zone)
+    assert (found["jumps"], found["carrier_jumps"], found["light_years"]) == (year.jumps, year.carrier_jumps, round(year.light_years))
+    assert found["first"]["bodies"] == len(year.first_discoveries)
+    assert found["gaps"] == len(year.lines) - 1
+
+
+def test_not_finished_is_where_the_scanner_was_opened_and_bodies_are_left():
+    found = read(MINE)["unfinished"]
+    # Star, seven planets of the evening, of the eleven the game counted.
+    assert found == {"systems": 1, "not_counted": 0, "not_looked_up": 0,
+                     "shown": [{"system_id64": id_of(f.YU_P), "bodies": 11, "left": 3}]}
+    # Without the scanner it is only a stop on the way, whatever the ship scanned by itself.
+    drove_by = [one for one in MINE if one.get("ScanType") != "Detailed"] + [
+        {**one, "ScanType": "AutoScan"} for one in MINE if one.get("ScanType") == "Detailed"]
+    assert read(drove_by)["unfinished"]["systems"] == 0
+    # No count of bodies in the journals: that is said, and nothing is made up.
+    uncounted = [one for one in MINE if one["event"] != "FSSDiscoveryScan"]
+    assert read(uncounted)["unfinished"] == {"systems": 0, "not_counted": 1, "not_looked_up": 0, "shown": []}
+
+
+def test_what_was_finished_at_another_time_or_by_their_other_commander_is_finished():
+    later = [f.scan(f.YU_P, body, f"2027-02-01T10:00:{body:02}Z", **FSS) for body in (36, 38, 39)]
+    assert read(MINE, everybodys=[*MINE, *later[:2]])["unfinished"]["shown"][0]["left"] == 1
+    assert read(MINE, everybodys=[*MINE, *later])["unfinished"]["systems"] == 0
+    said = all_found(f.YU_P, "2027-02-01T10:01:00Z", 11)
+    assert read(MINE, everybodys=[*MINE, said])["unfinished"]["systems"] == 0
+
+
+def test_worth_a_map_until_somebody_mapped_it():
+    found = read(MINE)["worth"]
+    assert found["planets"] == 1
+    one, = found["shown"]
+    assert (one["system_id64"], one["planet_class"], one["terraformable"]) == (id_of(f.YU_P), "Water world", True)
+    assert one["body_name"].startswith(f.YU_P) and round(one["adds_cr"], -4) == 2_810_000
+    mapped = {"timestamp": "2026-12-20T19:40:00Z", "event": "SAAScanComplete", **f.at(f.YU_P), "BodyID": 31, "BodyName": "x",
+              "ProbesUsed": 4, "EfficiencyTarget": 6}
+    assert read([*MINE, mapped])["worth"]["planets"] == 0
+    after = {**mapped, "timestamp": "2027-01-20T19:40:00Z"}
+    assert read(MINE, everybodys=[*MINE, after])["worth"]["planets"] == 0
+    # By their newest scan, in those days and after them.
+    had = f.scan(f.YU_P, 31, "2026-12-21T09:00:00Z", **{**WATER, **FSS, "WasDiscovered": True, "WasMapped": True})
+    assert read([*MINE, had])["worth"]["planets"] == 0
+    assert read(MINE, everybodys=[*MINE, {**had, "timestamp": "2027-01-21T09:00:00Z"}])["worth"]["planets"] == 0
+
+
+def test_each_system_that_has_a_sign_has_its_place_and_star():
+    found = read(MINE)
+    signs = {one["system_id64"] for kind in ("first", "unfinished", "worth") for one in found[kind]["shown"]}
+    assert signs == set(found["places"]) == {id_of(f.UU_F), id_of(f.YU_P)}
+    place = found["places"][id_of(f.YU_P)]
+    assert (place["name"], place["x"], place["star"]) == (f.YU_P, f.place(f.YU_P)[0], "F")
+    # Nobody knows the way to a system with no jump to it in the journals: it is counted, and has no place.
+    lost = [one for one in MINE if not (one["event"] == "FSDJump" and one["StarSystem"] == f.YU_P)]
+    told = read(lost)
+    assert told["unfinished"]["systems"] == 1 and id_of(f.YU_P) not in told["places"]
+
+
+def test_the_way_has_times_and_a_gap_where_the_journals_have_one():
+    found = read(MINE)
+    assert found["gaps"] == len(found["way"]) - 1 > 0
+    times = [point[3] for line in found["way"] for point in line]
+    assert times == sorted(times) and times[0] == int(dt.datetime(2026, 12, 17, 21, 40, tzinfo=dt.UTC).timestamp())
+    stop = flight_log.Stop
+    many = on_map.way([stop(str(n), "x", dt.datetime(2026, 1, 1, tzinfo=dt.UTC) + dt.timedelta(minutes=n), "jump", 5.0,
+                            (float(n % 97) * 40, float(n % 13), float(n % 89) * 40), joined=n > 0) for n in range(20_000)])
+    assert 2 < sum(map(len, many)) <= on_map.POINTS_MAX
+    short = on_map.way([stop(str(n), "x", None, "jump", 5.0, (float(n), 0.0, float(n)), joined=False) for n in range(20_000)])
+    assert 0 < sum(map(len, short)) <= on_map.POINTS_MAX
+    assert on_map.way([]) == []
+
+
+def test_it_gives_the_map_no_more_signs_than_it_can_show(monkeypatch):
+    monkeypatch.setattr(on_map, "SHOWN_MAX", 1)
+    found = read(MINE)
+    assert found["first"]["systems"] == 2 and [one["system_id64"] for one in found["first"]["shown"]] == [id_of(f.YU_P)]
+    monkeypatch.setattr(on_map, "ASKED_MAX", 0)
+    assert read(MINE)["unfinished"] == {"systems": 0, "not_counted": 0, "not_looked_up": 1, "shown": []}
+
+
+def test_the_days_of_each_choice():
+    today = dt.date(2026, 12, 20)
+    trip = trips.Trip(uuid.uuid4(), uuid.uuid4(), "Out and back", dt.date(2026, 11, 8), None)
+    assert on_map.days_of(on_map.THIRTY, today, None) == (dt.date(2026, 11, 21), today)
+    assert on_map.days_of("2025", today, None) == (dt.date(2025, 1, 1), dt.date(2025, 12, 31))
+    assert on_map.days_of("2026", today, None) == (dt.date(2026, 1, 1), dt.date(2026, 12, 21))
+    assert on_map.days_of(str(trip.trip_id), today, trip) == (trip.first_day, today)
+
+
+class Pool:
+    """Answers the months it is asked with these, and the rest with nothing."""
+
+    def __init__(self, answers: dict[dt.date, object]):
+        self.answers, self.asked = answers, []
+
+    def acquire(self):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return None
+
+    async def fetch(self, statement, *values, timeout):
+        if statement != on_map.LINES_SQL:
+            return []
+        self.asked.append(values[3])
+        answer = self.answers.get(values[3], [])
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    async def fetchrow(self, statement, *values, timeout):
+        return None
+
+
+def test_more_than_is_read_at_once_is_cut_at_a_whole_month_from_the_newest_back(monkeypatch):
+    november, december = on_map.Days(dt.date(2026, 11, 1), dt.date(2026, 11, 30)), DECEMBER
+    both = {november.first: chosen([f.jump(f.HOME, f.ETA, "2026-11-20T10:00:00Z")], november), december.first: chosen(MINE, december)}
+    days = on_map.Days(dt.date(2026, 10, 15), dt.date(2026, 12, 31))
+
+    def asked(pool: Pool) -> on_map.Found:
+        return asyncio.run(on_map._read(pool, uuid.uuid4(), uuid.uuid4(), days, "UTC"))
+
+    pool = Pool(both)
+    found = asked(pool)
+    assert pool.asked == [december.first, november.first, days.first]
+    jumps = read(MINE)["jumps"]
+    assert (found.from_day, found.answer["jumps"]) == (days.first, jumps + 1)
+    monkeypatch.setattr(on_map, "JUMPS_MAX", jumps)
+    found = asked(Pool(both))
+    assert (found.from_day, found.answer["jumps"]) == (december.first, jumps)
+    monkeypatch.undo()
+    # A month that takes too long: what was read before it stands.
+    assert asked(Pool({**both, november.first: TimeoutError()})).from_day == december.first
+    monkeypatch.setattr(on_map, "ENOUGH_SECONDS", -1.0)
+    pool = Pool(both)
+    assert asked(pool).from_day == december.first and pool.asked == [december.first]
+    monkeypatch.undo()
+    with pytest.raises(TimeoutError):
+        asked(Pool({december.first: TimeoutError()}))
+
+
+def test_it_is_kept_for_the_day_and_five_minutes_or_an_hour_while_they_fly(monkeypatch):
+    clock, asked = [1_000.0], []
+
+    async def reads(pool, *key):
+        asked.append(key)
+        return on_map.Found(key[2].first, {"jumps": len(asked)})
+    monkeypatch.setattr(on_map.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(on_map, "_read", reads)
+    monkeypatch.setattr(on_map, "_kept", on_map.OrderedDict())
+    who, one = uuid.uuid4(), uuid.uuid4()
+    month, year = (on_map.Days(dt.date(2026, 12, 20) - dt.timedelta(days=days), dt.date(2026, 12, 20)) for days in (29, 353))
+
+    async def now(days):
+        return (await on_map._found(None, (who, one, days, "UTC"))).answer["jumps"]
+
+    async def run():
+        monkeypatch.setattr(on_map, "_reading", asyncio.Lock())
+        assert await asyncio.gather(now(month), now(month)) == [1, 1]
+        assert await now(year) == 2
+        clock[0] += 3_000
+        assert (await now(month), await now(year)) == (1, 2)
+        changes.tell(who, changes.FLOWN)
+        assert (await now(month), await now(year)) == (3, 2)
+        clock[0] += 700
+        assert await now(year) == 4
+    asyncio.run(run())
+
+
+# -- what the page's own tests are given ---------------------------------------------------------
+
+
+def recorded() -> dict:
+    """The evening as the map is given it, in a trip of the same days."""
+    return route.JournalOnMap(
+        span=on_map.THIRTY, commander=j.FIDS[j.FIRST], years=[2026],
+        trips=[{"trip_id": "00000000-0000-4000-8000-000000000021", "name": "Out to Eta Carinae", "first_day": "2026-12-17", "last_day": None}],
+        found={"first_day": "2026-11-21", "last_day": "2026-12-20", "from_day": "2026-11-21", **read(MINE)},
+    ).model_dump(mode="json")
+
+
+def test_the_pages_fixture_is_what_the_site_says():
+    """To record it again:
+    PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_journal_on_map
+    and then Prettier over the file."""
+    assert json.loads(FIXTURE.read_text(encoding="utf-8")) == recorded()
+
+
+# -- through the address -------------------------------------------------------------------------
+
+
+@pytest.fixture
+def flown(site, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(route, "get_request_user", lambda request: log_route.get_request_user(request))
+    monkeypatch.setattr(on_map, "_kept", on_map.OrderedDict())
+    monkeypatch.setattr(on_map, "_reading", asyncio.Lock())
+    send(site, {j.FIRST: MINE, j.SECOND: f.STORY[j.SECOND]})
+    return site
+
+
+def asked(connection, *questions: dict, headers=None) -> list:
+    async def run():
+        pool = await upload.the_apis_own_pool(connection)
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.include_router(route.router)
+        app.dependency_overrides[get_pool] = lambda: pool
+        try:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://journal.test") as client:
+                return [await client.get(ADDRESS, params=params, headers=upload.me() if headers is None else headers)
+                        for params in questions]
+        finally:
+            await pool.close()
+    return asyncio.run(run())
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("zone", ["UTC", "Europe/London", "America/Los_Angeles"])
+def test_the_site_reads_what_the_same_lines_give_without_a_database(flown, zone):
+    year = on_map.Days(dt.date(2026, 1, 1), dt.date(2026, 12, 31))
+    everybodys = [*MINE, *f.STORY[j.SECOND]]
+    for who, lines in ((j.FIRST, MINE), (j.SECOND, f.STORY[j.SECOND])):
+        got, = asked(flown, {"span": "2026", "commander": j.FIDS[who], "time_zone": zone})
+        assert got.status_code == 200 and got.headers["cache-control"] == "private, no-store", got.text
+        told = got.json()
+        assert (told["commander"], told["years"], told["trips"]) == (j.FIDS[who], [2026], [])
+        want = route.OnMapFound(first_day=year.first, last_day=year.last, from_day=year.first,
+                                **read(lines, year, zone, everybodys)).model_dump(mode="json")
+        for name in want.keys() - {"last_day"}:
+            assert told["found"][name] == want[name], name
+
+
+@pytest.mark.db
+def test_a_trip_is_read_by_its_own_days_and_commander(flown):
+    trip = uuid.uuid4()
+    flown.execute(
+        "INSERT INTO v3_private.trip (trip_id, owner_account_id, commander_id, name, first_day, last_day) "
+        "VALUES (%s, %s, %s, 'One evening', '2026-12-20', '2026-12-20')", (trip, upload.MINE, commander(flown)))
+    got, thirty = asked(flown, {"span": str(trip)}, {"span": "30-days"})
+    told = got.json()
+    assert (told["commander"], told["found"]["first_day"], told["found"]["last_day"]) == (j.FIDS[j.FIRST], "2026-12-20", "2026-12-20")
+    day = on_map.Days(dt.date(2026, 12, 20), dt.date(2026, 12, 20))
+    assert told["found"]["jumps"] == read(MINE, day)["jumps"] > 0
+    assert told["trips"] == [{"trip_id": str(trip), "name": "One evening", "first_day": "2026-12-20", "last_day": "2026-12-20"}]
+    assert thirty.status_code == 200
+    # Nobody else can open it, nor learn that it is there.
+    assert [one.status_code for one in asked(flown, {"span": str(trip)}, headers=upload.them())] == [404]
+
+
+@pytest.mark.db
+def test_nobody_reads_another_members(flown):
+    theirs, not_theirs = asked(flown, {"span": "2026"}, {"span": "2026", "commander": j.FIDS[j.FIRST]}, headers=upload.them())
+    told = theirs.json()
+    assert theirs.status_code == 200 and (told["found"] is None or told["found"]["jumps"] == 0)
+    assert not_theirs.status_code == 404
+    nobody, = asked(flown, {"span": "2026"}, headers={"X-Test-Account": ""})
+    assert nobody.status_code == 401
+    assert [one.status_code for one in asked(flown, {"span": "26"}, {"span": "1999"}, {"span": "x" * 36}, {"commander": "me"})] == [422] * 4
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
+def test_only_those_days_and_those_systems_are_read(long_records, mode):  # noqa: F811
+    """Long records of several members (tests/test_flight_log_database.py): by the index of the commander and the time,
+    and by the one of the systems, never a whole journal."""
+    connection, mine, me, *_ = long_records
+    day = dt.date(2026, 6, 15)
+    connection.execute(f"SET LOCAL plan_cache_mode = {mode}")
+    for statement, values, index in (
+            (on_map.LINES_SQL, [mine, me, list(on_map.KINDS), day, day, "UTC", 130_001, list(scan_worth.WORLDS)], "journal_event_commander_time_idx"),
+            (on_map.WHEN_SQL, [mine, me, "UTC"], "journal_event_commander_time_idx"),
+            (on_map.EVER_SQL, [mine, [id_of(f.YU_P), "42"], list(on_map.DONE)], "journal_event_system_idx")):
+        nodes = plan_nodes(_prepared(connection, statement, values))
+        used = {node.get("Index Name") for node in nodes} - {None}
+        assert index in used or "journal_event_body_idx" in used, used
+        assert not [node for node in nodes if node["Node Type"] == "Seq Scan" and node.get("Relation Name") == "journal_event"]
+
+
+if __name__ == "__main__":
+    FIXTURE.write_text(json.dumps(recorded(), indent=2) + "\n", encoding="utf-8")

@@ -5472,6 +5472,29 @@ export type JournalFlightStop = {
 };
 
 /**
+ * JournalOnMap
+ */
+export type JournalOnMap = {
+    /**
+     * Span
+     */
+    span: string;
+    /**
+     * Commander
+     */
+    commander: string | null;
+    /**
+     * Years
+     */
+    years: Array<number>;
+    /**
+     * Trips
+     */
+    trips: Array<OnMapTrip>;
+    found: OnMapFound | null;
+};
+
+/**
  * JournalSendAgain
  */
 export type JournalSendAgain = {
@@ -6421,6 +6444,222 @@ export type OfferRequest = {
      * File Sha256
      */
     file_sha256: Array<string>;
+};
+
+/**
+ * OnMapFirst
+ */
+export type OnMapFirst = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Bodies
+     */
+    bodies: number;
+};
+
+/**
+ * OnMapFirsts
+ */
+export type OnMapFirsts = {
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Bodies
+     */
+    bodies: number;
+    /**
+     * Shown
+     */
+    shown: Array<OnMapFirst>;
+};
+
+/**
+ * OnMapFound
+ */
+export type OnMapFound = {
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Last Day
+     */
+    last_day: string;
+    /**
+     * From Day
+     */
+    from_day: string;
+    /**
+     * Read To
+     */
+    read_to: string | null;
+    /**
+     * Jumps
+     */
+    jumps: number;
+    /**
+     * Carrier Jumps
+     */
+    carrier_jumps: number;
+    /**
+     * Light Years
+     */
+    light_years: number;
+    /**
+     * Gaps
+     */
+    gaps: number;
+    /**
+     * Way
+     */
+    way: Array<Array<[
+        number,
+        number,
+        number,
+        number
+    ]>>;
+    /**
+     * Places
+     */
+    places: {
+        [key: string]: OnMapPlace;
+    };
+    first: OnMapFirsts;
+    unfinished: OnMapUnfinished;
+    worth: OnMapWorths;
+};
+
+/**
+ * OnMapLeft
+ */
+export type OnMapLeft = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Bodies
+     */
+    bodies: number;
+    /**
+     * Left
+     */
+    left: number;
+};
+
+/**
+ * OnMapPlace
+ */
+export type OnMapPlace = {
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+    /**
+     * Star
+     */
+    star: string | null;
+};
+
+/**
+ * OnMapTrip
+ */
+export type OnMapTrip = {
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Last Day
+     */
+    last_day: string | null;
+};
+
+/**
+ * OnMapUnfinished
+ */
+export type OnMapUnfinished = {
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Not Counted
+     */
+    not_counted: number;
+    /**
+     * Not Looked Up
+     */
+    not_looked_up: number;
+    /**
+     * Shown
+     */
+    shown: Array<OnMapLeft>;
+};
+
+/**
+ * OnMapWorth
+ */
+export type OnMapWorth = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Body Name
+     */
+    body_name: string | null;
+    /**
+     * Planet Class
+     */
+    planet_class: string;
+    /**
+     * Terraformable
+     */
+    terraformable: boolean;
+    /**
+     * Adds Cr
+     */
+    adds_cr: number;
+};
+
+/**
+ * OnMapWorths
+ */
+export type OnMapWorths = {
+    /**
+     * Planets
+     */
+    planets: number;
+    /**
+     * Shown
+     */
+    shown: Array<OnMapWorth>;
 };
 
 /**
@@ -12643,6 +12882,48 @@ export type GetJournalYearResponses = {
 };
 
 export type GetJournalYearResponse = GetJournalYearResponses[keyof GetJournalYearResponses];
+
+export type GetJournalOnMapData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Span
+         *
+         * "30-days", a year, or the number of one of the member's trips
+         */
+        span?: string;
+        /**
+         * Commander
+         *
+         * One of the member's commanders, by the Frontier ID
+         */
+        commander?: string | null;
+        /**
+         * Time Zone
+         */
+        time_zone?: string;
+    };
+    url: '/api/v1/journal/on-map';
+};
+
+export type GetJournalOnMapErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalOnMapError = GetJournalOnMapErrors[keyof GetJournalOnMapErrors];
+
+export type GetJournalOnMapResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalOnMap;
+};
+
+export type GetJournalOnMapResponse = GetJournalOnMapResponses[keyof GetJournalOnMapResponses];
 
 export type ListPluginKeysData = {
     body?: never;
