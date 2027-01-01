@@ -269,7 +269,7 @@
       "schema": "v3_private",
       "relation": "journal_event",
       "relation_fq": "v3_private.journal_event",
-      "logical_domain": "Account-owned normalized journal event with semantic dedupe identity: the 31 kinds of line and the fields of each that the upload and the plugin send (journal/event_contract.py). Of the line the game writes at each start (Statistics) only three numbers: how many samples the commander has ever sold, what those paid, and how many ships they have lost; nothing else of that line, which also holds their money, fines and crimes",
+      "logical_domain": "Account-owned normalized journal event with semantic dedupe identity: the 31 kinds of line and the fields of each that the upload and the plugin send (journal/event_contract.py). Of a jump the plugin alone also sends the game's own note that it was boosted (BoostUsed), for a member who said yes to it. Of the line the game writes at each start (Statistics) only three numbers: how many samples the commander has ever sold, what those paid, and how many ships they have lost; nothing else of that line, which also holds their money, fines and crimes",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id; do not infer ownership from source_run_id",
       "export_behavior": "Include event key, allowlisted payload, timestamp and source linkage for the owner",

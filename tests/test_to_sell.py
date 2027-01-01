@@ -227,6 +227,23 @@ def test_a_jump_made_longer_with_materials_does_not_count():
     assert jump_range.longest(jump_range.lately(unknown), ()).ly == 84.6
 
 
+def test_a_jump_the_game_says_was_boosted_is_left_out_before_the_fuel_is_looked_at():
+    """Two of the newest three were boosted: by their fuel alone they were the ship."""
+    story = [*EXPLORER, BOOSTED, EXPLORER[1], BOOSTED]
+
+    def longest(note):
+        # ``->>`` gives a number or a yes in words, and nothing where the line has no such field.
+        rows = [{**row, "boosted": note if float(row["jump_ly"]) == BOOSTED[0] else None} for row in flown(*story)]
+        return jump_range.longest(jump_range.lately(rows), ()).ly
+    # From an older plugin or the page's upload: as it was, and wrong here.
+    assert longest(None) == 84.6 == longest("0") == longest("false")
+    assert longest("3") == longest("1") == longest("true") == 42.3
+    assert "'BoostUsed' AS boosted" in jump_range.JUMPS_SQL and "'BoostUsed' AS boosted" in jump_range.JUMPS_OF_ONE_SQL
+    # Nothing but boosted jumps: there is no range to fill in.
+    only = [{**row, "boosted": "2"} for row in flown(BOOSTED, BOOSTED)]
+    assert jump_range.longest(jump_range.lately(only), ()) is None
+
+
 def test_the_jumps_of_another_ship_do_not_count():
     """An evening in a small ship after a week in the explorer: the range is the small ship's."""
     assert jump_range.longest(jump_range.lately(flown(*EXPLORER, BOOSTED, *COURIER)), ()).ly == 15.9

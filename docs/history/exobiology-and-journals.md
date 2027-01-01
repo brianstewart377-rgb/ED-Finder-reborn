@@ -178,6 +178,26 @@ decided. The words on the page are in the pull requests.
   system). The plugin marks them and says "sold" or "lost before", and "You
   sampled all of it here before" where nothing else is left. Nothing new is
   sent or stored. The system's page says the same of each planet.
+- **Leaving a system (1 January 2027).** Two joins of an evening without a
+  trip. Opening the galaxy map copied only a trip's next stop; now, with no
+  list that leads anywhere, it copies the next target's name, each time the
+  map opens, under the same box, also while life is left where he is, and
+  never the system he is in (`edfinder_window._at_the_map`,
+  `edfinder_target.at_the_map`). And "You are leaving A 1 unsampled" came with
+  the journal's `StartJump`, when the jump can no longer be stopped: it is now
+  said when Status.json's `Flags2` has bit 19, "Fsd hyperdrive charging" in
+  Frontier's journal manual (Status File). `Flags` bit 17, "Fsd Charging", is
+  set for a hop into supercruise too and is not asked. `StartJump` still says
+  it where the file did not. It is said once for a planet and no longer once
+  for a system, so who stays for one planet is told of the next. Not tried in
+  the game: how many seconds the charge leaves. Nothing is sent for either.
+  What he copied himself since he arrived in the system stays; after the next
+  jump it has done its work. That is the place to sell at, copied with the
+  window's own key (a trip's stop took its place too, before), and with no
+  list whatever another program put on the clipboard. For that Windows is
+  asked at each arrival and at the map whose the clipboard is
+  (`GetClipboardOwner`, `GetClipboardSequenceNumber`); what is on it is not
+  read, and elsewhere than on Windows it is not known. Not tried on Windows.
 - **A panel that was not there (plugin 0.25.1; the owner, 28 December).** On
   one PC the system's panel and its example had gone, while the tracker's
   panel came. Run in EDMC beside EDMCModernOverlay 0.9.2 itself, plugin 0.25.0
@@ -194,6 +214,17 @@ decided. The words on the page are in the pull requests.
   folder on the PC; nothing is sent. What the overlay takes is written down in
   our own words in `tests/test_plugin_overlay_contract.py`, which holds every
   piece of the panels to it.
+- **Coming back to a system (1 January 2027).** The plugin forgot a system's
+  planets on leaving it and kept only those with a finished sample. The game
+  writes its scans once, so back there the same evening the panel was empty,
+  and when ED-Finder answered it said "Only small kinds left here" and copied
+  the next system's name, with the well paid planet he had left never named.
+  Now what the game said of the last 20 systems is kept for each commander
+  (`Planets._keep` and `_back` in `edfinder_life.py`: the planets, the count
+  of bodies, which were scanned, the stars) and put back on arriving. A death,
+  a sale, a sample begun elsewhere and a third sample written late are marked
+  on the planets that are kept. In memory only, until EDMC is shut: nothing is
+  written or sent. Not tried in the game.
 - **Before the SRV runs dry (plugin 0.25.3; the owner, 29 December).** An SRV
   out of fuel loses its power and shields and blows up after four or five
   minutes of sitting in it, with the unsold samples; the ship does not fill
@@ -285,7 +316,20 @@ decided. The words on the page are in the pull requests.
   count that burnt fuel as the newest three did for their length (fuel over
   length to the power 2.45, within 1.6 times of the middle one), which leaves
   out a jump made longer with materials and another ship. The game's
-  `BoostUsed` would say it surely; the site does not keep that field yet.
+  `BoostUsed` says it surely: see "A boosted jump", below.
+- **A boosted jump (plugin 0.25.5; the owner, 1 January 2027: yes).** The
+  game writes `BoostUsed` in the line of a jump made longer with materials or
+  by a star. The plugin sends it with the jump, and the site leaves that jump
+  out before it looks at the fuel: two boosted jumps among the newest three
+  were taken for how the ship burns fuel, and the range filled in was theirs.
+  A line without the field goes by the fuel, as before: older plugins, and the
+  page's upload, which does not send it (the yes was for the plugin). Who had
+  "Send my exploration" ticked before sends the jump without it until they
+  press Save, and is told so once, as for the three numbers. The plugin's
+  reader is v8; a file read by v7 is no reason to ask for an upload. No
+  migration: the field stands in the jump's own row. The value was read in
+  Frontier's manual ("whether FSD boost was used") and not in a real journal,
+  so a number or a yes both count.
 - **"Not reported" says "give or take 25" (#818),** not 20. A system is
   somewhere in a box 40 ly to a side: of places and boxes within 100 ly of each
   other, taken at random 300,000 times, 20 held 93 times in 100 and 25 holds 99.

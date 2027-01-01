@@ -90,6 +90,10 @@ SAMPLES = 3
 LEFT_BEHIND = 50.0
 # A line of the game's is news for so long: for a note at the top of the screen.
 NEWS_SECONDS = 60.0
+# Status.json's ``Flags2``, bit 19: the frame shift drive is charging for a jump to another system ("Fsd
+# hyperdrive charging" in Frontier's journal manual, Status File). ``Flags`` bit 17, "Fsd Charging" there and
+# ``FlagsFsdCharging`` in EDMC's edmc_data.py, is set for a hop into supercruise too, and is not asked.
+HYPERDRIVE_CHARGING = 1 << 19
 
 # What ED-Finder says became of a sample from before, and the words for each.
 ON_BOARD, SOLD, LOST, GONE = "on_board", "sold", "lost", "gone"
@@ -99,6 +103,9 @@ LOST_BEFORE = "lost before"
 ALL_BEFORE = "You sampled all of it here before"
 # Of so many systems ED-Finder's last word of that is kept.
 HEARD_KEPT = 50
+# Of so many systems they have left, what this PC's game said of each is kept for when they come back: the
+# game writes its scans once, and a second honk brings none of them again. In memory only, until EDMC is shut.
+SYSTEMS_KEPT = 20
 
 GENUS = re.compile(r"\$Codex_Ent_(\w+?)_Genus_Name;?", re.IGNORECASE)
 CODE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
@@ -630,6 +637,18 @@ def a_body(number: Any) -> bool:
     return isinstance(number, int) and not isinstance(number, bool)
 
 
+class Seen(NamedTuple):
+    """What the game said of a system they have left: the part of ``Planets`` that it says once."""
+    bodies: "dict[int, Planet]"
+    scans: int
+    count: Optional[int]
+    heard: "set[int]"
+    stars: "dict[int, str]"
+    all_found: bool
+    people: bool
+    mapped: Optional[int]
+
+
 class Planets:
     """The planets of the system one commander is in, from the game's own lines alone."""
 
@@ -650,6 +669,8 @@ class Planets:
         # ED-Finder's last word of what they sampled before in each system: for when the game says that they are
         # there, and for when they come back. The newest few.
         self.heard_before: "dict[int, tuple[list[Any], int, float]]" = {}
+        # What the game said of the systems they were in last, the newest few: put back when they are there again.
+        self.seen: "dict[Any, Seen]" = {}
         self._clear()
 
     def _clear(self) -> None:
@@ -668,9 +689,9 @@ class Planets:
         self.mapped: Optional[int] = None
         # The one that stands first.
         self.top: Optional[Planet] = None
-        # The bodies they were told of when they came near, and whether of the one they leave behind.
+        # The bodies they were told of when they came near, and the planets they were told they leave behind.
         self.neared: "set[int]" = set()
-        self.said_left = False
+        self.said_left: "list[Planet]" = []
         # ED-Finder says that they finished a sample here that this PC's game has no line of, and did not lose it; and on how
         # many planets here their journals count more life than they took.
         self.been = False
@@ -756,11 +777,43 @@ class Planets:
         for number, planet in self.bodies.items():
             if planet.done():
                 self.sampled[self.system, number] = planet
+        self._keep(system)
+        seen = self.seen.pop(system, None)
         self.system = system
         self._clear()
+        if seen is not None:
+            self._back(seen)
         if system in self.heard_before:
             self._before(*self.heard_before[system])
         return True
+
+    def _keep(self, going_to: Any) -> None:
+        """What was said of the system they leave, for when they come back. Where they are, what they were told
+        in passing and ED-Finder's word of before are not kept: those are of the visit. The one they are going
+        to is not the one that goes when there is one too many."""
+        if self.system is None or not (self.bodies or self.count is not None or self.stars):
+            return
+        self.seen.pop(self.system, None)
+        self.seen[self.system] = Seen(self.bodies, self.scans, self.count, self.heard, self.stars, self.all_found,
+                                      self.people, self.mapped)
+        for oldest in [system for system in self.seen if system != going_to][:-SYSTEMS_KEPT]:
+            del self.seen[oldest]
+
+    def _back(self, seen: Seen) -> None:
+        """They are in a system that they left not long ago: its planets are as they were, with what has been
+        sampled, sold or lost since."""
+        self.bodies, self.scans, self.count, self.heard, self.stars, self.all_found, self.people, self.mapped = seen
+        for number in self.bodies:
+            self.sampled.pop((self.system, number), None)
+
+    def _left(self, system: Any, number: int) -> Planet:
+        """A planet of a system they are not in, of which something is sampled: the one that is kept of it,
+        where that system is."""
+        seen = self.seen.get(system)
+        kept = seen.bodies.get(number) if seen is not None else None
+        if kept is not None:
+            self.sampled[system, number] = kept
+        return self.sampled.setdefault((system, number), Planet())
 
     def _at(self, number: Optional[int]) -> bool:
         if number == self.at:
@@ -860,7 +913,7 @@ class Planets:
         if not isinstance(entry.get("Genus"), str):
             return False
         late = self._late(entry)
-        planet = self.sampled.setdefault((entry["SystemAddress"], number), Planet()) if late else self._planet(number)
+        planet = self._left(entry["SystemAddress"], number) if late else self._planet(number)
         kind = self._kind(planet, entry)
         if kind.before or kind.told:
             # This PC's game says that they are taking it: whatever ED-Finder said of an older one.
@@ -903,7 +956,7 @@ class Planets:
             if not done and self.sample_at > as_of:
                 continue
             here = int(system) == self.system
-            planet = self._planet(number) if here else self.sampled.setdefault((int(system), number), Planet())
+            planet = self._planet(number) if here else self._left(int(system), number)
             kind = self._kind(planet, {"Genus": genus, "Genus_Localised": one.get("genus_name")})
             # One with all three taken here, and since written down as done there, is done.
             if kind.done or (kind.taken >= scans and not done):
@@ -1025,7 +1078,9 @@ class Planets:
         return bool(full)
 
     def _all_kinds(self) -> "list[Kind]":
-        return [kind for planet in [*self.bodies.values(), *self.sampled.values()] for kind in planet.kinds.values()]
+        """Every kind they know of, here and where they were: each once."""
+        planets = [*self.bodies.values(), *self.sampled.values(), *(planet for seen in self.seen.values() for planet in seen.bodies.values())]
+        return [kind for planet in {id(one): one for one in planets}.values() for kind in planet.kinds.values()]
 
     def _sold(self, sold: Any) -> bool:
         """A sale names the species and not the planet: every one of it that is done counts as sold."""
@@ -1085,12 +1140,13 @@ class Planets:
             kinds_of_life(left or 0), worth.words() if worth is not None else "map it to see what they are" if left != 1 else "map it to see what it is") if word))
 
     def _left_behind(self) -> Optional[Note]:
-        """As they jump away, once: the best planet here that nobody has walked on, where that likely
-        pays well."""
+        """As the drive charges for a jump away, or as they jump: the best planet here that nobody has walked
+        on, where that likely pays well. Once for a planet: who calls the jump off, samples there and leaves
+        is told of the next one."""
         best = next((planet for planet in self._worth_it() if planet.group() == 0 and planet.walked is False and planet.judged()), None)
-        if self.said_left or best is None or best.pays() * best.bonus() < LEFT_BEHIND:
+        if best is None or any(best is one for one in self.said_left) or best.pays() * best.bonus() < LEFT_BEHIND:
             return None
-        self.said_left = True
+        self.said_left.append(best)
         spot = best.spot()
         return Note("You are leaving %s unsampled" % best.name, " · ".join(one for one in (
             spot.pays, spot.distance,
@@ -1236,6 +1292,8 @@ class Life:
         # The window has been told, and has not looked yet: a journal read from its
         # start does not tell it once for each line.
         self.told = False
+        # Status.json last said that the drive is charging for a jump to another system.
+        self.charging = False
 
     def follow(self, fid: str) -> None:
         with self.lock:
@@ -1261,6 +1319,28 @@ class Life:
             return
         if changed:
             self._tell()
+
+    def status(self, entry: Any) -> None:
+        """Status.json, as EDMC hands it over: when the drive begins to charge for a jump to another system,
+        what they leave behind is said then, while the jump can still be called off. The line of the jump
+        itself (``StartJump``) says it where this did not. Not for a hop into supercruise."""
+        flags = entry.get("Flags2") if isinstance(entry, dict) else None
+        charging = a_body(flags) and bool(flags & HYPERDRIVE_CHARGING)
+        if charging == self.charging:
+            return
+        self.charging = charging
+        if not charging:
+            return
+        # What was written before EDMC was started is no news.
+        at = seconds_of(entry.get("timestamp"))
+        if at is not None and self.now() - at >= NEWS_SECONDS:
+            return
+        hauls = self.hauls()
+        with self.lock:
+            planets = self._shown()
+            note = planets._left_behind() if planets is not None else None
+        if note is not None and not hauls:
+            self.on_note(note)
 
     def before(self, fid: str, entry: dict) -> None:
         """A line of a journal that the game has done with, for what they scanned and sampled then.

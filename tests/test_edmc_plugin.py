@@ -1886,6 +1886,10 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert whole._target.on_trip == whole.wiring._route.leads
         # And the stops hear what is sampled here, from the planets.
         assert whole.wiring._route.sampled() == {} and "stratum" in whole.wiring._route.kinds
+        # A stop's own key ends that the place to sell at stays on the clipboard.
+        whole.wiring._ui["to_sell_at"] = "Achenar"
+        whole.wiring._route.on_copied()
+        assert whole.wiring._ui["to_sell_at"] is None
         # Its page here, for the system's name in EDMC's window; of another system it knows none.
         assert whole.system_url("Sol") is None
         whole.journal_entry("Test Commander One", False, "Sol", None, jumped(name="Sol"), {"FID": MY_FID})

@@ -86,7 +86,15 @@ def flying(modern, monkeypatch):
         for line in said:
             life.line(MY_FID, {**line, "timestamp": at})
     say(*THE_SYSTEM)
-    return types.SimpleNamespace(look=look, say=say, build=build, here=here, view=view, life=life, carriers=carriers,
+
+    def anew(*said):
+        """Another made-up system with the same number: they jump away, what the plugin keeps of the systems
+        they were in is put away (tests/test_plugin_back.py is about that), and then these lines."""
+        say(jumped())
+        for planets in life.each.values():
+            planets.seen.clear()
+        say(*said)
+    return types.SimpleNamespace(anew=anew, look=look, say=say, build=build, here=here, view=view, life=life, carriers=carriers,
                                  unsold=unsold, now=now, clock=clock, choices=tracker.choices, screen=modern)
 
 
@@ -335,7 +343,7 @@ def test_after_their_own_walk_nobody_else_had_walked_there(flying):
     flying.say(*planet("A 2", 2, life=1, walked=True))
     assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].pays == "19 M, or 95 M with the bonus"
     # Also after they have been away.
-    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
     assert flying.life.spots_now(4)[0].walked is False
     # Somebody else's stays: they walked where the game had said so before.
     flying.say(*planet("A 1", 1, walked=True), near(1),
@@ -357,7 +365,7 @@ def test_a_planet_that_is_not_mapped_says_that_more_is_there(flying):
 
 def test_counting_bodies_hides_no_build_and_a_side_chosen_before_is_kept(flying):
     a_build(flying.view)
-    flying.say(jumped(HOME_ADDRESS, name=HOME), honk(12))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), honk(12))
     flying.look()
     assert words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
     flying.choices[over.SIDE_SETTING] = over.LEFT
@@ -400,7 +408,7 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
     flying.look()
     assert words(flying.screen)[0] == "A 2" and not words(flying.screen, "edfinder-tracker-")
     # And with the tracker's panel switched off nothing else would say the stop, so the planets are there.
-    flying.say(jumped(), *THE_SYSTEM)
+    flying.anew(*THE_SYSTEM)
     flying.look()
     assert not words(flying.screen)
     flying.build.choices[over.ON_SETTING] = ""
@@ -412,12 +420,12 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
 
 
 def test_a_planet_nobody_has_counted_is_not_said_to_have_life(flying):
-    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=None))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=None))
     flying.look()
     assert words(flying.screen)[:3] == ["Life not counted yet", "A 1", "life not counted"]
     # Nor beside one that has some: it was passed, and never looked at.
     passed = {**planet("A 1", 1, life=None)[0], "ScanType": "AutoScan"}
-    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(2), passed, *planet("A 2", 2, life=2), found(2))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), honk(2), passed, *planet("A 2", 2, life=2), found(2))
     flying.look()
     said = words(flying.screen)
     assert said[0] == "Planets here, best first" and "A 1" in said and "A 2" in said and "life not counted" in said
@@ -535,16 +543,102 @@ def test_as_they_jump_away_from_something_good_that_is_said_once(flying):
     assert notes(flying.screen)
 
 
+FSD_CHARGING, HYPERDRIVE_CHARGING = 1 << 17, 1 << 19
+
+
+def drive(flags=0, flags2=0, at=AT):
+    """MADE UP in the shape of the game's Status.json, which EDMC hands over whole: ``Flags`` bit 17 is "Fsd
+    Charging" (``FlagsFsdCharging`` in EDMC's own edmc_data.py), set for supercruise too; ``Flags2`` bit 19 is
+    "Fsd hyperdrive charging" in Frontier's journal manual (Status File): a jump to another system."""
+    return {"timestamp": at, "event": "Status", "Flags": 16842765 | flags, "Flags2": flags2, "Pips": [4, 8, 0]}
+
+
+def test_what_they_leave_is_said_as_the_drive_charges_for_a_jump_away_and_not_again_when_the_jump_begins(flying):
+    assert plugin.having("HYPERDRIVE_CHARGING")[0].HYPERDRIVE_CHARGING == HYPERDRIVE_CHARGING
+    told = ["You are leaving A 2 unsampled", "21 M, or 104 M with the bonus · 812 ls · 0.24 g"]
+    # Charging for a hop into supercruise, inside the system: nothing is left behind.
+    for status in (drive(), drive(FSD_CHARGING), drive(), {"timestamp": AT, "event": "Status", "Flags": 0}, None):
+        flying.life.status(status)
+        flying.look()
+        assert not notes(flying.screen)
+    looked = []
+    flying.life.hauls = lambda: bool(looked.append(1))
+    flying.life.status(drive(FSD_CHARGING, HYPERDRIVE_CHARGING))
+    flying.look()
+    assert notes(flying.screen) == told
+    flying.look(9)
+    # The game writes the file again and again while it charges, and then the jump begins: said once,
+    # and looked into once, not with every writing of the file.
+    for pips in ([2, 8, 2], [0, 8, 4]):
+        flying.life.status({**drive(FSD_CHARGING, HYPERDRIVE_CHARGING), "Pips": pips})
+    assert len(looked) == 1
+    flying.say(away())
+    flying.look()
+    assert not notes(flying.screen)
+
+
+def test_who_calls_the_jump_off_and_samples_there_is_told_of_the_next_planet_when_they_leave(flying):
+    charging = drive(FSD_CHARGING, HYPERDRIVE_CHARGING)
+    flying.life.status(charging)
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 2 unsampled"
+    flying.look(9)
+    # They let go of the key and charge again without having been there: they know.
+    flying.life.status(drive())
+    flying.life.status(charging)
+    flying.look()
+    assert not notes(flying.screen)
+    flying.life.status(drive())
+    # All of A 2 is sampled: the next time it is A 1 that they leave.
+    flying.say(mapped(2, "Stratum"), near(2), *(sampled(2, "Stratum", scan) for scan in ("Log", "Sample", "Sample", "Analyse")))
+    # The notes of coming near and of the third sample have gone by.
+    for _ in range(3):
+        flying.look(9)
+    assert not notes(flying.screen)
+    flying.life.status(charging)
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 1 unsampled"
+
+
+def test_the_jump_itself_still_says_it_where_the_file_did_not_and_an_old_file_says_nothing(flying):
+    # A Status.json from before EDMC was started: the drive charged then.
+    flying.life.status(drive(FSD_CHARGING, HYPERDRIVE_CHARGING, at="2026-12-26T12:10:00Z"))
+    flying.look()
+    assert not notes(flying.screen)
+    flying.say(away())
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 2 unsampled"
+
+
+def test_edmc_hands_the_file_over_and_not_the_betas_and_not_while_they_shop(flying, monkeypatch):
+    monkeypatch.setattr(plugin.wiring, "_srv", None)
+    charging = drive(FSD_CHARGING, HYPERDRIVE_CHARGING)
+    plugin.dashboard_entry("Test Commander One", True, charging)
+    flying.look()
+    assert not notes(flying.screen) and not flying.life.charging
+    # With stops to buy at, what is left behind on each trip is no loss.
+    flying.life.hauls = lambda: True
+    plugin.dashboard_entry("Test Commander One", False, charging)
+    flying.look()
+    assert not notes(flying.screen) and flying.life.charging
+    flying.life.hauls = lambda: False
+    plugin.dashboard_entry("Test Commander One", False, drive())
+    flying.say(jumped(), *THE_SYSTEM)
+    plugin.dashboard_entry("Test Commander One", False, charging)
+    flying.look()
+    assert notes(flying.screen)[0] == "You are leaving A 2 unsampled"
+
+
 def test_nothing_is_said_of_what_is_poor_or_walked_on_or_not_known_or_left_while_hauling(flying, monkeypatch):
     for system in (planet("A 1", 1, walked=True, life=5), planet("A 1", 1, life=None),
                    # The game did not say whether anyone has walked there.
                    [*planet("A 1", 1, life=1, walked=None), mapped(1, "Stratum")],
                    [*planet("A 1", 1, life=1), mapped(1, "Bacterium")]):
-        flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(1), *system, found(1), away())
+        flying.anew(jumped(HOME_ADDRESS, name=HOME), honk(1), *system, found(1), away())
         flying.look()
         assert not notes(flying.screen), system
     flying.life.hauls = lambda: True
-    flying.say(jumped(), *THE_SYSTEM, away())
+    flying.anew(*THE_SYSTEM, away())
     flying.look()
     assert not notes(flying.screen)
     # Asked with no lock of its own held: the stops have one too.
@@ -874,7 +968,7 @@ def test_save_does_what_ok_does_and_says_what_is_ticked(monkeypatch):
 def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_press_away():
     full = dict(plugin.in_full())
     assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 7
-    for kind in ("jumps", "scans", "mapping", "samples", "codex entries", "sales of scans and samples", "deaths"):
+    for kind in ("jumps", "boost", "scans", "mapping", "samples", "codex entries", "sales of scans and samples", "deaths"):
         assert kind in plugin.SEND_EXPLORATION_SHORT and kind in full[plugin.SEND_EXPLORATION], kind
     # And the game's own count, in few words here and in full there.
     assert plugin.SEND_EXPLORATION_SHORT.endswith("samples ever sold, ships ever lost.")
@@ -882,7 +976,10 @@ def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_pr
     assert "Nothing else of that line is sent: not your money, fines or crimes." in full[plugin.SEND_EXPLORATION]
     # As long as they are, OK went below the screen: a line or two for each box.
     for name in ("TELL_PLACE", "TELL_CARRIER", "SEND_EXPLORATION", "SHOW_TARGET", "COPY_NEXT", "DRAW_HERE"):
-        assert len(getattr(plugin, name + "_SHORT")) <= 130, name
+        assert len(getattr(plugin, name + "_SHORT")) <= 132, name
+    # What the galaxy map does to the clipboard is said there, for a list of stops and without one.
+    assert "when the galaxy map opens: your next stop, or else your next target" in plugin.COPY_NEXT_SHORT
+    assert "With no such list your next target goes there. What you copied yourself since you arrived in the system you are in stays" in full[plugin.COPY_NEXT]
 
 
 def test_an_overlay_that_another_plugin_has_loaded_is_found(monkeypatch):

@@ -56,6 +56,28 @@ key and what you have ticked are in EDMC's settings and not in that folder, so t
 stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
 main window says so, and nothing is sent.
 
+New in version 0.25.5: one thing more is sent, the game's own note that a jump was boosted. It goes only
+with **Send my exploration to ED-Finder** ticked. If you had that ticked before, it goes only after you
+have pressed **Save** in EDMC's settings once (**Send your exploration**, below). The rest happens on
+your PC:
+
+- **The SRV's warning** says whether you have the sulphur and phosphorus to make fuel, and what the
+  samples on board would pay, whatever that is. It is red or amber in EDMC's window. It is drawn over
+  the game by its own box, also with **Draw what to do here over the game** unticked. Less than a
+  minute of fuel is "under a minute", and the ship's tank is not taken for the SRV's.
+- **The galaxy map:** without a list of stops too, the name of your next target is on the clipboard when
+  you open it, unless you have copied something yourself since you arrived in the system. With a list
+  its next stop is copied as before, and only what you copied with the key under **Sell at** stays.
+- **You are leaving A 2 unsampled** comes while the frame shift drive charges, when you can still stay.
+- **Back in one of the last 20 systems** its planets are there again at once. In a finished system
+  the next name is copied once, and not again when you come back to it.
+- **The panel over the game** says which planet you came for without a trip too: "Here: Stratum
+  Tectonicas on A 4". The older overlay's line no longer reads "✓ Stratum, with the bonus".
+- **A build's per cent** is the game's. 29, 57 and 58% used to read one too low.
+- **The game's beta** is known by what its journal says, and nothing of it is sent. One line of a journal
+  that cannot be read no longer stops the lines after it.
+- **The ED-Finder tab in EDMC's settings** is narrower again, with a line under the SRV's box.
+
 ## The tracker: a small window beside the game
 
 Press **Show tracker** in EDMC's main window. A small window opens that stays on
@@ -282,8 +304,16 @@ figure. When you have all three samples it says **done**, and the planet how man
 stands on top until you leave it, and below it only the one to go to next.
 
 When there is nothing more to do it says `No life signals reported in this system` or
-`Nothing left to sample in this system`. At most three planets are shown. They are cleared by your next
+`Nothing left to sample in this system`. At most three planets are shown. They go with your next
 jump. If you die before you sell, what you had sampled there is to be done again.
+
+**Back in a system the same evening**, its planets are there again at once, as they were when you left,
+with the planet you kept for later and what it is likely worth. The game writes a system's scans only
+once, and a second honk brings none of them, so the plugin keeps what the game said of the last 20
+systems you were in. What you sampled, sold or lost in the meantime is marked on them: after a death
+elsewhere, what it took is there to take again, with its kinds. It is kept in EDMC's memory on this PC
+until EDMC is shut; nothing of it is written to disk or sent. After a restart it knows the systems of
+the journals it looks through (below), up to the same 20.
 
 All of it comes from the lines the game writes on this PC, but for one word: at one of
 ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology
@@ -371,7 +401,17 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   **When you open the galaxy map** while a list you sent has stops left, its next system is copied once
   more, whatever you have copied since: open the map, paste, go. It is done once for each opening, so a
   name that you copy inside the map stays. To go somewhere else than the list says, copy that name
-  with the map open.
+  with the map open. With no list to follow, the name of your **next target** is copied in the same
+  way each time you open the galaxy map, also while life is left to sample where you are. Nothing is
+  copied while there is no next target, and never the name of the system you are in. To go somewhere
+  else than the target, copy that name with the map open.
+  **What you copied yourself since you arrived in the system you are in stays**; after your next jump it has
+  done its work, and the map copies again. That holds for the key under **Sell at**, also with a list to
+  follow, until you press another **Copy** key, send new stops or have sold. With no list it holds for
+  whatever you copied in another program too, a name from ED-Finder's page, say. Before the first jump
+  that EDMC sees, all that another program copied stays. For this the plugin asks Windows which program
+  wrote the clipboard last. It does not read what is there. On Linux it cannot know, and the target takes
+  its place.
 - **Draw what to do here over the game.** It needs an overlay plugin, as the tracker does. With
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
@@ -399,9 +439,11 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     ED-Finder** ticked, on every PC you play on. After a sale or a death it is gone at once.
   - **Short notes at the top**, for a few seconds: when your third sample is taken, when you come
     near a planet with life that nobody has walked on, a minute before your carrier leaves, and
-    when it can jump again; as you jump away from a planet that nobody has walked on and that is likely
-    worth 50 million or more with the bonus (**You are leaving A 2 unsampled**, once in a system, and not
-    while you have stops to buy at); and as you dock with samples worth 100 million or more where they
+    when it can jump again; as your frame shift drive begins to charge for a jump to another system, away
+    from a planet that nobody has walked on and that is likely worth 50 million or more with the bonus
+    (**You are leaving A 2 unsampled**: let go of the key to stay. Once for a planet, not for a hop into
+    supercruise, and not while you have stops to buy at. It goes by the game's Status.json on this PC;
+    where that says nothing, the note comes as the jump begins, as before); and as you dock with samples worth 100 million or more where they
     are bought, your own carrier among them. Untick them under **Where on the screen**.
 
 ### Before your SRV runs out of fuel
@@ -666,6 +708,9 @@ you switch it on:
   has its time and place, the name of the journal file, and your commander's
   Frontier ID. They go every couple of minutes; a sale or a death, and what
   waits before it, at once; and the rest when you close the game.
+- **Of a jump:** also how long it was, the fuel it burnt and what was left in the tank. And from
+  version 0.25.5 the game's own note when it was boosted, with materials or by a star. ED-Finder
+  fills in how far your ship jumps by your longest jump of the last 30 days, and leaves a boosted one out.
 - **Of a death:** that it happened, and whether you kept your ship. The
   Exobiology page then stops counting what you lost. Not who did it, and not
   what coming back cost.
@@ -698,6 +743,11 @@ If you ticked it before version 0.25.0, its words left the game's own count out.
 sent until you open **File → Settings**, look at the **ED-Finder** tab and press **Save** with
 the box ticked. EDMC's main window says so once. Nothing older needs sending: the next start of
 the game writes the count again.
+
+If you ticked it before version 0.25.5, its words left out the note that a jump was boosted. Your
+jumps are sent as before, without it, until you press **Save** there in the same way; EDMC's main
+window says so once. Nothing older needs sending: only the jumps of the last 30 days are asked it,
+and those without the note are told apart by the fuel they burnt, as before.
 
 **While the box is empty**, ED-Finder does not know what you sell or lose, and its
 Exobiology page goes on showing what your last journals said. So EDMC's main window
