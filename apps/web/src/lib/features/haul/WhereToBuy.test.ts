@@ -1599,7 +1599,19 @@ describe('showing the stations on the map', () => {
   afterEach(() => cleanup());
 
   it('hands the answer on screen to the map, and asks for nothing more', async () => {
-    render(WhereToBuy, { marketId: SITE, needs: wanted() });
+    render(WhereToBuy, {
+      marketId: SITE,
+      needs: wanted(),
+      bringTo: [
+        {
+          system_id64: String(alioth.id64),
+          system: 'Alioth',
+          market_id: SITE,
+          station: 'Test Site',
+          goods: [],
+        },
+      ],
+    });
     expect(screen.queryByRole('button', { name: 'Show on map' })).toBeNull();
     await findStations();
     await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
@@ -1607,12 +1619,70 @@ describe('showing the stations on the map', () => {
     expect(keptStations()).toMatchObject({
       account: 'account-a',
       search: String(SITE),
-      buying: { changed: false, withinLy: 150 },
+      buying: {
+        changed: false,
+        withinLy: 150,
+        // Where the goods go, for the end of the way.
+        then: [
+          {
+            id64: String(alioth.id64),
+            name: 'Alioth',
+            market: SITE,
+            station: 'Test Site',
+          },
+        ],
+      },
     });
     expect(
       keptStations()!.buying.stations.filter((one) => one.stop !== null),
     ).toHaveLength(placed.stops.length);
     expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the map the carrier where the list ends there, and who shops', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue({
+      routes: [],
+      commanders: [
+        { journal_fid: 'F1000011', commander_name: 'Test Commander' },
+      ],
+    });
+    render(WhereToBuy, {
+      marketId: SITE,
+      needs: wanted(),
+      bringTo: [
+        {
+          system_id64: String(alioth.id64),
+          system: 'Alioth',
+          market_id: SITE,
+          station: 'Test Site',
+          goods: [],
+        },
+      ],
+      carriers: [
+        {
+          carrier_id: '3700000011',
+          callsign: 'ABC-011',
+          commander_name: 'Test Commander',
+          system_id64: String(sol.id64),
+          system_name: 'Sol',
+          place: sol.coords,
+          seen_at: NOW.toISOString(),
+        },
+      ],
+    });
+    await findStations();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
+    expect(keptStations()!.buying).toMatchObject({
+      then: [
+        {
+          id64: String(sol.id64),
+          name: 'Sol',
+          market: 3700000011,
+          station: 'ABC-011',
+        },
+      ],
+      shopper: 'F1000011',
+    });
   });
 
   it('says to the map which search it was, and that the need has changed since', async () => {

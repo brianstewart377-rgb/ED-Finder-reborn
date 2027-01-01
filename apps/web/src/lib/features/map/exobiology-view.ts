@@ -103,7 +103,11 @@ export type Listed = Readonly<{
   /** For a sign that fills. */
   share?: number;
   words: string;
+  /** A second line under that. */
+  more?: string;
   pay: string;
+  /** What the key beside it copies, where that is not the name. */
+  copy?: string;
 }>;
 export type ExobiologyView = Readonly<{
   aboard: string;

@@ -22,7 +22,9 @@ import { isPlanned } from './planned';
  *  after each other. */
 export function sitesToBringTo(
   builds: readonly HaulBuild[],
-  answer: Pick<HaulSellersAnswer, 'stops'>,
+  answer: Readonly<{
+    stops: readonly Readonly<{ goods: readonly { symbol: string }[] }>[];
+  }>,
 ): RouteStop[] {
   const bought = new Set(
     answer.stops.flatMap(({ goods }) => goods.map(({ symbol }) => symbol)),

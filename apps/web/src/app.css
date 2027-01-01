@@ -119,6 +119,8 @@
   --mark-home: #ff9a4a;
   --mark-claim: #86e57f;
   --mark-result: #7ab6ff;
+  --mark-stop: #d2ee4e;
+  --mark-carrier: #cda2ff;
   --map-calm: linear-gradient(
     180deg,
     rgba(5, 10, 26, 0.12),

@@ -723,7 +723,28 @@ describe('What a member does on the Haul page', () => {
             `/map?buy=${answer.market_id}`,
           ),
         );
-        if (width < 900) cy.contains('button', 'Search and layers').click();
+        // It opens on the stops in their order; every layer is one press away, with the
+        // other stations.
+        if (width < 900) cy.contains('button', 'Key and list').click();
+        cy.get('#map-tools [data-map-view=hauling]').should(
+          'have.attr',
+          'aria-pressed',
+          'true',
+        );
+        cy.get('#map-tools ol.next')
+          .first()
+          .find('li')
+          .should((lines) => {
+            // The shops, and then where the goods go.
+            expect(lines).to.have.length(5);
+            expect(lines[4].textContent).to.contain('Then to ');
+            flown
+              .slice(0, 4)
+              .forEach(({ station }, n) =>
+                expect(lines[n].textContent).to.contain(station.station_name),
+              );
+          });
+        cy.contains('#map-tools button', 'All layers').click();
         cy.get('[data-buying-stop]').should('have.length', 4);
         cy.contains('[data-buying-stop=3]', far.station.station_name)
           .should('contain.text', '83.6 ly from stop 2')

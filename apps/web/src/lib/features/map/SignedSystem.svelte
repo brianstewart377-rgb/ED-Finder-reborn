@@ -25,10 +25,11 @@
     <span class="what">
       <b>{row.name}</b>
       {#if row.words}<small>{row.words}</small>{/if}
+      {#if row.more}<small>{row.more}</small>{/if}
     </span>
     {#if row.pay}<span class="pay">{row.pay}</span>{/if}
   </button>
-  <CopyText text={row.name} />
+  <CopyText text={row.copy ?? row.name} />
 </li>
 
 <style>

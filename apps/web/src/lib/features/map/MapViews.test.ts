@@ -447,7 +447,7 @@ describe('the Exobiology view', () => {
   it.each([
     '/map?system=10477373803',
     '/map?log=latest',
-    '/map?buy=123',
+    '/map?buy=123&view=layers',
     '/map?view=layers',
   ])(
     'gives way to what a link asks for, though it was used last: %s',
@@ -463,7 +463,7 @@ describe('the Exobiology view', () => {
     },
   );
 
-  it.each(['/map?system=10477373803', '/map?buy=123'])(
+  it.each(['/map?system=10477373803', '/map?buy=123&view=layers'])(
     'gives the layers back with what they were on: %s',
     async (path) => {
       open(path);

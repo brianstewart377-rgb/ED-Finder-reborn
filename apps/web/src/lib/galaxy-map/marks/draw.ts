@@ -46,14 +46,18 @@ export type Path = Readonly<{
   points: readonly Readonly<{ at: Point; age: number; joined: boolean }>[];
   /** Where it began. */
   from: string | null;
+  /** Which way it goes, halfway along each part that is long enough. */
+  arrows?: boolean;
 }>;
-/** From one place to another, with its length beside its middle. */
+/** From one place to another, in dashes, with words beside its middle or none. */
 export type Line = Readonly<{
   from: Point;
   to: Point;
   /** The name of its colour (app.css). */
   tone: string;
   words: string;
+  /** Thinner: it is there, and not what was pressed. */
+  quiet?: boolean;
 }>;
 /** All round a place as far as a claim reaches: a ball, seen as a disc. Those that
  * overlap are one ground with one edge. `soon`: not yet, and its edge is dashed. */
@@ -140,8 +144,12 @@ const FAR_BEHIND = 5;
 const NEBULA = { pixels: 1.5, within: 20_000, most: 16 };
 /** A ring narrower than this says nothing. */
 const LEAST_RING = 90;
+/** A picture narrower than this is a phone's. */
+const NARROW = 600;
 /** A line of dashes, and the gaps between them. */
 const DASHES = [7, 8];
+/** A part of the way shorter than this, in pixels, has no room for its arrow. */
+const ARROW_FROM = 46;
 /** The edge of a claim's reach is drawn in so many short lines. */
 const EDGE_STEPS = 240;
 
@@ -323,6 +331,28 @@ export function drawMarks(
 
   drawReaches(ctx, screen, on, what.reaches ?? [], token('--mark-home'));
 
+  /** Halfway from one to the other, in the colour the line has. */
+  const arrow = (from: OnScreen, to: OnScreen): void => {
+    const [across, down] = [to.x - from.x, to.y - from.y];
+    if (Math.hypot(across, down) < ARROW_FROM) return;
+    ctx.save();
+    ctx.translate((from.x + to.x) / 2, (from.y + to.y) / 2);
+    ctx.rotate(Math.atan2(down, across));
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-6, -6);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-6, 6);
+    ctx.closePath();
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.strokeStyle = halo;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+  };
+
   // -- how far a jump goes -------------------------------------------------
   const ringWords: [string, OnScreen[]][] = [];
   for (const { at, radius, words } of what.rings) {
@@ -384,13 +414,14 @@ export function drawMarks(
         ctx.globalAlpha = dark ? 0.5 : 0.4 + 0.6 * young ** 1.3;
         ctx.stroke();
         if (dark && near) alongLine(from, to);
+        if (!dark && what.path!.arrows) arrow(from, to);
       }
     ctx.globalAlpha = 1;
   }
 
   // -- from one place to another ----------------------------------------------
   const lineWords: [string, string, number, number][] = [];
-  for (const { from, to, tone, words } of what.lines ?? []) {
+  for (const { from, to, tone, words, quiet } of what.lines ?? []) {
     const [start, end] = [on(from), on(to)];
     if (start.depth <= 0 || end.depth <= 0) continue;
     ctx.setLineDash(DASHES);
@@ -399,14 +430,20 @@ export function drawMarks(
       ctx.moveTo(start.x, start.y);
       ctx.lineTo(end.x, end.y);
       ctx.strokeStyle = dark ? halo : token(tone);
-      ctx.lineWidth = dark ? 7 : 3.4;
-      ctx.globalAlpha = dark ? 0.5 : 1;
+      ctx.lineWidth = (dark ? 4 : 0) + (quiet ? 2.3 : 3.4);
+      ctx.globalAlpha = dark ? 0.5 : quiet ? 0.8 : 1;
       ctx.stroke();
     }
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
     alongLine(start, end);
-    lineWords.push([words, tone, (start.x + end.x) / 2, (start.y + end.y) / 2]);
+    if (words)
+      lineWords.push([
+        words,
+        tone,
+        (start.x + end.x) / 2,
+        (start.y + end.y) / 2,
+      ]);
   }
 
   // -- what is out of the picture --------------------------------------------
@@ -431,8 +468,13 @@ export function drawMarks(
   // -- the signs -----------------------------------------------------------
   const placed = placeSigns(
     what.marks.filter(
-      ({ sign, id64 }) =>
-        id64 === picked || away.every((pointer) => pointer.sign !== sign),
+      // What stands there has the board as well, and is not drawn behind it.
+      ({ sign, id64, at }) =>
+        id64 === picked ||
+        sign === 'me' ||
+        away.every((pointer) =>
+          pointer.at.some((one, axis) => one !== at[axis]),
+        ),
     ),
     on,
     screen,
@@ -798,7 +840,11 @@ function placeBoard(
     x + broad / 2,
     middle + 15,
   ];
-  let y = hold(height / 2 + Math.sin(turn) * reach, 27, height - 27);
+  // On a phone they stand at the top, out of the way of the signs.
+  let y =
+    width < NARROW
+      ? 27
+      : hold(height / 2 + Math.sin(turn) * reach, 27, height - 27);
   // Clear of what the page lays over the map, towards the middle.
   const step = y < height / 2 ? 6 : -6;
   while (
@@ -837,7 +883,7 @@ function drawBoard(
   ctx.translate(from + 10, y - 9);
   ctx.scale(18 / 24, 18 / 24);
   ctx.fillStyle = tone;
-  ctx.fill(shape(SIGNS[sign].fill ?? ''));
+  ctx.fill(shape(SIGNS[sign].fill ?? SIGNS[sign].body ?? ''));
   ctx.strokeStyle = halo;
   ctx.lineWidth = 2;
   if (SIGNS[sign].cut) ctx.stroke(shape(SIGNS[sign].cut));

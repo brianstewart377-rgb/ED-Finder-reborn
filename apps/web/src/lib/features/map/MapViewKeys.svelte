@@ -1,14 +1,21 @@
 <script lang="ts" module>
   /** What the map is for: a view of its own, or every layer by itself. */
-  export type MapViewId = 'exobiology' | 'exploring' | 'colonies' | 'layers';
+  export type MapViewId =
+    'exobiology' | 'exploring' | 'colonies' | 'hauling' | 'layers';
 </script>
 
 <script lang="ts">
   // What the map is for now, as keys side by side: one press changes all of it. In the
   // panel the map as a whole stands under them: every layer, and the flight log.
-  // A view that is built later (Hauling) has no key before it is there.
   import type { Snippet } from 'svelte';
-  import { House, Layers, Rocket, Route, Sprout } from '@lucide/svelte';
+  import {
+    House,
+    Layers,
+    Package,
+    Rocket,
+    Route,
+    Sprout,
+  } from '@lucide/svelte';
 
   let {
     value,
@@ -27,6 +34,7 @@
     { id: 'exobiology' as const, name: 'Exobiology', picture: Sprout },
     { id: 'exploring' as const, name: 'Exploring', picture: Rocket },
     { id: 'colonies' as const, name: 'Colonies', picture: House },
+    { id: 'hauling' as const, name: 'Hauling', picture: Package },
   ];
   const wholes = [
     { id: 'layers' as const, name: 'All layers', picture: Layers },

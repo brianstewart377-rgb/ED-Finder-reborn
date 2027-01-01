@@ -8,7 +8,8 @@
  * a star is found first, half a disc is half done, cross-hairs are worth a map. An
  * hourglass is a neutron star, a ball with a line through it a black hole, a dot in a
  * ring a white dwarf and a globe an earth-like world. A house is a system of theirs, a
- * flag and a disc are where a claim could go: filled today, hollow not yet.
+ * flag and a disc are where a claim could go: filled today, hollow not yet. A carrier is
+ * its outline from the side, hollow where it is to jump to.
  */
 export type SignId =
   | 'target'
@@ -31,7 +32,10 @@ export type SignId =
   | 'flag'
   | 'flag-not-yet'
   | 'result'
-  | 'result-not-yet';
+  | 'result-not-yet'
+  | 'stop'
+  | 'carrier'
+  | 'carrier-next';
 
 export type Sign = Readonly<{
   /** The name of its colour (app.css). */
@@ -59,6 +63,8 @@ const RING = 'M21 12A9 9 0 1 1 3 12 9 9 0 1 1 21 12Z';
 const HOUSE = 'M12 1.8 22.2 10.4V22H1.8V10.4Z';
 /** A swallow-tailed flag on its pole. */
 const FLAG = 'M4 1.5H21.5L17 7.25 21.5 13H7V22.5H4Z';
+/** A carrier from its side: the long deck, and the tower on it. */
+const CARRIER = 'M1 11.5H7.5V5H11V2H14V5H16.5V11.5H23L19.5 19.5H4.5Z';
 /** From the top of what fills to its foot, in the box of 24. */
 const FILLS = { top: 2, foot: 22 };
 /** Where the filled part of a sign begins, for a share from 0 to 1. */
@@ -136,4 +142,7 @@ export const SIGNS: Readonly<Record<SignId, Sign>> = {
   'flag-not-yet': { tone: '--mark-claim', body: FLAG, line: FLAG },
   result: { tone: '--mark-result', fill: RING },
   'result-not-yet': { tone: '--mark-result', body: RING, line: RING },
+  stop: { tone: '--mark-stop', fill: RING },
+  carrier: { tone: '--mark-carrier', fill: CARRIER },
+  'carrier-next': { tone: '--mark-carrier', body: CARRIER, line: CARRIER },
 };

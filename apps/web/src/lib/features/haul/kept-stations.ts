@@ -41,6 +41,16 @@ function isKept(value: unknown): value is KeptStations {
     orNull(named)(buying.from) &&
     all(buying.left, (one) => text(one.name) && finite(one.tonnes)) &&
     placed(buying.places) &&
+    (buying.shopper === undefined || orNull(text)(buying.shopper)) &&
+    (buying.then === undefined ||
+      all(
+        buying.then,
+        (one) =>
+          text(one.id64) &&
+          text(one.name) &&
+          orNull(finite)(one.market) &&
+          orNull(text)(one.station),
+      )) &&
     all(
       buying.stations,
       (one) =>

@@ -1,0 +1,214 @@
+// What the Map's Hauling view asks the site, and when (./hauling-view.ts makes the view
+// of it). Only while the view is open, one question after the other: their builds and
+// what is on each carrier, where the carriers are, the stops that were sent to EDMC, and
+// then where the systems are of which that is not known yet. No stations are looked for:
+// that is Haul's, which hands its search over.
+//
+// Each is asked as the other pages ask it, under the same key. Keyed by the account, so
+// a sign-out or a switch of account never shows another's.
+import { createQuery } from '@tanstack/svelte-query';
+import { untrack } from 'svelte';
+import { fromStore } from 'svelte/store';
+import { getHaul, getHaulCarriers, getHaulColonies } from '$lib/api/client';
+import { queryKeys } from '$lib/api/query';
+import { signInEnded, whileOpen } from '$lib/api/while-open';
+import { auth } from '$lib/auth/auth';
+import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
+import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
+import { createMyRoute } from '$lib/features/route/my-route.svelte';
+import type { WhereToBuy } from '$lib/galaxy-map/where-to-buy';
+import type { Place } from '$lib/spatial/apart';
+import { thisMinute } from '$lib/words/this-minute';
+import { shoppingList, waitingBuilds, type HaulingGiven } from './hauling-view';
+
+/** The most systems whose place is asked for at once: the API's own limit. */
+const PLACES_ASKED_FOR = 200;
+type Asked = 'waiting' | 'there' | 'failed';
+
+export function createMyHauling(
+  open: () => boolean,
+  /** Haul's search that this tab holds, and whether the page was opened on it. */
+  handed: () => Readonly<{ buying: WhereToBuy | null; asked: boolean }>,
+  /** Whom the page goes by, by their Frontier ID; and whether that is known. */
+  where: Pick<LastSeen, 'whose' | 'settled' | 'each' | 'named'>,
+) {
+  const session = fromStore(auth);
+  const choices = fromStore(buildChoices);
+  const account = $derived(
+    session.current.loading ? null : (session.current.user?.account_id ?? null),
+  );
+  const asks = $derived(open() && account !== null);
+  // What they ticked on another device counts here too.
+  buildMarks.show();
+  $effect(() => {
+    if (asks) untrack(() => void buildMarks.look());
+  });
+
+  const builds = createQuery(() => ({
+    queryKey: queryKeys.haulNow(account ?? ''),
+    queryFn: ({ signal }: { signal: AbortSignal }) => getHaul(signal),
+    enabled: asks,
+    ...whileOpen({ haul: 30 }),
+    retry: false,
+  }));
+  const haul = $derived(
+    account === null || signInEnded(builds.error)
+      ? null
+      : (builds.data ?? null),
+  );
+  const haulDone = $derived(asks && !builds.isPending);
+
+  const ships = createQuery(() => ({
+    queryKey: queryKeys.carriers(account ?? ''),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getHaulCarriers(null, signal),
+    enabled: haulDone,
+    ...whileOpen({ carriers: 30 }),
+    retry: false,
+  }));
+  const carriers = $derived(
+    account === null || signInEnded(ships.error) ? null : (ships.data ?? null),
+  );
+  const shipsDone = $derived(haulDone && !ships.isPending);
+
+  const route = createMyRoute(() => shipsDone);
+  const routeDone = $derived(shipsDone && !route.asking);
+
+  const list = $derived(
+    routeDone && where.settled
+      ? shoppingList({
+          ...handed(),
+          routes: route.routes,
+          whose: where.whose,
+          haul,
+        })
+      : null,
+  );
+  const shopper = $derived.by((): HaulingGiven['shopper'] => {
+    const fid = list?.shopper ?? null;
+    if (fid === null || where.whose === null || fid === where.whose)
+      return null;
+    const seen = where.each.find((one) => one.fid === fid);
+    return {
+      name:
+        where.named(fid) ??
+        route.commanders.find(({ journal_fid }) => journal_fid === fid)
+          ?.commander_name ??
+        'your other commander',
+      at: seen?.place ? { ...seen.system, ...seen.place, star: null } : null,
+    };
+  });
+  /** By the day: which builds count goes by how many days ago they were read. */
+  const waiting = $derived(waitingBuilds(haul, choices.current, thisMinute()));
+
+  /** What came with the other answers. */
+  const known = $derived.by((): Record<string, Place> => {
+    const all: Record<string, Place> = { ...handed().buying?.places };
+    for (const one of carriers?.carriers ?? []) {
+      if (one.system_id64 && one.place) all[one.system_id64] = one.place;
+      if (one.jump?.place) all[one.jump.system_id64] = one.jump.place;
+    }
+    return all;
+  });
+  const missing = $derived(
+    routeDone && where.settled
+      ? [
+          ...(list?.stops ?? []).map(({ id64 }) => id64),
+          ...(list?.then ?? []).map(({ id64 }) => id64),
+          ...waiting.map(({ system_id64 }) => system_id64 ?? ''),
+          ...(carriers?.carriers ?? []).map(
+            ({ jump }) => jump?.system_id64 ?? '',
+          ),
+        ]
+          .filter(
+            (id64, n, all) =>
+              /^[1-9]\d{0,18}$/u.test(id64) &&
+              !known[id64] &&
+              all.indexOf(id64) === n,
+          )
+          .toSorted()
+          .slice(0, PLACES_ASKED_FOR)
+      : [],
+  );
+  const looked = createQuery(() => ({
+    queryKey: [
+      ...queryKeys.auth(),
+      account ?? '',
+      'map-places',
+      missing.join(','),
+    ],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getHaulColonies(missing, signal),
+    enabled: asks && missing.length > 0,
+    // Stars stay where they are.
+    staleTime: Infinity,
+    retry: false,
+  }));
+  const places = $derived.by((): Record<string, Place> => {
+    const all = { ...known };
+    const found = account === null ? undefined : looked.data;
+    for (const one of [...(found?.planned ?? []), ...(found?.colonies ?? [])])
+      if (one.place) all[one.system_id64] ??= one.place;
+    return all;
+  });
+
+  const stands = (one: { data: unknown; isError: boolean }): Asked =>
+    one.data ? 'there' : one.isError ? 'failed' : 'waiting';
+
+  return {
+    get visitor(): 'checking' | 'not-checked' | 'signed-out' | null {
+      if (account !== null) return null;
+      if (session.current.loading) return 'checking';
+      return session.current.error ? 'not-checked' : 'signed-out';
+    },
+    get haul() {
+      return haul;
+    },
+    get carriers() {
+      return carriers;
+    },
+    get list() {
+      return list;
+    },
+    /** Who shops, where that is not the one the page goes by. */
+    get shopper() {
+      return shopper;
+    },
+    /** Whose list in EDMC it is, where that does not go without saying. */
+    get listOf(): string | null {
+      const one = route.routes.find(({ route_id }) => route_id === list?.route);
+      return one ? route.whose(one) : null;
+    },
+    get builds() {
+      return waiting;
+    },
+    get places() {
+      return places;
+    },
+    /** Whether the first look can be had: all is there, or is not to be had. */
+    get settled(): boolean {
+      return (
+        routeDone &&
+        where.settled &&
+        (missing.length === 0 || !looked.isPending)
+      );
+    },
+    /** How each question stands, for what the panel says. */
+    get asked(): Readonly<
+      Record<'builds' | 'carriers' | 'stops' | 'places', Asked>
+    > {
+      return {
+        builds: stands(builds),
+        carriers: stands(ships),
+        stops: route.failed ? 'failed' : routeDone ? 'there' : 'waiting',
+        places: missing.length ? stands(looked) : 'there',
+      };
+    },
+    /** Asks again what could not be read. */
+    again(): void {
+      for (const one of [builds, ships, looked])
+        if (one.isError) void one.refetch();
+      if (route.failed) route.again();
+    },
+  };
+}
