@@ -955,6 +955,12 @@
                   : '')}
             </p>
             <PlaceNotKnown {where} />
+            {#if !answer && here?.commander && where.without.length > 0 && start?.id64 === here.system.id64}
+              {@const [who, place, when] = whereNow(here, where.now)}
+              <p class="note" role="status" data-testid="exo-whose-place">
+                {who} <strong>{place}</strong>{when}.
+              </p>
+            {/if}
             <WhosePlace
               {where}
               here={start?.id64 ?? null}

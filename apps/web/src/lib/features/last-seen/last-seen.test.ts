@@ -9,6 +9,7 @@ import {
   goneBy,
   hasPlace,
   lastHeard,
+  measuredFrom,
   placeIsOld,
   seenThere,
   staysWith,
@@ -355,6 +356,93 @@ describe('one of two commanders has no known system', () => {
     expect(goes(now, before)?.fid).toBe('Two');
     // Something begun for One before is over likewise.
     expect(goes(now, null, before)?.fid).toBe('Two');
+  });
+
+  it('goes back to the other one by itself once the one with no place has stopped and nobody plays', () => {
+    // The page stayed with Two while they played.
+    const stays = { fid: 'Two', during: '' };
+    expect(goes(state('stopped', 'plays'), null, stays)?.fid).toBe('Two');
+    for (const one of PLAYS)
+      expect(goes(state(one, 'stopped'), null, stays)?.fid, one).toBe('One');
+    // Whether they still play is not known for some minutes after the site was
+    // started again: that is no stop.
+    expect(goes(state('stopped', 'not known'), null, stays)?.fid).toBe('Two');
+    // There is nowhere to go back to: it is still Two's place that is missing.
+    expect(
+      whoseItIs(
+        [],
+        [nowhere('stopped'), nowhere('stopped', { fid: 'Three' })],
+        null,
+        { fid: 'Three', during: '' },
+      )?.fid,
+    ).toBe('Three');
+    // Two plays again: it is theirs again.
+    expect(
+      goes(state('stopped', 'plays'), null, { fid: 'One', during: '' })?.fid,
+    ).toBe('Two');
+  });
+
+  it('stays with a name that was pressed, also once nobody plays', () => {
+    const now = state('stopped', 'stopped');
+    for (const who of WHO)
+      expect(goes(now, before(who), before('Two'))?.fid, who).toBe(who);
+  });
+
+  it('measures from the other one by name, and from Sol only where no place is known of anybody', () => {
+    const SOL = { x: 0, y: 0, z: 0 };
+    const at = { x: 3, y: 4, z: 12 };
+    const one = seen('One', 'stopped', 2 * 24 * 60, { place: at });
+    const own = measuredFrom([one], one, NOW);
+    expect(own).toEqual({ from: one.commander, place: at, said: null });
+    expect(
+      measuredFrom(
+        [{ ...one, commander: null }],
+        { ...one, commander: null },
+        NOW,
+      ).from,
+    ).toBe('you');
+
+    const two = nowhere('plays', {
+      plays: { now: true, since: '2026-12-24T19:00:00Z', pc: 'laptop' },
+    });
+    const instead = measuredFrom([one], two, NOW);
+    expect(instead).toMatchObject({ from: one.commander, place: at });
+    expect(instead.said).toEqual({
+      what: 'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system. Distances are from Test Commander One instead, last seen in Sol 2 days ago.',
+      todo: whyNoPlace(two, NOW).todo,
+    });
+    // Theirs has a name and no coordinates: the same.
+    const named = seen('Two', 'plays', 5, { place: null });
+    expect(measuredFrom([named, one], named, NOW)).toEqual({
+      from: one.commander,
+      place: at,
+      said: {
+        what: 'Test Commander Two is playing, in Sol, and our galaxy data does not have it. Distances are from Test Commander One instead, last seen in Sol 2 days ago.',
+        todo: null,
+      },
+    });
+    // Nobody's place is known: that is said as well.
+    for (const [each, theirs, what] of [
+      [
+        [],
+        two,
+        'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system. Distances are from Sol.',
+      ],
+      [
+        [],
+        nowhere('not known', { commander: null }),
+        'ED-Finder does not know where you are. Distances are from Sol.',
+      ],
+      [
+        [],
+        null,
+        'Where you are could not be read just now. Distances are from Sol.',
+      ],
+    ] as const) {
+      const from = measuredFrom(each, theirs, NOW);
+      expect(from).toMatchObject({ from: 'Sol', place: SOL });
+      expect(from.said?.what).toBe(what);
+    }
   });
 
   it('is the same rule as before among those with a place', () => {

@@ -12,6 +12,7 @@
   import { createMyPlaces } from '$lib/components/system-from-me.svelte';
   import { apart } from '$lib/spatial/apart';
   import type { Id64 } from '$lib/domain/id64';
+  import MeasuredFrom from '$lib/features/last-seen/MeasuredFrom.svelte';
   import type { ClaimLine } from '$lib/features/claims/can-claim';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
   import {
@@ -47,10 +48,9 @@
   const FIRST = 50;
   type Order = 'recent' | 'name' | 'distance';
   const places = createMyPlaces();
-  /** From where they are; from Sol while that is not known. */
-  const start = $derived(
-    places.mine ?? { from: 'Sol', place: { x: 0, y: 0, z: 0 } },
-  );
+  /** From where they are, or whose place stands for it. Nothing is measured until
+   * that is known. */
+  const start = $derived(places.measured);
 
   const { compare } = usePersistenceContext();
   // For a key on each row; nothing is asked before one is pressed.
@@ -65,15 +65,15 @@
   const nameOf = (one: SystemNote): string =>
     one.system_name ?? `System ${one.system_id64}`;
   const howFar = (one: SystemNote): number | null =>
-    one.place ? apart(one.place, start.place) : null;
+    one.place && start ? apart(one.place, start.place) : null;
 
   /** "38.4 ly from you"; "you are here". */
   const awayWords = (ly: number): string =>
     ly >= 0.05
-      ? `${lightYears(ly)} from ${start.from}`
-      : start.from === 'you'
+      ? `${lightYears(ly)} from ${start?.from}`
+      : start?.from === 'you'
         ? 'you are here'
-        : `where ${start.from} is`;
+        : `where ${start?.from} is`;
 
   const words = $derived(
     asked.toLowerCase().split(/\s+/u).filter(Boolean) as readonly string[],
@@ -198,7 +198,7 @@
         <select bind:value={order}>
           <option value="recent">Last changed</option>
           <option value="name">Name</option>
-          <option value="distance">Nearest to {start.from}</option>
+          <option value="distance">Nearest to {start?.from ?? 'you'}</option>
         </select>
       </Field>
     </div>
@@ -208,6 +208,7 @@
         : `${rows.length} ${rows.length === 1 ? 'system' : 'systems'}`} · only you
       see them
     </p>
+    <MeasuredFrom measured={start} />
     <ul>
       {#each everyRow ? rows : rows.slice(0, FIRST) as one (one.system_id64)}
         {@const name = nameOf(one)}

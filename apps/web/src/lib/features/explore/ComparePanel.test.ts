@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
-import { get } from 'svelte/store';
+import { get, type Writable } from 'svelte/store';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseId64 } from '$lib/domain/id64';
@@ -14,10 +14,12 @@ import {
   ApiError,
   getCanClaim,
   getClaimOpens,
+  getExobiologyLastSeen,
   getSystemEconomies,
   type ExploreSystem,
 } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
+import { auth, type AuthState } from '$lib/auth/auth';
 import {
   countedAtHd52057,
   countedNothing,
@@ -42,16 +44,20 @@ const { mockedPage, mockedGoto } = vi.hoisted(() => ({
 }));
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
-// A visitor, whom the site has already found not to be signed in.
+// A visitor, whom the site has already found not to be signed in; a test can have a
+// member instead.
+const VISITOR = { loading: false, authenticated: false, user: null };
 vi.mock('$lib/auth/auth', async () => {
-  const { readable } = await import('svelte/store');
-  return { auth: readable({ loading: false, user: null }) };
+  const { writable } = await import('svelte/store');
+  return { auth: writable({ loading: false, user: null }) };
 });
+const session = auth as unknown as Writable<Partial<AuthState>>;
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystemEconomies: vi.fn(),
   getCanClaim: vi.fn(),
   getClaimOpens: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
 }));
 
 // One system's economies, as the live site answered on 5 December 2026.
@@ -145,6 +151,7 @@ describe('comparison panel', () => {
     );
     queryClient.clear();
     localStorage.clear();
+    session.set(VISITOR);
     compare.set([]);
     countedNothing();
   });
@@ -423,6 +430,65 @@ describe('comparison panel', () => {
     ).not.toBeInTheDocument();
     expect(await exportCsv()).not.toMatch(/Distance from/);
   });
+
+  // Found from different places, they are measured from the member.
+  it.each([
+    ['the other commander, by name', true, 'Test Commander One', '5.0 ly'],
+    ['Sol where nobody has a known place', false, 'Sol', '13.0 ly'],
+  ])(
+    'measures, where the one who plays has no known system, from %s, and says so',
+    async (_label, known, from, away) => {
+      const achenar = { kind: 'anchor', id64: parseId64('7'), name: 'Achenar' };
+      compare.set([
+        savedEntry('42', { coords: { x: 0, y: 0, z: 0 } }),
+        savedEntry('43', {
+          coords: { x: 3, y: 4, z: 12 },
+          distance_reference: achenar as CompareEntry['distance_reference'],
+        }),
+      ]);
+      const place = known
+        ? {
+            system: { id64: '7', name: 'Achenar' },
+            place: { x: 0, y: 0, z: 12 },
+            seen_at: '2026-12-22T20:00:00Z',
+          }
+        : {};
+      const hour = '2026-12-24T19:00:00Z';
+      const commanders = [
+        {
+          ...place,
+          commander: 'Test Commander One',
+          journal_fid: 'F1',
+          plays: { now: false, since: hour, pc: null },
+        },
+        {
+          commander: 'Test Commander Two',
+          journal_fid: 'F2',
+          plays: { now: true, since: hour, pc: 'laptop' },
+        },
+      ];
+      vi.mocked(getExobiologyLastSeen).mockResolvedValue({
+        ...commanders[0],
+        commanders,
+      });
+      session.set({
+        loading: false,
+        authenticated: true,
+        user: { account_id: 'me', commander_name: null, is_owner: false },
+      });
+      const exportCsv = captureCsv();
+      render(CompareTestHost);
+      await screen.findByRole('rowheader', { name: `Distance from ${from}` });
+      const row = metricRow(new RegExp(`Distance from ${from}`, 'u'));
+      expect(within(row).getAllByRole('cell')[1]).toHaveTextContent(away);
+      expect(screen.getByTestId('measured-from')).toHaveTextContent(
+        known
+          ? /^Test Commander Two is playing on the laptop, .* Distances are from Test Commander One instead, last seen in Achenar /u
+          : /^Test Commander Two is playing on the laptop, .* Distances are from Sol\./u,
+      );
+      expect(await exportCsv()).toContain(`"Distance from ${from} ly"`);
+    },
+  );
 
   const seven = () =>
     fireEvent.click(

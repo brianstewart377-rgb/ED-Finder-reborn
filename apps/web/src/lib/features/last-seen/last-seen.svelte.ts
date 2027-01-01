@@ -5,7 +5,9 @@
 // was begun for, or else by the one the page stays with (whose-place.ts), and at
 // first by the one who plays (`whoseItIs` in last-seen.ts). One who plays and has
 // no known system is gone by all the same: the pages then have no place, and say
-// whose is missing (`noPlace`), and do not take the other one's.
+// whose is missing (`noPlace`), and do not take the other one's. Saved systems and
+// Compare always have a distance to give: theirs is from the other one then, by
+// name (`measured`).
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
@@ -21,8 +23,10 @@ import {
   everyNoPlace,
   everySeen,
   hasPlace,
+  measuredFrom,
   staysWith,
   whoseItIs,
+  type Measured,
   type NoPlace,
   type Seen,
 } from './last-seen';
@@ -127,6 +131,13 @@ export function createLastSeen(open: () => boolean = () => true) {
      * and until there is an answer. */
     get noPlace(): NoPlace | null {
       return theirs && !hasPlace(theirs) ? theirs : null;
+    },
+    /** For a page that always has a distance to give: from whom, and why where that
+     * is not the one it goes by. None until it is known who that is. */
+    get measured(): Measured | null {
+      return account === null || answer.isPending
+        ? null
+        : measuredFrom(each, theirs, now);
     },
     /** The commander the page goes by, with a place or without, by their Frontier
      * ID. */

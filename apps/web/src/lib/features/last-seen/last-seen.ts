@@ -139,7 +139,9 @@ export function staysWith<One extends Theirs>(
  * begun for; else the one who plays, and of two the one who explored last; else
  * whoever was seen last. One who plays counts whether a system of theirs is known or
  * not (`without`): the page is then theirs, and has no place to go by, rather than
- * the place of one who does not play. */
+ * the place of one who does not play. Once they have stopped, and nobody else plays,
+ * a page that stayed with them goes back to the other one's place by itself, as one
+ * that is opened then does. A name that was pressed stays. */
 export const whoseItIs = (
   each: readonly Seen[],
   without: readonly NoPlace[],
@@ -147,9 +149,12 @@ export const whoseItIs = (
   begun: Chosen | null,
 ): Seen | NoPlace | null => {
   const all = [...each, ...without];
+  const own = staysWith(all, begun);
+  const left =
+    own && !hasPlace(own) && own.plays?.now === false && each.length > 0;
   return (
     staysWith(all, picked) ??
-    staysWith(all, begun) ??
+    (left ? null : own) ??
     all
       .filter(({ plays }) => plays?.now)
       .toSorted((one, other) => other.explored - one.explored)[0] ??
@@ -165,6 +170,52 @@ export const goneBy = (
   picked: Chosen | null,
   begun: Chosen | null,
 ): Seen | null => whoseItIs(each, [], picked, begun) as Seen | null;
+
+/** From where a page measures that always has a distance to give. */
+export type Measured = Readonly<{
+  /** "you", "Test Commander One" or "Sol". */
+  from: string;
+  place: Place;
+  /** Where that is not the place of the one the page goes by: why, from whose it is
+   * instead, and what to do about it. */
+  said: Readonly<{ what: string; todo: string | null }> | null;
+}>;
+
+/** From the one the page goes by; where no place of theirs is known, from another of
+ * the member's commanders, by name; and from Sol only where no place is known of any
+ * of them. The last two are said. `theirs`: none where it could not be read. */
+export function measuredFrom(
+  each: readonly Seen[],
+  theirs: Seen | NoPlace | null,
+  nowMs: number,
+): Measured {
+  const own = theirs && hasPlace(theirs) ? theirs : null;
+  if (own?.place)
+    return { from: own.commander ?? 'you', place: own.place, said: null };
+  const other = goneBy(
+    each.filter(({ place }) => place),
+    null,
+    null,
+  );
+  const from = other?.commander ?? (other ? 'you' : 'Sol');
+  const [who, system, when] = own ? whereNow(own, nowMs) : [];
+  const { what, todo } = own
+    ? {
+        what: `${who} ${system}${when}, and our galaxy data does not have it.`,
+        todo: null,
+      }
+    : theirs && !hasPlace(theirs)
+      ? whyNoPlace(theirs, nowMs)
+      : { what: 'Where you are could not be read just now.', todo: null };
+  const where = other
+    ? `${from} instead, last seen in ${other.system.name} ${ago(other.seen_at, nowMs)}`
+    : from;
+  return {
+    from,
+    place: other?.place ?? { x: 0, y: 0, z: 0 },
+    said: { what: `${what} Distances are from ${where}.`, todo },
+  };
+}
 
 /** Seen no longer than a day ago: by then they may well be somewhere else, and
  * no journal has said so. */

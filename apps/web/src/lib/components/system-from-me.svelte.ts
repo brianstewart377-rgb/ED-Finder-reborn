@@ -9,7 +9,11 @@ import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { carrierSystem, seenWhen } from '$lib/features/haul/carrier-where';
 import { lightYears } from '$lib/features/haul/haul';
-import { lastHeard, whyNoPlace } from '$lib/features/last-seen/last-seen';
+import {
+  lastHeard,
+  whyNoPlace,
+  type Measured,
+} from '$lib/features/last-seen/last-seen';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { apart, type Place } from '$lib/spatial/apart';
 
@@ -47,12 +51,10 @@ export function createMyPlaces(wanted: () => boolean = () => true) {
       : (answer.data?.carriers ?? []),
   );
   return {
-    /** Of the commander who is gone by, on a page with room for one. */
-    get mine(): { from: string; place: Place } | null {
-      const one = seen.chosen;
-      return one?.place
-        ? { from: one.commander ?? 'you', place: one.place }
-        : null;
+    /** From one of them, on a page with room for one; none until it is known who
+     * that is. */
+    get measured(): Measured | null {
+      return seen.measured;
     },
     /** The one the page goes by, of whom no system is known: no distance is from
      * them, and none of another one's stands for theirs. */
