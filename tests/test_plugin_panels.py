@@ -86,7 +86,15 @@ def flying(modern, monkeypatch):
         for line in said:
             life.line(MY_FID, {**line, "timestamp": at})
     say(*THE_SYSTEM)
-    return types.SimpleNamespace(look=look, say=say, build=build, here=here, view=view, life=life, carriers=carriers,
+
+    def anew(*said):
+        """Another made-up system with the same number: they jump away, what the plugin keeps of the systems
+        they were in is put away (tests/test_plugin_back.py is about that), and then these lines."""
+        say(jumped())
+        for planets in life.each.values():
+            planets.seen.clear()
+        say(*said)
+    return types.SimpleNamespace(anew=anew, look=look, say=say, build=build, here=here, view=view, life=life, carriers=carriers,
                                  unsold=unsold, now=now, clock=clock, choices=tracker.choices, screen=modern)
 
 
@@ -335,7 +343,7 @@ def test_after_their_own_walk_nobody_else_had_walked_there(flying):
     flying.say(*planet("A 2", 2, life=1, walked=True))
     assert flying.life.spots_now(4)[0].walked is False and flying.life.spots_now(4)[0].pays == "19 M, or 95 M with the bonus"
     # Also after they have been away.
-    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), *planet("A 2", 2, life=1, walked=True), mapped(2, "Stratum"), near(2))
     assert flying.life.spots_now(4)[0].walked is False
     # Somebody else's stays: they walked where the game had said so before.
     flying.say(*planet("A 1", 1, walked=True), near(1),
@@ -357,7 +365,7 @@ def test_a_planet_that_is_not_mapped_says_that_more_is_there(flying):
 
 def test_counting_bodies_hides_no_build_and_a_side_chosen_before_is_kept(flying):
     a_build(flying.view)
-    flying.say(jumped(HOME_ADDRESS, name=HOME), honk(12))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), honk(12))
     flying.look()
     assert words(flying.screen, "edfinder-tracker-") and not words(flying.screen)
     flying.choices[over.SIDE_SETTING] = over.LEFT
@@ -400,7 +408,7 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
     flying.look()
     assert words(flying.screen)[0] == "A 2" and not words(flying.screen, "edfinder-tracker-")
     # And with the tracker's panel switched off nothing else would say the stop, so the planets are there.
-    flying.say(jumped(), *THE_SYSTEM)
+    flying.anew(*THE_SYSTEM)
     flying.look()
     assert not words(flying.screen)
     flying.build.choices[over.ON_SETTING] = ""
@@ -412,12 +420,12 @@ def test_with_stops_to_buy_at_a_planet_that_is_passed_hides_none_of_them(flying,
 
 
 def test_a_planet_nobody_has_counted_is_not_said_to_have_life(flying):
-    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=None))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=None))
     flying.look()
     assert words(flying.screen)[:3] == ["Life not counted yet", "A 1", "life not counted"]
     # Nor beside one that has some: it was passed, and never looked at.
     passed = {**planet("A 1", 1, life=None)[0], "ScanType": "AutoScan"}
-    flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(2), passed, *planet("A 2", 2, life=2), found(2))
+    flying.anew(jumped(HOME_ADDRESS, name=HOME), honk(2), passed, *planet("A 2", 2, life=2), found(2))
     flying.look()
     said = words(flying.screen)
     assert said[0] == "Planets here, best first" and "A 1" in said and "A 2" in said and "life not counted" in said
@@ -540,11 +548,11 @@ def test_nothing_is_said_of_what_is_poor_or_walked_on_or_not_known_or_left_while
                    # The game did not say whether anyone has walked there.
                    [*planet("A 1", 1, life=1, walked=None), mapped(1, "Stratum")],
                    [*planet("A 1", 1, life=1), mapped(1, "Bacterium")]):
-        flying.say(jumped(), jumped(HOME_ADDRESS, name=HOME), honk(1), *system, found(1), away())
+        flying.anew(jumped(HOME_ADDRESS, name=HOME), honk(1), *system, found(1), away())
         flying.look()
         assert not notes(flying.screen), system
     flying.life.hauls = lambda: True
-    flying.say(jumped(), *THE_SYSTEM, away())
+    flying.anew(*THE_SYSTEM, away())
     flying.look()
     assert not notes(flying.screen)
     # Asked with no lock of its own held: the stops have one too.
