@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HaulAnswer, HaulGood } from '$lib/api/client';
-import { loadsOf, nextTrip, tripWords } from './next-trip';
+import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
+import {
+  carrierLoad,
+  carrierWords,
+  loadsOf,
+  nextTrip,
+  tripWords,
+} from './next-trip';
 
 const ONE = 'Test Commander One';
 const TWO = 'Test Commander Two';
@@ -303,5 +310,121 @@ describe('what to load now', () => {
     expect(loads(full, SHIPS)).toEqual([`${TWO}: Aluminium 1232`]);
     expect(loads([good('Steel', 700, 700)], alone(null))).toEqual([]);
     expect(loadsOf(null)).toEqual([]);
+  });
+});
+
+describe('one load of a carrier that finishes a build', () => {
+  const room = (
+    carrier_id: string,
+    commander_name: string | null,
+    capacity_t: number | null,
+    counted_t = 0,
+  ) => ({ ...carrier(carrier_id, commander_name), capacity_t, counted_t });
+  const said = (
+    goods: HaulGood[],
+    carriers: HaulAnswer['carriers'],
+    owner: string | null = null,
+  ) => {
+    const words = carrierWords(carrierLoad({ goods }, { carriers }, owner));
+    return words && `${words.what} ${words.where}`;
+  };
+  const first = [good('Steel', 12_000), good('Titanium', 9_295)];
+
+  it('is said of the recorded answer: 15,661 t to buy, and 24,660 t free on one carrier', () => {
+    // The journeys' own recorded Haul answer: nothing made up.
+    const recorded = journey as unknown as HaulAnswer;
+    const [build] = recorded.builds;
+    const load = carrierLoad(build.needs, recorded)!;
+    expect(build.needs.to_buy_t).toBe(15_661);
+    expect(load.buy_t).toBe(15_661);
+    expect(load.carriers).toEqual([
+      {
+        carrier_id: '3700000011',
+        name: "Test Commander One's carrier",
+        room_t: 24_660,
+      },
+    ]);
+    const words = carrierWords(load)!;
+    expect(words.what).toBe(
+      "One load of Test Commander One's carrier finishes it.",
+    );
+    expect(words.where).toBe(
+      `${build.needs.goods.filter((one) => one.to_buy > 0).length} goods, 15,661 t, are still to buy. It has 24,660 t free.`,
+    );
+    // No ship's trip is promised there: no hold is known at all.
+    expect(tripWords(nextTrip(build.needs, recorded))).toBeNull();
+  });
+
+  it('needs no name where the member has one carrier', () => {
+    expect(said(first, [room(OF_ONE, ONE, 25_000, 340)])).toBe(
+      'One load of your carrier finishes it. 2 goods, 21,295 t, are still to buy. It has 24,660 t free.',
+    );
+    expect(said([good('Tea', 7)], [room(OF_ONE, null, 25_000)])).toBe(
+      'One load of your carrier finishes it. 7 t of Tea is still to buy. It has 25,000 t free.',
+    );
+  });
+
+  it('holds to the tonne: room for exactly what is to buy, and not for one tonne less', () => {
+    expect(said(first, [room(OF_ONE, ONE, 21_295)])).toContain(
+      'It has 21,295 t free.',
+    );
+    expect(said(first, [room(OF_ONE, ONE, 21_294)])).toBeNull();
+    // What is aboard is not room, whatever it is.
+    expect(said(first, [room(OF_ONE, ONE, 25_000, 3_706)])).toBeNull();
+    expect(
+      said(first, [{ ...room(OF_ONE, ONE, 25_000, 340), aboard_t: 3_706 }]),
+    ).toBeNull();
+  });
+
+  it("takes the carrier of the commander whose build it is before another's", () => {
+    const both = [room(OF_ONE, ONE, 25_000), room(OF_TWO, TWO, 25_000)];
+    expect(said(first, both)).toContain(`One load of ${ONE}'s carrier`);
+    expect(said(first, both, TWO)).toContain(`One load of ${TWO}'s carrier`);
+    // Theirs is too full: the other one, then.
+    expect(
+      said(first, [both[0], room(OF_TWO, TWO, 25_000, 20_000)], TWO),
+    ).toContain(`One load of ${ONE}'s carrier`);
+    // A carrier whose commander is not known goes by its call sign.
+    expect(
+      said(first, [room(OF_ONE, null, 100), room(OF_TWO, null, 25_000)]),
+    ).toBe(
+      'One load of ABC-012 finishes it. 2 goods, 21,295 t, are still to buy. It has 25,000 t free.',
+    );
+  });
+
+  it('says one load of each where neither has the room alone', () => {
+    expect(
+      said(first, [room(OF_ONE, ONE, 12_000), room(OF_TWO, TWO, 10_000)]),
+    ).toBe(
+      'One load of each carrier finishes it. 2 goods, 21,295 t, are still to buy. They have 22,000 t free together.',
+    );
+    expect(
+      said(first, [room(OF_ONE, ONE, 12_000), room(OF_TWO, TWO, 9_294)]),
+    ).toBeNull();
+    // "Each" is every carrier: not while the room of one is not known.
+    expect(
+      said(first, [
+        room(OF_ONE, ONE, 12_000),
+        room(OF_TWO, TWO, 10_000),
+        room('3700000013', null, null),
+      ]),
+    ).toBeNull();
+  });
+
+  it('says nothing where the room is not known, or nothing is to buy', () => {
+    expect(said(first, [room(OF_ONE, ONE, null)])).toBeNull();
+    expect(
+      said(first, [room(OF_ONE, ONE, 20_000), room(OF_TWO, TWO, null)]),
+    ).toBeNull();
+    expect(said(first, [])).toBeNull();
+    expect(said(first, undefined)).toBeNull();
+    // All of it is aboard: the ship's own words say so.
+    expect(
+      said([good('Steel', 500, 500)], [room(OF_ONE, ONE, 25_000, 500)]),
+    ).toBeNull();
+    // What is aboard is taken off what is to buy.
+    expect(
+      said([good('Steel', 900, 500)], [room(OF_ONE, ONE, 900, 500)]),
+    ).toContain('400 t of Steel is still to buy. It has 400 t free.');
   });
 });

@@ -3,6 +3,7 @@ import type { HaulBuild, HaulCarrier, HaulGood } from '$lib/api/client';
 import {
   carrierRoom,
   carrierStock,
+  fillRest,
   fitCarrier,
   fitSites,
   isUnfinished,
@@ -101,6 +102,24 @@ describe('which whole sites one load of a carrier could finish', () => {
     // two equally cheap the earlier in the list.
     expect(inLoad(fit)).toEqual([2]);
     expect(fit.loadT).toBe(60);
+  });
+
+  it('takes the site being looked at before a smaller one, and never for fewer sites', () => {
+    // Each of the two fits alone, and not both: the smaller one by itself.
+    const two = [site(1, { steel: 900 }), site(2, { steel: 400 })];
+    expect(inLoad(fitCarrier(two, {}, 1000))).toEqual([2]);
+    const looked = fitCarrier(two, {}, 1000, undefined, 1);
+    expect(inLoad(looked)).toEqual([1]);
+    expect(looked.loadT).toBe(900);
+    // Two sites are more than the one looked at.
+    const three = [...two, site(3, { water: 500 })];
+    expect(inLoad(fitCarrier(three, {}, 1000, undefined, 1))).toEqual([2, 3]);
+    // Of the loads with two sites, the one it is in.
+    expect(inLoad(fitCarrier(three, {}, 1400, undefined, 1))).toEqual([1, 2]);
+    expect(inLoad(fitCarrier(three, {}, 1400))).toEqual([2, 3]);
+    // One that does not fit, or is not listed, changes nothing.
+    expect(inLoad(fitCarrier(two, {}, 800, undefined, 1))).toEqual([2]);
+    expect(inLoad(fitCarrier(two, {}, 1000, undefined, 99))).toEqual([2]);
   });
 
   it('gives an empty answer when there are no sites', () => {
@@ -209,6 +228,93 @@ describe('which whole sites one load of a carrier could finish', () => {
       expect(fit.loadT).toBe(wanted.load);
       expect(fit.exact).toBe(true);
     }
+  });
+});
+
+describe('fill the rest: goods of the sites left out, for the room that remains', () => {
+  // Two later sites in one system: each fits alone, and not both.
+  const small = site(1, { steel: 6_000, titanium: 3_879 });
+  const big = site(2, { steel: 12_000, aluminium: 7_000, water: 2_295 });
+  const ROOM = 24_660;
+  const rest = (
+    sites: readonly FitSite[],
+    stock: Record<string, number>,
+    room: number,
+  ) => fillRest(fitCarrier(sites, stock, room), sites, stock);
+
+  it('puts the most of a left-out site on first, and cuts the last good to what fits', () => {
+    const fit = fitCarrier([small, big], {}, ROOM);
+    expect(inLoad(fit)).toEqual([1]);
+    expect(fit.spareT).toBe(14_781);
+    const filled = fillRest(fit, [small, big], {})!;
+    // 12,000 t of steel, then 2,781 t of the 7,000 t of aluminium.
+    expect(filled.sites).toEqual([{ id: 2, tonnes: 14_781, ofT: 21_295 }]);
+    expect(filled.restT).toBe(14_781);
+    expect(filled.loadT).toBe(ROOM);
+    expect(filled.spareT).toBe(0);
+    expect(filled.load.map((line) => [line.symbol, line.tonnes])).toEqual([
+      ['steel', 18_000],
+      ['titanium', 3_879],
+      ['aluminium', 2_781],
+    ]);
+    expect(filled.load.reduce((sum, line) => sum + line.tonnes, 0)).toBe(ROOM);
+  });
+
+  it('takes the left-out sites in the order given, which is the page’s', () => {
+    const third = site(3, { water: 30_000 });
+    const filled = rest([small, third, big], {}, ROOM)!;
+    expect(filled.sites).toEqual([{ id: 3, tonnes: 14_781, ofT: 30_000 }]);
+    const other = rest([small, big, third], {}, ROOM)!;
+    expect(other.sites).toEqual([{ id: 2, tonnes: 14_781, ofT: 21_295 }]);
+    // The room goes on to the next one when a site is short of it.
+    const little = site(4, { water: 500 });
+    const huge = site(5, { steel: 90_000 });
+    const more = rest([huge, little, third], { water: 450 }, 1_000)!;
+    expect(more.sites).toEqual([{ id: 5, tonnes: 950, ofT: 90_000 }]);
+    expect(more.loadT).toBe(1_000);
+  });
+
+  it('counts what is aboard once: a good the carriers hold adds nothing', () => {
+    // 5,000 t of steel is aboard: the small site uses 4,000 t of it, and the
+    // big one gets the other 1,000 t before anything is bought for it.
+    const sites = [site(1, { steel: 4_000 }), site(2, { steel: 9_000 })];
+    const stock = { steel: 5_000 };
+    const fit = fitCarrier(sites, stock, 3_000);
+    expect(inLoad(fit)).toEqual([1]);
+    expect(fit.loadT).toBe(0);
+    const filled = fillRest(fit, sites, stock)!;
+    expect(filled.sites).toEqual([{ id: 2, tonnes: 3_000, ofT: 8_000 }]);
+    expect(filled.load).toEqual([
+      { symbol: 'steel', tonnes: 3_000, needed: 8_000, aboard: 5_000 },
+    ]);
+    // And not twice over. (A search that looked at every way leaves room for
+    // part of one site only, so this answer is made by hand, as one that was
+    // stopped early could be.) Of two left-out sites that want the same good,
+    // the 300 t aboard covers the first one's 200 t and only 100 t of the
+    // second's.
+    const left = [site(2, { steel: 200, tea: 50 }), site(3, { steel: 200 })];
+    const early: CarrierFit = {
+      ...fitCarrier([], {}, 500),
+      sites: left.map((one) => ({
+        id: one.id,
+        leftT: 0,
+        loadT: 0,
+        state: 'alone',
+      })),
+      exact: false,
+    };
+    expect(fillRest(early, left, { steel: 300 })!.sites).toEqual([
+      { id: 2, tonnes: 50, ofT: 50 },
+      { id: 3, tonnes: 100, ofT: 100 },
+    ]);
+    // A site the answer does not know is not touched.
+    expect(fillRest({ ...early, sites: [] }, left, {})).toBeNull();
+  });
+
+  it('is nothing where there is no room, or every site is in the load', () => {
+    expect(rest([small, big], {}, 9_879)).toBeNull();
+    expect(rest([small, big], {}, 100_000)).toBeNull();
+    expect(rest([], {}, 1_000)).toBeNull();
   });
 });
 

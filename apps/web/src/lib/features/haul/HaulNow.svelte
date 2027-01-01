@@ -21,7 +21,7 @@
   } from './haul';
   import type { HaulAsking } from './haul-asking.svelte';
   import type { HaulLooking } from './haul-looking.svelte';
-  import { loadsOf, nextTrip, tripWords } from './next-trip';
+  import { carrierWords, loadsOf, tripWords } from './next-trip';
   import NextLoads from './NextLoads.svelte';
   import { isPlanned } from './planned';
   import ShareBuild from './ShareBuild.svelte';
@@ -52,6 +52,8 @@
     oneClaim,
     table,
     carrierColumn,
+    next,
+    carrierFirst,
   } = $derived(at);
   // Two or more commanders with a hold size of their own: trips are counted
   // at each one's hold instead of at the one the account has.
@@ -100,20 +102,9 @@
         answer && whoseHold(answer),
       ),
   );
-  // What to do next, where that is one thing: nothing of a build that is only
-  // planned, and nothing of several builds, which are not one trip.
-  const next = $derived(
-    table && answer && about && !isPlanned(about)
-      ? nextTrip(
-          table,
-          answer,
-          answer.my_commanders?.find(
-            (one) => one.journal_fid === about.journal_fid,
-          )?.commander_name,
-        )
-      : null,
-  );
-  const say = $derived(tripWords(next));
+  // What to do next, where that is one thing (haul-looking.svelte.ts): a
+  // ship's last trip, or else one load of a carrier.
+  const say = $derived(tripWords(next) ?? carrierWords(carrierFirst));
   const loads = $derived(loadsOf(next));
   /** "Steel 500 t, Water 200 t, Tea 84 t and 2 more". */
   function broughtGoods({ goods }: BroughtNow): string {
@@ -178,8 +169,17 @@
         <p class="haul-trips" data-testid="haul-trips">
           <span><Term label="Trips left" help={trips.help} />:</span>
           {#each trips.each as one, index (index)}
-            <span>{one}{index < trips.each.length - 1 ? ', ' : ''}</span>
+            <span
+              >{one}{index < trips.each.length - 1 || trips.together
+                ? trips.either
+                  ? ', or '
+                  : ', '
+                : ''}</span
+            >
           {/each}
+          {#if trips.together}
+            <span data-testid="haul-trips-together">{trips.together}</span>
+          {/if}
         </p>
       {/if}
       {#if about && !chosenShared && !isPlanned(about) && answer.sharing_ready}

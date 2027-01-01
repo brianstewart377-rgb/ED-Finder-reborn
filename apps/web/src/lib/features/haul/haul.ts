@@ -273,10 +273,40 @@ export function whoseHold(
     : null;
 }
 
+/** How many trips each flies at most when all of them fly at the same time:
+ * what is left over all their holds added up, rounded up. Where to buy shares
+ * the stops out by the same figure (share-out.ts), so the two cannot disagree.
+ * Null when there is no hold to count by. */
+export function tripsTogether(
+  leftTonnes: number,
+  holds: readonly number[],
+): number | null {
+  const all = holds.reduce((sum, hold) => sum + Math.max(0, hold), 0);
+  return all > 0 ? Math.ceil(leftTonnes / all) : null;
+}
+
+/** The trips of commanders who fly at the same time, where that is fewer for
+ * each than the quickest of them flying alone: null for one hauler, and where
+ * one trip of one ship does it. */
+export function fewerTogether(
+  leftTonnes: number,
+  holds: readonly number[],
+): number | null {
+  const haulers = holds.filter(isHauler);
+  if (haulers.length < 2) return null;
+  const together = tripsTogether(leftTonnes, haulers)!;
+  const alone = Math.min(
+    ...haulers.map((hold) => tripsAtHold(leftTonnes, hold)!),
+  );
+  return together < alone ? together : null;
+}
+
 /** What stands after "Trips left:", a piece for each commander, and what is told
  * about it on asking: when each hold was seen, and what to do for one that is
  * not known. `trips` is the site's own count, at the one hold it has, and
- * `whose` is that hold's (`whoseHold`). */
+ * `whose` is that hold's (`whoseHold`). Two commanders with a hauler each are
+ * two ways to fly it, said with "alone" and joined with "or" (`either`), and
+ * `together` is the third: both at the same time. */
 export function tripsLeft(
   leftTonnes: number,
   trips: number | null | undefined,
@@ -285,7 +315,7 @@ export function tripsLeft(
   own: readonly HaulCommanderHold[],
   now: Date = new Date(),
   whose: string | null = null,
-): { each: string[]; help: string } {
+): { each: string[]; either: boolean; together: string | null; help: string } {
   const seen = (at: string | null | undefined): string => {
     const when = asOf(at, now);
     return when ? `, ${when}` : '';
@@ -297,14 +327,29 @@ export function tripsLeft(
           `${commanderName(one)}: ${tonnes(one.hold_size_t)}${seen(one.hold_size_at)}.`,
       )
       .join(' ');
+    const haulers = own.filter((one) => isHauler(one.hold_size_t));
+    const either = haulers.length > 1;
+    const together = fewerTogether(
+      leftTonnes,
+      own.map((one) => one.hold_size_t),
+    );
     return {
       each: own.map((one) => {
         const count = tripsAtHold(leftTonnes, one.hold_size_t);
         return isHauler(one.hold_size_t) && count !== null
-          ? `${commanderName(one)} ${figure(count)} (hold ${tonnes(one.hold_size_t)})`
+          ? `${commanderName(one)} ${figure(count)}${either ? ' alone' : ''} (hold ${tonnes(one.hold_size_t)})`
           : `${commanderName(one)} not known (only a ${tonnes(one.hold_size_t)} ship seen so far)`;
       }),
-      help: `Each of you carrying all of it alone, in your newest cargo ship. ${ships}${WHICH_SHIP}${
+      either,
+      together:
+        together === null
+          ? null
+          : `together, ${together === 1 ? '' : 'up to '}${figure(together)} each`,
+      help: `Each of you carrying all of it alone, in your newest cargo ship${
+        together === null
+          ? ''
+          : `, or ${haulers.length === 2 ? 'both' : 'all'} of you flying at the same time`
+      }. ${ships}${WHICH_SHIP}${
         own.every((one) => isHauler(one.hold_size_t))
           ? ''
           : ` For one that is not known, press Send past journals in the plugin, or fly a ship with a hold of ${tonnes(HAULER_HOLD_T)} or more.`
@@ -316,12 +361,16 @@ export function tripsLeft(
       each: [
         `${whose ? `${whose} ` : ''}${figure(trips)} (hold ${tonnes(size)})`,
       ],
+      either: false,
+      together: null,
       help: whose
         ? `In ${whose}'s newest cargo ship${seen(seenAt)}.${WHICH_SHIP} No ship of your other commander has been seen yet: fly a cargo ship with EDMC running.`
         : `In your newest cargo ship${seen(seenAt)}.${WHICH_SHIP}`,
     };
   return {
     each: ['fly a cargo ship with EDMC running to see them'],
+    either: false,
+    together: null,
     help: 'Haul learns how much your ship carries when you fly a cargo ship with EDMC running, and can then count trips.',
   };
 }

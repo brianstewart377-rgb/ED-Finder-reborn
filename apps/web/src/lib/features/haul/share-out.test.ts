@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HaulSellersAnswer, HaulStop, MyRoute } from '$lib/api/client';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import { stopsOf } from '$lib/features/route/my-route.svelte';
+import { tripsTogether } from './haul';
 import {
   flyersOf,
   isFlown,
@@ -135,6 +136,10 @@ describe('the shopping, shared out between two who fly', () => {
       );
       expect(Math.max(...both.map((share) => share.trips))).toBe(
         Math.ceil(all / (a + b)),
+      );
+      // "Together, up to N each" at Haul's top is the same figure.
+      expect(Math.max(...both.map((share) => share.trips))).toBe(
+        tripsTogether(all, [a, b]),
       );
       expect(
         both.reduce((total, share) => total + share.stops.length, 0),

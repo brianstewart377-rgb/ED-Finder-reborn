@@ -271,6 +271,7 @@
         systemName={fitGroup?.name ?? 'this system'}
         places={fitGroup?.key === haulingKey ? carriers.places?.carriers : []}
         shown={panel === 'fit'}
+        first={chosenBuild?.market_id}
         onwhere={(markets, carrierId) => {
           oneLoad = null;
           loadMarkets = markets;

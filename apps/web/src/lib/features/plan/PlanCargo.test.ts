@@ -215,10 +215,11 @@ describe("what a plan's planned builds take to build", () => {
     });
     sign(true);
     show(checked(saved));
-    // 353,544 t: 287 trips at 1,232 t (286.97) and 303 at 1,168 t (302.7).
+    // 353,544 t: 287 trips at 1,232 t (286.97) or 303 at 1,168 t (302.7), or
+    // both at once at 2,400 t (147.3).
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-cargo-trips')).toHaveTextContent(
-        "About 287 trips at Test Commander One's hold of 1,232 t and 303 trips at Test Commander Two's hold of 1,168 t.",
+        "About 287 trips at Test Commander One's hold of 1,232 t or 303 trips at Test Commander Two's hold of 1,168 t, or up to 148 trips each flying together.",
       ),
     );
     expect(screen.queryByTestId('plan-cargo-no-hold')).toBeNull();

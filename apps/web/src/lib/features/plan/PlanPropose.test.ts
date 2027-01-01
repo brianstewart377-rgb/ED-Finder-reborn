@@ -734,10 +734,11 @@ describe('the layouts', () => {
     });
     show();
     await proposed();
-    // 478,086 t: 389 trips at 1,232 t (388.06) and 410 at 1,168 t (409.3).
+    // 478,086 t: 389 trips at 1,232 t (388.06) or 410 at 1,168 t (409.3), or
+    // both at once at 2,400 t (199.2).
     await vi.waitFor(() =>
       expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
-        `About 389 trips at Test Commander One's hold of 1,232 t and 410 trips at Test Commander Two's hold of 1,168 t, or 20 loads of a fleet carrier (25,000 t): ${tonnes(478_086)} of cargo.`,
+        `About 389 trips at Test Commander One's hold of 1,232 t or 410 trips at Test Commander Two's hold of 1,168 t, or up to 200 trips each flying together; or 20 loads of a fleet carrier (25,000 t): ${tonnes(478_086)} of cargo.`,
       ),
     );
     // The table's cell has both counts, without the names.

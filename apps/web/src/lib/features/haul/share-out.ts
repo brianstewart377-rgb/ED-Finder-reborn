@@ -19,7 +19,7 @@ import {
   sameStops,
   stopsOf,
 } from '$lib/features/route/my-route.svelte';
-import { isHauler } from './haul';
+import { isHauler, tripsTogether } from './haul';
 
 /** A commander whose hold is known. */
 export interface Flyer {
@@ -49,7 +49,8 @@ const sum = (all: readonly { tonnes: number }[]): number =>
 /** How many trips each flies: the fewest together, in the fewest rounds. More
  * than one answer where it is as good either way round. */
 function tripsOf(all: number, a: number, b: number): [number, number][] {
-  const rounds = Math.ceil(all / (a + b));
+  // The figure Haul's top gives for the two of them together.
+  const rounds = tripsTogether(all, [a, b])!;
   let best: [number, number][] = [];
   let fewest = Infinity;
   for (let x = 0; x <= rounds; x += 1)

@@ -29,6 +29,7 @@ import {
   type HaulGroup,
   type PlannedBuild,
 } from './planned';
+import { carrierLoad, nextTrip, tripWords } from './next-trip';
 import { createPlannedBuilds } from './planned-builds.svelte';
 import { bothOf, fetchedIn, isSharedWithMe, onTheWay } from './sharing';
 import { createMyRoute } from '$lib/features/route/my-route.svelte';
@@ -195,6 +196,26 @@ export function createHaulLooking({
       : allPlanned.length > 0
         ? togetherTable(allPlanned)
         : together,
+  );
+  // What to do next for the one build the top is about (the one pressed, a
+  // friend's too, or the only one ticked), where that is one thing: nothing of
+  // a build that is only planned, and nothing of several builds, which are not
+  // one trip.
+  const about = $derived(chosenBuild ?? oneBuild);
+  const owner = $derived(
+    answer?.my_commanders?.find((one) => one.journal_fid === about?.journal_fid)
+      ?.commander_name,
+  );
+  const next = $derived(
+    table && answer && about && !isPlanned(about)
+      ? nextTrip(table, answer, owner)
+      : null,
+  );
+  // One load of a carrier finishes it: said only where no ship's trip does.
+  const carrierFirst = $derived(
+    table && answer && about && !isPlanned(about) && !tripWords(next)
+      ? carrierLoad(table, answer, owner)
+      : null,
   );
   const carrierColumn = $derived(table ? showsCarrier(table) : false);
   // Whether anything is left to buy of what is being looked at.
@@ -382,6 +403,12 @@ export function createHaulLooking({
     },
     get oneBuild() {
       return oneBuild;
+    },
+    get next() {
+      return next;
+    },
+    get carrierFirst() {
+      return carrierFirst;
     },
     get oneClaim() {
       return oneClaim;
