@@ -102,6 +102,8 @@
           "older": 0
         }
       ],
+      "taken_not_known": [],
+      "not_checked": false,
       "income": [
         {
           "month": "2026-08",
@@ -205,6 +207,8 @@
           "older": 0
         }
       ],
+      "taken_not_known": [],
+      "not_checked": false,
       "income": [
         {
           "month": "2026-08",
@@ -256,6 +260,8 @@
       "unseen": [],
       "last_death": null,
       "taken": [],
+      "taken_not_known": [],
+      "not_checked": false,
       "income": [
         {
           "month": "2026-10",

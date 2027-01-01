@@ -39,6 +39,9 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   asked for, by an index and within limits. The most at once is "Your 2026"
   (`journal/year.py`): a month's lines at a time, one member at a time, and only
   what they come to is kept, for a day.
+  "My samples" has 15 seconds for the whole answer, and its searches for missing time
+  5 seconds together, the newest death first (`exobiology/missing_time.py`): after one that
+  ran out of time it makes no more, and the page says what is not known.
 - Reading what is stored, for the one system asked about, is no exception either.
   "What a claim opens" (`edfinder_api/claim_opens.py`) reads the 1 to 8 cells of
   Find's facts that a claim's reach touches, by their index: 5 seconds at most,

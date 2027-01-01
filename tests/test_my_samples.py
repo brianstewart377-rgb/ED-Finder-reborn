@@ -1105,7 +1105,8 @@ def test_the_address_is_for_the_member_alone(ask):
     assert response.headers["cache-control"] == "private, no-store"
 
 
-@pytest.mark.parametrize("trouble", [asyncpg.exceptions.QueryCanceledError("canceled"), my_samples.TooManyLines()])
+@pytest.mark.parametrize("trouble", [
+    asyncpg.exceptions.QueryCanceledError("canceled"), TimeoutError(), my_samples.TooManyLines()])
 def test_journals_that_cannot_be_read_say_so(ask, trouble):
     async def reads(*_):
         raise trouble

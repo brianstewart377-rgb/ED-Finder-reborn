@@ -2501,6 +2501,14 @@ export type ExobiologyHolding = {
      */
     taken?: Array<ExobiologyTaken>;
     /**
+     * Taken Not Known
+     */
+    taken_not_known?: Array<ExobiologyNotKnown>;
+    /**
+     * Not Checked
+     */
+    not_checked?: boolean;
+    /**
      * Income
      */
     income: Array<ExobiologyIncome>;
@@ -2770,6 +2778,27 @@ export type ExobiologyNewColour = {
      * Hue
      */
     hue?: 'lime' | 'green' | 'emerald' | 'teal' | 'turquoise' | 'aquamarine' | 'cyan' | 'blue' | 'cobalt' | 'indigo' | 'amethyst' | 'mauve' | 'mulberry' | 'magenta' | 'rose' | 'red' | 'maroon' | 'peach' | 'orange' | 'gold' | 'ocher' | 'yellow' | 'sage' | 'white' | 'grey' | 'brown' | null;
+};
+
+/**
+ * ExobiologyNotKnown
+ *
+ * A death of which what it took could not be worked out in the time there is for
+ * an answer. It is tried again when this is asked for again.
+ */
+export type ExobiologyNotKnown = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+    /**
+     * At
+     */
+    at: string;
 };
 
 /**

@@ -641,6 +641,7 @@ describe('the front page of a member', () => {
       holdings: [
         {
           ...first,
+          not_checked: true,
           older: [
             {
               hole_from: '2026-12-20T17:52:00Z',
@@ -660,6 +661,9 @@ describe('the front page of a member', () => {
     expect(unsold).toHaveTextContent('On board on 21 December, 20:00');
     expect(unsold).toHaveTextContent(
       '13 older samples may be sold or lost: part of your journals is missing.',
+    );
+    expect(unsold).toHaveTextContent(
+      'Some of it may be sold: ED-Finder could not look for missing parts of the journals just now.',
     );
     expect(unsold).not.toHaveTextContent('lost if you die');
     expect(unsold).toHaveTextContent(

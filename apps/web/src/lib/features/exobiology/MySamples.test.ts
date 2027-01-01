@@ -1213,6 +1213,19 @@ describe('a part of the journals that is missing', () => {
     expect(panel).toHaveTextContent('It is up to date now.');
   });
 
+  it('says so beside the figure where there was no time to look for one', async () => {
+    asked.mockResolvedValue(only({ not_checked: true }));
+    await openAndRead();
+    expect(said('exo-not-checked')).toBe(
+      'Some of this may be sold already. ED-Finder could not look for missing parts of the journals in time. This page tries again by itself.',
+    );
+    expect(said('exo-lose')).toContain('108 M');
+    cleanup();
+    asked.mockResolvedValue(only({}));
+    await openAndRead();
+    expect(screen.queryByTestId('exo-not-checked')).toBeNull();
+  });
+
   it('says whose, and says it too when nothing is certain', async () => {
     const theirs = { ...OLDER, commander: 'Test Pilot', bodies: 0 };
     asked.mockResolvedValue({
@@ -1643,6 +1656,99 @@ describe('after a death', () => {
     expect(newest).toHaveTextContent('They no longer count as sampled');
     expect(first).not.toHaveTextContent('They no longer count as sampled');
     expect((await axe.run(first.parentElement!)).violations).toEqual([]);
+  });
+
+  it('has one large key on a phone: back to what the newest death took', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => Object.assign(new EventTarget(), { matches: true })),
+    );
+    vi.setSystemTime(new Date('2026-12-22T21:24:00Z'));
+    asked.mockResolvedValue(diedTwice as ExobiologyMySamples);
+    await openAndRead();
+    const keys = () =>
+      screen.getAllByTestId('exo-lost').map((lost) =>
+        within(lost)
+          .getAllByRole('button', { name: /Next stop in EDMC/u })
+          .map((key) => key.classList.contains('main')),
+      );
+    await waitFor(() => expect(keys().flat()).toContain(true));
+    const [[large, ...others], first] = keys();
+    expect(large).toBe(true);
+    expect(first.length).toBeGreaterThan(0);
+    expect([...others, ...first]).not.toContain(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('says under the fifth death, and under no other, that no older one is shown', async () => {
+    vi.setSystemTime(new Date('2026-12-22T21:24:00Z'));
+    const [, first] = (diedTwice as ExobiologyMySamples).holdings;
+    const five = [0, 1, 2, 3, 4].map((day) => ({
+      ...first.taken![0],
+      at: `2026-12-${22 - day}T20:00:00Z`,
+    }));
+    asked.mockResolvedValue({ holdings: [{ ...first, taken: five }] });
+    await openAndRead();
+    expect(
+      screen
+        .getAllByTestId('exo-lost')
+        .map((lost) =>
+          lost.textContent?.includes('Only the last 5 deaths are shown.'),
+        ),
+    ).toEqual([false, false, false, false, true]);
+  });
+
+  it('says which death could not be worked out, with no figure, before those that were', async () => {
+    vi.setSystemTime(new Date('2026-12-22T21:24:00Z'));
+    const [, mine] = (diedTwice as ExobiologyMySamples).holdings;
+    const [newest, first] = mine.taken!;
+    const { commander, journal_fid, at } = newest;
+    asked.mockResolvedValue({
+      holdings: [
+        {
+          ...mine,
+          taken: [first],
+          taken_not_known: [{ commander, journal_fid, at }],
+        },
+      ],
+    });
+    await openAndRead();
+    const notKnown = screen.getByTestId('exo-not-known');
+    expect(
+      within(notKnown).getByRole('heading', {
+        name: 'Lost when Test Pilot died 4 minutes ago',
+      }),
+    ).toBeVisible();
+    expect(notKnown).toHaveTextContent(
+      'This could not be worked out just now. ED-Finder first looks for missing parts of the journals, and that took too long. This page tries again by itself.',
+    );
+    expect(notKnown).not.toHaveTextContent(/sample|credits/u);
+    const known = screen.getByTestId('exo-lost');
+    expect(known).toHaveTextContent('Lost when Test Pilot died 1 hour ago');
+    expect(
+      notKnown.compareDocumentPosition(known) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect((await axe.run(notKnown.parentElement!)).violations).toEqual([]);
+    cleanup();
+    // More than one of them in one line, and nothing where there is none.
+    asked.mockResolvedValue({
+      holdings: [
+        {
+          ...mine,
+          taken: [],
+          taken_not_known: [newest, first].map((one) => ({ at: one.at })),
+        },
+      ],
+    });
+    await openAndRead();
+    expect(said('exo-not-known')).toContain(
+      'Lost in 2 deaths, the newest 4 minutes ago',
+    );
+    cleanup();
+    asked.mockResolvedValue(diedTwice as ExobiologyMySamples);
+    await openAndRead();
+    expect(screen.queryByTestId('exo-not-known')).toBeNull();
   });
 
   it('still says when they last died where only an earlier death took samples', async () => {

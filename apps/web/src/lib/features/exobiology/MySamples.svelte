@@ -23,7 +23,13 @@
   import { onDay, whyNotRead } from './exobiology';
   import PlayedElsewhere from './PlayedElsewhere.svelte';
   import IncomeChart from './IncomeChart.svelte';
-  import { isLastTold, takenOf } from './lost';
+  import {
+    isLastTold,
+    NOT_CHECKED_WORDS,
+    NOT_KNOWN_WORDS,
+    notKnownHeading,
+    takenOf,
+  } from './lost';
   import LostWithDeath from './LostWithDeath.svelte';
   import {
     bonusWords,
@@ -125,6 +131,8 @@
   const older = $derived(holding?.older ?? []);
   /** What each death took, while one of them is still to be taken again. */
   const taken = $derived(takenOf(holding));
+  /** The deaths of which the site had no time to work that out. */
+  const notKnown = $derived(holding?.taken_not_known ?? []);
   const samples = $derived(
     holding ? [...holding.samples, ...holding.unfinished] : [],
   );
@@ -179,6 +187,13 @@
     />
   </div>
 
+  {#if notKnown.length > 0}
+    <div class="not-known">
+      <Panel title={notKnownHeading(notKnown, now)} data-testid="exo-not-known">
+        <p class="words">{NOT_KNOWN_WORDS}</p>
+      </Panel>
+    </div>
+  {/if}
   {#each taken as one (`${one.journal_fid} ${one.at}`)}<LostWithDeath
       taken={one}
       {now}
@@ -270,6 +285,9 @@
             {/if}
           </p>
         {/each}
+        {#if holding.not_checked}
+          <p class="older" data-testid="exo-not-checked">{NOT_CHECKED_WORDS}</p>
+        {/if}
         {#each holding.unseen ?? [] as one (one.commander)}
           <p class="words" data-testid="exo-unseen">
             {unseenLine(one, now)}
@@ -485,6 +503,9 @@
     color: var(--neon-hi);
     text-decoration: underline;
     text-underline-offset: 0.2rem;
+  }
+  .not-known {
+    margin-bottom: 0.9rem;
   }
   .two {
     display: grid;

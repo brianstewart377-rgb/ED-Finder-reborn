@@ -20,12 +20,13 @@ EDF_DB_TESTS_REQUIRED=1 so they cannot be skipped there.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import sys
+import time
 import types
 import uuid
 
@@ -38,6 +39,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://plugin-journal-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
+from edfinder_api.exobiology import missing_time  # noqa: E402
 from edfinder_api.haul import keys  # noqa: E402
 from edfinder_api.journal import event_contract, store  # noqa: E402
 from edfinder_api.routers import plugin_journal as route  # noqa: E402
@@ -1135,6 +1137,33 @@ def test_a_file_the_game_is_writing_stays_one_row_and_the_upload_joins_it(databa
     # Every kept line is counted under the file, whichever batch brought it.
     assert database.execute("SELECT count(DISTINCT journal_event_id) FROM v3_private.journal_file_event"
                             ).fetchone()[0] == len(FROM_THE_PAGE["events"])
+
+
+def test_each_way_in_throws_away_what_a_search_before_a_later_moment_came_to(database):
+    """What My samples keeps in memory (exobiology/missing_time.py), once the lines are in the database."""
+    times = sorted(datetime.fromisoformat(event["event_timestamp"]) for event in asked()["events"])
+    day, commander = timedelta(days=1), uuid.UUID(int=9)
+
+    def keep() -> None:
+        missing_time._kept.update({missing_time._Key(account, commander, "last_hole", times[0] - 9 * day, until):
+                                   missing_time._Kept(time.monotonic() + 60, None)
+                                   for account, until in ((MINE, times[0] - day), (MINE, times[-1] + day), (THEIRS, times[-1] + day))})
+
+    def left() -> set:
+        return {(key.account_id, key.until) for key in missing_time._kept}
+
+    async def scenario(client, key):
+        keep()
+        await by_plugin(client, "edfp_wrong", asked())
+        none = left()
+        await taken(client, key, asked())
+        plugins = left()
+        keep()
+        # The page's file begins with the same lines.
+        await sent(client, FROM_THE_PAGE)
+        return none, plugins, left()
+    none, plugins, page = through_the_addresses(database, scenario)
+    assert len(none) == 3 and plugins == page == {(MINE, times[0] - day), (THEIRS, times[-1] + day)}
 
 
 def test_a_file_from_an_upload_is_never_changed_by_the_plugin(database):

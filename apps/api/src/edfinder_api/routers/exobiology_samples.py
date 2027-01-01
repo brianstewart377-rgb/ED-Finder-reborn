@@ -249,6 +249,16 @@ class ExobiologyTaken(_Model):
     older: int = 0
 
 
+class ExobiologyNotKnown(_Model):
+    """A death of which what it took could not be worked out in the time there is for
+    an answer. It is tried again when this is asked for again."""
+
+    # For a member with more than one; and whose it is, by the Frontier ID.
+    commander: Optional[str] = None
+    journal_fid: Optional[str] = None
+    at: datetime
+
+
 class ExobiologyHolding(_Model):
     """What one commander has, or all of the member's together."""
 
@@ -293,6 +303,12 @@ class ExobiologyHolding(_Model):
     last_death: Optional[ExobiologyDeath] = None
     # What each death took, while that is told, the newest first.
     taken: list[ExobiologyTaken] = []
+    # The deaths that are not among those because there was no time to work them out, the
+    # newest first.
+    taken_not_known: list[ExobiologyNotKnown] = []
+    # There was no time to look whether part of the journals is missing since the oldest of
+    # what is on board: some of it may be sold or lost already.
+    not_checked: bool = False
     # Only months with a sale, oldest first.
     income: list[ExobiologyIncome]
 
@@ -355,6 +371,9 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
                      for sample, again in one.samples[:my_samples.LISTED_MAX]],
             samples_total=len(one.samples), taken_again=sum(again for _, again in one.samples),
             worth_cr=one.worth_cr, at_least=one.at_least, older=one.older) for one in view.taken],
+        taken_not_known=[ExobiologyNotKnown(commander=one.commander, journal_fid=one.journal_fid, at=one.at)
+                         for one in view.not_known],
+        not_checked=view.not_checked,
         income=[ExobiologyIncome(month=month, samples_cr=samples, scans_cr=scans)
                 for month, (samples, scans) in view.months.items()])
 
@@ -449,7 +468,7 @@ async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID) -> ExobiologyMy
         async with pool.acquire() as connection:
             found = await my_samples.read(connection, account_id)
         result = await run_cpu_bound(my_samples_answer, found)
-    except (asyncpg.exceptions.QueryCanceledError, my_samples.TooManyLines, CpuWorkBusy) as error:
+    except (asyncpg.exceptions.QueryCanceledError, TimeoutError, my_samples.TooManyLines, CpuWorkBusy) as error:
         log.warning("exobiology: a member's samples could not be read: %s", failures.where(error))
         raise HTTPException(503, NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_my_samples", (time.monotonic() - started) * 1000)

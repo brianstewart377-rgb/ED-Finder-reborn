@@ -104,6 +104,10 @@ death and lost with the second is marked in the first and there to be taken in t
 second: what is left of all of them together is each of them once, as the target
 list has it.
 
+Looking for missing time has a limit for the whole answer (missing_time.py). A death
+before which there was no time to look is not guessed at: that it is not known is said
+(``View.not_known``), and where it was what is on board, that too (``View.not_checked``).
+
 All of it is as of the newest line, and a member may have sold or lost what they
 carried since. So what says that a commander has played later is given with it,
 and whether the plugin sends their exploration: the pages say from that whether
@@ -114,8 +118,9 @@ is an estimate (scan_values.json).
 """
 from __future__ import annotations
 
+import asyncio
 from collections import Counter
-from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import json
@@ -128,6 +133,7 @@ import asyncpg
 
 from edfinder_api import member_marks
 from edfinder_api.exobiology.before_them import walked_on
+from edfinder_api.exobiology.missing_time import Looks, NotLooked
 from edfinder_api.exobiology.rules import RULES
 from edfinder_api.haul import keys
 from edfinder_api.journal.commanders import verified_commanders
@@ -141,6 +147,11 @@ SCANS: Final[dict[str, Any]] = json.loads(Path(__file__).with_name("scan_values.
 MULTIPLIER: Final[int] = RULES["bonus"]["multiplier"]
 
 STATEMENT_TIMEOUT_MS: Final = 5_000
+# The whole answer of ``read``: the two large readings (the samples, sales and deaths; the scans)
+# and the searches for missing time (missing_time.py) may each need their five seconds, and
+# the rest is looked up by key. Past it the page says that it could not be read just now,
+# as it does where one statement takes too long, and the connection is free again.
+ANSWER_SECONDS: Final = 15.0
 # Far more than one member has; past them the answer is refused, not cut.
 EVENTS_MAX: Final = 200_000
 # Bodies not sold yet: past this the worth is "at least".
@@ -954,6 +965,16 @@ class Went:
 
 
 @dataclass(frozen=True)
+class NotKnown:
+    """A death that took samples, as far as is known: which ones could not be worked
+    out in the time there is."""
+
+    commander: str | None
+    journal_fid: str | None
+    at: datetime
+
+
+@dataclass(frozen=True)
 class View:
     """What one commander, or all of the member's together, have."""
 
@@ -982,6 +1003,11 @@ class View:
     elsewhere: Sequence[Elsewhere] = ()
     # What each death took, while that is told of, the newest first.
     taken: Sequence[Went] = ()
+    # The deaths that may have to be told of, and there was no time to work out.
+    not_known: Sequence[NotKnown] = ()
+    # There was no time to look whether part of the journals is missing since the oldest
+    # of what is on board: some of it may be sold or lost.
+    not_checked: bool = False
 
     @property
     def samples_cr(self) -> int:
@@ -1030,6 +1056,10 @@ class Read:
     # Of each commander who has any, what their deaths took, while that is told of:
     # the newest first.
     taken: Mapping[uuid.UUID, Sequence[Taken]] = field(default_factory=dict)
+    # And the deaths of theirs, and what they have on board, before which there was no
+    # time to look for a hole.
+    not_known: Mapping[uuid.UUID, Sequence[datetime]] = field(default_factory=dict)
+    not_checked: Collection[uuid.UUID] = frozenset()
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
@@ -1098,7 +1128,9 @@ def views(read: Read) -> list[View]:
             older, read.seen.get(number, Seen()), mine.said_at,
             [replace(read.unseen[number], commander=whose)] if number in read.unseen else [],
             [replace(gone, commander=whose)] if (gone := to_tell_elsewhere(mine, read.read_to.get(number))) else [],
-            [_went(one, read, whose, read.fids.get(number)) for one in read.taken.get(number, ())]))
+            [_went(one, read, whose, read.fids.get(number)) for one in read.taken.get(number, ())],
+            [NotKnown(whose, read.fids.get(number), at) for at in read.not_known.get(number, ())],
+            number in read.not_checked))
     return [_together(each), *each] if len(each) > 1 else each
 
 
@@ -1127,7 +1159,9 @@ def _together(each: Sequence[View]) -> View:
         last_death=None, months=dict(sorted(months.items())), older=[one for view in each for one in view.older],
         unseen=[one for view in each for one in view.unseen],
         elsewhere=[one for view in each for one in view.elsewhere],
-        taken=sorted((one for view in each for one in view.taken), key=lambda one: one.death.at, reverse=True))
+        taken=sorted((one for view in each for one in view.taken), key=lambda one: one.death.at, reverse=True),
+        not_known=sorted((one for view in each for one in view.not_known), key=lambda one: one.at, reverse=True),
+        not_checked=any(view.not_checked for view in each))
 
 
 # -- nothing on board any more --------------------------------------------------------
@@ -1200,45 +1234,73 @@ def _lines(rows: Iterable[Mapping[str, Any]], said: Mapping[uuid.UUID, Sequence[
     return lines
 
 
-async def _taken(rows: Rows, mine: Carried, read_to: datetime | None, said: Sequence[datetime],
-                 hole_before: Callable[[datetime], Awaitable[Hole | None]]) -> list[Taken]:
-    """What this commander's deaths took, while that is told of, the newest first.
-    Only of those is a hole in their journals looked for before the death
-    (``hole_before``), as the flight log does it (``lost_in``): what was on board
-    before one may have been sold in it. After ``DEATHS_MAX`` such searches the
-    older ones are left out."""
-    late = [at for at in sorted(mine.until, reverse=True) if read_to and read_to - at <= TOLD_FOR]
-    if not late:
-        # Most of the time: nothing more is worked out.
-        return []
-    still, finished = went_with_a_death(rows, said), finished_last(rows)
-    told: list[Taken] = []
-    looked = 0
-    for died in late:
-        found = to_tell_taken(taken(mine.until[died], still, finished), read_to)
-        if found is None:
+class LateDeaths:
+    """What one commander's deaths took, while that is told of: from their lines, and a
+    time that is missing before each. None of it asks the database."""
+
+    def __init__(self, rows: Rows, mine: Carried, read_to: datetime | None, said: Sequence[datetime] = ()) -> None:
+        self._rows, self._read_to, self._said = rows, read_to, said
+        # As if nothing were missing, the newest first. Only before these is a hole looked
+        # for; past ``DEATHS_MAX`` of them the older ones are left out.
+        self.took: dict[datetime, Taken] = {}
+        # Since when there was a sample on board at each.
+        self.since: dict[datetime, datetime | None] = {}
+        late = [at for at in sorted(mine.until, reverse=True) if read_to and read_to - at <= TOLD_FOR]
+        if not late:
+            # Most of the time: nothing more is worked out.
+            return
+        self._still, self._finished = went_with_a_death(rows, said), finished_last(rows)
+        for died in late:
+            found = to_tell_taken(taken(mine.until[died], self._still, self._finished), read_to)
+            if found is not None and len(self.took) < DEATHS_MAX:
+                self.took[died], self.since[died] = found, mine.until[died].since
+
+    def with_hole(self, died: datetime, hole: Hole | None) -> Taken | None:
+        """What it took, where ``hole`` is the last one before it, as the flight log does
+        it (``lost_in``): what was on board before that may have been sold in it. None
+        where nothing is left to tell."""
+        if hole is None:
+            return self.took[died]
+        then = carried(self._rows, [died], hole, self._said).until[died]
+        return to_tell_taken(taken(then, self._still, self._finished), self._read_to)
+
+
+async def _taken(connection: asyncpg.Connection, looks: Looks, late: Mapping[uuid.UUID, LateDeaths]
+                 ) -> tuple[dict[uuid.UUID, list[Taken]], dict[uuid.UUID, list[datetime]]]:
+    """What the deaths took, and those of which there was no time to find out: by
+    commander, and in both the newest first. That is the order they are looked into, whoever
+    died: the one a member has come back from is the one they want to read of."""
+    told: dict[uuid.UUID, list[Taken]] = {}
+    not_known: dict[uuid.UUID, list[datetime]] = {}
+    for died, number in sorted(((at, number) for number, deaths in late.items() for at in deaths.took), reverse=True):
+        since = late[number].since[died]
+        try:
+            hole = None if since is None else await looks.hole(
+                connection, last_hole, number, since, died - timedelta(microseconds=1))
+        except NotLooked:
+            not_known.setdefault(number, []).append(died)
             continue
-        if looked == DEATHS_MAX:
-            break
-        looked += 1
-        if hole := await hole_before(died):
-            found = to_tell_taken(taken(carried(rows, [died], hole, said).until[died], still, finished), read_to)
-        if found:
-            told.append(found)
-    return told
+        if found := late[number].with_hole(died, hole):
+            told.setdefault(number, []).append(found)
+    return told, not_known
+
+
+def _on_board_since(mine: Carried, scans: Rows, commander_id: uuid.UUID) -> datetime | None:
+    """Since when a commander has had something on board of what they have now."""
+    since = min((row["scanned_at"] for row in scans if row["commander_id"] == commander_id), default=mine.since)
+    return None if since is None else min(since, mine.since or since)
 
 
 async def _hole(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID, mine: Carried,
-                scans: Rows, until: datetime | None = None) -> Hole | None:
-    """The last hole in a commander's journals since the oldest of what they
-    have on board. None where there is none, and where that took too long."""
-    since = min((row["scanned_at"] for row in scans if row["commander_id"] == commander_id), default=mine.since)
+                scans: Rows, until: datetime) -> Hole | None:
+    """The last hole in a commander's journals since the oldest of what they had
+    on board, for the flight log. None where there is none, and where that took too long."""
+    since = _on_board_since(mine, scans, commander_id)
     if since is None:
         return None
-    since = min(since, mine.since or since)
     try:
         async with connection.transaction():
-            return await last_hole(connection, account_id, commander_id, since, *([] if until is None else [until]))
+            return await last_hole(connection, account_id, commander_id, since, until)
     except (asyncpg.QueryCanceledError, TimeoutError):
         return None
 
@@ -1309,7 +1371,13 @@ async def _unsold_scans(connection: asyncpg.Connection, account_id: uuid.UUID, c
 
 async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
     """The member's own rows, and those of nobody else, in one read-only
-    picture of the database."""
+    picture of the database, within ``ANSWER_SECONDS``."""
+    with Looks(account_id) as looks:
+        async with asyncio.timeout(ANSWER_SECONDS):
+            return await _read(connection, account_id, looks)
+
+
+async def _read(connection: asyncpg.Connection, account_id: uuid.UUID, looks: Looks) -> Read:
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         mine = await verified_commanders(connection, account_id)
@@ -1332,18 +1400,32 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         said = await said_nothing(connection, account_id, numbers)
         found = by_commander(rows, said)
         scans = await _unsold_scans(connection, account_id, numbers, found)
+        # The deaths before all else: what is found of one is kept, so they take their time
+        # once, where what is on board is looked into again with every new line.
+        lines = _lines(rows, said)
+        went, not_known = await _taken(connection, looks, {
+            number: LateDeaths(lines[number], found[number], read_to[number], said.get(number, ()))
+            for number in numbers if number in found})
         # Only what is on board can have gone in a hole.
-        holes = {number: hole for number in numbers
-                 if (hole := await _hole(connection, account_id, number, found.get(number, Carried()), scans or ()))}
+        holes: dict[uuid.UUID, Hole] = {}
+        not_checked: set[uuid.UUID] = set()
+        for number in numbers:
+            since = _on_board_since(found.get(number, Carried()), scans or (), number)
+            try:
+                if since is not None and (hole := await looks.hole(connection, last_hole, number, since)):
+                    holes[number] = hole
+            except NotLooked:
+                not_checked.add(number)
         if holes:
             found = {**{number: Carried(hole=hole) for number, hole in holes.items()}, **by_commander(rows, said, holes)}
-        unseen = {number: await _when_missing(connection, account_id, number, sale) for number in numbers
-                  if (sale := to_tell(found.get(number, Carried()), read_to[number]))}
-        lines = _lines(rows, said)
-        went = {number: lost for number in numbers if number in found and (lost := await _taken(
-            lines.get(number, ()), found[number], read_to[number], said.get(number, ()),
-            lambda died, number=number: _hole(connection, account_id, number, found[number].until[died], (),
-                                              died - timedelta(microseconds=1))))}
+        unseen = {number: sale for number in numbers if (sale := to_tell(found.get(number, Carried()), read_to[number]))}
+        for number, sale in unseen.items():
+            try:
+                unseen[number] = replace(sale, hole=await looks.hole(
+                    connection, only_hole, number, looked_from(sale), sale.sold_at))
+            except NotLooked:
+                # It is told without the time that is probably missing.
+                pass
         # What is on board, and what the deaths took: their names and bonus are asked together.
         told = [one for mine in found.values()
                 for one in (*mine.samples, *mine.older, *([mine.unfinished] if mine.unfinished else ()))]
@@ -1354,7 +1436,7 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         lived_in = await _lived_in(connection, told)
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, fids, seen, heard_at, sends, unseen, walked, went)
+                lived_in, fids, seen, heard_at, sends, unseen, walked, went, not_known, not_checked)
 
 
 # -- one commander's samples alone, for the plugin ---------------------------------------

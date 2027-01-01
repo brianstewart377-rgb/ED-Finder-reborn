@@ -27,6 +27,7 @@ from edfinder_api import changes
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
+from edfinder_api.exobiology import missing_time
 from edfinder_api.haul import carrier_place
 # Frozen 30-event allowlist — single source of truth is
 # edfinder_api.journal.event_contract.JOURNAL_EVENT_ALLOWLIST (Task 2).
@@ -399,7 +400,8 @@ async def create_verified_journal_import(
         accepted = {row.name for row in ownership if row.reason is None and row.fid == fid}
         if not accepted:
             continue
-        async with pool.acquire() as conn, conn.transaction():
+        async with (missing_time.coming_in(user.account_id, [event['event_timestamp'] for event in events]),
+                    pool.acquire() as conn, conn.transaction()):
             # Receipt recovery and admission share the store's account lock.
             await conn.execute('SELECT pg_advisory_xact_lock(hashtext($1::text)::bigint)', str(user.account_id))
             unclear = await files_of_unclear_owner(
