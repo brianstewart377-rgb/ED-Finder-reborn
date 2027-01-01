@@ -30,6 +30,9 @@
     onwhere: () => void;
   } = $props();
 
+  // `carrierFirst`: the top says that one load of a carrier finishes the
+  // build. The one orange key is the step the top names, so it is Fill a
+  // carrier then, and otherwise Where to buy.
   const { chosenBuild, allPlanned, active, somethingToBuy, carrierFirst } =
     $derived(at);
   const whereTitle = $derived(
@@ -46,10 +49,6 @@
     route.routes.some((one) => one.kind === 'buying' && isOpen(one)),
   );
   const shopping = $derived(isShopping(route, lastSeen.chosen, lastSeen.each));
-  // The one orange key is the step the top names: where it says that one load
-  // of a carrier finishes the build, that is Fill a carrier, and otherwise
-  // Where to buy.
-  const fillFirst = $derived(carrierFirst !== null && !shopping);
 </script>
 
 <div class="haul-bar">
@@ -70,7 +69,7 @@
       >{/if}
   </Key>
   <Key
-    kind={fillFirst ? 'main' : 'quiet'}
+    kind={carrierFirst && !shopping ? 'main' : 'quiet'}
     aria-expanded={panel === 'fit'}
     title="Which whole sites one load of a carrier could finish"
     onclick={() => (panel = 'fit')}
@@ -80,7 +79,7 @@
     Fill a carrier
   </Key>
   <Key
-    kind={somethingToBuy && !shopping && !fillFirst ? 'main' : 'quiet'}
+    kind={somethingToBuy && !shopping && !carrierFirst ? 'main' : 'quiet'}
     aria-expanded={panel === 'where'}
     aria-label={`Where to buy for ${whereTitle}`}
     title={somethingToBuy
