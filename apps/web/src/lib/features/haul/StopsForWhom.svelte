@@ -10,7 +10,16 @@
   import Key from '$lib/components/kit/Key.svelte';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import { rememberSharing, sharesItOut } from './haul';
-  import { isTheirs, shareOut, sharesSent, type Flyer } from './share-out';
+  import type { InOrder } from './in-order';
+  import type { InOrderState } from './in-order.svelte';
+  import {
+    isTheirs,
+    shareOut,
+    sharesSent,
+    type Flyer,
+    type Share,
+    type ShareInOrder,
+  } from './share-out';
   import StopsForBoth from './StopsForBoth.svelte';
   import StopsToSend from './StopsToSend.svelte';
   import TellOthers from './TellOthers.svelte';
@@ -18,13 +27,19 @@
   let {
     route,
     answer,
+    whole,
+    ways,
     flyers,
     stale = false,
     tell = null,
     bringTo,
   }: {
     route: MyRouteState;
+    /** As the site gave it: how it is shared out does not hang on where they are. */
     answer: HaulSellersAnswer;
+    /** All of its stops, in the order for one who shops alone. */
+    whole: InOrder;
+    ways: InOrderState;
     /** The two who can share it; null where it is one commander's. */
     flyers: readonly [Flyer, Flyer] | null;
     stale?: boolean;
@@ -33,10 +48,27 @@
   } = $props();
 
   let shared = $state(sharesItOut());
+  /** Each one's own stops in the order for them, from where they are. */
+  const own = (share: Share): ShareInOrder => {
+    const one = { ...answer, stops: share.stops };
+    const { answer: now, words } = ways.of(
+      one,
+      bringTo(one),
+      share.who.fid,
+      true,
+    );
+    return { ...share, stops: now.stops, order: words };
+  };
+  const forEach = (
+    both: readonly [Share, Share] | null,
+  ): [ShareInOrder, ShareInOrder] | null =>
+    both && [own(both[0]), own(both[1])];
   const inEdmc = $derived(
-    flyers && sharesSent(answer.stops, route.routes, flyers),
+    forEach(flyers && sharesSent(answer.stops, route.routes, flyers)),
   );
-  const parts = $derived(flyers && shareOut(answer.stops, flyers));
+  // Worked out once for an answer, and not again for each jump of theirs.
+  const split = $derived(flyers && shareOut(answer.stops, flyers));
+  const parts = $derived(forEach(split));
   /** One still flies their part, and the other's is not in EDMC any more: the
    * whole list would buy it twice. */
   const oneFlies = $derived(
@@ -71,7 +103,8 @@
   {/if}
 {:else}
   <StopsToSend
-    {answer}
+    answer={whole.answer}
+    order={whole.words}
     {stale}
     {tell}
     bringTo={bringTo(answer)}

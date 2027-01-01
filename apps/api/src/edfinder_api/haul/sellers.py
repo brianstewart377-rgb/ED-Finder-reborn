@@ -29,7 +29,9 @@ For one of a member's builds, and each good still to buy there:
   nearest. The database keeps the best 60 stations in that order.
 * **Fewest stops.** For the whole build: the station that covers the most
   tonnes still to buy, those tonnes taken off, and again, up to five stops,
-  then listed nearest first. Adapted from the ``make_plan`` of
+  then listed nearest first, from where the search looked; the page puts them in
+  the order of the shortest way for who flies it
+  (``apps/web/src/lib/features/haul/shortest-way.ts``). Adapted from the ``make_plan`` of
   Yokeshi/Elit-Dangerous-colony-sourcing (MIT; see THIRD_PARTY_NOTICES.md),
   which picks by the number of goods a station covers; Haul picks by tonnes,
   as its design says. That is a good answer and mostly the quicker flight, but
@@ -88,6 +90,7 @@ RADII = (50, 150)
 # A pad and every bigger one.
 PADS = {"S": ("S", "M", "L"), "M": ("M", "L"), "L": ("L",)}
 PER_GOOD = 5
+# The page tries every order of so many (``MOST_STOPS`` in shortest-way.ts).
 STOPS = 5
 # How far the site looks for a good the stops leave uncovered and no other
 # station in the searched reach sells, in light years, one step at a time.

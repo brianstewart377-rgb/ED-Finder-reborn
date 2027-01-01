@@ -12,6 +12,7 @@ import {
   noStopsSent,
   nothingScrollsSideways,
   plansStayInTheBrowser,
+  SOL,
   theCargoFigures,
   unanswered,
   withoutGraphics,
@@ -117,6 +118,18 @@ function aMemberOpensHaul(keys: readonly object[] = []): void {
   cy.location('pathname').should('eq', '/build/haul');
   cy.wait('@haul');
   cy.get('[data-testid=haul-table]').should('be.visible');
+}
+
+/** They are in Sol, and what they buy is for the first build: the order of the
+ * shortest way, which has Alioth after Deriv-Dar. Nearest to Sol first it was the
+ * other way round (shortest-way.ts). */
+function flownFromSol<Stop>([one, two, alioth, derivDar]: Stop[]): Stop[] {
+  cy.intercept('GET', '/api/v1/exobiology/last-seen', {
+    ...SOL,
+    seen_at: minutesAgo(9),
+    source: 'plugin',
+  });
+  return [one, two, derivDar, alioth];
 }
 
 /** The page is opened again, on the same held date. Not `cy.reload()`: in
@@ -624,7 +637,8 @@ describe('What a member does on the Haul page', () => {
       );
       cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
         const answer = told.within_150;
-        const [first, , , last] = answer.stops;
+        const flown = flownFromSol<(typeof answer.stops)[number]>(answer.stops);
+        const [first, , far] = flown;
         // A player has looked at the first of them since the night's file.
         Object.assign(first.station, {
           live: true,
@@ -654,9 +668,19 @@ describe('What a member does on the Haul page', () => {
           'have.length',
           1,
         );
+        cy.get('[data-testid=haul-stops-order]').should(
+          'have.text',
+          `In the order of the shortest way from Sol to the build in ${answer.system_name}.`,
+        );
+        cy.get('[data-testid=haul-stops] > li > .stop-head > strong').should(
+          (names) =>
+            expect(
+              [...names].slice(0, -1).map((name) => name.textContent),
+            ).to.deep.equal(flown.map((stop) => stop.station.station_name)),
+        );
         cy.contains(
           '[data-testid=haul-stops] > li',
-          last.station.station_name,
+          far.station.station_name,
         ).should('contain.text', 'A long flight in');
         cy.contains('[data-testid=haul-stops] > li', first.station.station_name)
           .contains('Seen 12 minutes ago')
@@ -690,7 +714,7 @@ describe('What a member does on the Haul page', () => {
         );
         if (width < 900) cy.contains('button', 'Search and layers').click();
         cy.get('[data-buying-stop]').should('have.length', 4);
-        cy.contains('[data-buying-stop=4]', last.station.station_name)
+        cy.contains('[data-buying-stop=3]', far.station.station_name)
           .should('contain.text', 'large pad')
           .and('contain.text', 'days old')
           .and('contain.text', 'Steel')
@@ -716,13 +740,13 @@ describe('What a member does on the Haul page', () => {
 
         // The far stop's card: five goods to a line each, then the rest, and
         // where to go from it still in view however much is open.
-        cy.get('[data-buying-stop=4] [data-map-pick]').click();
-        cy.get('[data-card-stop=4]')
+        cy.get('[data-buying-stop=3] [data-map-pick]').click();
+        cy.get('[data-card-stop=3]')
           .should('contain.text', 'A long flight in')
           .find('li')
           .should('have.length', 5);
-        cy.contains('[data-card-stop=4] button', 'and 4 more').click();
-        cy.get('[data-card-stop=4] li').should('have.length', 9);
+        cy.contains('[data-card-stop=3] button', 'and 4 more').click();
+        cy.get('[data-card-stop=3] li').should('have.length', 9);
         cy.get('[data-map-card]').should(([card]) => {
           const box = card.getBoundingClientRect();
           expect(box.top, 'top of the card').to.be.at.least(0);
@@ -760,10 +784,8 @@ describe('What a member does on the Haul page', () => {
       cy.get('[data-testid=route-box]').should('not.exist');
       cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
         const answer = told.within_150;
-        const names = answer.stops.map(
-          (stop: { station: { station_name: string } }) =>
-            stop.station.station_name,
-        );
+        const flown = flownFromSol<(typeof answer.stops)[number]>(answer.stops);
+        const names = flown.map((stop) => stop.station.station_name);
         cy.intercept(
           'GET',
           `/api/v1/haul/builds/${answer.market_id}/sellers*`,
@@ -775,10 +797,21 @@ describe('What a member does on the Haul page', () => {
         // Nothing has left the page until the button is pressed.
         cy.get('[data-testid=edmc-send]').should('be.visible');
         cy.get('@send.all').should('have.length', 0);
+        cy.get('[data-testid=haul-stops-order]').should(
+          'contain.text',
+          'from Sol to the build',
+        );
         cy.get('[data-testid=edmc-send]').click();
         cy.wait('@send')
           .its('request.body.stops')
-          .should('have.length', names.length + 1);
+          .should((stops) =>
+            expect(
+              stops
+                .slice(0, -1)
+                .map((stop: { station: string }) => stop.station),
+              'in the order they stood in',
+            ).to.deep.equal(names),
+          );
         cy.get('[data-testid=edmc-sent]').should('contain.text', 'stop 1 of 5');
         // After the last shop comes the site that it is all for.
         cy.get('[data-testid=haul-bring-to]').should(
@@ -803,7 +836,7 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=route-sold-out]').should('not.exist');
         // Somebody buys the last of a good there while the member is on the way.
         cy.then(() => {
-          const { station, goods } = answer.stops[1];
+          const { station, goods } = flown[1];
           soldOut.push({
             market_id: station.market_id,
             symbol: goods[0].symbol,
@@ -818,21 +851,21 @@ describe('What a member does on the Haul page', () => {
         nothingScrollsSideways();
         cy.checkA11y('[data-testid=route-box]');
         // EDMC moved it on meanwhile: the page does not take that back.
-        cy.then(() => (kept[0].done = 3));
+        cy.then(() => (kept[0].done = 2));
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
-        cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 5');
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 3 of 5');
         cy.get('[data-testid=route-box]')
-          .should('contain.text', names[3])
+          .should('contain.text', names[2])
           .and('contain.text', 'A long flight in');
         cy.contains('[data-testid=route-box] summary', 'All 5 stops').click();
-        cy.get('[data-testid=route-box] ol > li').should(
-          ([first, , , last]) => {
-            expect(first.textContent).to.contain('Done');
-            expect(last.textContent).to.contain('Next');
-          },
-        );
+        cy.get('[data-testid=route-box] ol > li').should(([first, , third]) => {
+          expect(first.textContent).to.contain('Done');
+          expect(third.textContent).to.contain('Next');
+        });
         nothingScrollsSideways();
         cy.checkA11y('[data-testid=route-box]');
+        cy.get('[data-testid=route-box] [data-testid=route-next]').click();
+        cy.get('[data-testid=route-place]').should('have.text', 'Stop 4 of 5');
         cy.get('[data-testid=route-box] [data-testid=route-next]').click();
         cy.get('[data-testid=route-place]').should('have.text', 'Stop 5 of 5');
         cy.get('[data-testid=route-box]').should(

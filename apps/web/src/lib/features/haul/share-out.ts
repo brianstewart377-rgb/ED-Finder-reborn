@@ -37,6 +37,9 @@ export interface Share {
   trips: number;
 }
 
+/** And what is said of the order their stops are in (in-order.ts). */
+export type ShareInOrder = Share & { order: string | null };
+
 /** A last load of less than this part of the hold is hardly worth the flight. */
 const THIN = 0.25;
 /** With more stops than this only one after the other is tried: the ways to

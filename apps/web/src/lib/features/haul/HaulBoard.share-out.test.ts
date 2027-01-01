@@ -12,7 +12,11 @@ import {
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
-import type { HaulAnswer, HaulSellersAnswer } from '$lib/api/client';
+import type {
+  HaulAnswer,
+  HaulCarrierPlace,
+  HaulSellersAnswer,
+} from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import {
   ONE,
@@ -24,6 +28,8 @@ import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { togetherTable, tonnes } from './haul';
+import { forgetStations, keptStations } from './kept-stations';
+import { shareOut, type Flyer } from './share-out';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 
@@ -37,12 +43,14 @@ vi.mock('$lib/api/client', async () => {
     getHaul: vi.fn(),
     getHaulCarriers: vi.fn(),
     getHaulPace: vi.fn(),
+    getExobiologyLastSeen: vi.fn(),
     getHaulSellers: vi.fn(),
     getHaulSellersTogether: vi.fn(),
     getPluginKeys: vi.fn(),
     getCarrierLink: vi.fn(),
   };
 });
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return { auth: { ...writable({}), signIn: vi.fn() } };
@@ -141,6 +149,41 @@ async function openWhere(): Promise<void> {
     expect(screen.queryAllByTestId('haul-stops').length).toBeGreaterThan(0),
   );
 }
+
+/** Where each of them is, in a system that the search has a station in. */
+function areIn(one: string, two: string): void {
+  const seen = (commander: typeof ONE, name: string) => {
+    const { station } = found.stations.find(
+      (each) => each.station.system_name === name,
+    )!;
+    return {
+      journal_fid: commander.journal_fid,
+      commander: commander.commander_name,
+      system: { id64: station.system_id64, name },
+      place: found.places![station.system_id64],
+      seen_at: lately,
+      source: 'plugin' as const,
+    };
+  };
+  const commanders = [seen(ONE, one), seen(TWO, two)];
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+    ...commanders[0],
+    commanders,
+  } as never);
+}
+/** The stations of a list on the screen, and of one that was sent. */
+const shown = (within: HTMLElement) =>
+  [...within.querySelectorAll('[data-testid=haul-stops] > li')]
+    .filter((one) => !one.matches('[data-testid=haul-bring-to]'))
+    .map((one) => one.querySelector('strong')!.textContent);
+const sentTo = (fid: string) =>
+  theRoutes.routes
+    .find((one) => one.commander === fid)!
+    .stops.slice(0, -1)
+    .map((one) => one.station);
+const [FURUKAWA, DAEDALUS, CROSBY, STILLMAN] = found.stops.map(
+  ({ station }) => station.station_name,
+);
 const cards = () => screen.getAllByTestId('haul-share');
 /** What each is to buy, by who has the list in EDMC. */
 const inEdmc = (fid: string) => {
@@ -401,5 +444,108 @@ describe('the shopping shared out between two commanders', () => {
     await openWhere();
     expect(await screen.findByTestId('edmc-send')).toBeVisible();
     expect(screen.queryByTestId('haul-share-it')).toBeNull();
+  });
+});
+
+describe('the order of the stops', () => {
+  const where = () => screen.getByTestId('haul-where-panel');
+  const order = () => within(where()).getByTestId('haul-stops-order');
+
+  it('is the shortest way for who shops: on the page, on the map and in EDMC', async () => {
+    areIn('Sol', 'Alioth');
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [TWO]));
+    theRoutes.commanders = [TWO];
+    await openWhere();
+    await waitFor(() =>
+      expect(order()).toHaveTextContent('from Alioth to the'),
+    );
+    expect(order()).toHaveTextContent(/, in 20 trips of 784 t\.$/u);
+    const now = [CROSBY, STILLMAN, FURUKAWA, DAEDALUS];
+    expect(shown(where())).toEqual(now);
+    await press('haul-show-on-map');
+    const { buying } = keptStations()!;
+    expect(
+      buying.stations.flatMap((one) => (one.stop ? [one.name] : [])),
+    ).toEqual(now);
+    await press('edmc-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
+    expect(sentTo(TWO.journal_fid)).toEqual(now);
+    forgetStations();
+
+    // On the way, two stops further on, it is opened again: nothing has moved.
+    cleanup();
+    theRoutes.routes = [{ ...theRoutes.routes[0], done: 2 }];
+    areIn('Sol', 'Deriv-Dar');
+    await openWhere();
+    await waitFor(() => expect(order()).toHaveTextContent('you sent them'));
+    expect(shown(where())).toEqual(now);
+    expect(
+      screen.getAllByTestId('haul-stops')[0].children[2],
+    ).toHaveTextContent('Next');
+  });
+
+  it('is each one’s own where they share it out, which is the same wherever they are', async () => {
+    const both = async (one: string, two: string) => {
+      cleanup();
+      areIn(one, two);
+      await openWhere();
+      if (!screen.queryByTestId('haul-share-out'))
+        await fireEvent.click(await screen.findByTestId('haul-share-it'));
+      return cards().map(shown);
+    };
+    await both('Sol', 'Deriv-Dar');
+    await waitFor(() =>
+      expect(cards()[1]).toHaveTextContent('from Deriv-Dar to'),
+    );
+    // How many trips it is stands on each card once.
+    for (const card of cards())
+      expect(card.textContent!.match(/trips? of/gu)).toHaveLength(1);
+    const theirs = cards().map(shown);
+    expect(theirs[1]).toEqual([STILLMAN, CROSBY]);
+    const split = shareOut(
+      found.stops,
+      [ONE, TWO].map((one, at) => ({
+        fid: one.journal_fid,
+        name: one.commander_name,
+        hold_t: [784, 1_232][at],
+      })) as [Flyer, Flyer],
+    )!;
+    expect(theirs.map((one) => one.toSorted())).toEqual(
+      split.map(({ stops }) =>
+        stops.map(({ station }) => station.station_name).toSorted(),
+      ),
+    );
+    await press('haul-share-send');
+    await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
+    expect([ONE, TWO].map((one) => sentTo(one.journal_fid))).toEqual(theirs);
+    // One of them has flown on: both lists are as they were.
+    expect(await both('Deriv-Dar', 'Alioth')).toEqual(theirs);
+  });
+
+  it('ends at the site, as the list does, though their carrier is nearer', async () => {
+    areIn('Sol', 'Sol');
+    const at = found.stops[2].station;
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    theRoutes.commanders = [ONE];
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [
+        {
+          carrier_id: '3700000011',
+          callsign: 'ABC-011',
+          commander_name: ONE.commander_name,
+          system_id64: at.system_id64,
+          system_name: at.system_name,
+          place: found.places![at.system_id64],
+        } as HaulCarrierPlace,
+      ],
+    });
+    await openWhere();
+    await waitFor(() =>
+      expect(order()).toHaveTextContent(
+        'In the order of the shortest way from Sol to the build in Wregoe ZN-X c28-28, in 20 trips of 784 t.',
+      ),
+    );
+    expect(shown(where()).at(-1)).toBe(CROSBY);
   });
 });
