@@ -388,7 +388,8 @@ def test_who_ticks_the_box_today_has_said_yes_by_that_and_there_is_none_to_look_
 
 
 def test_who_had_the_plugin_before_is_told_once_what_is_new():
-    for ticked, key, said in ((True, True, plugin.NEW_LINE + plugin.NEW_LINE_TICKED + "\n" + plugin.NEW_LINE_CODEX + "\n" + plugin.NEW_LINE_COUNTS),
+    for ticked, key, said in ((True, True, plugin.NEW_LINE + plugin.NEW_LINE_TICKED + "\n" + plugin.NEW_LINE_CODEX + "\n" + plugin.NEW_LINE_COUNTS
+                               + "\n" + plugin.NEW_LINE_BOOSTS),
                               (False, True, plugin.NEW_LINE), (True, False, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key" if key else "", plugin.EXPLORE_SETTING: "yes" if ticked else ""})
         unread = plugin.Unread(lambda config=config: config)
@@ -401,10 +402,10 @@ def test_who_had_the_plugin_before_is_told_once_what_is_new():
 
 def test_who_is_shown_a_next_target_is_told_once_that_it_has_a_choice_now():
     line = plugin.NEW_LINE_LOOK_FOR
-    assert plugin.WORDS == "4"
+    assert plugin.WORDS == "5"
     # Told of the ones before it already, or not; and the box ticked or not.
     for told, ticked, said in (("1", True, line), ("1", False, ""), ("", True, plugin.NEW_LINE + "\n" + line),
-                               ("2", True, ""), ("3", True, ""), (plugin.WORDS, True, "")):
+                               ("2", True, ""), ("3", True, ""), ("4", True, ""), (plugin.WORDS, True, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: told,
                                plugin.TARGET_SETTING: plugin.YES if ticked else ""})
         unread = plugin.Unread(lambda config=config: config)
@@ -418,7 +419,7 @@ def test_who_is_shown_a_next_target_is_told_once_that_it_has_a_choice_now():
 def test_who_ticked_the_box_before_it_covered_codex_entries_is_told_once():
     line = plugin.NEW_LINE_CODEX
     assert line.startswith("ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press Save to send them.")
-    line += "\n" + plugin.NEW_LINE_COUNTS
+    line += "\n" + plugin.NEW_LINE_COUNTS + "\n" + plugin.NEW_LINE_BOOSTS
     for told, ticked, key, said in (("2", True, True, line), ("2", False, True, ""), ("2", True, False, ""),
                                     ("1", True, True, line), ("3", True, True, line), (plugin.WORDS, True, True, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key" if key else "", plugin.WORDS_SETTING: told,
@@ -435,8 +436,24 @@ def test_who_ticked_the_box_before_it_covered_the_games_count_is_told_once():
     line = plugin.NEW_LINE_COUNTS
     assert "how many samples you have ever sold, what they paid, and how many ships you have lost" in line
     assert "press Save to send them. Until then they are not sent." in line
+    line += "\n" + plugin.NEW_LINE_BOOSTS
     for told, ticked, said in (("3", True, line), ("3", False, ""), ("2", True, line), (plugin.WORDS, True, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: told, plugin.CODEX_SETTING: plugin.YES,
+                               plugin.EXPLORE_SETTING: plugin.YES if ticked else ""})
+        unread = plugin.Unread(lambda config=config: config)
+        plugin.tell_of_the_new(config, unread)
+        assert unread.text() == said
+        unread.read()
+        plugin.tell_of_the_new(config, unread)
+        assert unread.text() == ""
+
+
+def test_who_ticked_the_box_before_it_covered_a_boosted_jump_is_told_once():
+    line = plugin.NEW_LINE_BOOSTS
+    assert "press Save to send it. Until then your jumps are sent without it." in line
+    for told, ticked, said in (("4", True, line), ("4", False, ""), (plugin.WORDS, True, "")):
+        config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: told, plugin.CODEX_SETTING: plugin.YES,
+                               plugin.COUNTS_SETTING: plugin.YES, plugin.TARGET_SETTING: plugin.YES,
                                plugin.EXPLORE_SETTING: plugin.YES if ticked else ""})
         unread = plugin.Unread(lambda config=config: config)
         plugin.tell_of_the_new(config, unread)

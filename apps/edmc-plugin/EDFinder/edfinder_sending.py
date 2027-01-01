@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from edfinder_choices import (
     AGAIN_AT_START, AGAIN_BY_BUTTON, PAST_NOT_SENT, REFUSED_BATCH, CarrierChoice, ExploreChoice, PlaceChoice, Unread)
-from edfinder_journal import CAPI_CARRIER, CARRIER_WHERE, CODEX, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, STATISTICS, Exploration, Place
+from edfinder_journal import BOOSTED, CAPI_CARRIER, CARRIER_WHERE, CODEX, DEATHS, EXPLORATION_READER, OFF_THE_SHIP, STATISTICS, Exploration, Place
 
 if TYPE_CHECKING:
     from edfinder_bank import Banks
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.25.4"
+VERSION = "0.25.5"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
@@ -370,10 +370,13 @@ class Sender:
 
     def agreed(self, lines: "list[Exploration]") -> "list[Exploration]":
         """Without the kinds that the member has not said yes to yet: those the box did not
-        cover when they ticked it."""
+        cover when they ticked it. And a jump without the note that it was boosted."""
         deaths = self.explore is not None and self.explore.deaths()
         codex = self.explore is not None and self.explore.codex()
         counts = self.explore is not None and self.explore.counts()
+        if self.explore is None or not self.explore.boosts():
+            for one in lines:
+                one.event["payload"].pop(BOOSTED, None)
         return [one for one in lines if (deaths or one.event["event_type"] not in DEATHS)
                 and (codex or one.event["event_type"] != CODEX) and (counts or one.event["event_type"] != STATISTICS)]
 
