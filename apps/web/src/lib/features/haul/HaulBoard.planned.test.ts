@@ -371,6 +371,18 @@ describe('"Shop for this"', () => {
     await waitFor(() => expect(key).toHaveAttribute('aria-expanded', 'false'));
   });
 
+  it('leaves the list shut on a phone, though nothing of that system is ticked', async () => {
+    keepPlans(planRecord());
+    render(HaulBoard, { system: PLAN_SYSTEM, step: NEXT.site_id });
+    expect(await step(NEXT.site_id)).toHaveAttribute('aria-pressed', 'true');
+    const key = screen.getByTestId('haul-list-open');
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    // Their ticks are in another system, and there is none here.
+    await fireEvent.click(screen.getByTestId('haul-all'));
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('0 planned · 0 t');
+    await waitFor(() => expect(key).toHaveAttribute('aria-expanded', 'true'));
+  });
+
   it('opens on the planned build, with its goods', async () => {
     const wanted = cargo[7];
     render(HaulBoard, { system: BUILT_IN, step: wanted.site_id });

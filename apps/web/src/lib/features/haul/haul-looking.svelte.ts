@@ -342,6 +342,9 @@ export function createHaulLooking({
     const own = hereAlone ? (active?.builds ?? []) : builds;
     const all =
       own.length + ticked.filter((market) => counting.includes(market)).length;
+    // With nothing but a plan there is no build to be one of.
+    if (all === 0 && (hereAlone || countingPlanned.length > 0))
+      return `${countingPlanned.length} planned`;
     return `${counting.length} of ${all === 1 ? '1 build' : `${all} builds`}${
       countingPlanned.length > 0 ? ` and ${countingPlanned.length} planned` : ''
     }`;

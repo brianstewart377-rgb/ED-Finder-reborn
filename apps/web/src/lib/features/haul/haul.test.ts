@@ -70,11 +70,7 @@ import {
 } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
-import type {
-  HaulAnswer,
-  HaulSellersAnswer,
-  HaulTable,
-} from '$lib/api/client';
+import type { HaulAnswer, HaulSellersAnswer, HaulTable } from '$lib/api/client';
 import CASES from './__fixtures__/which-builds-count.json';
 
 describe('a long flight in from the star', () => {

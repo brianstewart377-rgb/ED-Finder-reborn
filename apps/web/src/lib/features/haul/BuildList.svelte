@@ -70,8 +70,13 @@
   const nothingToSee = $derived(
     answer !== null && !chosenBuild && countedAll === 0,
   );
+  // Once the page has chosen what it opens on: a step the address asks for is
+  // chosen as soon as the plans are here, just after this is asked.
   $effect(() => {
-    if (nothingToSee) listOpen = true;
+    if (!nothingToSee) return;
+    void tick().then(() => {
+      if (nothingToSee) listOpen = true;
+    });
   });
   let list = $state<HTMLElement>();
   let listLine = $state<HTMLElement>();

@@ -998,14 +998,19 @@ describe('What a member does on the Haul page', () => {
       nothingScrollsSideways();
       cy.injectAxe();
       cy.checkA11y('main');
-      // Ticked, it is in the total beside the two real builds.
+      // Ticked, it is what there is to buy for in this system, and it is in the
+      // total beside the two real builds elsewhere.
       openTheList(width);
       cy.get('[data-testid=haul-count-plan-mining-outpost]')
         .should('not.be.checked')
         .check();
       cy.get('[data-testid=haul-all]')
-        .should('contain.text', 'and 1 planned')
+        .should('contain.text', 'Ticked builds in LP 634-1')
+        .and('contain.text', '1 planned')
         .click();
+      cy.get('[data-testid=haul-left-total]').should('contain.text', '6,723 t');
+      cy.contains('[data-testid=haul-side] button', 'All ticked (3)').click();
+      cy.get('[data-testid=haul-all]').should('contain.text', 'and 1 planned');
       cy.get('[data-testid=haul-left-total]').should(
         'contain.text',
         `${(18_318 + 6_723).toLocaleString('en-US')} t`,
@@ -1201,7 +1206,7 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=edmc-send]').click();
         cy.get('[data-testid=edmc-sent]').should('be.visible');
         cy.then(() =>
-          expect(kept[0].stops.at(-1)?.station).to.equal(here.site_name),
+          expect(kept[0].stops.at(-1)?.system).to.equal(here.system_name),
         );
         shut();
 
