@@ -48,7 +48,7 @@
 <style>
   .views {
     display: grid;
-    grid-template-columns: repeat(var(--keys), 1fr);
+    grid-template-columns: repeat(var(--keys), auto);
     gap: 0.25rem;
     padding: 0.25rem;
     border-radius: var(--radius);
@@ -61,15 +61,17 @@
     align-content: center;
     justify-items: center;
     min-height: 3.2rem;
-    padding: 0.45rem 0.1rem 0.35rem;
+    min-width: 0;
+    padding: 0.45rem 0.2rem 0.35rem;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     background: none;
     color: var(--text-muted);
     font-family: var(--font-hud);
-    font-size: 0.88rem;
+    font-size: 0.82rem;
     font-weight: 600;
     line-height: 1.1;
+    white-space: nowrap;
     cursor: pointer;
   }
   button:hover {

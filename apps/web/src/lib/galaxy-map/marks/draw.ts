@@ -63,6 +63,8 @@ const LIFT = 17;
 const NEAR_LY = 900;
 /** Signs of a kind nearer than this, in pixels, are one with their number. */
 const TOGETHER = { near: 13, far: 30 };
+/** So many times further off than what is looked at, a place is only a direction. */
+const FAR_BEHIND = 5;
 /** A ring narrower than this says nothing. */
 const LEAST_RING = 90;
 
@@ -189,7 +191,7 @@ export function drawMarks(
   };
 
   // -- how far a jump goes -------------------------------------------------
-  const ringWords: [string, number, number][] = [];
+  const ringWords: [string, OnScreen[]][] = [];
   for (const { at, radius, words } of what.rings) {
     const round = Array.from({ length: 121 }, (_, step) => {
       const turn = (step * Math.PI) / 60;
@@ -217,12 +219,47 @@ export function drawMarks(
     ctx.globalAlpha = 0.035;
     ctx.fill();
     ctx.globalAlpha = 1;
-    const front = round.reduce((low, one) => (one.y > low.y ? one : low));
-    ringWords.push([words, front.x, front.y]);
+    // In front, or else a little to its side, or at the back.
+    const front = round.reduce(
+      (low, one, step) => (one.y > round[low].y ? step : low),
+      0,
+    );
+    ringWords.push([
+      words,
+      [0, 7, -7, 14, -14, 60].map((turn) => round[(front + turn + 120) % 120]),
+    ]);
   }
 
+  // -- what is out of the picture --------------------------------------------
+  // Its board comes before the names, which keep clear of it. Within the picture its
+  // own sign shows it, unless it is so far behind what is looked at that only its
+  // direction can be told.
+  const away = what.pointers.filter((pointer) => {
+    const { x, y, depth } = on(pointer.at);
+    return !(
+      depth > 0 &&
+      depth <= FAR_BEHIND * view.distance &&
+      x > 30 &&
+      y > 30 &&
+      x < width - 30 &&
+      y < height - 30
+    );
+  });
+  const boards = away.map((pointer) =>
+    placeBoard(screen, on(pointer.at), taken, wide, pointer.words, letters),
+  );
+
   // -- the signs -----------------------------------------------------------
-  const placed = placeSigns(what.marks, on, screen, near, picked);
+  const placed = placeSigns(
+    what.marks.filter(
+      ({ sign, id64 }) =>
+        id64 === picked || away.every((pointer) => pointer.sign !== sign),
+    ),
+    on,
+    screen,
+    near,
+    picked,
+  );
   /** One ring and one name for a system, however many signs it has. */
   const lead = new Map<string, Placed>();
   const beside = new Map<string, number>();
@@ -243,6 +280,7 @@ export function drawMarks(
       near &&
       what.plane !== null &&
       mark.sign !== 'me' &&
+      mark.sign !== 'sell' &&
       lead.get(mark.id64) === one &&
       (mark.named || mark.id64 === picked)
     ) {
@@ -367,56 +405,47 @@ export function drawMarks(
     if (mark.more) write(mark.more, at[0], at[1] + 26, small, '--text-muted');
   }
 
-  for (const [words, x, y] of ringWords) {
+  for (const [words, places] of ringWords) {
     const font = `600 12px ${heading}`;
     const half = wide(words, font) / 2;
-    const box: Box = [x - half, y + 4, x + half, y + 18];
-    if (!free(box)) continue;
-    taken.push(box);
-    write(words, x - half, y + 15, font, '--mark-ring');
+    const boxAt = ({ x, y }: OnScreen): Box => [
+      x - half,
+      y + 4,
+      x + half,
+      y + 18,
+    ];
+    const at = places.find((place) => free(boxAt(place)));
+    if (!at) continue;
+    taken.push(boxAt(at));
+    write(words, at.x - half, at.y + 15, font, '--mark-ring');
   }
 
-  for (const pointer of what.pointers) {
-    const here = on(pointer.at);
-    // Within the picture its own sign shows it, unless it is so far behind what
-    // is looked at that only its direction can be told.
-    if (
-      here.depth > 0 &&
-      here.depth <= 5 * view.distance &&
-      here.x > 30 &&
-      here.y > 30 &&
-      here.x < width - 30 &&
-      here.y < height - 30
-    )
-      continue;
-    drawPointer(ctx, screen, pointer, here, { taken, wide, token });
-  }
+  away.forEach((pointer, n) =>
+    drawBoard(ctx, pointer, boards[n], letters, token),
+  );
+
   return placed.map(({ mark, x, y }) => ({ id64: mark.id64, x, y }));
 }
 
-/** A small board at the edge of the picture, the way the thing is from the middle. */
-function drawPointer(
-  ctx: CanvasRenderingContext2D,
+/** Where a board is, how wide, and which way its arrow points. */
+type Board = Readonly<{ x: number; y: number; broad: number; turn: number }>;
+
+/** A small board at the edge of the picture, the way the thing is from the middle.
+ * It takes its room. */
+function placeBoard(
   { width, height }: Screen,
-  { sign, words }: Pointer,
   here: OnScreen,
-  {
-    taken,
-    wide,
-    token,
-  }: {
-    taken: Box[];
-    wide: (text: string, font: string) => number;
-    token: (name: string) => string;
-  },
-): void {
+  taken: Box[],
+  wide: (text: string, font: string) => number,
+  words: string,
+  letters: string,
+): Board {
   const side = here.depth > 0 ? 1 : -1;
   const turn = Math.atan2(
     (here.y - height / 2) * side,
     (here.x - width / 2) * side,
   );
-  const font = `600 12.5px ${token('--font-sans')}`;
-  const broad = Math.min(wide(words, font) + 72, width - 16);
+  const broad = Math.min(wide(words, boardFont(letters)) + 72, width - 16);
   const reach = Math.min(
     width / 2 / Math.max(Math.abs(Math.cos(turn)), 1e-6),
     height / 2 / Math.max(Math.abs(Math.sin(turn)), 1e-6),
@@ -428,20 +457,34 @@ function drawPointer(
     broad / 2 + 8,
     width - broad / 2 - 8,
   );
-  let y = hold(height / 2 + Math.sin(turn) * reach, 27, height - 27);
-  const boxAt = (top: number): Box => [
+  const boxAt = (middle: number): Box => [
     x - broad / 2,
-    top - 15,
+    middle - 15,
     x + broad / 2,
-    top + 15,
+    middle + 15,
   ];
-  // Clear of what the page lays over the map, and of the names, towards the middle.
+  let y = hold(height / 2 + Math.sin(turn) * reach, 27, height - 27);
+  // Clear of what the page lays over the map, towards the middle.
   const step = y < height / 2 ? 6 : -6;
-  for (let tries = 0; tries < 40; tries += 1) {
-    if (taken.every((one) => clear(one, boxAt(y)))) break;
+  while (
+    y > 20 &&
+    y < height - 20 &&
+    taken.some((one) => !clear(one, boxAt(y)))
+  )
     y += step;
-  }
   taken.push(boxAt(y));
+  return { x, y, broad, turn };
+}
+
+const boardFont = (letters: string): string => `600 12.5px ${letters}`;
+
+function drawBoard(
+  ctx: CanvasRenderingContext2D,
+  { sign, words }: Pointer,
+  { x, y, broad, turn }: Board,
+  letters: string,
+  token: (name: string) => string,
+): void {
   const halo = token('--mark-halo');
   const tone = token(SIGNS[sign].tone);
   ctx.beginPath();
@@ -465,7 +508,7 @@ function drawPointer(
   if (SIGNS[sign].cut) ctx.stroke(shape(SIGNS[sign].cut));
   ctx.restore();
   ctx.fillStyle = token('--name');
-  ctx.font = font;
+  ctx.font = boardFont(letters);
   ctx.fillText(words, from + 35, y + 4.5, broad - 66);
   ctx.save();
   ctx.translate(leftwards ? x - broad / 2 + 17 : x + broad / 2 - 15, y);

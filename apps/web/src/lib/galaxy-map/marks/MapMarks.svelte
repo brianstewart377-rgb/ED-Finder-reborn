@@ -55,15 +55,13 @@
     if (canvas.height !== down) canvas.height = down;
     ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
     const style = getComputedStyle(canvas);
-    const known = new Map<string, string>();
+    const known: Record<string, string> = {};
     drawn = drawMarks(ctx, { width, height }, map.getView(), marks, {
       picked,
       hover,
       over: covered(),
       token(name) {
-        const held = known.get(name) ?? style.getPropertyValue(name).trim();
-        known.set(name, held);
-        return held;
+        return (known[name] ??= style.getPropertyValue(name).trim());
       },
     });
   }

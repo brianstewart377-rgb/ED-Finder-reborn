@@ -864,10 +864,11 @@
       await tick();
     }
     leftAt = window.scrollY;
+    const href = system
+      ? mapHref(system.id64)
+      : mapHref(null, null, null, LAYERS_VIEW);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    void goto(
-      mapHref(system?.id64 ?? null, null, null, system ? null : LAYERS_VIEW),
-    );
+    void goto(href);
   }
 </script>
 

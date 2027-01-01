@@ -993,7 +993,7 @@
           onpick={pickFromList}
         >
           {#snippet camera()}
-            <div class="camera" role="group" aria-label="Map camera">
+            <div class="camera in-a-row" role="group" aria-label="Map camera">
               {#if view.next.length}
                 <button
                   type="button"
@@ -1569,6 +1569,10 @@
     font-size: 0.78rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Three on one line, in both looks. */
+  .camera.in-a-row button {
+    padding-inline: 0.45rem;
   }
   .camera button:disabled {
     opacity: 0.55;

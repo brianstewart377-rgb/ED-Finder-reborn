@@ -244,8 +244,18 @@ export class FakeMap {
     this.looks.regions = on;
   }
 
-  setSystemIconsVisible(): void {}
-  setCursorMarkerVisible(): void {}
+  /** The map's own pictures and the mark of what is looked at. */
+  readonly extras = { icons: true, cursor: true };
+  setSystemIconsVisible(on: boolean): void {
+    this.extras.icons = on;
+  }
+  setCursorMarkerVisible(on: boolean): void {
+    this.extras.cursor = on;
+  }
+  /** Nobody is told: here the camera is where it was sent at once. */
+  onViewChange(): () => void {
+    return () => {};
+  }
   setNebulaeVisible(on: boolean): void {
     this.looks.nebulae = on;
   }
