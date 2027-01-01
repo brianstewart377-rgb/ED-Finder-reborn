@@ -169,7 +169,7 @@
   }
   .pay small {
     font-family: var(--font-sans);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 400;
   }
   .pay small::first-letter {
