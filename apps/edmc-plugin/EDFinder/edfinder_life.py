@@ -1369,6 +1369,8 @@ class Life:
         # Told a note for the top of the screen, and a sample, sale or death of a commander.
         self.on_note: Callable[[Note], None] = lambda note: None
         self.on_board: "Callable[[str, float, Optional[int]], None]" = lambda fid, at, worth: None
+        # Told every line, old ones too, with what the sample pays that it finished, or 0 (edfinder_way.py).
+        self.on_line: "Callable[[str, dict, int], None]" = lambda fid, entry, worth: None
         # Under how many credits, with the first-time bonus, a kind of life is small: the member's own limit.
         self.small_under: Callable[[], int] = lambda: SMALL_USUAL * 1_000_000
         # And from how many on a planet's map is said to be worth it; None: none is.
@@ -1405,6 +1407,7 @@ class Life:
                 changed = planets.entry(entry) or planets.there != there
                 note, worth = planets.note(entry, before), planets.sampled_now(entry)
                 shown = self.fid in (None, fid)
+            self.on_line(fid, entry, worth)
             self._pass_on(fid, entry, note if shown and not hauls else None, worth)
         except Exception:  # noqa: BLE001 - it must never stop what is sent
             logger.exception("ED-Finder: a line about planets could not be read")
@@ -1446,6 +1449,8 @@ class Life:
                 # What was said at the time is not said once more.
                 planets.note(entry, at)
                 planets.there = False
+                worth = planets.sampled_now(entry)
+            self.on_line(fid, entry, worth)
         except Exception:  # noqa: BLE001 - as above
             logger.exception("ED-Finder: a line about planets could not be read")
 

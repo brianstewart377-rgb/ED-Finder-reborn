@@ -583,6 +583,19 @@ class NextTarget:
                 return None
             return now[1].system, stop.name, self._jumps(stop, far, now[0]), self.here is not None and bool(self._left(self.here))
 
+    def why_next(self, name: str) -> str:
+        """Why they go to that one, where it is the next target: its best life, with the chance of it, and how many planets
+        more there are. "Stratum Tectonicas on A 2, 88% chance. 1 more planet"."""
+        with self.lock:
+            stop = self._next()
+            planets = self._open(stop) if stop is not None and stop.name == name else []
+            if not planets:
+                return ""
+            best, more = max(planets, key=lambda planet: (planet["seen"], planet["chance"])), len(planets) - 1
+            return "%s on %s, %s%s" % (best["kinds"][0]["name"], best["name"],
+                                      "seen there" if best["seen"] else "%d%% chance" % min(99, int(best["chance"] * 100 + 0.5)),
+                                      ". %d more planet%s" % (more, "" if more == 1 else "s") if more else "")
+
     def at_the_map(self) -> Optional[str]:
         """For who opens the galaxy map with no stop of a list to go to: the name of the next target, as
         ``in_short`` has it, whatever is left to sample where they are. None while there is none, and

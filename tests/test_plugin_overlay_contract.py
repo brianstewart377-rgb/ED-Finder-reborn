@@ -105,7 +105,7 @@ def test_the_groups_are_all_named_before_the_first_piece_whichever_panel_is_firs
     flying.choices[over.ON_SETTING] = ""
     flying.here.one_round()
     assert flying.screen.came and not flying.build.drawn
-    assert [told["id_prefix_group"] for told in flying.screen.groups] == ["Tracker", "Here", "Note", "Warning"]
+    assert [told["id_prefix_group"] for told in flying.screen.groups] == ["Second panel", "Tracker", "Here", "Note", "Warning"]
     assert broken(flying.screen) == []
 
 

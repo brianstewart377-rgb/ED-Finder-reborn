@@ -24,12 +24,13 @@ from edfinder_follow import Follower
 from edfinder_journal import ARRIVED
 from edfinder_life import Life
 from edfinder_missed import Taken
-from edfinder_panels import GREEN, SPOTS_BESIDE, SPOTS_SHOWN, Note, Told
+from edfinder_panels import GREEN, SPOTS_BESIDE, SPOTS_SHOWN, Note, Told, Way
 from edfinder_sending import RETRY_AFTER_MAX_SECONDS, Sender, asked_to_wait, newer
 from edfinder_target import ANSWER_WITHIN_SECONDS, NextTarget
 from edfinder_this_pc import ThisPC
 from edfinder_unsold import Buyer, Unsold
 from edfinder_watcher import Watcher
+from edfinder_way import Evenings, Seat
 
 DEFAULT_SITE = "https://ed-finder.app"
 
@@ -47,6 +48,9 @@ _unsold: Optional[Unsold] = None
 _this_pc: Optional[ThisPC] = None
 # edfinder_flight.py's: the route plotted in the game. None until the plugin has started.
 _flight: Any = None
+# edfinder_way.py's: what they sampled this evening and whether they haul, and whether the second panel's place is free.
+_evenings: Optional[Evenings] = None
+_seat: Optional[Seat] = None
 # edfinder_srv.py's: the warning before an SRV runs dry. None until the plugin has started.
 _srv: Any = None
 _status: "queue.Queue[str]" = queue.Queue()
@@ -210,6 +214,29 @@ def _over_panel() -> Told:
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
                 buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for(),
                 fuel.short() if fuel is not None else "", _life.worth_mapping())
+
+
+def _over_way(told: Told, view: Any) -> Way:
+    """For the second panel: where next, and what they carry. ``told``: what there is to say of the system, whose lines of
+    that are said here; ``view``: the tracker's, None where it is not drawn over the game.
+
+    A trip's stop or the next target leads. Of a list to buy at it is the stop, but not while they explore and there is
+    a target. What the carriers hold for the builds is for who hauls; why they go to the target, what buys the
+    samples and what they sampled this evening for who explores. ``Evenings.hauls`` says which of the two
+    it is; stops to buy at that they are following say that they haul; and where nothing says it, a next system says that they explore."""
+    fid = _life.shown_fid() if _life is not None else None
+    did = _evenings.hauls(fid) if _evenings is not None else None
+    hauls = (_route is not None and _route.shopping()) or (told.after is None and told.stop is None if did is None else did)
+    stop = told.stop
+    if stop is None and view is not None and (hauls or told.after is None):
+        stop = view.stop
+    way = Way(stop, told.after, told.copied, clocks=told.clocks, samples=_unsold.number(fid) if _unsold is not None else None,
+              unsold=told.unsold, perhaps_sold=told.perhaps_sold)
+    if hauls:
+        return way._replace(stock=view.stock if view is not None and not view.other else None)
+    docked = _watcher is not None and _watcher.in_dock
+    return way._replace(why=_target.why_next(told.after[0]) if _target is not None and told.after is not None and told.stop is None else "",
+                        buyer=told.buyer, evening=_evenings.said(fid) if _evenings is not None and not docked else None)
 
 
 def _came_for() -> str:

@@ -92,6 +92,8 @@ class Over:
 
     def __init__(self, there: bool):
         self.is_there, self.ticked = there, True
+        # The second panel, which starts unticked.
+        self.way = types.SimpleNamespace(ticked=lambda: False)
 
     def there(self):
         return self.is_there
@@ -173,7 +175,7 @@ def test_no_row_is_longer_than_the_longest_was_before_the_srvs_box_came(tab, ove
 def test_every_box_has_one_plain_line_under_it_set_in(tab, overlay):
     frame = tab(overlay)
     laid = rows(frame)
-    assert len(boxes(frame)) == (7 if overlay else 6)
+    assert len(boxes(frame)) == (8 if overlay else 6)
     for box in boxes(frame):
         under = laid.get(box.at["row"] + 1, [])
         assert len(under) == 1 and under[0].kind == "Label" and set_in(under[0]), box.words
@@ -231,7 +233,7 @@ def test_saved_names_every_box_that_is_ticked(tab, overlay, monkeypatch):
     said_of = [(name, page.BOXES[name]) for name in names]
     # Every box of the tab is among them, in the tab's order: each is a variable that a Checkbutton was given.
     assert [ui[name] for name in names] == [box.options["variable"] for box in boxes(frame)]
-    assert "srv_var" in names and ("over_var" in names) is overlay
+    assert "srv_var" in names and ("over_var" in names) is ("way_var" in names) is overlay
     for name in names:
         ui[name].set(1)
     page._save_all("Test Commander One", False)

@@ -33,6 +33,9 @@ NEWEST_FILES = 20
 # When EDMC starts, so many of those that the game has done with are read for the planets in the window:
 # what was sampled the evening before is not to be sampled again. Two commanders can have one each.
 READ_FOR_PLANETS = 3
+# And all that the game wrote in so long before: what they sampled this evening is counted from it (edfinder_way.py),
+# however often the game was started in it.
+READ_FOR_EVENING_SECONDS = 24 * 60 * 60
 # The journal must say whose it is: every line is sent as somebody's.
 # Said once for a journal of the game's beta, whatever its file is called.
 BETA = "Not sending: this journal is from the game's beta"
@@ -193,7 +196,7 @@ class Follower:
             return 0
         found = journal_files(folder)
         newest = len(found) - NEWEST_FILES
-        done_with: "deque[Path]" = deque(maxlen=0 if self.begun else READ_FOR_PLANETS)
+        done_with: "deque[tuple[Path, float]]" = deque(maxlen=0 if self.begun else NEWEST_FILES)
         for number, path in enumerate(found):
             followed = self.files.get(path.name)
             if followed is not None and followed.done and (
@@ -210,7 +213,7 @@ class Follower:
                 followed.looked_at = now
                 self.files[path.name] = followed
                 if old:
-                    done_with.append(path)
+                    done_with.append((path, changed_at))
                     continue
             if followed.done:
                 followed.looked_at = now
@@ -248,11 +251,14 @@ class Follower:
             self.sender.wake.set()
         return queued
 
-    def _planets_of(self, files: "deque[Path]") -> None:
-        """What was scanned and sampled in these, the oldest first, for the planets in the window
-        (edfinder_life.py) and for nothing else: no line of them is sent, or counted as new."""
+    def _planets_of(self, files: "deque[tuple[Path, float]]") -> None:
+        """What was scanned and sampled in the newest of these, each with when it was written last, the oldest first: for the
+        planets in the window (edfinder_life.py) and what was sampled this evening, and for nothing else. No line of
+        them is sent, or counted as new."""
         while files:
-            path = files.popleft()
+            path, changed_at = files.popleft()
+            if len(files) >= READ_FOR_PLANETS and changed_at < self.started - READ_FOR_EVENING_SECONDS:
+                continue
             if self.sender.life is None:
                 continue
             try:

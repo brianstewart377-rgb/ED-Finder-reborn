@@ -476,12 +476,12 @@ OLD = 9 * 60 * 60
 class Played:
     """A folder of journals, and EDMC started when they were written long ago."""
 
-    def __init__(self, folder: Path, *evenings: "tuple[str, list[dict]]"):
+    def __init__(self, folder: Path, *evenings: "tuple[str, list[dict]]", old: float = OLD):
         self.folder, self.now, self.queued = folder, time.time(), 0
         for number, (fid, lines) in enumerate(evenings):
             path = folder / ("Journal.2026-12-%02dT200000.01.log" % (number + 1))
             write(path, loaded(fid), *lines)
-            os.utime(path, (self.now - OLD, self.now - OLD))
+            os.utime(path, (self.now - old, self.now - old))
         self.out, _ = sender(types.SimpleNamespace(post=None))
         self.told, self.board = [], []
         self.out.life = self.life = plugin.Life(lambda: self.told.append(1))
@@ -523,7 +523,7 @@ def test_of_two_commanders_each_has_their_own_evening_and_the_last_three_are_rea
     for evenings, known in (([(OTHER_FID, other), (MY_FID, short), (MY_FID, short)], True), ([(OTHER_FID, other), *[(MY_FID, short)] * 3], False)):
         folder = tmp_path / str(known)
         folder.mkdir()
-        played = Played(folder, *evenings)
+        played = Played(folder, *evenings, old=25 * 60 * 60)
         assert played.plays(jumped(HOME_ADDRESS, "Location", name=HOME), *planet("A 1", 1, life=2))[0].startswith("A 1: 2 life signals")
         played.life.follow(OTHER_FID)
         assert played.life.lines_now() == []
