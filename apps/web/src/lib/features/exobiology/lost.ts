@@ -1,4 +1,4 @@
-// What a commander's last death took: the words of it, on My samples and on
+// What a commander's deaths took: the words of it, on My samples and on
 // Home. Which samples, on which planets and what they would have paid comes from
 // the site (apps/api/src/edfinder_api/exobiology/my_samples.py, `Taken`); nothing is
 // worked out here but the order and the sums of a system.
@@ -18,8 +18,12 @@ import { credits, placeOf } from './my-samples';
  * samples goes on for as long as the site tells of it. */
 export const FRESH_MS = 24 * 3_600_000;
 
-/** What of a holding's is told: a death that took a sample which is still to be
- * taken again. */
+/** So many deaths of one commander the site tells of at most (`DEATHS_MAX` in
+ * my_samples.py). */
+export const DEATHS_TOLD = 5;
+
+/** What of a holding's is told, the newest first: each death that took a sample
+ * which is still to be taken again. Who died again before that has more than one. */
 export const takenOf = (
   holding: ExobiologyHolding | null | undefined,
 ): ExobiologyTaken[] =>
@@ -38,6 +42,37 @@ export function freshlyTaken(
     .toSorted((one, other) => Date.parse(other.at) - Date.parse(one.at));
   return newest ?? null;
 }
+
+/** What the same commander's deaths before that one took, and is still to be taken
+ * again. */
+export type Earlier = Readonly<{ deaths: number; left: number }>;
+export function earlierThan(
+  newest: ExobiologyTaken,
+  holding: ExobiologyHolding | null | undefined,
+): Earlier {
+  const before = takenOf(holding).filter(
+    (one) =>
+      one.journal_fid === newest.journal_fid &&
+      Date.parse(one.at) < Date.parse(newest.at),
+  );
+  return {
+    deaths: before.length,
+    left: before.reduce(
+      (sum, one) => sum + one.samples_total - one.taken_again,
+      0,
+    ),
+  };
+}
+
+/** The last one that the site tells of: what a death before it took is not on the
+ * page. */
+export const isLastTold = (
+  taken: ExobiologyTaken,
+  all: readonly ExobiologyTaken[],
+): boolean => {
+  const theirs = all.filter((one) => one.journal_fid === taken.journal_fid);
+  return theirs.length >= DEATHS_TOLD && theirs.at(-1) === taken;
+};
 
 /** What it means that they were lost, and no more than that: a lost planet only
  * stops counting as sampled. Targets lists it when it is within a search from
@@ -73,8 +108,8 @@ export const lostBeside = (taken: ExobiologyTaken): string => {
     : `${who} were on foot or in the SRV, and kept ${whose} scans.`;
 };
 
-/** What is said under the list, where it applies. */
-export function lostNotes(taken: ExobiologyTaken): string[] {
+/** What is said under the list, where it applies. `lastTold`: see `isLastTold`. */
+export function lostNotes(taken: ExobiologyTaken, lastTold = false): string[] {
   const { taken_again: again, samples_total: all, older = 0 } = taken;
   const who = taken.commander ? 'they' : 'you';
   return [
@@ -90,6 +125,11 @@ export function lostNotes(taken: ExobiologyTaken): string[] {
       : []),
     ...(taken.samples.length < all
       ? [`The best paid ${taken.samples.length} of ${all} are listed.`]
+      : []),
+    ...(lastTold
+      ? [
+          `Only the last ${DEATHS_TOLD} deaths are shown. What an older one took counts as not sampled too.`,
+        ]
       : []),
   ];
 }
@@ -195,8 +235,13 @@ export function takeAgainStop(
 }
 
 /** One line for Home: "You died 4 minutes ago and lost 3 samples that would
- * have paid 115 M, in 2 systems." */
-export function lostInShort(taken: ExobiologyTaken, now: Date): string {
+ * have paid 115 M, in 2 systems. From an earlier death, 2 samples are still to be
+ * taken again too." */
+export function lostInShort(
+  taken: ExobiologyTaken,
+  now: Date,
+  { deaths, left }: Earlier = { deaths: 0, left: 0 },
+): string {
   const systems = lostBySystem(taken);
   const where =
     taken.samples.length < taken.samples_total
@@ -205,5 +250,8 @@ export function lostInShort(taken: ExobiologyTaken, now: Date): string {
         ? ` in ${systems[0].called}`
         : ` in ${counted(systems.length, 'system')}`;
   const sum = lostSum(taken).replace(/\.$/u, '');
-  return `${taken.commander ?? 'You'} died ${when(taken, now)} and lost ${sum}${where}.`;
+  const before = deaths
+    ? ` From ${deaths === 1 ? 'an earlier death' : `${deaths} earlier deaths`}, ${counted(left, 'sample')} ${left === 1 ? 'is' : 'are'} still to be taken again too.`
+    : '';
+  return `${taken.commander ?? 'You'} died ${when(taken, now)} and lost ${sum}${where}.${before}`;
 }

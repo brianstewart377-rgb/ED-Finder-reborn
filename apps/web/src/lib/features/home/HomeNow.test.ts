@@ -57,6 +57,7 @@ import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import samples from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import samplesDied from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died.json';
+import samplesDiedTwice from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died-twice.json';
 import targets from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import WHERE from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 
@@ -367,6 +368,17 @@ describe('the front page of a member', () => {
       expect(api.getExobiologyMySamples).toHaveBeenCalledTimes(2),
     );
     expect(screen.queryByTestId('now-lost')).toBeNull();
+  });
+
+  it('names the newest of two deaths, and says that there is an earlier one', async () => {
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue(
+      samplesDiedTwice as unknown as ExobiologyMySamples,
+    );
+    vi.setSystemTime(new Date('2026-12-22T21:24:00Z'));
+    render(HomeNow);
+    expect(await screen.findByTestId('now-lost')).toHaveTextContent(
+      'Test Pilot died 4 minutes ago and lost 2 samples that would have paid 50.6 M in 2 systems. From an earlier death, 2 samples are still to be taken again too. See what and where',
+    );
   });
 
   it('says nothing of a death where none took a sample', async () => {

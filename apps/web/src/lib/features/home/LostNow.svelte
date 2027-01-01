@@ -6,9 +6,18 @@
   import { ChevronRight, TriangleAlert } from '@lucide/svelte';
   import { resolve } from '$app/paths';
   import type { ExobiologyTaken } from '$lib/api/client';
-  import { lostInShort } from '$lib/features/exobiology/lost';
+  import { lostInShort, type Earlier } from '$lib/features/exobiology/lost';
 
-  let { taken, now }: { taken: ExobiologyTaken; now: Date } = $props();
+  let {
+    taken,
+    earlier,
+    now,
+  }: {
+    taken: ExobiologyTaken;
+    /** What their deaths before it took, and is still to be taken again. */
+    earlier: Earlier;
+    now: Date;
+  } = $props();
 </script>
 
 <a
@@ -17,7 +26,10 @@
   data-testid="now-lost"
 >
   <TriangleAlert aria-hidden="true" size={22} />
-  <span>{lostInShort(taken, now)} <strong>See what and where</strong></span>
+  <span
+    >{lostInShort(taken, now, earlier)}
+    <strong>See what and where</strong></span
+  >
   <ChevronRight aria-hidden="true" size={18} />
 </a>
 
