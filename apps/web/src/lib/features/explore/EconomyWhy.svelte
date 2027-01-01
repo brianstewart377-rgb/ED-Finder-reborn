@@ -14,6 +14,7 @@
     countedHereWords,
     countedSlots,
     countedSystemWords,
+    noOrbitWords,
   } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
@@ -275,6 +276,7 @@
   {#if countedHereWords(counted?.at(pick.body.id), pick.body.name)}
     <YouCounted
       words={sentence(bodyRoomWords(pick.body, counted)).slice(0, -1)}
+      changes={noOrbitWords(counted?.at(pick.body.id), pick.body)}
     />
   {:else}
     <p class="why-room-here">{sentence(bodyRoomWords(pick.body, null))}</p>

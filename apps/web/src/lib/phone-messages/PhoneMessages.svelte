@@ -356,12 +356,12 @@
                 >
                 {#if one.signed_in}<Key
                     disabled={busy}
-                    aria-label={`Send a test to ${one.name}`}
+                    aria-label={`Test: send a message to ${one.name}`}
                     onclick={() => void tryIt(one)}>Test</Key
                   >{/if}
                 <Key
                   disabled={busy}
-                  aria-label={`No more messages on ${one.name}`}
+                  aria-label={`Off: no more messages on ${one.name}`}
                   onclick={() => void off(one)}>Off</Key
                 >
                 {@render tested(one)}

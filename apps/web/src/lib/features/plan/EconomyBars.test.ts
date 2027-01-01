@@ -425,6 +425,41 @@ describe('port economy bars', () => {
     expect(segment).toHaveFocus();
   });
 
+  it('says that the game shows no more than 999% where the parts add up to more', async () => {
+    const data = fixture();
+    // As the site sends a port with fourteen mining outposts round it.
+    data.evaluation.economies.now = [
+      snapshot('site-1', [
+        economy('Extraction', 9.99, [
+          item('own', 0),
+          ...Array.from({ length: 14 }, () => item('strong_link', 0.8)),
+        ]),
+        economy('Refinery', 1.4, [item('own', 1.4)]),
+      ]),
+    ];
+    data.evaluation.economies.after_plan = data.evaluation.economies.now;
+    render(EconomyBars, data);
+    const [high] = screen.getAllByRole('button', {
+      name: /^Built so far: Extraction 999%/u,
+    });
+    await fireEvent.mouseEnter(high);
+    const stops = screen
+      .getByRole('tooltip')
+      .querySelector('[data-economy-stops]');
+    expect(stops).toHaveTextContent(
+      /^The game shows no more than 999%\. The parts add up to 1,120%\.$/u,
+    );
+    await fireEvent.mouseLeave(high.closest('[data-economy-view]')!);
+    // An economy under it says nothing of the kind.
+    const [low] = screen.getAllByRole('button', {
+      name: /^Built so far: Refinery 140%/u,
+    });
+    await fireEvent.mouseEnter(low);
+    expect(
+      screen.getByRole('tooltip').querySelector('[data-economy-stops]'),
+    ).toBeNull();
+  });
+
   it('offers hover breakdowns and explicitly says when a contribution is not returned', async () => {
     render(EconomyBars, fixture());
     const segment = screen.getByRole('button', {

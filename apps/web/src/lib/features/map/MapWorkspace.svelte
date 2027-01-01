@@ -347,7 +347,7 @@
       buying: false,
       targets: false,
       results: false,
-      me: myPlace.missing !== null,
+      me: myPlace.missing !== null || myPlace.unknown.length > 0,
       colonies,
       planned:
         myColonies.state === 'error'
@@ -918,6 +918,12 @@
         {/snippet}
         {#snippet status(layer: MapLayerId, words: string)}
           {#if layer === 'me'}
+            {#each myPlace.unknown as { what, todo } (what)}
+              <p class="layer-status" data-map-status="me-unknown">
+                <span role="status">{what}</span>
+                <Term label="What to do" help={todo} />
+              </p>
+            {/each}
             {#if myPlace.missing}
               <p class="layer-status" role="status" data-map-status="me">
                 {myPlace.missing}

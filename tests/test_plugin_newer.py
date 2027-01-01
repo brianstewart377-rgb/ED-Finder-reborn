@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import types
 
@@ -232,6 +233,18 @@ def test_the_plugin_never_fetches_or_changes_a_file_of_its_own():
         for word in ("plugin/download", "zipfile", "urllib.request", "shutil", "write_bytes", "write_text", "os.remove", "os.replace",
                      "exec(", "eval(", "subprocess"):
             assert word not in code, (name, word)
+
+
+def test_the_guide_says_what_is_new_in_this_version_and_in_none_after_it():
+    """A new number without its lines in the guide, or lines for a number the plugin does not have
+    yet, is a release that says the wrong thing about itself."""
+    guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
+
+    def number(said):
+        return tuple(int(part) for part in said.split("."))
+    assert "New in version %s: " % plugin.VERSION in guide, "the guide says what is new in %s" % plugin.VERSION
+    named = set(re.findall(r"\bversion ([0-9]+\.[0-9]+\.[0-9]+)", guide, flags=re.I))
+    assert len(named) >= 5 and not {said for said in named if number(said) > number(plugin.VERSION)}, "no version after this one is named"
 
 
 def test_the_guide_says_it_and_how_to_put_it_in_place():

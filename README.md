@@ -605,6 +605,31 @@ a minute, so a new build going live is no trouble. Each trouble is told once, an
 once more when it is over: what was wrong at the last look is kept in
 `/var/lib/edfinder/eddn-check.json`.
 
+And it fails when the API's own background work does. Two loops run inside the
+API for as long as it lives: the phone messages and the carrier reader. Each
+catches whatever goes wrong in a pass, writes a line to the API's log and goes
+round again a minute later, so either could fail for weeks while the site looked
+well. The API counts how often in a row each has failed and says so at
+`/api/metrics`; the check reads that on the machine itself and fails at three in
+a row, with the loop's name and the kind of error, file and line of the latest.
+What counts as one:
+
+- a pass that raised, for either loop (the database away, say);
+- for the carrier reader, a read that broke. A commander whose read broke is not
+  due again for a quarter of an hour, and the passes in between find nobody due,
+  so reads are counted in a row of their own: three broken reads, 30 to 45
+  minutes, with no read in between that reached one of its own endings. Frontier
+  being away or refusing is such an ending and no failure;
+- for the phone messages, a pass in which no member's rows could be read. That
+  includes a database so slow that every member's look-up passes its 20 seconds.
+
+One member's trouble among others who went through, and a phone that could not
+be told (a push company that is slow ends there), are counted and logged with
+their line, and fail nothing. It is well again when a pass, or a read, has gone
+through. The API's log lines about an error it caught name that file and line too
+(`edfinder_api/failures.py`), and never the error's own words, which can hold a
+member's data.
+
 The same half-hourly run asks systemd whether any of ED-Finder's timers has
 stopped. A timer that cannot start its job is marked failed and never goes
 off again until it is restarted; its job simply does not run, so nothing
@@ -648,6 +673,12 @@ of thing:
   one is removed only once a new one is safely there. If the drive is too full
   for a new full backup the oldest full ones go first, but never the last one.
   Only files the tool made, by their names, are ever removed.
+- **The small backup looks at the room first.** It writes everything out whole
+  each night and grows with what the listener gathers. With less than twice the
+  last one's size free on the drive it does not begin: it says how much is free
+  and how much it wants, writes nothing and removes nothing (how many nights are
+  kept is yours to change), and the failed job reports in. `status` says the same
+  beforehand, as a `PROBLEM`.
 - **A backup that is there is a whole one.** Each is written under a name
   ending in `.partial`, read back, and only then given its real name. Read back
   means every byte: it is pushed out to the drive, read from the drive again,
@@ -892,7 +923,11 @@ Members' finds are fetched first. The job asks the database for the names of
 the entries alone, all members together, and its log does not say which they are.
 
 It is a job of its own, so it cannot hold up the galaxy update or make it fail. When it goes wrong it says so
-in one line and carries on the next night. The table is about 20 MB and in no
+in one line and carries on the next night. Every run ends with a line that says how many
+are here and when Canonn's list was last read. Only when the list has not been read for two
+weeks, though it is read every week, does a run end as failed: the pictures have then stopped
+coming. It reports its end like the other nightly jobs (the next section), once its own
+address has been saved on the machine; until then nothing is sent. The table is about 20 MB and in no
 small backup, because all of it can be fetched again. On the Pi, this says how many there are:
 
 ```bash
@@ -934,6 +969,7 @@ well". It is kept in a file that only root can read, and is never printed:
 | Full backup (Sundays, 07:00 UTC) | `/etc/edfinder/report/backup-full.url` | 1 week, then 12 hours |
 | Find warm-up (after each galaxy update and full backup) | `/etc/edfinder/report/find-warmup.url` | 12 hours, then 14 hours (so one galaxy update that never ran, which it follows, does not raise this one too) |
 | EDDN listener check (every half hour) | `/etc/edfinder/report/eddn-check.url` | 30 minutes, then 1 hour |
+| Pictures for My codex (after each galaxy update) | `/etc/edfinder/report/codex-pictures.url` | 12 hours, then 14 hours (as for the warm-up) |
 
 A job reports when it ends, not when it starts, so the grace time has to
 cover the longest a run normally takes. Until a job's file exists, nothing is

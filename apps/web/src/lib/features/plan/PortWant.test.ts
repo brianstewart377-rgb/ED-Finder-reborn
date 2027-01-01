@@ -19,6 +19,7 @@ import recorded from '../../../../cypress/fixtures/journeys/plan-catalogue.json'
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import goodsFile from './__fixtures__/plan-goods-real.json';
 import real from './__fixtures__/plan-propose-real.json';
+import beltFile from './__fixtures__/plan-sell-belt.json';
 import sellFile from './__fixtures__/plan-sell-real.json';
 import { goodsTable, readWords } from './goods';
 import { resolvePlanLocations } from './locations';
@@ -246,6 +247,94 @@ describe('I want it to sell', () => {
     expect(cannotWords({ ...answer, cannot_here: 'too_many_builds' })[0]).toBe(
       'On this body: it would take more than 6 builds.',
     );
+  });
+
+  describe("for a base in a star's belt", () => {
+    // The real system of tests/fixtures/belt_base, and Plan's own answers for
+    // its base (tests/test_plan_sell.py holds them to the route).
+    const system = JSON.parse(
+      readFileSync(
+        resolve(
+          process.cwd(),
+          '../../tests/fixtures/belt_base/a-base-in-a-stars-belt.json',
+        ),
+        'utf8',
+      ),
+    ) as { bodies: PlanBodiesV1; sites: PlannerSite[] };
+    const recordedFor = beltFile.answers as unknown as Record<
+      string,
+      PlanSellV1
+    >;
+    const base = system.sites.find(
+      (site) => site.facility_id === 'asteroid_base',
+    )!;
+    const showBase = () =>
+      render(SiteCardTestHost, {
+        model: { system_id64: '1', sites: system.sites, slots: {} },
+        siteId: base.site_id,
+        facilities: recorded.facilities as PlanFacilityV1[],
+        locations: resolvePlanLocations(system.bodies),
+        bodies: system.bodies,
+        systemName: 'Test System',
+        evaluation: beltFile.evaluation as unknown as PlanEvaluationV1,
+        goods: goodsTable({
+          ...recorded,
+          ...goodsFile.catalogue,
+        } as unknown as PlanCatalogueV1),
+        want: {
+          planKey: 'plan 1',
+          ask: (site: string, good: string) =>
+            Promise.resolve(recordedFor[`${site}:${good}`]),
+          add: vi.fn(() => true),
+          isGuess: () => false,
+        },
+      });
+
+    it('says its own builds go at the star, and names it', async () => {
+      expect(base.body_ref).toMatch(/^belt:/u);
+      showBase();
+      await choose('basicmedicines');
+      const [way, ...more] = await ways(/^Ways to sell Basic Medicines/);
+      expect(more).toEqual([]);
+      // Plan counts the base at its star: two builds there are strong links.
+      expect(way.dataset.sellWay).toBe('here');
+      expect(within(way).getByRole('heading')).toHaveTextContent(
+        /^At its star$/u,
+      );
+      expect(way).toHaveTextContent('2 × Relay station at the star');
+      expect(
+        within(way).getByRole('button', {
+          name: 'Add to plan: 2 × Relay station at the star',
+        }),
+      ).toBeVisible();
+      expect(screen.queryByText(/On this body/u)).toBeNull();
+      expect(
+        screen.getByText('On other bodies: not enough free slots.'),
+      ).toBeVisible();
+    });
+
+    it('says of the star, not of the belt, that there is no room', async () => {
+      showBase();
+      await choose('steel');
+      expect(
+        await screen.findByText(
+          'At its star: no free slot for a build that would help.',
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(/On this body/u)).toBeNull();
+      const answer = recordedFor[`${base.site_id}:steel`];
+      expect(
+        (
+          ['not_enough_room', 'too_many_builds', 'passes_its_goods_on'] as const
+        ).map(
+          (cannot_here) => cannotWords({ ...answer, cannot_here }, true)[0],
+        ),
+      ).toEqual([
+        'At its star: not enough free slots.',
+        'At its star: it would take more than 6 builds.',
+        'Builds at its star add to the bigger port there, not to this one.',
+      ]);
+    });
   });
 
   it('tries as many builds as Plan does', () => {

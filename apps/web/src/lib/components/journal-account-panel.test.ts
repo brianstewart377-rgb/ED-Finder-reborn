@@ -118,6 +118,20 @@ describe('private journal import', () => {
     ).toBeInTheDocument();
   });
 
+  it('says what is missing while Import journals is grey, and "Ready" only with a file chosen', async () => {
+    render(JournalAccountPanel);
+    const status = screen.getByTestId('journal-import-status');
+    const key = screen.getByRole('button', { name: 'Import journals' });
+    await vi.waitFor(() =>
+      expect(status).toHaveTextContent(/^Choose your journal files first\.$/u),
+    );
+    expect(key).toBeDisabled();
+    expect(screen.queryByText(/Ready to import/u)).toBeNull();
+    await selectFile();
+    expect(status).toHaveTextContent(/^Ready to import your journals$/u);
+    expect(key).toBeEnabled();
+  });
+
   it('aborts work on account-panel removal and ignores a late response', async () => {
     let complete!: (value: UploadResult) => void;
     let seen!: AbortSignal;
