@@ -564,13 +564,14 @@ describe('"Why here?" checked by hand', () => {
           sums += 1;
         }
         // "Up to 980%: the port's 140%, plus 7 × 120%".
-        for (const [, comes, port, slots, each] of text.matchAll(
-          /Up to (\d+%): the port's (\d+%), plus (\d+) × (\d+%)/gu,
+        for (const [, comes, port, slots, each, rest] of text.matchAll(
+          /Up to (\d+%): the port's (\d+%), plus (\d+) × (\d+%)(.{0,200})/gu,
         )) {
           const all = number(port) + Number(slots) * number(each);
           expect(number(comes)).toBe(Math.min(all, 999));
+          // Beside that very sum: it is said of the short one above it too.
           if (all > 999)
-            expect(text).toContain(
+            expect(rest).toContain(
               `The game shows no more than 999%. The parts add up to ${economyPercent(all / 100)}.`,
             );
           sums += 1;
