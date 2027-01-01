@@ -27,15 +27,18 @@ JOURNAL_READER = 'journal-import-worker-v4'
 # because it reads fewer kinds: only EXPLORATION_KINDS, which is what the owner
 # agreed the plugin may send, and only for members who tick the box. A file read
 # by the plugin alone still gains from an upload.
-EXPLORATION_READER = 'edmc-plugin-exploration-v7'
+EXPLORATION_READER = 'edmc-plugin-exploration-v8'
 # The plugin's readers that keep today's fields. v4 (plugin 0.6.0) and v5 (0.7.0)
 # kept the same ones and only left kinds out, deaths and codex entries, which the
 # plugin adds by itself or with "Send past journals": their files are no reason to
 # ask a member to upload (journal/send_again.py). Nor are those of v6 (0.8.0 to 0.24.0),
 # which left out the game's count of samples sold: the next start of the game writes it
-# again. When a field is added, only the new reader belongs here.
+# again. Nor those of v7 (0.25.0 to 0.25.4), which left out that a jump was boosted: only the
+# jumps of the last 30 days are asked that (exobiology/jump_range.py), and the page's upload
+# does not say it either. When another field is added, only the new reader belongs here.
 EXPLORATION_READERS_TODAY: frozenset[str] = frozenset({
-    'edmc-plugin-exploration-v4', 'edmc-plugin-exploration-v5', 'edmc-plugin-exploration-v6', EXPLORATION_READER})
+    'edmc-plugin-exploration-v4', 'edmc-plugin-exploration-v5', 'edmc-plugin-exploration-v6',
+    'edmc-plugin-exploration-v7', EXPLORATION_READER})
 STATISTICS = 'Statistics'
 # What is kept of it. The game writes each inside a part of the line (``Exobiology``,
 # ``Bank_Account``); whoever sends the line sends these three alone, side by side.
@@ -171,10 +174,15 @@ _PARSER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# What the plugin alone sends of a line, and only for a member who said yes to it there: the
+# game's own note that a jump was boosted. The page's upload leaves it out (EVENT_PAYLOAD_FIELDS in
+# journalParser.ts), so the reader of uploads keeps its number.
+PLUGIN_ONLY_FIELDS: dict[str, tuple[str, ...]] = {'FSDJump': ('BoostUsed',)}
+
 _GAME_ATTACHED_FIELDS = ('GameVersion', 'GameBuild')
 
 EVENT_PAYLOAD_ALLOWLIST: dict[str, frozenset[str]] = {
-    event_type: frozenset((*fields, *_GAME_ATTACHED_FIELDS))
+    event_type: frozenset((*fields, *PLUGIN_ONLY_FIELDS.get(event_type, ()), *_GAME_ATTACHED_FIELDS))
     for event_type, fields in _PARSER_PAYLOAD_FIELDS.items()
 }
 

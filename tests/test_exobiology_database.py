@@ -684,6 +684,13 @@ def test_the_longest_jump_lately_is_the_members_own_and_no_stars(galaxy):
            day + timedelta(minutes=5), {**flights.jump(flights.JO_N, flights.YU_P, "x"), "JumpDist": round(2 * best, 3),
                                         "FuelUsed": max(line["FuelUsed"] for line in story)})
     assert longest()[0] == pytest.approx(min(first, second), abs=0.1)
+    # Nor one that the game says was boosted, whatever its fuel says: here as much as an unboosted one of that length.
+    far = {**flights.jump(flights.YU_P, flights.JO_N, "x"), "JumpDist": round(1.2 * best, 3),
+           "FuelUsed": round(1.9 * (1.2 * best / 30) ** 2.45, 3)}
+    jumped(galaxy, "FSDJump", str(far["SystemAddress"]), day + timedelta(minutes=6), {**far, "BoostUsed": 1})
+    assert longest()[0] == pytest.approx(min(first, second), abs=0.1)
+    jumped(galaxy, "FSDJump", str(far["SystemAddress"]), day + timedelta(minutes=7), far)
+    assert longest()[0] == pytest.approx(1.2 * best, abs=0.1)
     galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
 
 
