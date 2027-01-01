@@ -99,6 +99,9 @@ LOST_BEFORE = "lost before"
 ALL_BEFORE = "You sampled all of it here before"
 # Of so many systems ED-Finder's last word of that is kept.
 HEARD_KEPT = 50
+# Of so many systems they have left, what this PC's game said of each is kept for when they come back: the
+# game writes its scans once, and a second honk brings none of them again. In memory only, until EDMC is shut.
+SYSTEMS_KEPT = 20
 
 GENUS = re.compile(r"\$Codex_Ent_(\w+?)_Genus_Name;?", re.IGNORECASE)
 CODE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
@@ -629,6 +632,18 @@ def a_body(number: Any) -> bool:
     return isinstance(number, int) and not isinstance(number, bool)
 
 
+class Seen(NamedTuple):
+    """What the game said of a system they have left: the part of ``Planets`` that it says once."""
+    bodies: "dict[int, Planet]"
+    scans: int
+    count: Optional[int]
+    heard: "set[int]"
+    stars: "dict[int, str]"
+    all_found: bool
+    people: bool
+    mapped: Optional[int]
+
+
 class Planets:
     """The planets of the system one commander is in, from the game's own lines alone."""
 
@@ -649,6 +664,8 @@ class Planets:
         # ED-Finder's last word of what they sampled before in each system: for when the game says that they are
         # there, and for when they come back. The newest few.
         self.heard_before: "dict[int, tuple[list[Any], int, float]]" = {}
+        # What the game said of the systems they were in last, the newest few: put back when they are there again.
+        self.seen: "dict[Any, Seen]" = {}
         self._clear()
 
     def _clear(self) -> None:
@@ -755,11 +772,43 @@ class Planets:
         for number, planet in self.bodies.items():
             if planet.done():
                 self.sampled[self.system, number] = planet
+        self._keep(system)
+        seen = self.seen.pop(system, None)
         self.system = system
         self._clear()
+        if seen is not None:
+            self._back(seen)
         if system in self.heard_before:
             self._before(*self.heard_before[system])
         return True
+
+    def _keep(self, going_to: Any) -> None:
+        """What was said of the system they leave, for when they come back. Where they are, what they were told
+        in passing and ED-Finder's word of before are not kept: those are of the visit. The one they are going
+        to is not the one that goes when there is one too many."""
+        if self.system is None or not (self.bodies or self.count is not None or self.stars):
+            return
+        self.seen.pop(self.system, None)
+        self.seen[self.system] = Seen(self.bodies, self.scans, self.count, self.heard, self.stars, self.all_found,
+                                      self.people, self.mapped)
+        for oldest in [system for system in self.seen if system != going_to][:-SYSTEMS_KEPT]:
+            del self.seen[oldest]
+
+    def _back(self, seen: Seen) -> None:
+        """They are in a system that they left not long ago: its planets are as they were, with what has been
+        sampled, sold or lost since."""
+        self.bodies, self.scans, self.count, self.heard, self.stars, self.all_found, self.people, self.mapped = seen
+        for number in self.bodies:
+            self.sampled.pop((self.system, number), None)
+
+    def _left(self, system: Any, number: int) -> Planet:
+        """A planet of a system they are not in, of which something is sampled: the one that is kept of it,
+        where that system is."""
+        seen = self.seen.get(system)
+        kept = seen.bodies.get(number) if seen is not None else None
+        if kept is not None:
+            self.sampled[system, number] = kept
+        return self.sampled.setdefault((system, number), Planet())
 
     def _at(self, number: Optional[int]) -> bool:
         if number == self.at:
@@ -859,7 +908,7 @@ class Planets:
         if not isinstance(entry.get("Genus"), str):
             return False
         late = self._late(entry)
-        planet = self.sampled.setdefault((entry["SystemAddress"], number), Planet()) if late else self._planet(number)
+        planet = self._left(entry["SystemAddress"], number) if late else self._planet(number)
         kind = self._kind(planet, entry)
         if kind.before or kind.told:
             # This PC's game says that they are taking it: whatever ED-Finder said of an older one.
@@ -902,7 +951,7 @@ class Planets:
             if not done and self.sample_at > as_of:
                 continue
             here = int(system) == self.system
-            planet = self._planet(number) if here else self.sampled.setdefault((int(system), number), Planet())
+            planet = self._planet(number) if here else self._left(int(system), number)
             kind = self._kind(planet, {"Genus": genus, "Genus_Localised": one.get("genus_name")})
             # One with all three taken here, and since written down as done there, is done.
             if kind.done or (kind.taken >= scans and not done):
@@ -1024,7 +1073,9 @@ class Planets:
         return bool(full)
 
     def _all_kinds(self) -> "list[Kind]":
-        return [kind for planet in [*self.bodies.values(), *self.sampled.values()] for kind in planet.kinds.values()]
+        """Every kind they know of, here and where they were: each once."""
+        planets = [*self.bodies.values(), *self.sampled.values(), *(planet for seen in self.seen.values() for planet in seen.bodies.values())]
+        return [kind for planet in {id(one): one for one in planets}.values() for kind in planet.kinds.values()]
 
     def _sold(self, sold: Any) -> bool:
         """A sale names the species and not the planet: every one of it that is done counts as sold."""

@@ -279,8 +279,16 @@ figure. When you have all three samples it says **done**, and the planet how man
 stands on top until you leave it, and below it only the one to go to next.
 
 When there is nothing more to do it says `No life signals reported in this system` or
-`Nothing left to sample in this system`. At most three planets are shown. They are cleared by your next
+`Nothing left to sample in this system`. At most three planets are shown. They go with your next
 jump. If you die before you sell, what you had sampled there is to be done again.
+
+**Back in a system the same evening**, its planets are there again at once, as they were when you left,
+with the planet you kept for later and what it is likely worth. The game writes a system's scans only
+once, and a second honk brings none of them, so the plugin keeps what the game said of the last 20
+systems you were in. What you sampled, sold or lost in the meantime is marked on them: after a death
+elsewhere, what it took is there to take again, with its kinds. It is kept in EDMC's memory on this PC
+until EDMC is shut; nothing of it is written to disk or sent. After a restart it knows the systems of
+the journals it looks through (below), up to the same 20.
 
 All of it comes from the lines the game writes on this PC, but for one word: at one of
 ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology

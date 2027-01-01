@@ -191,6 +191,17 @@ decided. The words on the page are in the pull requests.
   folder on the PC; nothing is sent. What the overlay takes is written down in
   our own words in `tests/test_plugin_overlay_contract.py`, which holds every
   piece of the panels to it.
+- **Coming back to a system (1 January 2027).** The plugin forgot a system's
+  planets on leaving it and kept only those with a finished sample. The game
+  writes its scans once, so back there the same evening the panel was empty,
+  and when ED-Finder answered it said "Only small kinds left here" and copied
+  the next system's name, with the well paid planet he had left never named.
+  Now what the game said of the last 20 systems is kept for each commander
+  (`Planets._keep` and `_back` in `edfinder_life.py`: the planets, the count
+  of bodies, which were scanned, the stars) and put back on arriving. A death,
+  a sale, a sample begun elsewhere and a third sample written late are marked
+  on the planets that are kept. In memory only, until EDMC is shut: nothing is
+  written or sent. Not tried in the game.
 - **Before the SRV runs dry (plugin 0.25.3; the owner, 29 December).** An SRV
   out of fuel loses its power and shields and blows up after four or five
   minutes of sitting in it, with the unsold samples; the ship does not fill

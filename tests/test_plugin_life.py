@@ -371,15 +371,18 @@ def test_a_death_brings_back_what_was_not_sold_and_a_jump_forgets_nothing_done()
     assert "✓" not in "".join(shown(*done, died)) and "✓ Stratum" in "".join(shown(*done, sale, died, near("ApproachBody")))
     # Away and back again.
     back = [jumped(), jumped(HOME_ADDRESS, name=HOME)]
-    assert shown(*done, *back) == []
-    assert shown(*done, *back, planet(life=2)) == ["A 4: 1 kind left to sample · 812 ls · 0.24 g"]
+    # It is one of the last few systems: all of it is said as it was, before the game writes a line of it.
+    assert shown(*done, *back) == shown(*done) and shown(*done, *back)[0] == "A 4: 1 kind left to sample · 812 ls · 0.24 g"
+    assert shown(*done, *back, planet(life=2)) == shown(*done)
     assert "✓" not in "".join(shown(*done, back[0], died, back[1], planet(life=2)))
 
 
 def test_the_planets_go_with_the_next_jump_and_stay_through_a_restart_of_the_game():
-    for arrival in (jumped(), jumped(event="CarrierJump"), jumped(HOME_ADDRESS), jumped(event="Location")):
+    for arrival in (jumped(), jumped(event="CarrierJump"), jumped(event="Location")):
         assert shown(planet(), arrival) == [], arrival
     assert shown(planet(), jumped(HOME_ADDRESS, "Location")) == shown(planet())
+    # A jump that ends in the system it began in forgets nothing (tests/test_plugin_back.py).
+    assert shown(planet(), jumped(HOME_ADDRESS)) == shown(planet())
     # The jump itself was not seen: the next scan is of another system all the same.
     assert shown(planet(), planet("B 1", 20, life=None)[0] | {"SystemAddress": 77}) == ["B 1: life not counted · not walked on · 812 ls · 0.24 g"]
 
@@ -506,7 +509,10 @@ def test_what_was_sampled_the_evening_before_is_done_when_edmc_is_started_again(
 def test_who_is_somewhere_else_today_finds_it_done_when_they_come_back(tmp_path):
     played = Played(tmp_path, (MY_FID, EVENING))
     assert played.plays(jumped(AWAY, "Location", name=ELSEWHERE)) == []
-    assert played.plays(jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=2)) == ["A 1: 1 kind left to sample · 812 ls · 0.24 g"]
+    # Back where they were that evening: the planet they did not sample is known too, before it is scanned again.
+    lines = played.plays(jumped(HOME_ADDRESS, name=HOME))
+    assert [line.split(" · ")[0] for line in lines[:2]] == ["A 2 first: 1 life signal", "A 1: 1 kind left to sample"] and len(lines) == 3
+    assert played.plays(jumped(HOME_ADDRESS, name=HOME), *planet("A 1", 1, life=2)) == lines
 
 
 def test_of_two_commanders_each_has_their_own_evening_and_the_last_three_are_read(tmp_path):
