@@ -14,6 +14,7 @@ import { tellAgain } from '$lib/marks/news-marks';
 import { commanderShown } from '$lib/persistence/stores';
 import { putBuildsBack } from './build-marks';
 import {
+  buildNames,
   loadSystemKey,
   saveSystemKey,
   showsCarrier,
@@ -29,6 +30,7 @@ import {
   type HaulGroup,
   type PlannedBuild,
 } from './planned';
+import { carrierLoad, nextTrip, tripWords } from './next-trip';
 import { createPlannedBuilds } from './planned-builds.svelte';
 import { bothOf, fetchedIn, isSharedWithMe, onTheWay } from './sharing';
 import { createMyRoute } from '$lib/features/route/my-route.svelte';
@@ -196,6 +198,36 @@ export function createHaulLooking({
         ? togetherTable(allPlanned)
         : together,
   );
+  // What to do next for the one build the top is about (the one pressed, a
+  // friend's too, or the only one ticked), where that is one thing: nothing of
+  // a build that is only planned, and nothing of several builds, which are not
+  // one trip.
+  const about = $derived(chosenBuild ?? oneBuild);
+  const owner = $derived(
+    answer?.my_commanders?.find((one) => one.journal_fid === about?.journal_fid)
+      ?.commander_name,
+  );
+  const next = $derived(
+    table && answer && about && !isPlanned(about)
+      ? nextTrip(table, answer, owner)
+      : null,
+  );
+  // One load of a carrier finishes it: said only where no ship's trip does.
+  const carrierFirst = $derived(
+    table && answer && about && !isPlanned(about) && !tripWords(next)
+      ? carrierLoad(table, answer, owner)
+      : null,
+  );
+  /** What the top has named then, for Fill a carrier to open on: the build, and
+   * the carrier to load, or each of them. */
+  const named = $derived(
+    carrierFirst && about
+      ? {
+          build: about.market_id,
+          carriers: carrierFirst.carriers.map((one) => one.carrier_id),
+        }
+      : null,
+  );
   const carrierColumn = $derived(table ? showsCarrier(table) : false);
   // Whether anything is left to buy of what is being looked at.
   const somethingToBuy = $derived(
@@ -203,12 +235,20 @@ export function createHaulLooking({
   );
   // The builds Fill a carrier offers: the ones being counted in the system
   // being looked at, because a carrier is in one system. A shared build's
-  // system is looked at when it is chosen, or when there is no other.
+  // system is looked at when it is chosen, or when there is no other. Where the
+  // top says that one load finishes a build, it is that build's system, and that
+  // build is among them, ticked or not.
   const fitGroup = $derived.by((): { key: string; name: string } | null => {
     const holds = (market: number | undefined) =>
       sharedGroups.find((group) =>
         group.builds.some((build) => build.market_id === market),
       ) ?? null;
+    const own = named
+      ? everyGroup.find((group) =>
+          group.builds.some((build) => build.market_id === named.build),
+        )
+      : null;
+    if (own) return own;
     return chosenShared
       ? holds(chosenShared.market_id)
       : (active ?? holds(ticked[0]));
@@ -217,13 +257,24 @@ export function createHaulLooking({
     const own = everyGroup.find((group) => group.key === fitGroup?.key);
     const theirs = sharedGroups.find((group) => group.key === fitGroup?.key);
     return [
-      ...[...(own?.builds ?? []), ...(theirs?.builds ?? [])].filter((build) =>
-        counted.includes(build.market_id),
+      ...[...(own?.builds ?? []), ...(theirs?.builds ?? [])].filter(
+        (build) =>
+          counted.includes(build.market_id) || build.market_id === named?.build,
       ),
       ...(own?.planned ?? []).filter((build) =>
         planned.counted.includes(build),
       ),
     ];
+  });
+  /** "the ticked builds", with the one that is looked at and not ticked. */
+  const fitAbout = $derived.by((): string => {
+    const more = fitBuilds.find(
+      (build) =>
+        build.market_id === named?.build && !counted.includes(build.market_id),
+    );
+    if (!more) return 'the ticked builds';
+    const site = buildNames(more).site;
+    return fitBuilds.length > 1 ? `${site} and the ticked builds` : site;
   });
   // Where what is being looked at is, for how far each carrier is from it.
   const haulingKey = $derived(chosenShared?.system_id64 ?? planKey);
@@ -383,6 +434,15 @@ export function createHaulLooking({
     get oneBuild() {
       return oneBuild;
     },
+    get next() {
+      return next;
+    },
+    get carrierFirst() {
+      return carrierFirst;
+    },
+    get named() {
+      return named;
+    },
     get oneClaim() {
       return oneClaim;
     },
@@ -400,6 +460,9 @@ export function createHaulLooking({
     },
     get fitBuilds() {
       return fitBuilds;
+    },
+    get fitAbout() {
+      return fitAbout;
     },
     get haulingKey() {
       return haulingKey;

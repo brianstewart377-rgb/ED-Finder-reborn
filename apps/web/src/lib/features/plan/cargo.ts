@@ -6,6 +6,7 @@ import type { HaulAnswer } from '$lib/api/client';
 import {
   commanderHolds,
   commanderName,
+  fewerTogether,
   isHauler,
   tonnes,
   tripsText,
@@ -13,7 +14,6 @@ import {
 } from '$lib/features/haul/haul';
 import { facilityName } from './facility-names';
 import type { PlannerSite } from './model';
-import { inARow } from '$lib/words/in-a-row';
 
 /** The member's Haul answer, which says the hold size of their ship. */
 export const HAUL_HOLD_KEY = ['ed-finder', 'haul-hold'] as const;
@@ -60,18 +60,30 @@ function holdsFor(
 }
 
 /** The trips to carry that much, in a sentence's words: "12 trips at your
- * hold of 784 t", or with two commanders "12 trips at Test Commander One's
- * hold of 1,232 t and 13 trips at Test Commander Two's hold of 1,168 t".
- * Null when there is no hold to count by. */
+ * hold of 784 t". Two commanders are two ways to fly it, not a sum, so they
+ * are joined with "or", and both flying at the same time is the third: "28
+ * trips at Test Commander One's hold of 784 t or 18 trips at Test Commander
+ * Two's hold of 1,232 t, or up to 11 trips each flying together" (the figure
+ * Haul gives for the two together). Null when there is no hold to count by. */
 export function tripsPhrase(
   amount: number,
   haul: Ships | null | undefined,
 ): string | null {
-  const parts = holdsFor(haul).map(
+  const holds = holdsFor(haul);
+  const parts = holds.map(
     ({ name, hold }) =>
       `${tripsText(Math.ceil(amount / hold))} at ${name === null ? 'your' : `${name}'s`} hold of ${tonnes(hold)}`,
   );
-  return inARow(parts) || null;
+  if (parts.length === 0) return null;
+  const together = fewerTogether(
+    amount,
+    holds.map(({ hold }) => hold),
+  );
+  return `${parts.join(' or ')}${
+    together === null
+      ? ''
+      : `, or ${together === 1 ? '' : 'up to '}${tripsText(together)} each flying together`
+  }`;
 }
 
 /** The same count for a table's cell: "12 trips", or with two commanders

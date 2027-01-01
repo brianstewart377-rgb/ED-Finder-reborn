@@ -51,7 +51,7 @@ interface Part extends LoadGood {
 }
 
 /** Room for less than this share of a carrier is not worth a stop. */
-const SMALL = 0.02;
+export const SMALL = 0.02;
 /** The most steps the sharing-out takes: a few hundredths of a second at most. */
 export const SHARE_LIMIT = 5_000;
 

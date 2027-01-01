@@ -7,6 +7,7 @@
 // Transfer is the owner's. So goods on both carriers are a trip for each, and
 // not one trip in the larger ship.
 import type { HaulAnswer, HaulCarrier, HaulTable } from '$lib/api/client';
+import { carrierRoom } from './carrier-fit';
 import { carrierLabel, isHauler, onCarrier, tonnes, whoseHold } from './haul';
 
 export interface TripGood {
@@ -290,9 +291,131 @@ export interface TripWords {
   where: string | null;
 }
 
+/** "12 goods, 15,661 t, are still to buy", or of one good "7 t of Tea is still
+ * to buy". */
+const stillToBuy = (buy: readonly TripGood[], buy_t: number): string =>
+  buy.length === 1
+    ? `${tonnes(buy_t)} of ${buy[0].name} is still to buy`
+    : `${buy.length} goods, ${tonnes(buy_t)}, are still to buy`;
+
+/** One load of a carrier, or one of each, that holds all that is still to
+ * buy for a build. */
+export interface CarrierLoad {
+  /** The carriers to load: one, or every one the member has. */
+  carriers: { carrier_id: string; name: string; room_t: number }[];
+  /** Whether the member has only this one, which then needs no name. */
+  only: boolean;
+  buy: TripGood[];
+  buy_t: number;
+  /** What the build needs of what another carrier of theirs holds, and whose
+   * that is: null where the one to load has the rest itself. */
+  elsewhere: { tonnes: number; on: string } | null;
+}
+
+/** Whether one load of a carrier finishes what `table` is about: a carrier of
+ * the member's with room for all that is still to buy (what is on any of their
+ * carriers is taken off already, as Fill a carrier counts it). The carrier of
+ * `owner`, whose build it is, before another; else the first in the page's
+ * order. Where none has the room alone and all of them together have, one load
+ * of each. Null with nothing to buy, and where the room does not do or is not
+ * known. */
+export function carrierLoad(
+  table: Pick<HaulTable, 'goods'>,
+  known: Pick<HaulAnswer, 'carriers'>,
+  owner: string | null = null,
+): CarrierLoad | null {
+  const buy = mostFirst(
+    table.goods
+      .filter((one) => one.left > 0 && one.to_buy > 0)
+      .map((one) => ({
+        symbol: one.symbol,
+        name: one.name ?? one.symbol,
+        tonnes: one.to_buy,
+      })),
+  );
+  const buy_t = sum(buy);
+  const all = known.carriers ?? [];
+  if (buy_t === 0 || all.length === 0) return null;
+  const rooms = all.map((one, index) => ({
+    carrier_id: one.carrier_id,
+    name: one.commander_name?.trim()
+      ? `${one.commander_name.trim()}'s carrier`
+      : carrierLabel(one, index),
+    room_t: carrierRoom(one),
+    owners: owner !== null && same(one.commander_name, owner),
+  }));
+  const shown = (one: (typeof rooms)[number]) => ({
+    carrier_id: one.carrier_id,
+    name: one.name,
+    room_t: one.room_t!,
+  });
+  const answer = (carriers: CarrierLoad['carriers']): CarrierLoad => ({
+    carriers,
+    only: all.length === 1,
+    buy,
+    buy_t,
+    elsewhere: carriers.length === 1 ? apart(carriers[0].carrier_id) : null,
+  });
+  /** What is aboard already, and not on the carrier to load: that one's load
+   * alone would not finish the build. */
+  const apart = (id: string): CarrierLoad['elsewhere'] => {
+    const mine = all.find((one) => one.carrier_id === id)!;
+    const short = table.goods
+      .map((one) => ({
+        one,
+        tonnes:
+          one.left - one.to_buy - Math.min(one.left, onCarrier(one, mine)),
+      }))
+      .filter((each) => each.tonnes > 0);
+    const on = all.flatMap((carrier, index) =>
+      carrier !== mine && short.some(({ one }) => onCarrier(one, carrier) > 0)
+        ? [rooms[index].name]
+        : [],
+    );
+    return on.length === 0
+      ? null
+      : {
+          tonnes: sum(short),
+          on: on.length === 1 ? on[0] : 'your other carriers',
+        };
+  };
+  const enough = rooms.filter(
+    (one) => one.room_t !== null && one.room_t >= buy_t,
+  );
+  const one = enough.find((each) => each.owners) ?? enough[0];
+  if (one) return answer([shown(one)]);
+  const together = rooms.reduce((total, each) => total + (each.room_t ?? 0), 0);
+  return rooms.length > 1 &&
+    rooms.every((each) => each.room_t !== null) &&
+    together >= buy_t
+    ? answer(rooms.map(shown))
+    : null;
+}
+
+/** "One load of your carrier finishes it. 12 goods, 15,661 t, are still to
+ * buy. It has 24,660 t free." The words are the ones for a ship's last trip.
+ * What is on another carrier has to come too, and that is said. */
+export function carrierWords(load: CarrierLoad | null): TripWords | null {
+  if (!load) return null;
+  const { carriers, only, buy, buy_t, elsewhere } = load;
+  const room = carriers.reduce((total, one) => total + one.room_t, 0);
+  return {
+    what:
+      carriers.length > 1
+        ? 'One load of each carrier finishes it.'
+        : `One load of ${only ? 'your carrier' : carriers[0].name} finishes it.`,
+    where: `${stillToBuy(buy, buy_t)}. ${
+      carriers.length > 1
+        ? `They have ${tonnes(room)} free together.`
+        : `It has ${tonnes(room)} free.`
+    }${elsewhere ? ` Bring the ${tonnes(elsewhere.tonnes)} on ${elsewhere.on} too.` : ''}`,
+  };
+}
+
 /** The next step in two short sentences, for the top of Haul and for the front
  * page. Null when the figures say it better: something is to buy, and it takes
- * more than a trip each. */
+ * more than a trip each. (Haul then says whether one load of a carrier does it:
+ * `carrierWords`.) */
 export function tripWords(next: NextTrip | null): TripWords | null {
   if (!next) return null;
   const { trips, last, buy, buy_t } = next;
@@ -315,10 +438,7 @@ export function tripWords(next: NextTrip | null): TripWords | null {
         ? `One trip by ${first.whose} finishes it.`
         : 'One trip finishes it.';
   if (next.aboard) return { what, where: `All of it is on ${on}.` };
-  const still =
-    buy.length === 1
-      ? `${tonnes(buy_t)} of ${buy[0].name} is still to buy`
-      : `${buy.length} goods, ${tonnes(buy_t)}, are still to buy`;
+  const still = stillToBuy(buy, buy_t);
   return {
     what,
     where: carriers.length === 0 ? null : `${still}. The rest is on ${on}.`,

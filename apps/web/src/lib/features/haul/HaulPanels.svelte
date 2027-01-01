@@ -50,6 +50,8 @@
     somethingToBuy,
     fitGroup,
     fitBuilds,
+    fitAbout,
+    named,
     haulingKey,
     planKey,
   } = $derived(at);
@@ -257,9 +259,7 @@
   <SidePanel
     id="haul-fit-panel"
     heading="Fill a carrier"
-    subtitle={fitGroup
-      ? `${fitGroup.name}: the ticked builds`
-      : 'The ticked builds'}
+    subtitle={fitGroup ? `${fitGroup.name}: ${fitAbout}` : 'The ticked builds'}
     width="wide"
     open={panel === 'fit'}
     onclose={() => shut('fit')}
@@ -271,6 +271,7 @@
         systemName={fitGroup?.name ?? 'this system'}
         places={fitGroup?.key === haulingKey ? carriers.places?.carriers : []}
         shown={panel === 'fit'}
+        {named}
         onwhere={(markets, carrierId) => {
           oneLoad = null;
           loadMarkets = markets;
