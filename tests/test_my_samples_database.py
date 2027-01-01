@@ -105,6 +105,27 @@ def test_the_whole_story_is_read_as_it_was_written_and_by_the_member_alone(site)
     assert theirs[0]["samples"] == theirs[0]["income"] == []
 
 
+def test_what_the_last_death_took_is_read_as_the_lines_say_and_by_the_member_alone(site):
+    send(site, j.DIED_STORY)
+    found = holdings(site)
+    assert found == expected(j.DIED_STORY)
+    (lost,) = of("Test Pilot", found)["taken"]
+    assert (lost["samples_total"], lost["ship_lost"], lost["older"]) == (3, False, 0)
+    assert {one["body_name"] for one in lost["samples"]} == {
+        f"{place[2]} {place[3]}" for place in (j.YU_P_D4, j.WU_F_A2, j.WU_F_A3)}
+    assert of("Second Pilot", found)["taken"] == []
+    assert all(one["taken"] == [] for one in holdings(site, upload.THEIRS))
+
+
+def test_what_was_on_board_before_a_hole_before_the_death_is_not_said_to_be_lost(site):
+    lines = [*BEFORE[:3], *AFTER, j.changed(j.DIED, "2026-12-30T12:00:00Z")]
+    send(site, {j.FIRST: lines})
+    mine = of("Test Pilot", holdings(site))
+    assert mine == of("Test Pilot", expected({j.FIRST: lines, j.SECOND: []}))
+    (lost,) = mine["taken"]
+    assert ([one["name"] for one in lost["samples"]], lost["older"]) == (["Frutexa Acus"], 1)
+
+
 # The scans one commander has left to sell: what happened, and how many bodies.
 SCANNED = j.scanned(j.WU_F_A2, DAY(1))
 ANOTHER = j.scanned(j.YR_U_3, DAY(2))
