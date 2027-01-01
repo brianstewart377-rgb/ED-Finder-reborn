@@ -5,6 +5,7 @@ import type {
   DistanceAnchor,
   EconomyFindRequest,
   EconomiesQuestion,
+  MiningQuestion,
 } from './client';
 
 /**
@@ -46,6 +47,22 @@ export const queryKeys = {
   /** What is new since the account was last on the front page. */
   lastVisit: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'last-visit'] as const,
+  /** The places to mine for merits near a system, for a power. */
+  mining: (
+    accountId: string,
+    { power, near, reach, pad, hold, how }: MiningQuestion,
+  ) =>
+    [
+      ...queryKeys.auth(),
+      accountId,
+      'mining',
+      power,
+      near,
+      reach,
+      pad,
+      hold,
+      how,
+    ] as const,
   /** What the account has not sold yet, by its journals. */
   mySamples: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'my-samples'] as const,

@@ -15,6 +15,7 @@
     { path: '/map', href: '/map', label: 'Map' },
     { path: '/system', href: '/system', label: 'System' },
     { path: '/build', href: '/build', label: 'Build' },
+    { path: '/mining', href: '/mining', label: 'Mining' },
     { path: '/exobiology', href: '/exobiology', label: 'Exobiology' },
   ] as const;
 
@@ -34,7 +35,10 @@
     {#each links as link (link.path)}
       <a
         href={resolve(link.href)}
-        aria-current={current(link.path) ? 'page' : undefined}>{link.label}</a
+        aria-current={current(link.path) ? 'page' : undefined}
+        >{#if link.path === '/exobiology'}<span
+            >Exo<span class="rest">biology</span></span
+          >{:else}{link.label}{/if}</a
       >
     {/each}
   </nav>
@@ -42,3 +46,15 @@
   <LookSwitch />
   <AccountControls />
 </header>
+
+<style>
+  @media (max-width: 40rem) {
+    .rest {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+</style>

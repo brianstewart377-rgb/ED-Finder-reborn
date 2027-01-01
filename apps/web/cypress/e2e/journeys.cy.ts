@@ -24,6 +24,7 @@
 import '../journeys/visitor';
 import '../journeys/haul';
 import '../journeys/exobiology';
+import '../journeys/mining';
 import '../journeys/map';
 import '../journeys/phone-menu';
 import '../journeys/first-page';

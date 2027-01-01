@@ -28,6 +28,7 @@ import {
   id64StringCodec,
   lookCodec,
   marksBookCodec,
+  miningCodec,
   myWorkCodec,
   nextTargetsCodec,
   nullableCodec,
@@ -44,6 +45,7 @@ import {
   type FcState,
   type Look,
   type MarksBook,
+  type MiningChoices,
   type MyWorkCollection,
   type NextTargets,
   type PinnedEntry,
@@ -203,6 +205,16 @@ export const exobiology = createPersistedStore<ExobiologyChoices>({
   codec: exobiologyCodec,
   crossTab: CROSS_TAB,
 });
+/** What the Mining page asks once: the power, the hold, the pad and how they mine.
+ * Kept in this browser, apart for each account. */
+export const createMiningChoices = (of: () => string | undefined) =>
+  createPersistedStore<MiningChoices>({
+    key: PERSISTENCE_KEYS.mining,
+    initial: () => ({ ships: {}, how: 'laser', within: 50 }),
+    codec: miningCodec,
+    crossTab: CROSS_TAB,
+    of,
+  });
 /**
  * Whether Plan's Summary shows the system's stats with the experimental
  * weighting of the first port and of later builds. On until this browser

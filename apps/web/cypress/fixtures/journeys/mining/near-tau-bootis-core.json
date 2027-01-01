@@ -1,0 +1,5116 @@
+{
+  "ready": true,
+  "filled_at": "2027-01-01T04:21:00Z",
+  "near": { "id64": "1006909786475", "name": "Tau Bootis" },
+  "power": "Edmund Mahon",
+  "goal": "ours",
+  "how": "core",
+  "reach_ly": 25,
+  "counts": {
+    "held": 31,
+    "with_buyer": 25,
+    "with_ring": 16,
+    "free": 8,
+    "free_with_buyer": 1,
+    "free_with_mine": 1
+  },
+  "more": false,
+  "held": [
+    {
+      "system": {
+        "id64": "16063848981929",
+        "name": "Meliae",
+        "x": -17.3125,
+        "y": 49.53125,
+        "z": -1.6875
+      },
+      "distance_ly": 23.9,
+      "state": "Stronghold",
+      "power": "Edmund Mahon",
+      "control_progress": 0.095483,
+      "reinforcement": 283,
+      "undermining": 0,
+      "power_seen_at": "2027-01-01T19:45:52Z",
+      "rings": [
+        {
+          "name": "Meliae 2 A Ring",
+          "body": "Meliae 2",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 280.738154,
+          "mapped": true,
+          "hotspots": [
+            { "good": "platinum", "count": 2 },
+            { "good": "monazite", "count": 1 },
+            { "good": "rhodplumsite", "count": 1 }
+          ]
+        },
+        {
+          "name": "Meliae 2 B Ring",
+          "body": "Meliae 2",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 280.738154,
+          "mapped": true,
+          "hotspots": [{ "good": "painite", "count": 1 }]
+        },
+        {
+          "name": "Meliae 5 A Ring",
+          "body": "Meliae 5",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 888.994507,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 3 },
+            { "good": "platinum", "count": 2 },
+            { "good": "serendibite", "count": 2 },
+            { "good": "rhodplumsite", "count": 1 }
+          ]
+        },
+        {
+          "name": "Meliae 7 a A Ring",
+          "body": "Meliae 7 a",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 1666.425758,
+          "mapped": true,
+          "hotspots": [{ "good": "tritium", "count": 1 }]
+        },
+        {
+          "name": "Meliae 7 A Ring",
+          "body": "Meliae 7",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 1670.98151,
+          "mapped": true,
+          "hotspots": [{ "good": "tritium", "count": 1 }]
+        },
+        {
+          "name": "Meliae 8 B Ring",
+          "body": "Meliae 8",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 2160.202006,
+          "mapped": true,
+          "hotspots": [
+            { "good": "bromellite", "count": 2 },
+            { "good": "grandidierite", "count": 1 },
+            { "good": "opal", "count": 1 },
+            { "good": "tritium", "count": 1 }
+          ]
+        },
+        {
+          "name": "Meliae 9 A Ring",
+          "body": "Meliae 9",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 3148.319839,
+          "mapped": true,
+          "hotspots": [
+            { "good": "tritium", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "bromellite", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "Meliae 5 B Ring",
+          "body": "Meliae 5",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 888.994507,
+          "mapped": false,
+          "hotspots": []
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3228972032",
+          "name": "Whitson Hub",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 1169.041004,
+          "settlement": false,
+          "seen_at": "2027-01-01T14:59:54Z",
+          "goods": [
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 596086,
+              "demand": 607
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 483213,
+              "demand": 607
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 482338,
+              "demand": 607
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 410286,
+              "demand": 474
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 293700,
+              "demand": 405
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 221477,
+              "demand": 780
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 206965,
+              "demand": 15330
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 187061,
+              "demand": 77
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 111092,
+              "demand": 969
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 59879,
+              "demand": 448
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 59063,
+              "demand": 17860
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 55894,
+              "demand": 21741
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 48773,
+              "demand": 37594
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25420,
+              "demand": 85544
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21287,
+              "demand": 21859
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8393,
+              "demand": 134423
+            }
+          ]
+        },
+        {
+          "market_id": "3535424512",
+          "name": "Carr Terminal",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 889.814946,
+          "settlement": false,
+          "seen_at": "2026-12-09T06:38:36Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 212835,
+              "demand": 27
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 58945,
+              "demand": 39
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 55790,
+              "demand": 53
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 48687,
+              "demand": 90
+            }
+          ]
+        },
+        {
+          "market_id": "3886581248",
+          "name": "Saez Biochemical Forum",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 892.659425,
+          "settlement": true,
+          "seen_at": "2026-10-07T20:45:04Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 672193,
+              "demand": 49
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 256425,
+              "demand": 16
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 245133,
+              "demand": 16
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 212835,
+              "demand": 83
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 177119,
+              "demand": 64
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 175516,
+              "demand": 950
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 75779,
+              "demand": 8323
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 61622,
+              "demand": 642
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 59227,
+              "demand": 1108
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 55790,
+              "demand": 207
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 49033,
+              "demand": 2395
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 35995,
+              "demand": 5297
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8547,
+              "demand": 8323
+            }
+          ]
+        },
+        {
+          "market_id": "3886582528",
+          "name": "Soriano Research Lab",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 891.293778,
+          "settlement": true,
+          "seen_at": "2026-12-15T22:30:06Z",
+          "goods": [
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 248749,
+              "demand": 67
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 192015,
+              "demand": 51
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 168039,
+              "demand": 17
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 93337,
+              "demand": 17
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 68522,
+              "demand": 357
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 56022,
+              "demand": 4105
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53813,
+              "demand": 4781
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53647,
+              "demand": 299
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50989,
+              "demand": 891
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 45340,
+              "demand": 3600
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40823,
+              "demand": 10196
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25655,
+              "demand": 2291
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8516,
+              "demand": 3600
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "2965431650667",
+        "name": "LHS 2661",
+        "x": 16.09375,
+        "y": 46.71875,
+        "z": 12.71875
+      },
+      "distance_ly": 16.2,
+      "state": "Stronghold",
+      "power": "Edmund Mahon",
+      "control_progress": 0.721253,
+      "reinforcement": 27385,
+      "undermining": 119532,
+      "power_seen_at": "2027-01-01T20:54:56Z",
+      "rings": [
+        {
+          "name": "LHS 2661 1 A Ring",
+          "body": "LHS 2661 1",
+          "type": "Rocky",
+          "reserve": "Pristine",
+          "arrival_ls": 429.751639,
+          "mapped": true,
+          "hotspots": [{ "good": "musgravite", "count": 2 }]
+        },
+        {
+          "name": "LHS 2661 2 A Ring",
+          "body": "LHS 2661 2",
+          "type": "Rocky",
+          "reserve": null,
+          "arrival_ls": 742.172163,
+          "mapped": true,
+          "hotspots": [
+            { "good": "benitoite", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "monazite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2661 5 A Ring",
+          "body": "LHS 2661 5",
+          "type": "Rocky",
+          "reserve": "Pristine",
+          "arrival_ls": 1916.136184,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 2 },
+            { "good": "monazite", "count": 1 },
+            { "good": "musgravite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2661 6 A Ring",
+          "body": "LHS 2661 6",
+          "type": "Metallic",
+          "reserve": "Pristine",
+          "arrival_ls": 2155.971164,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 1 },
+            { "good": "painite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2661 6 B Ring",
+          "body": "LHS 2661 6",
+          "type": "Metal Rich",
+          "reserve": "Pristine",
+          "arrival_ls": 2155.971164,
+          "mapped": true,
+          "hotspots": [
+            { "good": "painite", "count": 1 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2661 3 A Ring",
+          "body": "LHS 2661 3",
+          "type": "Rocky",
+          "reserve": "Pristine",
+          "arrival_ls": 981.950153,
+          "mapped": false,
+          "hotspots": []
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "4207647235",
+          "name": "The Golden Nugget",
+          "type": "Orbis Starport",
+          "pad": "L",
+          "arrival_ls": 738.647682,
+          "settlement": false,
+          "seen_at": "2026-12-31T21:08:16Z",
+          "goods": [
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 514270,
+              "demand": 22315
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 343618,
+              "demand": 22315
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 342782,
+              "demand": 21725
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 315732,
+              "demand": 19283
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 315063,
+              "demand": 22315
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 303420,
+              "demand": 20785
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 276731,
+              "demand": 6070
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 276333,
+              "demand": 12825
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 240351,
+              "demand": 23232
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 196611,
+              "demand": 3479
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 107801,
+              "demand": 29107
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 77007,
+              "demand": 25355
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 58748,
+              "demand": 59847
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 26081,
+              "demand": 16137
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21495,
+              "demand": 3158255
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8730,
+              "demand": 25355
+            }
+          ]
+        },
+        {
+          "market_id": "4308478723",
+          "name": "The Silver Lining",
+          "type": "Dodec Starport",
+          "pad": "L",
+          "arrival_ls": 19.886285,
+          "settlement": false,
+          "seen_at": "2027-01-01T17:33:51Z",
+          "goods": [
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 514270,
+              "demand": 10035
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 342390,
+              "demand": 9995
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 318001,
+              "demand": 9078
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 315063,
+              "demand": 10035
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 310213,
+              "demand": 12990
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 291210,
+              "demand": 10761
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 276333,
+              "demand": 23754
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 263673,
+              "demand": 8150
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 244071,
+              "demand": 124301
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 239003,
+              "demand": 24067
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 196611,
+              "demand": 88403
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 100245,
+              "demand": 26281
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 77007,
+              "demand": 742829
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 57797,
+              "demand": 72667
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 26081,
+              "demand": 472710
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8730,
+              "demand": 742829
+            }
+          ]
+        },
+        {
+          "market_id": "4213682435",
+          "name": "Crackrock Cavern",
+          "type": "Asteroid base",
+          "pad": "L",
+          "arrival_ls": 2155.863607,
+          "settlement": false,
+          "seen_at": "2026-12-30T09:43:26Z",
+          "goods": [
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 407102,
+              "demand": 217
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 286338,
+              "demand": 229
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 277770,
+              "demand": 105
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 275896,
+              "demand": 214
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 273149,
+              "demand": 252
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 253533,
+              "demand": 229
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 242827,
+              "demand": 2652
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 230372,
+              "demand": 181
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 225584,
+              "demand": 475
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 218781,
+              "demand": 349
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 196526,
+              "demand": 883
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 77006,
+              "demand": 6438
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 26082,
+              "demand": 4098
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8730,
+              "demand": 6438
+            }
+          ]
+        },
+        {
+          "market_id": "4292653059",
+          "name": "Manuwa Tourist Zone",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 749.584024,
+          "settlement": true,
+          "seen_at": "2026-09-22T00:42:50Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 420153,
+              "demand": 7
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 228819,
+              "demand": 7
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 210135,
+              "demand": 7
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 209006,
+              "demand": 7
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 183792,
+              "demand": 7
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 182866,
+              "demand": 7
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 172815,
+              "demand": 13
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 158458,
+              "demand": 7
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 145854,
+              "demand": 7
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 63092,
+              "demand": 4279
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 54152,
+              "demand": 5551
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 53599,
+              "demand": 60
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51387,
+              "demand": 1157
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 41188,
+              "demand": 5994
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "2282875818706",
+        "name": "Belobog",
+        "x": -13.34375,
+        "y": 53.78125,
+        "z": 12.5625
+      },
+      "distance_ly": 14.5,
+      "state": "Fortified",
+      "power": "Edmund Mahon",
+      "control_progress": 0.251268,
+      "reinforcement": 78,
+      "undermining": 153,
+      "power_seen_at": "2027-01-01T21:46:09Z",
+      "rings": [
+        {
+          "name": "Belobog 1 A Ring",
+          "body": "Belobog 1",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 237.640231,
+          "mapped": true,
+          "hotspots": [
+            { "good": "benitoite", "count": 5 },
+            { "good": "monazite", "count": 3 },
+            { "good": "musgravite", "count": 3 },
+            { "good": "serendibite", "count": 3 }
+          ]
+        },
+        {
+          "name": "Belobog 1 B Ring",
+          "body": "Belobog 1",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 237.640231,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 1 },
+            { "good": "platinum", "count": 1 }
+          ]
+        },
+        {
+          "name": "Belobog 2 A Ring",
+          "body": "Belobog 2",
+          "type": "Metallic",
+          "reserve": "Common",
+          "arrival_ls": 303.116951,
+          "mapped": true,
+          "hotspots": [
+            { "good": "rhodplumsite", "count": 1 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        },
+        {
+          "name": "Belobog 2 B Ring",
+          "body": "Belobog 2",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 303.116951,
+          "mapped": true,
+          "hotspots": [
+            { "good": "serendibite", "count": 2 },
+            { "good": "alexandrite", "count": 1 }
+          ]
+        },
+        {
+          "name": "Belobog 4 A Ring",
+          "body": "Belobog 4",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 525.956653,
+          "mapped": true,
+          "hotspots": [
+            { "good": "musgravite", "count": 2 },
+            { "good": "alexandrite", "count": 1 }
+          ]
+        },
+        {
+          "name": "Belobog 6 A Ring",
+          "body": "Belobog 6",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 768.559694,
+          "mapped": true,
+          "hotspots": [
+            { "good": "lowtemperaturediamond", "count": 2 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "Belobog 3 A Ring",
+          "body": "Belobog 3",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 420.580394,
+          "mapped": false,
+          "hotspots": []
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3229110272",
+          "name": "al-Haytham City",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 520.138212,
+          "settlement": false,
+          "seen_at": "2027-01-01T21:50:24Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 418776,
+              "demand": 443
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 227984,
+              "demand": 1017
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 210115,
+              "demand": 1020
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 209173,
+              "demand": 1020
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 183328,
+              "demand": 837
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 183233,
+              "demand": 1020
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 173170,
+              "demand": 3041
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 159244,
+              "demand": 1020
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 141858,
+              "demand": 420
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57520,
+              "demand": 27227
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 54143,
+              "demand": 7163
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53843,
+              "demand": 365285
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51024,
+              "demand": 455715
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 43879,
+              "demand": 313102
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40861,
+              "demand": 126491
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 35995,
+              "demand": 174703
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21391,
+              "demand": 329552
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8547,
+              "demand": 274532
+            }
+          ]
+        },
+        {
+          "market_id": "3535329792",
+          "name": "Barreiros Keep",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 302.090298,
+          "settlement": false,
+          "seen_at": "2026-11-10T13:11:54Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 186721,
+              "demand": 69
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 43879,
+              "demand": 1273
+            }
+          ]
+        },
+        {
+          "market_id": "3834568960",
+          "name": "Bibeau Nutrition Biome",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 238.878128,
+          "settlement": true,
+          "seen_at": "2026-08-25T09:08:53Z",
+          "goods": [
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 142458,
+              "demand": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "2869977884081",
+        "name": "LFT 1103",
+        "x": 0.65625,
+        "y": 40.625,
+        "z": 22.71875
+      },
+      "distance_ly": 11.5,
+      "state": "Exploited",
+      "power": "Edmund Mahon",
+      "control_progress": 0.252355,
+      "reinforcement": 0,
+      "undermining": 75,
+      "power_seen_at": "2027-01-01T21:49:07Z",
+      "rings": [
+        {
+          "name": "LFT 1103 10 A Ring",
+          "body": "LFT 1103 10",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 2181.896646,
+          "mapped": true,
+          "hotspots": [{ "good": "opal", "count": 1 }]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3229005312",
+          "name": "Kirk Ring",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 6.454737,
+          "settlement": false,
+          "seen_at": "2027-01-01T18:23:18Z",
+          "goods": [
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 236342,
+              "demand": 735
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 218265,
+              "demand": 735
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 217487,
+              "demand": 735
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 214786,
+              "demand": 2085
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 190473,
+              "demand": 735
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 188036,
+              "demand": 1162
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 165774,
+              "demand": 735
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 153608,
+              "demand": 2653
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 112616,
+              "demand": 1043
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 58486,
+              "demand": 9090
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 56078,
+              "demand": 593
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53896,
+              "demand": 121947
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53179,
+              "demand": 7328
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51057,
+              "demand": 149287
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 45374,
+              "demand": 104526
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40876,
+              "demand": 261789
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 30454,
+              "demand": 91650
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25816,
+              "demand": 58323
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21009,
+              "demand": 66033
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8600,
+              "demand": 91650
+            }
+          ]
+        },
+        {
+          "market_id": "3535516160",
+          "name": "Nylund Reach",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 6.429807,
+          "settlement": false,
+          "seen_at": "2026-08-25T17:26:13Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 53934,
+              "demand": 147
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53626,
+              "demand": 219
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50127,
+              "demand": 80
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 39717,
+              "demand": 140
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "938190309739",
+        "name": "59 Virginis",
+        "x": 10.9375,
+        "y": 54.09375,
+        "z": 15.25
+      },
+      "distance_ly": 12.1,
+      "state": "Stronghold",
+      "power": "Edmund Mahon",
+      "control_progress": 0.031406,
+      "reinforcement": 6,
+      "undermining": 0,
+      "power_seen_at": "2027-01-01T21:13:08Z",
+      "rings": [
+        {
+          "name": "59 Virginis 1 B Ring",
+          "body": "59 Virginis 1",
+          "type": "Metal Rich",
+          "reserve": "Major",
+          "arrival_ls": 178.169979,
+          "mapped": true,
+          "hotspots": [{ "good": "monazite", "count": 1 }]
+        },
+        {
+          "name": "59 Virginis 4 A Ring",
+          "body": "Alchemia Virginis",
+          "type": "Rocky",
+          "reserve": "Major",
+          "arrival_ls": 953.247914,
+          "mapped": true,
+          "hotspots": [
+            { "good": "benitoite", "count": 4 },
+            { "good": "monazite", "count": 4 },
+            { "good": "musgravite", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        },
+        {
+          "name": "59 Virginis 3 A Ring",
+          "body": "59 Virginis 3",
+          "type": "Rocky",
+          "reserve": "Major",
+          "arrival_ls": 963.974386,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 1 },
+            { "good": "benitoite", "count": 1 }
+          ]
+        },
+        {
+          "name": "59 Virginis 5 A Ring",
+          "body": "59 Virginis 5",
+          "type": "Metal Rich",
+          "reserve": null,
+          "arrival_ls": 1562.555813,
+          "mapped": true,
+          "hotspots": [{ "good": "platinum", "count": 2 }]
+        },
+        {
+          "name": "59 Virginis 7 A Ring",
+          "body": "59 Virginis 7",
+          "type": "Rocky",
+          "reserve": "Major",
+          "arrival_ls": 2833.346806,
+          "mapped": true,
+          "hotspots": [{ "good": "musgravite", "count": 1 }]
+        },
+        {
+          "name": "59 Virginis 8 h A Ring",
+          "body": "59 Virginis 8 h",
+          "type": "Rocky",
+          "reserve": "Major",
+          "arrival_ls": 3912.025441,
+          "mapped": true,
+          "hotspots": [{ "good": "benitoite", "count": 1 }]
+        },
+        {
+          "name": "59 Virginis 8 h B Ring",
+          "body": "59 Virginis 8 h",
+          "type": "Icy",
+          "reserve": "Major",
+          "arrival_ls": 3912.025441,
+          "mapped": true,
+          "hotspots": [
+            { "good": "lowtemperaturediamond", "count": 5 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "opal", "count": 1 },
+            { "good": "tritium", "count": 1 }
+          ]
+        },
+        {
+          "name": "59 Virginis 8 g A Ring",
+          "body": "59 Virginis 8 g",
+          "type": "Rocky",
+          "reserve": "Major",
+          "arrival_ls": 3916.381123,
+          "mapped": true,
+          "hotspots": [
+            { "good": "benitoite", "count": 1 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3228728320",
+          "name": "Landsteiner Terminal",
+          "type": "Orbis Starport",
+          "pad": "L",
+          "arrival_ls": 3929.966691,
+          "settlement": false,
+          "seen_at": "2027-01-01T17:46:35Z",
+          "goods": [
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 223905,
+              "demand": 21474
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 206482,
+              "demand": 8313
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 205726,
+              "demand": 21474
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 204697,
+              "demand": 21474
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 180793,
+              "demand": 17318
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 179334,
+              "demand": 21474
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 155728,
+              "demand": 21474
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 143732,
+              "demand": 8313
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 105870,
+              "demand": 13854
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 53102,
+              "demand": 17318
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21367,
+              "demand": 3209353
+            }
+          ]
+        },
+        {
+          "market_id": "3534426624",
+          "name": "Nourse Plant",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 178.117365,
+          "settlement": false,
+          "seen_at": "2026-12-22T14:17:44Z",
+          "goods": [
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 223905,
+              "demand": 387
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 205726,
+              "demand": 387
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 204697,
+              "demand": 387
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 184541,
+              "demand": 150
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 179334,
+              "demand": 387
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 161521,
+              "demand": 312
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 155728,
+              "demand": 387
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 115487,
+              "demand": 150
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 87266,
+              "demand": 249
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 44447,
+              "demand": 312
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21367,
+              "demand": 57831
+            }
+          ]
+        },
+        {
+          "market_id": "3534428160",
+          "name": "Chern Point",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 1570.531372,
+          "settlement": false,
+          "seen_at": "2026-09-11T20:37:21Z",
+          "goods": [
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53565,
+              "demand": 231
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 52820,
+              "demand": 155
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50693,
+              "demand": 309
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40830,
+              "demand": 540
+            }
+          ]
+        },
+        {
+          "market_id": "3534429184",
+          "name": "Hertz Oasis",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 963.467158,
+          "settlement": false,
+          "seen_at": "2026-08-11T20:36:17Z",
+          "goods": [
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53565,
+              "demand": 169
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 52820,
+              "demand": 113
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50693,
+              "demand": 225
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40830,
+              "demand": 393
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "344908104884",
+        "name": "CN Bootis",
+        "x": -6.3125,
+        "y": 65.21875,
+        "z": 24.34375
+      },
+      "distance_ly": 20.1,
+      "state": "Fortified",
+      "power": "Edmund Mahon",
+      "control_progress": 0.057538,
+      "reinforcement": 0,
+      "undermining": 0,
+      "power_seen_at": "2027-01-01T02:21:40Z",
+      "rings": [
+        {
+          "name": "CN Bootis A 1 A Ring",
+          "body": "CN Bootis A 1",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 263.212209,
+          "mapped": true,
+          "hotspots": [
+            { "good": "serendibite", "count": 7 },
+            { "good": "painite", "count": 3 },
+            { "good": "rhodplumsite", "count": 3 },
+            { "good": "monazite", "count": 2 },
+            { "good": "platinum", "count": 1 }
+          ]
+        },
+        {
+          "name": "CN Bootis A 3 A Ring",
+          "body": "CN Bootis A 3",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 354.979014,
+          "mapped": true,
+          "hotspots": [
+            { "good": "serendibite", "count": 5 },
+            { "good": "painite", "count": 4 },
+            { "good": "platinum", "count": 4 },
+            { "good": "monazite", "count": 2 }
+          ]
+        },
+        {
+          "name": "CN Bootis A 5 A Ring",
+          "body": "CN Bootis A 5",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 461.838545,
+          "mapped": true,
+          "hotspots": [
+            { "good": "musgravite", "count": 6 },
+            { "good": "serendibite", "count": 5 },
+            { "good": "benitoite", "count": 2 },
+            { "good": "monazite", "count": 2 },
+            { "good": "alexandrite", "count": 1 }
+          ]
+        },
+        {
+          "name": "CN Bootis A 7 B Ring",
+          "body": "CN Bootis A 7",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 631.605834,
+          "mapped": true,
+          "hotspots": [{ "good": "platinum", "count": 1 }]
+        },
+        {
+          "name": "CN Bootis A 8 A Ring",
+          "body": "CN Bootis A 8",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 633.473392,
+          "mapped": true,
+          "hotspots": [{ "good": "alexandrite", "count": 1 }]
+        },
+        {
+          "name": "CN Bootis A 11 A Ring",
+          "body": "CN Bootis A 11",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 2155.139605,
+          "mapped": true,
+          "hotspots": [
+            { "good": "benitoite", "count": 2 },
+            { "good": "musgravite", "count": 2 }
+          ]
+        },
+        {
+          "name": "CN Bootis A 11 B Ring",
+          "body": "CN Bootis A 11",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 2155.139605,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 5 },
+            { "good": "musgravite", "count": 4 },
+            { "good": "serendibite", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "benitoite", "count": 1 }
+          ]
+        },
+        {
+          "name": "CN Bootis A 13 a A Ring",
+          "body": "CN Bootis A 13 a",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 3763.307286,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "musgravite", "count": 1 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3227898368",
+          "name": "Sellings City",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 263.355332,
+          "settlement": false,
+          "seen_at": "2026-12-30T10:34:45Z",
+          "goods": [
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 218309,
+              "demand": 1932
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 202745,
+              "demand": 748
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 200084,
+              "demand": 1932
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 198941,
+              "demand": 1932
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 177534,
+              "demand": 1558
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 174321,
+              "demand": 1932
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 151208,
+              "demand": 1932
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 139288,
+              "demand": 748
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 102834,
+              "demand": 1418
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 56331,
+              "demand": 816
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53776,
+              "demand": 1632
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 51762,
+              "demand": 1720
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50965,
+              "demand": 13458
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 42040,
+              "demand": 9380
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40661,
+              "demand": 23652
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25582,
+              "demand": 5234
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21335,
+              "demand": 289567
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8482,
+              "demand": 8224
+            }
+          ]
+        },
+        {
+          "market_id": "3531104000",
+          "name": "Pullman Refinery",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 277599.933761,
+          "settlement": false,
+          "seen_at": "2026-11-04T23:28:42Z",
+          "goods": [
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 186380,
+              "demand": 284
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 181738,
+              "demand": 111
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 167347,
+              "demand": 284
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 165361,
+              "demand": 284
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 159077,
+              "demand": 229
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 144854,
+              "demand": 284
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 124179,
+              "demand": 284
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 112154,
+              "demand": 111
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 84989,
+              "demand": 183
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 43442,
+              "demand": 229
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21335,
+              "demand": 42417
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "5068732769705",
+        "name": "LHS 2771",
+        "x": -5.78125,
+        "y": 64.09375,
+        "z": 10.5625
+      },
+      "distance_ly": 16.9,
+      "state": "Stronghold",
+      "power": "Edmund Mahon",
+      "control_progress": 0.251841,
+      "reinforcement": 574,
+      "undermining": 333,
+      "power_seen_at": "2027-01-01T07:36:46Z",
+      "rings": [
+        {
+          "name": "LHS 2771 4 A Ring",
+          "body": "LHS 2771 4",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 809.761554,
+          "mapped": true,
+          "hotspots": [
+            { "good": "grandidierite", "count": 2 },
+            { "good": "tritium", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "bromellite", "count": 1 },
+            { "good": "lowtemperaturediamond", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2771 5 A Ring",
+          "body": "LHS 2771 5",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 1054.731328,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 6 },
+            { "good": "musgravite", "count": 4 },
+            { "good": "alexandrite", "count": 2 },
+            { "good": "benitoite", "count": 2 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2771 5 B Ring",
+          "body": "LHS 2771 5",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 1054.731328,
+          "mapped": false,
+          "hotspots": []
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3229650432",
+          "name": "Sarafanov Vision",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 220.540729,
+          "settlement": false,
+          "seen_at": "2027-01-01T07:29:34Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 217278,
+              "demand": 877
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 211408,
+              "demand": 309
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 192582,
+              "demand": 309
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 191101,
+              "demand": 309
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 190209,
+              "demand": 489
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 167272,
+              "demand": 309
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 156571,
+              "demand": 1116
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 144395,
+              "demand": 309
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 114640,
+              "demand": 440
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 58932,
+              "demand": 3823
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53921,
+              "demand": 51285
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53391,
+              "demand": 4779
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51094,
+              "demand": 63072
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 46063,
+              "demand": 43959
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40912,
+              "demand": 110853
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 30520,
+              "demand": 38544
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25865,
+              "demand": 24528
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21456,
+              "demand": 46269
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8625,
+              "demand": 38544
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "13865094161833",
+        "name": "LHS 350",
+        "x": -1.46875,
+        "y": 44.59375,
+        "z": 5.75
+      },
+      "distance_ly": 9.9,
+      "state": "Stronghold",
+      "power": "Edmund Mahon",
+      "control_progress": 0.082,
+      "reinforcement": 0,
+      "undermining": 0,
+      "power_seen_at": "2027-01-01T12:55:21Z",
+      "rings": [
+        {
+          "name": "LHS 350 2 A Ring",
+          "body": "LHS 350 2",
+          "type": "Rocky",
+          "reserve": "Low",
+          "arrival_ls": 1056.812533,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 2 },
+            { "good": "musgravite", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "benitoite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 350 2 B Ring",
+          "body": "LHS 350 2",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 1056.812533,
+          "mapped": true,
+          "hotspots": [
+            { "good": "lowtemperaturediamond", "count": 3 },
+            { "good": "tritium", "count": 3 },
+            { "good": "grandidierite", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "bromellite", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 350 4 A Ring",
+          "body": "LHS 350 4",
+          "type": "Rocky",
+          "reserve": "Low",
+          "arrival_ls": 1659.994184,
+          "mapped": true,
+          "hotspots": [
+            { "good": "musgravite", "count": 1 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 350 6 A Ring",
+          "body": "LHS 350 6",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 2215.249076,
+          "mapped": true,
+          "hotspots": [{ "good": "opal", "count": 1 }]
+        },
+        {
+          "name": "LHS 350 8 B Ring",
+          "body": "LHS 350 8",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 2961.366735,
+          "mapped": true,
+          "hotspots": [{ "good": "bromellite", "count": 1 }]
+        },
+        {
+          "name": "LHS 350 1 A Ring",
+          "body": "LHS 350 1",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 566.285759,
+          "mapped": false,
+          "hotspots": []
+        },
+        {
+          "name": "LHS 350 4 B Ring",
+          "body": "LHS 350 4",
+          "type": "Metal Rich",
+          "reserve": "Low",
+          "arrival_ls": 1659.994184,
+          "mapped": false,
+          "hotspots": []
+        },
+        {
+          "name": "LHS 350 8 A Ring",
+          "body": "LHS 350 8",
+          "type": "Rocky",
+          "reserve": "Low",
+          "arrival_ls": 2961.366735,
+          "mapped": false,
+          "hotspots": []
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3228978432",
+          "name": "al-Haytham Enterprise",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 2218.261927,
+          "settlement": false,
+          "seen_at": "2027-01-01T06:34:51Z",
+          "goods": [
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 190571,
+              "demand": 432
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 175820,
+              "demand": 941
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 157064,
+              "demand": 1795
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 114977,
+              "demand": 432
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 59006,
+              "demand": 6890
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53886,
+              "demand": 8613
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53788,
+              "demand": 13779
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51094,
+              "demand": 113676
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 46178,
+              "demand": 79229
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40726,
+              "demand": 29855
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 30531,
+              "demand": 69469
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25873,
+              "demand": 44208
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8629,
+              "demand": 69469
+            }
+          ]
+        },
+        {
+          "market_id": "3535400704",
+          "name": "Shumil Base",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 2214.828784,
+          "settlement": false,
+          "seen_at": "2026-08-25T18:13:23Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 347308,
+              "demand": 51
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 148491,
+              "demand": 132
+            }
+          ]
+        },
+        {
+          "market_id": "3884902400",
+          "name": "Ferraro's Consulting",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 2219.691176,
+          "settlement": true,
+          "seen_at": "2026-08-18T21:52:22Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 694615,
+              "demand": 45
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 270995,
+              "demand": 15
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 253281,
+              "demand": 15
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 217293,
+              "demand": 76
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 188228,
+              "demand": 58
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 184712,
+              "demand": 865
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 76327,
+              "demand": 7578
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 59318,
+              "demand": 1010
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 56233,
+              "demand": 1241
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 48765,
+              "demand": 326
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 36222,
+              "demand": 4824
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8629,
+              "demand": 7578
+            }
+          ]
+        },
+        {
+          "market_id": "3884900864",
+          "name": "Hatwal's Resolve",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 567.454954,
+          "settlement": true,
+          "seen_at": "2026-08-28T21:49:49Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 336653,
+              "demand": 13
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 147814,
+              "demand": 36
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "1458242097874",
+        "name": "Bolg",
+        "x": -7.90625,
+        "y": 34.71875,
+        "z": 2.125
+      },
+      "distance_ly": 20.4,
+      "state": "Stronghold",
+      "power": "Edmund Mahon",
+      "control_progress": 0.362796,
+      "reinforcement": 13046,
+      "undermining": 26250,
+      "power_seen_at": "2027-01-01T21:52:32Z",
+      "rings": [
+        {
+          "name": "Bolg 3 A Ring",
+          "body": "Bolg 3",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 3054.89878,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 4 },
+            { "good": "serendibite", "count": 3 },
+            { "good": "painite", "count": 2 },
+            { "good": "platinum", "count": 1 }
+          ]
+        },
+        {
+          "name": "Bolg 3 B Ring",
+          "body": "Bolg 3",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 3054.89878,
+          "mapped": true,
+          "hotspots": [
+            { "good": "serendibite", "count": 2 },
+            { "good": "benitoite", "count": 1 },
+            { "good": "monazite", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "128000000",
+          "name": "Moxon's Mojo",
+          "type": "Orbis Starport",
+          "pad": "L",
+          "arrival_ls": 933.800881,
+          "settlement": false,
+          "seen_at": "2027-01-01T20:42:41Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 222643,
+              "demand": 92
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 195747,
+              "demand": 1159
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 76984,
+              "demand": 10155
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 59161,
+              "demand": 1017
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 49263,
+              "demand": 2942
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 36494,
+              "demand": 6462
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21321,
+              "demand": 1711
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8727,
+              "demand": 10155
+            }
+          ]
+        },
+        {
+          "market_id": "3791351040",
+          "name": "Bridges Vision",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 1809.308981,
+          "settlement": false,
+          "seen_at": "2026-12-29T08:01:17Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 202977,
+              "demand": 11
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 199415,
+              "demand": 26
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 171259,
+              "demand": 25
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 149870,
+              "demand": 26
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 143130,
+              "demand": 9
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 119569,
+              "demand": 9
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 102242,
+              "demand": 17
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21014,
+              "demand": 2441
+            }
+          ]
+        },
+        {
+          "market_id": "3834033664",
+          "name": "Graf Astrophysics Enterprise",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 3015.785222,
+          "settlement": true,
+          "seen_at": "2026-12-17T19:03:42Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 405953,
+              "demand": 16
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 274821,
+              "demand": 21
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 177600,
+              "demand": 6
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 163587,
+              "demand": 6
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 67342,
+              "demand": 271
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 64843,
+              "demand": 3090
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 54058,
+              "demand": 3597
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51277,
+              "demand": 4325
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 46325,
+              "demand": 2709
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 41089,
+              "demand": 7549
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 36587,
+              "demand": 1723
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8760,
+              "demand": 2709
+            }
+          ]
+        },
+        {
+          "market_id": "3834033408",
+          "name": "Oladoyinbo Industrial Moulding",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 3031.877837,
+          "settlement": true,
+          "seen_at": "2026-07-16T06:22:17Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 55661,
+              "demand": 25
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25477,
+              "demand": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "11666070906281",
+        "name": "LHS 2764a",
+        "x": -4.71875,
+        "y": 54.125,
+        "z": 0.65625
+      },
+      "distance_ly": 15.7,
+      "state": "Stronghold",
+      "power": "Edmund Mahon",
+      "control_progress": 0.259381,
+      "reinforcement": 1037,
+      "undermining": 2256,
+      "power_seen_at": "2027-01-01T14:58:08Z",
+      "rings": [
+        {
+          "name": "LHS 2764a 1 A Ring",
+          "body": "LHS 2764a 1",
+          "type": "Metal Rich",
+          "reserve": "Low",
+          "arrival_ls": 554.464576,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 2 },
+            { "good": "platinum", "count": 2 },
+            { "good": "serendibite", "count": 2 },
+            { "good": "rhodplumsite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2764a 1 B Ring",
+          "body": "LHS 2764a 1",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 554.464576,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 5 },
+            { "good": "grandidierite", "count": 3 },
+            { "good": "tritium", "count": 2 },
+            { "good": "bromellite", "count": 1 },
+            { "good": "lowtemperaturediamond", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2764a 2 A Ring",
+          "body": "LHS 2764a 2",
+          "type": "Metal Rich",
+          "reserve": "Low",
+          "arrival_ls": 702.70951,
+          "mapped": true,
+          "hotspots": [{ "good": "painite", "count": 1 }]
+        },
+        {
+          "name": "LHS 2764a 3 A Ring",
+          "body": "LHS 2764a 3",
+          "type": "Metallic",
+          "reserve": "Low",
+          "arrival_ls": 1026.977694,
+          "mapped": true,
+          "hotspots": [
+            { "good": "platinum", "count": 4 },
+            { "good": "painite", "count": 2 },
+            { "good": "rhodplumsite", "count": 2 }
+          ]
+        },
+        {
+          "name": "LHS 2764a 3 f A Ring",
+          "body": "LHS 2764a 3 f",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 1061.607279,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 1 },
+            { "good": "tritium", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 2764a 4 g A Ring",
+          "body": "LHS 2764a 4 g",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 1314.845492,
+          "mapped": true,
+          "hotspots": [{ "good": "tritium", "count": 1 }]
+        },
+        {
+          "name": "LHS 2764a 5 A Ring",
+          "body": "LHS 2764a 5",
+          "type": "Metal Rich",
+          "reserve": "Low",
+          "arrival_ls": 1752.415307,
+          "mapped": true,
+          "hotspots": [{ "good": "monazite", "count": 1 }]
+        },
+        {
+          "name": "LHS 2764a 6 A Ring",
+          "body": "LHS 2764a 6",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 3431.735458,
+          "mapped": true,
+          "hotspots": [{ "good": "bromellite", "count": 1 }]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3229002496",
+          "name": "Low Orbital",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 554.861336,
+          "settlement": false,
+          "seen_at": "2026-12-31T05:37:19Z",
+          "goods": [
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 103846,
+              "demand": 1920
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 56554,
+              "demand": 9215
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53782,
+              "demand": 7679
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53769,
+              "demand": 123622
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50937,
+              "demand": 152032
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 49864,
+              "demand": 1731
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 42385,
+              "demand": 105962
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40771,
+              "demand": 267207
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25606,
+              "demand": 59124
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8494,
+              "demand": 92909
+            }
+          ]
+        },
+        {
+          "market_id": "3535411968",
+          "name": "Galouye Hub",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 554.40139,
+          "settlement": false,
+          "seen_at": "2026-12-17T20:41:42Z",
+          "goods": [
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53546,
+              "demand": 239
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 52485,
+              "demand": 159
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50671,
+              "demand": 318
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40804,
+              "demand": 557
+            }
+          ]
+        },
+        {
+          "market_id": "3884840960",
+          "name": "Senior Munitions Enterprise",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 550.97799,
+          "settlement": true,
+          "seen_at": "2026-08-26T20:03:38Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 182673,
+              "demand": 15
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 35709,
+              "demand": 273
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "13864825660841",
+        "name": "Rakapila",
+        "x": -14.90625,
+        "y": 33.625,
+        "z": 9.125
+      },
+      "distance_ly": 22.0,
+      "state": "Exploited",
+      "power": "Edmund Mahon",
+      "control_progress": 0.256546,
+      "reinforcement": 0,
+      "undermining": 208,
+      "power_seen_at": "2027-01-01T02:27:09Z",
+      "rings": [
+        {
+          "name": "Rakapila 3 A Ring",
+          "body": "Rakapila 3",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 1229.355534,
+          "mapped": true,
+          "hotspots": [{ "good": "benitoite", "count": 1 }]
+        },
+        {
+          "name": "Rakapila 3 B Ring",
+          "body": "Rakapila 3",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 1229.355534,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 5 },
+            { "good": "tritium", "count": 3 },
+            { "good": "grandidierite", "count": 2 },
+            { "good": "opal", "count": 2 },
+            { "good": "lowtemperaturediamond", "count": 1 }
+          ]
+        },
+        {
+          "name": "Rakapila 4 A Ring",
+          "body": "Rakapila 4",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 1708.553856,
+          "mapped": true,
+          "hotspots": [
+            { "good": "bromellite", "count": 1 },
+            { "good": "opal", "count": 1 },
+            { "good": "tritium", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "128008704",
+          "name": "Stone Enterprise",
+          "type": "Orbis Starport",
+          "pad": "L",
+          "arrival_ls": 39.681792,
+          "settlement": false,
+          "seen_at": "2026-12-30T16:55:48Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 216836,
+              "demand": 50
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 180109,
+              "demand": 574
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 59144,
+              "demand": 618
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 55163,
+              "demand": 6
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25794,
+              "demand": 3206
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8586,
+              "demand": 5037
+            }
+          ]
+        },
+        {
+          "market_id": "3885006592",
+          "name": "Schmidt Analytics Enterprise",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 1230.673131,
+          "settlement": true,
+          "seen_at": "2026-11-08T06:15:43Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 197932,
+              "demand": 27
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 173200,
+              "demand": 9
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 131412,
+              "demand": 36
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 98144,
+              "demand": 9
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 55216,
+              "demand": 135
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53991,
+              "demand": 1806
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53725,
+              "demand": 169
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51198,
+              "demand": 2221
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 48018,
+              "demand": 1548
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 41018,
+              "demand": 3903
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 30706,
+              "demand": 1358
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 26003,
+              "demand": 864
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8694,
+              "demand": 1358
+            }
+          ]
+        },
+        {
+          "market_id": "3885006336",
+          "name": "Jung Chemical Plant",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 1229.866337,
+          "settlement": true,
+          "seen_at": "2026-11-08T06:28:40Z",
+          "goods": [
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 98144,
+              "demand": 2
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 55216,
+              "demand": 68
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25429,
+              "demand": 23
+            }
+          ]
+        },
+        {
+          "market_id": "3885005824",
+          "name": "Rybalka Synthetics Moulding",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 1223.308293,
+          "settlement": true,
+          "seen_at": "2026-10-25T19:50:33Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 52714,
+              "demand": 36
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 10184,
+              "demand": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "9467047650729",
+        "name": "Wolf 497",
+        "x": 0.125,
+        "y": 41.46875,
+        "z": 11.96875
+      },
+      "distance_ly": 7.8,
+      "state": "Exploited",
+      "power": "Edmund Mahon",
+      "control_progress": 0.180326,
+      "reinforcement": 87,
+      "undermining": 4772,
+      "power_seen_at": "2027-01-01T20:49:51Z",
+      "rings": [
+        {
+          "name": "Wolf 497 8 A Ring",
+          "body": "Wolf 497 8",
+          "type": "Icy",
+          "reserve": "Low",
+          "arrival_ls": 1867.122067,
+          "mapped": true,
+          "hotspots": [
+            { "good": "grandidierite", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3228989440",
+          "name": "Buffett Vista",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 57.018993,
+          "settlement": false,
+          "seen_at": "2027-01-01T21:05:05Z",
+          "goods": [
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 15524,
+              "demand": 4
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 13972,
+              "demand": 4
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 13477,
+              "demand": 4
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 13103,
+              "demand": 3
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 11627,
+              "demand": 4
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 10691,
+              "demand": 9
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 5715,
+              "demand": 382
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 5414,
+              "demand": 492
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 5098,
+              "demand": 92
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 4076,
+              "demand": 1063
+            }
+          ]
+        },
+        {
+          "market_id": "3535399680",
+          "name": "Celsius Observatory",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 414.710282,
+          "settlement": false,
+          "seen_at": "2026-11-09T14:51:52Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57055,
+              "demand": 30
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53800,
+              "demand": 44
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50969,
+              "demand": 58
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40798,
+              "demand": 100
+            }
+          ]
+        },
+        {
+          "market_id": "3535399168",
+          "name": "Steinmuller Prospect",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 412.496868,
+          "settlement": false,
+          "seen_at": "2026-11-01T19:47:51Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57055,
+              "demand": 12
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53800,
+              "demand": 17
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50969,
+              "demand": 22
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40798,
+              "demand": 38
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "16063849047465",
+        "name": "Chaxiraxi",
+        "x": -9.84375,
+        "y": 66.53125,
+        "z": 5.75
+      },
+      "distance_ly": 22.2,
+      "state": "Fortified",
+      "power": "Edmund Mahon",
+      "control_progress": 0.270083,
+      "reinforcement": 210,
+      "undermining": 2656,
+      "power_seen_at": "2026-12-29T16:07:57Z",
+      "rings": [
+        {
+          "name": "Chaxiraxi A 7 A Ring",
+          "body": "Chaxiraxi A 7",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 1436.695666,
+          "mapped": true,
+          "hotspots": [
+            { "good": "benitoite", "count": 4 },
+            { "good": "serendibite", "count": 3 },
+            { "good": "musgravite", "count": 2 },
+            { "good": "monazite", "count": 1 }
+          ]
+        },
+        {
+          "name": "Chaxiraxi A 7 B Ring",
+          "body": "Chaxiraxi A 7",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 1436.695666,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 2 },
+            { "good": "bromellite", "count": 1 },
+            { "good": "lowtemperaturediamond", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3229583104",
+          "name": "Gamow Orbital",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 17.634901,
+          "settlement": false,
+          "seen_at": "2026-12-24T17:51:43Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 418776,
+              "demand": 378
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 228258,
+              "demand": 871
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 210115,
+              "demand": 871
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 209173,
+              "demand": 871
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 183328,
+              "demand": 715
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 183233,
+              "demand": 871
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 173170,
+              "demand": 2595
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 159244,
+              "demand": 871
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 147189,
+              "demand": 378
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57520,
+              "demand": 23244
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 54143,
+              "demand": 6115
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53843,
+              "demand": 46487
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51024,
+              "demand": 386166
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 43879,
+              "demand": 267295
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40861,
+              "demand": 681312
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 35995,
+              "demand": 149144
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21391,
+              "demand": 276186
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8547,
+              "demand": 234367
+            }
+          ]
+        },
+        {
+          "market_id": "3537773056",
+          "name": "Rondon Beacon",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 17.623659,
+          "settlement": false,
+          "seen_at": "2026-08-21T07:52:59Z",
+          "goods": [
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 142458,
+              "demand": 295
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57520,
+              "demand": 3301
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 54143,
+              "demand": 1066
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53843,
+              "demand": 6600
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51024,
+              "demand": 54328
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 43879,
+              "demand": 37944
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40861,
+              "demand": 95685
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 35995,
+              "demand": 21172
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8547,
+              "demand": 33270
+            }
+          ]
+        },
+        {
+          "market_id": "3888034816",
+          "name": "Kaiser's Zenith",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 17.623571,
+          "settlement": true,
+          "seen_at": "2026-11-11T17:07:30Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 373440,
+              "demand": 36
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 193842,
+              "demand": 36
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 174870,
+              "demand": 36
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 173035,
+              "demand": 36
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 163422,
+              "demand": 36
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 151538,
+              "demand": 36
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 142458,
+              "demand": 75
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 130206,
+              "demand": 36
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 118080,
+              "demand": 36
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57520,
+              "demand": 7000
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53843,
+              "demand": 9015
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51024,
+              "demand": 1567
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 45228,
+              "demand": 259
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40861,
+              "demand": 19485
+            }
+          ]
+        },
+        {
+          "market_id": "3885970688",
+          "name": "Orji's Corner",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 57.924053,
+          "settlement": true,
+          "seen_at": "2026-11-11T17:35:31Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 373440,
+              "demand": 36
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 193842,
+              "demand": 36
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 174870,
+              "demand": 36
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 173035,
+              "demand": 36
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 163422,
+              "demand": 36
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 151538,
+              "demand": 36
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 142458,
+              "demand": 75
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 130206,
+              "demand": 36
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 118080,
+              "demand": 36
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57520,
+              "demand": 7000
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53843,
+              "demand": 9015
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51024,
+              "demand": 1567
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 45228,
+              "demand": 259
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40861,
+              "demand": 19485
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "5069001139633",
+        "name": "Ross 130",
+        "x": -3.90625,
+        "y": 41.0,
+        "z": 19.75
+      },
+      "distance_ly": 10.1,
+      "state": "Exploited",
+      "power": "Edmund Mahon",
+      "control_progress": 0.245141,
+      "reinforcement": 0,
+      "undermining": 0,
+      "power_seen_at": "2027-01-01T20:10:32Z",
+      "rings": [
+        {
+          "name": "Ross 130 AB 3 A Ring",
+          "body": "Ross 130 AB 3",
+          "type": "Metal Rich",
+          "reserve": "Depleted",
+          "arrival_ls": 1985.720858,
+          "mapped": true,
+          "hotspots": [
+            { "good": "painite", "count": 7 },
+            { "good": "serendibite", "count": 3 },
+            { "good": "rhodplumsite", "count": 2 },
+            { "good": "monazite", "count": 1 },
+            { "good": "platinum", "count": 1 }
+          ]
+        },
+        {
+          "name": "Ross 130 AB 3 B Ring",
+          "body": "Ross 130 AB 3",
+          "type": "Icy",
+          "reserve": "Depleted",
+          "arrival_ls": 1985.720858,
+          "mapped": true,
+          "hotspots": [
+            { "good": "lowtemperaturediamond", "count": 2 },
+            { "good": "grandidierite", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "Ross 130 AB 2 A Ring",
+          "body": "Ross 130 AB 2",
+          "type": "Icy",
+          "reserve": "Depleted",
+          "arrival_ls": 2020.61664,
+          "mapped": true,
+          "hotspots": [{ "good": "opal", "count": 1 }]
+        },
+        {
+          "name": "Ross 130 AB 5 A Ring",
+          "body": "Ross 130 AB 5",
+          "type": "Icy",
+          "reserve": "Depleted",
+          "arrival_ls": 3623.320018,
+          "mapped": true,
+          "hotspots": [{ "good": "lowtemperaturediamond", "count": 1 }]
+        },
+        {
+          "name": "Ross 130 AB 1 A Ring",
+          "body": "Ross 130 AB 1",
+          "type": "Icy",
+          "reserve": "Depleted",
+          "arrival_ls": 1643.809555,
+          "mapped": false,
+          "hotspots": []
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3535506688",
+          "name": "Daniel Landing",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 521.615964,
+          "settlement": false,
+          "seen_at": "2026-09-03T19:59:09Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 372818,
+              "demand": 176
+            },
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 227636,
+              "demand": 453
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 209488,
+              "demand": 453
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 208534,
+              "demand": 453
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 182676,
+              "demand": 453
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 163151,
+              "demand": 366
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 158742,
+              "demand": 453
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 142053,
+              "demand": 293
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 117709,
+              "demand": 176
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 53995,
+              "demand": 853
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21387,
+              "demand": 158216
+            }
+          ]
+        },
+        {
+          "market_id": "3535507200",
+          "name": "Landsteiner Point",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 1642.050835,
+          "settlement": false,
+          "seen_at": "2026-11-06T21:17:03Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 372818,
+              "demand": 68
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 43764,
+              "demand": 2932
+            }
+          ]
+        },
+        {
+          "market_id": "3228994816",
+          "name": "Hope City",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 1633.832839,
+          "settlement": false,
+          "seen_at": "2026-12-23T07:46:04Z",
+          "goods": [
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 107894,
+              "demand": 1659
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 57397,
+              "demand": 7960
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 53995,
+              "demand": 1576
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53819,
+              "demand": 6633
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53818,
+              "demand": 106784
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50869,
+              "demand": 19899
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 43761,
+              "demand": 91530
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40822,
+              "demand": 230812
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25703,
+              "demand": 51071
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8543,
+              "demand": 80254
+            }
+          ]
+        },
+        {
+          "market_id": "3791360256",
+          "name": "Bessemer's Inheritance",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 566.633362,
+          "settlement": false,
+          "seen_at": "2026-10-22T15:48:31Z",
+          "goods": [
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 193375,
+              "demand": 78
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 186409,
+              "demand": 31
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 174400,
+              "demand": 78
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 172555,
+              "demand": 78
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 163151,
+              "demand": 63
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 151120,
+              "demand": 78
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 129829,
+              "demand": 78
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 117709,
+              "demand": 31
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 88784,
+              "demand": 51
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 45117,
+              "demand": 63
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21387,
+              "demand": 11691
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "24859942004145",
+        "name": "LHS 391",
+        "x": -15.90625,
+        "y": 45.15625,
+        "z": 21.375
+      },
+      "distance_ly": 17.7,
+      "state": "Fortified",
+      "power": "Edmund Mahon",
+      "control_progress": 0.127077,
+      "reinforcement": 0,
+      "undermining": 0,
+      "power_seen_at": "2027-01-01T21:47:55Z",
+      "rings": [
+        {
+          "name": "LHS 391 B 5 A Ring",
+          "body": "LHS 391 B 5",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 58974.691344,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 2 },
+            { "good": "monazite", "count": 2 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 391 B 5 B Ring",
+          "body": "LHS 391 B 5",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 58974.691344,
+          "mapped": true,
+          "hotspots": [{ "good": "bromellite", "count": 1 }]
+        },
+        {
+          "name": "LHS 391 B 1 A Ring",
+          "body": "LHS 391 B 1",
+          "type": "Metal Rich",
+          "reserve": "Common",
+          "arrival_ls": 59246.069567,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 1 },
+            { "good": "painite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 391 B 1 B Ring",
+          "body": "LHS 391 B 1",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 59246.069567,
+          "mapped": true,
+          "hotspots": [
+            { "good": "opal", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "tritium", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 391 B 4 A Ring",
+          "body": "LHS 391 B 4",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 59450.633159,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 2 },
+            { "good": "musgravite", "count": 2 },
+            { "good": "benitoite", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 391 B 4 B Ring",
+          "body": "LHS 391 B 4",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 59450.633159,
+          "mapped": true,
+          "hotspots": [
+            { "good": "lowtemperaturediamond", "count": 5 },
+            { "good": "tritium", "count": 3 },
+            { "good": "bromellite", "count": 2 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "LHS 391 B 3 A Ring",
+          "body": "LHS 391 B 3",
+          "type": "Rocky",
+          "reserve": "Common",
+          "arrival_ls": 59954.39223,
+          "mapped": true,
+          "hotspots": [{ "good": "benitoite", "count": 2 }]
+        },
+        {
+          "name": "LHS 391 B 3 B Ring",
+          "body": "LHS 391 B 3",
+          "type": "Icy",
+          "reserve": "Common",
+          "arrival_ls": 59954.39223,
+          "mapped": true,
+          "hotspots": [
+            { "good": "bromellite", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3229050880",
+          "name": "Kornbluth Port",
+          "type": "Coriolis Starport",
+          "pad": "L",
+          "arrival_ls": 4963.72946,
+          "settlement": false,
+          "seen_at": "2026-10-22T18:01:06Z",
+          "goods": [
+            {
+              "good": "alexandrite",
+              "name": "Alexandrite",
+              "sell_price": 220174,
+              "demand": 444
+            },
+            {
+              "good": "musgravite",
+              "name": "Musgravite",
+              "sell_price": 201965,
+              "demand": 444
+            },
+            {
+              "good": "grandidierite",
+              "name": "Grandidierite",
+              "sell_price": 200860,
+              "demand": 444
+            },
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 191808,
+              "demand": 173
+            },
+            {
+              "good": "serendibite",
+              "name": "Serendibite",
+              "sell_price": 175992,
+              "demand": 444
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 167858,
+              "demand": 359
+            },
+            {
+              "good": "benitoite",
+              "name": "Benitoite",
+              "sell_price": 152715,
+              "demand": 444
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 124129,
+              "demand": 173
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 103846,
+              "demand": 1433
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 56554,
+              "demand": 5499
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53789,
+              "demand": 73776
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 52209,
+              "demand": 1448
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50941,
+              "demand": 90731
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 42385,
+              "demand": 63237
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40636,
+              "demand": 23829
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 25606,
+              "demand": 35285
+            },
+            {
+              "good": "bertrandite",
+              "name": "Bertrandite",
+              "sell_price": 21346,
+              "demand": 66559
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8494,
+              "demand": 55447
+            }
+          ]
+        },
+        {
+          "market_id": "3535524608",
+          "name": "Roddenberry Relay",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 1149.576175,
+          "settlement": false,
+          "seen_at": "2026-08-13T20:50:25Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 365344,
+              "demand": 48
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 42385,
+              "demand": 2090
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "system": {
+        "id64": "1384866908523",
+        "name": "Eta Coronae Borealis",
+        "x": -23.78125,
+        "y": 48.4375,
+        "z": 21.9375
+      },
+      "distance_ly": 25.0,
+      "state": "Fortified",
+      "power": "Edmund Mahon",
+      "control_progress": 0.016689,
+      "reinforcement": 48,
+      "undermining": 0,
+      "power_seen_at": "2027-01-01T17:37:50Z",
+      "rings": [
+        {
+          "name": "Eta Coronae Borealis A 2 A Ring",
+          "body": "Eta Coronae Borealis A 2",
+          "type": "Metal Rich",
+          "reserve": "Low",
+          "arrival_ls": 1699.74615,
+          "mapped": true,
+          "hotspots": [{ "good": "painite", "count": 1 }]
+        },
+        {
+          "name": "Eta Coronae Borealis A 1 A Ring",
+          "body": "Eta Coronae Borealis A 1",
+          "type": "Metal Rich",
+          "reserve": "Low",
+          "arrival_ls": 1727.284744,
+          "mapped": true,
+          "hotspots": [
+            { "good": "serendibite", "count": 2 },
+            { "good": "rhodplumsite", "count": 1 }
+          ]
+        },
+        {
+          "name": "Eta Coronae Borealis A 1 B Ring",
+          "body": "Eta Coronae Borealis A 1",
+          "type": "Metal Rich",
+          "reserve": "Low",
+          "arrival_ls": 1727.284744,
+          "mapped": true,
+          "hotspots": [
+            { "good": "monazite", "count": 1 },
+            { "good": "platinum", "count": 1 },
+            { "good": "serendibite", "count": 1 }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "3534480384",
+          "name": "Whitney Point",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 1714.388937,
+          "settlement": false,
+          "seen_at": "2026-11-28T15:52:15Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 192327,
+              "demand": 36
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 45948,
+              "demand": 660
+            }
+          ]
+        },
+        {
+          "market_id": "3534481408",
+          "name": "Franke Horizons",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 1714.623767,
+          "settlement": false,
+          "seen_at": "2026-11-09T09:56:09Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 54212,
+              "demand": 97
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53642,
+              "demand": 145
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50784,
+              "demand": 193
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40631,
+              "demand": 337
+            }
+          ]
+        },
+        {
+          "market_id": "3534481664",
+          "name": "Friesner Point",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 1721.665639,
+          "settlement": false,
+          "seen_at": "2026-11-08T15:58:35Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 54212,
+              "demand": 90
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53642,
+              "demand": 135
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50784,
+              "demand": 180
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40631,
+              "demand": 314
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "free": [
+    {
+      "system": {
+        "id64": "7268024395185",
+        "name": "Ross 1047",
+        "x": -1.84375,
+        "y": 35.34375,
+        "z": 31.09375
+      },
+      "distance_ly": 21.3,
+      "state": "Unoccupied",
+      "progress": 0.119908,
+      "others": [
+        { "power": "Nakato Kaine", "progress": 0.063825 },
+        { "power": "Jerome Archer", "progress": 0.075158 }
+      ],
+      "power_seen_at": "2026-12-31T01:56:42Z",
+      "ports": [
+        {
+          "market_id": "3535514112",
+          "name": "Cortes Base",
+          "type": "Planetary Port",
+          "pad": "L",
+          "arrival_ls": 9139.753872,
+          "settlement": false,
+          "seen_at": "2026-12-13T00:46:45Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 201046,
+              "demand": 30
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 49167,
+              "demand": 544
+            }
+          ]
+        },
+        {
+          "market_id": "3791360768",
+          "name": "Ito Penal colony",
+          "type": "Planetary Port",
+          "pad": "L",
+          "arrival_ls": 929.960186,
+          "settlement": false,
+          "seen_at": "2026-10-11T09:52:31Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 201046,
+              "demand": 9
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 40795,
+              "demand": 168
+            }
+          ]
+        },
+        {
+          "market_id": "3791361024",
+          "name": "Illy Lab",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 926.778969,
+          "settlement": false,
+          "seen_at": "2026-11-25T12:11:49Z",
+          "goods": [
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 55773,
+              "demand": 24
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 53613,
+              "demand": 31
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 50412,
+              "demand": 25
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40282,
+              "demand": 44
+            }
+          ]
+        },
+        {
+          "market_id": "3837811712",
+          "name": "McGuire Industrial Installation",
+          "type": "Settlement",
+          "pad": "L",
+          "arrival_ls": 161.605642,
+          "settlement": true,
+          "seen_at": "2026-08-22T13:21:36Z",
+          "goods": [
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 100674,
+              "demand": 30
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 55773,
+              "demand": 144
+            },
+            {
+              "good": "palladium",
+              "name": "Palladium",
+              "sell_price": 54029,
+              "demand": 1914
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 53466,
+              "demand": 63
+            },
+            {
+              "good": "gold",
+              "name": "Gold",
+              "sell_price": 51192,
+              "demand": 2293
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 50363,
+              "demand": 29
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 49167,
+              "demand": 1644
+            },
+            {
+              "good": "silver",
+              "name": "Silver",
+              "sell_price": 40693,
+              "demand": 496
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 26084,
+              "demand": 918
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8735,
+              "demand": 1442
+            }
+          ]
+        }
+      ],
+      "mines": [
+        {
+          "system": {
+            "id64": "13865094161833",
+            "name": "LHS 350",
+            "x": -1.46875,
+            "y": 44.59375,
+            "z": 5.75
+          },
+          "distance_ly": 9.9,
+          "state": "Stronghold",
+          "power": "Edmund Mahon",
+          "control_progress": 0.082,
+          "reinforcement": 0,
+          "undermining": 0,
+          "power_seen_at": "2027-01-01T12:55:21Z",
+          "rings": [
+            {
+              "name": "LHS 350 2 A Ring",
+              "body": "LHS 350 2",
+              "type": "Rocky",
+              "reserve": "Low",
+              "arrival_ls": 1056.812533,
+              "mapped": true,
+              "hotspots": [
+                { "good": "monazite", "count": 2 },
+                { "good": "musgravite", "count": 2 },
+                { "good": "alexandrite", "count": 1 },
+                { "good": "benitoite", "count": 1 }
+              ]
+            },
+            {
+              "name": "LHS 350 2 B Ring",
+              "body": "LHS 350 2",
+              "type": "Icy",
+              "reserve": "Low",
+              "arrival_ls": 1056.812533,
+              "mapped": true,
+              "hotspots": [
+                { "good": "lowtemperaturediamond", "count": 3 },
+                { "good": "tritium", "count": 3 },
+                { "good": "grandidierite", "count": 2 },
+                { "good": "alexandrite", "count": 1 },
+                { "good": "bromellite", "count": 1 },
+                { "good": "opal", "count": 1 }
+              ]
+            },
+            {
+              "name": "LHS 350 4 A Ring",
+              "body": "LHS 350 4",
+              "type": "Rocky",
+              "reserve": "Low",
+              "arrival_ls": 1659.994184,
+              "mapped": true,
+              "hotspots": [
+                { "good": "musgravite", "count": 1 },
+                { "good": "serendibite", "count": 1 }
+              ]
+            },
+            {
+              "name": "LHS 350 6 A Ring",
+              "body": "LHS 350 6",
+              "type": "Icy",
+              "reserve": "Low",
+              "arrival_ls": 2215.249076,
+              "mapped": true,
+              "hotspots": [{ "good": "opal", "count": 1 }]
+            },
+            {
+              "name": "LHS 350 8 B Ring",
+              "body": "LHS 350 8",
+              "type": "Icy",
+              "reserve": "Low",
+              "arrival_ls": 2961.366735,
+              "mapped": true,
+              "hotspots": [{ "good": "bromellite", "count": 1 }]
+            },
+            {
+              "name": "LHS 350 1 A Ring",
+              "body": "LHS 350 1",
+              "type": "Icy",
+              "reserve": "Low",
+              "arrival_ls": 566.285759,
+              "mapped": false,
+              "hotspots": []
+            },
+            {
+              "name": "LHS 350 4 B Ring",
+              "body": "LHS 350 4",
+              "type": "Metal Rich",
+              "reserve": "Low",
+              "arrival_ls": 1659.994184,
+              "mapped": false,
+              "hotspots": []
+            },
+            {
+              "name": "LHS 350 8 A Ring",
+              "body": "LHS 350 8",
+              "type": "Rocky",
+              "reserve": "Low",
+              "arrival_ls": 2961.366735,
+              "mapped": false,
+              "hotspots": []
+            }
+          ],
+          "to_ly": 27.0
+        },
+        {
+          "system": {
+            "id64": "938190309739",
+            "name": "59 Virginis",
+            "x": 10.9375,
+            "y": 54.09375,
+            "z": 15.25
+          },
+          "distance_ly": 12.1,
+          "state": "Stronghold",
+          "power": "Edmund Mahon",
+          "control_progress": 0.031406,
+          "reinforcement": 6,
+          "undermining": 0,
+          "power_seen_at": "2027-01-01T21:13:08Z",
+          "rings": [
+            {
+              "name": "59 Virginis 1 B Ring",
+              "body": "59 Virginis 1",
+              "type": "Metal Rich",
+              "reserve": "Major",
+              "arrival_ls": 178.169979,
+              "mapped": true,
+              "hotspots": [{ "good": "monazite", "count": 1 }]
+            },
+            {
+              "name": "59 Virginis 4 A Ring",
+              "body": "Alchemia Virginis",
+              "type": "Rocky",
+              "reserve": "Major",
+              "arrival_ls": 953.247914,
+              "mapped": true,
+              "hotspots": [
+                { "good": "benitoite", "count": 4 },
+                { "good": "monazite", "count": 4 },
+                { "good": "musgravite", "count": 2 },
+                { "good": "alexandrite", "count": 1 },
+                { "good": "serendibite", "count": 1 }
+              ]
+            },
+            {
+              "name": "59 Virginis 3 A Ring",
+              "body": "59 Virginis 3",
+              "type": "Rocky",
+              "reserve": "Major",
+              "arrival_ls": 963.974386,
+              "mapped": true,
+              "hotspots": [
+                { "good": "alexandrite", "count": 1 },
+                { "good": "benitoite", "count": 1 }
+              ]
+            },
+            {
+              "name": "59 Virginis 5 A Ring",
+              "body": "59 Virginis 5",
+              "type": "Metal Rich",
+              "reserve": null,
+              "arrival_ls": 1562.555813,
+              "mapped": true,
+              "hotspots": [{ "good": "platinum", "count": 2 }]
+            },
+            {
+              "name": "59 Virginis 7 A Ring",
+              "body": "59 Virginis 7",
+              "type": "Rocky",
+              "reserve": "Major",
+              "arrival_ls": 2833.346806,
+              "mapped": true,
+              "hotspots": [{ "good": "musgravite", "count": 1 }]
+            },
+            {
+              "name": "59 Virginis 8 h A Ring",
+              "body": "59 Virginis 8 h",
+              "type": "Rocky",
+              "reserve": "Major",
+              "arrival_ls": 3912.025441,
+              "mapped": true,
+              "hotspots": [{ "good": "benitoite", "count": 1 }]
+            },
+            {
+              "name": "59 Virginis 8 h B Ring",
+              "body": "59 Virginis 8 h",
+              "type": "Icy",
+              "reserve": "Major",
+              "arrival_ls": 3912.025441,
+              "mapped": true,
+              "hotspots": [
+                { "good": "lowtemperaturediamond", "count": 5 },
+                { "good": "alexandrite", "count": 1 },
+                { "good": "opal", "count": 1 },
+                { "good": "tritium", "count": 1 }
+              ]
+            },
+            {
+              "name": "59 Virginis 8 g A Ring",
+              "body": "59 Virginis 8 g",
+              "type": "Rocky",
+              "reserve": "Major",
+              "arrival_ls": 3916.381123,
+              "mapped": true,
+              "hotspots": [
+                { "good": "benitoite", "count": 1 },
+                { "good": "serendibite", "count": 1 }
+              ]
+            }
+          ],
+          "to_ly": 27.7
+        },
+        {
+          "system": {
+            "id64": "2965431650667",
+            "name": "LHS 2661",
+            "x": 16.09375,
+            "y": 46.71875,
+            "z": 12.71875
+          },
+          "distance_ly": 16.2,
+          "state": "Stronghold",
+          "power": "Edmund Mahon",
+          "control_progress": 0.721253,
+          "reinforcement": 27385,
+          "undermining": 119532,
+          "power_seen_at": "2027-01-01T20:54:56Z",
+          "rings": [
+            {
+              "name": "LHS 2661 1 A Ring",
+              "body": "LHS 2661 1",
+              "type": "Rocky",
+              "reserve": "Pristine",
+              "arrival_ls": 429.751639,
+              "mapped": true,
+              "hotspots": [{ "good": "musgravite", "count": 2 }]
+            },
+            {
+              "name": "LHS 2661 2 A Ring",
+              "body": "LHS 2661 2",
+              "type": "Rocky",
+              "reserve": null,
+              "arrival_ls": 742.172163,
+              "mapped": true,
+              "hotspots": [
+                { "good": "benitoite", "count": 2 },
+                { "good": "alexandrite", "count": 1 },
+                { "good": "monazite", "count": 1 }
+              ]
+            },
+            {
+              "name": "LHS 2661 5 A Ring",
+              "body": "LHS 2661 5",
+              "type": "Rocky",
+              "reserve": "Pristine",
+              "arrival_ls": 1916.136184,
+              "mapped": true,
+              "hotspots": [
+                { "good": "alexandrite", "count": 2 },
+                { "good": "monazite", "count": 1 },
+                { "good": "musgravite", "count": 1 }
+              ]
+            },
+            {
+              "name": "LHS 2661 6 A Ring",
+              "body": "LHS 2661 6",
+              "type": "Metallic",
+              "reserve": "Pristine",
+              "arrival_ls": 2155.971164,
+              "mapped": true,
+              "hotspots": [
+                { "good": "monazite", "count": 1 },
+                { "good": "painite", "count": 1 }
+              ]
+            },
+            {
+              "name": "LHS 2661 6 B Ring",
+              "body": "LHS 2661 6",
+              "type": "Metal Rich",
+              "reserve": "Pristine",
+              "arrival_ls": 2155.971164,
+              "mapped": true,
+              "hotspots": [
+                { "good": "painite", "count": 1 },
+                { "good": "serendibite", "count": 1 }
+              ]
+            },
+            {
+              "name": "LHS 2661 3 A Ring",
+              "body": "LHS 2661 3",
+              "type": "Rocky",
+              "reserve": "Pristine",
+              "arrival_ls": 981.950153,
+              "mapped": false,
+              "hotspots": []
+            }
+          ],
+          "to_ly": 28.1
+        }
+      ]
+    }
+  ]
+}

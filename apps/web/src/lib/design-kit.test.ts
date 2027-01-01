@@ -309,7 +309,7 @@ describe('design-kit action opt-in', () => {
       const others = [...nav.querySelectorAll('a')].filter(
         (link) => link !== activeLink,
       );
-      expect(others).toHaveLength(5);
+      expect(others).toHaveLength(6);
       for (const other of others)
         expect(getComputedStyle(other).backgroundImage).toBe('none');
     },
