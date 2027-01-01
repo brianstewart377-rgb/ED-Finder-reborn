@@ -8,6 +8,8 @@
     home: MapView;
     /** What it was showing: the key of its aim, or null. */
     shownId: string | null;
+    /** The system whose card was open. */
+    picked: string | null;
   }>;
 
   /** What the camera is to look at. Another key is another flight. */
@@ -110,6 +112,9 @@
   let flight = 0;
   /** The system the page was last told is picked. */
   let told: string | null = null;
+  /** The card that was open when the map was left: it opens again once its system is on
+   * the map, if nothing else is picked or gone to before. */
+  let leftOpen: string | null = null;
   /** The map drops and takes back its selection while it is filled again. */
   let filling = false;
 
@@ -118,6 +123,7 @@
     const picked = map.getSelection()?.id64 ?? null;
     if (picked === told) return;
     told = picked;
+    if (picked) leftOpen = null;
     onPick?.(picked);
   }
 
@@ -159,6 +165,7 @@
 
   /** Pick a system that is on the map, as a click on it does, or none. */
   export function pick(id64: string | null): void {
+    leftOpen = null;
     map?.setSelection(id64);
   }
 
@@ -292,6 +299,7 @@
     filling = false;
     aimed = to;
     if (to && to.key !== shownId) {
+      leftOpen = null;
       shownId = to.key;
       held.setSelection(to.pick);
       fly(to);
@@ -302,6 +310,11 @@
       held.setSelection(to.pick);
       held.setView(view);
     } else if (!to) shownId = null;
+    if (leftOpen && next.records.some((one) => one.id64 === leftOpen)) {
+      const view = held.getView();
+      held.setSelection(leftOpen);
+      held.setView(view);
+    }
     tellPicked();
   }
 
@@ -379,6 +392,7 @@
         made.onSelectionChange(tellPicked);
         // Opening where it was left: the same system is not flown to again.
         shownId = resume?.shownId ?? null;
+        leftOpen = resume?.picked ?? null;
         // The effects above hand the map its systems once it is ready.
         held = made;
         phase = 'ready';
@@ -404,6 +418,7 @@
           view: map.getView(),
           home,
           shownId: flyingTo === null ? shownId : null,
+          picked: leftOpen ?? map.getSelection()?.id64 ?? null,
         });
       map = null;
       held = null;

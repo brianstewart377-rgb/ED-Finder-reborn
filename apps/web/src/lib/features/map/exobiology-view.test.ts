@@ -154,6 +154,19 @@ describe('the targets along the trip in EDMC', () => {
   });
 });
 
+describe('how far a jump goes', () => {
+  const note = (more: Partial<ViewGiven>) =>
+    row(view({ rangeLy: null, ...more }), 'rings').note;
+  it('says that there was no jump only of one whose place is known', () => {
+    expect(note({})).toMatch(/^Your journals have no jump of the last 30/u);
+    expect(note({ me: null })).toBe(
+      'Where you are is not known, so no circle is drawn.',
+    );
+    // Not before there is an answer.
+    expect(note({ me: null, settled: false })).toBeNull();
+  });
+});
+
 describe('at one of the targets', () => {
   const at = (n: number): Partial<ViewGiven> => ({
     me: {

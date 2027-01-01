@@ -2126,6 +2126,42 @@ describe('the list in a good order', () => {
 });
 
 describe('the list on the map', () => {
+  it.each([
+    [false, [true, true, false]],
+    [true, [true, true, true]],
+  ])(
+    'says what is worth a landing first; of a search for what is new (%s) that is all of it',
+    async (only_new, landed) => {
+      signedIn();
+      // The last planet CHANGED to one where most likely nothing is found.
+      asked.mockResolvedValue({
+        ...real,
+        only_new,
+        stops: [
+          {
+            ...FIRST,
+            targets: FIRST.targets.map((one, n) => ({
+              ...one,
+              kinds: one.kinds.map((kind) => ({
+                ...kind,
+                chance: n === 2 ? 0.05 : kind.chance,
+              })),
+            })),
+          },
+        ],
+      });
+      await openAndSearch();
+      const link = screen.getByRole('link', { name: 'Show on map' });
+      link.addEventListener('click', (event) => event.preventDefault());
+      await fireEvent.click(link);
+      expect(
+        keptTargets()!.shown.targets[0].stop!.planets.map(
+          ({ worth_landing }) => worth_landing === true,
+        ),
+      ).toEqual(landed);
+    },
+  );
+
   it('is handed over as it stands, and is still there on coming back', async () => {
     signedIn();
     await openAndSearch();

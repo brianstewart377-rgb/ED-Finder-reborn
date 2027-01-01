@@ -166,18 +166,21 @@ export function rareNote(
   me: MapSystem | null,
   near: RareStars | null,
   asked: NearAsked,
+  /** The system it was asked for: they can be further by now. */
+  where: string | null,
 ): string | null {
   if (!me)
     return `Where you are is not known, so neither is what is near you. ${OWN}`;
   if (asked === 'failed')
     return `Just now ED-Finder’s list could not be read, so what is near you is not known. ${OWN}`;
   if (!near) return null;
+  const from = where ?? me.name;
   if (!near.kept)
-    return `ED-Finder is writing its list of stars again, so what is near you is not known yet. ${OWN}`;
+    return `ED-Finder is writing its list of stars again, so what is near ${from} is not known yet. ${OWN}`;
   const band = `${figure(near.band_ly, 0)} ly`;
   const { people_ly: people } = near;
   if (near.searched_ly === 0)
-    return `You are ${people === null ? 'far' : `${figure(people, 0)} ly`} from where people live, and ED-Finder’s list ends at ${band}. So what is near you is not known. ${OWN}`;
+    return `${from} is ${people === null ? 'far' : `${figure(people, 0)} ly`} from where people live, and ED-Finder’s list ends at ${band}. So what is near it is not known. ${OWN}`;
   const reach = `${figure(near.searched_ly, 0)} ly`;
   const more = near.totals.flatMap(({ kind, systems }) => {
     const shown = near.shown.filter(({ kinds }) =>
@@ -189,8 +192,8 @@ export function rareNote(
   });
   return [
     people !== null && people + near.searched_ly > near.band_ly
-      ? `Within ${reach} of you, as far as ED-Finder’s list goes: ${band} from where people live. What is past that is not known.`
-      : `Within ${reach} of you, from ED-Finder’s list.`,
+      ? `Within ${reach} of ${from}, as far as ED-Finder’s list goes: ${band} from where people live. What is past that is not known.`
+      : `Within ${reach} of ${from}, from ED-Finder’s list.`,
     more.length > 0 && `On the map: ${listed(more, 'and')}.`,
     near.not_known > 0 &&
       `${figure(near.not_known)} of the ${counted(near.systems, 'system')} there ${near.not_known === 1 ? 'has' : 'have'} no star on record.`,

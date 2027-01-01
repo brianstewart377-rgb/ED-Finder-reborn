@@ -710,6 +710,7 @@ describe('leaving and coming back', () => {
       view: { cursor: [10, 0, 10], distance: 300, yaw: 40, pitch: 35 },
       home: FAKE_HOME,
       shownId: SOL.id64,
+      picked: SOL.id64,
     });
 
     const second = await started({ showing: found(), resume });
@@ -720,6 +721,28 @@ describe('leaving and coming back', () => {
     // The whole-galaxy button still knows the view the map first opened on.
     second.component.wholeGalaxy();
     expect(second.map.flights[0].target).toEqual(FAKE_HOME);
+  });
+
+  it('picks the system whose card was open once it is on the map, unless another is picked by then', async () => {
+    const view = { cursor: [10, 0, 10], distance: 300, yaw: 40, pitch: 35 };
+    const resume = {
+      view,
+      home: FAKE_HOME,
+      shownId: null,
+      picked: VISITED.id64,
+    } as MapResume;
+    const other = { ...VISITED, id64: ALPHA.id64, name: ALPHA.name };
+    const first = await started({ resume, journeys: [other] });
+    expect(first.map.getSelection()).toBeNull();
+    await first.rerender({ resume, journeys: [other, VISITED] });
+    expect(first.map.getSelection()?.name).toBe(VISITED.name);
+    expect(first.map.getView()).toEqual(view);
+    cleanup();
+
+    const second = await started({ resume, journeys: [other] });
+    second.map.playerSelects(other.id64);
+    await second.rerender({ resume, journeys: [other, VISITED] });
+    expect(second.map.getSelection()?.name).toBe(ALPHA.name);
   });
 
   it('left while still flying to a system, it opens there and flies the rest of the way', async () => {

@@ -655,7 +655,7 @@ describe('the end of the list', () => {
         list: to('ABC-011', 11),
         carriers: there(jump(minutes(-4))),
       })[0][1],
-    ).toMatch(/^in Achenar, where it was to jump at \d\d:00$/u);
+    ).toMatch(/^was to jump to Achenar at \d\d:00, not seen since$/u);
   });
 
   it('is the building site by its name, and nothing where it is not known', () => {

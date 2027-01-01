@@ -568,6 +568,7 @@
           found: flown.found,
           near: rare.near,
           nearAsked: rare.asked,
+          nearWhere: rare.where,
           nebulae: rare.nebulae,
           // With no map to read them from they will not come.
           nebulaeFailed: rare.nebulaeFailed || phase === 'failed',
@@ -1050,6 +1051,22 @@
     });
   }
 
+  /** The view that the map opens on next time; null for all the layers. */
+  function usedLast(view: OpenView | null): void {
+    const before = mapPanel.read().value;
+    if ((VIEWS.find((one) => before[`view:${one}`] === true) ?? null) === view)
+      return;
+    mapPanel.set({
+      ...before,
+      ...Object.fromEntries(VIEWS.map((one) => [`view:${one}`, one === view])),
+    });
+  }
+  // Also one that a link opened: Show on map, or Back.
+  $effect(() => {
+    const view = openView;
+    if (view) untrack(() => usedLast(view));
+  });
+
   /** Turn the map to a view, to the flight log, or back to the layers and what they
    *  were on. The view that was used last is the one the map opens on. */
   function turnTo(to: MapViewId | 'log'): void {
@@ -1062,13 +1079,7 @@
     if (now === 'layers' || (now !== 'log' && buy !== null))
       beforeLog = { id, buy };
     const opens = isView(to) ? to : null;
-    if (to !== 'log')
-      mapPanel.set({
-        ...$mapPanel.value,
-        ...Object.fromEntries(
-          VIEWS.map((one) => [`view:${one}`, one === opens]),
-        ),
-      });
+    if (to !== 'log') usedLast(opens);
     // Each has different systems on the map.
     if (opens || inView) pick(null);
     looksAt = 'all';
