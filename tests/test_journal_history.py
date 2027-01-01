@@ -58,7 +58,7 @@ def at(event: str, when: str, **fields) -> dict:
 
 def row(event: str, day: int, body: str | None = None, **fields) -> dict:
     blank = dict.fromkeys(("body_name", "discovered", "mapped", "walked", "on_planet", "on_station",
-                           "scan_type", "species"))
+                           "scan_type", "species", "star_type", "planet_class", "terraform_state", "earth_masses", "arrival_ls"))
     return {**blank, "event_type": event, "event_timestamp": datetime(2026, 12, day, tzinfo=UTC), "body_id": body,
             **fields}
 
@@ -108,6 +108,30 @@ def test_what_was_done_at_a_body():
     assert done(*(row("ScanOrganic", 1, "4", scan_type=kind, **sample) for kind in ("Log", "Sample")))["sampled"] == []
     assert done(*(row("ScanOrganic", day, "4", scan_type="Analyse", **sample) for day in (1, 2)))["sampled"] == [
         "Ostrinum Brain Tree"]
+
+
+def test_a_planet_worth_a_map_is_named_until_it_is_mapped():
+    def said(*rows) -> dict | None:
+        (body,) = firsts.bodies_from(rows)
+        return body["worth_mapping"]
+
+    water = {"planet_class": "Water world", "terraform_state": "Terraformable", "earth_masses": 1.0, "arrival_ls": 812.4,
+             "discovered": False, "mapped": False}
+    found = said(row("Scan", 1, "4", **water))
+    assert found and (found["planet_class"], found["terraformable"], round(found["adds_cr"], -4)) == ("Water world", True, 2_810_000)
+    # They mapped it since, or somebody had: nothing to go back for.
+    assert said(row("Scan", 1, "4", **water), row("SAAScanComplete", 2, "4")) is None
+    assert said(row("Scan", 1, "4", **water), row("Scan", 2, "4", **{**water, "mapped": True})) is None
+    # By the newest scan: once somebody had found it the map adds less, and it is still worth it.
+    later = said(row("Scan", 1, "4", **water), row("Scan", 2, "4", **{**water, "discovered": True}))
+    assert later and 2_000_000 < later["adds_cr"] < found["adds_cr"]
+    # A scan of a kind that pays little, one that does not say, and a star.
+    for other in ({"planet_class": "Icy body", "terraform_state": ""}, {"mapped": None}, {"earth_masses": None},
+                  {"planet_class": None, "star_type": "K"}):
+        assert said(row("Scan", 1, "4", **{**water, **other})) is None
+    # A belt has a number among the bodies, and is none.
+    belt, star = firsts.bodies_from([row("Scan", 1, "7"), row("Scan", 1, "0", star_type="K")])
+    assert (belt["star_or_planet"], star["star_or_planet"]) == (False, True)
 
 
 def test_a_sample_says_that_they_stood_there():
@@ -182,6 +206,9 @@ def test_a_member_sees_their_own_history_and_nobody_elses(database):  # noqa: F8
     assert (one["visits"], one["first_visited_at"], one["every_body_scanned"]) == (
         2, "2026-11-15T18:02:10+00:00", False)
     assert [body["frontier_body_id"] for body in one["bodies"] if body["done"]["mapped"]] == ["1"]
+    # All but the belt. None is worth a map: the lines have no mass.
+    assert [body["frontier_body_id"] for body in one["bodies"] if not body["star_or_planet"]] == ["90"]
+    assert [body["worth_mapping"] for body in one["bodies"] if body["worth_mapping"]] == []
     assert (others["visits"], others["first_visited_at"], others["bodies"]) == (0, None, [])
 
 

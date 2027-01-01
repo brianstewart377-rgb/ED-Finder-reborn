@@ -148,14 +148,26 @@ class JournalBodyDone(V1Model):
     sampled: list[str]
 
 
+class JournalWorthMapping(V1Model):
+    # The game's own word: "Water world".
+    planet_class: str
+    terraformable: bool
+    # What the map pays more than the scan, by the site's sum for it.
+    adds_cr: int = Field(ge=0)
+
+
 class JournalBodyFirsts(V1Model):
     frontier_body_id: str
     body_name: str | None
+    # False for a belt, and for a body of which they have no scan.
+    star_or_planet: bool = False
     # None is "not known", never "no".
     discovered: JournalBodyFact | None
     mapped: JournalBodyFact | None
     walked: JournalBodyFact | None
     done: JournalBodyDone
+    # A planet nobody had mapped, and they have not since, whose map is worth a detour.
+    worth_mapping: JournalWorthMapping | None = None
 
 
 class JournalCommanderVisits(V1Model):

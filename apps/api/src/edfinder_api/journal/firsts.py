@@ -24,6 +24,9 @@ Three answers, and a fourth that is no answer:
 What the member did is only ever a yes: a line that is not there may be in a
 journal that was never uploaded. Many systems at once are in history.py.
 
+Of a planet that nobody had mapped, and they have not since, it says too what its map alone
+pays where that is worth a detour (exobiology/scan_worth.py), by their newest scan of it.
+
 Where the account has more than one commander, the visits are each one's as well
 (``by_commander``). Everything else is about the system, whoever flew.
 """
@@ -35,6 +38,7 @@ from typing import Any
 
 import asyncpg
 
+from edfinder_api.exobiology.scan_worth import ToMap, worth_mapping
 from edfinder_api.journal.commanders import verified_commanders
 
 QUERY_TIMEOUT_SECONDS = 5.0
@@ -56,7 +60,10 @@ _SYSTEM_SQL = '''
            event_payload->'OnPlanet' AS on_planet,
            event_payload->'OnStation' AS on_station,
            event_payload->>'ScanType' AS scan_type,
-           coalesce(event_payload->>'Species_Localised', event_payload->>'Species') AS species
+           coalesce(event_payload->>'Species_Localised', event_payload->>'Species') AS species,
+           event_payload->'StarType' AS star_type, event_payload->'PlanetClass' AS planet_class,
+           event_payload->'TerraformState' AS terraform_state, event_payload->'MassEM' AS earth_masses,
+           event_payload->'DistanceFromArrivalLS' AS arrival_ls
       FROM v3_private.journal_event
      WHERE owner_account_id = $1
        AND event_type = ANY($2::text[])
@@ -146,6 +153,8 @@ def bodies_from(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         answers.append({
             'frontier_body_id': body_id,
             'body_name': next((line['body_name'] for line in lines if line['body_name']), None),
+            # Not a belt: that has a number too, and neither class.
+            'star_or_planet': any(scan['star_type'] or scan['planet_class'] for scan in scans),
             'discovered': _how_it_stood([{**scan, 'discovered': _was_found(scan)} for scan in scans], 'discovered',
                                         did_it=scans, may_have=scans),
             'mapped': _how_it_stood(scans, 'mapped', did_it=mapped, may_have=mapped),
@@ -161,8 +170,17 @@ def bodies_from(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 'sampled': sorted({line['species'] for line in lines if line['event_type'] == 'ScanOrganic'
                                    and line['scan_type'] == 'Analyse' and line['species']}),
             },
+            'worth_mapping': _to_map(scans) if not mapped else None,
         })
     return answers
+
+
+def _to_map(scans: list[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """What their newest scan that says so says of a map of it."""
+    newest = next((scan for scan in reversed(scans) if isinstance(scan['mapped'], bool)), None)
+    found: ToMap | None = worth_mapping({**newest, 'was_discovered': newest['discovered'],
+                                         'was_mapped': newest['mapped']}) if newest and newest['planet_class'] else None
+    return found and found._asdict()
 
 
 def _was_found(scan: Mapping[str, Any]) -> Any:
