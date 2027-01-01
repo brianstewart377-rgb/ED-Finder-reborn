@@ -136,6 +136,12 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   `Date`; `cy.clock` in a journey), and opens the page again with `cy.visit` and
   not `cy.reload`, which lets the held date go. The same for any test that would
   read differently on another day of the year.
+- **Every web test and every journey starts on one held day**, noon on
+  1 January 2027 (`apps/web/src/held-day.ts`, put on by `vitest-setup.ts` and
+  `cypress/support/e2e.ts`), and the clock goes on from there. So a test that
+  forgets the rule above does not fail on some later day with no change to the
+  code. In Chrome the day is also on a page that loads anew by itself, where
+  `cy.clock` is let go of. The Python tests are not held this way.
 
 ## Code layout
 

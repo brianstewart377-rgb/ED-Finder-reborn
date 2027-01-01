@@ -82,7 +82,7 @@ function whatLivesAtATarget(sampled: () => string[] = () => []): void {
   );
 }
 
-/** "Nothing on board any more" of the first commander: only what the second one
+/** "I sold or lost it all" of the first commander: only what the second one
  * has is left, until it is taken back. */
 function theSiteTakesTheirWord(): void {
   cy.fixture('journeys/exobiology-my-samples.json').then((kept) => {
@@ -467,7 +467,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.checkA11y();
     // They sold it where the site could not see, and take that back.
     theSiteTakesTheirWord();
-    cy.contains('button', 'Nothing on board any more').click();
+    cy.contains('button', 'I sold or lost it all').click();
     cy.contains('[data-testid=nothing-on-board] button', 'Test Pilot').click();
     cy.get('[data-testid=said-empty]').should(
       'contain.text',

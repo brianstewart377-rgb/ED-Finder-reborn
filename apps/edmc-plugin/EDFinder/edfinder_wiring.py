@@ -144,6 +144,13 @@ def _on_board() -> "tuple[str, tuple[Buyer, ...]]":
     return _unsold.words(fid), tuple(one.seen_from(_where) for one in _unsold.where(fid))
 
 
+def _to_lose() -> str:
+    """The same sum for the SRV's warning, which says it however small it is: there it is about to be lost."""
+    if _unsold is None or _life is None or not _explore_choice().deaths():
+        return ""
+    return _unsold.words(_life.shown_fid(), any_amount=True)
+
+
 def _perhaps_sold() -> str:
     """Beside that figure: why it may be too much."""
     if _unsold is None or _life is None or not _on_board()[0]:
@@ -162,6 +169,8 @@ def _over_here() -> "tuple[list[str], bool]":
     if _route is not None and _route.on_trip():
         said = _route.said()
         lines = [*(said.lines() if said is not None else []), *lines]
+    else:
+        lines = [*filter(None, [_came_for()]), *lines]
     short = _target.in_short() if _target is not None else None
     if short is not None:
         _, name, jumps, _ = short
@@ -188,7 +197,12 @@ def _over_panel() -> Told:
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
-                buyers[0] if buyers else None, _perhaps_sold())
+                buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for())
+
+
+def _came_for() -> str:
+    """Without a trip: what the next target they are in has for them, in the words of EDMC's window."""
+    return _target.here_words() if _target is not None else ""
 
 
 def _not_the_stop(buyers: "tuple[Buyer, ...]") -> "tuple[Buyer, ...]":
@@ -205,7 +219,7 @@ def _srv_warning() -> Any:
     if _srv is None or (_game_runs is not None and not _game_runs()):
         # With the game gone there is no SRV to warn of, whatever was counted when it went.
         return None
-    return _srv.warning(lambda: _on_board()[0])
+    return _srv.warning(_to_lose)
 
 
 def _new_notes() -> "list[Note]":

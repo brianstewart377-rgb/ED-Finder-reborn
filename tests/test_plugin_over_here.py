@@ -24,6 +24,11 @@ THE_SYSTEM = [jumped(HOME_ADDRESS, name=HOME), honk(2), *planet("A 1", 1), *plan
 
 class Target:
     """edfinder_target.py's, as far as it is asked here."""
+    # What the window's first line says of the target they are in; empty where it is none.
+    came_for = ""
+
+    def here_words(self):
+        return self.came_for
 
     def __init__(self):
         self.now = (HOME_ADDRESS, "Achenar", "2 jumps", False)
@@ -213,6 +218,28 @@ def test_on_a_trip_its_stop_is_named_first(here, monkeypatch):
     assert lines[2].startswith("A 2 first")
 
 
+def test_without_a_trip_what_they_came_for_is_said_first_as_a_trips_stop_says_it(here, monkeypatch):
+    assert not [line for line in plugin.wiring._over_here()[0] if line.startswith("Here")] and plugin.wiring._over_panel().came_for == ""
+    here.target.came_for = "Here: Stratum Tectonicas on A 2"
+    lines, much = plugin.wiring._over_here()
+    assert lines[0] == "Here: Stratum Tectonicas on A 2" and lines[1].startswith("A 2 first") and lines[-1] == "Next: Achenar · 2 jumps" and much
+    told = plugin.wiring._over_panel()
+    assert (told.came_for, told.stop) == ("Here: Stratum Tectonicas on A 2", None)
+    # It is the panel's first line, above the planets.
+    drawn = [item.text for item in plugin.having("system_panel")[0].system_panel(told).items if hasattr(item, "text")]
+    assert drawn[0] == "Here: Stratum Tectonicas on A 2" and "Next: Achenar" in drawn
+    # On a trip the stop says it, once.
+    monkeypatch.setattr(plugin.wiring, "_route", Trip())
+    lines, _ = plugin.wiring._over_here()
+    assert lines[:2] == ["At stop 1 of 2: Achenar", "Here: Stratum Tectonicas on A 2"] and lines.count("Here: Stratum Tectonicas on A 2") == 1
+    told = plugin.wiring._over_panel()
+    assert told.came_for == "" and told.stop is not None
+    # And while they are docked nothing of the system is said.
+    monkeypatch.setattr(plugin.wiring, "_route", None)
+    plugin.wiring._watcher.in_dock = True
+    assert plugin.wiring._over_here() == ([], False) and plugin.wiring._over_panel().came_for == ""
+
+
 # -- the clipboard ----------------------------------------------------------------------------
 
 
@@ -257,6 +284,32 @@ def test_the_next_name_is_copied_once_when_nothing_is_left(clipboard):
     clipboard.target.now = (HOME_ADDRESS, "Sol", 1, False)
     plugin._copy_when_done()
     assert clipboard.copied == ["Achenar", "Sol"]
+
+
+def test_to_and_fro_between_two_finished_systems_the_name_is_copied_once_for_each(clipboard, monkeypatch):
+    """What they copied in between stays."""
+    done, window = [(1, "Achenar")], plugin.having("_copied_there")[0]
+    monkeypatch.setattr(plugin.wiring, "_next_when_done", lambda: done[0])
+    for system in (1, 2, 1, 2, 1, 1):
+        done[0] = (system, "Achenar")
+        plugin._copy_when_done()
+    assert clipboard.copied == ["Achenar", "Achenar"]
+    # Another next target is news there, once.
+    for system in (2, 1, 2):
+        done[0] = (system, "Sol")
+        plugin._copy_when_done()
+    assert clipboard.copied[2:] == ["Sol", "Sol"]
+    # The newest are kept, and no more of them than so many.
+    for system in range(10, 10 + window.DONE_KEPT):
+        done[0] = (system, "Achenar")
+        plugin._copy_when_done()
+    assert len(clipboard.ui["copied_there"]) == window.DONE_KEPT and 1 not in clipboard.ui["copied_there"]
+    # While they shop the same name is wanted at every round: it is another each time, and each is copied.
+    before = len(clipboard.copied)
+    for stop in ((("r", 0, 1, 7), "Sol"), (("r", 0, 1, 8), "Achenar"), (("r", 0, 1, 7), "Sol")):
+        done[0] = stop
+        plugin._copy_when_done()
+    assert clipboard.copied[before:] == ["Sol", "Achenar", "Sol"]
 
 
 def test_a_stop_sent_from_a_page_is_copied_at_once_wherever_they_are(clipboard, monkeypatch):

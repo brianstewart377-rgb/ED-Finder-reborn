@@ -42,6 +42,7 @@ import {
   stationFacts,
   toSell,
   wayInWords,
+  aboutHowLong,
   type SellingCarrier,
 } from './selling';
 import {
@@ -442,6 +443,16 @@ describe('the member’s own carrier', () => {
 
 describe('the way there', () => {
   it('is said in jumps where the range is known, and in time where it is long', () => {
+    // A target in the system they are in: never "about 0 minutes".
+    expect([0, 2.4, 4.9, 5, 36, 60, 310].map(aboutHowLong)).toEqual([
+      'a few minutes',
+      'a few minutes',
+      'a few minutes',
+      'about 5 minutes',
+      'about 35 minutes',
+      'about an hour',
+      'about 5 hours',
+    ]);
     expect(wayInWords(0, 65)).toBe('where you are');
     expect(wayInWords(14.44, null)).toBe('14.4 ly');
     expect(wayInWords(65, 65)).toBe('65 ly, 1 jump');

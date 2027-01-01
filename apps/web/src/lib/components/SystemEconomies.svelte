@@ -10,10 +10,11 @@
     economyLabel,
     nothingElseWords,
     otherBrief,
-    roomWords,
+    reserveRows,
+    roomLines,
     summaryWords,
     unknownNames,
-    unknownWords,
+    unknownLines,
     upToWords,
     warningWords,
     worstColour,
@@ -94,7 +95,9 @@
     ),
   );
   const alternatives = $derived(alternativesWords(picks));
-  const unknown = $derived(unknownWords(unknownNames(picks)));
+  const unknown = $derived(
+    unknownLines(unknownNames(picks), reserveRows(picks)),
+  );
   /** What to take care of with the best one stands above the table; with
    * another one, in its row. */
   const warningsOf = (pick: EconomyCardPick | undefined): string[] => [
@@ -302,14 +305,27 @@
         </tbody>
       </table>
     </div>
-    {#if unknown}
-      <p class="note" data-economies-unknown>{unknown}</p>
+    <!-- One thing a line: what is not known and what that does to the
+         numbers, then the room on the ground, the room in orbit, and what to
+         do about each. -->
+    {#if unknown.length}
+      <ul class="note lines" data-economies-unknown>
+        {#each unknown as line (line)}<li>{line}</li>{/each}
+      </ul>
     {/if}
-    <p class="room" data-economies-room>
-      <Term label="Room" help={HELP.room} />: {roomWords(card.room)}{mine
-        ? ` ${mine}.${counted?.ground.bodies ? ' The numbers above go by your count.' : ''}`
-        : ''}
-    </p>
+    <div class="room" data-economies-room>
+      <p><Term label="Room" help={HELP.room} />:</p>
+      <ul class="lines">
+        {#each roomLines(card.room) as line (line)}<li>{line}</li>{/each}
+        {#if mine}
+          <li>
+            {mine}.{counted?.ground.bodies
+              ? ' The numbers above go by your count.'
+              : ''}
+          </li>
+        {/if}
+      </ul>
+    </div>
     {#if picks.length}
       <details class="how" data-economies-how>
         <summary>How each number is made up</summary>
@@ -348,6 +364,16 @@
     color: var(--text-muted);
     font-size: 0.8rem;
     line-height: 1.4;
+  }
+  .room p,
+  .lines {
+    margin: 0;
+  }
+  .lines {
+    display: grid;
+    gap: 0.15rem;
+    padding-left: 1.1rem;
+    list-style: disc;
   }
   .table-wrap {
     overflow-x: auto;

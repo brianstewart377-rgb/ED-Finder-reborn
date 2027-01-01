@@ -181,16 +181,32 @@ def _show_lines(name: str, text: str) -> None:
     _show_or_hide(name, bool(text))
 
 
+# The systems for which the next name was copied because nothing was left there: so many, the newest.
+DONE_KEPT = 50
+
+
+def _copied_there(found: "tuple[Any, str]") -> bool:
+    """That name was copied in this system already, on an earlier visit too. Of a stop (route.py's
+    have a tuple in the system's place) never: that name is wanted again on every round of a shopper."""
+    return not isinstance(found[0], tuple) and _ui.get("copied_there", {}).get(found[0]) == found[1]
+
+
 def _copy_when_done() -> None:
     """Once for each system: the next one's name goes on the clipboard when nothing is left
     here, for a member who has ticked that, while the game runs."""
     frame, found = _ui.get("frame"), wiring._next_when_done()
-    if frame is None or found is None or found == _ui.get("copied_for") or not _copy_choice().on():
+    if frame is None or found is None or found == _ui.get("copied_for") or _copied_there(found) or not _copy_choice().on():
         return
     if wiring._game_runs is not None and not wiring._game_runs():
         return
     _ui["copied_for"] = found
     _copied(frame, found[1])
+    if not isinstance(found[0], tuple):
+        kept = _ui.setdefault("copied_there", {})
+        kept.pop(found[0], None)
+        kept[found[0]] = found[1]
+        for oldest in list(kept)[:-DONE_KEPT]:
+            del kept[oldest]
 
 
 def _copied(frame: Any, name: str) -> None:

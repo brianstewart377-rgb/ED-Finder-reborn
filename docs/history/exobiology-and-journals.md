@@ -158,7 +158,10 @@ decided. The words on the page are in the pull requests.
   where a commander has finished a sample and not lost it, and which that
   commander has left, is offered again only for what a map or a sighting
   names there, or for a planet where they died with a sample unsold
-  (`targets.left_behind`, `after_a_visit`). While they are in it every planet
+  (`targets.left_behind`, `after_a_visit`). A map counts whoever made it:
+  since 31 December their own map of a planet there is read from their
+  journals for such systems (`targets._own_maps`), as it reaches the galaxy's
+  data only where their PC sends to EDDN. While they are in it every planet
   is offered as before: the owner chose that softer rule the same day, as the
   harder one took the planet beside the one just sampled off the list during
   the visit. Run over the 61 public systems of the tests, it hides 43 of 54
@@ -191,6 +194,17 @@ decided. The words on the page are in the pull requests.
   folder on the PC; nothing is sent. What the overlay takes is written down in
   our own words in `tests/test_plugin_overlay_contract.py`, which holds every
   piece of the panels to it.
+- **Coming back to a system (1 January 2027).** The plugin forgot a system's
+  planets on leaving it and kept only those with a finished sample. The game
+  writes its scans once, so back there the same evening the panel was empty,
+  and when ED-Finder answered it said "Only small kinds left here" and copied
+  the next system's name, with the well paid planet he had left never named.
+  Now what the game said of the last 20 systems is kept for each commander
+  (`Planets._keep` and `_back` in `edfinder_life.py`: the planets, the count
+  of bodies, which were scanned, the stars) and put back on arriving. A death,
+  a sale, a sample begun elsewhere and a third sample written late are marked
+  on the planets that are kept. In memory only, until EDMC is shut: nothing is
+  written or sent. Not tried in the game.
 - **Before the SRV runs dry (plugin 0.25.3; the owner, 29 December).** An SRV
   out of fuel loses its power and shields and blows up after four or five
   minutes of sitting in it, with the unsold samples; the ship does not fill
@@ -264,6 +278,12 @@ decided. The words on the page are in the pull requests.
   the game with "Draw what to do here over the game" unticked too: it has its
   own box. Seen in the real EDMC here, in its three looks; not tried in the
   game, on Windows, or with the real overlay program.
+- **The SRV's warning says any amount on board (the owner, 1 January 2027).**
+  "Samples on board" is said from 100 million on, which he chose; so the red
+  block said nothing of 60 million that were about to be lost. In that warning
+  alone it is now any amount ("1.4 M", "under 0.1 M"), and nothing where there
+  is nothing on board. The line under its box in Settings says that it is
+  drawn over the game with "Draw what to do here over the game" unticked too.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took

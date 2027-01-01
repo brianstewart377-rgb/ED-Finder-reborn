@@ -282,8 +282,16 @@ figure. When you have all three samples it says **done**, and the planet how man
 stands on top until you leave it, and below it only the one to go to next.
 
 When there is nothing more to do it says `No life signals reported in this system` or
-`Nothing left to sample in this system`. At most three planets are shown. They are cleared by your next
+`Nothing left to sample in this system`. At most three planets are shown. They go with your next
 jump. If you die before you sell, what you had sampled there is to be done again.
+
+**Back in a system the same evening**, its planets are there again at once, as they were when you left,
+with the planet you kept for later and what it is likely worth. The game writes a system's scans only
+once, and a second honk brings none of them, so the plugin keeps what the game said of the last 20
+systems you were in. What you sampled, sold or lost in the meantime is marked on them: after a death
+elsewhere, what it took is there to take again, with its kinds. It is kept in EDMC's memory on this PC
+until EDMC is shut; nothing of it is written to disk or sent. After a restart it knows the systems of
+the journals it looks through (below), up to the same 20.
 
 All of it comes from the lines the game writes on this PC, but for one word: at one of
 ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology
@@ -439,6 +447,8 @@ nearly gone at 0.05; how long the fuel lasts is measured over the last three min
   - no reading of the tank yet: **SRV shields down: check its fuel**, in red, with "If the tank
     is empty the SRV blows up in 3:32" and the two lines above.
 - A tank that reads empty is **SRV OUT OF FUEL** at once, whatever the shields do.
+- **Samples on board** stands under the red warnings whatever they would pay: "60 M", "1.4 M",
+  "under 0.1 M". Everywhere else the plugin says it from 100 million on.
 
 **Whether you can make fuel.** EDMC keeps its own count of your raw materials from the game's
 journal. Where it has one, the red blocks say under the line to make fuel: "You have sulphur 291,
@@ -621,7 +631,8 @@ Then in EDMC's main window:
   **Copy the next system's name when I am done here** ticked it is copied then. A note of your own stays.
   An older trip names the planets alone, and stays as it is.
 - When you arrive, the line **Here** says which planets to look at, until you have
-  sampled them, and below it is the next system.
+  sampled them, and below it is the next system. Over the game the same line is the first of
+  the system's panel, in orange, as a trip's stop has it (and the first of the older overlay's lines).
 
 It is the first part of the list on ED-Finder's Exobiology page for what you look for,
 in the same order. Planets you marked Done or Skip on that page are left out here too. When you

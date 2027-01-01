@@ -134,7 +134,7 @@ def own_life(planets: Sequence[Passed]) -> list[dict[str, Any]]:
     that would say somebody else has been there since."""
     return [{"system_id64": one.system_id64, "body_id": one.body_id, "biological_count": one.biological,
              "origin": "system_scan",
-             "genera": one.genera and [_GENUS_CODES.get(code, code) for code in one.genera],
+             "genera": one.genera and [_GENUS_CODES.get(code, code.capitalize()) for code in one.genera],
              "source_record_ts": one.seen_at} for one in planets]
 
 
