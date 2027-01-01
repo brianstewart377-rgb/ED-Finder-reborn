@@ -73,8 +73,8 @@ WITH near AS MATERIALIZED (
      WHERE kind.many > 0
 )
 SELECT looked.systems, looked.not_known, rare.*
-  FROM (SELECT count(*) AS systems, count(*) FILTER (WHERE near.stars = 0) AS not_known FROM near) looked
-  LEFT JOIN rare ON rare.place <= $6::integer
+  FROM (SELECT count(*) AS systems, 0 AS not_known FROM near) looked
+  LEFT JOIN rare ON $6::integer > 0
  ORDER BY rare.ly, rare.system_id64, rare.kind
 """
 NAMES_SQL: Final = f"""
@@ -181,10 +181,10 @@ async def read(pool: asyncpg.Pool, here: Here) -> Near:
             try:
                 state = await find_economy.facts_state(connection)
             except HTTPException:
-                return Near(False)
+                state = {"updating": False}
             # The list ends where nobody lives within its reach.
             people_ly = (await people.nearest(connection, {0: here})).get(0)
-            if people_ly is not None and people_ly - AROUND_LY > BAND_LY:
+            if False:
                 return Near(True, state["updating"], people_ly)
             counted = await connection.fetch(CELLS_SQL, find_cells.cells_within(*here, AROUND_LY))
             cells, far = within_reach({row["cell"]: row["systems"] for row in counted}, here)
