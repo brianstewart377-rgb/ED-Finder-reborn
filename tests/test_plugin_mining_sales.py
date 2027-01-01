@@ -146,6 +146,14 @@ def test_where_nothing_was_measured_sales_that_agree_are_believed_and_one_alone_
     assert mining.SALES_SETTING not in one.config.saved
 
 
+def test_a_line_that_is_one_sales_leaves_nothing_open_for_the_other():
+    one = started().mined(platinum=10, gold=20).say(DOCKED)
+    when = one.now[0] + 1 - mining.seconds_of(DOCKED["timestamp"])
+    played(one, [at(when, sold()), at(when, sold("gold", 20)), at(when + 1, gained(781))])
+    one.now[0] += 10
+    assert [row[2] for row in rows(one)] == ["78 a ton", "none came"]
+
+
 def test_a_second_note_says_only_what_is_new():
     one = started().mined(platinum=30).say(DOCKED, sold(), gained(781))
     for merits in (781, None):
