@@ -20,6 +20,7 @@ import {
   stopsOf,
 } from '$lib/features/route/my-route.svelte';
 import { isHauler, tripsTogether } from './haul';
+import type { InOrder } from './in-order';
 
 /** A commander whose hold is known. */
 export interface Flyer {
@@ -37,8 +38,8 @@ export interface Share {
   trips: number;
 }
 
-/** And what is said of the order their stops are in (in-order.ts). */
-export type ShareInOrder = Share & { order: string | null };
+/** And their stops in the order for them, and where that ends (in-order.ts). */
+export type ShareInOrder = Share & { flown: InOrder };
 
 /** A last load of less than this part of the hold is hardly worth the flight. */
 const THIN = 0.25;

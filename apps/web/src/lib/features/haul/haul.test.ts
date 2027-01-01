@@ -89,7 +89,7 @@ describe('a long flight in from the star', () => {
     );
     const other = { ...one.shorter_flights!, stops: 1, furthest_ly: 83.57 };
     expect(shorterFlightsText({ ...one, shorter_flights: other })).toBe(
-      'As many stops elsewhere would avoid the 124,855 ls flight in, and the furthest would be 83.6 ly away.',
+      'As many stops elsewhere would avoid the 124,855 ls flight in, and the furthest would be 83.6 ly from Sol.',
     );
     expect(
       shorterFlightsText({
@@ -138,7 +138,7 @@ describe('fewer stops than the ones given', () => {
   it('names the one that would do, with what is worse about it', () => {
     expect(one.stops).toHaveLength(2);
     expect(fewerStopsText(one)).toBe(
-      'One stop would do, but further away: Stillman Settlement (83.6 ly, 124,809 ls from the star, market may be out of date).',
+      'One stop would do, but further away: Stillman Settlement (83.6 ly from Sol, 124,809 ls from the star, market may be out of date).',
     );
     expect(
       fewerStopsText({ fewer_stops: { but: 'flight', stations: [near] } }),

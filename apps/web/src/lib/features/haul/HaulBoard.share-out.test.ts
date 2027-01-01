@@ -27,7 +27,7 @@ import {
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
-import { togetherTable, tonnes } from './haul';
+import { lightYears, togetherTable, tonnes } from './haul';
 import { forgetStations, keptStations } from './kept-stations';
 import { shareOut, type Flyer } from './share-out';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
@@ -138,7 +138,10 @@ beforeEach(() => {
     error: null,
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const press = (id: string) => fireEvent.click(screen.getByTestId(id));
 async function openWhere(): Promise<void> {
@@ -252,12 +255,21 @@ describe('the shopping shared out between two commanders', () => {
     expect(screen.queryByTestId('haul-take-back')).toBeNull();
   });
 
-  it('opens shared the next time, stays so while one of them still flies, and can be undone', async () => {
+  // Two tests, as each opening of the page takes the machine a second or so.
+  it('opens shared the next time, and can be undone', async () => {
     await openWhere();
     await fireEvent.click(await screen.findByTestId('haul-share-it'));
     cleanup();
     await openWhere();
     expect(cards()).toHaveLength(2);
+    await press('haul-share-whole');
+    expect(await screen.findAllByTestId('edmc-for')).toHaveLength(2);
+    expect(screen.queryByTestId('haul-share')).toBeNull();
+  });
+
+  it('stays shared while one of them still flies, and looks for nothing else meanwhile', async () => {
+    await openWhere();
+    await fireEvent.click(await screen.findByTestId('haul-share-it'));
     await press('haul-share-send');
     await waitFor(() => expect(theRoutes.routes).toHaveLength(2));
     // One is through. An hour later the panel is opened again.
@@ -266,19 +278,14 @@ describe('the shopping shared out between two commanders', () => {
     );
     cleanup();
     const later = Date.now() + 60 * 60_000;
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(later);
     const asked = vi.mocked(api.getHaulSellersTogether).mock.calls.length;
     await openWhere();
     expect(cards()).toHaveLength(2);
+    // It looks, if it does, once it is known what is in EDMC.
+    await screen.findAllByTestId('edmc-sent');
     expect(api.getHaulSellersTogether).toHaveBeenCalledTimes(asked);
-    clock.mockRestore();
-    theRoutes.clear();
-    theRoutes.commanders = [TWO, ONE];
-    cleanup();
-    await openWhere();
-    await press('haul-share-whole');
-    expect(await screen.findAllByTestId('edmc-for')).toHaveLength(2);
-    expect(screen.queryByTestId('haul-share')).toBeNull();
   });
 
   it('is still offered beside "Send to ... too", where both would have bought it all', async () => {
@@ -459,14 +466,28 @@ describe('the order of the stops', () => {
     await waitFor(() =>
       expect(order()).toHaveTextContent('from Alioth to the'),
     );
-    expect(order()).toHaveTextContent(/, in 20 trips of 784 t\.$/u);
+    expect(order()).toHaveTextContent(
+      /: [\d.]+ ly once through\. It takes 20 trips of 784 t\.$/u,
+    );
     const now = [CROSBY, STILLMAN, FURUKAWA, DAEDALUS];
     expect(shown(where())).toEqual(now);
     await press('haul-show-on-map');
     const { buying } = keptStations()!;
-    expect(
-      buying.stations.flatMap((one) => (one.stop ? [one.name] : [])),
-    ).toEqual(now);
+    const onMap = buying.stations.filter((one) => one.stop);
+    expect(onMap.map((one) => one.name)).toEqual(now);
+    // The same way to each from the one before it, and no figure from elsewhere.
+    expect(onMap.map((one) => one.leg?.from)).toEqual([
+      'Alioth',
+      'stop 1',
+      'stop 2',
+      'stop 3',
+    ]);
+    const lines = [...where().querySelectorAll('.stop-head')];
+    for (const [index, { leg }] of onMap.entries())
+      expect(lines[index]).toHaveTextContent(
+        `${lightYears(leg!.ly)} from ${leg!.from}`,
+      );
+    expect(lines.at(-1)).toHaveTextContent('ly from stop 4');
     await press('edmc-send');
     await waitFor(() => expect(theRoutes.routes).toHaveLength(1));
     expect(sentTo(TWO.journal_fid)).toEqual(now);
@@ -522,11 +543,9 @@ describe('the order of the stops', () => {
     expect(await both('Deriv-Dar', 'Alioth')).toEqual(theirs);
   });
 
-  it('ends at the site, as the list does, though their carrier is nearer', async () => {
-    areIn('Sol', 'Sol');
+  /** One's carrier, in Alioth. */
+  function carrierInAlioth(): string {
     const at = found.stops[2].station;
-    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
-    theRoutes.commanders = [ONE];
     vi.mocked(api.getHaulCarriers).mockResolvedValue({
       ready: true,
       carriers: [
@@ -540,12 +559,119 @@ describe('the order of the stops', () => {
         } as HaulCarrierPlace,
       ],
     });
+    return 'ABC-011';
+  }
+  const end = () => within(where()).getByTestId('haul-bring-to');
+  const lastOf = (fid: string) =>
+    theRoutes.routes.find((one) => one.commander === fid)?.stops.at(-1)
+      ?.station;
+
+  it('ends at their carrier, in the list too, and stays so once it is sent', async () => {
+    areIn('Sol', 'Sol');
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    theRoutes.commanders = [ONE];
+    const carrier = carrierInAlioth();
     await openWhere();
     await waitFor(() =>
       expect(order()).toHaveTextContent(
-        'In the order of the shortest way from Sol to the build in Wregoe ZN-X c28-28, in 20 trips of 784 t.',
+        'In the order of the shortest way from Sol to your carrier in Alioth: 175.7 ly once through. It takes 20 trips of 784 t.',
       ),
     );
     expect(shown(where()).at(-1)).toBe(CROSBY);
+    expect(end()).toHaveTextContent(
+      `${carrier} Alioth 0 ly from stop 4 Your carrier. Bring what you bought here`,
+    );
+    await press('edmc-send');
+    await waitFor(() => expect(lastOf(ONE.journal_fid)).toBe(carrier));
+    expect(await screen.findByTestId('edmc-sent')).toHaveTextContent(
+      'stop 1 of 5',
+    );
+    // It has jumped since, which the site puts into the list: still the same one.
+    cleanup();
+    const [sent] = theRoutes.routes;
+    const moved = {
+      ...sent.stops.at(-1)!,
+      system: 'HR 3635',
+      system_id64: '5',
+    };
+    theRoutes.routes = [
+      { ...sent, done: 4, stops: [...sent.stops.slice(0, -1), moved] },
+    ];
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [],
+    });
+    await openWhere();
+    expect(await screen.findByTestId('edmc-sent')).toHaveTextContent(
+      'stop 5 of 5',
+    );
+    expect(end()).toHaveTextContent('HR 3635');
+    expect(end()).toHaveTextContent('Next');
+  });
+
+  it('says that the carrier is about to leave, and measures from where it goes', async () => {
+    areIn('Sol', 'Sol');
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    theRoutes.commanders = [ONE];
+    carrierInAlioth();
+    const [carrier] = (await api.getHaulCarriers()).carriers;
+    // Minutes are said whole, and never fewer than are left.
+    const leaves_at = new Date(Date.now() + 11.5 * 60_000).toISOString();
+    const jumpsTo = (id64: string, system_name: string) =>
+      vi.mocked(api.getHaulCarriers).mockResolvedValue({
+        ready: true,
+        carriers: [
+          {
+            ...carrier,
+            jump: {
+              system_id64: id64,
+              system_name,
+              leaves_at,
+              place: found.places![id64],
+            },
+          },
+        ],
+      });
+    jumpsTo(found.stops[0].station.system_id64, 'Sol');
+    await openWhere();
+    await waitFor(() => expect(end()).toHaveTextContent('once it has jumped'));
+    expect(order()).toHaveTextContent('to your carrier, which jumps to Sol: ');
+    // It is in Alioth until then, and the list says both.
+    expect(end()).toHaveTextContent(
+      /^ABC-011 Alioth [\d.]+ ly from stop 4 once it has jumped Your carrier\. Bring what you bought here\. Leaves for Sol in 1[12] min, at \d\d:\d\d/u,
+    );
+    // One that stays says neither.
+    cleanup();
+    carrierInAlioth();
+    await openWhere();
+    await waitFor(() => expect(end()).toHaveTextContent('ly from stop 4'));
+    expect(end()).not.toHaveTextContent(/jumped|Leaves/u);
+  });
+
+  it('ends at each one’s own, where both take the whole list', async () => {
+    areIn('Sol', 'Sol');
+    theRoutes.commanders = [ONE, TWO];
+    const carrier = carrierInAlioth();
+    await openWhere();
+    await waitFor(() => expect(end()).toHaveTextContent(carrier));
+    expect(end()).toHaveTextContent("Test Commander One's carrier. Bring");
+    const other = `Ends at the build in ${build.system_name}.`;
+    const keys = where().querySelector('[data-to-edmc]')!;
+    await waitFor(() => expect(keys).toHaveTextContent(other));
+    await fireEvent.click(screen.getAllByTestId('edmc-for')[0]);
+    await waitFor(() => expect(lastOf(ONE.journal_fid)).toBe(carrier));
+    const too = await screen.findByTestId('edmc-too');
+    expect(where()).toHaveTextContent(other);
+    // What goes to a carrier is on its way for the build as well.
+    expect(screen.getAllByTestId('haul-on-the-way')[0]).toHaveTextContent(
+      'Test Commander One is bringing',
+    );
+    await fireEvent.click(too);
+    await waitFor(() => expect(lastOf(TWO.journal_fid)).toBe(build.site_name));
+    // Both have it, and neither is asked to take it again.
+    await waitFor(() =>
+      expect(screen.getAllByTestId('edmc-sent')).toHaveLength(2),
+    );
+    expect(screen.queryByTestId('edmc-too')).toBeNull();
   });
 });

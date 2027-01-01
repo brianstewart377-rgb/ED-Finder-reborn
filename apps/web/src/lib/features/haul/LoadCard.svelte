@@ -84,6 +84,7 @@
     get holds() {
       return holds;
     },
+    load: true,
     get open() {
       return lookUp;
     },
@@ -123,12 +124,7 @@
   </p>
   {#if load.tonnes > 0}
     {#if inOrder && stops > 0}
-      <StopsToSend
-        answer={inOrder.answer}
-        order={inOrder.words}
-        commander={carrier.commander_name}
-        {bringTo}
-      />
+      <StopsToSend flown={inOrder} commander={carrier.commander_name} />
     {:else}
       {#if lookUp && search.isPending}
         <p role="status">Looking for the stops…</p>

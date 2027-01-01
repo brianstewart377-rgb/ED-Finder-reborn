@@ -60,6 +60,20 @@ export function stopsOf(
 export const isBringTo = ({ station, goods }: RouteStop): boolean =>
   !!station && !goods?.length;
 
+/** A fleet carrier's name in the game, "ABC-011". No building site has one. */
+const CALLSIGN = /^[A-Z0-9]{3}-[A-Z0-9]{3}$/u;
+
+/** That stop is a fleet carrier, which is the member's own. */
+export const isCarrier = (stop: RouteStop): boolean =>
+  isBringTo(stop) && CALLSIGN.test(stop.station ?? '');
+
+/** What there is to do where nothing is bought. */
+export const bringHere = (
+  stop: RouteStop,
+  carrier: string = 'Your carrier',
+): string =>
+  `${isCarrier(stop) ? `${carrier}. ` : ''}Bring what you bought here`;
+
 /** Whether these are the stops that were sent. Those sent before the list ended
  *  where the goods go are the same without that. */
 export function sameStops(

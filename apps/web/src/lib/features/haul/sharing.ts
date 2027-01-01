@@ -10,7 +10,7 @@ import type {
   HaulStop,
   MyRoute,
 } from '$lib/api/client';
-import { isBringTo } from '$lib/features/route/my-route.svelte';
+import { isBringTo, isCarrier } from '$lib/features/route/my-route.svelte';
 import { thisMinute } from '$lib/words/this-minute';
 import { asOf, buildNames } from './haul';
 import { inItsWords } from '$lib/api/in-its-words';
@@ -108,7 +108,7 @@ export function fetchedIn(
     told,
   }: {
     goods: readonly Pick<HaulGood, 'symbol' | 'to_buy'>[];
-    /** The builds that are looked at, and the member's carriers. */
+    /** The builds that are looked at. What goes to a carrier of theirs is for any. */
     markets: readonly number[];
     nameOf: (fid: string | null | undefined) => string | null;
     told: ReadonlyMap<string, readonly OnTheWay[]>;
@@ -120,7 +120,8 @@ export function fetchedIn(
       done < stops.length &&
       stops.some(
         (stop) =>
-          isBringTo(stop) && markets.includes(stop.market_id ?? Number.NaN),
+          isCarrier(stop) ||
+          (isBringTo(stop) && markets.includes(stop.market_id ?? Number.NaN)),
       ),
   );
   const found = new Map<string, OnTheWay[]>();

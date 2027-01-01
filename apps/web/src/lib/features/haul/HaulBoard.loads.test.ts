@@ -216,6 +216,24 @@ describe('a site bigger than a carrier', () => {
     expect(screen.getByTestId('haul-fit-panel')).toBeVisible();
   });
 
+  it('ends at its last stop where it is a load whose carrier is nowhere known, and not at the build', async () => {
+    theRoutes.commanders = [FIRST];
+    vi.mocked(api.getHaulSellersOfGoods).mockResolvedValue(
+      whereToBuy.within_150 as never,
+    );
+    await openOne();
+    const line = await within(load(ONE)).findByTestId('haul-stops-order');
+    expect(line).toHaveTextContent(
+      /^In the order of the shortest way: [\d.]+ ly from stop 1\./u,
+    );
+    await fireEvent.click(within(load(ONE)).getByTestId('haul-load-where'));
+    expect(
+      within(screen.getByTestId('haul-where-panel')).getByTestId(
+        'haul-stops-order',
+      ),
+    ).toHaveTextContent(line.textContent!);
+  });
+
   it('is for its own carrier in Where to buy too: two commanders do not share it out', async () => {
     theRoutes.commanders = [FIRST, SECOND];
     ships = [FIRST, SECOND].map(({ commander_name }) => ({
@@ -278,7 +296,7 @@ describe('a site bigger than a carrier', () => {
       commanders,
     } as never);
     const words =
-      "In the order of the shortest way from Sol to Test Commander One's carrier in Alioth, in 13 trips of 1,232 t.";
+      "In the order of the shortest way from Sol to Test Commander One's carrier in Alioth: 175.7 ly once through. It takes 13 trips of 1,232 t.";
     const [furukawa, daedalus, crosby, stillman] = four.stops.map(
       ({ station }) => station.market_id,
     );

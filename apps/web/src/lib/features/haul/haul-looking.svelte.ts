@@ -406,10 +406,7 @@ export function createHaulLooking({
       told,
       fetchedIn(twoFly ? route.routes : [], {
         goods: table?.goods ?? [],
-        markets: [
-          ...these.map((build) => build.market_id),
-          ...(answer?.carriers ?? []).map((one) => Number(one.carrier_id)),
-        ],
+        markets: these.map((build) => build.market_id),
         nameOf: (fid) =>
           route.commanders.find((one) => one.journal_fid === fid)
             ?.commander_name ?? null,
