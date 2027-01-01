@@ -34,7 +34,8 @@ export function findNearHref(id64: string, search: string | null): string {
 
 /**
  * Haul, with Where to buy open on one of its searches: a build's market number,
- * "together" for the builds that are ticked, "load" for a carrier load, or for
+ * "together" for the builds that are ticked, "here:" and the system for those
+ * in one system, "load" for a carrier load, or for
  * planned builds "plan:" and the step's id, or "planned:" and the system's number.
  */
 export function whereToBuyHref(search: string, id64?: string | null): string {

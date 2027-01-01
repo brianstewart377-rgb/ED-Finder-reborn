@@ -101,7 +101,7 @@
     <!-- Narrow, the list is this line until it is asked for: the goods are
          what the page is about, and they stand under it. -->
     <div class="haul-list-line kit-panel" bind:this={listLine}>
-      <p>{countedText} ticked</p>
+      <p>{countedText} ticked{at.inHere}</p>
       <Key
         aria-expanded={listOpen}
         aria-controls="haul-list"
@@ -154,7 +154,7 @@
             onclick={() => choose('all')}
             data-testid="haul-all"
           >
-            <strong>Ticked builds</strong>
+            <strong>Ticked builds{at.inHere}</strong>
             <span
               >{countedText} · {tonnes(together?.left_t ?? 0)} still to deliver</span
             >

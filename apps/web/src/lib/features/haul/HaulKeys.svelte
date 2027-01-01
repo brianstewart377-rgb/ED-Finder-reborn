@@ -40,7 +40,7 @@
       ? buildTitle(chosenBuild)
       : allPlanned.length > 0
         ? `what is planned in ${active?.name}`
-        : 'the ticked builds',
+        : `the ticked builds${at.inHere}`,
   );
   // While they fly from shop to shop the stops are what the page is about.
   const route = createMyRoute();
@@ -83,7 +83,7 @@
     aria-expanded={panel === 'where'}
     aria-label={`Where to buy for ${whereTitle}`}
     title={somethingToBuy
-      ? `Where to buy what ${chosenBuild ? 'this build' : 'the ticked builds'} still need${chosenBuild ? 's' : ''}`
+      ? `Where to buy what ${chosenBuild ? 'this build' : `the ticked builds${at.inHere}`} still need${chosenBuild ? 's' : ''}`
       : 'Nothing is left to buy'}
     disabled={!somethingToBuy}
     onclick={onwhere}

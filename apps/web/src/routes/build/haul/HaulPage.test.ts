@@ -7,7 +7,15 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import * as api from '$lib/api/client';
 import type { HaulAnswer } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
@@ -177,6 +185,37 @@ describe('Haul, in the Build tab', () => {
       ),
     );
     expect(await systemShown()).toBe(SECOND);
+  });
+
+  it('says in the address which ticks it adds up, and opens on them when it is loaded again', async () => {
+    // Both builds were read lately, and so are ticked.
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: Date.parse(haul.builds[0].read_at),
+    });
+    onTestFinished(() => void vi.useRealTimers());
+    const only = { replaceState: true, keepFocus: true, noScroll: true };
+    const side = (name: RegExp) => screen.findByRole('button', { name });
+    renderPage();
+    expect(await side(/^All ticked/u)).toHaveAttribute('aria-pressed', 'true');
+    // Another system is opened, and still every tick counts.
+    await fireEvent.change(screen.getByTestId('haul-system-select'), {
+      target: { value: SECOND },
+    });
+    expect(goto).toHaveBeenLastCalledWith(
+      `/build/haul?system=${SECOND}&ticked=all`,
+      only,
+    );
+    await fireEvent.click(await side(/^This system/u));
+    expect(goto).toHaveBeenLastCalledWith(`/build/haul?system=${SECOND}`, only);
+    await fireEvent.click(await side(/^All ticked/u));
+    const left = mockedPage.url.search;
+    cleanup();
+    renderPage(left);
+    expect(await side(/^All ticked/u)).toHaveAttribute('aria-pressed', 'true');
+    cleanup();
+    renderPage(`?system=${SECOND}`);
+    expect(await side(/^This system/u)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it.each(['', '?system=junk'])(

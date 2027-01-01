@@ -1539,7 +1539,10 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue(twoKnownSystems());
     localStorage.setItem('edfinder.haul.system', '10477373803');
     render(HaulBoard, { system: '148100877195' });
-    await screen.findByTestId('haul-table');
+    // Its only build was not read for a fortnight: it is not ticked.
+    expect(await screen.findByTestId('haul-nothing-to-add')).toHaveTextContent(
+      'No build in Col 285 Sector BW-U c3-5 is ticked. Tick the ones to add up in the list.',
+    );
     expect(
       (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
     ).toBe('148100877195');
