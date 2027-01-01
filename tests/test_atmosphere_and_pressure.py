@@ -51,8 +51,8 @@ from shared_contracts.surface_pressure import (  # noqa: E402
 )
 from tests.test_galaxy_scores import galaxy, template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL, Galaxy, fill_classes  # noqa: E402
+from v3_spansh.adapter import SpanshAdapter  # noqa: E402
 from v3_spansh.contracts import COPY_COLUMNS  # noqa: E402
-from v3_spansh_classified.adapter import ClassifiedSpanshAdapter  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 THAILE = 31639717276
@@ -66,7 +66,7 @@ def real_records() -> dict[int, dict]:
 
 def stored_bodies(record: dict) -> dict[str, dict]:
     """Each body's row as the import writes it to the database, by name."""
-    batch = ClassifiedSpanshAdapter(
+    batch = SpanshAdapter(
         source_id=40, source_run_id=UUID(int=40), observed_at=datetime(2026, 11, 13, tzinfo=timezone.utc),
     ).adapt_system(record)
     rows = [dict(zip(COPY_COLUMNS["bodies"], row, strict=True)) for row in batch.rows["bodies"]]
