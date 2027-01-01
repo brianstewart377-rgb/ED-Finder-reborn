@@ -94,6 +94,9 @@ export type WhereToBuy = Readonly<{
   /** Where the goods go after the last stop, as the list in EDMC has it. Not known of a
    * search that was kept before that came along. */
   then?: readonly BringTo[];
+  /** Who shops, by their Frontier ID: the order is from where they are. Not known of a
+   * search that was kept before that came along. */
+  shopper?: string | null;
 }>;
 /** The carrier that a load is for, or a building site: `market` is its number. */
 export type BringTo = Readonly<{

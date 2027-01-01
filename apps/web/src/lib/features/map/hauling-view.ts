@@ -111,8 +111,9 @@ export type ShoppingList = Readonly<{
   done: number;
   /** Where the goods go after the last of them, as Haul and EDMC have it. */
   then: readonly BringTo[];
-  /** It is for the commander the page goes by, and not the other one's list. */
-  theirs: boolean;
+  /** Who shops, by their Frontier ID, as Haul or the list in EDMC has it; null where
+   * neither says: then it is whoever the page goes by. */
+  shopper: string | null;
   /** The search in this tab is of just this shopping. */
   searched: boolean;
 }>;
@@ -143,7 +144,9 @@ function withoutFull(list: MyRoute, haul: HaulAnswer | null): MyRoute {
  * order and its end, as that is what the plugin takes them along; or Haul's search that
  * this tab holds, where that is newer. `asked`: the page was opened on the search. Then
  * it is that shopping, and a list of a part of it, or of something else, does not take
- * its place. The other commander's list is shown only where there is nothing else. */
+ * its place. A search is of the one it was made for, who need not be the one the page
+ * goes by: it is their list that it is held against. What the other commander buys is
+ * shown where the one the page goes by has nothing in EDMC. */
 export function shoppingList({
   buying,
   asked,
@@ -162,12 +165,22 @@ export function shoppingList({
   const lists = routes.filter(
     (one) => one.kind === 'buying' && shopsOf(one).length > 0,
   );
-  const own =
-    lists.find((one) => one.commander === whose) ??
+  const listOf = (fid: string | null): MyRoute | null =>
+    lists.find((one) => one.commander === fid) ??
     lists.find((one) => !one.commander) ??
     // Nobody can say who it is: then any list may be theirs.
-    (whose === null ? (lists[0] ?? null) : null);
+    (fid === null ? (lists[0] ?? null) : null);
   const stops = buying ? stopsOf(buying) : [];
+  const shopper = (stops.length ? buying?.shopper : null) ?? whose;
+  /** The search is the other commander's, the page was not opened on it, and the one it
+   * goes by has shopping of their own. */
+  const pagesOwn =
+    asked || shopper === whose
+      ? null
+      : (lists.find(
+          (one) => one.commander === whose && one.done < one.stops.length,
+        ) ?? null);
+  const own = pagesOwn ?? listOf(shopper);
   const isLater = (one: MyRoute): boolean =>
     buying !== null && Date.parse(one.sent_at) > Date.parse(buying.searchedAt);
   const inSearch = (one: MyRoute): boolean =>
@@ -187,6 +200,7 @@ export function shoppingList({
   if (
     buying &&
     stops.length &&
+    !pagesOwn &&
     (!own || !isLater(own) || (asked && !isWhole(own)))
   ) {
     const since = lists.filter((one) => isLater(one) && inSearch(one));
@@ -217,7 +231,7 @@ export function shoppingList({
       })),
       done: stops.length - ahead.length,
       then: buying.then ?? [],
-      theirs: true,
+      shopper: buying.shopper ?? null,
       searched: true,
     };
   }
@@ -260,7 +274,7 @@ export function shoppingList({
         name: system,
         market: market_id ?? null,
       })),
-    theirs: own !== null,
+    shopper: sent.commander ?? null,
     searched,
   };
 }
@@ -283,6 +297,8 @@ export function waitingBuilds(
 export type HaulingGiven = Readonly<{
   me: MapSystem | null;
   here: string;
+  /** Who shops, where that is not the one the page goes by, and where they are. */
+  shopper: Readonly<{ name: string; at: MapSystem | null }> | null;
   list: ShoppingList | null;
   /** Null until it is read, or where it could not be. */
   haul: HaulAnswer | null;
@@ -331,7 +347,7 @@ function unplaced(names: readonly string[]): string | null {
 }
 
 export function haulingView(given: HaulingGiven): HaulingView {
-  const { me, list, haul, off, now } = given;
+  const { me, shopper, list, haul, off, now } = given;
   const placed = (
     id64: string | null | undefined,
     name: string,
@@ -420,8 +436,8 @@ export function haulingView(given: HaulingGiven): HaulingView {
       .map(({ one }) => one.callsign);
 
   // -- the way -----------------------------------------------------------------
-  /** The other commander's list does not begin where this one is. */
-  const start = list?.theirs ? me : null;
+  /** Where the one who shops is, as in Haul: the order of the stops goes by that. */
+  const start = shopper ? shopper.at : me;
   const last =
     onMap.at(-1)?.system ?? (list?.done && !stops.length ? start : null);
   /** After the last stop: where Haul and EDMC have it that the goods go; null where
@@ -497,6 +513,19 @@ export function haulingView(given: HaulingGiven): HaulingView {
             name: me.name,
             more: given.here,
             rank: 0,
+            named: true,
+          },
+        ]
+      : []),
+    ...(shopper?.at && way.length > 1 && shopper.at.id64 !== me?.id64
+      ? [
+          {
+            id64: shopper.at.id64,
+            at: at(shopper.at),
+            sign: 'me' as const,
+            name: shopper.at.name,
+            more: `${shopper.name} was last seen here`,
+            rank: 0.5,
             named: true,
           },
         ]
@@ -719,6 +748,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
   // -- the first look ----------------------------------------------------------
   const others = [
     ...(me ? [me] : []),
+    ...(start && way.length > 1 ? [start] : []),
     ...end,
     ...fleet.flatMap(({ system, to }) => [system, to]),
     ...sites.map(({ system }) => system),
@@ -781,8 +811,9 @@ export function haulingView(given: HaulingGiven): HaulingView {
           way.length < 2
             ? null
             : leaves(
-                !start &&
-                  `It begins at stop ${onMap[0].stop.number}: ${list!.theirs ? 'where you are is not known' : 'the list is not of the commander this page goes by'}.`,
+                !start
+                  ? `It begins at stop ${onMap[0].stop.number}: it is not known where ${shopper ? `${shopper.name} is` : 'you are'}.`
+                  : shopper && `It begins where ${shopper.name} was last seen.`,
                 ...leftOut,
               ),
       },

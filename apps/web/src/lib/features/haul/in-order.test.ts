@@ -180,6 +180,29 @@ describe('the order of the stops', () => {
     );
   });
 
+  it('says who shops: the one it is asked for, the carrier’s owner, or the one picked', () => {
+    const twos = carrierIn('Alioth', TWO.commander_name);
+    const two = known({ commanders: [ONE, TWO], carriers: [twos] });
+    const shops = (bringTo: readonly RouteStop[], fid: string | null = null) =>
+      inOrder(found, bringTo, two, { fid, first: ONE.journal_fid }).shops;
+    expect(shops([SITE])).toBe(ONE.journal_fid);
+    expect(shops(carrierToBringTo(twos))).toBe(TWO.journal_fid);
+    expect(shops([SITE], TWO.journal_fid)).toBe(TWO.journal_fid);
+    // Also where the order is that of a list that was sent.
+    const sent = list(stopsOf(found), { commander: TWO.journal_fid });
+    expect(
+      inOrder(
+        found,
+        carrierToBringTo(twos),
+        { ...two, lists: [sent] },
+        {
+          fid: null,
+          first: ONE.journal_fid,
+        },
+      ).shops,
+    ).toBe(TWO.journal_fid);
+  });
+
   it('says how many trips are counted, by the hold of the one who shops', () => {
     const hold = (commander_name: string, hold_size_t: number) => ({
       commander_name,

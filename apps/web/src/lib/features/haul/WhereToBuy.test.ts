@@ -1632,7 +1632,13 @@ describe('showing the stations on the map', () => {
     expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
   });
 
-  it('hands the map the carrier where the list ends there, and not the building site', async () => {
+  it('hands the map the carrier where the list ends there, and who shops', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue({
+      routes: [],
+      commanders: [
+        { journal_fid: 'F1000011', commander_name: 'Test Commander' },
+      ],
+    });
     render(WhereToBuy, {
       marketId: SITE,
       needs: wanted(),
@@ -1659,9 +1665,10 @@ describe('showing the stations on the map', () => {
     });
     await findStations();
     await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
-    expect(keptStations()!.buying.then).toEqual([
-      { id64: String(sol.id64), name: 'Sol', market: 3700000011 },
-    ]);
+    expect(keptStations()!.buying).toMatchObject({
+      then: [{ id64: String(sol.id64), name: 'Sol', market: 3700000011 }],
+      shopper: 'F1000011',
+    });
   });
 
   it('says to the map which search it was, and that the need has changed since', async () => {

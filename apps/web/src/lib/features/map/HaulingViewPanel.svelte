@@ -158,9 +158,11 @@
         onpick={() => {}}
       />
       <p class="quiet">
-        {#if list && !list.theirs}
-          This commander has no list in EDMC. The one here is of {hauling.listOf ??
-            'another'}, and its way begins at its first stop.
+        {#if hauling.shopper}
+          These stops are for {hauling.shopper.name}: the way begins {hauling
+            .shopper.at
+            ? 'where that commander was last seen'
+            : 'at the first stop, as it is not known where that commander is'}.
         {:else}
           The way begins where this commander is, and a list in EDMC is theirs.
         {/if}
@@ -195,7 +197,9 @@
     {#if view.next.length}
       <p class="quiet from" data-testid="map-list-from">
         {#if list?.from === 'haul'}
-          Your search in Haul at {whenSearched(list.at, now)}.
+          Your search in Haul{hauling.shopper
+            ? ` for ${hauling.shopper.name}`
+            : ''} at {whenSearched(list.at, now)}.
         {:else if list}
           The list in EDMC{hauling.listOf ? ` of ${hauling.listOf}` : ''}, sent
           at {whenSearched(list.at, now)}.

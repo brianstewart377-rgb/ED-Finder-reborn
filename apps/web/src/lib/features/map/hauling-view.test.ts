@@ -179,6 +179,7 @@ const haulOf = (more: Partial<HaulAnswer> = {}): HaulAnswer => ({
 const given = (more: Partial<HaulingGiven> = {}): HaulingGiven => ({
   me: null,
   here: 'You are here',
+  shopper: null,
   list: list(BUYING),
   haul: haulOf(),
   builds: [],
@@ -278,6 +279,28 @@ describe('which stops', () => {
     expect(list(BUYING, [part], true)!.from).toBe('haul');
   });
 
+  it('are of the one the search was made for, and held against that one’s list', () => {
+    const forTwo = { ...BUYING, shopper: TWO };
+    expect(list(forTwo, [], true)!.shopper).toBe(TWO);
+    // The page goes by One. Two has sent these stops, and is past the first.
+    const twos = sent({ commander: TWO, route_id: 'two' });
+    for (const asked of [false, true])
+      expect(list(forTwo, [twos], asked)).toMatchObject({
+        from: 'edmc',
+        route: 'two',
+        done: 1,
+        shopper: TWO,
+      });
+    // One's own shopping is shown where the search was not asked for.
+    const ones = another({ sent_at: minutes(-50) });
+    expect(list(forTwo, [ones], true)).toMatchObject({
+      from: 'haul',
+      shopper: TWO,
+    });
+    expect(list(forTwo, [ones])).toMatchObject({ from: 'edmc', shopper: ONE });
+    expect(list(forTwo, [{ ...ones, done: 1 }])!.from).toBe('haul');
+  });
+
   it('do not end at a building site that is full, as in Haul', () => {
     const site = (market_id: number) => ({
       system_id64: '32',
@@ -314,10 +337,9 @@ describe('which stops', () => {
     const others = sent({ commander: TWO, done: 0 });
     expect(list(BUYING, [others])).toMatchObject({
       from: 'haul',
-      theirs: true,
+      shopper: null,
     });
-    expect(list(null, [others])).toMatchObject({ from: 'edmc', theirs: false });
-    expect(list(null, [others], false, TWO)!.theirs).toBe(true);
+    expect(list(null, [others])).toMatchObject({ from: 'edmc', shopper: TWO });
     // Where nobody knows who it is, or whose the list is, it is not said to be another's.
     expect(
       shoppingList({
@@ -326,8 +348,8 @@ describe('which stops', () => {
         routes: [others],
         whose: null,
       }),
-    ).toMatchObject({ from: 'edmc', theirs: true });
-    expect(list(null, [sent({ commander: null })])!.theirs).toBe(true);
+    ).toMatchObject({ from: 'edmc' });
+    expect(list(null, [sent({ commander: null })])!.shopper).toBeNull();
   });
 
   it('are EDMC’s where there is no search, with where the goods go after them', () => {
@@ -473,22 +495,39 @@ describe('the way', () => {
     // Nobody knows where they are: the light years are from the first stop on.
     expect(round({ me: null })).toEqual([
       '166.1 ly',
-      'It begins at stop 1: where you are is not known.',
+      'It begins at stop 1: it is not known where you are.',
     ]);
   });
 
-  it('does not begin where this commander is where the list is the other one’s', () => {
-    const view = haulingView(
-      given({ me: ME, list: list(null, [sent({ commander: TWO, done: 0 })]) }),
+  it('begins where the one who shops is, as in Haul, or else at the first stop', () => {
+    const name = 'Test Commander Two';
+    const there = { ...ME, id64: '6', name: 'Place Of Two', z: -90 };
+    const by = (at: typeof ME | null, more: Partial<HaulingGiven> = {}) =>
+      haulingView(
+        given({ me: ME, list: forCarrier, shopper: { name, at }, ...more }),
+      );
+    const known = by(there);
+    expect(along(known)).toEqual([-90, -82.72, 0, -20.66]);
+    expect(known.way).toBe('180 ly');
+    expect(row(known, 'round').note).toBe(
+      'It begins where Test Commander Two was last seen.',
     );
-    expect(along(view)).toEqual([-82.72, 0, -20.66]);
-    expect(row(view, 'round').note).toBe(
-      'It begins at stop 1: the list is not of the commander this page goes by.',
-    );
-    const done = sent({ commander: TWO, done: 3 });
-    expect(
-      haulingView(given({ me: ME, list: list(null, [done]) })).marks.path,
-    ).toBeNull();
+    // Both of them have their sign: the way does not begin at nothing.
+    expect(signs(known).filter(([sign]) => sign === 'me')).toEqual([
+      ['me', 'Test Place', 'You are here'],
+      ['me', 'Place Of Two', 'Test Commander Two was last seen here'],
+    ]);
+    const unknown = by(null);
+    expect(along(unknown)).toEqual([-82.72, 0, -20.66]);
+    expect(unknown.way).toBeNull();
+    expect(row(unknown, 'round')).toMatchObject({
+      count: '166.1 ly',
+      note: 'It begins at stop 1: it is not known where Test Commander Two is.',
+    });
+    // All is bought, and nobody knows where they are: there is no way to draw.
+    const done = list(null, [sent({ commander: TWO, done: 3 })]);
+    expect(by(null, { list: done }).marks.path).toBeNull();
+    expect(along(by(there, { list: done }))).toEqual([-90, -20.66]);
   });
 
   it('ends where the carrier is about to jump to, as in Haul', () => {

@@ -14,11 +14,12 @@ import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
+import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { createMyRoute } from '$lib/features/route/my-route.svelte';
 import type { WhereToBuy } from '$lib/galaxy-map/where-to-buy';
 import type { Place } from '$lib/spatial/apart';
 import { thisMinute } from '$lib/words/this-minute';
-import { shoppingList, waitingBuilds } from './hauling-view';
+import { shoppingList, waitingBuilds, type HaulingGiven } from './hauling-view';
 
 /** The most systems whose place is asked for at once: the API's own limit. */
 const PLACES_ASKED_FOR = 200;
@@ -29,7 +30,7 @@ export function createMyHauling(
   /** Haul's search that this tab holds, and whether the page was opened on it. */
   handed: () => Readonly<{ buying: WhereToBuy | null; asked: boolean }>,
   /** Whom the page goes by, by their Frontier ID; and whether that is known. */
-  where: Readonly<{ whose: string | null; settled: boolean }>,
+  where: Pick<LastSeen, 'whose' | 'settled' | 'each' | 'named'>,
 ) {
   const session = fromStore(auth);
   const choices = fromStore(buildChoices);
@@ -83,6 +84,20 @@ export function createMyHauling(
         })
       : null,
   );
+  const shopper = $derived.by((): HaulingGiven['shopper'] => {
+    const fid = list?.shopper ?? null;
+    if (fid === null || where.whose === null || fid === where.whose)
+      return null;
+    const seen = where.each.find((one) => one.fid === fid);
+    return {
+      name:
+        where.named(fid) ??
+        route.commanders.find(({ journal_fid }) => journal_fid === fid)
+          ?.commander_name ??
+        'your other commander',
+      at: seen?.place ? { ...seen.system, ...seen.place, star: null } : null,
+    };
+  });
   /** By the day: which builds count goes by how many days ago they were read. */
   const waiting = $derived(waitingBuilds(haul, choices.current, thisMinute()));
 
@@ -154,6 +169,10 @@ export function createMyHauling(
     },
     get list() {
       return list;
+    },
+    /** Who shops, where that is not the one the page goes by. */
+    get shopper() {
+      return shopper;
     },
     /** Whose list in EDMC it is, where that does not go without saying. */
     get listOf(): string | null {

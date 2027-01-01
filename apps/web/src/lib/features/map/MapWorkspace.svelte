@@ -631,6 +631,7 @@
       ? haulingView({
           me: hauling.visitor ? null : lifeMe,
           here,
+          shopper: hauling.shopper,
           list: hauling.list,
           haul: hauling.haul,
           builds: hauling.builds,

@@ -108,7 +108,7 @@ const STATIONS: StationToBuyAt[] = [
   ...one,
 }));
 /** What Show on map in Haul does. */
-const hand = (stations = STATIONS) =>
+const hand = (stations = STATIONS, shopper?: string) =>
   keepStations('account-a', 'load', {
     searchedAt: later(-30),
     changed: false,
@@ -120,6 +120,7 @@ const hand = (stations = STATIONS) =>
     left: [],
     stations,
     places: PLACES,
+    ...(shopper ? { shopper } : {}),
   });
 const sent = (
   done = 0,
@@ -453,37 +454,39 @@ describe('the Hauling view', () => {
     expect(card).not.toHaveTextContent('Stop 1');
   });
 
-  it('says whose list it is where it is not of the commander the page goes by', async () => {
-    const seen = {
-      place: { x: 0, y: 0, z: 0 },
-      system: { id64: '10477373803', name: 'Sol' },
-      seen_at: later(0),
-      source: 'plugin',
+  it('begins where the one is that the search was made for, and says who', async () => {
+    const seen = (one: typeof ONE, id64: string, name: string, x: number) => ({
+      place: { x, y: 0, z: 0 },
+      system: { id64, name },
+      seen_at: later(-5),
+      source: 'plugin' as const,
       longest_jump: null,
-    } as const;
+      ...one,
+    });
+    const one = seen(ONE, '10477373803', 'Sol', 0);
+    const two = seen(TWO, '78', 'Place Of Two', -30);
     vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
-      ...seen,
-      commanders: [
-        {
-          ...seen,
-          ...ONE,
-          commander: ONE.commander_name,
-          fid: ONE.journal_fid,
-        },
-        {
-          ...seen,
-          ...TWO,
-          commander: TWO.commander_name,
-          fid: TWO.journal_fid,
-        },
-      ],
+      ...one,
+      commanders: [one, two].map(({ commander_name, ...rest }) => ({
+        ...rest,
+        commander: commander_name,
+      })),
     } as never);
-    sent(0, { commander: TWO.journal_fid });
-    open(HAULING);
-    await theMap();
-    await screen.findByTestId('map-list-from');
+    hand(STATIONS, TWO.journal_fid);
+    open('/map?buy=load');
+    const map = await theMap();
+    await read();
     expect(screen.getByTestId('map-goes-by')).toHaveTextContent(
-      'This commander has no list in EDMC. The one here is of Test Commander Two, and its way begins at its first stop.',
+      /Goes by Test Commander One.*These stops are for Test Commander Two: the way begins where that commander was last seen\./u,
+    );
+    expect(screen.getByTestId('map-list-from')).toHaveTextContent(
+      'Your search in Haul for Test Commander Two at',
+    );
+    expect(document.querySelector('[data-map-note="round"]')).toHaveTextContent(
+      'It begins where Test Commander Two was last seen.',
+    );
+    expect([...map.systems.values()].map(({ name }) => name)).toContain(
+      'Place Of Two',
     );
   });
 

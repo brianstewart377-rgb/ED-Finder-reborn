@@ -201,6 +201,7 @@
         name: system,
         market: market_id ?? null,
       })),
+      shopper: whole.shops,
     });
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
     void goto(mapHref(null, null, String(search)));
