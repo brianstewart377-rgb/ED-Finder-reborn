@@ -48,6 +48,7 @@
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import TripWaits from '$lib/features/route/TripWaits.svelte';
   import { timeZone } from '$lib/features/map/flight-log.svelte';
+  import { LAYERS_VIEW, mapHref } from '$lib/features/map/map-href';
   import { createTrips } from '$lib/features/map/trips.svelte';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
   import PlaceNotKnown from '$lib/features/last-seen/PlaceNotKnown.svelte';
@@ -495,11 +496,9 @@
       {#if placed.length > 0}
         <CarriersNow
           carriers={placed}
-          href={resolve(
-            (haul?.builds.length
-              ? '/build/haul?open=carrier'
-              : '/map') as '/build/haul',
-          )}
+          href={haul?.builds.length
+            ? resolve('/build/haul?open=carrier' as '/build/haul')
+            : mapHref(null, null, null, LAYERS_VIEW)}
           {now}
         />
       {:else if carriers.isPending}

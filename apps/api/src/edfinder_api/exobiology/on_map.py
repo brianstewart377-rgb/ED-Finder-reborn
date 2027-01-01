@@ -11,10 +11,12 @@ Read when the map asks for it, from two places and no others:
 
 At most ``UNSOLD_MAX`` systems with something on board or lost, the best paid first, and
 ``my_samples.SOLD_SYSTEMS_MAX`` where all was sold, the newest first: 500 in all. A statement is
-ended after ``STATEMENT_TIMEOUT_MS``.
+ended after ``STATEMENT_TIMEOUT_MS``. Where that is not enough the map is told of none of
+them (``in_time``): what is on board is said all the same.
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -22,11 +24,14 @@ import uuid
 
 import asyncpg
 
+from edfinder_api.config import log
 from edfinder_api.exobiology import my_samples, targets
 from edfinder_api.journal.flight_log import systems_sql
 
 UNSOLD_MAX: Final = 300
 STATEMENT_TIMEOUT_MS: Final = 5_000
+# And all of it after this: it comes after what my_samples reads, which has its own time.
+SECONDS: Final = 6.0
 
 
 @dataclass(frozen=True)
@@ -79,3 +84,14 @@ async def read(connection: asyncpg.Connection, schema: str, account_id: uuid.UUI
                 if (at := targets.position_of(row["star_pos"])) and row["system_name"]:
                     places[row["system_id64"]] = Place(row["system_name"], at)
     return OnMap(places, sold)
+
+
+async def in_time(connection: asyncpg.Connection, schema: str, account_id: uuid.UUID,
+                  samples: my_samples.Read) -> OnMap | None:
+    """The same; None where that took too long."""
+    try:
+        async with asyncio.timeout(SECONDS):
+            return await read(connection, schema, account_id, samples)
+    except (asyncpg.QueryCanceledError, TimeoutError):
+        log.warning("exobiology: the places of a member's samples were not read in time")
+        return None

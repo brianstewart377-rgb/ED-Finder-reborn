@@ -350,7 +350,7 @@ class ExobiologyMySamples(_Model):
     # and whether it has ever sent any of their exploration.
     plugin_heard_at: Optional[datetime] = None
     plugin_sends: bool = False
-    # Only where it was asked for.
+    # Only where it was asked for, and could be read in time.
     on_map: Optional[ExobiologySamplesOnMap] = None
 
 
@@ -513,7 +513,7 @@ async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID, galaxy: str | N
     try:
         async with pool.acquire() as connection:
             found = await my_samples.read(connection, account_id, where_sold=galaxy is not None)
-            there = await on_map.read(connection, galaxy, account_id, found) if galaxy else None
+            there = await on_map.in_time(connection, galaxy, account_id, found) if galaxy else None
         result = await run_cpu_bound(my_samples_answer, found, there)
     except (asyncpg.exceptions.QueryCanceledError, TimeoutError, my_samples.TooManyLines, CpuWorkBusy) as error:
         log.warning("exobiology: a member's samples could not be read: %s", failures.where(error))

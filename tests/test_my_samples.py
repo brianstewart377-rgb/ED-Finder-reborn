@@ -1139,7 +1139,7 @@ def ask(monkeypatch):
 
     monkeypatch.setattr(targets_route, "get_request_user", who_is_asking)
 
-    def get(reads, signed_in=True):
+    def get(reads, signed_in=True, query=""):
         monkeypatch.setattr(my_samples, "read", reads)
         app = FastAPI()
         app.state.limiter = limiter
@@ -1148,7 +1148,7 @@ def ask(monkeypatch):
 
         async def run():
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://exo.test") as client:
-                return await client.get("/api/v1/exobiology/my-samples",
+                return await client.get(f"/api/v1/exobiology/my-samples{query}",
                                         headers={"X-Test-Member": "1"} if signed_in else {})
         return asyncio.run(run())
     yield get
@@ -1167,6 +1167,23 @@ def test_the_address_is_for_the_member_alone(ask):
     response = ask(reads)
     assert response.json() == recorded() and asked == [uuid.UUID(int=7)]
     assert response.headers["cache-control"] == "private, no-store"
+
+
+@pytest.mark.parametrize("trouble", [asyncpg.exceptions.QueryCanceledError("canceled"), TimeoutError()])
+def test_places_that_take_too_long_leave_the_samples(ask, monkeypatch, trouble):
+    async def reads(_, account_id, where_sold):
+        assert where_sold is True
+        return j.read_from(j.STORY, where_sold=True)
+
+    async def slow(*_):
+        raise trouble
+
+    async def galaxy(_):
+        return "v3_gen_1"
+    monkeypatch.setattr(route, "_galaxy", galaxy)
+    monkeypatch.setattr(on_map, "read", slow)
+    response = ask(reads, query="?on_map=true")
+    assert response.status_code == 200 and response.json() == recorded()
 
 
 @pytest.mark.parametrize("trouble", [

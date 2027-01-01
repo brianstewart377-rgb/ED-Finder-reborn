@@ -21,8 +21,17 @@ import {
 } from '$lib/features/exobiology/exobiology';
 import { bySystem, payMeans } from '$lib/features/exobiology/flown-past';
 import { leg } from '$lib/features/exobiology/good-order';
-import { lostBySystem, takenOf } from '$lib/features/exobiology/lost';
-import { credits, placeOf } from '$lib/features/exobiology/my-samples';
+import {
+  lostBySystem,
+  NOT_CHECKED_SHORT,
+  NOT_KNOWN_SHORT,
+  takenOf,
+} from '$lib/features/exobiology/lost';
+import {
+  credits,
+  olderInShort,
+  placeOf,
+} from '$lib/features/exobiology/my-samples';
 import { allOnBoard } from '$lib/features/exobiology/renewed';
 import { carrierFirst, carrierName } from '$lib/features/exobiology/selling';
 import {
@@ -116,6 +125,8 @@ export type ViewGiven = Readonly<{
   marked: Readonly<Record<string, ExobiologyMark>>;
   /** Null until it is read, or where it could not be. */
   holding: ExobiologyHolding | null;
+  /** Why some of it may be sold though their journals go on (as-of.ts). */
+  maybeSold: string | null;
   onMap: ExobiologySamplesOnMap | null;
   passed: ExobiologyFlownPast | null;
   sell: ExobiologySellingPlaces | null;
@@ -366,8 +377,18 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
     passed: onTheMap(past, Infinity),
     sold: onTheMap(sold, MOST.sold),
   };
+  const older = (holding?.older ?? []).filter((one) => one.samples_total > 0);
+  /** What a death took was not worked out in time. */
+  const notKnown = (holding?.taken_not_known ?? []).length > 0;
+  /** The samples came, and where they are did not. */
+  const noPlaces =
+    !onMap &&
+    (aboard.length > 0 || lost.length > 0) &&
+    'Where your samples are could not be looked up just now.';
   const missing = (found: readonly Found[], most: number): number =>
-    found.slice(0, most).filter((one) => one.place === null).length;
+    !onMap && found !== past && found !== targets
+      ? 0
+      : found.slice(0, most).filter((one) => one.place === null).length;
   const number = (one: Found): number =>
     targets.findIndex(({ id64 }) => id64 === one.id64) + 1;
   const RANK = { target: 1, lost: 2, aboard: 3, passed: 4, sold: 6 };
@@ -469,8 +490,10 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
     aboard: !holding
       ? '…'
       : holding.samples_total === 0
-        ? 'Nothing'
-        : `${holding.samples_without_price > 0 || (holding.older ?? []).length > 0 ? 'at least ' : ''}${credits(holding.samples_cr)}`,
+        ? older.length
+          ? 'not known'
+          : 'Nothing'
+        : `${holding.samples_without_price > 0 || older.length ? 'at least ' : ''}${credits(holding.samples_cr)}`,
     buyer: buyer ? buyer.far : null,
     rows: [
       row(
@@ -502,8 +525,14 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         'aboard',
         'Sampled, on board',
         'Sampled and not sold yet. It is gone if you die.',
-        holding && signs.aboard.length,
+        holding && (holding.samples_total === 0 || onMap)
+          ? signs.aboard.length || (older.length ? null : 0)
+          : null,
         leaves(
+          noPlaces,
+          older.length > 0 && olderInShort(older),
+          holding?.not_checked === true && NOT_CHECKED_SHORT,
+          aboard.length > 0 && given.maybeSold,
           aboard.length > MOST.aboard &&
             `The ${MOST.aboard} best paid of ${figure(aboard.length)} systems.`,
           unplaced(missing(aboard, MOST.aboard)),
@@ -513,8 +542,11 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         'lost',
         'Lost, take it again',
         'You died with these unsold. They are there to be sampled again.',
-        holding && signs.lost.length,
+        holding && (lost.length === 0 || onMap)
+          ? signs.lost.length || (notKnown ? null : 0)
+          : null,
         leaves(
+          notKnown && NOT_KNOWN_SHORT,
           lost.length > MOST.lost &&
             `The ${MOST.lost} best paid of ${figure(lost.length)} systems.`,
           unplaced(missing(lost, MOST.lost)),
@@ -524,7 +556,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         'sold',
         'Sampled and sold',
         'Done: you have been paid for these.',
-        holding && signs.sold.length,
+        holding && onMap && signs.sold.length,
         leaves(
           soldTotal > Math.min(MOST.sold, soldIn.length) &&
             `The newest ${figure(Math.min(MOST.sold, soldIn.length))} of ${figure(soldTotal)} systems.`,

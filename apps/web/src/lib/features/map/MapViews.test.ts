@@ -72,6 +72,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
   getMyRoute: vi.fn(),
+  getPluginKeys: vi.fn(),
   sendMyRoute: vi.fn(),
 }));
 
@@ -251,6 +252,7 @@ beforeEach(() => {
   });
   vi.mocked(api.getSystemNotes).mockResolvedValue([]);
   vi.mocked(api.getMyRoute).mockResolvedValue(undefined);
+  vi.mocked(api.getPluginKeys).mockResolvedValue([]);
   vi.mocked(api.getCanClaim).mockReturnValue(new Promise(() => {}));
 });
 afterEach(async () => {
@@ -412,6 +414,39 @@ describe('the Exobiology view', () => {
       for (const call of THEIRS) expect(call).not.toHaveBeenCalled();
     },
   );
+
+  it.each(['/map?system=10477373803', '/map?buy=123'])(
+    'gives the layers back with what they were on: %s',
+    async (path) => {
+      open(path);
+      await theMap();
+      await fireEvent.click(key('Exobiology'));
+      expect(address()).toBe('/map?view=exobiology');
+      await fireEvent.click(key('Flight log'));
+      await fireEvent.click(key('Exobiology'));
+      await fireEvent.click(key('All layers'));
+      expect(address()).toBe(path);
+    },
+  );
+
+  it('says of when what is on board is, where the journals end earlier', async () => {
+    open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    expect(screen.getByTestId('map-aboard-on')).toHaveTextContent(
+      /^On 22 December( 2026)?, \d\d:30$/u,
+    );
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.getExobiologySamplesOnMap).mockResolvedValue({
+      ...one,
+      holdings: [{ ...one.holdings[0], read_to: NOW(), by_plugin: true }],
+    });
+    open('/map?view=exobiology');
+    await theMap(1);
+    await everything();
+    expect(screen.queryByTestId('map-aboard-on')).toBeNull();
+  });
 
   it('comes back from the flight log, and goes to it', async () => {
     open('/map?view=exobiology');

@@ -48,6 +48,7 @@ const given = (more: Partial<ViewGiven> = {}): ViewGiven => ({
   targets: STOPS,
   marked: {},
   holding: FIRST,
+  maybeSold: null,
   onMap: samples.on_map!,
   passed,
   sell: selling.samples,
@@ -373,6 +374,76 @@ describe('when there is more than the map has', () => {
     expect(row(shown, 'lost').note).toBe(
       '2 systems are not on the map: nobody knows where they are.',
     );
+  });
+});
+
+describe('what the figures leave open, as My samples and Now say it', () => {
+  it('does not say that nothing was lost where a death could not be worked out', () => {
+    const death = { at: '2026-12-22T21:20:00Z' };
+    const shown = view({
+      holding: { ...FIRST, taken: [], taken_not_known: [death] },
+    });
+    expect(row(shown, 'lost')).toMatchObject({
+      count: null,
+      note: 'What a death took could not be worked out just now: there may be more.',
+    });
+    // With an earlier one that is known, both are said.
+    const both = view({ holding: { ...FIRST, taken_not_known: [death] } });
+    expect(row(both, 'lost')).toMatchObject({
+      count: '2',
+      note: expect.stringContaining('there may be more'),
+    });
+    expect(row(view(), 'lost').note).toBeNull();
+  });
+
+  it('says that some of it may be sold where there was no time to look', () => {
+    const shown = view({ holding: { ...FIRST, not_checked: true } });
+    expect(row(shown, 'aboard').note).toBe(
+      'Some of it may be sold: ED-Finder could not look for missing parts of the journals just now.',
+    );
+    const played = 'You played on the laptop until 21 December, 21:30.';
+    expect(row(view({ maybeSold: played }), 'aboard').note).toBe(played);
+  });
+
+  it('is not known, and not nothing, where there are only older samples', () => {
+    const older = [
+      {
+        why: 'hole' as const,
+        samples: FIRST.samples,
+        samples_total: 1,
+        bodies: 0,
+        worth_cr: 12_023_500,
+      },
+    ];
+    const only = view({
+      holding: {
+        ...FIRST,
+        samples: [],
+        samples_total: 0,
+        samples_cr: 0,
+        older,
+      },
+    });
+    expect(only.aboard).toBe('not known');
+    expect(row(only, 'aboard')).toMatchObject({
+      count: null,
+      note: '1 older sample may be sold or lost: part of your journals is missing.',
+    });
+    expect(view({ holding: { ...FIRST, older } }).aboard).toBe(
+      'at least 12.0 M',
+    );
+  });
+
+  it('says so where only the places did not come, and keeps what is on board', () => {
+    const shown = view({ onMap: null });
+    expect(shown.aboard).toBe('12.0 M');
+    expect(row(shown, 'aboard')).toMatchObject({
+      count: null,
+      note: 'Where your samples are could not be looked up just now.',
+    });
+    expect(row(shown, 'lost')).toMatchObject({ count: null, note: null });
+    expect(row(shown, 'sold').count).toBeNull();
+    expect(row(shown, 'passed').count).toBe('2');
   });
 });
 

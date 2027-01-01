@@ -110,6 +110,9 @@
       <dd data-testid="map-aboard">
         {life.asked.samples === 'failed' ? 'not known' : view.aboard}
       </dd>
+      {#if life.aboardOn}<dd class="when" data-testid="map-aboard-on">
+          {life.aboardOn}
+        </dd>{/if}
     </div>
     {#if view.buyer || life.asked.selling !== 'there'}
       <div>
@@ -275,6 +278,13 @@
     font-size: 1.4rem;
     font-weight: 700;
     line-height: 1.15;
+  }
+  dd.when {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.35;
   }
   summary {
     min-height: 1.5rem;

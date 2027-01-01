@@ -270,7 +270,7 @@
         }
       : null;
   });
-  /** What the map was on when the log was opened, to go back to. */
+  /** What the layers were on when the log or a view was opened, to go back to. */
   let beforeLog: { id: Id64 | null; buy: string | null } = {
     id: null,
     buy: null,
@@ -480,6 +480,7 @@
       targets: lifeTargets.stops,
       marked: $markedPlanets,
       holding: life.holding,
+      maybeSold: life.maybeSold,
       onMap: life.onMap,
       passed: life.passed,
       sell: life.sell,
@@ -802,7 +803,9 @@
       if (to === 'exobiology') lookAt('all');
       return;
     }
-    if (now !== 'log') beforeLog = { id, buy };
+    // A view has no system and no search of its own, but for the targets.
+    if (now === 'layers' || (now === 'exobiology' && buy !== null))
+      beforeLog = { id, buy };
     if (to !== 'log')
       mapPanel.set({
         ...$mapPanel.value,

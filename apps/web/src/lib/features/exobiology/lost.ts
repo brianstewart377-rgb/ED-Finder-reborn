@@ -110,6 +110,10 @@ export const notKnownHeading = (
 export const NOT_KNOWN_WORDS =
   'This could not be worked out just now. ED-Finder first looks for missing parts of the journals, and that took too long. This page tries again by itself.';
 
+/** The same on the Map, under how many were lost. */
+export const NOT_KNOWN_SHORT =
+  'What a death took could not be worked out just now: there may be more.';
+
 /** And of what is on board, where the same took too long. */
 export const NOT_CHECKED_WORDS =
   'Some of this may be sold already. ED-Finder could not look for missing parts of the journals in time. This page tries again by itself.';

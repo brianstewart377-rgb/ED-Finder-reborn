@@ -18,6 +18,14 @@ import { goesWith } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import { ABOARD } from '$lib/features/exobiology/aboard';
+import {
+  asItWas,
+  asOf,
+  elsewhereLine,
+  onBoard,
+} from '$lib/features/exobiology/as-of';
+import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
+import { thisMinute } from '$lib/words/this-minute';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
 
 const KEPT_MS = 5 * 60_000;
@@ -95,6 +103,26 @@ export function createMyLife(open: () => boolean) {
     ...goesWith(AS_THEY_FLY.passed),
   }));
 
+  // Of when what is on board is, by the rule of My samples and of Now: it goes by
+  // what each of their PCs sends too, which is asked last.
+  const pcs = createYourPcs(
+    () =>
+      sellingDone && !flown.isPending && Boolean(samples.data?.plugin_heard_at),
+  );
+  const now = $derived(thisMinute());
+  const when = $derived(
+    holding && samples.data ? asOf(samples.data, holding, now, pcs.keys) : null,
+  );
+  // Texts, so that the map is not worked out again with every half minute.
+  const old = $derived(onBoard(when, now));
+  const elsewhere = $derived(
+    (when?.elsewhere ?? [])
+      .map((one) =>
+        elsewhereLine(one, now, session.current.user?.commander_names),
+      )
+      .join(' ') || null,
+  );
+
   const stands = (one: { data: unknown; isError: boolean }): Asked =>
     one.data ? 'there' : one.isError ? 'failed' : 'waiting';
 
@@ -113,6 +141,14 @@ export function createMyLife(open: () => boolean) {
     /** What the commander has that the page goes by; null until it is read. */
     get holding() {
       return holding;
+    },
+    /** "On 30 November, 12:30", where what they had on board is not today's. */
+    get aboardOn(): string | null {
+      return old && asItWas(old);
+    },
+    /** That they played since on a PC that did not send it. */
+    get maybeSold(): string | null {
+      return elsewhere;
     },
     get onMap() {
       return holding && (samples.data?.on_map ?? null);
