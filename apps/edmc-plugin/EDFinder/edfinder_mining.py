@@ -15,7 +15,9 @@ this PC has not seen, and then the good's place is "not known". It is never gues
   Stronghold, at most 30 ly away.
 
 So "no merits" is said where that rule says no, with "players say" beside it, and not where the place of a
-hold is not known. For goods that were on a carrier the players' word is thinner still: "may give none".
+hold is not known. Who holds a system and how strongly changes once a week (``TURNS``): what was seen of a place
+before that says nothing of it after. Only sales in a system of one's own power were measured; a "yes" anywhere else is the
+players' word, and says so. For goods that were on a carrier the players' word is thinner still: "may give none".
 
 **How many**: merits follow the credits of a sale in a straight line, whatever the good and the tons. The
 figures are in ``RATES`` with their sources. Each is the same on ED-Finder's Mining page. What the member's own
@@ -73,6 +75,8 @@ ATTACKED_FROM, QUIET_UNDER = 0.5, 0.1
 REACH = {"Fortified": 20.0, "Stronghold": 30.0}
 REACHES_NOWHERE = ("Exploited",)
 FREE_STATES = ("Unoccupied", "Contested")
+# Thursdays at 7 in the morning, UTC, the game settles the week: seconds of the first one after the 1st of January 1970, which was a Thursday.
+TURNS, WEEK = 7 * 3600.0, 7 * 86_400.0
 # A market that wants less than so many times the tons pays less for the last of them, players say.
 WANTS_TIMES = 4
 
@@ -96,6 +100,8 @@ READ = ("Commander", "LoadGame", "Fileheader", "Powerplay", "PowerplayJoin", "Po
         "CargoTransfer", "CollectCargo", "EjectCargo", "ColonisationContribution", "ShipyardSwap", "ShipyardNew", "PowerplayMerits")
 A_KIND = re.compile(rb'"event" ?: ?"(?:%s)"' % "|".join(READ).encode())
 MINED_LINE = re.compile(rb'"event" ?: ?"MiningRefined"')
+# A journal that names no commander, with one of these in it: whoever it was sold, mined or went somewhere.
+SAYS_WHOSE = ("Commander", "LoadGame", "Fileheader")
 # A line this much older than the newest is one that was read already: the game began its journal anew, or a file
 # is read again from its start. The PC's clock may be put right by a second or two.
 OLD_LINE_SECONDS = 5.0
@@ -119,6 +125,11 @@ class Where(NamedTuple):
     contended: bool = False
     done_for: Optional[int] = None
     done_against: Optional[int] = None
+    seen: float = 0.0
+
+    def still(self, now: float) -> bool:
+        """Whether what was seen of it is of the same week."""
+        return (self.seen - TURNS) // WEEK == (now - TURNS) // WEEK
 
     def free(self) -> bool:
         return self.contended and (self.holder is None or self.state in FREE_STATES)
@@ -148,7 +159,8 @@ def where_of(entry: dict) -> Optional[Where]:
         return None
     holder, state = (one if isinstance(one, str) and one else None for one in (entry.get("ControllingPower"), entry.get("PowerplayState")))
     return Where(number, name, three_numbers(entry.get("StarPos")), holder, state, bool(holder or state or entry.get("Powers")),
-                 count_of(entry.get("PowerplayStateReinforcement")), count_of(entry.get("PowerplayStateUndermining")))
+                 count_of(entry.get("PowerplayStateReinforcement")), count_of(entry.get("PowerplayStateUndermining")),
+                 seconds_of(entry.get("timestamp")) or 0.0)
 
 
 def good_of(name: Any) -> str:
@@ -230,8 +242,8 @@ class Verdict(NamedTuple):
     why: str
 
 
-def judged(origin: Any, mined_in: Optional[Where], here: Where, power: str) -> Verdict:
-    """By the players' rule (see above), for tons of one origin, sold here by who is pledged to ``power``."""
+def judged(origin: Any, mined_in: Optional[Where], here: Where, power: str, now: float) -> Verdict:
+    """By the players' rule (see above), for tons of one origin, sold here and now by who is pledged to ``power``."""
     if origin == BOUGHT:
         return Verdict(PAYS_NOT, "Part of it was bought, and bought goods give none, players say.")
     if origin == CARRIER:
@@ -251,6 +263,8 @@ def judged(origin: Any, mined_in: Optional[Where], here: Where, power: str) -> V
     takes = "A free system takes only what was mined in a Fortified system of your power up to 20 ly away, or a Stronghold up to 30 ly, players say."
     if mined_in.number == here.number:
         return Verdict(PAYS_NOT, "You mined it in this system, which no power holds. %s" % takes)
+    if not mined_in.still(now):
+        return Verdict(UNSURE, "You mined it in %s. The week has turned since you were there, and how your power stands there now is not known. %s" % (there, takes))
     if not mined_in.held() or mined_in.holder != power or mined_in.state in REACHES_NOWHERE:
         return Verdict(PAYS_NOT, "You mined it in %s. %s" % (there, takes))
     reach, far = REACH.get(mined_in.state or ""), mined_in.far_from(here)
@@ -261,8 +275,10 @@ def judged(origin: Any, mined_in: Optional[Where], here: Where, power: str) -> V
     return Verdict(PAYS, WINS)
 
 
-def pays_where(mined_in: Where, here: Where, power: str) -> str:
+def pays_where(mined_in: Where, here: Where, power: str, now: float) -> str:
     """Where a sale of what was mined there does give merits. Of a station there nothing is known here."""
+    if not mined_in.still(now):
+        return "It pays in %s if a power holds it now: the week has turned since you were there." % mined_in.name
     if not mined_in.held():
         return "No power held %s when you mined it. Goods from there give none anywhere, players say." % mined_in.name
     reach = REACH.get(mined_in.state or "") if mined_in.holder == power else None
@@ -476,7 +492,7 @@ class Miner:
         if count_of(entry.get("AvgPricePaid")):
             # What was mined cost nothing: in every sale that was looked at the game says 0.
             return
-        verdicts = [judged(origin, self.places.get(origin), here, power) for origin in parts]
+        verdicts = [judged(origin, self.places.get(origin), here, power, at) for origin in parts]
         if self.run is None:
             self.run = Run(at, here)
         clean = len(parts) == 1 and verdicts[0].what == PAYS
@@ -512,6 +528,13 @@ class Miner:
     def end_run(self) -> None:
         self.sum_up()
         self.run = None
+
+    def forget(self) -> None:
+        for lot in self.lots.values():
+            if lot.mined():
+                lot.tons = {NOT_KNOWN: lot.all()}
+        self.end_run()
+        self.here = self.berth = self.market = self.total = None
 
     def _arrived(self, entry: dict) -> None:
         self.end_run()
@@ -644,7 +667,7 @@ def before_a_sale(miner: Miner, counted: "Optional[dict[str, int]]", visits: "li
             return None
         return Docked(Mined("Mined goods on board", None, (KEEP_IT,)), False)
     found: "dict[str, list[tuple[Any, int, Verdict]]]" = {
-        good: [(origin, tons, judged(origin, miner.places.get(origin), here, power)) for origin, tons in parts.items()] for good, parts in hold.items()}
+        good: [(origin, tons, judged(origin, miner.places.get(origin), here, power, miner.newest)) for origin, tons in parts.items()] for good, parts in hold.items()}
     parts = [part for of_one in found.values() for part in of_one]
     tons = {what: sum(tons for _, tons, verdict in parts if verdict.what == what) for what in (PAYS, PAYS_NOT, UNSURE)}
     everything = sum(tons.values())
@@ -656,14 +679,18 @@ def before_a_sale(miner: Miner, counted: "Optional[dict[str, int]]", visits: "li
     reasons = sorted(against, key=lambda why: -against[why])
     if not tons[PAYS]:
         none = not tons[UNSURE]
-        biggest = max((part for part in parts if part[2].what != PAYS), key=lambda part: part[1])
-        there = miner.places.get(biggest[0]) if none else None
-        where = pays_where(there, here, power) if there is not None else ""
-        title = "No merits for this hold" if none else "Merits: not known"
-        return Docked(Mined(title, False if none else None, tuple(filter(None, (reasons[0], where)))), none)
+        if not none:
+            # What is not known stands before what gives none, and both are said.
+            unsure = {verdict.why for _, _, verdict in parts if verdict.what == UNSURE}
+            said = [next((why for why in reasons if (why in unsure) is first), "") for first in (True, False)]
+            return Docked(Mined("Merits: not known", None, tuple(filter(None, said))), False)
+        # Of what was mined the most: what was bought beside it is not what they ask about.
+        origin, _, verdict = max((part for part in parts if part[0] in miner.places), key=lambda part: part[1])
+        where = pays_where(miner.places[origin], here, power, miner.newest)
+        return Docked(Mined("No merits for this hold", False, tuple(filter(None, (verdict.why, where)))), True)
     why = next(verdict.why for _, _, verdict in parts if verdict.what == PAYS)
-    said = {STRENGTHENS: "Mined in this system, and it is your power's.", WEAKENS: "Mined in this system, which %s holds." % here.holder,
-            WINS: "Mined in reach of this free system, by your power."}[why]
+    said = {STRENGTHENS: "Mined in this system, and it is your power's.", WEAKENS: "Mined in this system, which %s holds. That counts, players say, unless an enemy Stronghold Carrier is here." % here.holder,
+            WINS: "Mined in reach of this free system, in one of your power's. That counts, players say."}[why]
     title = "Merits: yes" if tons[PAYS] == everything else "Merits for %s of %s" % ("{:,}".format(tons[PAYS]), t(everything))
     return Docked(_with_figures(miner, found, here, Mined(title, True, (said, *reasons[:1])), why, visits), False)
 
@@ -882,6 +909,16 @@ class Mining:
             if mined:
                 self._read_old(data)
 
+    def nobodys(self, kind: Any) -> None:
+        """A line of a journal that has named no commander: the second part of a long evening, or one that the game began anew.
+        It may be anybody's here. So of every hold it is not known any more where it was mined, nor where they are."""
+        if kind not in READ or kind in SAYS_WHOSE:
+            return
+        with self.lock:
+            for miner in self.each.values():
+                miner.forget()
+        self._tell()
+
     def _read_old(self, data: bytes) -> None:
         fid = None
         for line in data.splitlines():
@@ -896,7 +933,9 @@ class Mining:
                     return
                 if entry.get("event") in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str) and FID.fullmatch(entry["FID"]):
                     fid = entry["FID"]
-                if fid is not None and entry.get("event") in READ:
+                if fid is None:
+                    self.nobodys(entry.get("event"))
+                elif entry.get("event") in READ:
                     self._take(fid, entry)
             except Exception as failure:  # noqa: BLE001 - one line, whatever it is
                 not_read(entry, failure)
