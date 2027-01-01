@@ -270,6 +270,13 @@ describe("Inspect's economies", () => {
     expect(section.querySelector('[data-economies-room]')).toHaveTextContent(
       /^Room: /u,
     );
+    // One thing a line: the ground, then the orbit with what to do about it.
+    const lines = [...section.querySelectorAll('[data-economies-room] li')].map(
+      (line) => line.textContent.replace(/\s+/gu, ' ').trim(),
+    );
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^On the ground: .*\.$/u);
+    expect(lines[1]).toMatch(/^In orbit: .* in the game\.$/u);
   });
 
   it('has under each row what a narrow table leaves out of it', async () => {
