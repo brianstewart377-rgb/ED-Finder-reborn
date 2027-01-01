@@ -292,8 +292,8 @@ def lines_of(view: Any, place: Place) -> "dict[str, Any]":
             line("planned", textwrap.shorten(view.planned, LETTERS, placeholder="…"), quiet)
     if stop is not None:
         # The stop says what to buy, so it takes the place of the goods.
-        for name, words, most, colour in (("stop", stop.title, 1, marked), ("whose", stop.whose, 1, quiet),
-                                          ("where", stop.where, 1, normal), ("buy", stop.buy, BUY_LINES, normal),
+        for name, words, most, colour in (("stop", stop.title, 2, marked), ("whose", stop.whose, 1, quiet),
+                                          ("where", stop.where, 2, normal), ("buy", stop.buy, BUY_LINES, normal),
                                           ("gone", stop.gone, GONE_LINES, quiet)):
             for number, text in enumerate(textwrap.wrap(words, LETTERS, max_lines=most, placeholder="…")):
                 top += LINE_HIGH
@@ -639,7 +639,7 @@ class OverGame:
             return {}
         # With "Draw what to do here" switched off no planet is said here either.
         spots = (*((told.here,) if told.here else ()), *told.spots) if self.here is not None and self.here.on() else ()
-        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold).drawn(self.prefix, *place.corner(), self.solid())
+        return panels.build_panel(view, told.clocks, told.unsold, spots, told.perhaps_sold, told.fuel).drawn(self.prefix, *place.corner(), self.solid())
 
     def _lines(self, place: Place) -> "dict[str, Any]":
         lines = lines_of(self.tracker.view(), place)
