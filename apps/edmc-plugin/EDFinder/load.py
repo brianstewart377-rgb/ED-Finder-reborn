@@ -277,6 +277,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._life.on_board = wiring._unsold.happened
     wiring._evenings = Evenings()
     wiring._life.on_line = wiring._evenings.line
+    wiring._mining.evening_from = wiring._evenings.began
     wiring._life.small_under = _small_choice().under
     wiring._life.map_from = _map_choice().least
     if wiring._route is not None:

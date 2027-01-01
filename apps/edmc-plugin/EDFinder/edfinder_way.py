@@ -162,6 +162,12 @@ class Evenings:
         known = [worth for worth in found if worth is not None]
         return "This evening: %s" % samples(len(found)), "%s M" % millions(sum(known)) if len(known) == len(found) else ""
 
+    def began(self, fid: str) -> float:
+        """When this evening began; for ever from now where it is over, or nothing is known."""
+        with self.lock:
+            one = self.each.get(fid)
+            return one.began if one is not None and self.now() - one.played < GAP_SECONDS else float("inf")
+
     def hauls(self, fid: Optional[str]) -> Optional[bool]:
         """None: they have done neither, as far as the journals here go back."""
         with self.lock:

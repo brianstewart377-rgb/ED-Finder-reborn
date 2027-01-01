@@ -1,5 +1,5 @@
-"""Mining for merits: whether the goods that were mined give merits where the ship is docked, and about
-how many. Nothing of it is sent: it is worked out from the game's own lines, on this PC.
+"""Mining for merits: whether the goods that were mined give merits where the ship is docked, about
+how many, and after a sale what it gave. Nothing of it is sent: it is worked out from the game's own lines, on this PC.
 
 **Where a hold was mined** the game writes nowhere. It writes one line for each ton that the refinery
 makes (``MiningRefined``), so each ton is counted here for the system it came from. Goods that were
@@ -20,7 +20,18 @@ before that says nothing of it after. Only sales in a system of one's own power 
 players' word, and says so. For goods that were on a carrier the players' word is thinner still: "may give none".
 
 **How many**: merits follow the credits of a sale in a straight line, whatever the good and the tons. The
-figures are in ``RATES`` with their sources. Each is the same on ED-Finder's Mining page.
+figures are in ``RATES`` with their sources. Each is the same on ED-Finder's Mining page. What the member's own
+sales gave takes their place.
+
+**After a sale** the game writes what it gave in a line of its own (``PowerplayMerits``), within some seconds. That line
+names neither the good nor the reason, and a weekly reward can come in the same second. So of each line the rise of the
+total counts, where that is less than what the line says; and it is given to a sale only where it fits: all sales of
+one visit give merits at one rate, and that is not ``FAR`` times from the usual. Where the usual was never measured, several
+sales that agree on a rate are believed however far that is. Of a sale that no line came for it is said that
+none came; where one came that does not fit, that it is not known whether it was for the sale. What cannot be
+seen is another thing's line that fits by chance, with a sale that gave none: so the rate is the middle one of
+several visits, and one visit with a single sale that is far from what was measured is not gone by. The rate of each visit is
+kept in EDMC's settings on this PC, by whose system it was and whether that was under attack.
 
 Said only to who is pledged to a power and has mined, by the game's own lines. The box for it is in the
 settings. What it looks like is in edfinder_panels.py.
@@ -41,15 +52,16 @@ from typing import Any, Callable, Iterable, NamedTuple, Optional
 
 from edfinder_journal import FID, from_a_beta, not_read, seconds_of, three_numbers
 from edfinder_life import millions
-from edfinder_panels import RED, Mined, MinedRow, Note
+from edfinder_panels import GREEN, RED, Mined, MinedRow, Note
 
 # Kept by EDMC on this PC: "no" where the member does not want it.
 MINING_SETTING, NOT_WANTED = "edfinder_mining_merits", "no"
-MINING_BOX = "Mining for merits: say whether my hold gives any where I dock, and about how many"
+MINING_BOX = "Mining for merits: whether a port gives any for my hold, and what each sale gave"
 MINING_MEANS = (
     "When you dock with goods you mined: whether they give merits there, why not and where they would, and about how many once "
-    "you have opened the market. Only if you are pledged to a power. It goes by the game's own lines and files on this PC: where "
-    "each ton was mined, the last arrival's word on who holds the system, and the market's list. Nothing of it is sent, and "
+    "you have opened the market. After a sale: what it gave, by the good and a ton. From your own sales it learns how many credits "
+    "one merit takes, and keeps that on this PC. Only if you are pledged to a power. It goes by the game's own lines and files on this PC: where "
+    "each ton was mined, the last arrival's word on who holds the system, the market's list, and your merits after each sale. Nothing of it is sent, and "
     "ED-Finder is asked nothing for it.")
 
 # Credits for one merit. Strengthening: measured in a member's own sales, 38 sales, 2026, where the system was
@@ -59,9 +71,11 @@ MINING_MEANS = (
 # Weakening another power's system: nobody has measured it since, so there is no figure.
 ATTACKED, CALM, FREE = "attacked", "quiet", "free"
 RATES = {ATTACKED: 2_560, CALM: 4_100, FREE: 2_150}
-# Of what was done for the system this week, by the game's own two figures on arriving: this much done against it
-# is an attack, and less than this is quiet. Between the two both figures are shown.
-ATTACKED_FROM, QUIET_UNDER = 0.5, 0.1
+# Of what was done for the system this week, by the game's own two figures on arriving: this much done against it, and
+# at least so many points, is an attack; and less than this is quiet. Anything else is not known, and both figures are
+# shown. The same rule as on ED-Finder's page (standsOf in apps/web, mining/sum.ts), with the same cases in both tests: many
+# systems where nothing happens show 0 for them and 75 against. Under about 14,000 points against nothing was measured.
+ATTACKED_FROM, ATTACKED_AT_LEAST, QUIET_UNDER = 0.5, 10_000, 0.1
 # How far a system of one's own power reaches, in light years, by what the game calls it.
 REACH = {"Fortified": 20.0, "Stronghold": 30.0}
 REACHES_NOWHERE = ("Exploited",)
@@ -71,11 +85,26 @@ TURNS, A_WEEK = 7 * 3600.0, 7 * 86_400.0
 # A market that wants less than so many times the tons pays less for the last of them, players say.
 WANTS_TIMES = 4
 
+# What the member's own sales gave, as EDMC keeps it on this PC: of the newest visits so many.
+SALES_SETTING, SALES_KEPT = "edfinder_mining_sales", 40
+# The merits of a sale come this soon after it, in seconds; and so long after the last sale of a visit it is summed up.
+MERITS_WITHIN, SUMMED_UP_AFTER = 5.0, 12.0
+# One rate for all sales of a visit, give or take this share, or so many merits where a sale is small.
+ONE_RATE, ONE_RATE_MERITS = 0.06, 3
+# A line of merits this many times more or less than the usual is not of that sale.
+FAR = 3.0
+# A visit that sold for less says little of the rate: merits are whole numbers. And of so many visits the middle one counts.
+TELLS_FROM, VISITS_COUNTED = 200_000, 5
+# The kinds whose usual rate was measured; and how far from it a visit may be that has one sale and no other visit beside it.
+MEASURED, ALONE_WITHIN = (ATTACKED, CALM), 1.25
+# What a visit gave stays there so long after its last sale, while they are docked.
+SHOWN_SECONDS = 300.0
+
 LOOK_BACK_DAYS = 14
 # Of each journal only the lines of these kinds are taken apart.
 READ = ("Commander", "LoadGame", "Fileheader", "Powerplay", "PowerplayJoin", "PowerplayLeave", "PowerplayDefect", "FSDJump",
         "Location", "CarrierJump", "Docked", "Undocked", "Died", "Cargo", "MiningRefined", "Market", "MarketBuy", "MarketSell",
-        "CargoTransfer", "CollectCargo", "EjectCargo", "ColonisationContribution", "ShipyardSwap", "ShipyardNew")
+        "CargoTransfer", "CollectCargo", "EjectCargo", "ColonisationContribution", "ShipyardSwap", "ShipyardNew", "PowerplayMerits")
 A_KIND = re.compile(rb'"event" ?: ?"(?:%s)"' % "|".join(READ).encode())
 MINED_LINE = re.compile(rb'"event" ?: ?"MiningRefined"')
 # A journal that names no commander, with one of these in it: whoever it was sold, mined or went somewhere.
@@ -115,13 +144,13 @@ class Where(NamedTuple):
     def held(self) -> bool:
         return self.holder is not None and not self.free()
 
-    def under_attack(self) -> Optional[str]:
-        """ATTACKED or CALM; None for what lies between, or where the game did not say."""
-        if self.done_for is None or self.done_against is None:
+    def under_attack(self, now: float) -> Optional[str]:
+        """ATTACKED or CALM; None for what lies between, where the game did not say, and for what is of the week before."""
+        if self.done_for is None or self.done_against is None or not self.still(now):
             return None
         if self.done_against == 0 or self.done_against < self.done_for * QUIET_UNDER:
             return CALM
-        return ATTACKED if self.done_against >= self.done_for * ATTACKED_FROM else None
+        return ATTACKED if self.done_against >= max(ATTACKED_AT_LEAST, self.done_for * ATTACKED_FROM) else None
 
     def far_from(self, other: "Where") -> Optional[float]:
         return math.dist(self.spot, other.spot) if self.spot is not None and other.spot is not None else None
@@ -267,16 +296,62 @@ def pays_where(mined_in: Where, here: Where, power: str, now: float) -> str:
     return "It pays in %s%s%s." % (mined_in.name, ", %.1f ly from here" % far if far is not None else "", free)
 
 
-def rates_here(why: str, here: Where) -> "tuple[tuple[int, int], tuple[str, ...]]":
+# A visit to a system that another power holds; and one of their own that is neither under attack nor quiet.
+WEAKENED, BETWEEN = "another's", "between"
+
+
+def kind_of(why: str, here: Where, now: float) -> str:
+    """By what the rates are kept apart."""
+    return WEAKENED if why == WEAKENS else FREE if why == WINS else here.under_attack(now) or BETWEEN
+
+
+class Visit(NamedTuple):
+    """What the sales of one docking gave, as it is kept: when it was, the system's number, one of the kinds above, and the
+    credits and merits of what was mined in one system that is known, and how many sales that was."""
+    at: float
+    system: int
+    kind: str
+    credits: int
+    merits: int
+    sales: int
+
+    def rate(self) -> int:
+        return round(self.credits / self.merits)
+
+
+def apart(one: float, other: float) -> float:
+    """How many times more or less: 2 for the double and for the half."""
+    return max(one / other, other / one)
+
+
+def own_rate(visits: "list[Visit]", kind: str) -> Optional[int]:
+    """The middle one of the newest visits of that kind; of two in the middle the one nearer to the usual. A single sale that no other visit
+    stands beside is not gone by where it is far from what was measured: another thing's merits can have come with it."""
+    newest = [one for one in visits if one.kind == kind][-VISITS_COUNTED:]
+    if not newest or (len(newest) == 1 and newest[0].sales < 2 and kind in MEASURED and apart(newest[0].rate(), RATES[kind]) > ALONE_WITHIN):
+        return None
+    rates = sorted(one.rate() for one in newest)
+    return min(rates[(len(rates) - 1) // 2:len(rates) // 2 + 1], key=lambda rate: apart(rate, RATES.get(kind, RATES[FREE])))
+
+
+def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tuple[tuple[int, int], tuple[str, ...]]":
     """Credits for one merit, the fewest and the most, and the words for where that is from. (0, 0): no figure."""
+    kind = kind_of(why, here, now)
+    there = own_rate([one for one in visits if one.system == here.number], kind)
+    own = there if there is not None else own_rate(visits, kind)
+    if own is not None:
+        return (own, own), ("By your own sales %s: 1 merit for %s credits." % ("here" if there is not None else "in systems like this", "{:,}".format(own)),)
+    if kind == BETWEEN and (ends := (own_rate(visits, ATTACKED), own_rate(visits, CALM))) != (None, None):
+        low, high = sorted((ends[0] or RATES[ATTACKED], ends[1] or RATES[CALM]))
+        return (low, high), ("Whether it is under attack is not known: 1 merit for {:,} to {:,} credits, by your own sales.".format(low, high),)
     if why == WEAKENS:
         return (0, 0), ("How many is not known: nobody has measured it for another power's system.",)
     if why == WINS:
         return (RATES[FREE], RATES[FREE]), ("A free system: 1 merit for about {:,} credits. Worked out, not measured.".format(RATES[FREE]),)
-    state = here.under_attack()
+    state = here.under_attack(now)
     if state is None:
         return (RATES[ATTACKED], RATES[CALM]), (
-            "Between under attack and quiet: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
+            "Whether it is under attack is not known: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
     said = "Under attack: likely pays best." if state == ATTACKED else "Quiet: likely pays least."
     return (RATES[state], RATES[state]), ("{} 1 merit for {:,} credits.".format(said, RATES[state]), FROM_ONE)
 
@@ -304,6 +379,77 @@ def in_credits(number: int) -> str:
     return "%s M" % millions(number) if number >= 950_000 else "{:,}".format(number)
 
 
+class Sale:
+    """One line of the market. ``clean``: all of it was mined in one system that is known, and by the players' rule it gives
+    merits; ``none``: by that rule it gives none. ``merits``: None as long as no line fits it."""
+
+    def __init__(self, at: float, name: str, tons: int, credits_: int, clean: bool, none: bool):
+        self.at, self.name, self.tons, self.credits, self.clean, self.none = at, name, tons, credits_, clean, none
+        self.merits: Optional[int] = None
+
+
+class Run:
+    """The sales of one docking, and the lines of merits that came meanwhile."""
+
+    def __init__(self, at: float, here: Where):
+        self.at, self.here = at, here
+        # What they do for the power here, where that is known.
+        self.why = STRENGTHENS
+        self.sales: "list[Sale]" = []
+        self.gains: "list[tuple[float, int]]" = []
+        self.astray: "list[tuple[float, int]]" = []
+        # How many sales there were when it was last summed up, and how many merits of theirs a note has said.
+        self.summed = self.noted = 0
+
+    def match(self, usual: int, measured: bool) -> None:
+        """Which line is of which sale: by the one rate that explains the most of them, and of two such the one nearer to the
+        usual. ``measured``: that is a rate somebody saw; otherwise one far from it counts too, where several sales agree on it."""
+        rates = sorted({sale.credits / merits for sale in self.sales for _, merits in self.gains}, key=lambda rate: apart(rate, usual))
+        best: "list[Optional[int]]" = [None] * len(self.sales)
+        for rate in rates:
+            found = self._at(rate)
+            many = sum(one is not None for one in found)
+            if many > sum(one is not None for one in best) and (apart(rate, usual) <= FAR or (many > 1 and not measured)):
+                best = found
+        for sale, merits in zip(self.sales, best, strict=True):
+            sale.merits = merits
+        # What came in time for a sale and was given to none.
+        given = [merits for merits in best if merits is not None]
+        self.astray = []
+        for at, merits in self.gains:
+            if merits in given:
+                given.remove(merits)
+            else:
+                self.astray.append((at, merits))
+
+    def came_with(self, sale: Sale) -> int:
+        """The merits of lines that came in time for this sale and fit no sale."""
+        return sum(merits for at, merits in self.astray if 0 <= at - sale.at <= MERITS_WITHIN)
+
+    def _at(self, rate: float) -> "list[Optional[int]]":
+        out: "list[Optional[int]]" = [None] * len(self.sales)
+        for at, merits in self.gains:
+            # Of two that fit alike the later: the line of a sale comes before the next sale, in nearly all that were looked at.
+            fits = [(abs(sale.credits / rate - merits), -number) for number, sale in enumerate(self.sales)
+                    if out[number] is None and 0 <= at - sale.at <= MERITS_WITHIN
+                    and abs(sale.credits / rate - merits) <= max(ONE_RATE_MERITS, ONE_RATE * merits)]
+            if fits:
+                out[-min(fits)[1]] = merits
+        return out
+
+    def merits(self) -> int:
+        return sum(sale.merits or 0 for sale in self.sales)
+
+    def paid(self) -> int:
+        """The credits of the sales that gave merits."""
+        return sum(sale.credits for sale in self.sales if sale.merits)
+
+    def visit(self) -> Optional[Visit]:
+        clean = [sale for sale in self.sales if sale.clean and sale.merits]
+        credits_, merits = sum(sale.credits for sale in clean), sum(sale.merits or 0 for sale in clean)
+        return Visit(self.at, self.here.number, kind_of(self.why, self.here, self.at), credits_, merits, len(clean)) if credits_ >= TELLS_FROM else None
+
+
 class Miner:
     """What the journals say of one commander."""
 
@@ -321,6 +467,15 @@ class Miner:
         self.newest = float("-inf")
         # The market they have open, or had, where they are docked: of each good what it pays and how much it wants.
         self.market: "Optional[dict[str, tuple[int, int]]]" = None
+        # Their merits in all, as the game last said; the sales where they are docked; and of those before, each with when
+        # it was and its merits: once it is over nothing is added to it.
+        self.total: Optional[int] = None
+        self.run: Optional[Run] = None
+        self.runs: "dict[float, int]" = {}
+        # Told a visit that is over, or is summed up.
+        self.on_visit: "Callable[[Visit], None]" = lambda visit: None
+        # Of a kind the usual rate, and whether anybody measured that.
+        self.usual: "Callable[[str], tuple[int, bool]]" = lambda kind: (RATES.get(kind, RATES[FREE]), kind in MEASURED)
 
     # -- the game's lines
 
@@ -332,15 +487,21 @@ class Miner:
         elif kind in ("Powerplay", "PowerplayJoin", "PowerplayDefect"):
             power = entry.get("ToPower" if kind == "PowerplayDefect" else "Power")
             self.power = power if isinstance(power, str) and power else None
+            self.total = count_of(entry.get("Merits"))
         elif kind == "PowerplayLeave":
-            self.power = None
+            self.power = self.total = None
+        elif kind == "PowerplayMerits":
+            self._gained(entry)
         elif kind in ("FSDJump", "Location", "CarrierJump"):
             self._arrived(entry)
         elif kind == "Docked":
+            self.end_run()
             self.berth, self.market = None if in_anothers(entry) else berth_of(entry), None
         elif kind == "Undocked":
+            self.end_run()
             self.berth = self.market = None
         elif kind == "Died":
+            self.end_run()
             self.lots, self.berth, self.market = {}, None, None
         elif kind == "Cargo":
             self._whole_hold(entry)
@@ -353,13 +514,63 @@ class Miner:
         else:
             self._moved(kind, entry)
 
+    # -- what a sale gave
+
+    def _sold(self, entry: dict) -> None:
+        """Before the goods leave the hold: where they came from is asked of it."""
+        good, tons, credits_, at = good_of(entry.get("Type")), count_of(entry.get("Count")), count_of(entry.get("TotalSale")), seconds_of(entry.get("timestamp"))
+        here, power, parts = self.here, self.power, self.hold(None).get(good)
+        if not parts or not tons or not credits_ or at is None or here is None or power is None or self.berth is None or self.berth.carrier:
+            return
+        if count_of(entry.get("AvgPricePaid")):
+            # What was mined cost nothing: in every sale that was looked at the game says 0.
+            return
+        verdicts = [judged(origin, self.places.get(origin), here, power, at) for origin in parts]
+        if self.run is None:
+            self.run = Run(at, here)
+        clean = len(parts) == 1 and verdicts[0].what == PAYS
+        if clean:
+            self.run.why = verdicts[0].why
+        self.run.sales.append(Sale(at, self.goods.get(good, good.capitalize()), tons, credits_, clean, all(one.what == PAYS_NOT for one in verdicts)))
+        self._match()
+
+    def _gained(self, entry: dict) -> None:
+        gained, total, at = count_of(entry.get("MeritsGained")), count_of(entry.get("TotalMerits")), seconds_of(entry.get("timestamp"))
+        if gained is None or at is None:
+            return
+        if total is not None:
+            # The line can say more than the total rose by; then the total is right.
+            gained = min(gained, total - self.total) if self.total is not None and total >= self.total else gained
+            self.total = total
+        if self.run is not None and gained:
+            self.run.gains.append((at, gained))
+            self._match()
+
+    def _match(self) -> None:
+        if self.run is not None:
+            self.run.match(*self.usual(kind_of(self.run.why, self.run.here, self.run.at)))
+
+    def sum_up(self) -> None:
+        if self.run is not None:
+            self.runs[self.run.at] = self.run.merits()
+            self.run.summed = len(self.run.sales)
+            visit = self.run.visit()
+            if visit is not None:
+                self.on_visit(visit)
+
+    def end_run(self) -> None:
+        self.sum_up()
+        self.run = None
+
     def forget(self) -> None:
         for lot in self.lots.values():
             if lot.mined():
                 lot.tons = {NOT_KNOWN: lot.all()}
-        self.here = self.berth = self.market = None
+        self.end_run()
+        self.here = self.berth = self.market = self.total = None
 
     def _arrived(self, entry: dict) -> None:
+        self.end_run()
         here = where_of(entry)
         if here is not None or entry.get("event") == "FSDJump":
             self.here = here
@@ -403,6 +614,8 @@ class Miner:
         if kind == "MarketBuy":
             self._in(entry.get("Type"), entry.get("Count"), BOUGHT)
         elif kind in ("MarketSell", "EjectCargo"):
+            if kind == "MarketSell":
+                self._sold(entry)
             self._out(entry.get("Type"), entry.get("Count"))
         elif kind == "CollectCargo":
             self._in(entry.get("Type"), 1, NOT_KNOWN)
@@ -476,7 +689,7 @@ class Docked(NamedTuple):
 KEEP_IT = "Keep what you mined in the ship. Players say that goods which were on a carrier give no merits."
 
 
-def before_a_sale(miner: Miner, counted: "Optional[dict[str, int]]") -> Optional[Docked]:
+def before_a_sale(miner: Miner, counted: "Optional[dict[str, int]]", visits: "list[Visit]") -> Optional[Docked]:
     """What the hold gives here. None where there is nothing to say."""
     here, power = miner.here, miner.power
     hold = miner.hold(counted)
@@ -512,29 +725,60 @@ def before_a_sale(miner: Miner, counted: "Optional[dict[str, int]]") -> Optional
     said = {STRENGTHENS: "Mined in this system, and it is your power's.", WEAKENS: "Mined in this system, which %s holds. That counts, players say, unless an enemy Stronghold Carrier is here." % here.holder,
             WINS: "Mined in reach of this free system, in one of your power's. That counts, players say."}[why]
     title = "Merits: yes" if tons[PAYS] == everything else "Merits for %s of %s" % ("{:,}".format(tons[PAYS]), t(everything))
-    return Docked(_with_figures(miner, found, here, Mined(title, True, (said, *reasons[:1])), why), False)
+    return Docked(_with_figures(miner, found, here, Mined(title, True, (said, *reasons[:1])), why, visits), False)
 
 
-def _with_figures(miner: Miner, found: "dict[str, list[tuple[Any, int, Verdict]]]", here: Where, mined: Mined, why: str) -> Mined:
+def _with_figures(miner: Miner, found: "dict[str, list[tuple[Any, int, Verdict]]]", here: Where, mined: Mined, why: str,
+                  visits: "list[Visit]") -> Mined:
     """The same with each good, what it pays and how much of it the market wants; once the market has been opened."""
     if miner.market is None:
         return mined._replace(basis=("Open the market here to see about how many.",))
-    rates, basis = rates_here(why, here)
+    rates, basis = rates_here(why, here, visits, miner.newest)
     paying = {good: sum(tons for _, tons, verdict in of_one if verdict.what == PAYS) for good, of_one in found.items()}
     rows, credits_, sold, little = [], 0, 0, False
     for good in sorted((good for good in paying if paying[good]), key=lambda good: -paying[good] * miner.market.get(good, (0, 0))[0]):  # type: ignore[union-attr]
         pays, wants = miner.market.get(good, (0, 0))
-        name = "%s %s" % (miner.goods.get(good, good.capitalize()), t(paying[good]))
+        name = (miner.goods.get(good, good.capitalize()), t(paying[good]))
         if not pays:
-            rows.append(MinedRow(name, "", "not bought", True))
+            rows.append(MinedRow(*name, "", "not bought", True))
             continue
         worth = pays * paying[good]
         credits_, sold, short = credits_ + worth, sold + paying[good], wants < WANTS_TIMES * paying[good]
         little = little or short
-        rows.append(MinedRow(name, about(worth / rates[0]) if rates[0] and rates[0] == rates[1] else in_credits(worth), t(wants), short))
+        rows.append(MinedRow(*name, about(worth / rates[0]) if rates[0] and rates[0] == rates[1] else in_credits(worth), t(wants), short))
     total = ("All %s: %s" % (t(sold), in_credits(credits_)), about_so_many(credits_, rates)) if credits_ else None
     return mined._replace(heads=("In your hold", "Merits" if rates[0] and rates[0] == rates[1] else "Credits", "It wants"), rows=tuple(rows), total=total,
                           basis=(*(("It wants less than %d times your load: the price may drop, players say." % WANTS_TIMES,) if little else ()), *basis))
+
+
+WAITS, UNCLEAR = "Sold", "Merits: not known"
+
+
+def a_ton(merits: int, tons: int) -> str:
+    each = merits / tons
+    return "%s a ton" % ("{:,}".format(round(each)) if each >= 10 else ("%.1f" % each))
+
+
+def after_a_sale(miner: Miner, now: float, evening_from: float) -> Optional[Mined]:
+    """What the sales of this docking gave. None without one, and some minutes after the last."""
+    run = miner.run
+    if run is None or now - run.sales[-1].at > SHOWN_SECONDS:
+        return None
+    merits, paid = run.merits(), run.paid()
+    waits = [sale for sale in run.sales if sale.merits is None and now - sale.at <= MERITS_WITHIN]
+    unclear = [sale for sale in run.sales if sale.merits is None and sale not in waits and run.came_with(sale)]
+    rows = tuple(MinedRow(sale.name, t(sale.tons), *(("{:,}".format(sale.merits), a_ton(sale.merits, sale.tons)) if sale.merits
+                          else ("", "waiting") if sale in waits else ("", "not clear") if sale in unclear else ("", "none came", True))) for sale in run.sales)
+    tons = "%s for %s credits." % (t(sum(sale.tons for sale in run.sales)), in_credits(sum(sale.credits for sale in run.sales)))
+    said = [tons, "1 merit for {:,} credits.".format(round(paid / merits))] if merits else [tons]
+    if unclear:
+        said.append("{:,} merits came at that moment. Whether for the sale is not known.".format(sum(run.came_with(sale) for sale in unclear[:1])))
+    if any(sale.none and sale.merits for sale in run.sales):
+        said.append("Players say that such a sale gives none. This one did.")
+    earlier = {at: many for at, many in miner.runs.items() if at >= evening_from and many and at != run.at}
+    foot = ("This evening: %d runs" % (len(earlier) + 1), "{:,} merits".format(sum(earlier.values()) + merits)) if earlier and merits else None
+    title = "{:,} merits".format(merits) if merits else WAITS if waits else UNCLEAR if unclear else "This sale brought no merits" if len(run.sales) == 1 else "These sales brought no merits"
+    return Mined(title, True if merits else None, tuple(said), ("Sold", "Merits", ""), rows, foot)
 
 
 class Mining:
@@ -557,6 +801,36 @@ class Mining:
         self.to_read: "Optional[tuple[str, int, int]]" = None
         # The window was told that something changed and has not looked yet.
         self.told_it = False
+        # When this evening began for a commander (edfinder_way.py).
+        self.evening_from: "Callable[[str], float]" = lambda fid: float("inf")
+        # What their own sales gave, the oldest first. Every commander's teach all: nothing says that the rate goes by who sells.
+        self.visits = self._kept()
+
+    def _kept(self) -> "list[Visit]":
+        try:
+            kept = json.loads(self.config().get_str(SALES_SETTING) or "[]")
+            found = [Visit(float(at), int(system), str(kind), int(credits_), int(merits), int(sales)) for at, system, kind, credits_, merits, sales in kept]
+            return [one for one in found if one.merits > 0 and one.credits > 0]
+        except (ValueError, TypeError):
+            return []
+
+    def _keep(self, visit: Visit) -> None:
+        """Once for each visit, however often its lines are read."""
+        visits = sorted([*(one for one in self.visits if (one.at, one.system) != (visit.at, visit.system)), visit])[-SALES_KEPT:]
+        if visits != self.visits:
+            self.visits = visits
+            self.config().set(SALES_SETTING, json.dumps([list(one) for one in visits]))
+
+    def _usual(self, kind: str) -> "tuple[int, bool]":
+        own = own_rate(self.visits, kind)
+        return own or RATES.get(kind, RATES[FREE]), own is not None or kind in MEASURED
+
+    def _miner(self, fid: str) -> Miner:
+        if fid not in self.each:
+            self.each[fid] = miner = Miner()
+            miner.on_visit = self._keep
+            miner.usual = self._usual
+        return self.each[fid]
 
     # -- the member's choice; EDMC's main thread
 
@@ -605,7 +879,7 @@ class Mining:
         if at is None:
             return None
         with self.lock:
-            miner = self.each.setdefault(fid, Miner())
+            miner = self._miner(fid)
             if at < miner.newest - OLD_LINE_SECONDS:
                 return None
             miner.newest = max(at, miner.newest)
@@ -616,11 +890,13 @@ class Mining:
                 self.to_read = (fid, entry["MarketID"], MARKET_LOOKS)
             if entry.get("event") != "Docked" or not news or self.fid not in (None, fid):
                 return None
-            found = before_a_sale(miner, self.counted.get(fid))
+            found = before_a_sale(miner, self.counted.get(fid), self.visits)
         return Note("Do not sell here for merits", found.said.why[0], RED) if found is not None and found.none else None
 
     def look(self) -> None:
-        """Now and then, on the thread that reads the journals: the market's file, which the game may still be writing."""
+        """Now and then, on the thread that reads the journals: what the sales came to, once no more are made; and the
+        market's file, which the game may still be writing."""
+        self._sum_up()
         with self.lock:
             wanted, self.to_read = self.to_read, None
         folder = self.folder() if wanted is not None else None
@@ -640,6 +916,25 @@ class Mining:
             if miner.berth is not None and miner.berth.market == number:
                 miner.market = found
         self._tell()
+
+    def _sum_up(self) -> None:
+        notes = []
+        with self.lock:
+            for fid, miner in self.each.items():
+                run, now = miner.run, self.now()
+                if run is None or run.summed == len(run.sales) or now - run.sales[-1].at < SUMMED_UP_AFTER:
+                    continue
+                # Of a visit only what no note has said yet.
+                new, more = run.sales[run.summed:], run.merits() - run.noted
+                miner.sum_up()
+                run.noted = run.merits()
+                if more > 0 and self.fid in (None, fid) and now - run.sales[-1].at < NEW_SECONDS:
+                    notes.append(Note("+{:,} merits".format(more), "%s, %s credits" % (
+                        t(sum(sale.tons for sale in new)), in_credits(sum(sale.credits for sale in new))), GREEN))
+        for note in notes if self.on() else ():
+            self.on_note(note)
+        if notes:
+            self._tell()
 
     def look_back(self, files: "Iterable[Path]") -> None:
         """At the start of EDMC, before any line that is new: the journals that the game has done with, the oldest first.
@@ -697,8 +992,13 @@ class Mining:
             return None
         with self.lock:
             miner = self.each.get(self.fid or "")
-            found = before_a_sale(miner, self.counted.get(self.fid or "")) if miner is not None else None
-        return found.said if found is not None else None
+            if miner is None:
+                return None
+            found, sold = before_a_sale(miner, self.counted.get(self.fid or ""), self.visits), after_a_sale(miner, self.now(), self.evening_from(self.fid or ""))
+        if found is None or sold is None:
+            return found.said if found is not None else sold
+        # There is more to sell: that leads, with what was sold so far at its foot.
+        return found.said._replace(so_far=("Sold so far", sold.title if sold.good else "no merits")) if sold.title not in (WAITS, UNCLEAR) else found.said
 
     def lines(self) -> "list[str]":
         """The same in a few lines, for EDMC's window and for an overlay that draws no panels."""
