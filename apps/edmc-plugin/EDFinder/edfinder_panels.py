@@ -229,6 +229,8 @@ class Spot(NamedTuple):
     bonus: bool = True
     # The game said that nobody had walked there, and then the member did.
     own: bool = False
+    # A death took some of its life, and ``likely`` says so: that is said of every planet, not of the first alone.
+    lost: bool = False
 
 
 class Clock(NamedTuple):
@@ -361,6 +363,9 @@ def _planet(panel: Panel, spot: Spot) -> None:
     x = PAD
     for words, colour, ground in chips:
         across = wide(words) + 14
+        if x > PAD and x + across > PAD + panel.inner:
+            # Not beside the one before it: a row of its own.
+            x, panel.y = PAD, panel.y + 25
         panel.box(x, 0, across, 21, ground, colour)
         panel.words(words, colour, x + 7)
         x += across + 8
@@ -398,9 +403,9 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: str, beside: bool) -> 
         panel.at_right(spot.gravity, RED if spot.heavy else QUIET, PAD + 250)
         panel.at_right(spot.distance, QUIET)
         panel.y += ROW + 3
-        if first and spot.likely and spot.likely != PAYS_LITTLE:
-            panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET, 2)
-    panel.lines(more, QUIET)
+        if spot.likely and (spot.lost or first and spot.likely != PAYS_LITTLE):
+            panel.lines(spot.likely[:1].upper() + spot.likely[1:], QUIET, 3 if spot.lost else 2)
+    panel.lines(more, QUIET, 2)
 
 
 def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None, perhaps_sold: str = "",
@@ -456,7 +461,8 @@ def system_panel(told: Told) -> Panel:
         _spots(panel, told.spots, told.more, told.here is not None)
     elif told.nothing:
         panel.rule()
-        panel.lines(told.nothing, QUIET, 2)
+        # As many rows as it takes to scan on, what small kinds are left and the names of those that were lost.
+        panel.lines(told.nothing, QUIET, 5)
     if told.to_map[0]:
         if told.here is None and not told.spots and not told.nothing:
             panel.rule()

@@ -547,7 +547,7 @@ def test_who_ticked_the_box_before_its_words_named_the_count_sends_none_until_th
     choice, unread = plugin.ExploreChoice(lambda: config), plugin.Unread(lambda: config)
     assert choice.on() and choice.codex() and not choice.counts()
     plugin.tell_of_the_new(config, unread)
-    assert unread.text() == plugin.NEW_LINE_COUNTS + "\n" + plugin.NEW_LINE_BOOSTS
+    assert unread.text() == plugin.NEW_LINE_BOTH
     out, _, _, clock = pc(tmp_path, site, config)
     out.one_round()
     assert sum(len(body["events"]) for body in bodies(site)) == ALL - 1 and counts_sent(site) == []
@@ -570,6 +570,7 @@ def test_who_ticked_the_box_before_its_words_named_the_count_sends_none_until_th
 def test_ok_in_the_settings_puts_the_line_about_the_count_away(window, monkeypatch):
     config = window.config
     config.set(plugin.EXPLORE_SETTING, plugin.YES)
+    config.set(plugin.BOOSTS_SETTING, plugin.YES)
     unread, choice = plugin.Unread(lambda: config), plugin.ExploreChoice(lambda: config)
     plugin.tell_of_the_new(config, unread)
     assert plugin.NEW_LINE_COUNTS in unread.text() and not choice.counts()
@@ -629,6 +630,7 @@ def test_who_ticked_the_box_before_its_words_named_the_boost_sends_the_jump_with
 def test_ok_in_the_settings_puts_the_line_about_the_boost_away(window, monkeypatch):
     config = window.config
     config.set(plugin.EXPLORE_SETTING, plugin.YES)
+    config.set(plugin.COUNTS_SETTING, plugin.YES)
     unread, choice = plugin.Unread(lambda: config), plugin.ExploreChoice(lambda: config)
     plugin.tell_of_the_new(config, unread)
     press_ok(monkeypatch, True, seen=False)
@@ -637,10 +639,32 @@ def test_ok_in_the_settings_puts_the_line_about_the_boost_away(window, monkeypat
     assert plugin.NEW_LINE_BOOSTS not in unread.text() and choice.boosts()
 
 
+def test_both_at_once_are_one_line_that_names_all_that_is_sent_and_one_save_says_yes_to_both(window, monkeypatch):
+    """Who had the line about the count waiting since 0.25.0 had a second one below it, for the same Save."""
+    config = window.config
+    config.set(plugin.EXPLORE_SETTING, plugin.YES)
+    config.set(plugin.CODEX_SETTING, plugin.YES)
+    config.set(plugin.WORDS_SETTING, "4")
+    unread, choice = plugin.Unread(lambda: config), plugin.ExploreChoice(lambda: config)
+    unread.say("counts", plugin.NEW_LINE_COUNTS)
+    plugin.tell_of_the_new(config, unread)
+    line = plugin.NEW_LINE_BOTH
+    assert unread.text() == line and len(line) < 0.85 * len(plugin.NEW_LINE_COUNTS + plugin.NEW_LINE_BOOSTS)
+    for named in ("At each start", "how many samples you have ever sold, what they paid, and how many ships you have lost",
+                  "the game's own note that it was boosted, with materials or by a star", "what you sold on a PC that sends nothing",
+                  "leave it out of how far your ship jumps", "Open File, Settings, ED-Finder and press Save to send both.",
+                  "Until then neither is sent: your jumps go without the note."):
+        assert named in line, named
+    press_ok(monkeypatch, True, seen=False)
+    assert unread.text() == line and not choice.counts() and not choice.boosts()
+    press_ok(monkeypatch, True)
+    assert unread.text() == "" and choice.counts() and choice.boosts()
+
+
 def test_the_settings_the_guide_and_the_page_name_the_boost():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
-    for words in (plugin.SEND_EXPLORATION_MEANS, plugin.NEW_LINE_BOOSTS, guide, page.replace("’", "'")):
+    for words in (plugin.SEND_EXPLORATION_MEANS, plugin.NEW_LINE_BOOSTS, plugin.NEW_LINE_BOTH, guide, page.replace("’", "'")):
         assert "the game's own note" in words and "boosted, with materials or by a star" in words
     # The key that ticks the box for what another PC sends is a yes too, by the words above it.
     offered = plugin.having("SENT_KINDS")[0]

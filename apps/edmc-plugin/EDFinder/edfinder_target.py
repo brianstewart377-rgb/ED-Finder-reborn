@@ -17,7 +17,7 @@ from edfinder_choices import (
     JUMP_RANGE_MAX, JUMP_RANGE_MIN, JUMP_RANGE_USUAL, TELL_PLACE, PlaceChoice, TargetChoice)
 from edfinder_flight import in_jumps
 from edfinder_journal import Place, a_number
-from edfinder_life import FIRST_TIMES, Pays
+from edfinder_life import FIRST_TIMES, Pays, in_words
 from edfinder_sending import NO_SUCH_ADDRESS_SECONDS, safe_address
 from edfinder_watcher import BIOLOGICAL, COUNTED
 
@@ -198,10 +198,6 @@ def few_words(names: "list[str]") -> str:
     """The first of them by name, and how many more: never "1 more", its name is no longer."""
     many = len(names) > MOST_NAMED + 1
     return in_words([*names[:MOST_NAMED], "%d more kinds" % (len(names) - MOST_NAMED)] if many else names)
-
-
-def in_words(names: "list[str]") -> str:
-    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 def marked_in(told: Any) -> "set[tuple[int, int]]":

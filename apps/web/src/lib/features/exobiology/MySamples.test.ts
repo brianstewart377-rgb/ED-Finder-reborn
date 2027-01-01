@@ -1538,7 +1538,7 @@ describe('after a death', () => {
     );
     // No more is promised than is so: Targets lists them only near a search.
     expect(lost).toHaveTextContent(
-      'They count as not sampled again: Targets offers them when you search near them, and the plugin says “lost before” when you are back there.',
+      'They no longer count as sampled, so Targets offers them again when you search near them. When you are back in the system, the plugin names the planet and says “lost before”.',
     );
     expect(lost).not.toHaveTextContent('on your target list');
     const [far, near] = within(lost).getAllByTestId('exo-lost-system');
@@ -1627,8 +1627,8 @@ describe('after a death', () => {
     expect(first).toHaveTextContent('Concha Labiata taken again');
     expect(first).toHaveTextContent('Stratum Tectonicas 95.1 M');
     // What it means is said once, and one key is the large one.
-    expect(newest).toHaveTextContent('They count as not sampled again');
-    expect(first).not.toHaveTextContent('They count as not sampled again');
+    expect(newest).toHaveTextContent('They no longer count as sampled');
+    expect(first).not.toHaveTextContent('They no longer count as sampled');
     expect((await axe.run(first.parentElement!)).violations).toEqual([]);
   });
 

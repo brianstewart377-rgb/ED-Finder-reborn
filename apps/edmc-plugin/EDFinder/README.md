@@ -68,6 +68,8 @@ your PC:
 - **The galaxy map:** without a list of stops too, the name of your next target is on the clipboard when
   you open it, unless you have copied something yourself since you arrived in the system. With a list
   its next stop is copied as before, and only what you copied with the key under **Sell at** stays.
+- **Lost before: Stratum Tectonicas. 2 more kinds** stands beside a planet where a death took your samples, with
+  what it pays, as soon as you are back in the system. It used to be said only at the planet.
 - **You are leaving A 2 unsampled** comes while the frame shift drive charges, when you can still stay.
 - **Back in one of the last 20 systems** its planets are there again at once. In a finished system
   the next name is copied once, and not again when you come back to it.
@@ -360,7 +362,9 @@ sampled before in the system you are in now, on any PC and however long ago, and
 - a kind you **sold** has its three boxes full and says **sold** where its pay stood. So does one that is
   on board no longer for a reason no journal gives, which says **no longer on board**;
 - a kind that is still **on board** is done, as above;
-- a kind you died with before you could sell it says **lost before**, and is there to take again.
+- a kind you died with before you could sell it is there to take again. Its planet says so as soon as you
+  are in the system, mapped or not: **Lost before: Stratum Tectonicas. 2 more kinds**, with what is likely
+  to be had there. At the planet the kind says **lost before** beside its boxes.
 
 What is sold is not in the sum at the top, and its planet is not named after **Then** or counted among
 the planets that are left. Where nothing else is left in the system, one line says **You sampled all of
@@ -854,7 +858,8 @@ the game writes the count again.
 
 If you ticked it before version 0.25.5, its words left out the note that a jump was boosted. Your
 jumps are sent as before, without it, until you press **Save** there in the same way; EDMC's main
-window says so once. Nothing older needs sending: only the jumps of the last 30 days are asked it,
+window says so once. If the count is not agreed to yet either, one line there names both, and one
+**Save** is for both. Nothing older needs sending: only the jumps of the last 30 days are asked it,
 and those without the note are told apart by the fuel they burnt, as before.
 
 **While the box is empty**, ED-Finder does not know what you sell or lose, and its

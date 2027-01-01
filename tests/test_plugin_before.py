@@ -19,7 +19,7 @@ import pytest
 from edfinder_api.exobiology import my_samples, unsold_now
 from edfinder_api.routers import my_route
 from tests.helpers import my_journal as j
-from tests.test_edmc_plugin import MY_FID, jumped, plugin, scanned
+from tests.test_edmc_plugin import MY_FID, counted, jumped, plugin, scanned
 from tests.test_plugin_life import MAP
 
 panels, planets_table = plugin.having("Sampled")[0], plugin.having("ROWS_MOST")[0]
@@ -186,12 +186,134 @@ def test_what_a_death_took_is_there_to_take_again_and_says_so():
     # Known by ED-Finder's word alone, the planet is offered, by the name their journals have for it.
     fresh = arrives()
     fresh.elsewhere(MY_FID, site_says(*lost))
-    assert fresh.lines_now()[0].startswith("A 2: 1 life signal") and fresh.done_in() is None
+    assert fresh.lines_now()[0].startswith("A 2: lost before: Stratum Tectonicas · 1 life signal") and fresh.done_in() is None
     # They take it again here: it is begun, and then done, with no word of before.
     for line in sampled(GOOD, at=LATER, minute=20):
         life.line(MY_FID, line)
         life.elsewhere(MY_FID, site_says(*lost))
     assert {name: (taken, done, said) for name, taken, done, said, _ in kinds(life)}[GOOD] == (3, True, "")
+
+
+LOST_THERE = [*sampled(GOOD), j.changed(j.DIED, MINUTE(30))]
+
+
+def life_on(number: int, name: str, life: int, **changes) -> "list[dict]":
+    """The game's real scan and count, CHANGED as tests/test_edmc_plugin.py says, moved to a planet of this system: a
+    planet of a kind on which Stratum Tectonicas is nearly always found, unless ``changes`` say otherwise."""
+    return [{**counted(number, life), "SystemAddress": THERE, "timestamp": LATER(2)},
+            scanned(name, number, StarSystem=NAME, SystemAddress=THERE, BodyName="%s %s" % (NAME, name), ScanType="Detailed",
+                    **{"timestamp": LATER(3), "PlanetClass": "High metal content body", "AtmosphereType": "SulphurDioxide", "Volcanism": "",
+                       "SurfaceTemperature": 190.0, "SurfaceGravity": 3.0, **changes})]
+
+
+def test_back_in_the_system_its_planet_says_at_once_what_was_lost_and_what_it_pays():
+    """EDMC was started anew: nothing but ED-Finder's answer knows of the death. Before this the planet had only
+    "2 life signals", less than one nobody had ever sampled, and "lost before" came at the planet alone."""
+    lines = life_on(FIRST, "A 2", 2)
+    strange = arrives(*lines).spots_now(4)[1][0]
+    assert strange.likely == "likely Stratum Tectonicas and 1 more kind" and strange.short.endswith("with the bonus")
+    life = arrives(*lines)
+    life.elsewhere(MY_FID, site_says(*LOST_THERE))
+    here, (spot,), more, said = life.spots_now(4)
+    assert here is None and not more
+    assert (spot.likely, spot.pays, spot.short, spot.left, spot.lost) == (
+        "lost before: Stratum Tectonicas. 1 more kind", strange.pays, strange.short, 2, True)
+    assert life.lines_now()[0].startswith("A 2: lost before: Stratum Tectonicas. 1 more kind · %s · 2 life signals" % spot.short)
+    _, rows = planets_table.table(here, [spot], more, said)
+    assert rows[0].what == "%s\nLost before: Stratum Tectonicas. 1 more kind · not walked on" % strange.pays
+    # The same where this PC's game wrote of the sample and the death, in a journal that EDMC reads as it starts.
+    again = plugin.Life()
+    for line in (jumped(THERE, name=NAME, timestamp=MINUTE(0)), *lines, *LOST_THERE):
+        again.before(MY_FID, line)
+    again.line(MY_FID, jumped(THERE, name=NAME, timestamp=LATER(40)))
+    again.elsewhere(MY_FID, site_says(*LOST_THERE))
+    assert [(one.name, one.likely, one.short) for one in again.spots_now(4)[1]] == [("A 2", spot.likely, spot.short)]
+    # At the planet its row says it, and the line above does not say it once more.
+    life.line(MY_FID, landed(FIRST))
+    near = life.spots_now(4)[0]
+    assert near.pays == strange.pays and [(kind.name, kind.said) for kind in near.kinds] == [(GOOD, "lost before")]
+    assert sum(line.count("lost before") for line in life.lines_now()) == 1
+
+
+def test_what_was_foretold_is_not_said_against_what_is_known_to_be_there():
+    """On a planet where hardly any life pays well, a well paid kind was lost: it is there, whatever is likely."""
+    lines = life_on(FIRST, "A 2", 3, PlanetClass="Icy body", AtmosphereType="Methane", SurfaceTemperature=60.0)
+    strange = arrives(*lines).spots_now(4)[1][0]
+    assert strange.likely == panels.PAYS_LITTLE
+    life = arrives(*lines)
+    life.elsewhere(MY_FID, site_says(*LOST_THERE))
+    (spot,) = life.spots_now(4)[1]
+    price, cheapest = plugin.PRICES["stratum_07"], plugin.PRICES["bacterial_01"]
+    assert spot.likely == "lost before: Stratum Tectonicas. 2 more kinds"
+    # The sum is never under what it took and the cheapest there is for the others.
+    assert spot.short == "%s with the bonus" % plugin.sums(*[(price + 2 * cheapest) * 5] * 2)
+    # And the other way round: a small kind was lost where a good one is likely. Both are said, each with its number.
+    small = arrives(*life_on(FIRST, "A 2", 3))
+    small.elsewhere(MY_FID, site_says(*sampled(SMALL_ONE), j.changed(j.DIED, MINUTE(30))))
+    assert small.spots_now(4)[1][0].likely == "lost before: Bacterium Aurasus. Likely Stratum Tectonicas and 1 more kind"
+    # A well paid kind is likely, whichever it is: that was the one they sold.
+    lines = life_on(FIRST, "A 2", 4, PlanetClass="Rocky ice body", AtmosphereType="Argon", SurfaceTemperature=100.0, SurfaceGravity=0.5)
+    assert arrives(*lines).spots_now(4)[1][0].likely == "likely %s" % plugin.having("good_life")[0].good_life(5)
+    sold = arrives(*lines)
+    sold.elsewhere(MY_FID, site_says(*sampled(GOOD), j.sale([GOOD], MINUTE(10)), *sampled(SMALL_ONE, minute=20), j.changed(j.DIED, MINUTE(30))))
+    assert sold.spots_now(4)[1][0].likely == "lost before: Bacterium Aurasus. 2 more kinds"
+
+
+def test_what_somebody_had_logged_has_no_bonus_in_the_sum_and_what_was_sold_is_not_in_it():
+    lines = life_on(FIRST, "A 2", 3)
+    told = site_says(*LOST_THERE)
+    free = arrives(*lines)
+    free.elsewhere(MY_FID, told)
+    logged = arrives(*lines)
+    logged.elsewhere(MY_FID, {**told, "before": [{**one, "logged": True} for one in told["before"]]})
+    planet = lambda life: life.each[MY_FID].bodies[FIRST]  # noqa: E731
+    price = plugin.PRICES["stratum_07"]
+    assert planet(free).foretold().pays(5).most_with - planet(logged).foretold().pays(5).most_with == price * 4
+    # The small kind was sold in time, the good one lost later: what is sold is not there to be had.
+    both = arrives(*lines)
+    both.elsewhere(MY_FID, site_says(*sampled(SMALL_ONE), j.sale([SMALL_ONE], MINUTE(10)), *sampled(GOOD, minute=20), j.changed(j.DIED, MINUTE(30))))
+    (spot,) = both.spots_now(4)[1]
+    assert (spot.likely, spot.left) == ("lost before: Stratum Tectonicas. 1 more kind", 2)
+    assert planet(free).foretold().most - planet(both).foretold().most == plugin.PRICES[next(code for code, name in plugin.NAMES.items() if name == SMALL_ONE)]
+    # With nothing lost a planet that is known in part says what it said: no sum for what is left.
+    sold = arrives(*lines)
+    sold.elsewhere(MY_FID, site_says(*sampled(SMALL_ONE), j.sale([SMALL_ONE], MINUTE(10))))
+    assert [(one.likely, one.short, one.lost) for one in sold.spots_now(4)[1]] == [("", "", False)]
+
+
+def test_what_was_lost_is_said_of_every_planet_and_of_those_with_no_line_of_their_own():
+    lines = [*life_on(FIRST, "A 2", 3, DistanceFromArrivalLS=90000.0), *life_on(OTHER, "A 3", 2, PlanetClass="Icy body", AtmosphereType="Argon", SurfaceTemperature=60.0)]
+    life = arrives(*lines)
+    life.elsewhere(MY_FID, site_says(*LOST_THERE))
+    # The second in the order has the line too, in the panel over the game.
+    told = panels.Told(None, tuple(life.spots_now(4)[1])[::-1])
+    texts = [one.text for one in panels.system_panel(told).items if hasattr(one, "text")]
+    assert any(text.startswith("Lost before: Stratum") for text in texts) and told.spots[0].name == "A 3"
+    # And it stays there where the second panel, on the left, says where next and what they carry.
+    beside = [one.text for one in panels.system_panel(panels.beside_the_way(told)).items if hasattr(one, "text")]
+    assert beside == texts
+    # Where there is no room for its planet, the line of how many more there are names it.
+    life = arrives(*life_on(41, "B 1", 5), *life_on(42, "B 2", 5), *lines)
+    life.elsewhere(MY_FID, site_says(*LOST_THERE))
+    assert life.spots_now(2)[2] == "2 more planets with life, lost before on A 2"
+    assert life.lines_now(2)[-1] == "2 more planets with life, lost before on A 2"
+    # A small kind alone is not offered as a planet, and still it is said.
+    small = [*sampled(SMALL_ONE, j.WU_F_A3), j.changed(j.DIED, MINUTE(30))]
+    beside = arrives(*life_on(FIRST, "A 2", 3), *life_on(OTHER, "A 3", 1))
+    beside.elsewhere(MY_FID, site_says(*small))
+    assert beside.spots_now(4)[2] == "Lost before on A 3"
+    alone = arrives(*life_on(OTHER, "A 3", 1))
+    alone.elsewhere(MY_FID, site_says(*small))
+    assert alone.lines_now() == ["Only small kinds left here: 1 on A 3, 5 M with the bonus. Lost before: Bacterium Aurasus"]
+    # Over the game the whole of it is there, also below how many bodies are still to be scanned.
+    scanning = plugin.Life()
+    for line in (jumped(THERE, name=NAME, timestamp=LATER(0)), {**honk(42), "Progress": 0.1}, *life_on(OTHER, "A 3", 1)):
+        scanning.line(MY_FID, line)
+    scanning.elsewhere(MY_FID, site_says(*small))
+    for one, begins in ((alone, "Only small kinds left here: 1 on A 3"), (scanning, "41 of 42 bodies still to scan. Only small kinds left here: 1 on A 3")):
+        here, spots, more, said = one.spots_now(4)
+        text = " ".join(item.text for item in panels.system_panel(panels.Told(here, tuple(spots), more, said)).items if hasattr(item, "text"))
+        assert text == "%s, 5 M with the bonus. Lost before: Bacterium Aurasus" % begins
 
 
 def test_what_is_on_board_is_done_and_what_nobody_can_say_of_is_no_longer_on_board():

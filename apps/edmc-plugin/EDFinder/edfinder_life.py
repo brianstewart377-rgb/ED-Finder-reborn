@@ -11,7 +11,8 @@ on another PC of theirs is marked from ED-Finder's answer about what is on board
 it for edfinder_unsold.py; ``Planets.elsewhere``): finished kinds are done and the one begun is begun.
 With the same answer comes what they sampled before in the system they are in, on any PC, whatever
 became of it (``Planets.before``): what is sold is done and says "sold", what a death took is there to
-take again and says "lost before", and where nothing else is left the system says so in one line.
+take again and says "lost before", on the planet's line as soon as they are in the system. Where nothing
+else is left the system says so in one line.
 
 Which planet comes first (``in_order``): nobody has walked there; then what the life on it
 pays; of those within a million of each other a light one before a heavy one, then the
@@ -142,6 +143,8 @@ LIKELY, LITTLE, ODDS_FROM = 900, 5, 30
 GOOD = 7_000_000
 ODDS = ((1, 20), (1, 10), (1, 7), (1, 5), (1, 4), (1, 3), (1, 2), (2, 3), (3, 4), (4, 5))
 FAMILIES = {code.split("_")[0]: name.split(" ")[0] for code, name in NAMES.items() if code.split("_")[-1].isdigit()}
+# The least that a kind growing on a planet pays.
+CHEAPEST = min((pays for code, pays in PRICES.items() if code.split("_")[0] in FAMILIES), default=0)
 KIND_NAMES = frozenset(name.casefold() for name in FAMILIES.values())
 VOLCANISMS = ("water", "nitrogen", "silicate", "metallic", "carbon dioxide", "methane", "ammonia", "rocky")
 
@@ -199,16 +202,19 @@ class Foretold(NamedTuple):
     """What is said of the life on a planet before it is mapped. ``words``: what is likely there
     ("likely Stratum Tectonicas and 2 more kinds"); ``least`` and ``most``: what it pays, in credits,
     all of it but with ``of_one``: that is for the kind in the words alone, with its ``odds`` ("1 in 7
-    chance"), and ``other`` is there where that is not."""
+    chance"), and ``other`` is there where that is not. ``logged``: so much of it has no bonus, as
+    the game said that somebody had logged it."""
     words: str
     least: int
     most: int
     of_one: bool = False
     odds: str = ""
     other: str = ""
+    logged: int = 0
 
     def pays(self, times: int) -> "Pays":
-        return Pays(self.least, self.most, self.least * times, self.most * times)
+        without = self.logged * (times - 1)
+        return Pays(self.least, self.most, self.least * times - without, self.most * times - without)
 
     def whole(self, times: int) -> str:
         """All that is said of it, where the sum is of one kind that may not be there."""
@@ -460,11 +466,48 @@ class Planet:
             return (self.left() or 0) >= (other.left() or 0) + CLEARLY_MORE
         return self.pays() >= other.pays() + CLEARLY_BETTER
 
+    def lost(self) -> "list[Kind]":
+        """What ED-Finder says a death took here, and is there to take again: the best paid first."""
+        return [kind for kind in self.sorted_kinds() if not kind.done and kind.before == LOST]
+
+    def lost_words(self) -> str:
+        """"lost before: Stratum Tectonicas. 2 more kinds"; "" where a death took nothing here. What is foretold
+        of the rest stands in the place of their number, where it is not about what was lost."""
+        lost = self.lost()
+        if not lost:
+            return ""
+        said, rest = self.foretold(), (self.left() or 0) - len(lost)
+        more = "%d more kind%s" % (rest, "" if rest == 1 else "s") if rest else ""
+        if said is not None and said.words:
+            more = said.words[:1].upper() + said.words[1:]
+        return "%s: %s%s" % (LOST_BEFORE, in_words([kind.named() for kind in lost]), ". %s" % more if more else "")
+
     def foretold(self) -> Optional[Foretold]:
-        """What is said of its life before it is mapped; None where nothing is."""
-        like = self.like
-        if like is None or self.kinds or not self.life or self.sort is None:
+        """What is said of its life before it is mapped; None where nothing is. Of a planet of which something is
+        known already only where a death took some of it, and the rest has no name yet."""
+        if self.like is None or not self.life or self.sort is None:
             return None
+        if not self.kinds:
+            return self._like_it(self.like)
+        return self._with_the_lost(self._like_it(self.like)) if self.lost() and self.unknown() else None
+
+    def _with_the_lost(self, said: Foretold) -> Foretold:
+        """The same of what is left there: less what is done, and never under what is known to be there and the
+        cheapest there is for each of the rest. Its words only where what was lost does not answer them."""
+        done = [kind.pays() for kind in self.kinds.values() if kind.done and kind.pays()]
+        left = [kind for kind in self.kinds.values() if not kind.done and kind.pays()]
+        rest = (self.left() or 0) - len(left)
+        least, most = (sum(way(kind.pays()) for kind in left) + rest * CHEAPEST for way in (min, max))
+        # That there is a well paid kind is answered by one that is sold too; that there is little, only by one that is left.
+        answered = any(FAMILIES.get((kind.family or "")[:-1], kind.name) in said.words for kind in self.kinds.values()) or (
+            good_life(self.bonus()) in said.words and any(max(pays) >= GOOD for pays in [*done, *(kind.pays() for kind in left)])) or (
+            said.words == PAYS_LITTLE and any(max(kind.pays()) >= GOOD for kind in left))
+        return Foretold("" if answered else said.words, max(said.least - sum(max(one) for one in done), least),
+                        max(said.most - sum(min(one) for one in done), most), logged=sum(min(kind.pays()) for kind in left if kind.logged))
+
+    def _like_it(self, like: Worth) -> Foretold:
+        """By what was on planets like it."""
+        assert self.life and self.sort is not None
         if like.good <= LITTLE:
             return Foretold(PAYS_LITTLE, round(like.least * 1e6), round(like.most * 1e6))
         if like.good >= LIKELY:
@@ -489,7 +532,8 @@ class Planet:
             kind.could = could_be(family, *self.sort, self.gravity_g)  # type: ignore[misc, arg-type]
             kinds.append(kind)
         good = [kind for kind in kinds if min(kind.pays(), default=0) >= GOOD]
-        more = (self.life or 1) - 1
+        # Of those with no name yet, where a death has told of some.
+        more = self.unknown() - 1
         words = "likely %s" % good_life(self.bonus()) if not good else "likely %s%s" % (
             max(good, key=lambda kind: kind.about()).named(), " and %d more kind%s" % (more, "" if more == 1 else "s") if more else "")
         if len(kinds) == self.life and all(len(set(kind.pays())) == 1 for kind in kinds):
@@ -497,17 +541,18 @@ class Planet:
             return Foretold(words, total, total)
         return Foretold(words, round(like.least * 1e6), round(like.most * 1e6))
 
-    def line(self, place: str = "", new: str = "") -> str:
+    def line(self, place: str = "", new: str = "", kinds: bool = False) -> str:
         """``place``: "first", "so far" or "next", where there is a choice. ``new``: what
-        would be new for their codex."""
+        would be new for their codex. ``kinds``: their own line comes below, and says what was lost."""
         name = {"first": "%s first", "so far": "%s, best so far", "next": "Then %s"}.get(place, "%s") % self.name
         done, left = self.done(), self.left()
         if left == 0 and done:
             return "✓ %s: all sampled" % self.name
-        words = []
+        lost = "" if kinds else self.lost_words()
+        words = [lost] if lost else []
         said = self.foretold()
         if said is not None:
-            words += [said.words] if said.words and not said.of_one else []
+            words += [said.words] if said.words and not said.of_one and not lost else []
             words.append("%s: %s" % (said.words, said.pays(self.bonus()).short()) if said.of_one else said.short(self.bonus()))
         if done:
             words.append("%d kind%s left to sample" % (left, "" if left == 1 else "s"))
@@ -579,7 +624,8 @@ class Planet:
             "" if self.gravity_g is None else "%.2f g" % self.gravity_g, self.heavy(), new if self.left() != 0 else "",
             tuple(Sampled(kind.named(), SAMPLES if kind.done else kind.taken, kind.in_a_row(times), kind.done, kind.small(under),
                           kind.said()) for kind in self.sorted_kinds()) if kinds else (), pays, self.unknown(),
-            said.words if said is not None else "", short, said is not None and said.of_one, times > 1, self.own)
+            self.lost_words() or (said.words if said is not None else ""), short, said is not None and said.of_one, times > 1, self.own,
+            bool(self.lost()))
 
     def kinds_line(self, under: int = 0) -> str:
         """For the older overlay."""
@@ -604,6 +650,10 @@ def in_order(planets: "list[Planet]") -> "list[Planet]":
         out.append(min(alike, key=lambda one: (one.heavy(), one.far(), -one.scanned)))
         waiting.remove(out[-1])
     return out
+
+
+def in_words(names: "list[str]") -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 def more_planets(others: "list[Planet]") -> str:
@@ -1221,9 +1271,14 @@ class Planets:
         shown = others[:1 if here is not None else beside + 1 if beside is not None and told in others else max(1, most - (told in others))]
         if here is None and told in others and told not in shown:
             shown[-1] = told
+        more = more_planets([planet for planet in others if planet not in shown])
+        # A death took something on a planet that has no line of its own here, one with small kinds alone too.
+        lost = [planet.name for planet in self.bodies.values() if planet.lost() and planet is not here and planet not in shown]
+        if shown and lost:
+            more = "%s on %s" % ("%s, %s" % (more, LOST_BEFORE) if more else LOST_BEFORE.capitalize(), in_words(lost))
         place = "" if not others else "next" if here is not None else "" if len(others) == 1 else (
             "first" if self._final() else "" if self.all_found else "so far")
-        return here, shown, more_planets([planet for planet in others if planet not in shown]), told, (others[0] if others else None, place)
+        return here, shown, more, told, (others[0] if others else None, place)
 
     def lines(self, most: int = PLANETS_SHOWN, new: "Optional[dict[Any, str]]" = None) -> "list[str]":
         """The planet they are at and the one after it, or else the best few; and how many
@@ -1232,8 +1287,9 @@ class Planets:
         here, shown, more, told, (first, place) = self._chosen(most)
         out = []
         for planet in [*([here] if here is not None else []), *shown]:
-            out.append(planet.line(place if planet is first else "", words.get(id(planet), "")))
-            if planet is told and planet.kinds and planet.left() != 0:
+            kinds = planet is told and bool(planet.kinds) and planet.left() != 0
+            out.append(planet.line(place if planet is first else "", words.get(id(planet), ""), kinds))
+            if kinds:
                 out.append(planet.kinds_line(self.under))
         if more:
             out.append(more)
@@ -1250,7 +1306,7 @@ class Planets:
             here = told
             shown.remove(told)
         out = [planet.spot(words.get(id(planet), "")) for planet in shown]
-        said = "best planets so far" if place == "so far" else "" if shown else " ".join(self._nothing())
+        said = "best planets so far" if place == "so far" else "" if shown else ". ".join(self._nothing())
         return here.spot(words.get(id(here), ""), kinds=True, under=self.under) if here is not None else None, out, more, said
 
     def worth_mapping(self, least: float) -> "tuple[str, str]":
@@ -1278,7 +1334,9 @@ class Planets:
         worth = [planet.worth() for planet in small]
         pays = Pays(*(sum(part) for part in zip(*worth, strict=True))).short() if all(worth) else ""
         where = small[0].name if len(small) == 1 else "%d planets" % len(small)
-        return ["Only small kinds left here: %d on %s%s" % (kinds, where, ", %s" % pays if pays else "")]
+        lost = list(dict.fromkeys(kind.named() for planet in small for kind in planet.lost()))
+        return ["Only small kinds left here: %d on %s%s%s" % (
+            kinds, where, ", %s" % pays if pays else "", ". %s: %s" % (LOST_BEFORE.capitalize(), in_words(lost)) if lost else "")]
 
     def _nothing(self) -> "list[str]":
         """What is said where there is no planet to choose."""

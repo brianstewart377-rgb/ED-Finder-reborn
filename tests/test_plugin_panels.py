@@ -271,6 +271,21 @@ def test_a_small_kind_is_quiet_and_says_so_until_it_is_begun(flying):
     assert "Stratum Tectonicas" in words(flying.screen) and not any("small" in one for one in words(flying.screen))
 
 
+@pytest.mark.parametrize("new", ["codex: new %s" % what for what in ("species", "colour")])
+@pytest.mark.parametrize("walked, own", [(False, False), (False, True), (True, False)])
+def test_what_stands_at_a_planet_in_boxes_stays_inside_the_panel(walked, own, new):
+    """"You walked here first" beside "Codex: new species" stuck out on the right."""
+    spot = panels.Spot("A 1", walked, 3, "812 ls", "0.24 g", new=new, own=own, pays="24 M")
+    panel = panels.system_panel(panels.Told(spot))
+    framed = [one for one in panel.items if isinstance(one, panels.Box) and one.high == 21]
+    assert len(framed) == 2 and all(one.x + one.wide <= panels.PAD + panel.inner for one in framed)
+    first, second = framed
+    assert second.x >= first.x + first.wide + 8 if second.y == first.y else second.x == first.x and second.y >= first.y + first.high
+    # Side by side where there is room, and what follows is below both.
+    assert (second.y == first.y) is not own
+    assert next(one.y for one in panel.items if getattr(one, "text", "") == "24 M") >= second.y + second.high
+
+
 def test_a_kind_sampled_before_has_full_boxes_and_a_word_where_its_pay_stood(flying):
     """What ED-Finder says they sampled here before, on whichever PC (tests/test_plugin_before.py)."""
     def row(name):
