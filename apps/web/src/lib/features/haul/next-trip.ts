@@ -289,6 +289,9 @@ export interface TripWords {
   what: string;
   /** "All of it is on your carrier." */
   where: string | null;
+  /** What of that has to be done too, where there is little room: "Bring the 200 t on
+   * Test Commander Two's carrier too." */
+  too?: string;
 }
 
 /** "12 goods, 15,661 t, are still to buy", or of one good "7 t of Tea is still
@@ -403,6 +406,9 @@ export function carrierWords(
   if (!load) return null;
   const { carriers, only, buy, buy_t, elsewhere } = load;
   const room = carriers.reduce((total, one) => total + one.room_t, 0);
+  const too = elsewhere
+    ? `Bring the ${tonnes(elsewhere.tonnes)} on ${elsewhere.on} too.`
+    : undefined;
   return {
     what:
       carriers.length > 1
@@ -412,7 +418,8 @@ export function carrierWords(
       carriers.length > 1
         ? `They have ${tonnes(room)} free together.`
         : `It has ${tonnes(room)} free.`
-    }${elsewhere ? ` Bring the ${tonnes(elsewhere.tonnes)} on ${elsewhere.on} too.` : ''}`,
+    }${too ? ` ${too}` : ''}`,
+    too,
   };
 }
 

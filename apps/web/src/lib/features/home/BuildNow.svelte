@@ -107,15 +107,10 @@
     : undefined}
   said="Everything is delivered. Dock there to finish it."
   numbers={needed.goods.length > 0 ? numbers : undefined}
+  step={words ? whatNext : undefined}
 >
   {#snippet under()}
     {#if build.system_name}<NowSystem name={build.system_name} />{/if}
-    {#if words}
-      <p class="trip" data-testid="now-trip">
-        {words.what}
-        {#if words.where}<span>{words.where}</span>{/if}
-      </p>
-    {/if}
   {/snippet}
   {#snippet dial()}
     <Gauge value={done} max={100} text={`${done}%`} label="done" />
@@ -165,6 +160,17 @@
   {/snippet}
 </LeadCard>
 
+{#snippet whatNext()}
+  {@const { what, where, too = '' } = words!}
+  <p class="trip" data-testid="now-trip">
+    {what}
+    {#if where}<span class:figures={step.carrier}
+        >{where.replace(too, '').trim()}</span
+      >{/if}
+    {#if too}<span>{too}</span>{/if}
+  </p>
+{/snippet}
+
 {#snippet numbers()}
   <BigNumber
     label="Still to deliver"
@@ -183,7 +189,7 @@
 
 <style>
   .trip {
-    margin: 0.2rem 0;
+    margin: 0;
     color: var(--name);
     font-family: var(--font-hud);
     font-size: 1.3rem;
@@ -195,5 +201,14 @@
     font-family: var(--font-sans);
     font-size: 1rem;
     font-weight: 400;
+  }
+  /* On a phone the orange key stays on the first screen: Haul has the figures. */
+  @media (max-width: 47.5rem) {
+    .trip {
+      font-size: 1.15rem;
+    }
+    .trip .figures {
+      display: none;
+    }
   }
 </style>

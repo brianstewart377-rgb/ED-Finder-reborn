@@ -14,6 +14,7 @@
     system = false,
     onName,
     under,
+    step,
     read,
     dial,
     list,
@@ -31,6 +32,8 @@
     /** What the page notices of that name. */
     onName?: Attachment<HTMLElement>;
     under?: Snippet;
+    /** What to do next, where that is one thing. */
+    step?: Snippet;
     /** How old it is, or from where. */
     read?: string;
     dial?: Snippet;
@@ -71,6 +74,7 @@
     {#if read}<p class="read">{read}</p>{/if}
   </div>
   {#if dial}<div class="dial">{@render dial()}</div>{/if}
+  {#if step}<div class="step">{@render step()}</div>{/if}
   {#if list}
     <div class="needs">
       <h3>{list.title}</h3>
@@ -152,6 +156,18 @@
     grid-column: 3;
     align-self: center;
   }
+  .step {
+    grid-column: 1 / 3;
+    min-width: 0;
+  }
+  @media not (max-width: 47.5rem) {
+    .lead:has(> .step) {
+      grid-template-rows: auto auto auto 1fr auto;
+    }
+    .lead:has(> .step) .dial {
+      grid-row: 1 / 4;
+    }
+  }
   .needs {
     grid-column: 1;
     min-width: 0;
@@ -226,7 +242,7 @@
     align-items: center;
     gap: 0.6rem 1.5rem;
   }
-  .when:empty {
+  .when:not(:has(*)) {
     display: none;
   }
   .acts {
@@ -282,6 +298,7 @@
       grid-row: 1;
       grid-column: 2;
     }
+    .step,
     .needs,
     .numbers {
       grid-column: 1 / -1;
