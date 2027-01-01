@@ -1,4 +1,5 @@
 import {
+  aCardOfAnUnknownSystem,
   A_SMALL_PLAN,
   aMembersNotes,
   aMembersStops,
@@ -45,6 +46,7 @@ function aMemberOpensHaul(keys: readonly object[] = []): void {
     });
   });
   nothingHasChanged();
+  aCardOfAnUnknownSystem();
   claimsAnswer();
   marksStayInTheBrowser();
   cy.intercept('GET', '/api/v1/auth/session', {

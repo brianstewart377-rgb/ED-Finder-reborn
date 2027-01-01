@@ -63,6 +63,18 @@ const LIFT = 17;
 const NEAR_LY = 900;
 /** Signs of a kind nearer than this, in pixels, are one with their number. */
 const TOGETHER = { near: 13, far: 30 };
+/** From near by a number moves this far aside, where it lies on another system's
+ * sign: no further than its own width, or it would stand over another star. */
+const ASIDE = [
+  [0, 0],
+  [-12, 0],
+  [12, 0],
+  [-20, -4],
+  [20, -4],
+  [0, -18],
+] as const;
+/** So far from another sign a number can be read. */
+const READABLE = 20;
 /** So many times further off than what is looked at, a place is only a direction. */
 const FAR_BEHIND = 5;
 /** A ring narrower than this says nothing. */
@@ -108,7 +120,19 @@ export function placeSigns(
       foot.y > height + 40
     )
       continue;
-    const [x, y] = [foot.x, near ? foot.y - LIFT : foot.y];
+    let [x, y] = [foot.x, near ? foot.y - LIFT : foot.y];
+    if (near && mark.number !== undefined) {
+      const [right, down] =
+        ASIDE.find(([dx, dy]) =>
+          placed.every(
+            (one) =>
+              one.mark.id64 === mark.id64 ||
+              Math.hypot(one.x - x - dx, one.y - y - dy) > READABLE,
+          ),
+        ) ?? ASIDE[0];
+      x += right;
+      y += down;
+    }
     const same =
       !alone(mark) &&
       placed.find(
@@ -160,8 +184,18 @@ export function drawMarks(
   ctx.textAlign = 'left';
 
   const taken: Box[] = [...over];
-  /** Small signs: a name keeps clear of them if it can. */
+  /** Small signs and lines: a name keeps clear of them if it can. */
   const soft: Box[] = [];
+  const alongLine = (from: OnScreen, to: OnScreen): void => {
+    const long = Math.hypot(to.x - from.x, to.y - from.y);
+    for (let far = 6; far < Math.min(long, 1_500); far += 12) {
+      const [x, y] = [
+        from.x + ((to.x - from.x) * far) / long,
+        from.y + ((to.y - from.y) * far) / long,
+      ];
+      soft.push([x - 3, y - 3, x + 3, y + 3]);
+    }
+  };
   const free = (box: Box, also: readonly Box[] = []): boolean =>
     box[0] > 3 &&
     box[1] > 6 &&
@@ -298,6 +332,7 @@ export function drawMarks(
         ctx.ellipse(ground.x, ground.y, 3, 1.6, 0, 0, 2 * Math.PI);
         ctx.fill();
         ctx.globalAlpha = 1;
+        alongLine(foot, ground);
       }
     }
     ctx.save();
@@ -369,40 +404,54 @@ export function drawMarks(
       continue;
     const font = `600 ${asked || mark.sign === 'me' ? 14 : 12.5}px ${letters}`;
     const small = `500 11.5px ${letters}`;
-    const broad = Math.max(
-      wide(mark.name, font),
-      mark.more ? wide(mark.more, small) : 0,
-    );
-    const tall = mark.more ? 29 : 15;
     const out = (SIZE / 2) * (mark.id64 === picked ? 1.75 : 1) + 5;
     // What stands to the right of the first sign is passed over.
     const right = ((beside.get(mark.id64) ?? 1) - 1) * (SIZE + 2);
-    const ways: [number, number][] = [
-      [x + out + right, y - tall / 2],
-      [x - out - broad, y - tall / 2],
-      [x - broad / 2, y + out + (near ? 8 : 0)],
-      [x - broad / 2, y - out - tall],
-    ];
-    const boxOf = ([left, top]: [number, number]): Box => [
-      left - 3,
-      top,
-      left + broad + 3,
-      top + tall,
-    ];
+    /** Where it would go with these lines: beside the sign, over or under it, or
+     * with no room there at one of its corners. */
+    const room = (more: string) => {
+      const broad = Math.max(
+        wide(mark.name, font),
+        more ? wide(more, small) : 0,
+      );
+      const tall = more ? 29 : 15;
+      const ways: [number, number][] = [
+        [x + out + right, y - tall / 2],
+        [x - out - broad, y - tall / 2],
+        [x - broad / 2, y + out + (near ? 8 : 0)],
+        [x - broad / 2, y - out - tall],
+        [x + out * 0.6 + right, y - out - tall],
+        [x - out * 0.6 - broad, y - out - tall],
+        [x + out * 0.6 + right, y + out + (near ? 8 : 0)],
+        [x - out * 0.6 - broad, y + out + (near ? 8 : 0)],
+      ];
+      const boxOf = ([left, top]: readonly [number, number]): Box => [
+        left - 3,
+        top,
+        left + broad + 3,
+        top + tall,
+      ];
+      const at =
+        ways.find((way) => free(boxOf(way), soft)) ??
+        ways.find((way) => free(boxOf(way)));
+      return { more, broad, ways, boxOf, at };
+    };
+    let name = room(mark.more);
+    // No room for two lines: the name alone.
+    if (!name.at && mark.more && !asked) name = room('');
     const at =
-      ways.find((way) => free(boxOf(way), soft)) ??
-      ways.find((way) => free(boxOf(way))) ??
-      // The one under the mouse is named all the same.
+      name.at ??
+      // The one under the mouse is named all the same, with all there is to say.
       (asked
         ? ([
-            Math.min(Math.max(ways[0][0], 6), width - broad - 6),
-            ways[0][1],
-          ] as [number, number])
+            Math.min(Math.max(name.ways[0][0], 6), width - name.broad - 6),
+            name.ways[0][1],
+          ] as const)
         : null);
     if (!at) continue;
-    taken.push(boxOf(at));
+    taken.push(name.boxOf(at));
     write(mark.name, at[0], at[1] + 12, font, '--name');
-    if (mark.more) write(mark.more, at[0], at[1] + 26, small, '--text-muted');
+    if (name.more) write(name.more, at[0], at[1] + 26, small, '--text-muted');
   }
 
   for (const [words, places] of ringWords) {

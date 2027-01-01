@@ -15,7 +15,7 @@ import json
 
 import pytest
 
-from edfinder_api.exobiology import my_samples
+from edfinder_api.exobiology import scan_worth
 from tests.test_edmc_plugin import HOME_ADDRESS, MY_FID, FakeConfig, PLUGIN, jumped, plugin
 from tests.test_plugin_life import HOME, found, honk, planet
 from tests.test_plugin_over_here import here  # noqa: F401 - fixture
@@ -45,20 +45,36 @@ def said(*lines, least: "float | None" = 2e6) -> "tuple[str, str]":
 
 def test_the_sum_is_the_sites_own_and_so_are_its_figures():
     """One rule in two places, as the plugin runs without the site: the same to the last credit."""
-    site = my_samples.SCANS
+    site = scan_worth.SCANS
     assert json.loads((PLUGIN.parent / "scan_values.json").read_text(encoding="utf-8")) == site and maps.RULE == site["planets"]
     tried = 0
     for kind, terraform, mass, discovered, mapped_, with_map in itertools.product(
             (WATER, AMMONIA, EARTH, METAL, "Metal rich body", "Rocky body", "Icy body", "Sudarsky class II gas giant", "x"),
             ("", "Terraformable", "Terraformed", None), (0.0004, 0.3, 1, 7.5, 900), (True, False, None), (True, False, None), (True, False)):
         line = {"PlanetClass": kind, "TerraformState": terraform, "MassEM": mass, "WasDiscovered": discovered, "WasMapped": mapped_}
-        ours = my_samples.scan_worth({"star_type": None, "solar_masses": None, "earth_masses": mass, "planet_class": kind, "terraform_state": terraform,
+        ours = scan_worth.scan_worth({"star_type": None, "solar_masses": None, "earth_masses": mass, "planet_class": kind, "terraform_state": terraform,
                                       "was_discovered": discovered, "was_mapped": mapped_}, mapped=with_map)
         assert maps.planet_worth(line, with_map) == ours, line
         tried += 1
     assert tried == 9 * 4 * 5 * 9 * 2
     for odd in ({}, {"PlanetClass": WATER}, {"PlanetClass": WATER, "MassEM": "x"}, {"MassEM": 1.0}, {"MassEM": -1.0, "PlanetClass": WATER}):
         assert maps.planet_worth(odd) is None
+
+
+def test_the_site_names_the_same_planets_as_worth_a_map():
+    """On the map's card and in its Exploring view, at the limit the plugin starts with."""
+    named = 0
+    for kind, terraform, mass, discovered, mapped_, ls in itertools.product(
+            (WATER, AMMONIA, EARTH, METAL, "Rocky body", "Icy body"), ("", "Terraformable", "Terraformed", None),
+            (0.3, 1, 7.5), (True, False, None), (True, False, None), (812.4, 10_000, 10_001, None)):
+        line = {"PlanetClass": kind, "TerraformState": terraform, "MassEM": mass, "WasDiscovered": discovered, "WasMapped": mapped_,
+                "DistanceFromArrivalLS": ls}
+        ours = scan_worth.worth_mapping({"star_type": None, "earth_masses": mass, "planet_class": kind, "terraform_state": terraform,
+                                         "was_discovered": discovered, "was_mapped": mapped_, "arrival_ls": ls})
+        theirs = maps.map_of(line)
+        assert (ours and ours.adds_cr) == (round(theirs.adds) if theirs and theirs.worth_it(plugin.Life().map_from()) else None), line
+        named += ours is not None
+    assert named > 20
 
 
 def test_a_water_world_that_can_be_terraformed_is_named_with_what_its_map_adds():

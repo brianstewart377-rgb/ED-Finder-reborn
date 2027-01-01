@@ -10,10 +10,13 @@
 import type {
   ExobiologyFlownPast,
   ExobiologyHolding,
+  ExobiologyLostSample,
+  ExobiologySample,
   ExobiologySellingPlaces,
   ExobiologySamplesOnMap,
 } from '$lib/api/client';
 import {
+  allWithBonus,
   IF_ALL_THERE,
   listed,
   shortBody,
@@ -49,6 +52,7 @@ import {
 } from '$lib/galaxy-map/map-content';
 import type { Mark, Marks } from '$lib/galaxy-map/marks/draw';
 import type { SignId } from '$lib/galaxy-map/marks/signs';
+import { shortPlanet, type CardLine } from './card-lines';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 import { apart, type Place } from '$lib/spatial/apart';
 import { counted, figure, millions } from '$lib/words/figures';
@@ -106,8 +110,8 @@ export type ExobiologyView = Readonly<{
   /** The stars under the signs, each in the colour of its class. */
   drawing: MapDrawing;
   aim: MapAim | null;
-  /** What the card of a system says of it, a sentence each. */
-  facts: ReadonlyMap<string, readonly string[]>;
+  /** What the card of a system has of it, a line for each planet. */
+  lines: ReadonlyMap<string, readonly CardLine[]>;
   /** What is to be done in it, for EDMC. */
   todo: ReadonlyMap<string, string>;
 }>;
@@ -137,6 +141,8 @@ export type ViewGiven = Readonly<{
   /** More of it around what is looked at, for a map taller than wide. */
   room: number;
 }>;
+
+const NO_PLACES = 'Where your samples are could not be looked up just now.';
 
 /** A list of targets, and whose: the commander it was found for. */
 export type ViewTargets = Readonly<{
@@ -194,8 +200,8 @@ const unplaced = (many: number): string | false =>
 type Found = Omit<Listed, 'sign' | 'number'> &
   Readonly<{
     place: Place | null;
-    /** What the card says, and what EDMC is to say. */
-    fact: string;
+    /** What the card says, a line for each planet; and what EDMC is to say. */
+    card: readonly Omit<CardLine, 'sign' | 'number'>[];
     todo?: string;
   }>;
 
@@ -234,14 +240,28 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       ? planetsOf(stop.planets.map(({ name }) => name))
       : 'Target';
     const pay = worth ? about(worth) : '';
-    const means = pay && `${pay} ${stop.known ? 'on average' : IF_ALL_THERE}`;
+    const average = stop.known ? 'on average' : IF_ALL_THERE;
+    const means = pay && `${pay} ${average}`;
     return {
       id64: stop.id64,
       name: stop.name,
       place: stop.place ?? null,
       words: where,
       pay,
-      fact: [where, means].filter(Boolean).join(', '),
+      card: stop.planets.length
+        ? stop.planets.map(({ name, worth_cr }) => ({
+            title: name,
+            planet: name,
+            says: [],
+            ...(worth_cr ? { pay: about(worth_cr), means: average } : {}),
+          }))
+        : [
+            {
+              title: 'Target',
+              planet: null,
+              says: stop.what ? [stop.what] : [],
+            },
+          ],
       todo: stop.what ?? [where, means].filter(Boolean).join(', '),
     };
   });
@@ -252,6 +272,9 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
     string,
     { name: string; kinds: string[]; cr: number }
   >();
+  const lostSamples = takenOf(holding).flatMap(({ samples }) =>
+    samples.filter((one) => !one.taken_again),
+  );
   for (const death of takenOf(holding))
     for (const system of lostBySystem(death)) {
       if (system.left === 0) continue;
@@ -281,7 +304,10 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         place,
         words: what,
         pay: about(one.cr),
-        fact: `Lost when you died, and there to be taken again: ${what}, ${about(one.cr)}`,
+        card: byPlanet(
+          lostSamples.filter(({ system_id64 }) => system_id64 === id64),
+          'lost when you died: take it again',
+        ),
         todo: `Sample again: ${what}`,
       };
     });
@@ -311,18 +337,20 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       place,
       words: what,
       pay: about(one.cr),
-      fact: `On board, not sold: ${what}, ${about(one.cr)}`,
+      card: byPlanet(
+        (holding?.samples ?? []).filter(
+          ({ system_id64 }) => system_id64 === id64,
+        ),
+        'on board, not sold',
+      ),
     };
   });
 
   // -- life flown past: not where a sign says more of the same planet --------
   const spoken = new Set(
-    [
-      ...(holding?.samples ?? []),
-      ...takenOf(holding).flatMap(({ samples }) =>
-        samples.filter((one) => !one.taken_again),
-      ),
-    ].map(({ body_name }) => body_name),
+    [...(holding?.samples ?? []), ...lostSamples].map(
+      ({ body_name }) => body_name,
+    ),
   );
   const flown = passed?.planets ?? [];
   const placeBy = new Map(flown.map((one) => [one.system.id64, one] as const));
@@ -340,7 +368,17 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       place: placeBy.get(system.id64)?.place ?? null,
       words: planetsOf(names),
       pay: about(system.worthCr),
-      fact: `You flew past life here on ${system.passedOn}: ${lower(planetsOf(names))}, ${about(system.worthCr)} ${payMeans(system)}`,
+      card: system.planets.map((one) => ({
+        title: shortBody(one, system.name),
+        planet: shortBody(one, system.name),
+        says: [`You flew past it on ${system.passedOn}`],
+        ...(one.evidence === 'known' || !system.known
+          ? {
+              pay: about(system.known ? one.pay_cr : allWithBonus([one])),
+              means: payMeans(system),
+            }
+          : {}),
+      })),
       todo: `${planetsOf(names)}, ${about(system.worthCr)} ${payMeans(system)}`,
     };
   });
@@ -360,7 +398,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       place,
       words: '',
       pay: '',
-      fact: 'You sampled here and sold it.',
+      card: [{ title: 'Sampled and sold', planet: null, says: [] }],
     };
   });
 
@@ -382,9 +420,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
   const notKnown = (holding?.taken_not_known ?? []).length > 0;
   /** The samples came, and where they are did not. */
   const noPlaces =
-    !onMap &&
-    (aboard.length > 0 || lost.length > 0) &&
-    'Where your samples are could not be looked up just now.';
+    !onMap && (aboard.length > 0 || lost.length > 0) && NO_PLACES;
   const missing = (found: readonly Found[], most: number): number =>
     !onMap && found !== past && found !== targets
       ? 0
@@ -433,20 +469,38 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       ]
     : [];
 
-  const facts = new Map<string, string[]>();
+  const lines = new Map<string, CardLine[]>();
   const todo = new Map<string, string>();
+  const put = (id64: string, more: readonly CardLine[]) =>
+    lines.set(id64, [...(lines.get(id64) ?? []), ...more]);
+  if (buyer)
+    put(buyer.id64, [
+      {
+        sign: 'sell',
+        title: `${buyer.called[0].toLocaleUpperCase('en-GB')}${buyer.called.slice(1)}`,
+        planet: null,
+        says: ['Buys samples'],
+      },
+    ]);
   for (const id of ['target', 'lost', 'aboard', 'passed', 'sold'] as const)
     for (const one of signs[id]) {
-      const words =
-        id === 'target' ? `Target ${number(one)}: ${one.fact}` : one.fact;
-      facts.set(one.id64, [...(facts.get(one.id64) ?? []), words]);
+      put(
+        one.id64,
+        one.card.map((line) => ({
+          ...line,
+          sign: id,
+          ...(id === 'target'
+            ? {
+                number: number(one),
+                title: line.planet
+                  ? `Target ${number(one)}: ${line.title}`
+                  : `Target ${number(one)}`,
+              }
+            : {}),
+        })),
+      );
       if (one.todo && !todo.has(one.id64)) todo.set(one.id64, one.todo);
     }
-  if (buyer)
-    facts.set(buyer.id64, [
-      ...(facts.get(buyer.id64) ?? []),
-      `${buyer.called[0].toLocaleUpperCase('en-GB')}${buyer.called.slice(1)} buys samples.`,
-    ]);
 
   // Each system once. The class of a star is that of the main one, which only the
   // places of the samples have: of a target the site says which star its life goes by.
@@ -558,6 +612,8 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         'Done: you have been paid for these.',
         holding && onMap && signs.sold.length,
         leaves(
+          // Said once: under what is on board, where there is any.
+          holding !== null && !onMap && !noPlaces && NO_PLACES,
           soldTotal > Math.min(MOST.sold, soldIn.length) &&
             `The newest ${figure(Math.min(MOST.sold, soldIn.length))} of ${figure(soldTotal)} systems.`,
           unplaced(missing(sold, MOST.sold)),
@@ -645,7 +701,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       })),
     },
     aim: given.settled ? look(given, signs.target, shown) : null,
-    facts,
+    lines,
     todo,
   };
 }
@@ -666,6 +722,30 @@ function look(
   } else if (!targets.length)
     places.push(...shown.map(({ at: [x, y, z] }) => ({ x, y, z })));
   return aimAtAll(VIEW_AIM, places, room);
+}
+
+/** The samples of one system, a line for each planet: which kinds, and their pay. */
+function byPlanet(
+  samples: readonly (ExobiologySample | ExobiologyLostSample)[],
+  fate: string,
+): Found['card'] {
+  const planets = new Map<string, typeof samples>();
+  for (const one of samples) {
+    const { planet } = placeOf(one);
+    planets.set(planet, [...(planets.get(planet) ?? []), one]);
+  }
+  return [...planets].map(([planet, here]) => {
+    const name = shortPlanet(planet);
+    const pays = sumOf(here.map(({ worth_cr }) => worth_cr));
+    return {
+      title: name ?? 'Planet not known',
+      planet: name,
+      says: [
+        `${listed([...new Set(here.map(({ name: kind }) => kind))], 'and')}, ${here.some(({ finished }) => finished) ? fate : 'begun and not finished'}`,
+      ],
+      ...(pays > 0 ? { pay: about(pays) } : {}),
+    };
+  });
 }
 
 const lower = (text: string): string =>

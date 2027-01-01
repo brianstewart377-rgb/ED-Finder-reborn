@@ -1,5 +1,6 @@
 import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
 import {
+  aCardOfAnUnknownSystem,
   aMembersNotes,
   aMembersStops,
   claimsAnswer,
@@ -42,6 +43,7 @@ describe('What a member does on the Map page', () => {
       request.reply({ statusCode: 501, body: {} });
     });
     nothingHasChanged();
+    aCardOfAnUnknownSystem();
     claimsAnswer();
     marksStayInTheBrowser();
     cy.intercept('GET', '/api/v1/auth/session', {

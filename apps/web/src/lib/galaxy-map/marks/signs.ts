@@ -4,10 +4,20 @@
  * panel beside it as small pictures, from this one list.
  *
  * Each can be told from the others by its shape alone; the colour says it a
- * second time. Six-sided is life, four-sided is a sample of yours, a tick is done.
+ * second time. Six-sided is life, four-sided is a sample of yours, a tick is done,
+ * a star is found first, cross-hairs are worth a map.
  */
 export type SignId =
-  'target' | 'passed' | 'aboard' | 'lost' | 'sold' | 'me' | 'sell';
+  | 'target'
+  | 'life'
+  | 'passed'
+  | 'aboard'
+  | 'lost'
+  | 'sold'
+  | 'first'
+  | 'map-it'
+  | 'me'
+  | 'sell';
 
 export type Sign = Readonly<{
   /** The name of its colour (app.css). */
@@ -27,8 +37,12 @@ const HEXAGON = 'M12 1.6 21 6.8V17.2L12 22.4 3 17.2V6.8Z';
 const SQUARE =
   'M6 3H18A3 3 0 0 1 21 6V18A3 3 0 0 1 18 21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3Z';
 
+const RING = 'M21 12A9 9 0 1 1 3 12 9 9 0 1 1 21 12Z';
+
 export const SIGNS: Readonly<Record<SignId, Sign>> = {
   target: { tone: '--mark-life', fill: HEXAGON },
+  // On a card only: life there, of which the map has no sign.
+  life: { tone: '--mark-life', body: HEXAGON, line: HEXAGON },
   passed: {
     tone: '--mark-life',
     body: HEXAGON,
@@ -46,6 +60,16 @@ export const SIGNS: Readonly<Record<SignId, Sign>> = {
     line: `${SQUARE}M8 8 16 16M16 8 8 16`,
   },
   sold: { tone: '--mark-done', line: 'M4 12.5 9.5 18 20 6.5', small: true },
+  first: {
+    tone: '--mark-first',
+    fill: 'M12 1.5 15.2 8.4 22.7 9.3 17.1 14.4 18.6 21.8 12 18.1 5.4 21.8 6.9 14.4 1.3 9.3 8.8 8.4Z',
+  },
+  'map-it': {
+    tone: '--mark-map',
+    body: RING,
+    line: 'M18 12A6 6 0 1 1 6 12 6 6 0 1 1 18 12ZM12 1V6M12 18V23M1 12H6M18 12H23',
+    fill: 'M14 12A2 2 0 1 1 10 12 2 2 0 1 1 14 12Z',
+  },
   me: { tone: '--mark-me', fill: 'M12 22.5 3.5 4.5 12 8.5 20.5 4.5Z' },
   sell: {
     tone: '--mark-me',

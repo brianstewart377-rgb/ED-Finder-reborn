@@ -33,6 +33,7 @@
     note,
     onaround,
     onclose,
+    parts,
     more,
   }: {
     system: MapSystem;
@@ -53,6 +54,8 @@
     /** Given when the stars around it are not the ones on the map. */
     onaround?: () => void;
     onclose: () => void;
+    /** What is there for the member: the life, and what they found. */
+    parts?: Snippet;
     /** Another key or two, after the ones that go somewhere. */
     more?: Snippet;
   } = $props();
@@ -140,6 +143,7 @@
     {#if stops.length && (facts.length || note)}
       <ul class="facts after">{@render said()}</ul>
     {/if}
+    {@render parts?.()}
   </div>
   <nav aria-label={`Where to go from ${system.name}`}>
     <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}
@@ -273,12 +277,20 @@
   nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
+  /* Three to a line where they can be: what is said of the system needs the room. */
   nav > :global(.secondary-button) {
     min-height: 2.25rem;
     margin: 0;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.8rem;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.77rem;
+  }
+  /* On a phone its keys need the whole width to be three to a line. */
+  @media (max-width: 30rem) {
+    .map-card {
+      width: 100%;
+      padding-inline: 0.85rem;
+    }
   }
 </style>

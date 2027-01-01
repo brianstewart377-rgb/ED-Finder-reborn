@@ -135,6 +135,7 @@ from edfinder_api import member_marks
 from edfinder_api.exobiology.before_them import walked_on
 from edfinder_api.exobiology.missing_time import Looks, NotLooked
 from edfinder_api.exobiology.rules import RULES
+from edfinder_api.exobiology.scan_worth import scan_worth
 from edfinder_api.haul import keys
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.firsts import QUERY_TIMEOUT_SECONDS
@@ -143,7 +144,6 @@ from edfinder_api.journal.holes import Hole, last_hole, only_hole
 PRICES: Final[dict[str, dict[str, Any]]] = {
     code.casefold(): one for code, one in json.loads(
         Path(__file__).with_name("species_prices.json").read_text(encoding="utf-8"))["species"].items()}
-SCANS: Final[dict[str, Any]] = json.loads(Path(__file__).with_name("scan_values.json").read_text(encoding="utf-8"))
 MULTIPLIER: Final[int] = RULES["bonus"]["multiplier"]
 
 STATEMENT_TIMEOUT_MS: Final = 5_000
@@ -843,48 +843,6 @@ def carried(rows: Rows, deaths: Collection[datetime] = (), hole: Hole | None = N
     if not older:
         found.apart = None
     return found
-
-
-# -- what a scan pays ------------------------------------------------------------------
-
-
-def _number(value: object) -> float | None:
-    return float(value) if type(value) in (int, float) and 0 <= value < 1e9 else None  # type: ignore[operator]
-
-
-def scan_worth(scan: Mapping[str, Any], mapped: bool = False, few_probes: bool = False) -> float | None:
-    """About what one body's scan pays; None for what is neither star nor
-    planet, or has no mass on its line."""
-    if isinstance(scan["star_type"], str):
-        mass, rule, kind = _number(scan["solar_masses"]), SCANS["stars"], scan["star_type"]
-        if mass is None:
-            return None
-        k = (rule["k_black_hole_or_neutron"] if kind in ("H", "N")
-             else rule["k_white_dwarf"] if kind.startswith("D") else rule["k_other"])
-        return k + mass * k / rule["divider"]
-    mass, rule = _number(scan["earth_masses"]), SCANS["planets"]
-    if mass is None or not isinstance(scan["planet_class"], str):
-        return None
-    kind = scan["planet_class"].strip().casefold()
-    k = rule["k"].get(kind, rule["k_other"])
-    if scan["terraform_state"] in ("Terraformable", "Terraformed"):
-        k += rule["k_terraformable"].get(kind, rule["k_terraformable_other"])
-    # Not known counts as somebody else: rather too little than too much.
-    discovered, first_map = scan["was_discovered"] is False, scan["was_mapped"] is False
-    # Not discovered, yet mapped: a body near where people have always lived,
-    # which pays neither extra.
-    old_bubble = discovered and not first_map
-    times = 1.0
-    if mapped:
-        times = rule["mapped_first_and_discovered"] if discovered and first_map else (
-            rule["mapped_first"] if first_map else rule["mapped"])
-    worth = max(rule["least"], (k + k * rule["q"] * mass ** rule["mass_power"]) * times)
-    if mapped:
-        if not old_bubble:
-            worth += max(worth * rule["mapped_extra"], rule["mapped_extra_least"])
-        if few_probes:
-            worth *= rule["mapped_with_few_probes"]
-    return worth * rule["first_discovery"] if discovered and not old_bubble else worth
 
 
 # -- the answer -----------------------------------------------------------------------

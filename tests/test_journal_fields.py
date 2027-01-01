@@ -52,7 +52,7 @@ def test_a_line_without_the_field_does_not_gain_it():
 def said(event: str, day: int, *, body: str = '13', **fields) -> dict:
     """One row as the database gives it, on a day of March 2023."""
     row = dict.fromkeys(('body_name', 'discovered', 'mapped', 'walked', 'on_planet', 'on_station', 'scan_type',
-                         'species'))
+                         'species', 'star_type', 'planet_class', 'terraform_state', 'earth_masses', 'arrival_ls'))
     return {**row, 'event_type': event, 'event_timestamp': datetime(2023, 3, day, tzinfo=UTC), 'body_id': body,
             **fields}
 
@@ -62,7 +62,9 @@ def scanned(day: int, **changes) -> dict:
     WasFootfalled, so ``walked`` is not known unless a test CHANGES the line:
     no real one that has the field is at hand."""
     return said('Scan', day, **{'body_name': AIRLESS['BodyName'], 'discovered': AIRLESS['WasDiscovered'],
-                                'mapped': AIRLESS['WasMapped'], 'walked': AIRLESS.get('WasFootfalled'), **changes})
+                                'mapped': AIRLESS['WasMapped'], 'walked': AIRLESS.get('WasFootfalled'),
+                                'planet_class': AIRLESS['PlanetClass'], 'terraform_state': AIRLESS.get('TerraformState'),
+                                'earth_masses': AIRLESS.get('MassEM'), 'arrival_ls': AIRLESS.get('DistanceFromArrivalLS'), **changes})
 
 
 def states(*rows) -> tuple:
@@ -78,6 +80,8 @@ def test_the_real_scan_was_discovered_not_mapped_and_does_not_say_who_walked():
         'mapped': {'state': 'nobody_yet', 'scanned_at': '2023-03-25T00:00:00+00:00'},
         'walked': None,
         'done': {'scanned': True, 'mapped': False, 'landed': False, 'sampled': []},
+        # A small rock with no air: its map is worth no detour.
+        'star_or_planet': True, 'worth_mapping': None,
     }
 
 

@@ -119,6 +119,7 @@
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
   import { mapPanel } from '$lib/persistence/stores';
   import { createBeenHere } from './been-here.svelte';
+  import { createCardAnswers } from './card-answers.svelte';
   import { createChosenSystem } from './chosen-system.svelte';
   import FlightLog from './FlightLog.svelte';
   import { createFlightLog } from './flight-log.svelte';
@@ -130,6 +131,7 @@
     viewHref,
     whereToBuyHref,
   } from './map-href';
+  import MapCardParts from './MapCardParts.svelte';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
   import { createMyCarriers } from './my-carriers.svelte';
@@ -657,10 +659,13 @@
     // In a view nothing of the layers is asked for: then it waits for a card.
     { mine: () => !inView || pickedSystem !== null },
   );
+  /** What lives in the system on the card, and what they found there. */
+  const answers = createCardAnswers(() => pickedSystem?.id64 ?? null);
   const cardFacts = $derived.by((): string[] => {
     if (!pickedSystem) return [];
     const that = pickedSystem.id64;
-    if (view) return [...(view.facts.get(that) ?? [])];
+    // A view has lines of its own there (MapCardParts).
+    if (view) return [];
     const flown = flightLog.flown
       ? flightOnCard(flightLog.flown, that, flightLog.whose)
       : trips.flown
@@ -1452,6 +1457,14 @@
                   : () => choose(pickedSystem)}
                 onclose={closeCard}
               >
+                {#snippet parts()}
+                  <MapCardParts
+                    system={pickedSystem}
+                    lines={view?.lines.get(pickedSystem.id64) ?? []}
+                    {answers}
+                    told={cardFacts}
+                  />
+                {/snippet}
                 {#snippet more()}
                   <NextInEdmc
                     stop={{

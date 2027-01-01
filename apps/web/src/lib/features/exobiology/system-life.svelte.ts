@@ -3,6 +3,7 @@
 import { createQuery } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
 import {
+  ApiError,
   getExobiologySystem,
   type ExobiologySystemLife,
 } from '$lib/api/client';
@@ -50,6 +51,10 @@ export function createSystemLife(
     },
     get failed(): boolean {
       return account !== null && answer.isError && !answer.data;
+    },
+    /** The site does not have that system. */
+    get unknown(): boolean {
+      return answer.error instanceof ApiError && answer.error.status === 404;
     },
     retry: () => answer.refetch(),
   };
