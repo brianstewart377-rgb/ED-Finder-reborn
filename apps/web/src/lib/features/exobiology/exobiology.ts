@@ -277,17 +277,43 @@ export function chanceReasons(target: ExobiologyTarget): string[] {
   });
 }
 
-/** What is known of the first-time bonus, in one or two sentences. */
-export function bonusReason(target: OfTheBonus): string {
+/** What is known of the first-time bonus: in one short sentence, and what
+ * lies behind it, for who wants to read how it was worked out. */
+export function bonusReasonParts(target: OfTheBonus): {
+  short: string;
+  more: string;
+  /** `more`, for where it does not stand straight after `short`. */
+  alone: string;
+} {
+  const parts = partsOfBonusReason(target);
+  return { ...parts, alone: parts.alone ?? parts.more };
+}
+function partsOfBonusReason(target: OfTheBonus): {
+  short: string;
+  more: string;
+  alone?: string;
+} {
   const { basis, chance } = target.bonus;
   if (basis === 'not_walked_on')
-    return `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}. ${
-      target.walked.visited_since
-        ? 'Someone has mapped it or logged life here since, so it counts like a planet with no record.'
-        : 'That counts for a little less each day, for two years.'
-    }`;
+    return {
+      short: `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}.`,
+      ...(target.walked.visited_since
+        ? {
+            more: 'Someone has mapped it or logged life here since, so it counts like a planet with no record.',
+            alone:
+              'Someone has mapped this planet or logged life on it since the record that nobody had walked here, so it counts like a planet with no record.',
+          }
+        : {
+            more: 'That counts for a little less each day, for two years.',
+            alone:
+              'A record that nobody had walked here counts for a little less each day, for two years.',
+          }),
+    };
   if (basis === 'walked_on')
-    return `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}. The bonus goes to the first to sell, so it may still be there: about 1 time in ${Math.round(1 / chance)}.`;
+    return {
+      short: `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}.`,
+      more: `The bonus goes to the first to sell, so it may still be there: about 1 time in ${Math.round(1 / chance)}.`,
+    };
   const sign = {
     mapped: 'The game says someone has mapped this planet.',
     genus_list: 'Someone has mapped this planet or logged life on it.',
@@ -296,7 +322,16 @@ export function bonusReason(target: OfTheBonus): string {
       'Someone reported another planet here in the last two years.',
     nothing_recent: 'Nobody has reported from this system in two years.',
   }[basis];
-  return `An estimate: ED-Finder has no record of who has walked here. ${sign} ${peopleNear(target.bonus)}`;
+  return {
+    short: 'An estimate: ED-Finder has no record of who has walked here.',
+    more: `${sign} ${peopleNear(target.bonus)}`,
+  };
+}
+
+/** The same in one piece, for a tooltip. */
+export function bonusReason(target: OfTheBonus): string {
+  const { short, more } = bonusReasonParts(target);
+  return `${short} ${more}`;
 }
 
 /** How many of such planets had been walked on, and how near people live, which

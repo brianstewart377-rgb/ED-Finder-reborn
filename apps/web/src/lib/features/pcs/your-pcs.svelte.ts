@@ -11,6 +11,8 @@ import { auth } from '$lib/auth/auth';
 /** `wanted`: a plugin of theirs has reached the site at all. */
 export function createYourPcs(wanted: () => boolean): {
   readonly keys: readonly PluginKey[];
+  /** The site has said which keys there are: none listed then means none. */
+  readonly known: boolean;
   again: () => Promise<void>;
 } {
   const session = fromStore(auth);
@@ -27,6 +29,9 @@ export function createYourPcs(wanted: () => boolean): {
   return {
     get keys() {
       return (asks && answer.data) || [];
+    },
+    get known() {
+      return asks && answer.data !== undefined;
     },
     again: async () => void (asks && (await answer.refetch())),
   };
