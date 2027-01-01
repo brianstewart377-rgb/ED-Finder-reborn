@@ -1814,7 +1814,7 @@
                   (one) => one.id64 === pickedSystem.id64 && isInHaul(one),
                 ) ||
                   (toHaul !== null &&
-                    hauling.builds.some(
+                    hauling.builds?.some(
                       (one) => one.system_id64 === pickedSystem.id64,
                     ))}
                 claim={claimAsked

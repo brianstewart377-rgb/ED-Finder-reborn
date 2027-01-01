@@ -19,10 +19,10 @@ import {
   saveSystemKey,
   showsCarrier,
   systemGroups,
-  tableFor,
   togetherTable,
   type TickedSide,
 } from './haul';
+import { countedTable } from './counted';
 import type { HaulAsking } from './haul-asking.svelte';
 import {
   aboardCountsTwice,
@@ -220,13 +220,10 @@ export function createHaulLooking({
   );
   const together = $derived(
     answer &&
-      withPlanned(
-        hereAlone
-          ? tableFor(tickedHere.real, answer.hold_size_t)
-          : answer.together,
-        countingPlanned,
-        answer.hold_size_t,
-      ),
+      // All that is ticked is what the site was asked to add up.
+      (hereAlone
+        ? countedTable(tickedHere.real, countingPlanned, answer.hold_size_t)
+        : withPlanned(answer.together, countingPlanned, answer.hold_size_t)),
   );
   /** What is aboard is taken off for this system alone, and the ticked builds
    * left out want some of the same. */

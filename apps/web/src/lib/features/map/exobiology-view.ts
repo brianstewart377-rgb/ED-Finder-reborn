@@ -47,7 +47,7 @@ import {
   type TargetsOnMap,
   type TargetStop,
 } from '$lib/galaxy-map/exo-targets';
-import { aimAtAll } from '$lib/galaxy-map/flight-log';
+import { aimAtAll, fitting, roundIt } from '$lib/galaxy-map/flight-log';
 import type { MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
 import {
   starGroups,
@@ -784,14 +784,16 @@ function look(
   shown: readonly Mark[],
 ): MapAim | null {
   const places: Place[] = targets.map(({ place }) => place!);
+  const round: Place[] = [];
   if (me) {
     places.push(me);
     const reach = targets.length ? 0 : rangeLy ? 2 * rangeLy : AROUND_LY;
+    if (reach) round.push(...roundIt(me, reach));
     if (reach)
       places.push({ ...me, x: me.x - reach }, { ...me, x: me.x + reach });
   } else if (!targets.length)
     places.push(...shown.map(({ at: [x, y, z] }) => ({ x, y, z })));
-  return aimAtAll(VIEW_AIM, places, room);
+  return fitting(aimAtAll(VIEW_AIM, places, room), [...places, ...round]);
 }
 
 /** The samples of one system, a line for each planet: which kinds, and their pay. */

@@ -58,8 +58,10 @@
 
   const WHAT = {
     builds: 'your builds',
+    ticks: 'which builds you ticked',
     carriers: 'your carriers',
     stops: 'the stops you sent to EDMC',
+    plans: 'what your planned builds take',
     places: 'where some of the systems are',
   };
   const now = $derived(thisMinute());
@@ -73,7 +75,8 @@
     Object.values(hauling.asked).includes('waiting') && !failed.length,
   );
   const many = (id: HaulingRowId): string =>
-    hauling.asked[id === 'carrier' ? 'carriers' : 'builds'] === 'failed'
+    hauling.asked[id === 'carrier' ? 'carriers' : 'builds'] === 'failed' ||
+    (id === 'waiting' && hauling.asked.ticks === 'failed')
       ? 'not known'
       : '…';
   const old = $derived(
@@ -131,14 +134,15 @@
 {:else}
   <dl class="figures">
     <div>
-      <!-- Haul's own figure of that name is of all that counts there. -->
+      <!-- Without a list it is Haul's figure of that name, as it opens from the menu: of
+           every ticked build, by Haul's own sum (../haul/counted.ts). -->
       <dt>{list ? 'To buy on this list' : 'Still to buy'}</dt>
       <dd data-testid="map-to-buy">
         {view.toBuy ??
           (waits
             ? '…'
-            : hauling.haul
-              ? tonnes(hauling.haul.together.to_buy_t)
+            : hauling.needs
+              ? tonnes(hauling.needs.to_buy_t)
               : 'not known')}
       </dd>
     </div>

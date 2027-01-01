@@ -27,7 +27,22 @@ import {
   type FakeMap,
 } from '$lib/galaxy-map/fake-almanac';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
-import { commanderShown, mapPanel } from '$lib/persistence/stores';
+import {
+  colonyProjects,
+  commanderShown,
+  mapPanel,
+} from '$lib/persistence/stores';
+import { buildMarks } from '$lib/features/haul/build-marks';
+import HaulBoard from '$lib/features/haul/HaulBoardTestHost.svelte';
+import { tableFor } from '$lib/features/haul/haul';
+import {
+  FACILITIES,
+  STEPS,
+  cargoFigures,
+  planRecord,
+} from '$lib/features/haul/__fixtures__/plans';
+import evaluated from '../plan/__fixtures__/plan-evaluate-real.json';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import FindAndMapTestHost from './FindAndMapTestHost.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
@@ -46,6 +61,13 @@ vi.mock(
 vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({ nebulae: {} }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
+  getHaulPace: vi.fn(),
+  listV3PlanBodies: vi.fn(),
+  getPluginKeys: vi.fn(),
+  getCarrierLink: vi.fn(),
+  getPlanCargoFigures: vi.fn(),
+  getV3PlanCatalogue: vi.fn(),
   getSystemPlace: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getCommanderTravelHeatmap: vi.fn(),
@@ -155,8 +177,20 @@ const sent = (
       },
     ],
   });
-const needs = (left_t: number) => ({
-  goods: [],
+const needs = (left_t: number, symbol = 'steel') => ({
+  goods: left_t
+    ? [
+        {
+          symbol,
+          name: symbol,
+          required: left_t * 2,
+          provided: left_t,
+          left: left_t,
+          to_buy: left_t,
+        },
+      ]
+    : [],
+  delivered: [],
   left_t,
   to_buy_t: left_t,
 });
@@ -252,6 +286,8 @@ beforeEach(async () => {
   queryClient.clear();
   localStorage.clear();
   sessionStorage.clear();
+  theAccount.clear();
+  buildMarks.show();
   mapPanel.hydrate();
   commanderShown.hydrate();
   resetFakeMaps();
@@ -289,6 +325,10 @@ beforeEach(async () => {
     ),
   }));
   vi.mocked(api.getCanClaim).mockResolvedValue([]);
+  vi.mocked(api.getHaulPace).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.listV3PlanBodies).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+  vi.mocked(api.getCarrierLink).mockReturnValue(new Promise(() => {}));
   vi.mocked(api.getSystemNotes).mockResolvedValue([]);
   vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
     system: { id64: '10477373803', name: 'Sol' },
@@ -598,6 +638,167 @@ describe('the Hauling view', () => {
     await waitFor(() =>
       expect(key('Hauling')).toHaveAttribute('aria-pressed', 'true'),
     );
+  });
+});
+
+describe('the same builds and the same figure as Haul', () => {
+  const site = (
+    market_id: number,
+    system_id64: string,
+    left: number,
+    symbol: string,
+  ): api.HaulBuild => ({
+    market_id,
+    read_at: later(-60),
+    system_id64,
+    system_name: `Test System ${system_id64}`,
+    site_name: `Test Site ${market_id}`,
+    progress: 0.5,
+    // 100 t of each good are on the carrier. They are taken off once, however many
+    // builds wait for it.
+    needs: {
+      ...needs(left, symbol),
+      goods: needs(left, symbol).goods.map((good) => ({
+        ...good,
+        carrier: 100,
+        to_buy: left - 100,
+      })),
+      to_buy_t: left - 100,
+    },
+  });
+  const ELSEWHERE = '1109989017963';
+  /** In each of two systems one that is ticked and one that is not, and the ones that
+   * are not are far the largest. */
+  const builds = [
+    site(21, '77', 700, 'steel'),
+    site(22, '77', 200_000, 'titanium'),
+    site(23, ELSEWHERE, 1_300, 'steel'),
+    site(24, ELSEWHERE, 300_000, 'copper'),
+  ];
+  const ticks = (off: readonly number[]) => {
+    theAccount.has['account-a'] = {
+      build: Object.fromEntries(off.map((id) => [String(id), 'off'])),
+    } as never;
+  };
+  /** As the site does: it adds up those it is asked for, and all where it is not told. */
+  function theSiteHas(more: Partial<api.HaulAnswer> = {}): void {
+    vi.mocked(api.getHaul).mockImplementation(async (_, asked) => ({
+      ...haul,
+      builds,
+      together: tableFor(
+        builds.filter(({ market_id }) => asked?.includes(market_id) ?? true),
+        null,
+      ),
+      ...more,
+    }));
+  }
+  const figure = async () => {
+    await waitFor(() => expect(toBuy()).toMatch(/\d/u));
+    return toBuy();
+  };
+  const haulSays = async () => {
+    cleanup();
+    await auth.bootstrap();
+    render(HaulBoard, {});
+    return (await screen.findByTestId('haul-buy-total')).textContent!.trim();
+  };
+
+  it('is of what is ticked in both systems, where Haul was never open in this browser', async () => {
+    theSiteHas();
+    ticks([22, 24]);
+    theAccount.takes = 500;
+    open(HAULING);
+    await theMap();
+    await waitFor(() => expect(many('carrier')).toBe('1'));
+    // The ticks are still on their way: it does not say what all of them would be.
+    expect(toBuy()).toBe('…');
+    expect(many('waiting')).toBe('…');
+    expect(await figure()).toBe('1,900 t');
+    expect(many('waiting')).toBe('2');
+    await fireEvent.click(screen.getByText('Every carrier and build'));
+    const all = screen.getByTestId('map-all-signs');
+    expect(all).toHaveTextContent('700 t');
+    expect(all).toHaveTextContent('1,300 t');
+    expect(all).not.toHaveTextContent('200,');
+    expect(all).not.toHaveTextContent('300,');
+    expect(await haulSays()).toBe('1,900 t');
+  });
+
+  it('is the same once Haul has been open, and after another tick there', async () => {
+    theSiteHas();
+    ticks([22, 24]);
+    expect(await haulSays()).toBe('1,900 t');
+    await fireEvent.click(screen.getByTestId('haul-count-21'));
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-buy-total')).toHaveTextContent('1,200 t'),
+    );
+    cleanup();
+    open(HAULING);
+    await theMap();
+    expect(await figure()).toBe('1,200 t');
+    expect(many('waiting')).toBe('1');
+  });
+
+  it('has a build that was put back in the list, as Haul has', async () => {
+    const back = site(25, '77', 50, 'steel');
+    theSiteHas({ finished: [back] as never });
+    ticks([22, 24]);
+    theAccount.has['account-a'].finished = { '25': 'put_back' } as never;
+    open(HAULING);
+    await theMap();
+    expect(await figure()).toBe('1,950 t');
+    expect(many('waiting')).toBe('3');
+  });
+
+  it('has a step that is ticked and only planned, as Haul has, and asks for plans only then', async () => {
+    theSiteHas();
+    ticks([22, 24]);
+    const record = planRecord(STEPS, '77', 'Test System 77');
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    vi.mocked(api.getHaulSites).mockResolvedValue({
+      sites: [],
+      claims: [],
+      my_commanders: [],
+    });
+    vi.mocked(api.getV3PlanCatalogue).mockResolvedValue({
+      rulebook_release: '',
+      facilities: FACILITIES,
+    });
+    vi.mocked(api.getPlanCargoFigures).mockResolvedValue(cargoFigures());
+    open(HAULING);
+    await theMap();
+    expect(await figure()).toBe('1,900 t');
+    expect(api.getPlanCargoFigures).not.toHaveBeenCalled();
+    cleanup();
+
+    const step = evaluated.answer.cargo.sites[0].site_id;
+    theAccount.has['account-a'].planned = { [step]: 'on' } as never;
+    queryClient.clear();
+    open(HAULING);
+    await theMap(1);
+    await waitFor(() => expect(many('waiting')).toBe('3'));
+    const said = await figure();
+    expect(said).not.toBe('1,900 t');
+    expect(await haulSays()).toBe(said);
+  });
+
+  it('says that it is not known where the ticks could not be read', async () => {
+    theSiteHas();
+    theAccount.reachable = false;
+    open(HAULING);
+    await theMap();
+    expect(await screen.findByTestId('map-view-trouble')).toHaveTextContent(
+      'Just now this could not be read: which builds you ticked.',
+    );
+    expect(toBuy()).toBe('not known');
+    expect(many('waiting')).toBe('not known');
+    theAccount.reachable = true;
+    ticks([22, 24]);
+    await fireEvent.click(key('Try again'));
+    expect(await figure()).toBe('1,900 t');
   });
 });
 

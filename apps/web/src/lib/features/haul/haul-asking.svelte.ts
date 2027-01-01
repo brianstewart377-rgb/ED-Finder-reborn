@@ -24,6 +24,7 @@ import {
   type Brought,
   type Most,
 } from './brought';
+import { countedBuilds } from './counted';
 import { addsUpWanted, countedIds, type CountChoices } from './haul';
 import { isEveryBuild, withPutBack } from './put-back';
 import { tickedIds } from './sharing';
@@ -83,7 +84,11 @@ export function createHaulAsking({
   // only once they are ticked. The site keeps those ticks.
   const shared = $derived(answer?.shared ?? []);
   const ticked = $derived(tickedIds(shared));
-  const counted = $derived([...countedIds(builds, choices, now), ...ticked]);
+  const counted = $derived(
+    countedBuilds({ builds, shared }, choices, now).map(
+      ({ market_id }) => market_id,
+    ),
+  );
 
   /** The site has answered: no trouble from before is so any longer. */
   function answered(): void {

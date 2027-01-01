@@ -11,7 +11,7 @@ import type { OnMapFound, RareStars } from '$lib/api/client';
 import { shortBody } from '$lib/features/exobiology/exobiology';
 import { credits } from '$lib/features/exobiology/my-samples';
 import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
-import { aimAtAll, dayInWords } from '$lib/galaxy-map/flight-log';
+import { aimAtAll, dayInWords, fitting } from '$lib/galaxy-map/flight-log';
 import type { MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
 import {
   starGroup,
@@ -325,7 +325,13 @@ export function exploringView(given: ExploringGiven): ExploringView {
     ...(me ? [me] : []),
   ];
   const aim = found
-    ? aimAtAll(exploringAim(given.span), whole, given.room * 0.58)
+    ? fitting(
+        aimAtAll(exploringAim(given.span), whole, given.room * 0.58),
+        [
+          ...(path?.points ?? []).map(({ at }) => at),
+          ...marks.map(({ at }) => at),
+        ].map(([x, y, z]) => ({ x, y, z })),
+      )
     : null;
 
   const row = (

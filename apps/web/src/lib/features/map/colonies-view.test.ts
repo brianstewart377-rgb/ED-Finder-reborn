@@ -593,6 +593,16 @@ describe('the first look', () => {
     expect(view.aim!.key).toBe(COLONIES_AIM);
     expect(Math.abs(view.aim!.cursor[0] - WREGOE.x)).toBeLessThan(30);
     expect(view.whole!.distance).toBeGreaterThan(view.aim!.distance * 3);
+    // With the ground round each that sells, to its near and its far side.
+    const near = view.marks.reaches![0];
+    for (const side of [-1, 1])
+      expect(
+        view.aim!.all!.some(
+          ([x, , z]) =>
+            Math.hypot(x - near.at[0], z - near.at[2] - side * near.radius) <
+            0.001,
+        ),
+      ).toBe(true);
     expect(coloniesView({ ...shown, settled: false }).aim).toBeNull();
   });
 

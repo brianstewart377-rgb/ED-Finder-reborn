@@ -10,10 +10,19 @@ import { createQuery } from '@tanstack/svelte-query';
 import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { getHaul, getHaulCarriers, getHaulColonies } from '$lib/api/client';
+import { whenChanged } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
 import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
-import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
+import {
+  buildChoices,
+  buildMarks,
+  buildsPutBack,
+  plannedTicks,
+} from '$lib/features/haul/build-marks';
+import { countedBuilds, countedTable } from '$lib/features/haul/counted';
+import { createPlannedBuilds } from '$lib/features/haul/planned-builds.svelte';
+import { withPutBack } from '$lib/features/haul/put-back';
 import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { createMyRoute } from '$lib/features/route/my-route.svelte';
 import type { WhereToBuy } from '$lib/galaxy-map/where-to-buy';
@@ -40,9 +49,33 @@ export function createMyHauling(
   const asks = $derived(open() && account !== null);
   // What they ticked on another device counts here too.
   buildMarks.show();
+  const marks = fromStore(buildMarks);
+  /** Whose ticks have been asked for. Until then nobody can say which builds count: in a
+   * browser that has never had Haul open there is no tick at all, and all would. */
+  let ticksOf = $state<string | null>(null);
   $effect(() => {
-    if (asks) untrack(() => void buildMarks.look());
+    if (!asks) return;
+    const whose = account;
+    const look = async () => {
+      await buildMarks.look();
+      ticksOf = whose;
+    };
+    return untrack(() => {
+      void look();
+      return whenChanged({ marks: 0 }, look);
+    });
   });
+  const ticks = $derived<Asked>(
+    account === null || ticksOf !== account
+      ? 'waiting'
+      : // What this browser has kept of them is as good as on Haul's page.
+        marks.current.unreachable &&
+          Object.values(marks.current.marks).every(
+            (things) => Object.keys(things).length === 0,
+          )
+        ? 'failed'
+        : 'there',
+  );
 
   const builds = createQuery(() => ({
     queryKey: queryKeys.haulNow(account ?? ''),
@@ -51,10 +84,11 @@ export function createMyHauling(
     ...whileOpen({ haul: 30 }),
     retry: false,
   }));
+  const putBack = fromStore(buildsPutBack);
   const haul = $derived(
-    account === null || signInEnded(builds.error)
+    account === null || signInEnded(builds.error) || !builds.data
       ? null
-      : (builds.data ?? null),
+      : withPutBack(builds.data, putBack.current),
   );
   const haulDone = $derived(asks && !builds.isPending);
 
@@ -98,8 +132,36 @@ export function createMyHauling(
       at: seen?.place ? { ...seen.system, ...seen.place, star: null } : null,
     };
   });
-  /** By the day: which builds count goes by how many days ago they were read. */
-  const waiting = $derived(waitingBuilds(haul, choices.current, thisMinute()));
+  const planTicks = fromStore(plannedTicks);
+  const planned = createPlannedBuilds({
+    get answer() {
+      return haul;
+    },
+    asked: null,
+    // What a plan takes is asked for only where a step of one is ticked.
+    get on() {
+      return routeDone && ticks === 'there' && planTicks.current.length > 0;
+    },
+  });
+  const plansDone = $derived(
+    planTicks.current.length === 0 || (routeDone && planned.ready),
+  );
+  /** The real builds that count, as on Haul's page. By the day: that goes by how many days
+   * ago they were read, too. */
+  const counted = $derived(
+    haul && ticks === 'there'
+      ? countedBuilds(haul, choices.current, thisMinute())
+      : null,
+  );
+  /** What they need together: Haul's own table of all that is ticked. */
+  const needs = $derived(
+    counted && plansDone
+      ? countedTable(counted, planned.counted, haul?.hold_size_t)
+      : null,
+  );
+  const waiting = $derived(
+    waitingBuilds(counted ? [...counted, ...planned.counted] : []),
+  );
 
   /** What came with the other answers. */
   const known = $derived.by((): Record<string, Place> => {
@@ -111,7 +173,7 @@ export function createMyHauling(
     return all;
   });
   const missing = $derived(
-    routeDone && where.settled
+    routeDone && where.settled && ticks !== 'waiting'
       ? [
           ...(list?.stops ?? []).map(({ id64 }) => id64),
           ...(list?.then ?? []).map(({ id64 }) => id64),
@@ -179,8 +241,13 @@ export function createMyHauling(
       const one = route.routes.find(({ route_id }) => route_id === list?.route);
       return one ? route.whose(one) : null;
     },
+    /** Those that wait for goods; null while it is not known which count. */
     get builds() {
-      return waiting;
+      return counted && waiting;
+    },
+    /** What all that is ticked in Haul needs; null while that is not known. */
+    get needs() {
+      return needs;
     },
     get places() {
       return places;
@@ -190,17 +257,23 @@ export function createMyHauling(
       return (
         routeDone &&
         where.settled &&
+        ticks !== 'waiting' &&
         (missing.length === 0 || !looked.isPending)
       );
     },
     /** How each question stands, for what the panel says. */
     get asked(): Readonly<
-      Record<'builds' | 'carriers' | 'stops' | 'places', Asked>
+      Record<
+        'builds' | 'ticks' | 'carriers' | 'stops' | 'plans' | 'places',
+        Asked
+      >
     > {
       return {
         builds: stands(builds),
+        ticks,
         carriers: stands(ships),
         stops: route.failed ? 'failed' : routeDone ? 'there' : 'waiting',
+        plans: !plansDone ? 'waiting' : planned.failed ? 'failed' : 'there',
         places: missing.length ? stands(looked) : 'there',
       };
     },
@@ -209,6 +282,8 @@ export function createMyHauling(
       for (const one of [builds, ships, looked])
         if (one.isError) void one.refetch();
       if (route.failed) route.again();
+      if (ticks === 'failed') void buildMarks.look();
+      planned.again();
     },
   };
 }
