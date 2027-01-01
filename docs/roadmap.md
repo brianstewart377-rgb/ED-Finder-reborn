@@ -103,8 +103,13 @@ what was decided and measured is in [`history`](history/README.md).
 
 **Small things left from the check of the sums**, none of them in anybody's way: the comment the database
 holds on the column `landable_count` (migration `033`) still says "copied from the search row", and only a
-later migration can change it; and one journey ("all that is theirs is downloaded by itself") failed once
-with the clock moved ahead, for a reason not found: to look at before 1 January.
+later migration can change it.
+
+**The tests and the calendar.** Main was green on 1 January 2027 by the real clock. The journey "all that is
+theirs is downloaded by itself", which failed once with the clock moved ahead, was never wrong by the calendar:
+the trial held the page's date with `cy.clock`, Chrome let go of it when the page came back from the sign-in,
+and the two moments were weeks apart. Every web test and journey now starts on one held day
+(`docs/ARCHITECTURE.md`, "Tests"). Not held: the Python tests.
 
 ## Waits for the owner
 
