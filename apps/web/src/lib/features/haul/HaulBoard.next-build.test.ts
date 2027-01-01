@@ -393,7 +393,7 @@ describe('the next planned build at the top of Haul', () => {
 
   it('names both builds where two are being built', async () => {
     plan(BIG, FARM);
-    vi.mocked(api.getHaul).mockResolvedValue({
+    const both = {
       ...answer,
       builds: [
         BIG,
@@ -403,11 +403,27 @@ describe('the next planned build at the top of Haul', () => {
           system_name: BIG.system_name,
         },
       ],
-    });
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(both);
     render(HaulBoard, { system: BIG.system_id64! });
     await found('haul-planned');
     expect(text('haul-next')).toContain('carrier finishes both builds.');
     expect(text('haul-room-for-next')).toContain('6,722 t more.');
+    await fireEvent.click(
+      screen.getByTestId(`haul-count-plan-${steps[1].site_id}`),
+    );
+    expect(text('haul-next')).toContain(
+      'finishes both builds and brings 1 planned build.',
+    );
+    // Where it takes a load of each carrier, the top names none of them.
+    cleanup();
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...both,
+      carriers: [ONE, TWO].map((one) => ({ ...one, capacity_t: 14_000 })),
+    });
+    render(HaulBoard, { system: BIG.system_id64! });
+    await found('haul-planned');
+    expect(screen.queryByTestId('haul-next')).toBeNull();
   });
 
   it('leaves room for the other ticked builds where one is pressed', async () => {
@@ -439,7 +455,6 @@ describe('the next planned build at the top of Haul', () => {
       commanders: [
         {
           commander_name: ONE.commander_name,
-          journal_fid: FIRST.journal_fid,
           hold_size_t: SMALL.needs.left_t,
           hold_size_at: answer.carrier_at!,
         },
