@@ -20,9 +20,10 @@ class Row(NamedTuple):
     weight: str = ""
 
 
-# The planet they are at, the word over its kinds and those, what more is there, the next one, and how many more. The
+# The planet they are at, the word over its kinds and those, what more is there, the next one, how many more, and
+# what is worth mapping. The
 # table is made once, and EDMC gives it its colours then.
-ROWS_MOST = 1 + 1 + KINDS_SHOWN + 1 + SPOTS_SHOWN + 1 + 1
+ROWS_MOST = 1 + 1 + KINDS_SHOWN + 1 + SPOTS_SHOWN + 1 + 1 + 1
 COLUMNS = len(Row._fields)
 # So many letters are on one line in the narrowest place they are said in.
 ON_ONE_LINE = 44
@@ -53,7 +54,7 @@ def _there(spot: Spot) -> str:
     return signals(spot.left) if spot.left is not None else "life not counted: scan it in the FSS"
 
 
-def table(here: Optional[Spot], spots: "list[Spot]", more: str, said: str) -> "tuple[str, list[Row]]":
+def table(here: Optional[Spot], spots: "list[Spot]", more: str, said: str, to_map: "tuple[str, str]" = ("", "")) -> "tuple[str, list[Row]]":
     """The line above, and the rows; the first is where to go, or where they are."""
     rows = []
     if here is not None:
@@ -74,6 +75,8 @@ def table(here: Optional[Spot], spots: "list[Spot]", more: str, said: str) -> "t
     if here is not None and said and not spots:
         # What is said where no other planet is offered, below the one they are at.
         rows.append(Row("", said[:1].upper() + said[1:]))
+    if to_map[0]:
+        rows.append(Row("", to_map[0], far=to_map[1]))
     if here is not None or not spots:
         return ("" if here is not None else said), rows
     # "best planets so far" is said while bodies are still to be scanned.

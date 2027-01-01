@@ -809,7 +809,7 @@ def test_the_plugin_has_only_tables_counted_from_what_players_mapped_and_says_wh
         assert "https://spansh.co.uk" in told["source"]
     assert "https://spansh.co.uk" in (PLUGIN.parent / "README.md").read_text(encoding="utf-8")
     folder = PLUGIN.parent
-    assert sorted(path.name for path in folder.glob("*.json")) == ["likely_worth.json", "species_prices.json", "species_where.json"]
+    assert sorted(path.name for path in folder.glob("*.json")) == ["likely_worth.json", "scan_values.json", "species_prices.json", "species_where.json"]
     words = "".join(path.read_text(encoding="utf-8") for path in folder.glob("*.py"))
     assert "min_temperature_k" not in words and "species_cells" not in words
 

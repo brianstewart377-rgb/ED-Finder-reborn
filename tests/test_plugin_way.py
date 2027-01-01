@@ -368,26 +368,59 @@ def test_with_the_planets_switched_off_it_says_only_what_the_trackers_panel_said
 # -- what it says ------------------------------------------------------------------------------------
 
 
-def test_that_the_fuel_does_not_last_is_said_under_the_way_and_not_in_the_first_panel(two, monkeypatch):
-    short = "Scoop here: no fuel at the next 3 stars"
+def test_the_fuel_and_what_is_worth_mapping_stay_on_the_first_panel_also_with_the_galaxy_map_open(two, monkeypatch):
+    """A route is plotted in the galaxy map, and the second panel is gone while that is open."""
+    short, to_map = "Scoop here: no fuel at the next 3 stars", "Worth mapping: A 3, 2.8 M"
     monkeypatch.setattr(plugin.wiring, "_fuel_warning", lambda: types.SimpleNamespace(short=lambda: short))
-    two.carriers.line(CLOCK)
-    two.look()
-    left = words(two.screen, LEFT)
-    assert left[2:4] == ["Stratum Tectonicas on A 2, 88% chance", short] and short not in words(two.screen)
-    assert next(one[1] for one in two.screen.shown.values() if one[0] == short) == panels.RED
-    # Under a stop to buy at too, and with the planets switched off.
+    monkeypatch.setattr(two.life, "worth_mapping", lambda: (to_map, "812 ls"))
+
+    def where(prefix):
+        """The fuel's row is on that panel and on no other."""
+        two.look()
+        on = [one for one in (RIGHT, BUILD, LEFT) if short in words(two.screen, one)]
+        assert on == [prefix], on
+    for ticked in (True, False):
+        two.second.choose(ticked)
+        where(RIGHT)
+        assert to_map in words(two.screen) and to_map not in words(two.screen, LEFT)
+    two.second.choose(True)
+    two.seat.status({"Flags": FLYING, "GuiFocus": 6})
+    where(RIGHT)
+    assert not words(two.screen, LEFT)
+    # With nothing else to say of the system too, over a build, and with the planets switched off.
+    two.say(jumped())
+    where(RIGHT)
     a_build(two.view, mark="", stop=BUYING, stock=STOCK)
     two.trip(a_list())
-    two.target.now = None
+    where(BUILD)
     two.here.choose(False)
+    where(BUILD)
+    two.seat.status({"Flags": FLYING, "GuiFocus": 0})
+    two.look(way.BACK_SECONDS)
+    where(BUILD)
+    assert words(two.screen, LEFT)
+
+
+def test_docked_it_says_nothing_of_the_evening_nor_of_the_samples(two):
+    two.unsold.told(MY_FID, {**told(312_000_000), "samples": 11})
+    two.say(*finished())
+    two.carriers.line(CLOCK)
+    assert evening(two)
+    plugin.wiring._watcher.entry({"event": "Docked", "StationType": "Outpost", "StationName": "Test Port", "MarketID": 5})
     two.look()
-    left = words(two.screen, LEFT)
-    assert left[2:5] == ["Buy Steel 480 t", short, "On your carriers for the builds"] and short not in words(two.screen, BUILD)
-    # Unticked it is where it was.
+    assert [one for one in words(two.screen, LEFT) if ":" not in one] == ["Your carrier leaves for Sol"]
+    plugin.wiring._watcher.entry({"event": "Undocked"})
+    assert evening(two)
+
+
+def test_ticked_with_neither_of_the_others_settings_say_that_it_needs_one(two):
+    two.here.choose(False)
+    two.choices[over.ON_SETTING] = ""
+    assert not two.second.on() and two.here.state() == (
+        'The second panel comes only with "Draw what to do here over the game" ticked, or the tracker\'s "Draw it over the game"')
+    assert "the box above or the tracker's ticked" in plugin.DRAW_WAY_SHORT and plugin.DRAW_HERE in over.NEEDS_THE_FIRST
     two.second.choose(False)
-    two.look()
-    assert short in words(two.screen, BUILD)
+    assert two.here.state() == ""
 
 
 def test_where_there_is_nothing_to_say_there_is_no_empty_box(two):
@@ -402,7 +435,7 @@ def test_nothing_runs_out_of_it():
     stop = types.SimpleNamespace(title=long * 3, whose=long, where=long, buy=long * 5, gone=long * 2)
     buyer = types.SimpleNamespace(system=long, far="in this system")
     full = panels.way_panel(panels.Way(stop, (long, "about 123 jumps"), True, long * 3, panels.Stock(1234567, 2234567, 1000000, 1283, 2, 3),
-                                       (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", None)), 1234, "12345 M", buyer, long * 3, ("This evening: 1234 samples", "12345 M"), long))
+                                       (panels.Clock(long, "1:16:12", 7.0), panels.Clock(long, "", None)), 1234, "12345 M", buyer, long * 3, ("This evening: 1234 samples", "12345 M")))
     drawn = full.drawn("x-", 0, 0)
     high = drawn["x-b00"].high
     for one in drawn.values():
@@ -505,8 +538,14 @@ def test_what_they_did_last_says_it_and_not_the_system_they_are_in(two):
     assert hauls()
     two.say(sampled(2, "Stratum", "Log"), at="2026-12-26T12:22:00Z")
     assert not hauls()
-    two.say(line("CargoTransfer"), at="2026-12-26T12:23:00Z")
-    assert hauls()
+    # What goes into the SRV or out of it is no hauling, nor what nobody can read; what goes to a carrier, and from one where they are docked, is.
+    for number, (moved, hauled) in enumerate(((["tosrv"], False), (["toship"], False), ([], False), (None, False), (["tocarrier"], True))):
+        two.say(line("CargoTransfer", Transfers=[{"Type": "drones", "Count": 1, "Direction": one} for one in moved] if moved is not None else None), at="2026-12-26T12:22:1%dZ" % number)
+        assert hauls() is hauled, moved
+    two.say(sampled(2, "Stratum", "Log"), line("Docked"), at="2026-12-26T12:22:30Z")
+    for moved, hauled in (("tosrv", False), ("toship", True)):
+        two.say(line("CargoTransfer", Transfers=[{"Direction": moved}]), at="2026-12-26T12:23:00Z")
+        assert hauls() is hauled, moved
     # A journal that is read once more, from its start, changes nothing.
     two.say(sampled(2, "Stratum", "Log"), at="2026-12-26T12:22:00Z")
     assert hauls()
@@ -555,7 +594,9 @@ def test_the_build_docked_at_last_that_is_not_theirs_has_no_carriers_goods(two):
 
 
 def test_the_lines_that_say_that_they_explore_are_those_a_list_waits_for():
-    assert way.EXPLORES == set(route.EXPLORES) and not way.HAULS & way.EXPLORES and not way.BY_ITSELF & (way.HAULS | way.EXPLORES)
+    assert way.EXPLORES == set(route.EXPLORES) and not way.HAULS & way.EXPLORES and not way.BY_ITSELF & way.EXPLORES
+    # A stay at a building site says that they haul, and not that anybody is at the keys.
+    assert way.BY_ITSELF & way.HAULS == {"ColonisationConstructionDepot"}
 
 
 # -- this evening -------------------------------------------------------------------------------------------

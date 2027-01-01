@@ -11,7 +11,8 @@ second after the last of them: from one of the game's panels to the next it does
 said anything the place counts as free.
 
 **Exploring or hauling** (``Evenings.hauls``) goes by what they did last that nobody does in passing. Hauling: a
-delivery or the goods' list at a building site, goods moved to or from a carrier, or bought at a market.
+delivery or the goods' list at a building site, goods moved to a carrier or, docked, from one, or bought at a market. (The
+game writes the same line, ``CargoTransfer``, for what goes into the SRV and out of it: that is no hauling.)
 Exploring: the full spectrum scanner on a body, a planet's map, a sample; the same that route.py goes by, where
 a list of stops to buy at waits while they explore. A jump, a docking or a planet passed changes nothing. So it
 can change once for a thing they did, and not with each system.
@@ -66,8 +67,9 @@ class Seat:
 # An evening ends with so long without play.
 GAP_SECONDS = 4 * 60 * 60
 # What the game writes with nobody at the keys: a ship left standing overnight is not being played.
-BY_ITSELF = frozenset({"Music", "ReceiveText", "Friends", "FSSSignalDiscovered", "ReservoirReplenished", "CarrierLocation", "CarrierJump"})
-HAULS = frozenset({"ColonisationContribution", "ColonisationConstructionDepot", "CargoTransfer", "MarketBuy"})
+# The list of a building site is written every 15 seconds while a ship stands there.
+BY_ITSELF = frozenset({"ColonisationConstructionDepot", "Music", "ReceiveText", "Friends", "FSSSignalDiscovered", "ReservoirReplenished", "CarrierLocation", "CarrierJump"})
+HAULS = frozenset({"ColonisationContribution", "ColonisationConstructionDepot", "MarketBuy"})
 # As route.py has them; and a scan that the game calls "Detailed".
 EXPLORES = frozenset({"SAAScanComplete", "SAASignalsFound", "ScanOrganic"})
 # Of so many samples, sold or not, the newest are kept.
@@ -94,6 +96,7 @@ class OfOne:
         # What they did last, and when. None: neither.
         self.hauling: Optional[bool] = None
         self.did_at = float("-inf")
+        self.docked = False
 
 
 class Evenings:
@@ -108,14 +111,17 @@ class Evenings:
     def line(self, fid: str, entry: dict, worth: int) -> None:
         """``worth``: what the sample that this line finished pays; 0 where that is not known, and for any other line."""
         kind, at = entry.get("event"), seconds_of(entry.get("timestamp"))
-        if at is None or kind in BY_ITSELF:
+        if at is None:
             return
         with self.lock:
             one = self.each.setdefault(fid, OfOne())
-            if at - one.played >= GAP_SECONDS:
-                one.began = at
-            one.played = max(one.played, at)
-            hauls, explores = kind in HAULS, kind in EXPLORES or (kind == "Scan" and entry.get("ScanType") == "Detailed")
+            if kind not in BY_ITSELF:
+                if at - one.played >= GAP_SECONDS:
+                    one.began = at
+                one.played = max(one.played, at)
+            if kind in ("Docked", "Undocked", "Location", "FSDJump", "Died"):
+                one.docked = kind == "Docked" or entry.get("Docked") is True
+            hauls, explores = kind in HAULS or (kind == "CargoTransfer" and with_a_carrier(entry, one.docked)), kind in EXPLORES or (kind == "Scan" and entry.get("ScanType") == "Detailed")
             if (hauls or explores) and at >= one.did_at:
                 one.hauling, one.did_at = hauls, at
             if kind == "ScanOrganic" and entry.get("ScanType") == "Analyse":
@@ -161,6 +167,13 @@ class Evenings:
         with self.lock:
             one = self.each.get(fid or "")
             return one.hauling if one is not None else None
+
+
+def with_a_carrier(entry: dict, docked: bool) -> bool:
+    """Whether goods went to a carrier, or to the ship where it is docked; not between the ship and its SRV."""
+    moved = entry.get("Transfers")
+    ways = {one.get("Direction") for one in moved if isinstance(one, dict)} if isinstance(moved, list) else set()
+    return "tocarrier" in ways or (docked and "toship" in ways)
 
 
 def samples(number: int) -> str:

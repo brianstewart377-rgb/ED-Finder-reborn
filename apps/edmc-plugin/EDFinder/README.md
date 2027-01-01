@@ -81,6 +81,8 @@ your PC:
   once that ends there: `Next stop 2 of 5: Achenar · 3 jumps`.
 - **Scoop fuel here**, or **Not enough fuel for your route**, when the tank does not last until the next star
   on your plotted route that gives fuel. Nothing is said while it does.
+- **Worth mapping: A 3, 2.8 M** names a planet that nobody has mapped and whose map alone pays well. The limit
+  is yours to change in the **ED-Finder** tab, and 0 is never.
 - **A second panel over the game**, on the left, for where next and what you carry. It has a box of its own in
   the **ED-Finder** tab, which starts unticked: until you tick it nothing on your screen changes
   (**The second panel**, below).
@@ -307,6 +309,18 @@ kinds left here: 4 on AB 5, 37 M with the bonus`. When no planet has anything el
 done: your next target leads, and its name is copied if you ticked that. A planet that is not mapped
 is offered as before, as nobody knows yet what is there.
 
+**Worth mapping.** Some planets pay for their map alone, life or none. One quiet line names those here that
+nobody has mapped: `Worth mapping: A 3, 2.7 M` with how far it is. The figure is roughly what the map
+adds to what the scan pays already, by the sum that ED-Finder's Exobiology page uses for your scans; the extra
+for few probes comes on top. It looks at planets that can be terraformed, water worlds, ammonia worlds and
+Earth-like worlds, and is silent under 2 million: that leaves the Earth-like worlds and the water worlds that
+can be terraformed. With several it is `Worth mapping: A 3 and B 2`, or `Worth mapping: A 3 and 2 more planets`,
+the best first. Left out are planets over 10,000 ls from the star, those somebody has mapped (yours on this PC
+too, before you have sold them), and those with life still to sample, which have their own line.
+To change the 2, type your own figure in **File → Settings → ED-Finder**, at **Planets: say that a map is worth it
+from**. At 1 it names ammonia worlds and the other planets that can be terraformed too, which is much more
+often; 0 is never. It is kept on this PC, and nothing is sent for it.
+
 Where the game said that nobody had walked on a planet and you then did, it says **You walked here
 first** in place of **Not walked on**.
 
@@ -466,7 +480,8 @@ second one, on the left, says **where next, and what you carry**. It is off unti
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
 2. Tick **Second panel on the left: where next, and what I carry** and press **Save**. **Draw what to do here
-   over the game** must be ticked too, or the tracker's **Draw it over the game**.
+   over the game** must be ticked too, or the tracker's **Draw it over the game**: with neither nothing is drawn,
+   and the line under **How solid the panel is** says so.
 3. Press **Where on the screen**, then **Show an example for 30 seconds**: both panels are there, with made-up
    names and figures. **Second panel: up a bit**, **Second panel: down a bit** and the two after them move the
    second one. It is always on the side that the first one has not.
@@ -491,11 +506,11 @@ What it has on it is taken off the first one, so nothing stands twice, and the f
   first panel shows, and as old as ED-Finder's last answer, which is up to a minute;
 - **your carrier's clock**, and the samples on board as above. If a next target is known, its name too.
 
-**In both**, and only when it is so, one red line: that your fuel does not last to the next star you can scoop at
-(**When your fuel does not last to the next star you can scoop at**, below).
+What stays on the first panel, also when it is there: that your fuel does not last to the next star you can scoop
+at, as you need to see it while the galaxy map is open; and what is worth mapping.
 
 **How it knows which of the two.** By the last thing you did that nobody does in passing. You haul from a
-delivery or a look at the list at a building site, goods moved to or from a carrier, or something bought at a market;
+delivery or a stay at a building site, goods moved to or from a carrier, or something bought at a market;
 and always while you follow stops to buy at. You explore from the full spectrum scanner zoomed in on a
 body, a planet mapped, or a sample. A jump, a docking or a planet with life that you pass changes nothing.
 

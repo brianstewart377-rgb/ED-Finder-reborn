@@ -261,6 +261,8 @@ class Told(NamedTuple):
     came_for: str = ""
     # That the fuel does not last until a star that gives some, in a row's words.
     fuel: str = ""
+    # What is worth mapping for the map's own pay, in words, and how far that is.
+    to_map: "tuple[str, str]" = ("", "")
 
 
 class Stock(NamedTuple):
@@ -278,7 +280,7 @@ class Stock(NamedTuple):
 
 class Way(NamedTuple):
     """All that the second panel can say: where next, and what they carry. ``after``, ``copied``, ``clocks``, ``unsold``,
-    ``buyer``, ``perhaps_sold`` and ``fuel`` as in ``Told``, whose lines these are where there is no second panel; ``stop``:
+    ``buyer`` and ``perhaps_sold`` as in ``Told``, whose lines these are where there is no second panel; ``stop``:
     route.py's words for the next stop of a list or a trip; ``why``: what they go to the next system for; ``stock``:
     how full their carriers are; ``samples``: how many are on board, None where that is not known; ``evening``: what they
     sampled this evening, and what that pays."""
@@ -293,12 +295,13 @@ class Way(NamedTuple):
     buyer: Any = None
     perhaps_sold: str = ""
     evening: "Optional[tuple[str, str]]" = None
-    fuel: str = ""
 
 
 def beside_the_way(told: Told) -> Told:
-    """What is left to say of a system where the second panel says where next and what they carry: nothing twice."""
-    return told._replace(stop=None, after=None, copied=False, clocks=(), unsold="", buyer=None, perhaps_sold="", fuel="")
+    """What is left to say of a system where the second panel says where next and what they carry: nothing twice.
+    That the fuel does not last stays: it is to be seen while the galaxy map is open, where a route is plotted, and the second
+    panel is gone then."""
+    return told._replace(stop=None, after=None, copied=False, clocks=(), unsold="", buyer=None, perhaps_sold="")
 
 
 KINDS_SHOWN = 7
@@ -454,6 +457,13 @@ def system_panel(told: Told) -> Panel:
     elif told.nothing:
         panel.rule()
         panel.lines(told.nothing, QUIET, 2)
+    if told.to_map[0]:
+        if told.here is None and not told.spots and not told.nothing:
+            panel.rule()
+        if told.to_map[1]:
+            panel.pair(*told.to_map, QUIET)
+        else:
+            panel.lines(told.to_map[0], QUIET, 2)
     if told.after is not None:
         panel.rule()
         _after(panel, told.after, told.copied)
@@ -488,7 +498,6 @@ def way_panel(way: Way) -> Panel:
         panel.rule()
         _after(panel, way.after, way.copied)
         panel.lines(way.why, QUIET, 2)
-    _fuel(panel, way.fuel, True)
     if way.stock is not None:
         _stock(panel, way.stock)
     _foot(panel, way.clocks, way.unsold, way.buyer, way.perhaps_sold,

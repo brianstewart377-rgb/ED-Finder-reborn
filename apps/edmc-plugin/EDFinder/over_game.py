@@ -136,6 +136,7 @@ SWITCHED_OFF = "EDMCModernOverlay has %s switched off, so it draws none of it. T
 NO_GAME = "EDMC does not see the game running. Nothing is drawn until it does"
 NOT_RUNNING = "EDMCModernOverlay says that it is not running. Close EDMC and start it again"
 SENT = "Sent to the overlay at %s: %d pieces. If you see none of them, type !ovr status in the game's chat"
+NEEDS_THE_FIRST = "The second panel comes only with \"Draw what to do here over the game\" ticked, or the tracker's \"Draw it over the game\""
 NOT_SENT_YET = "Nothing has been sent to the overlay yet"
 MOVED = re.compile(r"(-?\d{1,2}),(-?\d{1,2})\Z")
 
@@ -827,7 +828,7 @@ class HereOverGame(OverGame):
             if one.trouble_now():
                 return one.trouble_now()
         if not self.on() and not self.beside.on():
-            return ""
+            return NEEDS_THE_FIRST if self.way is not None and self.way.ticked() else ""
         if self.draws_panels():
             # Of the second panel only for who has it.
             off = [name for name in switched_off() if name != WAY_NAME or len(drawing) == 3]
@@ -991,8 +992,8 @@ class WayOverGame(OverGame):
         """If it cannot be worked out nothing is said here, and Settings says what went wrong."""
         told = self.first.told_safely()
         if not self.first.on():
-            # What the tracker's panel says without the planets: the clocks, the ship's fuel, and what is on board.
-            told = panels.Told(clocks=told.clocks, unsold=told.unsold, perhaps_sold=told.perhaps_sold, fuel=told.fuel)
+            # What the tracker's panel says without the planets: the clocks, and what is on board.
+            told = panels.Told(clocks=told.clocks, unsold=told.unsold, perhaps_sold=told.perhaps_sold)
         try:
             return self.way_told(told, self.tracker.view() if self.first.beside.on() else None)
         except Exception as failure:  # noqa: BLE001 - whatever it is, the other two are drawn

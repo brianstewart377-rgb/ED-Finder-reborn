@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional
 from edfinder_bank import Banks
 from edfinder_carriers import Carriers
 from edfinder_choices import (
-    KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, PlaceChoice, SmallChoice, TargetChoice, Unread)
+    KEY_SETTING, SITE_SETTING, CarrierChoice, CopyChoice, ExploreChoice, MapChoice, PlaceChoice, SmallChoice, TargetChoice, Unread)
 from edfinder_follow import Follower
 from edfinder_journal import ARRIVED
 from edfinder_life import Life
@@ -136,6 +136,10 @@ def _small_choice() -> SmallChoice:
     return SmallChoice(_config)
 
 
+def _map_choice() -> MapChoice:
+    return MapChoice(_config)
+
+
 def _ticked() -> "dict[str, bool]":
     """The boxes without which nothing of that kind is sent, by ED-Finder's word for each."""
     return {"exploration": _explore_choice().on(), "place": _choice().on(), "carrier": _carrier_choice().on()}
@@ -177,6 +181,8 @@ def _over_here() -> "tuple[list[str], bool]":
         lines = [*(said.lines() if said is not None else []), *lines]
     else:
         lines = [*filter(None, [_came_for()]), *lines]
+    to_map = " · ".join(one for one in _life.worth_mapping() if one)
+    lines += [to_map] if to_map else []
     short = _target.in_short() if _target is not None else None
     if short is not None:
         _, name, jumps, _ = short
@@ -207,7 +213,7 @@ def _over_panel() -> Told:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
                 buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for(),
-                fuel.short() if fuel is not None else "")
+                fuel.short() if fuel is not None else "", _life.worth_mapping())
 
 
 def _over_way(told: Told, view: Any) -> Way:
@@ -225,7 +231,7 @@ def _over_way(told: Told, view: Any) -> Way:
     if stop is None and view is not None and (hauls or told.after is None):
         stop = view.stop
     way = Way(stop, told.after, told.copied, clocks=told.clocks, samples=_unsold.number(fid) if _unsold is not None else None,
-              unsold=told.unsold, perhaps_sold=told.perhaps_sold, fuel=told.fuel)
+              unsold=told.unsold, perhaps_sold=told.perhaps_sold)
     if hauls:
         return way._replace(stock=view.stock if view is not None and not view.other else None)
     docked = _watcher is not None and _watcher.in_dock
