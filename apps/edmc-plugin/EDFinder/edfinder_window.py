@@ -5,6 +5,9 @@ ED-Finder's own code. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import logging
+import os
+import sys
 import threading
 from typing import Any, Callable, Optional
 
@@ -17,6 +20,9 @@ from edfinder_watcher import changes_what_is_on_board
 from edfinder_this_pc import LEAVE_IT, TICK_HERE
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _copy_choice, _explore_choice, _journal_folder, _settings, _status, _tell, _ui, _unread, scaled)
+
+plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 # Without a key: what to do, and nothing that does nothing yet.
 NOT_CONNECTED = "Not connected yet"
@@ -126,6 +132,8 @@ def _show_unsold() -> None:
     worth, buyers = wiring._on_board()
     _show_or_hide("unsold", bool(worth))
     if not worth:
+        # Sold, or lost: nobody is on the way to sell them any more.
+        _ui["to_sell_at"] = None
         return
     said = "\n".join(filter(None, ("Samples on board: %s" % worth, wiring._perhaps_sold())))
     if wiring._watcher is not None and wiring._watcher.buys_samples:
@@ -152,7 +160,43 @@ def _copy_buyer(number: int, button: str) -> None:
         return
     frame.clipboard_clear()
     frame.clipboard_append(names[number])
+    _ui["to_sell_at"] = names[number]
     _ui[button]["text"] = copy_words(names[number], True)
+
+
+def _going_to_sell() -> bool:
+    """They copied with a key of this window where to sell, and are not there yet: nothing takes that
+    name's place but another key, or stops that they send after it."""
+    if _ui.get("to_sell_at") == wiring._where.get("name"):
+        _ui["to_sell_at"] = None
+    return _ui.get("to_sell_at") is not None
+
+
+def _not_by_edmc() -> Optional[int]:
+    """Windows' number of the last change of the clipboard, where another program than EDMC made it. What is
+    there is not read. None where it is EDMC's own, and where that cannot be known: on anything but Windows."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        windows, whose = ctypes.WinDLL("user32"), wintypes.DWORD()
+        windows.GetClipboardOwner.restype = wintypes.HWND
+        windows.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        windows.GetClipboardSequenceNumber.restype = wintypes.DWORD
+        owner = windows.GetClipboardOwner()
+        if owner:
+            windows.GetWindowThreadProcessId(owner, ctypes.byref(whose))
+        return None if whose.value == os.getpid() else windows.GetClipboardSequenceNumber() or None
+    except Exception as failure:  # noqa: BLE001 - then it is not known, as on another system
+        logger.debug("ED-Finder: whose the clipboard is could not be asked: %s", failure)
+        return None
+
+
+def _copied_elsewhere() -> bool:
+    """Another program has put something on the clipboard since EDMC was started, and the plugin nothing after it."""
+    number = _not_by_edmc()
+    return number is not None and number != _ui.get("clipboard_before")
 
 
 def _show_unread() -> None:
@@ -189,12 +233,14 @@ def _copy_when_done() -> None:
         return
     if wiring._game_runs is not None and not wiring._game_runs():
         return
+    if found[0] == wiring._where.get("number") and _going_to_sell():
+        return
     _ui["copied_for"] = found
     _copied(frame, found[1])
 
 
 def _copied(frame: Any, name: str) -> None:
-    _ui["copied_by_itself"] = name
+    _ui["copied_by_itself"], _ui["to_sell_at"] = name, None
     frame.clipboard_clear()
     frame.clipboard_append(name)
     if _ui.get("target_name") == name:
@@ -208,18 +254,19 @@ GALAXY_MAP, MAPS = "GalaxyMap", ("GalaxyMap", "SystemMap")
 
 def _at_the_map(entry: Any) -> None:
     """The galaxy map opens: the next stop of what they sent goes on the clipboard, whatever they
-    have copied since; with no list that leads anywhere, the next target. Once for each opening, so
-    that a name they copy inside the map stays, also when they look at a system from there and come
-    back. Never the name of the system they are in."""
+    have copied since; with no list that leads anywhere, the next target, but not over what they have
+    copied in another program. Neither over the place to sell at that they copied here. Once for each
+    opening, so that a name they copy inside the map stays, also when they look at a system from there
+    and come back. Never the name of the system they are in."""
     if not isinstance(entry, dict) or entry.get("event") != "Music":
         return
     track, was_open = entry.get("MusicTrack"), _ui.get("map_open")
     _ui["map_open"] = track in MAPS and (was_open or track == GALAXY_MAP)
     frame = _ui.get("frame")
-    if was_open or track != GALAXY_MAP or frame is None or not _copy_choice().on():
+    if was_open or track != GALAXY_MAP or frame is None or not _copy_choice().on() or _going_to_sell():
         return
     name = wiring._route.at_the_map() if wiring._route is not None else None
-    if name is None and wiring._target is not None:
+    if name is None and wiring._target is not None and not _copied_elsewhere():
         name = wiring._target.at_the_map()
     if name is not None and name != wiring._where.get("name"):
         _copied(frame, name)
@@ -364,6 +411,7 @@ def _copy_target() -> None:
         return
     frame.clipboard_clear()
     frame.clipboard_append(name)
+    _ui["to_sell_at"] = None
     _ui["target_copy"]["text"] = copy_words(name, True)
 
 
@@ -411,6 +459,8 @@ def plugin_app(parent: Any) -> Any:
     import tkinter as tk
     wide = scaled(parent, WIDEST)
     frame = tk.Frame(parent)
+    # What was there before EDMC was started is no name that they have just copied.
+    _ui["clipboard_before"] = _not_by_edmc()
     frame.columnconfigure(1, weight=1)
     # What has keys stands on top, and below it what grows and shrinks as they fly: a key that
     # moves under the pointer is another key, and Skip is one of them.

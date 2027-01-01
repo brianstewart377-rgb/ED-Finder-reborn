@@ -264,6 +264,7 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._route.sampled = functools.partial(wiring._life.sampled_here, route.SampledThere)
         wiring._route.kinds = KIND_NAMES
         wiring._route.on_sampled = wiring._life.elsewhere
+        wiring._route.on_copied = lambda: wiring._ui.update(to_sell_at=None)
     if wiring._over is not None:
         wiring._life.on_note = wiring._over.note
     wiring._sender.start()
