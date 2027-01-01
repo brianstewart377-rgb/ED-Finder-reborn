@@ -106,18 +106,9 @@ describe('the order of the stops', () => {
     expect(says(known(), [])).toBe(`FDSA ${WAY} from Sol to ${BUILD}.`);
   });
 
-  it('ends at their own carrier, where that is as near as stations were looked for', () => {
-    const to = (...carriers: HaulCarrierPlace[]) => says(known({ carriers }));
-    expect(to(carrierIn('Alioth'))).toBe(
-      `FDSA ${WAY} from Sol to your carrier in Alioth.`,
-    );
-    expect(to(carrierIn('Deriv-Dar', null))).toBe(
-      `FDAS ${WAY} from Sol to your carrier in Deriv-Dar.`,
-    );
-    // Not at one that is far from all of this, or that is nobody knows where.
-    const far = { ...carrierIn('Alioth'), place: { x: 900, y: 0, z: 0 } };
-    expect(to(far)).toBe(`FDSA ${WAY} from Sol to ${BUILD}.`);
-    expect(to(carrierIn(null))).toBe(`FDSA ${WAY} from Sol to ${BUILD}.`);
+  it('ends at the building site, as the list does, however near their own carrier is', () => {
+    const carriers = [carrierIn('Deriv-Dar')];
+    expect(says(known({ carriers }))).toBe(`FDSA ${WAY} from Sol to ${BUILD}.`);
   });
 
   it('ends at the carrier a load is for, wherever that is', () => {
@@ -146,16 +137,21 @@ describe('the order of the stops', () => {
         carrierIn('Deriv-Dar', TWO.commander_name, '3700000012'),
       ],
     });
-    const one = `FDAS ${WAY} from Sol to Test Commander One's carrier in Sol.`;
-    const other = `AFDS ${WAY} from Alioth to Test Commander Two's carrier in Deriv-Dar.`;
+    const one = `FDSA ${WAY} from Sol to ${BUILD}.`;
+    const other = `ASFD ${WAY} from Alioth to ${BUILD}.`;
     expect(says(two, [SITE], ONE.journal_fid)).toBe(one);
     expect(says(two, [SITE], TWO.journal_fid)).toBe(other);
     // Where nobody is named it is the one the page would send them to, and of a load
     // the one whose carrier it is for.
     expect(says(two, [SITE], null, TWO.journal_fid)).toBe(other);
-    expect(
-      says(two, carrierToBringTo(two.carriers[1]), null, ONE.journal_fid),
-    ).toBe(other);
+    const load = (at: number, first: string) =>
+      says(two, carrierToBringTo(two.carriers[at]), null, first);
+    expect(load(0, TWO.journal_fid)).toBe(
+      `FDAS ${WAY} from Sol to Test Commander One's carrier in Sol.`,
+    );
+    expect(load(1, ONE.journal_fid)).toBe(
+      `AFDS ${WAY} from Alioth to Test Commander Two's carrier in Deriv-Dar.`,
+    );
   });
 
   it('says it where nobody knows where they are, and not while that is asked', () => {

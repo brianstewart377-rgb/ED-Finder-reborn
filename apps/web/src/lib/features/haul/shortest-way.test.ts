@@ -136,11 +136,7 @@ describe('the order of the shortest way', () => {
             shortestWay(four, one).map((at) => four[at]),
             one,
           );
-          // Two in Sol after each other; of all others none is shorter.
-          const together = orders.filter(
-            (way) => Math.abs(way.indexOf(0) - way.indexOf(1)) === 1,
-          );
-          for (const way of together)
+          for (const way of orders)
             expect(
               wayOf(
                 way.map((at) => four[at]),
@@ -196,18 +192,18 @@ describe('the order of the shortest way', () => {
     expect(wayOf(unknown, one)).toBeGreaterThan(wayOf(near, one));
   });
 
-  it('keeps the stations of one system after each other, the nearer to the star first', () => {
+  it('keeps the stations of one system after each other where that is as short, the nearer to the star first', () => {
     const three = [
       { ...furukawa, tonnes: 300 },
       { ...alioth, tonnes: 900 },
       { ...daedalus, tonnes: 1_200 },
     ];
+    // With one load it always is.
     for (const from of [SOL, ALIOTH, DERIV, ACHENAR, null])
-      for (const to of [SOL, ALIOTH, DERIV, ACHENAR])
-        for (const hold_t of [784, 1_232]) {
-          const way = shortestWay(three, { from, to, hold_t });
-          expect(Math.abs(way.indexOf(0) - way.indexOf(2))).toBe(1);
-        }
+      for (const to of [SOL, ALIOTH, DERIV, ACHENAR, null]) {
+        const way = shortestWay(three, around({ from, to }));
+        expect(Math.abs(way.indexOf(0) - way.indexOf(2))).toBe(1);
+      }
     // Close to the star it is as far, to the tenth, with Alioth between the two: then
     // one would land in Sol twice for nothing.
     const close = three.map((stop) =>
@@ -224,6 +220,120 @@ describe('the order of the shortest way', () => {
         (at) => mixed[at].arrival_ls! > 1_000,
       ),
     ).toEqual([false, false, true, true]);
+  });
+
+  it('is the shortest of all there are, in many made-up cases, by another way of adding up', () => {
+    // The same numbers every time (mulberry32).
+    let seed = 882;
+    const random = (below: number): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return (((t ^ (t >>> 14)) >>> 0) / 2 ** 32) * below;
+    };
+    const somewhere = () => ({
+      x: random(100) - 50,
+      y: random(100) - 50,
+      z: random(100) - 50,
+    });
+    const every = (all: number[]): number[][] =>
+      all.length < 2
+        ? [all]
+        : all.flatMap((one) =>
+            every(all.filter((other) => other !== one)).map((rest) => [
+              one,
+              ...rest,
+            ]),
+          );
+    let apartWins = 0;
+    for (let set = 0; set < 1_000; set += 1) {
+      const systems = [somewhere(), somewhere(), somewhere()];
+      const stops = Array.from({ length: 3 + Math.floor(random(3)) }, () => {
+        const system = Math.floor(random(3));
+        return {
+          system: String(system),
+          place: systems[system],
+          arrival_ls: [20, 300, 3_000, 60_000][Math.floor(random(4))],
+          tonnes: 1 + Math.floor(random(2_500)),
+        };
+      });
+      const hold_t = [784, 1_232][Math.floor(random(2))];
+      const to = somewhere();
+      const long = (order: readonly number[]) =>
+        flown(
+          order.map((at) => stops[at]),
+          to,
+          hold_t,
+        );
+      const ways = every(stops.map((_, at) => at)).map((order) => ({
+        ly: long(order),
+        together: order.every(
+          (at, place) =>
+            order.findIndex((one) => stops[one].system === stops[at].system) +
+              order
+                .slice(0, place)
+                .filter((one) => stops[one].system === stops[at].system)
+                .length ===
+            place,
+        ),
+      }));
+      const shortest = Math.min(...ways.map(({ ly }) => ly));
+      const order = shortestWay(stops, { from: null, to, hold_t });
+      const mine = long(order);
+      expect(mine, `set ${set}`).toBeLessThan(shortest + 0.1 + 1e-6);
+      const together = Math.min(
+        ...ways.filter((way) => way.together).map(({ ly }) => ly),
+      );
+      if (together > shortest + 0.1 + 1e-6) apartWins += 1;
+      // As short, and together: then that is the one.
+      else
+        expect(
+          new Set(stops.map(({ system }) => system)).size,
+          `set ${set}`,
+        ).toBe(
+          order.filter(
+            (at, place) => stops[at].system !== stops[order[place - 1]]?.system,
+          ).length,
+        );
+    }
+    // And it is no empty rule: in some of them two of one system are better apart.
+    expect(apartWins).toBeGreaterThan(20);
+  });
+
+  it('flies to one system twice only where that is shorter', () => {
+    // Made up, but for the places: 60,000 ls in and 1,006 t to buy, which two flights
+    // bring where another station's 1,373 t come first, and else one.
+    const made = (
+      [
+        [DERIV, 20, 1_373],
+        [ALIOTH, 20, 1_662],
+        [DERIV, 60_000, 1_006],
+        [DERIV, 300, 336],
+      ] as const
+    ).map(([place, arrival_ls, tonnes]) => ({
+      system: place === DERIV ? derivDar.system : alioth.system,
+      place,
+      arrival_ls,
+      tonnes,
+    }));
+    const one = { from: SOL, to: SOL, hold_t: 1_232 };
+    const long = (order: readonly number[]) =>
+      wayOf(
+        order.map((at) => made[at]),
+        one,
+      );
+    const order = shortestWay(made, one);
+    const all = [0, 1, 2, 3];
+    const together = all
+      .flatMap((a) => all.flatMap((b) => all.map((c) => [a, b, c])))
+      .filter((three) => new Set(three).size === 3 && !three.includes(1))
+      .flatMap((three) => [
+        [1, ...three],
+        [...three, 1],
+      ]);
+    expect(together).toHaveLength(12);
+    expect(order.indexOf(1) % 3).not.toBe(0);
+    expect(long(order)).toBeLessThan(Math.min(...together.map(long)) - 1);
   });
 
   it('leaves them as they came where another order is no shorter to the tenth of a light year', () => {

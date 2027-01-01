@@ -610,14 +610,14 @@ which is built around Raven Colonial's own server.
   puts them in the order of the shortest way: in Haul, for each of two
   commanders who share the shopping out, for a carrier's load, on the map and
   in the list sent to EDMC. It begins where the one who shops is (for a load,
-  the one whose carrier it is) and ends at the carrier the load is for; else
-  at their own carrier, where that is as near as stations were looked for;
-  else at the building site. Where it is not known where they are, the page
+  the one whose carrier it is) and ends where the list ends: at the carrier
+  the load is for, else at the building site. Where it is not known where they are, the page
   says so and the way begins at the first stop. Every order is looked at (five
   stops have 120) and its way added up as it is flown: there and back as often
   as the ship's hold asks, and the flight in from the star each time, weighed
-  as Where to buy weighs it already (5,000 ls as 10 ly). Stations of one system
-  stay together, and orders that are as long to a tenth of a light year stay
-  nearest first. A list that is in EDMC keeps its order, wherever they fly. The
+  as Where to buy weighs it already (5,000 ls as 10 ly). Of orders
+  that are as long to a tenth of a light year, one that keeps the stations of a
+  system together is taken, and then the nearest first. With more than one load
+  two stations of one system can come apart, where that is shorter. A list that is in EDMC keeps its order, wherever they fly. The
   sum is in `shortest-way.ts` alone, where it begins and ends in `in-order.ts`;
   the site's answer, the plugin and what is sent are as they were.

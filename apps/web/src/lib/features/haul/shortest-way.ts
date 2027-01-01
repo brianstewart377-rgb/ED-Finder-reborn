@@ -85,23 +85,30 @@ function* ordersOf(all: readonly number[]): Generator<number[]> {
       yield [one, ...rest];
 }
 
-/** The stations of each system after one another. That is never further, and mostly
- * nearer. */
+/** The stations of each system after one another. */
 const areTogether = (stops: readonly StopOnTheWay[]): boolean =>
   new Set(stops.map(({ system }) => system)).size ===
   stops.filter((stop, at) => stop.system !== stops[at - 1]?.system).length;
 
-/** The order to fly them in, as places in `stops`. */
+/** The order to fly them in, as places in `stops`. Of those that are as short as
+ * any, one with the stations of each system after one another. With one load there
+ * always is one. With more, two of one system can be better apart: one fills the
+ * ship, and the other shares a load with the next system. */
 export function shortestWay(
   stops: readonly StopOnTheWay[],
   around: Around,
 ): number[] {
   const asTheyCame = stops.map((_, at) => at);
   if (stops.length < 2 || stops.length > MOST_STOPS) return asTheyCame;
-  const ways = [...ordersOf(asTheyCame)].flatMap((order) => {
+  const ways = [...ordersOf(asTheyCame)].map((order) => {
     const inOrder = order.map((at) => stops[at]);
-    return areTogether(inOrder) ? [{ order, ly: wayOf(inOrder, around) }] : [];
+    return {
+      order,
+      ly: wayOf(inOrder, around),
+      together: areTogether(inOrder),
+    };
   });
   const shortest = Math.min(...ways.map(({ ly }) => ly));
-  return ways.find(({ ly }) => ly <= shortest + AS_LONG_LY)!.order;
+  const best = ways.filter(({ ly }) => ly <= shortest + AS_LONG_LY);
+  return (best.find(({ together }) => together) ?? best[0]).order;
 }

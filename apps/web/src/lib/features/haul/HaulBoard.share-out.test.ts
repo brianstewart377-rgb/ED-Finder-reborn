@@ -497,6 +497,9 @@ describe('the order of the stops', () => {
     await waitFor(() =>
       expect(cards()[1]).toHaveTextContent('from Deriv-Dar to'),
     );
+    // How many trips it is stands on each card once.
+    for (const card of cards())
+      expect(card.textContent!.match(/trips? of/gu)).toHaveLength(1);
     const theirs = cards().map(shown);
     expect(theirs[1]).toEqual([STILLMAN, CROSBY]);
     const split = shareOut(
@@ -519,7 +522,7 @@ describe('the order of the stops', () => {
     expect(await both('Deriv-Dar', 'Alioth')).toEqual(theirs);
   });
 
-  it('ends at their carrier, once it is known where that is', async () => {
+  it('ends at the site, as the list does, though their carrier is nearer', async () => {
     areIn('Sol', 'Sol');
     const at = found.stops[2].station;
     vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
@@ -540,7 +543,7 @@ describe('the order of the stops', () => {
     await openWhere();
     await waitFor(() =>
       expect(order()).toHaveTextContent(
-        'In the order of the shortest way from Sol to your carrier in Alioth, in 20 trips of 784 t.',
+        'In the order of the shortest way from Sol to the build in Wregoe ZN-X c28-28, in 20 trips of 784 t.',
       ),
     );
     expect(shown(where()).at(-1)).toBe(CROSBY);

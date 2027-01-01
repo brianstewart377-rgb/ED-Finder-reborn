@@ -17,7 +17,7 @@ import {
   type Seen,
 } from '$lib/features/last-seen/last-seen';
 import { isBringTo, stopsOf } from '$lib/features/route/my-route.svelte';
-import { apart, type Place } from '$lib/spatial/apart';
+import type { Place } from '$lib/spatial/apart';
 import { carrierSystem } from './carrier-where';
 import { isHauler, tonnes, tripsText } from './haul';
 import { MOST_STOPS, shortestWay, type StopOnTheWay } from './shortest-way';
@@ -76,17 +76,15 @@ function listOf(
   );
 }
 
-/** Where what is bought goes: on the carrier the load is for; else on the carrier
- * of whoever shops, where that is as near as stations were looked for; else to the
- * building site. */
+/** Where the list ends, and the way with it: at the carrier a load is for, and else
+ * at the building site. */
 function endOf(
   answer: HaulSellersAnswer,
   bringTo: readonly RouteStop[],
   { commanders, carriers }: Known,
-  who: string | null,
 ): Somewhere | null {
-  const places = answer.places ?? {};
-  const whose = (carrier: HaulCarrierPlace): Somewhere | null => {
+  const carrier = carrierOf(bringTo, carriers);
+  if (carrier) {
     const system = carrierSystem(carrier);
     return system
       ? {
@@ -94,18 +92,8 @@ function endOf(
           name: `${commanders.length > 1 && carrier.commander_name ? `${carrier.commander_name}'s` : 'your'} carrier in ${system}`,
         }
       : null;
-  };
-  const loaded = carrierOf(bringTo, carriers);
-  if (loaded) return whose(loaded);
-  const centre = places[answer.near_id64 ?? answer.system_id64 ?? ''];
-  const own = carriers.find(
-    ({ commander_name, place }) =>
-      (commanders.length < 2 || same(commander_name, who)) &&
-      place &&
-      centre &&
-      apart(place, centre) <= answer.radius_ly,
-  );
-  if (own) return whose(own);
+  }
+  const places = answer.places ?? {};
   const site = bringTo.find(({ system_id64 }) => places[system_id64]);
   const id64 = site?.system_id64 ?? answer.system_id64;
   const place = id64 ? places[id64] : null;
@@ -185,7 +173,7 @@ export function inOrder(
     seen?.find((one) => one.fid === shops) ??
     (seen?.length === 1 && commanders.length < 2 ? seen[0] : null);
   const at = theirs && hasPlace(theirs) && theirs.place ? theirs : null;
-  const end = endOf(answer, bringTo, known, who);
+  const end = endOf(answer, bringTo, known);
   const hold =
     holds.find(({ commander_name }) => same(commander_name, who)) ??
     (commanders.length < 2 && holds.length === 1 ? holds[0] : null);
