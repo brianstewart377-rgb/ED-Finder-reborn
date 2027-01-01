@@ -201,6 +201,8 @@
     color: var(--text-muted);
   }
   .again :global(svg) {
+    /* In the line of the name, and not on one of its own. */
+    display: inline;
     margin-right: 0.25rem;
     vertical-align: -0.1rem;
     color: var(--ok);
