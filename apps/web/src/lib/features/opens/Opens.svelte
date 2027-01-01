@@ -7,7 +7,7 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import { shutsElsewhere } from '$lib/components/kit/shuts-elsewhere';
   import { lightYearsAway } from '$lib/features/claims/can-claim';
-  import { amount, economyLabel } from '$lib/features/explore/economy-words';
+  import { economyLabel, upToWords } from '$lib/features/explore/economy-words';
   import { floatBy } from '$lib/features/explore/term-place';
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import { bestSystems, opensBehind, opensWords } from './opens';
@@ -90,7 +90,7 @@
                             style:background={economyColour(economy)}
                             aria-hidden="true"
                           ></i>{economyLabel(economy)}
-                          <b>{amount(up_to)}</b></span
+                          <b>{upToWords(up_to)}</b></span
                         >
                       {/each}
                     </span>

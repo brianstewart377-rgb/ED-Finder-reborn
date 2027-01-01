@@ -5,7 +5,10 @@ import type { EconomyNoteV1, PlanEvaluationV1 } from '$lib/api';
 import {
   ECONOMY_COLOURS,
   GAME_SHOWS_AT_MOST,
+  RULES_IN_STRENGTHS,
+  asTheGameShows,
   economyColour,
+  economyPercent,
   economyShareSegments,
   groupEconomyNotes,
   isPlanChartChoice,
@@ -13,6 +16,9 @@ import {
   marketLinkSegments,
   pastWhatTheGameShows,
   portChart,
+  ruleSaid,
+  stopsWords,
+  strengthsInPerCent,
   strongestEconomies,
 } from './economy-presentation';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
@@ -210,6 +216,85 @@ describe('economy colours', () => {
 
   it('falls back to the muted text colour for an economy it does not know', () => {
     expect(economyColour('New returned kind')).toContain('--text-muted');
+  });
+});
+
+describe('a strength in per cent', () => {
+  it('is exact for every hundredth, however it was added up', () => {
+    for (let hundredths = 0; hundredths <= 999; hundredths += 1)
+      expect(economyPercent(hundredths / 100)).toBe(`${hundredths}%`);
+    expect(economyPercent(2.6)).toBe('260%');
+    expect(economyPercent(2.45)).toBe('245%');
+    // 1.4 + 6 × 0.8 is 6.200000000000001 to a computer.
+    expect(economyPercent(1.4 + 6 * 0.8)).toBe('620%');
+    expect(economyPercent(0.1 + 0.2)).toBe('30%');
+  });
+
+  it('stops at 999% where it is what the game would show, and says what the parts add up to', () => {
+    expect([9.8, 9.99, 10, 13].map(asTheGameShows)).toEqual([
+      9.8, 9.99, 9.99, 9.99,
+    ]);
+    expect(stopsWords(11.4)).toBe(
+      'The game shows no more than 999%. The parts add up to 1,140%.',
+    );
+  });
+});
+
+describe("the engine's sentences", () => {
+  const rulebook = JSON.parse(
+    readFileSync(
+      resolve(process.cwd(), '../api/src/edfinder_api/cpe/data/rulebook.json'),
+      'utf8',
+    ),
+  ) as { rules: { id: string; title: string; statement: string }[] };
+  const decimals = ({
+    title,
+    statement,
+  }: {
+    title: string;
+    statement: string;
+  }) => `${title} ${statement}`.match(/\d+\.\d+/gu) ?? [];
+
+  it('have their strengths in per cent', () => {
+    expect(
+      strengthsInPerCent(
+        '+0.4 to a strong link (so a 0.8 link becomes 1.2), Industrial 1.0, not 2.0. A fixed 0.05',
+      ),
+    ).toBe(
+      '+40% to a strong link (so an 80% link becomes 120%), Industrial 100%, not 200%. A fixed 5%',
+    );
+    // Neither a version nor a share that is in per cent already.
+    expect(strengthsInPerCent('Mega Guide 2.3.0: 18.11% of it')).toBe(
+      'Mega Guide 2.3.0: 18.11% of it',
+    );
+    expect(
+      groupEconomyNotes([
+        note(
+          'floor_applied',
+          "Agriculture: a port's own does not go below 1.0 (RB-0028).",
+        ),
+      ]).listed[0].message,
+    ).toBe("Agriculture: a port's own does not go below 100% (RB-0028).");
+  });
+
+  it('are so in every rule of the rulebook that writes a strength', () => {
+    const withDecimals = rulebook.rules.filter(
+      (rule) => decimals(rule).length > 0,
+    );
+    // A version and patch notes, a share of an Orbis's production, people.
+    expect(
+      withDecimals
+        .map(({ id }) => id)
+        .filter((id) => !RULES_IN_STRENGTHS.has(id)),
+    ).toEqual(['RB-0001', 'RB-0023', 'RB-0024']);
+    for (const rule of withDecimals)
+      if (RULES_IN_STRENGTHS.has(rule.id))
+        expect(decimals(ruleSaid(rule)), rule.id).toEqual([]);
+      else
+        expect(ruleSaid(rule)).toEqual({
+          title: rule.title,
+          statement: rule.statement,
+        });
   });
 });
 

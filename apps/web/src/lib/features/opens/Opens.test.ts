@@ -116,8 +116,8 @@ describe('the box behind them', () => {
       within(first).getByRole('link', { name: 'Col 132 Sector UG-H b25-1' }),
     ).toHaveAttribute('href', '/system?system=2887693313217');
     expect(first).toHaveTextContent('10.2 ly');
-    expect(first).toHaveTextContent('Extraction 8.6');
-    expect(second).toHaveTextContent('High Tech 4.8');
+    expect(first).toHaveTextContent('Extraction 860%');
+    expect(second).toHaveTextContent('High Tech 480%');
     expect(
       screen.getByRole('button', { name: 'Copy Col 132 Sector UG-H b25-1' }),
     ).toBeInTheDocument();

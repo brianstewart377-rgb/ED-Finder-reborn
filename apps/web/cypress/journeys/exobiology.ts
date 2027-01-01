@@ -1003,20 +1003,35 @@ describe('What a member does on the Exobiology page', () => {
         cy.get(notKnown).should('exist');
         // The other one's system is out of the box again, name and all.
         cy.get('#exo-start').should('have.value', '');
+        const aMinuteLater = () => {
+          cy.tick(60_000).then(() => {
+            now += 60_000;
+            somethingChanged('place');
+          });
+          cy.window().then((page) =>
+            page.document.dispatchEvent(
+              new page.Event('visibilitychange', { bubbles: true }),
+            ),
+          );
+        };
+        // They stop, and nobody plays: with nothing pressed the page is back at
+        // the other one's place, and says whose it is.
+        cy.then(() => (two = { who: 'Two', told: 10, pc: null }));
+        aMinuteLater();
+        cy.get(notKnown).should('not.exist');
+        cy.get('#exo-start').should('have.value', start.system.name);
+        cy.get('[data-testid=exo-whose-place]').should(
+          'contain.text',
+          `Test Commander One was in ${start.system.name} 2 days ago.`,
+        );
+        cy.checkA11y();
+        nothingScrollsSideways();
         // One jump later the system is one that is known: the page goes by the one
         // who plays, from there.
         cy.then(() => {
           two = { ...first, who: 'Two', ago: 0, ly: 14.2, pc: 'laptop' };
         });
-        cy.tick(60_000).then(() => {
-          now += 60_000;
-          somethingChanged('place');
-        });
-        cy.window().then((page) =>
-          page.document.dispatchEvent(
-            new page.Event('visibilitychange', { bubbles: true }),
-          ),
-        );
+        aMinuteLater();
         cy.get(notKnown).should('not.exist');
         cy.get('#exo-start').should('have.value', first.system.name);
         cy.wait('@targets')

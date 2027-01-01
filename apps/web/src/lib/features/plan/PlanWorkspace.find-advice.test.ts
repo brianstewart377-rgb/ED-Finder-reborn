@@ -128,6 +128,8 @@ it(
     expect(said).toHaveTextContent(
       'From Find: Refinery at body 2, a port and 3 Refinery hubs.',
     );
+    // The plan has nothing there: see FromFind.test.ts for one that has.
+    expect(said.querySelector('[data-from-find-builds]')).toBeNull();
     // Its orbital slots are typed in this plan: nothing is asked for.
     expect(said.querySelector('[data-from-find-orbit]')).toBeNull();
     expect((await axe.run(said)).violations).toEqual([]);
@@ -176,6 +178,7 @@ it(
     expect(
       within(start).getByRole('region', { name: 'From Find' }),
     ).toHaveTextContent('Refinery at body 2, a port and 3 Refinery hubs.');
+    expect(start.querySelector('[data-from-find-builds]')).toBeNull();
     expect(start).not.toHaveTextContent(
       'Say what the system should be good at',
     );

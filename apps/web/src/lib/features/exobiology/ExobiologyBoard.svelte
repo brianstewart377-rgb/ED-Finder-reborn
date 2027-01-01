@@ -234,6 +234,8 @@
   const marks = $derived($markedPlanets);
   /** Where the one is whose list it is. */
   const own = $derived(answer && begun ? where.of(begun.fid) : here);
+  /** What they are called, also where no system of theirs is known. */
+  const listOf = $derived(answer && begun ? where.named(begun.fid) : null);
   /** Somewhere else than the list was looked for from. */
   const moved = $derived(
     own && answer && follows && own.system.id64 !== answer.start.id64
@@ -618,7 +620,7 @@
   $effect(() => {
     if (!where.settled) return;
     void where.lookedAt;
-    const [seen, theirs] = [here, own];
+    const [seen, theirs, goes] = [here, own, where.whoseFor(begun)];
     // Not from what was known the last time this was looked at.
     const fresh = shown && Date.now() - where.lookedAt < LATELY_MS;
     untrack(() => {
@@ -633,8 +635,10 @@
         use();
       /** The one whose list it is has stopped, and the other one flies. */
       const over = () => seen !== null && seen.fid !== begun?.fid;
-      // Back to one whose list was laid aside: it goes on from there.
-      if (over() && aside?.begun.fid === seen?.fid) takeBack(aside!);
+      // Back to one whose list was laid aside, with a place or without: it goes on
+      // from there.
+      if (aside && goes !== begun?.fid && aside.begun.fid === goes)
+        takeBack(aside);
       if (seen && !writesIn('exo-range')) fillRange(seen.longest_jump);
       if (seen && !typedStart && !writesIn('exo-start')) startFrom(seen);
       // The one who plays has no known system: the other one's, which the page
@@ -955,6 +959,12 @@
                   : '')}
             </p>
             <PlaceNotKnown {where} />
+            {#if !answer && here?.commander && where.without.length > 0 && start?.id64 === here.system.id64}
+              {@const [who, place, when] = whereNow(here, where.now)}
+              <p class="note" role="status" data-testid="exo-whose-place">
+                {who} <strong>{place}</strong>{when}.
+              </p>
+            {/if}
             <WhosePlace
               {where}
               here={start?.id64 ?? null}
@@ -1069,7 +1079,7 @@
       <MarksUnreachable marks={planetMarks} what="Done and Skip" />
       <!-- Above the next target, and as high whatever is said: nothing moves
            under a finger when they have jumped. -->
-      {#if (own && follows) || (aside && where.of(aside.begun.fid)?.commander)}
+      {#if (follows && (own || listOf)) || (aside && where.named(aside.begun.fid))}
         <div class="summary">
           {#if own && follows}
             {@const [who, place, when] = whereNow(own, where.now)}
@@ -1097,15 +1107,18 @@
               >
             </p>
           {/if}
-          {#if aside && where.of(aside.begun.fid)?.commander}
+          {#if aside && where.named(aside.begun.fid)}
             {@const list = aside}
             <p class="whose" data-testid="exo-aside">
-              {#if own?.commander}<span role="status"
-                  >This list is for {own.commander}.</span
+              {#if listOf}<span role="status">This list is for {listOf}.</span
                 >{/if}
               <Key onclick={() => takeBack(list)}
-                >Back to {where.of(list.begun.fid)?.commander}'s list</Key
+                >Back to {where.named(list.begun.fid)}'s list</Key
               >
+            </p>
+          {:else if listOf && !own && follows}
+            <p class="whose" role="status" data-testid="exo-list-of">
+              This list is for {listOf}.
             </p>
           {/if}
         </div>

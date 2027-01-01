@@ -422,17 +422,17 @@ describe('What a visitor does', () => {
       ]);
       expect(rows[0]).to.deep.equal([
         'Industrial',
-        '2.6',
+        '260%',
         // The whole name for a screen reader, the short one for the eye.
         'LP 634-1 1 a body 1 a Icy body',
-        '0.8',
-        '1.0',
+        '80%',
+        '100%',
         'Nothing else at that port: a pure market.',
       ]);
       expect([rows[1]![1], ...rows[1]!.slice(3, 5)]).to.deep.equal([
-        '2.4',
-        '1.2',
-        '0.0',
+        '240%',
+        '120%',
+        '0%',
       ]);
     });
     // What to take care of with the last of them is in its row.
@@ -509,7 +509,7 @@ describe('What a visitor does', () => {
     });
     cy.get('[data-economy-row=Industrial] > *:visible').should(($cells) => {
       expect([...$cells].map((cell) => cell.textContent?.trim())[1]).to.equal(
-        '2.6',
+        '260%',
       );
       expect($cells, 'columns on a phone').to.have.length(3);
       expect(
@@ -518,7 +518,7 @@ describe('What a visitor does', () => {
       ).to.be.at.most(390);
     });
     cy.contains('summary', 'More about Industrial').click();
-    cy.contains('[data-economy-rest=Industrial]', 'Port starts with 1.0');
+    cy.contains('[data-economy-rest=Industrial]', 'Port starts with 100%');
     cy.injectAxe();
     cy.checkA11y();
     cy.viewport(1440, 900);
@@ -604,7 +604,7 @@ describe('What a visitor does', () => {
       cy.contains('[data-guide-list]', 'the best 20,000 for Refinery').should(
         'be.visible',
       );
-      cy.contains('[data-guide-gauges]', 'All reach 9.8').should('be.visible');
+      cy.contains('[data-guide-gauges]', 'All reach 980%').should('be.visible');
       nothingScrollsSideways();
       cy.checkA11y('.inspect-popout:not([hidden])');
     });
@@ -680,9 +680,9 @@ describe('What a visitor does', () => {
       // Why it is good: the economy, how far it goes, the body, the room.
       cy.contains(
         '[data-economy-summary]',
-        'Refinery up to 9.8 at HD 52057 16 i',
+        'Refinery up to 980% at HD 52057 16 i',
       );
-      cy.get('.kit-gauge').should('contain.text', '9.8');
+      cy.get('.kit-gauge').should('contain.text', '980%');
       cy.contains('dl div', 'From the main star').should(
         'contain.text',
         '5,921 ls',
@@ -702,7 +702,7 @@ describe('What a visitor does', () => {
       cy.contains('a', 'Show on map');
     });
     // Every result here comes to 9.8, so the cards compare their room.
-    cy.contains('All reach 9.8, so the gauges show ground slots.');
+    cy.contains('All reach 980%, so the gauges show ground slots.');
     cy.get('[data-system-result]')
       .eq(1)
       .find('.kit-gauge')
@@ -751,20 +751,22 @@ describe('What a visitor does', () => {
         '[data-why-verdict]',
         'Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves.',
       ).should('be.visible');
-      cy.contains('[data-chip=bonus]', '+0.4 rich reserves').should(
+      cy.contains('[data-chip=bonus]', '+40% rich reserves').should(
         'be.visible',
       );
       // Each number, as it is made up, is in a fold, shut to begin with.
-      cy.contains('[data-way]', 'On the ground: 1.2.').should('not.be.visible');
+      cy.contains('[data-way]', 'On the ground: 120%.').should(
+        'not.be.visible',
+      );
       cy.contains('summary', 'Other ways to build').click();
-      cy.contains('[data-way]', 'On the ground: 1.2.').should('be.visible');
+      cy.contains('[data-way]', 'On the ground: 120%.').should('be.visible');
       cy.contains(
-        'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
+        'On the ground: 120%. That is 80% for the link, +40% for major or pristine reserves in the system. Built as: Refinery hub.',
       );
       cy.contains(
-        'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
+        'A port here starts with 140%. That is 100% from the body, +40% for major or pristine reserves in the system.',
       );
-      cy.contains("Up to 9.8: the port's 1.4, plus 7 × 1.2");
+      cy.contains("Up to 980%: the port's 140%, plus 7 × 120%");
       cy.contains('summary', 'Room in the whole system').click();
       cy.contains(
         'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
@@ -977,7 +979,7 @@ describe('What a visitor does', () => {
         // same body: its line is the pair's once it names the pair.
         cy.contains(
           '[data-economy-summary]',
-          'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2',
+          'Industrial up to 500% · Refinery up to 620% at Col 285 Sector GD-F b26-1 2',
         );
         cy.get('[data-result-select]').click();
       });
@@ -990,15 +992,15 @@ describe('What a visitor does', () => {
           .scrollIntoView()
           .should('be.visible');
       sum('Industrial')
-        .should('contain.text', "Port's start: 1.4")
-        .and('contain.text', '= up to 5.0')
+        .should('contain.text', "Port's start: 140%")
+        .and('contain.text', '= up to 500%')
         .contains('dt', '3 ground builds on this body')
-        .should('contain.text', '1.2');
+        .should('contain.text', '120%');
       sum('Refinery')
-        .should('contain.text', "Port's start: 1.4")
-        .and('contain.text', '= up to 6.2')
+        .should('contain.text', "Port's start: 140%")
+        .and('contain.text', '= up to 620%')
         .contains('dt', '4 ground builds on this body')
-        .should('contain.text', '1.2');
+        .should('contain.text', '120%');
       cy.contains('No other economy gets into that port.')
         .scrollIntoView()
         .should('be.visible');
@@ -1044,11 +1046,11 @@ describe('What a visitor does', () => {
         .find(':selected')
         .should('contain.text', 'Industrial + Refinery');
       cy.contains('tbody tr', 'Industrial')
-        .should('contain.text', '5.0 at body 2')
-        .and('contain.text', '5.0 at body 8');
+        .should('contain.text', '500% at body 2')
+        .and('contain.text', '500% at body 8');
       cy.contains('tbody tr', 'Refinery')
-        .should('contain.text', '6.2 at body 2')
-        .and('contain.text', '4.8 at body 8');
+        .should('contain.text', '620% at body 2')
+        .and('contain.text', '480% at body 8');
       cy.contains('a', 'Plan here')
         .should('have.attr', 'href')
         .and('match', /&find=\d+\.Industrial\*\w+\*3\.Refinery\*\w+\*4$/u);

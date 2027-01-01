@@ -19,6 +19,7 @@
   import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import MeasuredFrom from '$lib/features/last-seen/MeasuredFrom.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import { countedSlots } from '$lib/features/plan/counted-slots';
   import { planHereQuery } from '$lib/features/plan/find-advice';
@@ -168,9 +169,7 @@
     opens: opensCount,
     counted,
     looking,
-    from: seen.chosen?.place
-      ? { from: seen.chosen.commander ?? 'you', place: seen.chosen.place }
-      : null,
+    from: seen.measured,
   });
   const table = $derived(
     setOut(buildCompareRows(entries, { ...options, notes: said })),
@@ -496,6 +495,9 @@
             : ''}{one.label}
           <b>{one.words}</b>{/each}
       </p>
+    {/if}
+    {#if entries.length > 1 && !comparableDistance(entries)}
+      <MeasuredFrom measured={seen.measured} />
     {/if}
     {#if entries.some((entry) => counted[entry.id64]?.ground.bodies)}
       <p class="compare-note" data-compare-counted>
