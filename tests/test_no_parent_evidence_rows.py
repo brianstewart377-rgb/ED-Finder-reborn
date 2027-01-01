@@ -3,7 +3,8 @@
 That table reached 116 GB and nothing in the app read it. The resolved parent
 lives in bodies.direct_parent_body_pk; the importer only counts matches.
 """
-from v3_spansh.adapter import CanonicalBatch
+from tests.helpers.spansh_records import SOURCE, body_rows, star, system
+from v3_spansh.adapter import CanonicalBatch, SpanshAdapter
 
 
 def test_batch_counts_parent_matches_without_storing_rows():
@@ -18,9 +19,6 @@ def test_batch_counts_parent_matches_without_storing_rows():
 
 
 def test_importer_resolves_parents_without_storing_evidence_rows():
-    from test_v3_spansh_classified_adapter import SOURCE, body_rows, star, system
-    from v3_spansh.adapter import SpanshAdapter
-
     record = system(
         star(10, spectralClass="G2", distanceToArrival=0),
         {"id64": 20, "bodyId": 2, "name": "Test planet", "type": "Planet",
