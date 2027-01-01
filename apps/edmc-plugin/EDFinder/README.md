@@ -77,6 +77,10 @@ your PC:
 - **The game's beta** is known by what its journal says, and nothing of it is sent. One line of a journal
   that cannot be read no longer stops the lines after it.
 - **The ED-Finder tab in EDMC's settings** is narrower again, with a line under the SRV's box.
+- **How many jumps it is** to your next target or stop is counted from the route you plotted in the game,
+  once that ends there: `Next stop 2 of 5: Achenar · 3 jumps`.
+- **Scoop fuel here**, or **Not enough fuel for your route**, when the tank does not last until the next star
+  on your plotted route that gives fuel. Nothing is said while it does.
 
 ## The tracker: a small window beside the game
 
