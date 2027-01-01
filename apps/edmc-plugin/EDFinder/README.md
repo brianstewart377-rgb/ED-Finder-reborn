@@ -373,7 +373,8 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   name that you copy inside the map stays. To go somewhere else than the list says, copy that name
   with the map open. With no list to follow, the name of your **next target** is copied in the same
   way each time you open the galaxy map, also while life is left to sample where you are. Nothing is
-  copied while there is no next target, and never the name of the system you are in.
+  copied while there is no next target, and never the name of the system you are in. To go somewhere
+  else than the target, copy that name with the map open.
   Two things that you copied yourself stay. What you copied with the key under **Sell at** is not
   replaced until you are there, until the samples are gone, or until you press another **Copy** key or
   send new stops. And your next target does not replace what you have copied in another program since EDMC
