@@ -388,8 +388,7 @@ def test_who_ticks_the_box_today_has_said_yes_by_that_and_there_is_none_to_look_
 
 
 def test_who_had_the_plugin_before_is_told_once_what_is_new():
-    for ticked, key, said in ((True, True, plugin.NEW_LINE + plugin.NEW_LINE_TICKED + "\n" + plugin.NEW_LINE_CODEX + "\n" + plugin.NEW_LINE_COUNTS
-                               + "\n" + plugin.NEW_LINE_BOOSTS),
+    for ticked, key, said in ((True, True, plugin.NEW_LINE + plugin.NEW_LINE_TICKED + "\n" + plugin.NEW_LINE_CODEX + "\n" + plugin.NEW_LINE_BOTH),
                               (False, True, plugin.NEW_LINE), (True, False, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key" if key else "", plugin.EXPLORE_SETTING: "yes" if ticked else ""})
         unread = plugin.Unread(lambda config=config: config)
@@ -419,7 +418,7 @@ def test_who_is_shown_a_next_target_is_told_once_that_it_has_a_choice_now():
 def test_who_ticked_the_box_before_it_covered_codex_entries_is_told_once():
     line = plugin.NEW_LINE_CODEX
     assert line.startswith("ED-Finder can now also keep your codex entries. Open File, Settings, ED-Finder and press Save to send them.")
-    line += "\n" + plugin.NEW_LINE_COUNTS + "\n" + plugin.NEW_LINE_BOOSTS
+    line += "\n" + plugin.NEW_LINE_BOTH
     for told, ticked, key, said in (("2", True, True, line), ("2", False, True, ""), ("2", True, False, ""),
                                     ("1", True, True, line), ("3", True, True, line), (plugin.WORDS, True, True, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key" if key else "", plugin.WORDS_SETTING: told,
@@ -436,9 +435,10 @@ def test_who_ticked_the_box_before_it_covered_the_games_count_is_told_once():
     line = plugin.NEW_LINE_COUNTS
     assert "how many samples you have ever sold, what they paid, and how many ships you have lost" in line
     assert "press Save to send them. Until then they are not sent." in line
-    line += "\n" + plugin.NEW_LINE_BOOSTS
-    for told, ticked, said in (("3", True, line), ("3", False, ""), ("2", True, line), (plugin.WORDS, True, "")):
+    for told, ticked, boosts, said in (("3", True, True, line), ("3", True, False, plugin.NEW_LINE_BOTH), ("3", False, False, ""),
+                                       ("2", True, True, line), (plugin.WORDS, True, False, "")):
         config = FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: told, plugin.CODEX_SETTING: plugin.YES,
+                               plugin.BOOSTS_SETTING: plugin.YES if boosts else "",
                                plugin.EXPLORE_SETTING: plugin.YES if ticked else ""})
         unread = plugin.Unread(lambda config=config: config)
         plugin.tell_of_the_new(config, unread)

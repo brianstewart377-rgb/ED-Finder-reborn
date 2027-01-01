@@ -130,6 +130,12 @@ NEW_LINE_BOOSTS = (
     "ED-Finder can now also take the game's own note that a jump was boosted, with materials or by a star. It then leaves that "
     "jump out of how far your ship jumps. Open File, Settings, ED-Finder and press Save to send it. Until then your jumps are "
     "sent without it.")
+# For who had it ticked before it covered either: one line for the one Save that says yes to both.
+NEW_LINE_BOTH = (
+    "ED-Finder can now also take two things from the game. At each start: how many samples you have ever sold, what they paid, "
+    "and how many ships you have lost, so that it knows what you sold on a PC that sends nothing. With a jump: the game's own note that it was "
+    "boosted, with materials or by a star, to leave it out of how far your ship jumps. Open File, Settings, ED-Finder and press "
+    "Save to send both. Until then neither is sent: your jumps go without the note.")
 # For who had "Show my next exobiology target" ticked before it had a choice, once.
 NEW_LINE_LOOK_FOR = (
     "New: your next exobiology target is now the best for all high-value species, not only Stratum Tectonicas, and the plugin "
@@ -433,9 +439,11 @@ def tell_of_the_new(config: Any, unread: Unread) -> None:
             unread.say("look for", NEW_LINE_LOOK_FOR)
         if config.get_str(EXPLORE_SETTING) == YES and config.get_str(CODEX_SETTING) != YES:
             unread.say("codex", NEW_LINE_CODEX)
+        boosts = config.get_str(EXPLORE_SETTING) == YES and config.get_str(BOOSTS_SETTING) != YES
         if config.get_str(EXPLORE_SETTING) == YES and config.get_str(COUNTS_SETTING) != YES:
-            unread.say("counts", NEW_LINE_COUNTS)
-        if config.get_str(EXPLORE_SETTING) == YES and config.get_str(BOOSTS_SETTING) != YES:
+            # In the place of the line about the count alone that may be waiting there since 0.25.0.
+            unread.say("counts", NEW_LINE_BOTH if boosts else NEW_LINE_COUNTS)
+        elif boosts:
             unread.say("boosts", NEW_LINE_BOOSTS)
     config.set(WORDS_SETTING, WORDS)
 
