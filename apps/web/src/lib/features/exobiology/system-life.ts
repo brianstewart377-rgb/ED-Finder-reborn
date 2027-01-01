@@ -88,6 +88,70 @@ export function lifeOnPlanet(one: ExobiologyPlanetLife): string {
   return more > 0 ? `${words} and ${figure(more)} more` : words;
 }
 
+/** The name of the Life part in the address of a system's page: a link to
+ * `/system?system=…#life` leads straight to it. */
+export const LIFE_ID = 'life';
+
+/** On a phone a planet's line names this many kinds before it folds: six names
+ * are three lines there, and a planet rarely has more than seven. A desk has
+ * room for all of them, and nothing folds. */
+export const KINDS_FOLDED = 6;
+
+export type KindsHere = Readonly<{
+  /** Every kind a map or a sighting names there, as the site gives them: the best
+   * paid first. */
+  names: readonly string[];
+  /** How many more signals the planet has than names. */
+  more: number;
+}>;
+
+/** The kinds a planet is known to have, where that is more than one name. Null
+ * where one line says it all (`lifeOnPlanet`): nothing is named for sure, or one
+ * kind is. */
+export function kindsOnPlanet(one: ExobiologyPlanetLife): KindsHere | null {
+  if (!one.kinds[0]?.known) return null;
+  const names = one.kinds.filter(({ known }) => known).map(({ name }) => name);
+  if (names.length < 2) return null;
+  return {
+    names,
+    more: Math.max(0, (one.biological_signals ?? 0) - names.length),
+  };
+}
+
+/** The same in words. All of them: "A, B and C", or "A, B and 2 more" where not
+ * every signal has a name. `folded`, where there are more than a fold and one:
+ * the first few in `said`, and in `behind` how many more there are, for the key
+ * that unfolds them. One name alone is never folded away. */
+export function kindsInWords(
+  { names, more }: KindsHere,
+  folded: boolean,
+): { said: string; behind: number } {
+  if (folded && names.length > KINDS_FOLDED + 1)
+    return {
+      said: names.slice(0, KINDS_FOLDED).join(', '),
+      behind: names.length - KINDS_FOLDED + more,
+    };
+  return {
+    said: inARow(more > 0 ? [...names, `${figure(more)} more`] : names),
+    behind: 0,
+  };
+}
+
+/** Whether Life comes first on a phone, straight under the star: nobody lives in
+ * the system, and a planet has life that is not all sampled. Where people live
+ * the page is about them first. */
+export function lifeComesFirst(
+  life: ExobiologySystemLife | null,
+  livedIn: boolean,
+): boolean {
+  return (
+    life !== null &&
+    !livedIn &&
+    !life.lived_in &&
+    withLife(life).some(({ done }) => !done)
+  );
+}
+
 /** What one planet pays; null where nobody can say. */
 export function lifePays(
   one: ExobiologyPlanetLife,

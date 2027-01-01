@@ -1130,6 +1130,10 @@
               toSend={waiting.slice(0, 2).map(asStop)}
               {isOver}
               commander={whoseList}
+              here={waiting[0] !== undefined &&
+                own != null &&
+                isLately(own, where.now) &&
+                own.system.id64 === waiting[0].stop.system.id64}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
               further={canLookFurther(answer) ? further : undefined}
               goesAlong={follows && own !== null}

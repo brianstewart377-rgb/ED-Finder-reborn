@@ -3,12 +3,15 @@
   // in the figures the targets and EDMC have. Nothing at all while there is no
   // answer: the page is complete without it.
   import Badge from '$lib/components/kit/Badge.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import CodexMark from './CodexMark.svelte';
   import { bonusBadge, bonusReason, shortBody } from './exobiology';
   import {
+    kindsInWords,
+    kindsOnPlanet,
     lifeInAll,
     lifeOnPlanet,
     lifePays,
@@ -23,8 +26,11 @@
     of,
     now = new Date(),
     onbody,
+    id,
   }: {
     of: SystemLife;
+    /** Its name in the page's address, where a link leads straight to it. */
+    id?: string;
     now?: Date;
     /** Shows a body on the page, by its number there. */
     onbody?: (bodyId: string) => void;
@@ -34,6 +40,9 @@
   const planets = $derived(life ? withLife(life) : []);
   const open = $derived(life ? notCounted(life) : []);
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
+  const phone = createOnPhone();
+  /** The planets whose kinds were unfolded, on a phone. */
+  let unfolded = $state<readonly string[]>([]);
 </script>
 
 {#if of.failed}
@@ -44,7 +53,7 @@
     </p>
   </Panel>
 {:else if life && (planets.length > 0 || open.length > 0)}
-  <Panel title="Life" data-testid="system-life">
+  <Panel title="Life" {id} data-testid="system-life">
     {#if planets.length > 0}
       <p class="sum" data-testid="system-life-sum">
         <strong>{lifeInAll(life)}</strong>{#if life.nobody_lives_yet}. There is
@@ -57,6 +66,13 @@
           {@const name = shortBody(one, life.system.name)}
           {@const pays = lifePays(one, life.lived_in)}
           {@const before = sampledBefore(one)}
+          {@const kinds = kindsOnPlanet(one)}
+          {@const words =
+            kinds &&
+            kindsInWords(
+              kinds,
+              phone.current && !unfolded.includes(one.body_id),
+            )}
           <li class:done={one.done}>
             {#if onbody}
               <button type="button" onclick={() => onbody(one.body_id)}
@@ -64,7 +80,18 @@
               >
             {:else}<strong>{name}</strong>{/if}
             <span class="what"
-              >{lifeOnPlanet(one)}{#if pays}<small>{pays}</small
+              >{#if words}<span data-testid="system-life-kinds"
+                  >{words.behind > 0
+                    ? `${words.said} `
+                    : words.said}{#if words.behind > 0}<button
+                      type="button"
+                      class="more"
+                      aria-label={`and ${words.behind} more on ${name}: show them`}
+                      data-testid="system-life-more"
+                      onclick={() => (unfolded = [...unfolded, one.body_id])}
+                      >and {words.behind} more</button
+                    >{/if}</span
+                >{:else}{lifeOnPlanet(one)}{/if}{#if pays}<small>{pays}</small
                 >{/if}{#if before}<small data-testid="system-life-before"
                   >{before}</small
                 >{/if}</span
@@ -130,6 +157,17 @@
     font-weight: 700;
     text-decoration: underline;
     cursor: pointer;
+  }
+  .more {
+    color: var(--neon-hi);
+    font-weight: 400;
+    text-underline-offset: 0.2rem;
+  }
+  @media (pointer: coarse) {
+    .more {
+      padding-block: 0.4rem;
+      margin-block: -0.4rem;
+    }
   }
   button:focus-visible {
     outline: 2px solid var(--focus);
