@@ -2146,6 +2146,15 @@ describe('the list on the map', () => {
       what: expect.stringMatching(
         /^Stratum Tectonicas on .+, \d+ M on average, \d+ M with the bonus if all of it is there$/u,
       ),
+      // The same in its parts, for the map's own view of it.
+      stop: expect.objectContaining({
+        id64: SECOND.system.id64,
+        known: true,
+        place: real.places[SECOND.system.id64],
+        planets: SECOND.targets.map((one) =>
+          expect.objectContaining({ id: one.body_id, worth_cr: one.pay_cr }),
+        ),
+      }),
     });
     cleanup();
     await open();

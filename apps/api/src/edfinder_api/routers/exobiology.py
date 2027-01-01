@@ -306,6 +306,11 @@ class ExobiologyCoords(_Model):
     z: float
 
 
+def coords(at: Sequence[float], id64: int) -> ExobiologyCoords | None:
+    """A place that is not known is kept in the galaxy as Sol's."""
+    return ExobiologyCoords(x=at[0], y=at[1], z=at[2]) if any(at) or id64 == SOL_ID64 else None
+
+
 class ExobiologyStop(_Model):
     """A system, and the targets in it as one trip."""
 
@@ -448,6 +453,8 @@ class ExobiologyPassed(_Model):
     system: ExobiologyPlace
     # From where they were last seen. None where that is not known.
     distance_ly: Optional[float] = None
+    # Where it is, for the map.
+    place: Optional[ExobiologyCoords] = None
     # When their journals last show it.
     passed_at: datetime
     target: ExobiologyTarget
@@ -867,7 +874,7 @@ def _passed(one: targets.Target, seen: targets.LastSeen | None, read: flown_past
     system = read.found.systems[one.planet.system_id64]
     return ExobiologyPassed(
         system=ExobiologyPlace(id64=str(system.id64), name=system.name),
-        distance_ly=round(system.distance_ly, 1) if seen else None,
+        distance_ly=round(system.distance_ly, 1) if seen else None, place=coords(system.at, system.id64),
         passed_at=read.seen_at[(system.id64, one.planet.frontier_body_id)], target=_target(one, system, marked))
 
 

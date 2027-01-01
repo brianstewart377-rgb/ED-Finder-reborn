@@ -178,6 +178,15 @@ const SMALL: Array<[text: string, behind: string]> = [
   ['--badge-bad-text', '--badge-bad-face'],
   ['--text', '--hazard'],
   ['--text-muted', '--number-face'],
+  // On the map: names and figures on their dark edge, and a target's number.
+  ['--name', '--mark-halo'],
+  ['--text-muted', '--mark-halo'],
+  ['--mark-ring', '--mark-halo'],
+  ['--mark-life', '--mark-halo'],
+  ['--mark-sample', '--mark-halo'],
+  ['--mark-lost', '--mark-halo'],
+  ['--mark-done', '--mark-halo'],
+  ['--mark-halo', '--mark-life'],
 ];
 /** Large numerals, and marks that mean something: 3 to 1. */
 const LARGE: Array<[text: string, behind: string]> = [
@@ -194,6 +203,13 @@ const LARGE: Array<[text: string, behind: string]> = [
   ['--focus', '--key-face'],
   ['--focus', '--plate-face'],
   ['--focus', '--bg-void'],
+  // The signs in the key beside the map.
+  ['--mark-life', '--row-face'],
+  ['--mark-sample', '--row-face'],
+  ['--mark-lost', '--row-face'],
+  ['--mark-done', '--row-face'],
+  ['--mark-ring', '--row-face'],
+  ['--mark-me', '--well-face'],
 ];
 
 describe.each(['steel', 'hud'] as const)('the %s look', (look) => {
@@ -251,6 +267,14 @@ describe('the two looks', () => {
         "--logo-steel-2",
         "--logo-steel-3",
         "--logo-steel-4",
+        "--map-calm",
+        "--mark-done",
+        "--mark-halo",
+        "--mark-life",
+        "--mark-lost",
+        "--mark-me",
+        "--mark-ring",
+        "--mark-sample",
         "--muted",
         "--phone-foot",
         "--pick-line",

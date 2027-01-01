@@ -58,7 +58,9 @@ def found_from(start: int = real.ETA_CARINAE, own: tuple[int, ...] = ()) -> to_s
             rows += [{**row, "distance": near[id64], "seen_at": row["source_updated_at"]}
                      for row in real.table_rows(record, "stations")
                      if row["station_pk"] in offers and not row["is_fleet_carrier"]]
-        found = to_sell.stations_from(rows, KINDS, {}, {id64: record["name"] for id64, record in real.stations().items()})
+        found = to_sell.stations_from(rows, KINDS, {}, {id64: record["name"] for id64, record in real.stations().items()},
+                                      {id64: tuple(record["coords"][axis] for axis in "xyz")
+                                       for id64, record in real.stations().items()})
         return to_sell.with_who_runs_them(to_sell.best(found, [one for one in found if one.system_id64 in own]), DOCKED)
     return to_sell.Nearest(places(to_sell.SAMPLES), places(to_sell.SCANS), max(near.values()))
 
@@ -92,6 +94,17 @@ def test_the_members_own_port_is_named_beside_the_nearest_however_far_it_is():
     assert to_sell.best([], [further]) == to_sell.Places(own=further)
     told = found_from(own=(CLAIMED,)).samples
     assert (told.nearest.name, told.own.name, told.own.system_name) == ("The Pipework", "Zhuravleva Landing", "CPD-65 2513")
+
+
+def test_the_map_is_told_where_it_is_and_never_sol_for_a_place_that_is_not_known():
+    """The galaxy keeps a system whose place it does not know as if it were Sol."""
+    def place(station: to_sell.Station) -> dict | None:
+        answer = route.where_to_sell_answer(SEEN, to_sell.Nearest(to_sell.Places(station)))
+        return answer.model_dump(mode="json")["samples"]["nearest"]["place"]
+    pipework = found_from().samples.nearest
+    assert place(pipework) == real.stations()[pipework.system_id64]["coords"]
+    assert place(replace(pipework, place=(0.0, 0.0, 0.0))) is None and place(replace(pipework, place=None)) is None
+    assert place(replace(pipework, system_id64=10477373803, place=(0.0, 0.0, 0.0))) == {"x": 0.0, "y": 0.0, "z": 0.0}
 
 
 def test_who_runs_a_station_is_said_where_somebody_docked_and_nowhere_else():

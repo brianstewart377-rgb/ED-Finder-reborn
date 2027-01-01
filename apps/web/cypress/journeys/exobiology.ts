@@ -224,6 +224,13 @@ describe('What a member does on the Exobiology page', () => {
         ready: true,
         carriers: [],
       });
+      // What the map's view asks for besides (tests/test_my_samples.py).
+      cy.intercept('GET', '/api/v1/exobiology/my-samples?on_map=true', {
+        fixture: 'journeys/exobiology-my-samples-on-map.json',
+      });
+      cy.intercept('GET', '/api/v1/exobiology/flown-past*', {
+        fixture: 'journeys/exobiology-flown-past.json',
+      });
       cy.contains('button', 'First 10 in a good order').click();
       cy.get('[data-testid=exo-order-said]').should(
         'contain.text',
@@ -243,13 +250,35 @@ describe('What a member does on the Exobiology page', () => {
           cy.location().should((now) =>
             expect(now.pathname + now.search).to.eq('/map?buy=targets'),
           );
-          if (width < 900) cy.contains('button', 'Search and layers').click();
+          if (width < 900) cy.contains('button', 'Key and list').click();
+          // Numbered as on the page, in the map's own view of them.
+          cy.get('#map-tools [data-map-pick]')
+            .first()
+            .should('contain.text', first)
+            .and('contain.text', '1');
+          for (const [sign, many] of Object.entries({
+            target: '10',
+            aboard: '1',
+            lost: '2',
+          }))
+            cy.get(`[data-map-many=${sign}]`).should('have.text', many);
+          cy.get('[data-testid=map-buyer]').should('contain.text', ' ly');
+          cy.injectAxe();
+          cy.checkA11y('#map-tools');
+          nothingScrollsSideways();
+          cy.get('#map-tools').should(([panel]) =>
+            expect(panel.scrollWidth).to.be.at.most(panel.clientWidth),
+          );
+          cy.get('#map-tools [data-map-sign=passed]')
+            .click()
+            .should('have.attr', 'aria-checked', 'false');
+          // All the layers are one press away, with the same targets among them.
+          cy.contains('#map-tools button', 'All layers').click();
           cy.get('[data-map-list=targets] li')
             .first()
             .should('contain.text', first)
             .and('contain.text', 'Stop 1');
         });
-      cy.injectAxe();
       cy.checkA11y('#map-tools');
       nothingScrollsSideways();
       // The list is as it was left.

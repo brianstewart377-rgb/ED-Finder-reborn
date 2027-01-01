@@ -22,6 +22,19 @@ export type KeptTargets = Readonly<{
 /** In the map's address, where Haul has the number of a search. */
 export const TARGETS_ON_MAP = 'targets';
 
+/** None in a list that was kept before the map had a view for it. */
+const stopOrNone = (value: unknown): boolean =>
+  value === undefined ||
+  (named(value) &&
+    all(
+      (value as Record<string, unknown>).planets,
+      (one) =>
+        text(one.id) &&
+        text(one.name) &&
+        typeof one.worth_cr === 'number' &&
+        (one.genera === undefined || Array.isArray(one.genera)),
+    ));
+
 function isKept(value: unknown): value is KeptTargets {
   if (!fields(value) || !text(value.account)) return false;
   const { shown } = value;
@@ -31,7 +44,11 @@ function isKept(value: unknown): value is KeptTargets {
     typeof shown.ordered === 'boolean' &&
     named(shown.start) &&
     placed(shown.places) &&
-    all(shown.targets, (one) => named(one) && text(one.way) && text(one.what))
+    all(
+      shown.targets,
+      (one) =>
+        named(one) && text(one.way) && text(one.what) && stopOrNone(one.stop),
+    )
   );
 }
 

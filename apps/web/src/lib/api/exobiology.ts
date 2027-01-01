@@ -26,6 +26,7 @@ import type {
   ExobiologyPlanetLife,
   ExobiologyPassed,
   ExobiologySample,
+  ExobiologySamplesOnMap,
   ExobiologySellingPlaces,
   ExobiologySellingStation,
   ExobiologyStop,
@@ -81,6 +82,7 @@ export type {
   ExobiologyPlanetLife,
   ExobiologyPassed,
   ExobiologySample,
+  ExobiologySamplesOnMap,
   ExobiologySellingPlaces,
   ExobiologySellingStation,
   ExobiologyStop,
@@ -180,6 +182,19 @@ export const getExobiologyMySamples = async (
   signal?: AbortSignal,
 ): Promise<ExobiologyMySamples> =>
   (await getExobiologyMySamplesCall({ throwOnError: true, signal })).data;
+
+/** The same for the Map page, with where the samples are and where those that
+ * were sold came from. */
+export const getExobiologySamplesOnMap = async (
+  signal?: AbortSignal,
+): Promise<ExobiologyMySamples> =>
+  (
+    await getExobiologyMySamplesCall({
+      query: { on_map: true },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
 
 /** Say that one of the member's commanders, by their Frontier ID, has nothing
  * on board any more, or take that back; and what the member has then. */

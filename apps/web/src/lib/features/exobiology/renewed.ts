@@ -92,9 +92,19 @@ function withTargets(
   };
 }
 
+/** Whether these samples of a planet are all that it was listed for. A planet has
+ * one species of a kind, so one of them is all of that kind. */
+export const allOnBoard = (
+  genera: readonly string[],
+  samples: readonly Pick<ExobiologySample, 'name'>[],
+): boolean =>
+  samples.length > 0 &&
+  genera.every((genus) =>
+    samples.some(({ name }) => name.startsWith(`${genus} `)),
+  );
+
 /** The list less what they have on board of it by now, finished, from any
- * system of it: they may have flown on while no page was open. A planet has one
- * species of a kind, so one of them is all of that kind. */
+ * system of it: they may have flown on while no page was open. */
 export function lessSampled(
   answer: ExobiologyTargets,
   samples: readonly ExobiologySample[],
@@ -109,10 +119,8 @@ export function lessSampled(
     if (theirs.length === 0) continue;
     const targets = stop.targets.map((one) => {
       const on = theirs.filter(({ body_name }) => body_name === one.body_name);
-      const all = one.kinds.every(({ genus }) =>
-        on.some(({ name }) => name.startsWith(`${genus} `)),
-      );
-      return !one.sampled_at && on.length > 0 && all
+      const genera = one.kinds.map(({ genus }) => genus);
+      return !one.sampled_at && allOnBoard(genera, on)
         ? {
             ...one,
             sampled_at: on

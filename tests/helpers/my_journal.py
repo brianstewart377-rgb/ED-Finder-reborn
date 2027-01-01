@@ -163,6 +163,20 @@ DIED_TWICE_STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
 }
 
 
+# That evening for the map: in a third system they had sampled and sold in August, and after the
+# death they sampled there again, so that one commander has something lost, sold and on board.
+MAP_STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
+    FIRST: [
+        sampled("Tubus Compagibus", YR_U_3, "2026-08-10T20:00:00Z", logged=False),
+        sale(["Tubus Compagibus"], "2026-08-12T20:00:00Z"),
+        *DIED_STORY[FIRST],
+        scanned(YR_U_3, "2026-12-22T20:20:00Z", WasMapped=False),
+        sampled("Osseus Spiralis", YR_U_3, "2026-12-22T20:30:00Z", logged=False),
+    ],
+    SECOND: STORY[SECOND],
+}
+
+
 def row(line: dict[str, Any], commander: uuid.UUID = FIRST) -> dict[str, Any]:
     """The line as ``EVENTS_SQL`` gives it."""
     fields = {key: value for key, value in line.items() if key not in ("timestamp", "event")}
@@ -302,7 +316,8 @@ def walked_on(lines: list[dict[str, Any]]) -> frozenset[tuple[str, str]]:
 
 
 def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[str] = frozenset(),
-              uploaded: bool = True, said: dict[uuid.UUID, tuple[datetime, ...]] | None = None) -> my_samples.Read:
+              uploaded: bool = True, said: dict[uuid.UUID, tuple[datetime, ...]] | None = None,
+              where_sold: bool = False) -> my_samples.Read:
     """What ``my_samples.read`` gives for these journals."""
     carried = {commander: carried_by(lines, commander, uploaded, (said or {}).get(commander, ()))
                for commander, lines in story.items()}
@@ -319,4 +334,5 @@ def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[
     return my_samples.Read(
         {one: NAMES[one] for one in story}, read_to, carried, scans, names, lived_in,
         {one: FIDS[one] for one in story}, unseen=unseen, walked=walked_on([one for lines in story.values() for one in lines]),
-        taken=went)
+        taken=went, sold_in={one: my_samples.sold_systems(rows(lines, one), carried[one].samples, (said or {}).get(one, ()))
+                             for one, lines in story.items()} if where_sold else {})

@@ -51,6 +51,7 @@ lettering and the logo. It never moves anything.
 | Good, careful, bad               | `--ok`, `--warn`, `--danger`; a filled alarm is `--alarm` or `--hazard` |
 | A build, in its economy's colour | the `--build-...` names, on the tile (`plan/BuildTile.svelte`)          |
 | The line planets stand on        | `--rail-face`, `--rail-tick`, `--shadow-rail`                           |
+| A sign of the map's views        | the `--mark-...` names; its shape is in `galaxy-map/marks/signs.ts`     |
 | Corners                          | a `--radius-...` and, for a cut corner, the `--shape-...` beside it     |
 | Headings, menus, large numbers   | `--font-hud`                                                            |
 

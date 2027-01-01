@@ -227,7 +227,7 @@ describe('opening the flight log', () => {
   it('comes back to the layers, on the system it was opened from', async () => {
     open('/map?system=10477373803');
     await theMap();
-    const [layers, flights] = ['Layers', 'Flight log'].map((name) =>
+    const [layers, flights] = ['All layers', 'Flight log'].map((name) =>
       screen.getByRole('button', { name }),
     );
     await fireEvent.click(flights);
@@ -263,7 +263,7 @@ describe('the day on the map', () => {
       systemsOfDay(LONG).map((one) => one.name),
     );
     expect(map.flights).toHaveLength(1);
-    await fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'All layers' }));
     await waitFor(() => expect(map.lines).toHaveLength(0));
     expect(map.systemCount()).toBe(0);
   });

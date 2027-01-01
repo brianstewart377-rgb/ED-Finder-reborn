@@ -1479,7 +1479,7 @@ describe('on the map', () => {
         return [x, y, z];
       }),
     );
-    await fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'All layers' }));
     await waitFor(() => expect(ours()).toHaveLength(0));
     expect(map.groups.has(TRIP_AHEAD_GROUP)).toBe(false);
   });

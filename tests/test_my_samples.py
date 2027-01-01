@@ -25,7 +25,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import my_samples, rules, targets  # noqa: E402
+from edfinder_api.exobiology import my_samples, on_map, rules, targets  # noqa: E402
 from edfinder_api.routers import exobiology as targets_route  # noqa: E402
 from edfinder_api.routers import exobiology_samples as route  # noqa: E402
 from tests.helpers import exobiology_systems as real, my_flights as f, my_journal as j  # noqa: E402
@@ -35,6 +35,7 @@ from tests.test_journal_holes import AFTER, BEFORE  # noqa: E402
 FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exobiology-my-samples.json"
 DIED_FIXTURE = FIXTURE.with_name("exobiology-my-samples-died.json")
 TWICE_FIXTURE = FIXTURE.with_name("exobiology-my-samples-died-twice.json")
+MAP_FIXTURE = FIXTURE.with_name("exobiology-my-samples-on-map.json")
 DAY = "2026-12-{:02}T12:00:00Z".format
 
 
@@ -973,12 +974,74 @@ def recorded(story=j.STORY) -> dict:
     return route.my_samples_answer(j.read_from(story)).model_dump(mode="json")
 
 
+def on_the_map(read: my_samples.Read) -> on_map.OnMap:
+    """What ``on_map.read`` gives, from the real systems' own records."""
+    sold, known = on_map.sold_listed(read), real.records()
+    wanted = {*on_map.unsold_listed(read), *(one for listed, _ in sold.values() for one in listed)}
+    return on_map.OnMap({id64: on_map.Place(
+        one["name"], tuple(one["coords"][axis] for axis in "xyz"),
+        next(row["spectral_class"] for row in real.table_rows(one, "bodies") if row["is_main_star"]))
+        for id64 in sorted(wanted) if (one := known.get(int(id64)))}, sold)
+
+
+def recorded_on_map() -> dict:
+    read = j.read_from(j.MAP_STORY, where_sold=True)
+    return route.my_samples_answer(read, on_the_map(read)).model_dump(mode="json")
+
+
+def test_the_map_is_told_where_what_is_on_board_lost_and_sold_was_sampled():
+    answer = recorded_on_map()
+    first = answer["holdings"][1]
+    assert [one["system_id64"] for one in first["samples"]] == [j.YR_U_3[0]]
+    assert {one["system_id64"] for one in first["taken"][0]["samples"]} == {j.YU_P_D4[0], j.WU_F_A2[0]}
+    # Of each commander apart: the second has sold, and nothing of it was sampled in lines that are here.
+    assert answer["on_map"]["sold"] == [{"journal_fid": "F1000001", "systems": [j.YR_U_3[0]], "systems_total": 1}]
+    assert set(answer["on_map"]["places"]) == {j.YR_U_3[0], j.YU_P_D4[0], j.WU_F_A2[0]}
+    assert all(one["star"] for one in answer["on_map"]["places"].values())
+    # Nobody else is told, and nobody is without asking.
+    assert recorded()["on_map"] is None
+
+
+def test_the_map_is_given_the_newest_that_were_sold_and_how_many_there_are(monkeypatch):
+    read = replace(j.read_from(j.MAP_STORY), sold_in={j.FIRST: [str(one) for one in range(9, 0, -1)], j.SECOND: ["4", "3"]})
+    assert on_map.sold_listed(read)[j.FIRST][1] == 9
+    monkeypatch.setattr(my_samples, "SOLD_SYSTEMS_MAX", 6)
+    # Each of two commanders has half of the room.
+    assert on_map.sold_listed(read) == {j.FIRST: (["9", "8", "7"], 9), j.SECOND: (["4", "3"], 2)}
+
+
+def test_what_was_taken_again_since_is_not_asked_about_for_the_map(monkeypatch):
+    again = {**j.MAP_STORY, j.FIRST: [*j.MAP_STORY[j.FIRST], j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-12-22T21:30:00Z"),
+                                      j.changed(j.DIED, "2026-12-22T21:40:00Z")]}
+    assert on_map.unsold_listed(j.read_from(j.MAP_STORY)) == [j.YR_U_3[0], j.YU_P_D4[0], j.WU_F_A2[0]]
+    assert set(on_map.unsold_listed(j.read_from(again))) == {j.YR_U_3[0], j.YU_P_D4[0], j.WU_F_A2[0]}
+    sold = {**again, j.FIRST: [*again[j.FIRST], j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-12-22T22:00:00Z"),
+                               j.sale(["Stratum Tectonicas"], "2026-12-22T23:00:00Z")]}
+    assert j.YU_P_D4[0] not in on_map.unsold_listed(j.read_from(sold))
+    monkeypatch.setattr(on_map, "UNSOLD_MAX", 2)
+    assert on_map.unsold_listed(j.read_from(j.MAP_STORY)) == [j.YR_U_3[0], j.YU_P_D4[0]]
+
+
+def test_the_systems_of_what_was_sold_come_newest_first_and_no_others():
+    lines = [j.sampled("Concha Labiata", j.WU_F_A2, DAY(1)), j.sampled("Frutexa Acus", j.YU_P_D4, DAY(2)),
+             j.sale(["Concha Labiata", "Frutexa Acus"], DAY(3)), j.sampled("Osseus Spiralis", j.YR_U_3, DAY(4))]
+
+    def sold_in(*more):
+        rows = j.rows([*lines, *more])
+        return my_samples.sold_systems(rows, my_samples.carried(rows).samples)
+    assert sold_in() == [j.YU_P_D4[0], j.WU_F_A2[0]]
+    # Lost with a death is not sold.
+    assert sold_in(j.changed(j.DIED, DAY(5))) == [j.YU_P_D4[0], j.WU_F_A2[0]]
+    assert sold_in(j.sale(["Osseus Spiralis"], DAY(5))) == [j.YR_U_3[0], j.YU_P_D4[0], j.WU_F_A2[0]]
+
+
 def test_the_browser_journeys_answer_is_this_codes_own():
     """To record it again:
     PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_my_samples"""
     assert json.loads(FIXTURE.read_text(encoding="utf-8")) == recorded()
     assert json.loads(DIED_FIXTURE.read_text(encoding="utf-8")) == recorded(j.DIED_STORY)
     assert json.loads(TWICE_FIXTURE.read_text(encoding="utf-8")) == recorded(j.DIED_TWICE_STORY)
+    assert json.loads(MAP_FIXTURE.read_text(encoding="utf-8")) == recorded_on_map()
 
 
 def test_the_recorded_answer_after_a_death_names_what_went_and_where():
@@ -1076,7 +1139,7 @@ def ask(monkeypatch):
 
     monkeypatch.setattr(targets_route, "get_request_user", who_is_asking)
 
-    def get(reads, signed_in=True):
+    def get(reads, signed_in=True, query=""):
         monkeypatch.setattr(my_samples, "read", reads)
         app = FastAPI()
         app.state.limiter = limiter
@@ -1085,7 +1148,7 @@ def ask(monkeypatch):
 
         async def run():
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://exo.test") as client:
-                return await client.get("/api/v1/exobiology/my-samples",
+                return await client.get(f"/api/v1/exobiology/my-samples{query}",
                                         headers={"X-Test-Member": "1"} if signed_in else {})
         return asyncio.run(run())
     yield get
@@ -1095,7 +1158,8 @@ def ask(monkeypatch):
 def test_the_address_is_for_the_member_alone(ask):
     asked = []
 
-    async def reads(_, account_id):
+    async def reads(_, account_id, where_sold):
+        assert where_sold is False
         asked.append(account_id)
         return j.read_from(j.STORY)
 
@@ -1105,10 +1169,27 @@ def test_the_address_is_for_the_member_alone(ask):
     assert response.headers["cache-control"] == "private, no-store"
 
 
+@pytest.mark.parametrize("trouble", [asyncpg.exceptions.QueryCanceledError("canceled"), TimeoutError()])
+def test_places_that_take_too_long_leave_the_samples(ask, monkeypatch, trouble):
+    async def reads(_, account_id, where_sold):
+        assert where_sold is True
+        return j.read_from(j.STORY, where_sold=True)
+
+    async def slow(*_):
+        raise trouble
+
+    async def galaxy(_):
+        return "v3_gen_1"
+    monkeypatch.setattr(route, "_galaxy", galaxy)
+    monkeypatch.setattr(on_map, "read", slow)
+    response = ask(reads, query="?on_map=true")
+    assert response.status_code == 200 and response.json() == recorded()
+
+
 @pytest.mark.parametrize("trouble", [
     asyncpg.exceptions.QueryCanceledError("canceled"), TimeoutError(), my_samples.TooManyLines()])
 def test_journals_that_cannot_be_read_say_so(ask, trouble):
-    async def reads(*_):
+    async def reads(*_, **__):
         raise trouble
 
     response = ask(reads)
@@ -1178,3 +1259,4 @@ if __name__ == "__main__":
     FIXTURE.write_text(json.dumps(recorded(), indent=2) + "\n", encoding="utf-8")
     DIED_FIXTURE.write_text(json.dumps(recorded(j.DIED_STORY), indent=2) + "\n", encoding="utf-8")
     TWICE_FIXTURE.write_text(json.dumps(recorded(j.DIED_TWICE_STORY), indent=2) + "\n", encoding="utf-8")
+    MAP_FIXTURE.write_text(json.dumps(recorded_on_map(), indent=2) + "\n", encoding="utf-8")

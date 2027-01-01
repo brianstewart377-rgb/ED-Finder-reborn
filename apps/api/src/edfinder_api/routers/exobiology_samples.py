@@ -30,13 +30,13 @@ from edfinder_api.auth import require_same_origin
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import my_samples, own_carrier, ranking, targets, to_sell
+from edfinder_api.exobiology import my_samples, on_map, own_carrier, ranking, targets, to_sell
 from edfinder_api.haul import claims
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.my_route import Fid
 from edfinder_api.routers.exobiology import (
-    NOT_READ, PRIVATE, TOO_SLOW, ExobiologyLastSeen, ExobiologyPlace, _galaxy, _member, _Model, _place, _whose,
-    last_seen_answer)
+    NOT_READ, PRIVATE, TOO_SLOW, ExobiologyCoords, ExobiologyLastSeen, ExobiologyPlace, _galaxy, _member, _Model, _place,
+    _whose, coords, last_seen_answer)
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
 
@@ -48,6 +48,8 @@ class ExobiologySellingStation(_Model):
     # "Coriolis Starport". None where the record does not say.
     kind: Optional[str] = None
     system: ExobiologyPlace
+    # Where that is, for the map.
+    place: Optional[ExobiologyCoords] = None
     # In a straight line, from where the member was last seen.
     distance_ly: float
     distance_to_arrival_ls: Optional[float] = None
@@ -77,6 +79,7 @@ class ExobiologySellingCarrier(_Model):
     journal_fid: Optional[str] = None
     # Where to fly to: where it is, or where it was to jump once that time has passed.
     system: ExobiologyPlace
+    place: Optional[ExobiologyCoords] = None
     distance_ly: float
     # When it was last known to be there. None where it is only taken to be there by now.
     seen_at: Optional[datetime] = None
@@ -313,6 +316,32 @@ class ExobiologyHolding(_Model):
     income: list[ExobiologyIncome]
 
 
+class ExobiologyMapPlace(ExobiologyCoords):
+    """A system on the map."""
+
+    name: str
+    # The class of its main star. None where the galaxy does not have it.
+    star: Optional[str] = None
+
+
+class ExobiologySoldThere(_Model):
+    """The systems where one commander sampled and has sold it."""
+
+    journal_fid: str
+    # By their numbers, the newest first, and how many there are in all.
+    systems: list[str]
+    systems_total: int
+
+
+class ExobiologySamplesOnMap(_Model):
+    """Where the samples are. For the Map page, which asks for it."""
+
+    # By the systems' numbers: those of what is on board, of what was lost and is still to be taken
+    # again, and of ``sold``. One that is not here has no known place, or is past the limit.
+    places: dict[str, ExobiologyMapPlace]
+    sold: list[ExobiologySoldThere]
+
+
 class ExobiologyMySamples(_Model):
     # All of the member's commanders together, then each apart. One alone is
     # just that one; none where no commander is linked.
@@ -321,6 +350,8 @@ class ExobiologyMySamples(_Model):
     # and whether it has ever sent any of their exploration.
     plugin_heard_at: Optional[datetime] = None
     plugin_sends: bool = False
+    # Only where it was asked for, and could be read in time.
+    on_map: Optional[ExobiologySamplesOnMap] = None
 
 
 class ExobiologyNothingOnBoard(_Model):
@@ -332,10 +363,19 @@ class ExobiologyNothingOnBoard(_Model):
     nothing: bool
 
 
-def my_samples_answer(read: my_samples.Read) -> ExobiologyMySamples:
+def my_samples_answer(read: my_samples.Read, there: on_map.OnMap | None = None) -> ExobiologyMySamples:
     """The answer, from what was read."""
     return ExobiologyMySamples(holdings=[_holding(one) for one in my_samples.views(read)],
-                               plugin_heard_at=read.plugin_heard_at, plugin_sends=read.plugin_sends)
+                               plugin_heard_at=read.plugin_heard_at, plugin_sends=read.plugin_sends,
+                               on_map=there and _on_map(read, there))
+
+
+def _on_map(read: my_samples.Read, there: on_map.OnMap) -> ExobiologySamplesOnMap:
+    return ExobiologySamplesOnMap(
+        places={id64: ExobiologyMapPlace(x=one.at[0], y=one.at[1], z=one.at[2], name=one.name, star=one.star_class)
+                for id64, one in there.places.items()},
+        sold=[ExobiologySoldThere(journal_fid=read.fids[whose], systems=list(systems), systems_total=total)
+              for whose, (systems, total) in there.sold.items() if total and whose in read.fids])
 
 
 def _holding(view: my_samples.View) -> ExobiologyHolding:
@@ -391,6 +431,7 @@ def _selling(places: to_sell.Places) -> ExobiologySellingPlaces:
         return one and ExobiologySellingStation(
             name=one.name, kind=one.kind,
             system=ExobiologyPlace(id64=str(one.system_id64), name=one.system_name),
+            place=one.place and coords(one.place, one.system_id64),
             distance_ly=round(one.distance_ly, 1), distance_to_arrival_ls=one.distance_to_arrival_ls,
             largest_pad=one.largest_pad, seen_at=one.seen_at, run_by=one.run_by, run_by_seen_at=one.run_by_seen_at)
     def system(id64: int, name: str) -> ExobiologyPlace:
@@ -400,7 +441,8 @@ def _selling(places: to_sell.Places) -> ExobiologySellingPlaces:
         nearest=station(places.nearest), large_pad=station(places.large_pad), own=station(places.own),
         carrier=mine and ExobiologySellingCarrier(
             carrier_id=str(mine.carrier_id), callsign=mine.callsign, journal_fid=mine.journal_fid,
-            system=system(mine.system_id64, mine.system_name), distance_ly=round(mine.distance_ly, 1),
+            system=system(mine.system_id64, mine.system_name),
+            place=mine.place and coords(mine.place, mine.system_id64), distance_ly=round(mine.distance_ly, 1),
             seen_at=mine.seen_at, sold_at=mine.sold_at,
             jump=mine.jump and ExobiologyCarrierJump(
                 system=system(mine.jump.system_id64, mine.jump.system_name), leaves_at=mine.jump.leaves_at)))
@@ -455,19 +497,24 @@ async def exobiology_where_to_sell(request: Request, response: Response,
 @router.get("/my-samples", response_model=ExobiologyMySamples, operation_id="getExobiologyMySamples")
 @limiter.limit(settings.rate_limit_search)
 async def exobiology_my_samples(request: Request, response: Response,
+                                on_map: bool = Query(
+                                    False, description="Also where the samples are, and where sold ones were from: "
+                                                       "for the Map page"),
                                 pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyMySamples:
     """What the member carries and has not sold, and what they have sold."""
     user = await _member(request)
     response.headers.update(PRIVATE)
-    return await _my_samples(pool, user.account_id)
+    return await _my_samples(pool, user.account_id, await _galaxy(pool) if on_map else None)
 
 
-async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID) -> ExobiologyMySamples:
+async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID, galaxy: str | None = None) -> ExobiologyMySamples:
+    """``galaxy``: where to look up the places for the map; none, where nobody asked for them."""
     started = time.monotonic()
     try:
         async with pool.acquire() as connection:
-            found = await my_samples.read(connection, account_id)
-        result = await run_cpu_bound(my_samples_answer, found)
+            found = await my_samples.read(connection, account_id, where_sold=galaxy is not None)
+            there = await on_map.in_time(connection, galaxy, account_id, found) if galaxy else None
+        result = await run_cpu_bound(my_samples_answer, found, there)
     except (asyncpg.exceptions.QueryCanceledError, TimeoutError, my_samples.TooManyLines, CpuWorkBusy) as error:
         log.warning("exobiology: a member's samples could not be read: %s", failures.where(error))
         raise HTTPException(503, NOT_READ, headers=PRIVATE) from error

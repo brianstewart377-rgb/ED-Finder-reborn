@@ -119,7 +119,7 @@ def statement(text: str, schema: str) -> str:
 
 KINDS_SQL = "SELECT station_type_id, display_name FROM v3_vocab.station_type"
 PADS_SQL = "SELECT market_id, largest_pad FROM v3_state.haul_market_station WHERE market_id = ANY($1::bigint[])"
-NAMES_SQL = "SELECT id64, name FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
+NAMES_SQL = "SELECT id64, name, x_ly, y_ly, z_ly FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
 
 
 @dataclass(frozen=True)
@@ -141,6 +141,8 @@ class Station:
     # when. Never the one that runs its system.
     run_by: str | None = None
     run_by_seen_at: datetime | None = None
+    # Where its system is, as the galaxy keeps it.
+    place: tuple[float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -185,7 +187,7 @@ def best(stations: Sequence[Station], own: Sequence[Station] = ()) -> Places:
 
 
 def stations_from(rows: Sequence[Mapping[str, Any]], kinds: Mapping[int, str], pads: Mapping[int, str | None],
-                  names: Mapping[int, str]) -> list[Station]:
+                  names: Mapping[int, str], at: Mapping[int, tuple[float, float, float]] | None = None) -> list[Station]:
     """The rows as stations. One in a system the galaxy has no name for is
     left out: nobody could fly to it."""
     found = []
@@ -196,7 +198,7 @@ def stations_from(rows: Sequence[Mapping[str, Any]], kinds: Mapping[int, str], p
                 name=row["name"], kind=kind, system_id64=row["system_id64"], system_name=names[row["system_id64"]],
                 distance_ly=float(row["distance"]), distance_to_arrival_ls=row["distance_from_arrival_ls"],
                 largest_pad=pads.get(row["market_id"]) or PAD_OF_KIND.get(kind or ""), seen_at=row["seen_at"],
-                market_id=row["market_id"]))
+                market_id=row["market_id"], place=(at or {}).get(row["system_id64"])))
     return found
 
 
@@ -242,10 +244,10 @@ async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[
         markets = sorted({row["market_id"] for row in every if row["market_id"] is not None})
         pads = {row["market_id"]: row["largest_pad"]
                 for row in await connection.fetch(PADS_SQL, markets)} if ready["pads"] else {}
-        names = {row["id64"]: row["name"]
-                 for row in await connection.fetch(NAMES_SQL.format(schema=schema),
-                                                   sorted({row["system_id64"] for row in every}))}
-        samples, scans = (best(*(stations_from(found[service], kinds, pads, names) for found in (rows, theirs)))
+        systems = await connection.fetch(NAMES_SQL.format(schema=schema), sorted({row["system_id64"] for row in every}))
+        names = {row["id64"]: row["name"] for row in systems}
+        at = {row["id64"]: (row["x_ly"], row["y_ly"], row["z_ly"]) for row in systems}
+        samples, scans = (best(*(stations_from(found[service], kinds, pads, names, at) for found in (rows, theirs)))
                           for service in (SAMPLES, SCANS))
         running = await seen_running(connection, (
             one.market_id for one in (*named(samples), *named(scans)) if one.market_id is not None))

@@ -358,5 +358,6 @@
     }
   ],
   "plugin_heard_at": null,
-  "plugin_sends": false
+  "plugin_sends": false,
+  "on_map": null
 }

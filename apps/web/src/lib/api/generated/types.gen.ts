@@ -2732,6 +2732,34 @@ export type ExobiologyLostSample = {
 };
 
 /**
+ * ExobiologyMapPlace
+ *
+ * A system on the map.
+ */
+export type ExobiologyMapPlace = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Star
+     */
+    star?: string | null;
+};
+
+/**
  * ExobiologyMySamples
  */
 export type ExobiologyMySamples = {
@@ -2747,6 +2775,7 @@ export type ExobiologyMySamples = {
      * Plugin Sends
      */
     plugin_sends?: boolean;
+    on_map?: ExobiologySamplesOnMap | null;
 };
 
 /**
@@ -2936,6 +2965,7 @@ export type ExobiologyPassed = {
      * Distance Ly
      */
     distance_ly?: number | null;
+    place?: ExobiologyCoords | null;
     /**
      * Passed At
      */
@@ -3090,6 +3120,24 @@ export type ExobiologySampledKind = {
 };
 
 /**
+ * ExobiologySamplesOnMap
+ *
+ * Where the samples are. For the Map page, which asks for it.
+ */
+export type ExobiologySamplesOnMap = {
+    /**
+     * Places
+     */
+    places: {
+        [key: string]: ExobiologyMapPlace;
+    };
+    /**
+     * Sold
+     */
+    sold: Array<ExobiologySoldThere>;
+};
+
+/**
  * ExobiologySellingCarrier
  *
  * The member's own fleet carrier, where they have sold what they carry before.
@@ -3108,6 +3156,7 @@ export type ExobiologySellingCarrier = {
      */
     journal_fid?: string | null;
     system: ExobiologyPlace;
+    place?: ExobiologyCoords | null;
     /**
      * Distance Ly
      */
@@ -3148,6 +3197,7 @@ export type ExobiologySellingStation = {
      */
     kind?: string | null;
     system: ExobiologyPlace;
+    place?: ExobiologyCoords | null;
     /**
      * Distance Ly
      */
@@ -3172,6 +3222,26 @@ export type ExobiologySellingStation = {
      * Run By Seen At
      */
     run_by_seen_at?: string | null;
+};
+
+/**
+ * ExobiologySoldThere
+ *
+ * The systems where one commander sampled and has sold it.
+ */
+export type ExobiologySoldThere = {
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
+    /**
+     * Systems
+     */
+    systems: Array<string>;
+    /**
+     * Systems Total
+     */
+    systems_total: number;
 };
 
 /**
@@ -14033,9 +14103,25 @@ export type GetExobiologyWhereToSellResponse = GetExobiologyWhereToSellResponses
 export type GetExobiologyMySamplesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * On Map
+         *
+         * Also where the samples are, and where sold ones were from: for the Map page
+         */
+        on_map?: boolean;
+    };
     url: '/api/v1/exobiology/my-samples';
 };
+
+export type GetExobiologyMySamplesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyMySamplesError = GetExobiologyMySamplesErrors[keyof GetExobiologyMySamplesErrors];
 
 export type GetExobiologyMySamplesResponses = {
     /**
