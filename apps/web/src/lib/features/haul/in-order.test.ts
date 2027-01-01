@@ -627,6 +627,11 @@ describe('whether there is room on the carrier', () => {
     expect(at([holds(NEED)], { carriers: [carrierIn(null)] }).why).toBe(
       'We do not know where ABC-011 is.',
     );
+    // Seen in a system that the galaxy data has no place for.
+    const odd = { ...carrierIn('Alioth'), place: null };
+    expect(at([holds(NEED)], { carriers: [odd] }).why).toBe(
+      'We do not know how far off Alioth is, where ABC-011 is.',
+    );
     // Not of the other one's, nor where there is none.
     const other = [carrierIn(null, TWO.commander_name)];
     expect(at([], { commanders: [ONE, TWO], carriers: other }).why).toBeNull();

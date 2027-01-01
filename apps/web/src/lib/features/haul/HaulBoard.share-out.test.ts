@@ -30,6 +30,7 @@ import HaulBoard from './HaulBoardTestHost.svelte';
 import { lightYears, togetherTable, tonnes } from './haul';
 import { forgetStations, keptStations } from './kept-stations';
 import { shareOut, type Flyer } from './share-out';
+import { shoppingList } from '$lib/features/map/hauling-view';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 
@@ -684,6 +685,48 @@ describe('the order of the stops', () => {
       rules: { 'color-contrast': { enabled: false } },
     });
     expect(violations).toEqual([]);
+    forgetStations();
+  });
+
+  it('goes on the map to where it was picked to end, and to the site where the carrier is full', async () => {
+    areIn('Sol', 'Sol');
+    vi.mocked(api.getHaul).mockResolvedValue(haul({}, [ONE]));
+    theRoutes.commanders = [ONE];
+    carrierInAlioth();
+    /** The map's Hauling view of what Haul has handed over. */
+    const onTheMap = () => {
+      const list = shoppingList({
+        buying: keptStations()!.buying,
+        asked: true,
+        routes: [],
+        whose: ONE.journal_fid,
+      })!;
+      return [
+        list.stops.map(({ name }) => name),
+        list.then.map(({ station }) => station),
+      ];
+    };
+    await openWhere();
+    await waitFor(() => expect(end()).toHaveTextContent('ABC-011'));
+    await press('haul-show-on-map');
+    expect(onTheMap()).toEqual([shown(where()), ['ABC-011']]);
+    await pickEnd(build.site_name!);
+    expect(onTheMap()).toEqual([shown(where()), [build.site_name]]);
+    // A carrier with 15,660 t free, where 15,661 t are to be bought.
+    const full = haul({}, [ONE]);
+    const [carrier] = full.carriers!;
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...full,
+      carriers: [{ ...carrier, capacity_t: carrier.counted_t + 15_660 }],
+    });
+    forgetStations();
+    cleanup();
+    await openWhere();
+    await waitFor(() =>
+      expect(order()).toHaveTextContent('ABC-011 has no room for 15,661 t'),
+    );
+    await press('haul-show-on-map');
+    expect(onTheMap()).toEqual([shown(where()), [build.site_name]]);
     forgetStations();
   });
 

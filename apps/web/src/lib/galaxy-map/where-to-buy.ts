@@ -101,8 +101,11 @@ export type WhereToBuy = Readonly<{
 /** The carrier that a load is for, or a building site: `market` is its number. */
 export type BringTo = Readonly<{
   id64: string;
+  /** The system's. */
   name: string;
   market: number | null;
+  /** What the carrier or the site is called. */
+  station: string | null;
 }>;
 
 const named = (good: { name?: string | null; symbol: string }): string =>

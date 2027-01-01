@@ -285,7 +285,9 @@ export function endOf(
           ...site,
           why: placeOf(far)
             ? `${far.callsign} is further off than the ${answer.radius_ly} ly that were searched.`
-            : `We do not know where ${far.callsign} is.`,
+            : carrierSystem(far)
+              ? `We do not know how far off ${carrierSystem(far)} is, where ${far.callsign} is.`
+              : `We do not know where ${far.callsign} is.`,
         }
       : site;
   }

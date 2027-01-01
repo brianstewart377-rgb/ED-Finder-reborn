@@ -670,7 +670,7 @@ describe('What a member does on the Haul page', () => {
         );
         cy.get('[data-testid=haul-stops-order]').should(
           'have.text',
-          `In the order of the shortest way from Sol to the build in ${answer.system_name}: 513.5 ly.`,
+          `In the order of the shortest way from Sol to the build in ${answer.system_name}: 513.5 ly. We do not know how far off HR 3635 is, where ABC-011 is.`,
         );
         // Each is so far from the one before it, and what is no stop from Sol.
         for (const [at, far] of [
@@ -735,7 +735,9 @@ describe('What a member does on the Haul page', () => {
           .first()
           .find('li')
           .should((lines) => {
-            expect(lines).to.have.length(4);
+            // The shops, and then where the goods go.
+            expect(lines).to.have.length(5);
+            expect(lines[4].textContent).to.contain('Then to ');
             flown
               .slice(0, 4)
               .forEach(({ station }, n) =>
@@ -793,6 +795,78 @@ describe('What a member does on the Haul page', () => {
         cy.get('[data-testid=haul-where-panel]').should('be.visible');
         cy.get('[data-testid=haul-stops] > li').should('have.length', 5);
         cy.get('@sellers.all').should('have.length', 1);
+      });
+    });
+  }
+
+  for (const [width, height, look] of [
+    [1568, 1000, 'hud'],
+    [390, 844, 'steel'],
+  ] as const) {
+    it(`ends the list at their carrier, or once at the building site, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      cy.window().then((page) =>
+        page.localStorage.setItem('ed-finder:look:v1', look),
+      );
+      const kept = aMembersStops([
+        { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
+      ]);
+      cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
+        const answer = told.within_150;
+        // Haul has that carrier with 24,660 t of room, and 15,661 t are to be bought.
+        cy.intercept('GET', '/api/v1/haul/carriers*', {
+          ready: true,
+          carriers: [
+            {
+              carrier_id: '3700000011',
+              callsign: 'ABC-011',
+              commander_name: 'Test Commander One',
+              system_id64: SOL.system.id64,
+              system_name: SOL.system.name,
+              place: SOL.place,
+              seen_at: minutesAgo(120),
+            },
+          ],
+        });
+        cy.intercept(
+          'GET',
+          `/api/v1/haul/builds/${answer.market_id}/sellers*`,
+          answer,
+        );
+        openTheList(width);
+        cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
+        cy.get('[data-testid=haul-where-open]').click();
+        cy.get('[data-testid=haul-bring-to]').should(
+          'contain.text',
+          'Your carrier. Bring what you bought here',
+        );
+        cy.contains('[data-testid=haul-end] button', 'ABC-011').should(
+          'have.attr',
+          'aria-pressed',
+          'true',
+        );
+        cy.injectAxe();
+        cy.checkA11y('#haul-where-panel');
+        nothingScrollsSideways();
+        cy.get('[data-testid=haul-end] button').last().click();
+        cy.get('[data-testid=haul-bring-to]').should('not.contain.text', 'ABC');
+        cy.get('[data-testid=haul-stops-order]').should(
+          'contain.text',
+          `to the build in ${answer.system_name}`,
+        );
+        cy.checkA11y('#haul-where-panel');
+        cy.get('#haul-where-panel .side-panel-body').should(([body]) =>
+          expect(body.scrollWidth, "the panel's width").to.be.at.most(
+            body.clientWidth,
+          ),
+        );
+        cy.get('[data-testid=edmc-send]').click();
+        cy.get('[data-testid=edmc-sent]').should('be.visible');
+        cy.get('[data-testid=haul-end]').should('not.exist');
+        cy.then(() =>
+          expect(kept[0].stops.at(-1)?.system).to.equal(answer.system_name),
+        );
       });
     });
   }
