@@ -140,6 +140,11 @@ class Found:
     # not known.
     people_ly: Mapping[int, float] = field(default_factory=dict)
 
+    def main_star(self, system_id64: int) -> str | None:
+        """The class of the star they arrive at, by the bodies that were read anyway. None: not on record."""
+        return next((one.star_class for one in self.neighbours.get(system_id64, {}).values()
+                     if one.kind == "star" and one.distance_from_arrival_ls == 0 and one.star_class), None)
+
 
 @dataclass(frozen=True)
 class Asked:

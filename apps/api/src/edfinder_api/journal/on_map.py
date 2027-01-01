@@ -12,6 +12,8 @@ system's own history (journal/firsts.py): the same jumps and light years as ther
   stars and planets there are (``FSSDiscoveryScan``), and by all of the member's journals some are still unscanned and no
   line says that every body was found. So there is something to do there: open the scanner once more. A system where they
   only fuelled is not one, whatever the ship scanned by itself on arriving.
+- *Rare stars*: a neutron star, black hole or white dwarf they scanned, or came to by the class the jump gives, and an
+  earth-like world they scanned. By the class alone (``rare_stars.kind_of_star``), found by whomever.
 - *Worth a map*: by exobiology/scan_worth.py, the site's one sum. Mapped by nobody at their newest scan in those days, and
   by the member never.
 
@@ -43,7 +45,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api import changes
+from edfinder_api import changes, rare_stars
 from edfinder_api.exobiology import scan_worth
 from edfinder_api.journal import flight_log, trips
 from edfinder_api.journal.commanders import verified_commanders
@@ -79,13 +81,14 @@ LINES_SQL: Final = f"""
            e.event_key->>'BodyID' AS body_id,
            CASE WHEN e.event_type = ANY('{{FSDJump,CarrierJump}}'::text[]) THEN jsonb_build_object(
                'StarSystem', e.event_payload->'StarSystem', 'StarPos', e.event_payload->'StarPos',
-               'JumpDist', e.event_payload->'JumpDist') END AS payload,
+               'JumpDist', e.event_payload->'JumpDist', 'StarClass', e.event_payload->'StarClass') END AS payload,
            e.event_payload ? 'StarType' OR e.event_payload ? 'PlanetClass' AS body,
            {NOBODY_HAD_FOUND_SQL} AS new,
            e.event_payload->>'ScanType' = 'Detailed'
                AND (e.event_payload->'DistanceFromArrivalLS') IS DISTINCT FROM '0'::jsonb AS detailed,
            CASE WHEN e.event_payload->'DistanceFromArrivalLS' = '0'::jsonb
                 THEN e.event_payload->>'StarType' END AS star,
+           CASE WHEN e.event_type = 'Scan' THEN e.event_payload->>'StarType' END AS star_type,
            CASE WHEN e.event_type = 'Scan' AND (e.event_payload->>'TerraformState' = '{scan_worth.TERRAFORMABLE}'
                      OR lower(btrim(e.event_payload->>'PlanetClass')) = ANY($8::text[])) THEN jsonb_build_object(
                'name', e.event_payload->'BodyName', 'planet_class', e.event_payload->'PlanetClass',
@@ -134,6 +137,13 @@ WHEN_SQL: Final = """
 """
 
 
+EARTH_LIKE: Final = "earth-like"
+
+
+def is_earth_like(planet_class: Any) -> bool:
+    return isinstance(planet_class, str) and planet_class.strip().casefold() == "earthlike body"
+
+
 class TooLong(ValueError):
     """The newest month alone has more lines than the site reads at once."""
 
@@ -149,6 +159,15 @@ class Here:
     detailed: dict[str, dt.datetime] = field(default_factory=dict)
     all_found: bool = False
     at: dt.datetime | None = None
+
+
+@dataclass
+class Rare:
+    """The stars of one rare kind in a system, or its earth-like worlds, as far as they scanned them."""
+
+    bodies: set[str] = field(default_factory=set)
+    # It is the star they arrive at.
+    arrival: bool = False
 
 
 @dataclass
@@ -168,6 +187,8 @@ class Lines:
     worlds: dict[Place, World] = field(default_factory=dict)
     # With the first time of each.
     mapped: dict[Place, dt.datetime] = field(default_factory=dict)
+    # By system, the one they were in last at the end.
+    rare: dict[str, dict[str, Rare]] = field(default_factory=dict)
     read_to: dt.datetime | None = None
 
     def take(self, rows: Iterable[Mapping[str, Any]]) -> None:
@@ -176,6 +197,8 @@ class Lines:
             self.read_to = row["event_timestamp"]
             if kind in JUMPS:
                 self.jumps.append(row)
+                if system is not None and (rare := rare_stars.kind_of_star((row["payload"] or {}).get("StarClass"))):
+                    self._rare(system, rare).arrival = True
                 continue
             if system is None:
                 continue
@@ -190,10 +213,21 @@ class Lines:
                 if row["new"]:
                     here.new.add(body)
                 here.star = here.star or row["star"]
+                rare = EARTH_LIKE if row["world"] is not None and is_earth_like(row["world"]["planet_class"]) \
+                    else rare_stars.kind_of_star(row["star_type"])
+                if rare:
+                    one = self._rare(system, rare)
+                    one.bodies.add(body)
+                    one.arrival = one.arrival or row["star"] is not None
                 if row["detailed"]:
                     here.detailed.setdefault(body, row["event_timestamp"])
                 if row["world"] is not None:
                     self.worlds[system, body] = World(row["world"], row["event_timestamp"])
+
+    def _rare(self, system: str, kind: str) -> Rare:
+        kinds = self.rare.pop(system, {})
+        self.rare[system] = kinds
+        return kinds.setdefault(kind, Rare())
 
     def by_scanner(self, system: str) -> bool:
         """Whether they opened the full spectrum scanner there: it found a body before that was mapped."""
@@ -298,9 +332,10 @@ class Found:
 
 
 def found_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Iterable[Place],
-               ever: Mapping[str, Ever]) -> dict[str, Any]:
+               ever: Mapping[str, Ever], looked_up_to: dt.datetime | None = None) -> dict[str, Any]:
     """``before``: the last jump before those days. ``known_before``: those of the new bodies that were scanned before
-    them. ``ever``: of the systems of ``to_finish`` and ``to_map``."""
+    them. ``ever``: of the systems of ``to_finish`` and ``to_map``. ``looked_up_to``: a new body they scanned after it
+    was not looked up, so it may have been known before."""
     stops = flight_log.stops_from(lines.jumps, before)
     flight_log.join(stops)
     flown = [stop for stop in stops if stop.came_by]
@@ -324,8 +359,12 @@ def found_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Ite
     worth = [{"system_id64": system, "body_name": lines.worlds[system, body].scan.get("name"), **one._asdict()}
              for (system, body), one in to_map(lines)[:ASKED_MAX] if body not in ever.get(system, Ever()).mapped]
 
+    rare = [{"system_id64": system, "kinds": [
+        {"kind": kind, "many": max(1, len(one.bodies)), "arrival": one.arrival} for kind, one in kinds.items()]}
+        for system, kinds in reversed(lines.rare.items())]
+
     places: dict[str, dict[str, Any]] = {}
-    wanted = {*newest[:SHOWN_MAX], *(one["system_id64"] for one in (*left[:SHOWN_MAX], *worth[:SHOWN_MAX]))}
+    wanted = {*newest[:SHOWN_MAX], *(one["system_id64"] for one in rare[:SHOWN_MAX]), *(one["system_id64"] for one in (*left[:SHOWN_MAX], *worth[:SHOWN_MAX]))}
     for stop in stops:
         if stop.system_id64 in wanted and stop.position and stop.system_id64 not in places:
             places[stop.system_id64] = {
@@ -339,11 +378,12 @@ def found_from(lines: Lines, before: Mapping[str, Any] | None, known_before: Ite
         "gaps": max(0, len(lines_of) - 1),
         "way": lines_of,
         "places": places,
-        "first": {"systems": len(first), "bodies": sum(first.values()),
+        "first": {"systems": len(first), "bodies": sum(first.values()), "looked_up_to": looked_up_to,
                   "shown": [{"system_id64": one, "bodies": first[one]} for one in newest[:SHOWN_MAX]]},
         "unfinished": {"systems": len(left), "not_counted": not_counted, "not_looked_up": others.others,
                        "shown": left[:SHOWN_MAX]},
         "worth": {"planets": len(worth), "shown": worth[:SHOWN_MAX]},
+        "rare": {"systems": len(rare), "shown": rare[:SHOWN_MAX]},
     }
 
 
@@ -432,9 +472,12 @@ async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UU
             lines.jumps[0]["event_timestamp"] if lines.jumps else started, timeout=limit) if started else None
         # Until a scan is sold the game says at every visit that nobody had found the body. So all that is new in the
         # first ``SHORT_DAYS`` is looked up, which is all of it but for a year or a long trip.
-        new = sorted({(row["system_id64"], row["body_id"]) for rows in read for row in rows
-                      if row["new"] and row["body"] and row["system_id64"] and row["body_id"]
-                      and started and row["event_timestamp"] < started + dt.timedelta(days=SHORT_DAYS)})
+        all_new = [row for rows in read for row in rows
+                   if row["new"] and row["body"] and row["system_id64"] and row["body_id"]]
+        surely = started + dt.timedelta(days=SHORT_DAYS) if started else None
+        new = sorted({(row["system_id64"], row["body_id"]) for row in all_new if surely and row["event_timestamp"] < surely})
+        looked_up = set(new)
+        looked_up_to = surely if any((row["system_id64"], row["body_id"]) not in looked_up for row in all_new) else None
         known_before: set[Place] = set()
         for start in range(0, len(new), LOOKED_UP):
             some = new[start:start + LOOKED_UP]
@@ -443,7 +486,7 @@ async def _read(pool: asyncpg.Pool, account_id: uuid.UUID, commander_id: uuid.UU
                 started, timeout=limit))
         asked = sorted({*to_finish(lines).asked, *(system for (system, _), _ in to_map(lines)[:ASKED_MAX])})
         ever = ever_from(await conn.fetch(EVER_SQL, account_id, asked, list(DONE), timeout=limit)) if asked else {}
-    return Found(from_day, await asyncio.to_thread(found_from, lines, before, known_before, ever), hurried)
+    return Found(from_day, await asyncio.to_thread(found_from, lines, before, known_before, ever, looked_up_to), hurried)
 
 
 def days_of(span: str, today: dt.date, trip: trips.Trip | None) -> Days:

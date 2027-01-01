@@ -2967,6 +2967,10 @@ export type ExobiologyPassed = {
     distance_ly?: number | null;
     place?: ExobiologyCoords | null;
     /**
+     * Main Star
+     */
+    main_star?: string | null;
+    /**
      * Passed At
      */
     passed_at: string;
@@ -3299,6 +3303,10 @@ export type ExobiologyStop = {
      */
     rank: number;
     system: ExobiologyPlace;
+    /**
+     * Main Star
+     */
+    main_star?: string | null;
     /**
      * Distance Ly
      */
@@ -6481,6 +6489,10 @@ export type OnMapFirsts = {
      */
     bodies: number;
     /**
+     * Looked Up To
+     */
+    looked_up_to?: string | null;
+    /**
      * Shown
      */
     shown: Array<OnMapFirst>;
@@ -6540,6 +6552,7 @@ export type OnMapFound = {
     first: OnMapFirsts;
     unfinished: OnMapUnfinished;
     worth: OnMapWorths;
+    rare: OnMapRare;
 };
 
 /**
@@ -6584,6 +6597,34 @@ export type OnMapPlace = {
      * Star
      */
     star: string | null;
+};
+
+/**
+ * OnMapRare
+ */
+export type OnMapRare = {
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Shown
+     */
+    shown: Array<OnMapRareSystem>;
+};
+
+/**
+ * OnMapRareSystem
+ */
+export type OnMapRareSystem = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Kinds
+     */
+    kinds: Array<RareOfKind>;
 };
 
 /**
@@ -9603,6 +9644,118 @@ export type PortEconomyV1 = {
      * Economies
      */
     economies: Array<EconomyV1>;
+};
+
+/**
+ * RareOfKind
+ */
+export type RareOfKind = {
+    /**
+     * Kind
+     */
+    kind: 'neutron' | 'black-hole' | 'white-dwarf' | 'earth-like';
+    /**
+     * Many
+     */
+    many: number;
+    /**
+     * Arrival
+     */
+    arrival: boolean | null;
+};
+
+/**
+ * RareStars
+ */
+export type RareStars = {
+    /**
+     * Kept
+     */
+    kept: boolean;
+    /**
+     * Updating
+     */
+    updating: boolean;
+    /**
+     * Band Ly
+     */
+    band_ly: number;
+    /**
+     * People Ly
+     */
+    people_ly: number | null;
+    /**
+     * Searched Ly
+     */
+    searched_ly: number;
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Not Known
+     */
+    not_known: number;
+    /**
+     * Totals
+     */
+    totals: Array<RareTotal>;
+    /**
+     * Shown
+     */
+    shown: Array<RareSystem>;
+};
+
+/**
+ * RareSystem
+ */
+export type RareSystem = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Star
+     */
+    star: string | null;
+    /**
+     * Kinds
+     */
+    kinds: Array<RareOfKind>;
+};
+
+/**
+ * RareTotal
+ */
+export type RareTotal = {
+    /**
+     * Kind
+     */
+    kind: 'neutron' | 'black-hole' | 'white-dwarf' | 'earth-like';
+    /**
+     * Systems
+     */
+    systems: number;
 };
 
 /**
@@ -12932,6 +13085,44 @@ export type GetJournalOnMapResponses = {
 };
 
 export type GetJournalOnMapResponse = GetJournalOnMapResponses[keyof GetJournalOnMapResponses];
+
+export type GetRareStarsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * X
+         */
+        x: number;
+        /**
+         * Y
+         */
+        y: number;
+        /**
+         * Z
+         */
+        z: number;
+    };
+    url: '/api/v1/rare-stars';
+};
+
+export type GetRareStarsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRareStarsError = GetRareStarsErrors[keyof GetRareStarsErrors];
+
+export type GetRareStarsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RareStars;
+};
+
+export type GetRareStarsResponse = GetRareStarsResponses[keyof GetRareStarsResponses];
 
 export type ListPluginKeysData = {
     body?: never;
