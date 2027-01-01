@@ -14,7 +14,7 @@ from typing import Any
 
 import edfinder_wiring as wiring
 from edfinder_choices import (
-    COPY_NEXT, COPY_NEXT_SHORT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_SHORT, KEY_SETTING, LOOK_FOR,
+    COPY_NEXT, COPY_NEXT_SHORT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_SHORT, KEY_SETTING, LOOK_FOR, MAP_FROM,
     NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
     SITE_SETTING, SMALL_UNDER, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
 from edfinder_sending import ADDRESS, VERSION, safe_address
@@ -22,7 +22,7 @@ from edfinder_srv import LOW_WORDS as SRV_LOW, RED_WORDS as SRV_RED, WARN as SRV
 from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_planets, _show_this_pc, explore_chosen
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
-    _small_choice, _target_choice, _taken, _tell, _ui, scaled)
+    _map_choice, _small_choice, _target_choice, _taken, _tell, _ui, scaled)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
@@ -123,6 +123,9 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     small.grid(row=16, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(small, text=SMALL_UNDER).grid(row=0, column=0, sticky=tk.W)
     nb.EntryMenu(small, textvariable=_ui["small_var"], width=7).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+    _ui["map_var"] = tk.StringVar(value=_map_choice().typed())
+    nb.Label(small, text=MAP_FROM).grid(row=1, column=0, sticky=tk.W)
+    nb.EntryMenu(small, textvariable=_ui["map_var"], width=7).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
     _ui["over_var"] = None
     if wiring._over is not None and wiring._over.there():
         box(17, "over_var", DRAW_HERE, wiring._over.on(), 1)
@@ -249,6 +252,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     before = wiring._ticked()
     if _ui.get("copy_var") is not None:
         _copy_choice().choose(bool(_ui["copy_var"].get()))
+    if _ui.get("map_var") is not None:
+        # Before the planets are shown again below.
+        _map_choice().choose(_ui["map_var"].get())
     if _ui.get("small_var") is not None:
         _small_choice().choose(_ui["small_var"].get())
         # The planets in the window say it at once; those over the game when they are next drawn.

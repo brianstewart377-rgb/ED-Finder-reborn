@@ -68,7 +68,12 @@ class Thing:
     def letters(self) -> int:
         """How long it is along its row, counted in letters: a line that is wrapped does not count."""
         if self.kind == "Frame":
-            return sum(one.letters() for one in self.inside)
+            # A frame can have rows of its own: the longest of them.
+            longest: dict[int, int] = {}
+            for one in self.inside:
+                row = one.at.get("row", 0)
+                longest[row] = longest.get(row, 0) + one.letters()
+            return max(longest.values(), default=0)
         if self.kind == "EntryMenu":
             return int(self.options.get("width", 0))
         return 0 if self.options.get("wraplength") else len(self.words)
@@ -201,6 +206,9 @@ def test_the_planets_figure_stands_at_the_edge_and_says_what_it_is_about(tab):
     # Not set in under "Copy the next system's name", of which it is no part: it begins where the boxes begin.
     copy = next(one for one in boxes(frame) if one.words == plugin.COPY_NEXT)
     assert small.at["padx"] == copy.at["padx"] == 10 and small.at["row"] == copy.at["row"] + 2
+    # The figure for a map stands right under it, in the same columns.
+    assert [(one.words, one.at["row"]) for one in small.inside if one.kind == "Label"] == [(plugin.SMALL_UNDER, 0), (plugin.MAP_FROM, 1)]
+    assert [one.options["textvariable"] for one in small.inside if one.kind == "EntryMenu"] == [frame.ui["small_var"], frame.ui["map_var"]]
 
 
 def test_without_an_overlay_the_line_about_one_stands_by_itself_at_the_edge(tab):

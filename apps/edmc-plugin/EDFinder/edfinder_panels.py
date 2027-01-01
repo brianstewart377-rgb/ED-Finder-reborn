@@ -261,6 +261,8 @@ class Told(NamedTuple):
     came_for: str = ""
     # That the fuel does not last until a star that gives some, in a row's words.
     fuel: str = ""
+    # What is worth mapping for the map's own pay, in words, and how far that is.
+    to_map: "tuple[str, str]" = ("", "")
 
 
 KINDS_SHOWN = 7
@@ -410,6 +412,13 @@ def system_panel(told: Told) -> Panel:
     elif told.nothing:
         panel.rule()
         panel.lines(told.nothing, QUIET, 2)
+    if told.to_map[0]:
+        if told.here is None and not told.spots and not told.nothing:
+            panel.rule()
+        if told.to_map[1]:
+            panel.pair(*told.to_map, QUIET)
+        else:
+            panel.lines(told.to_map[0], QUIET, 2)
     if told.after is not None:
         panel.rule()
         name, far = told.after

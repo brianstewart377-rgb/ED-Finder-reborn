@@ -1725,7 +1725,7 @@ def test_the_download_holds_the_plugin_its_licence_and_its_guide():
     with zipfile.ZipFile(io.BytesIO(answer.body)) as archive:
         # Every file there is, so that none is left behind on the site.
         assert sorted(archive.namelist()) == sorted(["load.py", *("EDFinder/%s" % name for name in (
-            "LICENSE", "LICENSE-APACHE", "species_prices.json", "species_where.json", "likely_worth.json", "README.md", *CODE))])
+            "LICENSE", "LICENSE-APACHE", "species_prices.json", "species_where.json", "likely_worth.json", "scan_values.json", "README.md", *CODE))])
         assert {"%s.py" % name for name in ("load", "tracker", "over_game", "route", *plugin.NEEDED)} == set(CODE) - {BESIDE}
         for name in archive.namelist():
             kept = "EDFinder/%s" % BESIDE if name == "load.py" else name
@@ -1890,6 +1890,10 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert whole.wiring._flight.fuel_changed is whole.window._show_fuel and (whole.wiring._flight.on_note == whole.wiring._over.note)
         # And the stops hear what is sampled here, from the planets.
         assert whole.wiring._route.sampled() == {} and "stratum" in whole.wiring._route.kinds
+        # From how many on a map is worth it is the member's own figure.
+        assert whole.wiring._life.map_from() == 2_000_000
+        config.set(plugin.MAP_SETTING, "0")
+        assert whole.wiring._life.map_from() is None
         # A stop's own key ends that the place to sell at stays on the clipboard.
         whole.wiring._ui["to_sell_at"] = "Achenar"
         whole.wiring._route.on_copied()

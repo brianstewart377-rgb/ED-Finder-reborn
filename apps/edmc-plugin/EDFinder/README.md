@@ -277,6 +277,18 @@ kinds left here: 4 on AB 5, 37 M with the bonus`. When no planet has anything el
 done: your next target leads, and its name is copied if you ticked that. A planet that is not mapped
 is offered as before, as nobody knows yet what is there.
 
+**Worth mapping.** Some planets pay for their map alone, life or none. One quiet line names those here that
+nobody has mapped: `Worth mapping: A 3, 2.7 M` with how far it is. The figure is roughly what the map
+adds to what the scan pays already, by the sum that ED-Finder's Exobiology page uses for your scans; the extra
+for few probes comes on top. It looks at planets that can be terraformed, water worlds, ammonia worlds and
+Earth-like worlds, and is silent under 2 million: that leaves the water worlds that can be terraformed. An
+Earth-like world is always named, without a figure (`Worth mapping: A 3, Earth-like`), because that sum is too low for it. With several it is
+`Worth mapping: A 3 and B 2`, or `Worth mapping: A 3 and 2 more planets`, the best first. Left out are planets over 10,000 ls from the star, those
+somebody has mapped, yours too, and those with life still to sample, which have their own line.
+To change the 2, type your own figure in **File → Settings → ED-Finder**, at **Planets: say that a map is worth it
+from**. At 1 it names ammonia worlds and the other planets that can be terraformed too, which is much more
+often; 0 is never. It is kept on this PC, and nothing is sent for it.
+
 Where the game said that nobody had walked on a planet and you then did, it says **You walked here
 first** in place of **Not walked on**.
 
