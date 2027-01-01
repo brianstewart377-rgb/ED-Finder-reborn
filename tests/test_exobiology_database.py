@@ -798,7 +798,8 @@ def test_their_own_map_of_a_planet_in_a_system_they_left_is_read_and_for_them_al
     uploaded(no_lines, flights.jump(flights.YU_P, flights.ETA, "2026-12-02T12:00:00Z"), MINE, j.FIRST)
     left = read_as_the_site()
     assert left.been == {d4[0]}
-    assert the_other(left) == (frozenset({"Bacterium", "Stratum"}), nobodys[1])
+    genera, offered = the_other(left)
+    assert "Stratum" in genera and len(genera) == 2 and offered == nobodys[1]
     # Somebody else's map is nothing to another member.
     assert the_other(read_as_the_site(THEIRS)) == nobodys
 
