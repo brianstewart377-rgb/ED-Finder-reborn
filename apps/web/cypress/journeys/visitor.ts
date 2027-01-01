@@ -5,6 +5,7 @@ import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real
 import realSell from '../../src/lib/features/plan/__fixtures__/plan-sell-real.json';
 import statGoals from '../../src/lib/features/plan/__fixtures__/plan-stat-goals-real.json';
 import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
+import { HELD_DAY } from '../../src/held-day';
 import {
   AN_HOUR_AFTER,
   aSignedOutVisitor,
@@ -117,6 +118,40 @@ describe('What a visitor does', () => {
         'questions the page asked that no journey answers',
       ).to.deep.equal([]);
     });
+  });
+
+  // cypress/support/e2e.ts holds the day for every journey. This fails when
+  // that is lost, before a journey with a recorded date in it fails on some
+  // later day with no change to the code.
+  it('is on the held day, in the journey and on every page, also one the page loads anew by itself', () => {
+    const near = (when: number, what: string): void => {
+      expect(when - HELD_DAY, what).to.be.within(0, 120_000);
+    };
+    near(Date.now(), 'the journey is on the held day');
+    visit('/');
+    cy.wait('@session');
+    cy.window().then((page) => {
+      near(page.Date.now(), 'the page is on the held day');
+      near(new page.Date().getTime(), 'and a date it makes is too');
+      expect(new page.Date('2026-12-10T08:00:00Z').toISOString()).to.equal(
+        '2026-12-10T08:00:00.000Z',
+      );
+      page.location.reload();
+    });
+    cy.wait('@session');
+    cy.contains('h1', 'Find your next frontier.');
+    cy.window().then((page) =>
+      near(page.Date.now(), 'the page loaded anew is on the held day'),
+    );
+    // A journey about a day of its own has that day on the page it visits.
+    cy.clock(AN_HOUR_AFTER, ['Date']);
+    visit('/');
+    cy.wait('@session');
+    cy.window().then((page) =>
+      expect(page.Date.now(), 'the day the journey set').to.equal(
+        AN_HOUR_AFTER,
+      ),
+    );
   });
 
   it('arrives, and is shown the three things the site does', () => {

@@ -1,3 +1,4 @@
+import { HELD_DAY } from '../../src/held-day';
 import {
   aSignedOutVisitor,
   nothingScrollsSideways,
@@ -257,6 +258,12 @@ describe('Who gets in', () => {
 
   it('all that is theirs is downloaded by itself once a member has signed in again', () => {
     cy.viewport(390, 844);
+    // No `cy.clock` here. The page keeps when the member left for the sign-in
+    // and asks on its return, loaded anew, whether that was under ten minutes
+    // ago (auth/go-on.ts). Chrome lets go of a date held with `cy.clock` on
+    // that load, so the two moments would be weeks apart and nothing would be
+    // downloaded. The day held for every journey (cypress/support/e2e.ts) is
+    // put on each page as it loads, and is the same before and after.
     // Frontier, and straight back to where they were, signed in a moment ago.
     const now = { fresh: false };
     cy.intercept('GET', '/api/v1/auth/frontier/login*', (request) => {
@@ -285,6 +292,12 @@ describe('Who gets in', () => {
     });
     cy.wait('@again');
     cy.location('pathname').should('eq', '/account');
+    cy.window().then((page) =>
+      expect(
+        page.Date.now() - HELD_DAY,
+        'the page that came back is on the held day',
+      ).to.be.within(0, 120_000),
+    );
     cy.contains('[role=status]', 'is ready').should('be.visible');
     cy.get('@file.all').should('have.length', 2);
     nothingScrollsSideways();
