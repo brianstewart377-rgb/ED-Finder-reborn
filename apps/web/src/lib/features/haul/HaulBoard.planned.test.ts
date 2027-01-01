@@ -270,6 +270,19 @@ describe('planned builds on the Haul page', () => {
     expect(leftTotal()).toBe(tonnes(answer.together.left_t + NEXT.tonnes));
   });
 
+  it('are left out with their system, when another one alone is added up', async () => {
+    keepPlans(planRecord());
+    render(HaulBoard, { system: PLAN_SYSTEM });
+    await fireEvent.click(await tick(NEXT.site_id));
+    cleanup();
+    render(HaulBoard, { system: BUILT_IN });
+    const all = await screen.findByRole('button', { name: 'All ticked (3)' });
+    expect(leftTotal()).toBe(tonnes(FIRST.needs.left_t));
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 1 build ·');
+    await fireEvent.click(all);
+    expect(leftTotal()).toBe(tonnes(answer.together.left_t + NEXT.tonnes));
+  });
+
   it('are bought for by their goods and tonnes, near the system they are for', async () => {
     vi.mocked(api.getHaulSellersOfGoods).mockRejectedValue(
       new ApiError(503, '/api/v1/haul/sellers/goods', {}),
