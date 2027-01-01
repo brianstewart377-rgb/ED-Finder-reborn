@@ -583,7 +583,7 @@
           way: wayTo(stop),
           what: whatIsThere(stop, open),
           stop: {
-            ...asKept(stop, open, !oneSpecies),
+            ...asKept(stop, open, !oneSpecies, answer!.only_new),
             place: measured!.places[stop.system.id64] ?? null,
           },
         })),

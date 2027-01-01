@@ -662,8 +662,10 @@
     return exobiologyView({
       me: lifeMe,
       here,
+      isThere,
       rangeLy: life.where.chosen?.longest_jump?.ly ?? null,
       targets: lifeTargets.stops,
+      trip: life.signedIn ? life.trip : null,
       marked: $markedPlanets,
       holding: life.holding,
       maybeSold: life.maybeSold,
@@ -671,7 +673,10 @@
       passed: life.passed,
       sell: life.sell,
       off: signsOff,
-      settled: !$auth.loading && (!life.signedIn || life.where.settled),
+      settled:
+        !$auth.loading &&
+        (!life.signedIn ||
+          (life.where.settled && life.asked.trip !== 'waiting')),
       room: onPhone() ? 1.7 : 1,
     });
   });

@@ -50,6 +50,8 @@ export function asKept(
   }: Pick<ExobiologyStop, 'system' | 'evidence' | 'main_star'>,
   planets: readonly ExobiologyTarget[],
   named: boolean,
+  /** They want what is new for the codex: the chance of it is what they fly for. */
+  onlyNew = false,
 ): Pick<
   NextTargetStop,
   'id64' | 'name' | 'star' | 'main_star' | 'known' | 'planets'
@@ -76,6 +78,9 @@ export function asKept(
         with_bonus_cr: allWithBonus([planet]),
         genera: planet.kinds.map(({ genus }) => genus),
         ...(chance === undefined ? {} : { chance }),
+        ...(onlyNew || isWorthALanding(planet)
+          ? { worth_landing: true as const }
+          : {}),
       };
     }),
   };
@@ -105,7 +110,12 @@ export function keepNextTargets(
       .filter((stop) => unsampled(stop).length > 0)
       .slice(0, KEPT_STOPS)
       .map((stop) => ({
-        ...asKept(stop, unsampled(stop), found.looking_for.species.length > 1),
+        ...asKept(
+          stop,
+          unsampled(stop),
+          found.looking_for.species.length > 1,
+          found.only_new,
+        ),
         jumps: stop.jumps,
         distance_ly: stop.distance_ly,
         place: found.places?.[stop.system.id64] ?? null,

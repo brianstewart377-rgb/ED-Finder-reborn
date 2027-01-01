@@ -1533,6 +1533,9 @@ export interface NextTargetStop {
     /** The kinds of life it is listed for; none in one kept from before the map
      * asked for it. */
     genera?: string[];
+    /** To be landed on before any other target, for who is in its system
+     * (poor-ones.ts); not there in one kept from before the map asked for it. */
+    worth_landing?: true;
   }[];
 }
 
@@ -1592,6 +1595,9 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
                       ...(Array.isArray(planet.genera) &&
                       planet.genera.every((one) => typeof one === 'string')
                         ? { genera: planet.genera }
+                        : {}),
+                      ...(planet.worth_landing === true
+                        ? { worth_landing: true as const }
                         : {}),
                     },
                   ]

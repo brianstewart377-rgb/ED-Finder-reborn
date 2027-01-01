@@ -2,7 +2,8 @@
 // makes the view of it). Only while the view is open, one question after the other,
 // each kept five minutes: what the member has on board and has lost and sold, then
 // where to sell if there is anything to, then the life they flew past. The targets
-// are asked of nobody: the Exobiology page has found them (./exobiology-view.ts).
+// are asked of nobody: the Exobiology page has found them (./exobiology-view.ts). The
+// first question is for what EDMC has to fly, as they stand in that order.
 //
 // It goes by one commander, the one the site goes by (../last-seen). Keyed by the
 // account, so a sign-out or a switch of account never shows another's.
@@ -25,6 +26,7 @@ import {
   onBoard,
 } from '$lib/features/exobiology/as-of';
 import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
+import { createMyRoute } from '$lib/features/route/my-route.svelte';
 import { thisMinute } from '$lib/words/this-minute';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
 
@@ -56,11 +58,14 @@ export function createMyLife(
   /** Once it is known whose it is: with two, the ways are from the one's place. */
   const asks = $derived(open() && account !== null && where.settled);
 
+  const route = createMyRoute(() => asks);
+  const tripDone = $derived(asks && !route.asking);
+
   const samples = createQuery(() => ({
     queryKey: [...queryKeys.mySamples(account ?? ''), 'on-map'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       getExobiologySamplesOnMap(signal),
-    enabled: asks,
+    enabled: tripDone,
     staleTime: KEPT_MS,
     retry,
     ...goesWith(ABOARD),
@@ -71,7 +76,7 @@ export function createMyLife(
     return all.find((one) => one.journal_fid === where.whose) ?? all[0] ?? null;
   });
   const samplesDone = $derived(
-    asks && !samples.isPending && !samples.isFetching,
+    tripDone && !samples.isPending && !samples.isFetching,
   );
   const carries = $derived((holding?.samples_total ?? 0) > 0);
 
@@ -142,6 +147,11 @@ export function createMyLife(
       if (session.current.loading) return 'checking';
       return session.current.error ? 'not-checked' : 'signed-out';
     },
+    /** What EDMC has to fly of the commander the page goes by; undefined until that
+     * is known. Where it could not be read it is as if there were nothing. */
+    get trip() {
+      return tripDone ? route.before(route.theirs(where.whose)) : undefined;
+    },
     /** What the commander has that the page goes by; null until it is read. */
     get holding() {
       return holding;
@@ -168,9 +178,12 @@ export function createMyLife(
         ? (flown.data ?? null)
         : null;
     },
-    /** How each of the three stands, for what the panel says. */
-    get asked(): Readonly<Record<'samples' | 'selling' | 'passed', Asked>> {
+    /** How each question stands, for what the panel says. */
+    get asked(): Readonly<
+      Record<'trip' | 'samples' | 'selling' | 'passed', Asked>
+    > {
       return {
+        trip: !tripDone ? 'waiting' : route.failed ? 'failed' : 'there',
         samples: stands(samples),
         selling: carries ? stands(selling) : 'there',
         passed: stands(flown),
@@ -180,6 +193,7 @@ export function createMyLife(
     again(): void {
       for (const one of [samples, selling, flown])
         if (one.isError) void one.refetch();
+      if (route.failed) void route.again();
     },
   };
 }

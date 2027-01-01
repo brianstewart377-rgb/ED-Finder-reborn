@@ -14,7 +14,12 @@ import type {
   ExobiologySample,
   ExobiologySellingPlaces,
   ExobiologySamplesOnMap,
+  MyRoute,
 } from '$lib/api/client';
+import {
+  alongTheTrip,
+  placeInTrip,
+} from '$lib/features/exobiology/along-the-trip';
 import {
   allWithBonus,
   IF_ALL_THERE,
@@ -114,6 +119,8 @@ export type ExobiologyView = Readonly<{
   buyer: string | null;
   rows: readonly KeyRow[];
   next: readonly Listed[];
+  /** Where the trip in EDMC goes before the first of these: no target. */
+  before: string | null;
   /** All that has a sign, line by line of the key. */
   all: readonly Readonly<{ id: KeyRowId; name: string; systems: Listed[] }>[];
   marks: Marks;
@@ -133,9 +140,14 @@ export type ViewGiven = Readonly<{
   /** Where the commander is that the page goes by, and the words beside it. */
   me: MapSystem | null;
   here: string;
+  /** They were seen there no longer than a day ago. */
+  isThere: boolean;
   /** How far their ship jumped lately; null where no journal says. */
   rangeLy: number | null;
   targets: readonly ViewTarget[];
+  /** What EDMC has of the commander the page goes by, or null. Until that is known
+   * (undefined) the targets wait, so that no number changes under them. */
+  trip: Pick<MyRoute, 'kind' | 'stops' | 'done'> | null | undefined;
   marked: Readonly<Record<string, ExobiologyMark>>;
   /** Null until it is read, or where it could not be. */
   holding: ExobiologyHolding | null;
@@ -231,21 +243,51 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
   // -- targets ---------------------------------------------------------------
   // Less the planets where they have all of it on board by now, as the list itself
   // leaves them out.
-  const open = given.targets.flatMap((stop): ViewTarget[] => {
-    const planets = stop.planets.filter(
-      ({ name, genera }) =>
-        !genera ||
-        !allOnBoard(
-          genera,
-          (holding?.samples ?? []).filter(
-            ({ body_name }) => body_name === `${stop.name} ${name}`,
+  const left = (given.trip === undefined ? [] : given.targets).flatMap(
+    (stop): ViewTarget[] => {
+      const planets = stop.planets.filter(
+        ({ name, genera }) =>
+          !genera ||
+          !allOnBoard(
+            genera,
+            (holding?.samples ?? []).filter(
+              ({ body_name }) => body_name === `${stop.name} ${name}`,
+            ),
           ),
-        ),
-    );
-    if (planets.length === stop.planets.length) return [stop];
-    return planets.length ? [{ ...stop, planets, what: undefined }] : [];
-  });
-  const numbered = open.slice(0, MOST.target);
+      );
+      if (planets.length === stop.planets.length) return [stop];
+      return planets.length ? [{ ...stop, planets, what: undefined }] : [];
+    },
+  );
+  // Along the trip that they fly, by the rule of the Exobiology page.
+  const trip = alongTheTrip(
+    given.trip ?? null,
+    new Set(given.targets.map(({ id64 }) => id64)),
+    new Set(left.map(({ id64 }) => id64)),
+  );
+  /** The next stop of it, where that is none of these targets. */
+  const goes = trip
+    ? trip.elsewhere
+    : given.trip?.kind === 'trip'
+      ? given.trip.stops[given.trip.done]
+      : null;
+  const open = trip
+    ? left.toSorted(
+        (one, other) =>
+          placeInTrip(trip, one.id64) - placeInTrip(trip, other.id64),
+      )
+    : left;
+  /** Who is at one of them does what is worth a landing there first, and the numbers
+   * stay, as the Exobiology page has it. A trip leads before that. */
+  const leads =
+    given.isThere && !trip?.ahead.length
+      ? open.find(
+          ({ id64, planets }) =>
+            id64 === me?.id64 &&
+            planets.some(({ worth_landing }) => worth_landing),
+        )
+      : undefined;
+  const numbered = open.filter((stop, n) => n < MOST.target || stop === leads);
   const targets = numbered.map((stop): Found => {
     const worth = sumOf(stop.planets.map(({ worth_cr }) => worth_cr));
     const where = stop.planets.length
@@ -423,7 +465,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
   const onTheMap = (found: readonly Found[], most: number) =>
     found.slice(0, most).filter((one) => one.place !== null);
   const signs = {
-    target: onTheMap(targets, MOST.target),
+    target: onTheMap(targets, Infinity),
     lost: onTheMap(lost, MOST.lost),
     aboard: onTheMap(aboard, MOST.aboard),
     passed: onTheMap(past, Infinity),
@@ -440,7 +482,7 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
       ? 0
       : found.slice(0, most).filter((one) => one.place === null).length;
   const number = (one: Found): number =>
-    targets.findIndex(({ id64 }) => id64 === one.id64) + 1;
+    open.findIndex(({ id64 }) => id64 === one.id64) + 1;
   const RANK = { target: 1, lost: 2, aboard: 3, passed: 4, sold: 6 };
   const shown = (Object.keys(signs) as (keyof typeof signs)[]).flatMap((id) =>
     off.has(id)
@@ -572,11 +614,11 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         'target',
         'Targets',
         'The first ten of your list in Exobiology, with the same numbers.',
-        signs.target.length,
+        given.trip === undefined ? null : signs.target.length,
         leaves(
           open.length > MOST.target &&
             `The first ${MOST.target} of ${open.length}. The rest are in Exobiology.`,
-          unplaced(missing(targets, MOST.target)),
+          unplaced(missing(targets, Infinity)),
         ),
       ),
       row(
@@ -648,14 +690,21 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
           : 'Your journals have no jump of the last 30 days, so no circle is drawn.',
       },
     ],
-    next: numbered.slice(0, NEXT).map((stop, place) => ({
-      id64: stop.id64,
-      name: stop.name,
-      sign: 'target',
-      number: place + 1,
-      words: way(stop.place ?? null) || targets[place].words,
-      pay: targets[place].pay,
-    })),
+    before: goes && goes.system_id64 !== me?.id64 ? goes.system : null,
+    next: targets
+      .toSorted(
+        (one, other) =>
+          Number(other.id64 === leads?.id64) - Number(one.id64 === leads?.id64),
+      )
+      .slice(0, NEXT)
+      .map((one) => ({
+        id64: one.id64,
+        name: one.name,
+        sign: 'target',
+        number: number(one),
+        words: way(one.place) || one.words,
+        pay: one.pay,
+      })),
     all: (
       [
         ['target', 'Targets'],
