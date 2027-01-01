@@ -221,6 +221,41 @@ describe('what needs attention', () => {
     ]);
   });
 
+  it('asks no slot count for the first port, whose place the game chose', () => {
+    const asked = (model: PlannerModel) =>
+      items(model, null)
+        .filter((item) => item.key === 'unknown-slots')
+        .flatMap((item) => item.pills.map((pill) => pill.name));
+    // The real plan, with the count of the first port's body not typed in.
+    const model = realModel();
+    const port = model.sites[0];
+    expect([port.slot_kind, port.status]).toEqual(['orbital', 'complete']);
+    const body = port.body_ref!;
+    (model.slots as Record<string, object>)[body] = {
+      ...model.slots[body as keyof typeof model.slots],
+      orbital_slots: null,
+    };
+    const known = asked(realModel());
+    // Another build is planned in orbit there (step 49): that one needs it.
+    expect(model.sites[48]).toMatchObject({
+      body_ref: body,
+      slot_kind: 'orbital',
+    });
+    expect(asked(model)).toHaveLength(known.length + 1);
+    // The port alone at its body: a slot is there, and nothing is asked.
+    model.sites.splice(48, 1);
+    expect(asked(model)).toEqual(known);
+    // Any other build alone at a body with no count still needs it: step 49,
+    // with the port put at another body.
+    const other = realModel();
+    (other.slots as Record<string, object>)[body] = {
+      ...other.slots[body as keyof typeof other.slots],
+      orbital_slots: null,
+    };
+    other.sites[0].body_ref = other.sites[5].body_ref;
+    expect(asked(other)).toHaveLength(known.length + 1);
+  });
+
   it('says how many once, in the one line a card has for it', () => {
     const lines = items(
       changedModel('broken'),
