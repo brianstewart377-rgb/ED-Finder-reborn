@@ -11,7 +11,12 @@ import type {
 import { sameStops, stopsOf } from '$lib/features/route/my-route.svelte';
 import haul from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import sellers from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
-import { carrierToBringTo, sitesToBringTo, stillNeeded } from './bring-to';
+import {
+  carrierToBringTo,
+  isThisList,
+  sitesToBringTo,
+  stillNeeded,
+} from './bring-to';
 
 const answer = sellers.within_150 as unknown as HaulSellersAnswer;
 const { builds } = haul as unknown as HaulAnswer;
@@ -73,6 +78,34 @@ describe('where the goods go', () => {
     ]);
     expect(carrierToBringTo({ ...carrier, system_id64: null })).toEqual([]);
     expect(carrierToBringTo(null)).toEqual([]);
+  });
+
+  it('makes no other list of one that ends at a carrier, and does of other shops or sites', () => {
+    const carrier = carrierToBringTo({
+      carrier_id: '3700000007',
+      callsign: 'AAA-000',
+      system_id64: '10477373803',
+      system_name: 'Sol',
+    } as HaulCarrierPlace);
+    const [one, other] = [1, 2].map((id) =>
+      sitesToBringTo([site(builds[0], id)], answer),
+    );
+    const sent = (to: typeof one, of = answer.stops) =>
+      ({
+        kind: 'buying',
+        stops: stopsOf({ stops: of }, to),
+        done: 1,
+      }) as MyRoute;
+    expect(isThisList(sent(carrier), answer, carrier, one)).toBe(true);
+    expect(isThisList(sent(one), answer, carrier, one)).toBe(true);
+    expect(isThisList(sent(carrier), answer, one, one)).toBe(true);
+    expect(isThisList(sent(other), answer, one, one)).toBe(true);
+    const more = [...one, ...other];
+    expect(isThisList(sent(one), answer, more, more)).toBe(false);
+    const turned = answer.stops.toReversed();
+    expect(isThisList(sent(carrier, turned), answer, carrier, one)).toBe(false);
+    // A site that is full leaves the list; a carrier stays in it.
+    expect(stillNeeded(sent(carrier), one).stops.at(-1)).toEqual(carrier[0]);
   });
 
   it('comes last, never alone, and stops sent before it was there are the same', () => {

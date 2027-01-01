@@ -41,6 +41,7 @@
   } from '$lib/features/route/my-route.svelte';
   import { withGoods } from '$lib/features/route/load-and-bring';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
+  import { fromTheSearch } from './in-order';
   import { createInOrder } from './in-order.svelte';
   import { keepStations } from './kept-stations';
   import LongFlight from './LongFlight.svelte';
@@ -296,6 +297,9 @@
     get holds() {
       return holds;
     },
+    get load() {
+      return alone;
+    },
     get open() {
       return shown;
     },
@@ -306,7 +310,7 @@
   // The answer as the map takes it; null when there is nothing to show there.
   const forMap = $derived(
     whole && searchedAt && Array.isArray(whole.answer.stations)
-      ? whereToBuyFrom(whole.answer, searchedAt, stale)
+      ? whereToBuyFrom(whole.answer, searchedAt, stale, whole.legs)
       : null,
   );
 
@@ -710,7 +714,12 @@
                             text={seller.station.system_name}
                           /></span
                         >{/if}
-                      <span>{stationPlace(seller.station)}</span>
+                      <span
+                        >{stationPlace(
+                          seller.station,
+                          fromTheSearch(answer, seller.station),
+                        )}</span
+                      >
                       <LongFlight ls={seller.station.distance_to_arrival_ls} />
                       <b
                         >{tonnes(seller.supply)} in stock{seller.enough
@@ -768,7 +777,9 @@
         </div>
         <p class="about">
           What each has of what you still need. Bright: enough for all of it.
-          Dim: only some.
+          Dim: only some. The distance is from {answer.near_name ??
+            answer.system_name ??
+            'the build'}.
         </p>
         <div class="haul-table-scroll">
           <table
@@ -915,7 +926,10 @@
                         ><OwnPort {answer} station={seller.station} /></td
                       >
                       <td data-head="Distance"
-                        >{stationPlace(seller.station)}
+                        >{stationPlace(
+                          seller.station,
+                          fromTheSearch(answer, seller.station),
+                        )}
                         <LongFlight
                           ls={seller.station.distance_to_arrival_ls}
                         /></td

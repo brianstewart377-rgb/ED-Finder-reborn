@@ -4,7 +4,6 @@
   // that gives each a list of their own in EDMC. Without it both get the whole
   // list, and everything is bought twice.
   import { Route as RouteIcon } from '@lucide/svelte';
-  import type { HaulSellersAnswer, RouteStop } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import {
     placeOf,
@@ -12,30 +11,22 @@
     type MyRouteState,
   } from '$lib/features/route/my-route.svelte';
   import { tonnes } from './haul';
-  import { isTheirs, type Share, type ShareInOrder } from './share-out';
+  import { isTheirs, type ShareInOrder } from './share-out';
   import StopsToSend from './StopsToSend.svelte';
 
   let {
     route,
-    answer,
     shares,
     stale = false,
-    bringTo,
     onwhole,
   }: {
     route: MyRouteState;
-    answer: HaulSellersAnswer;
     shares: readonly [ShareInOrder, ShareInOrder];
     stale?: boolean;
-    bringTo: (answer: HaulSellersAnswer) => readonly RouteStop[];
     /** Each the whole list, after all. */
     onwhole: () => void;
   } = $props();
 
-  const own = (share: Share): HaulSellersAnswer => ({
-    ...answer,
-    stops: share.stops,
-  });
   /** Who does not have theirs in EDMC. */
   const missing = $derived(
     shares.filter((share) => !route.routes.some((one) => isTheirs(one, share))),
@@ -79,7 +70,7 @@
    * theirs, so it can be pressed again. */
   async function send(): Promise<void> {
     for (const share of missing) {
-      await route.send(stopsOf(own(share), bringTo(own(share))), {
+      await route.send(stopsOf(share.flown.answer, share.flown.bringTo), {
         kind: 'buying',
         done: 0,
         commander: share.who.fid,
@@ -131,12 +122,10 @@
           {tonnes(share.who.hold_t)}
         </p>
         <StopsToSend
-          answer={own(share)}
+          flown={share.flown}
           commander={share.who.name}
           {stale}
-          bringTo={bringTo(own(share))}
           quiet
-          order={share.order}
         />
       </section>
     {/each}

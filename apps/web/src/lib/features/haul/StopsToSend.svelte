@@ -2,39 +2,39 @@
   // The stops of an answer: what to buy at each, and the button that sends
   // them to EDMC. In Where to buy, and for each load of a carrier.
   import type { Snippet } from 'svelte';
-  import type {
-    HaulBuild,
-    HaulSellersAnswer,
-    MyRoute,
-    RouteStop,
-  } from '$lib/api/client';
+  import type { HaulBuild, MyRoute, RouteStop } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import SoldOut from '$lib/features/route/SoldOut.svelte';
   import ToEdmc from '$lib/features/route/ToEdmc.svelte';
   import {
+    bringHere,
     createMyRoute,
-    sameStops,
+    isCarrier,
     stopsOf,
   } from '$lib/features/route/my-route.svelte';
-  import { stillNeeded } from './bring-to';
+  import { thisMinute } from '$lib/words/this-minute';
+  import { isThisList, stillNeeded } from './bring-to';
+  import { jumpLine } from './carrier-where';
   import GoodsToBuy from './GoodsToBuy.svelte';
+  import type { InOrder } from './in-order';
   import LongFlight from './LongFlight.svelte';
   import OwnPort from './OwnPort.svelte';
-  import { stationAge, stationPlace } from './station-words';
+  import { legText, stationAge, stationPlace } from './station-words';
   import TellOthers from './TellOthers.svelte';
 
   let {
-    answer,
+    flown,
     commander = null,
     stale = false,
     tell = null,
-    bringTo = [],
+    endFor,
     quiet = false,
-    order = null,
     beside,
   }: {
-    answer: HaulSellersAnswer;
+    /** The answer with its stops in the order they are flown in, and where that
+     * ends: at a carrier, or at the building sites. */
+    flown: InOrder;
     /** By name, whose carrier they are for: they go to nobody else. */
     commander?: string | null;
     /** What is needed has changed since: they are not to be sent. */
@@ -42,12 +42,13 @@
     /** The one shared build they are for: once they are sent, the others can
      * be told that the member is bringing it. */
     tell?: { build: HaulBuild; ontold: () => void | Promise<void> } | null;
-    /** Where it all goes: the stops after these (bring-to.ts). */
-    bringTo?: readonly RouteStop[];
+    /** Where the same stops end for another commander, who has a carrier of their
+     * own. */
+    endFor?: (
+      fid: string,
+    ) => Readonly<{ bringTo: readonly RouteStop[]; name: string | null }>;
     /** No key of its own while they have not been sent: another one sends them. */
     quiet?: boolean;
-    /** What is said of the order they are in (in-order.ts). */
-    order?: string | null;
     /** Under the keys, until the first stop is behind them. */
     beside?: Snippet;
   } = $props();
@@ -55,8 +56,20 @@
   // The stops as they would be sent to EDMC, and whether they are the ones
   // that were.
   const route = createMyRoute();
+  const { answer, bringTo, sites, legs, words, carrier, whose } =
+    $derived(flown);
   const toSend = $derived(stopsOf(answer, bringTo));
-  const part = (one: MyRoute) => stillNeeded(one, bringTo);
+  const part = (one: MyRoute) => stillNeeded(one, sites);
+  const isSame = (one: MyRoute) => isThisList(one, answer, bringTo, sites);
+  /** Where it ends for that one, where it is not where this list does. */
+  const endsAt = (fid: string): string | null => {
+    const end = endFor?.(fid);
+    return end && end.bringTo[0]?.market_id !== bringTo[0]?.market_id
+      ? end.name
+      : null;
+  };
+  /** When the carrier they end at leaves, if it is about to. */
+  const jump = $derived(carrier && jumpLine(carrier, thisMinute().valueOf()));
   const whom = $derived(
     route.commanders.find((one) => one.commander_name === commander)
       ?.journal_fid,
@@ -66,12 +79,11 @@
   const sent = $derived.by(() => {
     const fid = whom ?? route.chosen?.journal_fid;
     const same = route.routes
-      .map(part)
       .filter(
         (one) =>
-          sameStops(one, toSend) &&
-          (!whom || !one.commander || one.commander === whom),
-      );
+          isSame(one) && (!whom || !one.commander || one.commander === whom),
+      )
+      .map(part);
     return same.find((one) => one.commander === fid) ?? same[0] ?? null;
   });
 </script>
@@ -81,7 +93,10 @@
     <ToEdmc
       {route}
       stops={toSend}
+      stopsFor={endFor && ((fid) => stopsOf(answer, endFor(fid).bringTo))}
+      {endsAt}
       {part}
+      {isSame}
       only={stale ? (sent?.commander ?? whom) : whom}
       note="One stop at a time, in EDMC and at the top of this page."
     />
@@ -92,7 +107,7 @@
 {#if tell && sent && !stale}
   <TellOthers build={tell.build} stops={answer.stops} ontold={tell.ontold} />
 {/if}
-{#if order}<p class="order" data-testid="haul-stops-order">{order}</p>{/if}
+{#if words}<p class="order" data-testid="haul-stops-order">{words}</p>{/if}
 <ol class="haul-stops" data-testid="haul-stops">
   {#each answer.stops as stop, index (stop.station.market_id)}
     <li>
@@ -107,7 +122,7 @@
               text={stop.station.system_name}
             />{/if}</span
         >
-        <span>{stationPlace(stop.station)}</span>
+        <span>{stationPlace(stop.station, legs[index])}</span>
         <LongFlight ls={stop.station.distance_to_arrival_ls} />
         <small class:careful={stop.station.old}
           >{stationAge(stop.station)}</small
@@ -132,6 +147,7 @@
   {/each}
   {#each bringTo as one, index (one.market_id)}
     {@const at = answer.stops.length + index}
+    {@const leg = legs[at]}
     <li data-testid="haul-bring-to">
       <div class="stop-head">
         <strong>{one.station}</strong>
@@ -140,8 +156,13 @@
           {:else if at === sent.done}<Badge>Next</Badge>{/if}
         {/if}
         <span>{one.system}<CopyText text={one.system} /></span>
+        {#if leg}<span
+            >{legText(leg)}{isCarrier(one) && carrier?.jump
+              ? ' once it has jumped'
+              : ''}</span
+          >{/if}
       </div>
-      Bring what you bought here
+      {bringHere(one, whose)}{#if jump && isCarrier(one)}. {jump}{/if}
     </li>
   {/each}
 </ol>
@@ -151,6 +172,8 @@
     margin: 0.6rem 0 0.8rem;
   }
   .order {
+    /* No "t" alone on a line of its own. */
+    text-wrap: pretty;
     margin: 0 0 0.5rem;
     color: var(--text-muted);
     font-size: 0.9rem;

@@ -135,7 +135,17 @@ describe('the stops sent to EDMC', () => {
     expect(box).toHaveTextContent('Stop 5 of 5');
     expect(box).toHaveTextContent('Test Site');
     expect(box).toHaveTextContent('Bring what you bought here');
+    expect(box).not.toHaveTextContent('Your carrier');
     expect(within(box).queryByRole('list', { name: /^Buy at/u })).toBeNull();
+    cleanup();
+    const carrier = { ...site, market_id: 3700000011, station: 'ABC-011' };
+    vi.mocked(api.getMyRoute).mockResolvedValue(
+      only(at(stops.length, { stops: [...stops, carrier] })),
+    );
+    render(RouteTestHost);
+    expect(await screen.findByTestId('route-box')).toHaveTextContent(
+      'Your carrier. Bring what you bought here',
+    );
   });
 
   it.each([

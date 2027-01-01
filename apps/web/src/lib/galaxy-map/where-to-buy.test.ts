@@ -209,8 +209,15 @@ describe('Where to buy, in words', () => {
     );
     expect(alone(stopsOf(buying)[0])).not.toContain('long flight');
     // Not known is said, and is not a short flight.
-    expect(whereItIs({ ...far, arrivalLs: null })).toContain(
+    expect(whereItIs({ ...far, arrivalLs: null }, buying)).toContain(
       'distance from the star not known',
+    );
+    // A stop is so far from the one before it; any other from where it was looked.
+    expect(
+      whereItIs({ ...far, leg: { ly: 92.1, from: 'stop 3' } }, buying),
+    ).toBe('92.1 ly from stop 3 · 124,809 ls · large pad');
+    expect(whereItIs({ ...far, leg: undefined }, buying)).toMatch(
+      /^83\.6 ly from Sol · /u,
     );
   });
 

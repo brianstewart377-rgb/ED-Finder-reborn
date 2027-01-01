@@ -1073,7 +1073,7 @@ export function shorterFlightsText(answer: HaulSellersAnswer): string | null {
   const where =
     other.furthest_ly < 0.05 && middle
       ? `all of them would be in ${middle}`
-      : `the furthest would be ${lightYears(other.furthest_ly)} away`;
+      : `the furthest would be ${lightYears(other.furthest_ly)} ${middle ? `from ${middle}` : 'away'}`;
   return `${how} would avoid ${flights}, and ${where}.`;
 }
 
@@ -1105,13 +1105,15 @@ const WHY_NOT = {
  * "2 stops would do, but further away: Port (17 ly) and Base (37 ly)." Null
  * when it found none. */
 export function fewerStopsText(
-  answer: Pick<HaulSellersAnswer, 'fewer_stops'>,
+  answer: Pick<HaulSellersAnswer, 'fewer_stops' | 'near_name' | 'system_name'>,
 ): string | null {
   const fewer = answer.fewer_stops;
   if (!fewer?.stations.length) return null;
+  // Not the way from stop to stop: how far off they are at all.
+  const middle = answer.near_name ?? answer.system_name;
   const names = fewer.stations.map((station) => {
     const about = [
-      lightYears(station.distance_ly),
+      `${lightYears(station.distance_ly)}${middle ? ` from ${middle}` : ''}`,
       ...(isLongFlight(station.distance_to_arrival_ls)
         ? [fromArrival(station.distance_to_arrival_ls)]
         : []),

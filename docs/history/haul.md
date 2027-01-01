@@ -610,14 +610,34 @@ which is built around Raven Colonial's own server.
   puts them in the order of the shortest way: in Haul, for each of two
   commanders who share the shopping out, for a carrier's load, on the map and
   in the list sent to EDMC. It begins where the one who shops is (for a load,
-  the one whose carrier it is) and ends where the list ends: at the carrier
-  the load is for, else at the building site. Where it is not known where they are, the page
-  says so and the way begins at the first stop. Every order is looked at (five
-  stops have 120) and its way added up as it is flown: there and back as often
-  as the ship's hold asks, and the flight in from the star each time, weighed
-  as Where to buy weighs it already (5,000 ls as 10 ly). Of orders
-  that are as long to a tenth of a light year, one that keeps the stations of a
+  the one whose carrier it is) and ends where the list ends: at the carrier the
+  load is for, else at the building site. Where it is not known where they are,
+  the page says so and the way begins at the first stop. Every order is looked
+  at (five stops have 120) and its way added up as it is flown: there and back
+  as often as the ship's hold asks, and the flight in from the star each time,
+  weighed as Where to buy weighs it already (5,000 ls as 10 ly). Of orders that
+  are as long to a tenth of a light year, one that keeps the stations of a
   system together is taken, and then the nearest first. With more than one load
-  two stations of one system can come apart, where that is shorter. A list that is in EDMC keeps its order, wherever they fly. The
-  sum is in `shortest-way.ts` alone, where it begins and ends in `in-order.ts`;
-  the site's answer, the plugin and what is sent are as they were.
+  two stations of one system can come apart, where that is shorter. A list that
+  is in EDMC keeps its order, wherever they fly. The sum is in
+  `shortest-way.ts` alone, where it begins and ends in `in-order.ts`; the
+  site's answer, the plugin and what is sent are as they were.
+- **The way from stop to stop, and the list ends at the carrier (1 January
+  2027; both the owner's yes).** The light years beside a stop are from the
+  stop before it, "92.1 ly from stop 3", and beside the first from where the
+  one who shops is; they add up to the whole that is said over them, which is
+  the way once through. Where nobody knows where they are, the first says how
+  far it is from where the search looked, by name, and is left out of the
+  whole. Every distance that is not of the way (a station that is no stop,
+  "further away", the table) is from where the search looked and says so. Where
+  the one who shops has a carrier of their own within the reach that was
+  searched, the list and its way end there and no longer at the building site,
+  in EDMC too, and the page says whose it is. Two commanders who
+  both take the whole list each get their own end. A carrier that is about to
+  jump counts as where it goes (its place is a new field of `GET
+  /api/v1/haul/carriers`, looked up already); the list in EDMC follows it once
+  it has jumped, as it did. A list sent before keeps its order and its end. The
+  plugin is as it was: lists for a carrier's load have ended so since December,
+  and 0.23.0, 0.25.0 and 0.25.5 were each tried on one by their own code. What
+  the list no longer says is that the goods go on from the carrier to the site:
+  Haul's top says that, once the carrier has all of it.

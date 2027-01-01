@@ -15,6 +15,7 @@ const buying = whereToBuyFrom(
   told.within_50 as HaulSellersAnswer,
   '2026-09-20T12:00:00Z',
   false,
+  [null, { ly: 0, from: 'stop 1' }],
 )!;
 
 describe('the stations Haul hands the map', () => {
@@ -56,6 +57,10 @@ describe('the stations Haul hands the map', () => {
     [
       'a place that is not one',
       (raw: string) => raw.replace(/"x":0/u, '"x":"0"'),
+    ],
+    [
+      'a way from nowhere',
+      (raw: string) => raw.replace(/"from":"stop 1"/u, '"f":1'),
     ],
     ['no account', (raw: string) => raw.replace('"account":', '"a":')],
   ])('are not read back from %s', (_, spoil) => {
