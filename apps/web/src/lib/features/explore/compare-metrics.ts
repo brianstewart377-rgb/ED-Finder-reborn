@@ -79,8 +79,8 @@ export interface CompareMetricOptions {
    * them comes first, and is what Find says. With none, each system's own
    * strongest stands in their place. */
   looking?: LookedFor;
-  /** Where the member is: what a system's distance is from where the searches
-   * they came from do not agree on a place. */
+  /** Where the member is, or whose place stands for it: what a system's distance is
+   * from where the searches they came from do not agree on a place. */
   from?: Readonly<{ from: string; place: Place }> | null;
   /** The member's own notes, by the system's id64. */
   notes?: Readonly<Record<string, string>>;
