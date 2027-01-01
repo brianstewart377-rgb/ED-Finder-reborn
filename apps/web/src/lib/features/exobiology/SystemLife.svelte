@@ -81,7 +81,9 @@
             {:else}<strong>{name}</strong>{/if}
             <span class="what"
               >{#if words}<span data-testid="system-life-kinds"
-                  >{words.said}{#if words.behind > 0}{' '}<button
+                  >{words.behind > 0
+                    ? `${words.said} `
+                    : words.said}{#if words.behind > 0}<button
                       type="button"
                       class="more"
                       aria-label={`and ${words.behind} more on ${name}: show them`}
