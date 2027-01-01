@@ -6,7 +6,7 @@
   // instead.
   import type { SystemDetail as SystemDetailData } from '$lib/api/client';
   import { starsAndPlanets } from '$lib/domain/stars-and-planets';
-  import { amount, economyLabel } from '$lib/features/explore/economy-words';
+  import { economyLabel, upToWords } from '$lib/features/explore/economy-words';
   import { createSystemEconomies } from '$lib/features/explore/system-economies.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import {
@@ -14,7 +14,10 @@
     countedSlots,
     countedSystemWords,
   } from '$lib/features/plan/counted-slots';
-  import { economyColour } from '$lib/features/plan/economy-presentation';
+  import {
+    asTheGameShows,
+    economyColour,
+  } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
   import { stellarPresentationSubtype } from '$lib/spatial/system-scene';
@@ -63,7 +66,7 @@
   const upTo = $derived(best?.numbers[0]?.ground_part ?? null);
   /** Between words, for who hears them. */
   const SPACE = ' ';
-  /** A gauge runs to 10, which is about as far as one body goes. */
+  /** A gauge runs to 1,000%: the game shows no more than 999%. */
   const FULL = 10;
 
   const star = $derived(
@@ -292,9 +295,9 @@
       {/if}
     {:else if best && upTo !== null}
       <Gauge
-        value={upTo}
-        max={Math.max(FULL, upTo)}
-        text={amount(upTo)}
+        value={asTheGameShows(upTo)}
+        max={FULL}
+        text={upToWords(upTo)}
         label={`${economyLabel(best.economies[0])}, up to`}
         means="up-to"
       />

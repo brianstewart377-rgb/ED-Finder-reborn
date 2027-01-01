@@ -23,7 +23,7 @@ describe('the gauge of a result', () => {
     const [first] = dialsOf(near.results[1], near.economy, page(near));
     expect(first).toMatchObject({
       label: 'up to',
-      text: '8.6',
+      text: '860%',
       max: 10,
     });
     expect(first.value).toBeCloseTo(8.6);
@@ -32,12 +32,12 @@ describe('the gauge of a result', () => {
 
   it('is the ground slots where every result comes to the same score, but for the best', () => {
     const figures = page(band);
-    expect(figures.level).toBe('9.8');
+    expect(figures.level).toBe('980%');
     const [best, second] = band.results;
     expect(dialsOf(second, band.economy, figures)).toEqual([
       { label: 'ground slots', text: '87+', value: 87, max: 87 },
     ]);
-    expect(dialsOf(best, band.economy, figures, true)[0].text).toBe('9.8');
+    expect(dialsOf(best, band.economy, figures, true)[0].text).toBe('980%');
   });
 
   it('is one for each of a pair, and the ground slots with none asked for', () => {
@@ -47,20 +47,25 @@ describe('the gauge of a result', () => {
         dial.text,
       ]),
     ).toEqual([
-      ['Industrial', '5.0'],
-      ['Refinery', '6.2'],
+      ['Industrial', '500%'],
+      ['Refinery', '620%'],
     ]);
     expect(dialsOf(none.results[0], none.economy, page(none), true)).toEqual([
       { label: 'ground slots', text: '152', value: 152, max: 152 },
     ]);
   });
 
-  it('never runs past its end: a score above 10 makes it longer for them all', () => {
-    const most = Math.max(
-      ...none.results.map((row) => row.card!.picks[0].numbers[0].ground_part),
+  it('shows what the game would: 999% at the most, and never past its end', () => {
+    const high = none.results.filter(
+      (row) => row.card!.picks[0].numbers[0].ground_part > 10,
     );
-    expect(most).toBeGreaterThan(10);
-    expect(page(none).upTo).toBeGreaterThanOrEqual(most);
+    expect(high.length).toBeGreaterThan(0);
+    // As a search for that economy shows it: none of these was recorded so high.
+    const asked = { economies: near.economy.economies };
+    for (const row of high)
+      expect(dialsOf(row, asked, page(near))).toEqual([
+        { label: 'up to', text: '999%', value: 9.99, max: 10 },
+      ]);
   });
 });
 
@@ -107,7 +112,7 @@ describe('what else a port there would have', () => {
     expect(isPure(best, band.economy)).toBe(true);
     expect(alsoThere(best, band.economy)).toBeNull();
     expect(isPure(second, band.economy)).toBe(false);
-    expect(alsoThere(second, band.economy)).toBe('also Industrial 1.4');
+    expect(alsoThere(second, band.economy)).toBe('also Industrial 140%');
     // With no economy asked for there is nothing to be pure of.
     expect(none.results.some((row) => isPure(row, none.economy))).toBe(false);
   });

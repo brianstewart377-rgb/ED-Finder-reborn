@@ -1,3 +1,4 @@
+import { economyPercent } from '$lib/features/plan/economy-presentation';
 import {
   cleanup,
   fireEvent,
@@ -27,7 +28,7 @@ import {
   SOL,
 } from './economy-fixtures';
 import {
-  amount,
+  upToWords,
   economyLabel,
   landableWords,
   orbitalWords,
@@ -289,7 +290,7 @@ describe('Find by economy on the Explore page', () => {
     // Each result says why it is good in one line.
     const first = rows()[0];
     expect(said(first.querySelector('[data-economy-summary]'))).toBe(
-      'Refinery up to 9.8 at HD 52057 16 i pure',
+      'Refinery up to 980% at HD 52057 16 i pure',
     );
     expect(first).toHaveTextContent('B (Blue-White) Star');
     for (const row of rows())
@@ -317,7 +318,7 @@ describe('Find by economy on the Explore page', () => {
       'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 ly',
     );
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-      'Refinery up to 9.8 at Col 285 Sector GD-F b26-1 2, also Industrial 1.4',
+      'Refinery up to 980% at Col 285 Sector GD-F b26-1 2, also Industrial 140%',
     );
 
     await fireEvent.click(screen.getByRole('button', { name: 'Purest' }));
@@ -412,7 +413,7 @@ describe('Find by economy on the Explore page', () => {
     );
     await waitFor(() =>
       expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-        'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2 pure pair',
+        'Industrial up to 500% · Refinery up to 620% at Col 285 Sector GD-F b26-1 2 pure pair',
       ),
     );
     const panel = await openPanel(rows()[0]);
@@ -496,11 +497,11 @@ describe('Find by economy on the Explore page', () => {
     await waitFor(() => expect(rows()).toHaveLength(10));
     const [best, second] = rows();
     expect(best.querySelector('h2')).toHaveTextContent('HD 52057');
-    expect(said(best.querySelector('.kit-gauge'))).toBe('9.8 up to');
+    expect(said(best.querySelector('.kit-gauge'))).toBe('980% up to');
     expect(rows().filter((row) => row.querySelector('h2'))).toEqual([best]);
     expect(said(second.querySelector('.kit-gauge'))).toBe('87+ ground slots');
     expect(
-      screen.getByText('All reach 9.8, so the gauges show ground slots.'),
+      screen.getByText('All reach 980%, so the gauges show ground slots.'),
     ).toBeVisible();
   });
 
@@ -880,7 +881,7 @@ describe('Find by economy on the Explore page', () => {
       within(panel).getByRole('heading', { name: 'Refinery at body 16 i' }),
     ).toBeInTheDocument();
     expect(said(panel)).toContain(
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
+      'On the ground: 120%. That is 80% for the link, +40% for major or pristine reserves in the system. Built as: Refinery hub.',
     );
     // The answer stands before the full sums, which are folded.
     const verdict = panel.querySelector('[data-why-verdict]')!;
@@ -947,10 +948,10 @@ describe('Find by economy on the Explore page', () => {
     await waitFor(() => expect(rows()).toHaveLength(10));
     const [first] = rows();
     // The list is the same for everybody. Of ten systems one is asked about.
-    expect(said(first)).toContain('Refinery up to 9.8 at');
+    expect(said(first)).toContain('Refinery up to 980% at');
     await waitFor(() =>
       expect(said(first.querySelector('[data-by-my-counts]'))).toBe(
-        'With your counts: Refinery up to 7.2 at body 6.',
+        'With your counts: Refinery up to 720% at body 6.',
       ),
     );
     expect(document.querySelectorAll('[data-by-my-counts]')).toHaveLength(1);
@@ -961,13 +962,13 @@ describe('Find by economy on the Explore page', () => {
     );
     const panel = await openPanel(first);
     expect(said(panel.querySelector('[data-you-counted]'))).toBe(
-      'You counted 2 ground slots at 1 body. That makes it Refinery up to 7.2 at body 6. In the list it goes by our own guess: Refinery up to 9.8 at body 16 i.',
+      'You counted 2 ground slots at 1 body. That makes it Refinery up to 720% at body 6. In the list it goes by our own guess: Refinery up to 980% at body 16 i.',
     );
     expect(
       within(panel).getByRole('heading', { name: 'Refinery at body 6' }),
     ).toBeInTheDocument();
-    expect(said(panel)).toContain('= up to 7.2');
-    expect(said(panel)).not.toContain('= up to 9.8');
+    expect(said(panel)).toContain('= up to 720%');
+    expect(said(panel)).not.toContain('= up to 980%');
     expect(
       within(panel).getByRole('link', { name: 'Plan here' }),
     ).toHaveAttribute(
@@ -989,7 +990,7 @@ describe('Find by economy on the Explore page', () => {
         'What that changes could not be worked out just now: the numbers here go by our own guess.',
       ),
     );
-    expect(said(panel)).toContain('= up to 9.8');
+    expect(said(panel)).toContain('= up to 980%');
   });
 
   it('shows another result in the same place, and gives the keyboard back to its line', async () => {
@@ -1051,7 +1052,7 @@ describe('Find by economy on the Explore page', () => {
     );
     // Its line names the two, in brief; "Why here?" has a part for each.
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-      'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3',
+      'Extraction up to 999% · Industrial up to 860% at Hypoae Ain RM-Z c27-18 A 3',
     );
     for (const row of rows().slice(0, 3)) {
       const panel = await openPanel(row);
@@ -1078,14 +1079,15 @@ describe('Find by economy on the Explore page', () => {
       // list, on the star's ball.
       for (const each of [...drawn(row), ...drawn(panel)])
         if (!each.matches('.star-ball')) expect(said(each)).not.toMatch(/\d/u);
-      expect(said(row)).toContain(`up to ${amount(numbers.ground_part)}`);
+      expect(said(row)).toContain(`up to ${upToWords(numbers.ground_part)}`);
       const text = said(panel);
       for (const figure of [
-        `Each facility adds ${amount(numbers.each_facility_adds)}.`,
-        `A port here starts with ${amount(numbers.port_starts_with)}.`,
-        `Up to ${amount(numbers.ground_part)}:`,
+        `Each facility adds ${economyPercent(numbers.each_facility_adds)}.`,
+        `A port here starts with ${economyPercent(numbers.port_starts_with)}.`,
+        `Up to ${upToWords(numbers.ground_part)}:`,
         ...card!.picks[0].also_at_that_port.map(
-          (other) => `${economyLabel(other.economy)} ${amount(other.value)}.`,
+          (other) =>
+            `${economyLabel(other.economy)} ${economyPercent(other.value)}.`,
         ),
         landableWords(card!.room),
         orbitalWords(card!.room),
@@ -1299,7 +1301,7 @@ describe('Find by economy on the Explore page', () => {
       "Teegarden's star M (Red dwarf) Star 12.43 ly",
     );
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-      "High Tech or Tourism up to 6.0 at Teegarden's star 2",
+      "High Tech or Tourism up to 600% at Teegarden's star 2",
     );
     // A system none of whose bodies are known says so on its line.
     const unknown = rows().find((row) => said(row).includes("Witch's Reach"))!;
@@ -1459,7 +1461,7 @@ describe('Find by economy on the Explore page', () => {
         'This list: up to 250 ly from where people live · the best 20,000 for Refinery · strongest Refinery body first',
       );
       expect(said(guide.querySelector('[data-guide-gauges]'))).toBe(
-        'All reach 9.8, so the gauges show ground slots.',
+        'All reach 980%, so the gauges show ground slots.',
       );
     });
 

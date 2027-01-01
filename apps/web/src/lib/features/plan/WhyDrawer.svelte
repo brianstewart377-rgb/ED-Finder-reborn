@@ -4,7 +4,7 @@
     isTopmostPopout,
     registerPopout,
   } from '$lib/components/popout-stack';
-  import { economyWords } from './economy-presentation';
+  import { economyWords, ruleSaid } from './economy-presentation';
   import { facilityName } from './facility-names';
   import {
     earnsWhenFinished,
@@ -280,9 +280,9 @@
           {@const rule = evaluation.explanations[ruleId]}
           {#if rule}
             <article class="rule">
-              <h4>{rule.id} · {rule.title}</h4>
+              <h4>{rule.id} · {ruleSaid(rule).title}</h4>
               <p class="rule-status">Status: {rule.status}</p>
-              <p>{rule.statement}</p>
+              <p>{ruleSaid(rule).statement}</p>
               <blockquote>{rule.quote}</blockquote>
               <p class="muted">
                 {rule.page === null ? 'Page not given' : `Page ${rule.page}`}

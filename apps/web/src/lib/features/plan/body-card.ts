@@ -22,6 +22,7 @@ import {
   placeName,
   type PlannerLocation,
 } from './locations';
+import { strengthsInPerCent } from './economy-presentation';
 import { facilitySlotKind, toPlanRequest, type PlannerModel } from './model';
 
 export const NOT_KNOWN = 'Not known';
@@ -561,7 +562,7 @@ const NOTE_WORDS: Readonly<Record<string, string>> = {
 function noteWords(note: EconomyNoteV1): string {
   return Object.hasOwn(NOTE_WORDS, note.code)
     ? NOTE_WORDS[note.code]
-    : note.message;
+    : strengthsInPerCent(note.message);
 }
 
 /**

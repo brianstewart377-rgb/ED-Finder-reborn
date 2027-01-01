@@ -3,10 +3,10 @@
   import Badge from '$lib/components/kit/Badge.svelte';
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import {
-    amount,
     economiesLabel,
     economyLabel,
     summaryPlaces,
+    upToWords,
   } from './economy-words';
   import { alsoThere, isPure, needsCare } from './result-figures';
   import Term from './Term.svelte';
@@ -69,7 +69,8 @@
             >{economyLabel(economy)}</span
           >
         {/each}
-        <span class="quiet">{UP_TO}</span><strong>{amount(item.upTo)}</strong>
+        <span class="quiet">{UP_TO}</span><strong>{upToWords(item.upTo)}</strong
+        >
       {/each}
       <span class="quiet">{AT}</span><span class="body"
         >{#if of}<span class="sr-only">{of}</span>{/if}{#if of}<span
