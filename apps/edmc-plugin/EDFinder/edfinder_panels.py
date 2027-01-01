@@ -241,8 +241,9 @@ class Clock(NamedTuple):
 
 
 class MinedRow(NamedTuple):
-    """One good that was mined, with its tons; what it gives; and how much of it the market wants. ``little``: too little."""
+    """One good that was mined, and its tons; what it gives; and how much of it the market wants. ``little``: too little."""
     name: str
+    tons: str
     figure: str
     wants: str
     little: bool = False
@@ -258,10 +259,13 @@ class Mined(NamedTuple):
     rows: "tuple[MinedRow, ...]" = ()
     total: "Optional[tuple[str, str]]" = None
     basis: "tuple[str, ...]" = ()
+    # What was sold of it already at this station, and its merits.
+    so_far: "Optional[tuple[str, str]]" = None
 
     def lines(self) -> "list[str]":
         """In plain lines: for EDMC's window, and for an overlay that draws no panels."""
-        parts = ("%s. %s" % (self.title, " ".join(self.why)), ", ".join(one for one in self.total or () if one), " ".join(self.basis))
+        parts = ("%s. %s" % (self.title, " ".join(self.why)), ", ".join(one for one in self.total or () if one),
+                 ": ".join(self.so_far or ()), " ".join(self.basis))
         return [part.strip() for part in parts if part.strip()]
 
 
@@ -469,7 +473,7 @@ def _after(panel: Panel, after: "tuple[str, str]", copied: bool) -> None:
     panel.pair("Next: %s" % name, "%s, copied" % far if copied and far else "copied" if copied else far)
 
 
-MINED_SHOWN = 6
+MINED_SHOWN = 8
 
 
 def _mined(panel: Panel, mined: Mined) -> None:
@@ -487,7 +491,9 @@ def _mined(panel: Panel, mined: Mined) -> None:
             panel.at_right(head, QUIET, edge)
         panel.y += ROW
         for one in mined.rows[:MINED_SHOWN]:
-            panel.words(fitted(one.name, 236 - wide(one.figure) - 10), WHITE)
+            # A long name is cut, and its tons are not.
+            tons = " %s" % one.tons
+            panel.words(fitted(one.name, 236 - wide(one.figure) - 10 - wide(tons)) + tons, WHITE)
             panel.at_right(one.figure, ORANGE, edges[0])
             panel.at_right(one.wants, RED if one.little else QUIET, edges[1])
             panel.y += ROW
@@ -503,6 +509,9 @@ def _mined(panel: Panel, mined: Mined) -> None:
             panel.lines(mined.total[1], WHITE)
     for basis in mined.basis:
         panel.lines(basis, QUIET, 3)
+    if mined.so_far is not None:
+        panel.rule()
+        panel.pair(*mined.so_far, QUIET, GREEN)
 
 
 def system_panel(told: Told) -> Panel:

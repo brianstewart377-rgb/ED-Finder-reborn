@@ -183,9 +183,9 @@ def test_bought_goods_are_passed_over_and_beside_mined_ones_they_are_told_apart(
     one.say(LEFT).mined(platinum=10).say(DOCKED)
     assert one.lines()[0] == "Merits for 10 of 50 t. Mined in this system, and it is your power's. Part of it was bought, and bought goods give none, players say."
     # Which of them went the game does not say: nothing is known of the rest.
-    one.say({**SALES[1], "Count": 20})
+    one.say({**SALES[1], "Count": 20, "AvgPricePaid": 200_000})
     assert one.lines() == ["Merits: not known. I do not know where this was mined: the journals on this PC do not say."]
-    one.say({**SALES[1], "Count": 30})
+    one.say({**SALES[1], "Count": 30, "AvgPricePaid": 200_000})
     assert one.lines() == []
     # They have mined that good, and this is bought all the same.
     one.say(buys)
@@ -321,7 +321,7 @@ def test_the_figure_for_the_real_run_is_what_the_real_run_gave(tmp_path):
     gave = sum(line["MeritsGained"] for line in RUN if line["event"] == "PowerplayMerits")
     assert gave == 10_754 and sum(sale["TotalSale"] for sale in SALES) == 27_715_095
     assert one.lines()[1:] == ["All 247 t: 28 M, about 10,800 merits", "Under attack: likely pays best. 1 merit for 2,560 credits. Measured in one member's sales."]
-    rows = {row.name: (row.figure, row.wants) for row in one.one.told().rows}
+    rows = {"%s %s" % row[:2]: (row.figure, row.wants) for row in one.one.told().rows}
     assert rows == {"Osmium 50 t": ("3,500", "10,000 t"), "Platinum 25 t": ("2,200", "10,000 t"), "Lowtemperaturediamond 13 t": ("1,400", "10,000 t"),
                     "Gold 59 t": ("1,300", "10,000 t"), "Palladium 47 t": ("1,100", "10,000 t"), "Tritium 36 t": ("860", "10,000 t"), "Painite 17 t": ("450", "10,000 t")}
     assert next(iter(rows)).startswith("Osmium"), "what gives most is first"
@@ -354,7 +354,7 @@ def test_a_market_that_wants_little_or_does_not_buy_it_says_so(tmp_path):
     market(tmp_path, {**osmium, "wants": 199})
     one = with_the_market(tmp_path, {"osmium": 50, "gold": 9})
     said = one.one.told()
-    assert [(row.name, row.figure, row.wants, row.little) for row in said.rows] == [("Osmium 50 t", "3,500", "199 t", True), ("Gold 9 t", "", "not bought", True)]
+    assert [("%s %s" % row[:2], row.figure, row.wants, row.little) for row in said.rows] == [("Osmium 50 t", "3,500", "199 t", True), ("Gold 9 t", "", "not bought", True)]
     assert one.lines()[1] == "All 50 t: 9.1 M, about 3,500 merits" and "It wants less than 4 times your load: the price may drop, players say." in one.lines()[2]
     market(tmp_path, {**osmium, "wants": 200})
     assert not with_the_market(tmp_path, {"osmium": 50}).one.told().rows[0].little
@@ -524,7 +524,7 @@ def test_nothing_runs_out_of_the_panel_and_no_word_is_cut(tmp_path, figures):
             if isinstance(item, panels.Words):
                 assert item.x >= 0 and item.x + panels.wide(item.text, item.size) <= panel.width, item
                 assert item.y + panels.PIXELS[item.size] <= high, item
-                assert "…" not in item.text or " t" not in told.title and item.text.startswith(("Low", "Meth")), item
+                assert "…" not in item.text or item.text.startswith(("Low Temp", "Methanol")) and item.text.endswith("… %s" % ("199 t" if item.text[0] == "L" else "120 t")), item
         # Words of one row do not run into each other.
         rows: dict = {}
         for item in panel.items:
