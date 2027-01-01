@@ -20,6 +20,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from edfinder_api import failures
 from edfinder_api import can_claim, claim_opens, factions, whose_colony
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log
@@ -198,7 +199,7 @@ async def get_can_claim(
     try:
         return answer_of(await asyncio.wait_for(work(), timeout=READ_TIMEOUT_SECONDS))
     except (TimeoutError, asyncpg.PostgresError) as exc:
-        log.warning("can-claim could not be read: %s", type(exc).__name__)
+        log.warning("can-claim could not be read: %s", failures.where(exc))
         raise HTTPException(503, NOT_NOW) from exc
 
 
@@ -222,7 +223,7 @@ async def get_claim_places(
     try:
         found = await asyncio.wait_for(work(), timeout=READ_TIMEOUT_SECONDS)
     except (TimeoutError, asyncpg.PostgresError) as exc:
-        log.warning("the places that sell a claim could not be read: %s", type(exc).__name__)
+        log.warning("the places that sell a claim could not be read: %s", failures.where(exc))
         raise HTTPException(503, NOT_NOW) from exc
     if found is None:
         raise HTTPException(404, "No such system.")
@@ -254,7 +255,7 @@ async def get_claim_opens(
     try:
         found = await asyncio.wait_for(work(), timeout=READ_TIMEOUT_SECONDS)
     except (TimeoutError, asyncpg.PostgresError) as exc:
-        log.warning("what a claim opens could not be read: %s", type(exc).__name__)
+        log.warning("what a claim opens could not be read: %s", failures.where(exc))
         raise HTTPException(503, NOT_NOW) from exc
     if found is None:
         raise HTTPException(404, NOTHING_KEPT)

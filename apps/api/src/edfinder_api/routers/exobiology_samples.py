@@ -24,6 +24,7 @@ import uuid
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
+from edfinder_api import failures
 from edfinder_api import changes, member_marks
 from edfinder_api.auth import require_same_origin
 from edfinder_api.config import limiter, log, settings
@@ -447,7 +448,7 @@ async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID) -> ExobiologyMy
             found = await my_samples.read(connection, account_id)
         result = await run_cpu_bound(my_samples_answer, found)
     except (asyncpg.exceptions.QueryCanceledError, my_samples.TooManyLines, CpuWorkBusy) as error:
-        log.warning("exobiology: a member's samples could not be read: %s", type(error).__name__)
+        log.warning("exobiology: a member's samples could not be read: %s", failures.where(error))
         raise HTTPException(503, NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_my_samples", (time.monotonic() - started) * 1000)
     return result

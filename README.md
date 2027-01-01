@@ -605,6 +605,31 @@ a minute, so a new build going live is no trouble. Each trouble is told once, an
 once more when it is over: what was wrong at the last look is kept in
 `/var/lib/edfinder/eddn-check.json`.
 
+And it fails when the API's own background work does. Two loops run inside the
+API for as long as it lives: the phone messages and the carrier reader. Each
+catches whatever goes wrong in a pass, writes a line to the API's log and goes
+round again a minute later, so either could fail for weeks while the site looked
+well. The API counts how often in a row each has failed and says so at
+`/api/metrics`; the check reads that on the machine itself and fails at three in
+a row, with the loop's name and the kind of error, file and line of the latest.
+What counts as one:
+
+- a pass that raised, for either loop (the database away, say);
+- for the carrier reader, a read that broke. A commander whose read broke is not
+  due again for a quarter of an hour, and the passes in between find nobody due,
+  so reads are counted in a row of their own: three broken reads, 30 to 45
+  minutes, with no read in between that reached one of its own endings. Frontier
+  being away or refusing is such an ending and no failure;
+- for the phone messages, a pass in which no member's rows could be read. That
+  includes a database so slow that every member's look-up passes its 20 seconds.
+
+One member's trouble among others who went through, and a phone that could not
+be told (a push company that is slow ends there), are counted and logged with
+their line, and fail nothing. It is well again when a pass, or a read, has gone
+through. The API's log lines about an error it caught name that file and line too
+(`edfinder_api/failures.py`), and never the error's own words, which can hold a
+member's data.
+
 The same half-hourly run asks systemd whether any of ED-Finder's timers has
 stopped. A timer that cannot start its job is marked failed and never goes
 off again until it is restarted; its job simply does not run, so nothing

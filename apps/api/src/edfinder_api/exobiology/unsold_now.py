@@ -45,6 +45,7 @@ import uuid
 
 import asyncpg
 
+from edfinder_api import failures
 from edfinder_api import changes
 from edfinder_api.exobiology import flown_past, my_samples, targets
 from edfinder_api.haul import heard
@@ -87,7 +88,7 @@ async def of(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id
             what = await my_samples.on_board(connection, account_id, commander_id, STATEMENT_TIMEOUT_MS)
         lasts = LASTS
     except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError, my_samples.TooManyLines) as error:
-        log.warning("exobiology: what is unsold could not be read for the plugin: %s", type(error).__name__)
+        log.warning("exobiology: what is unsold could not be read for the plugin: %s", failures.where(error))
     _kept[account_id, commander_id] = _Kept(stands, now + lasts, what)
     return what
 
@@ -140,7 +141,7 @@ async def before_here(connection: asyncpg.Connection, account_id: uuid.UUID, who
                 and int(system) <= targets.BIGGEST_ID else []
             here = Here(system, samples, names, sum(one.biological > len(taken.get(str(one.body_id), ())) for one in counted))
     except (asyncpg.PostgresError, asyncpg.InterfaceError, OSError, TimeoutError) as error:
-        log.warning("exobiology: what was sampled before could not be read for the plugin: %s", type(error).__name__)
+        log.warning("exobiology: what was sampled before could not be read for the plugin: %s", failures.where(error))
         return None
     _here[account_id, whose.commander_id] = (stands, time.monotonic() + LASTS, here)
     return here
@@ -177,5 +178,5 @@ async def not_sent_from(connection: asyncpg.Connection, account_id: uuid.UUID, j
     try:
         return await heard.silent_since(connection, account_id, journal_fid, found.since)
     except asyncpg.PostgresError as error:
-        log.warning("exobiology: which PC does not send could not be read for the plugin: %s", type(error).__name__)
+        log.warning("exobiology: which PC does not send could not be read for the plugin: %s", failures.where(error))
         return []

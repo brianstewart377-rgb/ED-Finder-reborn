@@ -20,6 +20,7 @@ import asyncpg
 import redis.asyncio as aioredis
 from fastapi import HTTPException
 
+from edfinder_api import failures
 from edfinder_api.config import settings
 from edfinder_api.state import (
     get_pool_singleton, get_readonly_pool_singleton, get_redis_singleton, metrics, set_redis,
@@ -55,7 +56,7 @@ def _cache_failed(doing: str, error: BaseException) -> None:
     log.warning(
         'the cache could not be %s (%s); answers are worked out afresh until it can. '
         '%d cache failures since the API started.',
-        doing, type(error).__name__, metrics['cache_errors'],
+        doing, failures.where(error), metrics['cache_errors'],
     )
 
 
@@ -134,7 +135,7 @@ async def connect_cache_when_it_is_back() -> None:
         except Exception as error:
             wait = min(wait * 2.0, _CACHE_RETRY_LONGEST_SECONDS)
             log.warning('the cache is still away (%s); trying again in %.0f s',
-                        type(error).__name__, wait)
+                        failures.where(error), wait)
             continue
         set_redis(client)
         log.info('the cache was reached after the API had started without it; answers are kept again')
