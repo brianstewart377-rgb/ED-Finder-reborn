@@ -240,6 +240,31 @@ class Clock(NamedTuple):
     share: Optional[float]
 
 
+class MinedRow(NamedTuple):
+    """One good that was mined, with its tons; what it gives; and how much of it the market wants. ``little``: too little."""
+    name: str
+    figure: str
+    wants: str
+    little: bool = False
+
+
+class Mined(NamedTuple):
+    """What edfinder_mining.py says of the hold. ``good``: it gives merits, or none; None where that is not known. ``heads``:
+    over the rows; ``total``: what all of it pays, and its merits; ``basis``: what that goes by."""
+    title: str
+    good: Optional[bool]
+    why: "tuple[str, ...]" = ()
+    heads: "tuple[str, str, str]" = ("", "", "")
+    rows: "tuple[MinedRow, ...]" = ()
+    total: "Optional[tuple[str, str]]" = None
+    basis: "tuple[str, ...]" = ()
+
+    def lines(self) -> "list[str]":
+        """In plain lines: for EDMC's window, and for an overlay that draws no panels."""
+        parts = ("%s. %s" % (self.title, " ".join(self.why)), ", ".join(one for one in self.total or () if one), " ".join(self.basis))
+        return [part.strip() for part in parts if part.strip()]
+
+
 class Told(NamedTuple):
     """All that the panel of the system can say. ``here``: the planet they are at, or have
     just mapped; ``spots``: the others, the best first; ``nothing``: what is said where there
@@ -265,6 +290,8 @@ class Told(NamedTuple):
     fuel: str = ""
     # What is worth mapping for the map's own pay, in words, and how far that is.
     to_map: "tuple[str, str]" = ("", "")
+    # What they mined, and whether it gives merits here. Then nothing is said of the system but what is at the foot.
+    mined: Optional[Mined] = None
 
 
 class Stock(NamedTuple):
@@ -442,8 +469,52 @@ def _after(panel: Panel, after: "tuple[str, str]", copied: bool) -> None:
     panel.pair("Next: %s" % name, "%s, copied" % far if copied and far else "copied" if copied else far)
 
 
+MINED_SHOWN = 6
+
+
+def _mined(panel: Panel, mined: Mined) -> None:
+    colour = WHITE if mined.good is None else GREEN if mined.good else RED
+    for row in wrapped(mined.title, panel.inner, 2, LARGE):
+        panel.words(row, colour, size=LARGE)
+        panel.y += TITLE_ROW - 5
+    for number, why in enumerate(mined.why):
+        panel.lines(why, QUIET if mined.good or number else WHITE, 6)
+    if mined.rows:
+        panel.rule()
+        edges = (PAD + 236, panel.right)
+        panel.words(mined.heads[0], QUIET)
+        for head, edge in zip(mined.heads[1:], edges, strict=True):
+            panel.at_right(head, QUIET, edge)
+        panel.y += ROW
+        for one in mined.rows[:MINED_SHOWN]:
+            panel.words(fitted(one.name, 236 - wide(one.figure) - 10), WHITE)
+            panel.at_right(one.figure, ORANGE, edges[0])
+            panel.at_right(one.wants, RED if one.little else QUIET, edges[1])
+            panel.y += ROW
+        more = len(mined.rows) - MINED_SHOWN
+        panel.lines("%d more kind%s of goods" % (more, "" if more == 1 else "s") if more > 0 else "", QUIET)
+    if mined.total is not None:
+        panel.rule()
+        # Both ends of a figure do not fit beside the credits.
+        if wide(mined.total[1]) <= panel.inner // 2:
+            panel.pair(*mined.total, ORANGE, WHITE)
+        else:
+            panel.lines(mined.total[0], ORANGE)
+            panel.lines(mined.total[1], WHITE)
+    for basis in mined.basis:
+        panel.lines(basis, QUIET, 3)
+
+
 def system_panel(told: Told) -> Panel:
     panel = Panel()
+    if told.mined is not None:
+        _mined(panel, told.mined)
+        if told.stop is not None:
+            panel.rule()
+            _stop(panel, told.stop)
+        _fuel(panel, told.fuel)
+        _foot(panel, told.clocks, told.unsold, told.buyer, told.perhaps_sold)
+        return panel
     if told.stop is not None:
         _stop(panel, told.stop)
     elif told.came_for:

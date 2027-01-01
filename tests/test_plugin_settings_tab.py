@@ -91,7 +91,7 @@ class Over:
     solid_words = "How solid the panels are, % (empty: 80)"
 
     def __init__(self, there: bool):
-        self.is_there, self.ticked = there, True
+        self.is_there, self.ticked, self.begun = there, True, False
         # The second panel, which starts unticked.
         self.way = types.SimpleNamespace(ticked=lambda: False)
 
@@ -131,6 +131,7 @@ def tab(monkeypatch):
     for name in ("_sender", "_target", "_tracker", "_route", "_newer", "_this_pc", "_life"):
         monkeypatch.setattr(plugin.wiring, name, None)
     monkeypatch.setattr(plugin.wiring, "_srv", plugin.Srv(lambda: config))
+    monkeypatch.setattr(plugin.wiring, "_mining", plugin.Mining(lambda: config, lambda: None))
     monkeypatch.setattr(plugin.wiring, "scaled", lambda parent, wide: wide)
     monkeypatch.setattr(page, "scaled", lambda parent, wide: wide)
 
@@ -175,7 +176,7 @@ def test_no_row_is_longer_than_the_longest_was_before_the_srvs_box_came(tab, ove
 def test_every_box_has_one_plain_line_under_it_set_in(tab, overlay):
     frame = tab(overlay)
     laid = rows(frame)
-    assert len(boxes(frame)) == (8 if overlay else 6)
+    assert len(boxes(frame)) == (9 if overlay else 7)
     for box in boxes(frame):
         under = laid.get(box.at["row"] + 1, [])
         assert len(under) == 1 and under[0].kind == "Label" and set_in(under[0]), box.words
@@ -221,6 +222,21 @@ def test_without_an_overlay_the_line_about_one_stands_by_itself_at_the_edge(tab)
     assert line.at["padx"] == 10 and line.at["columnspan"] == 2 and line.options["wraplength"] == page.WIDE
     # With one it is not there: the box for it is, with its own line.
     assert not [one for one in tab(True).inside if one.words == plugin.NO_OVERLAY]
+
+
+@pytest.mark.parametrize("overlay", [False, True])
+def test_the_box_about_mining_starts_ticked_and_ok_keeps_what_they_choose(tab, overlay):
+    frame = tab(overlay)
+    box = next(one for one in boxes(frame) if one.words == page.MINING_BOX)
+    (line,) = rows(frame)[box.at["row"] + 1]
+    assert line.words == ("In EDMC's main window, and over the game with \"Draw what to do here\" ticked. Nothing is sent." if overlay
+                          else "In EDMC's main window. Nothing is sent.")
+    assert frame.ui["mining_var"].get() == 1 and plugin.wiring._mining.on()
+    frame.ui["mining_var"].set(0)
+    page.prefs_changed("Test Commander One", False)
+    assert not plugin.wiring._mining.on() and tab(overlay).ui["mining_var"].get() == 0
+    # What it shows, and that nothing of it is sent, stands with the rest in full.
+    assert "Nothing of it is sent" in page.MINING_MEANS
 
 
 @pytest.mark.parametrize("overlay", [False, True])

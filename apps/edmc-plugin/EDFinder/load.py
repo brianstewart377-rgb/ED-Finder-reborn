@@ -123,6 +123,7 @@ it uses:
 - edfinder_unsold.py: what the samples on board would pay, and where to sell them;
 - edfinder_srv.py: the warning before an SRV runs out of fuel: never sent;
 - edfinder_way.py: what the second panel over the game goes by: never sent;
+- edfinder_mining.py: whether what you mined gives merits where you dock: never sent;
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
@@ -183,7 +184,7 @@ def _own_file(name: str) -> Any:
 
 # The files nothing works without, each after those it uses: it finds them loaded.
 NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_maps", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
-          "edfinder_unsold", "edfinder_srv", "edfinder_way", "edfinder_sending",
+          "edfinder_unsold", "edfinder_srv", "edfinder_way", "edfinder_mining", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_flight", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
 # After the first that is not there, no other is tried.
@@ -199,6 +200,7 @@ if WHOLE:
     from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
     from edfinder_journal import _capi_time, fleet_carrier_event
     from edfinder_life import KIND_NAMES, Life
+    from edfinder_mining import Mining
     from edfinder_missed import Missed, Taken
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
     from edfinder_target import NextTarget
@@ -210,7 +212,7 @@ if WHOLE:
     from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_fuel, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
-        _life_changed, _map_choice, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
+        _life_changed, _map_choice, _mining_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
 
 # These the rest works without.
 tracker = _own_file("tracker")
@@ -231,6 +233,7 @@ def plugin_start3(plugin_dir: str) -> str:
     wiring._unsold = Unsold()
     wiring._this_pc = ThisPC(_config, wiring._ticked)
     wiring._srv = Srv(_config, changed=_show_srv)
+    wiring._mining = Mining(_config, _journal_folder, changed=_mining_changed)
     if route is not None:
         wiring._route = route.Route(_ask_route, _settings, safe_address, _config, _game_running,
                                     explores=lambda: _explore_choice().on(), wants_unsold=wiring._wants_unsold,
@@ -256,6 +259,7 @@ def plugin_start3(plugin_dir: str) -> str:
                             _settings, _tell, _choice(), explore=_explore_choice(), carrier=_carrier_choice(),
                             unread=_unread(), kept=Taken(_config))
     wiring._sender.carriers = wiring._carriers
+    wiring._sender.mining = wiring._mining
     wiring._banks = wiring._sender.banks = Banks(_config)
     if _explore_choice().on():
         wiring._sender.kept.begin(time.time())
@@ -282,7 +286,7 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._route.on_sampled = wiring._life.elsewhere
         wiring._route.on_copied = lambda: wiring._ui.update(to_sell_at=None)
     if wiring._over is not None:
-        wiring._life.on_note = wiring._flight.on_note = wiring._over.note
+        wiring._life.on_note = wiring._flight.on_note = wiring._mining.on_note = wiring._over.note
     wiring._sender.start()
     wiring._target.start()
     wiring._follower.start()
@@ -356,6 +360,8 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
             wiring._target.follow(fid)
         if wiring._life is not None:
             wiring._life.follow(fid)
+        if wiring._mining is not None and not is_beta:
+            wiring._mining.follow(fid, state)
     wiring._now_in(entry)
     if is_beta and fid and wiring._follower is not None:
         # The journals are read here by themselves (edfinder_follow.py), and know a beta by what the

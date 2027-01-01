@@ -56,6 +56,10 @@ key and what you have ticked are in EDMC's settings and not in that folder, so t
 stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
 main window says so, and nothing is sent.
 
+New in version 0.26.0: nothing more is sent. If you are pledged to a power and mine, the plugin says as you
+dock whether your hold gives merits there, why not and where it would, and about how many (**Mining for merits**,
+below). Its box in the **ED-Finder** tab starts ticked.
+
 New in version 0.25.5: one thing more is sent, the game's own note that a jump was boosted. It goes only
 with **Send my exploration to ED-Finder** ticked. If you had that ticked before, it goes only after you
 have pressed **Save** in EDMC's settings once (**Send your exploration**, below). The rest happens on
@@ -532,6 +536,46 @@ both write the same Status.json, so a map opened in one can hide the panel in th
 
 How solid it is goes by the same figure as the first. The older EDMCOverlay has no second panel: there nothing
 changes, ticked or not. Nothing more is sent for it, and ED-Finder is asked nothing more.
+
+### Mining for merits
+
+For who is pledged to a power and mines. When you dock with goods that you mined, the plugin says whether selling
+them there gives merits. It says so in a few lines in EDMC's main window and, with **Draw what to do here over the game** ticked, in the
+panel over the game in the place of the system's planets. While you follow stops to buy at, those keep their place.
+
+- **Merits: yes**, and why: mined in this system, or in reach of this free system. Once you have opened the market it
+  adds what all of it pays, and about how many merits that is. The panel over the game also has each good by itself, with its
+  merits and how much of it the market wants.
+- **No merits for this hold**, in red, with where you mined it and where it does pay. A short note at the top says
+  **Do not sell here for merits**.
+- **Merits for 120 of 256 t**: the rest was mined elsewhere, bought, or is of no known place.
+- **Merits: not known**: it does not know where the hold was mined, or the goods were on a carrier or in another of
+  your ships, or the place may have changed hands since: that happens on Thursdays at 7:00 UTC. It never says no where it does not know.
+- **Keep what you mined in the ship**, docked at a carrier: players say that goods which were on a carrier give no merits.
+
+**The rule** is what players say, and all who wrote it down agree. Frontier never has:
+
+- In a system that a power holds, yours or another: mine and sell in the **same system**.
+- In a free system: mine in a system that your own power holds as **Fortified**, within 20 ly of it, or as a
+  **Stronghold**, within 30 ly of it.
+
+Sales in a system of your own power were measured. Of another power's system and of a free one there is only the players' word, and
+where an enemy Stronghold Carrier is, they say that there are none.
+
+**About how many.** Merits follow the credits of the sale, whatever the good. Your own power's system gives 1 merit for 2,560 credits
+while it is under attack, and 1 merit for 4,100 credits while it is quiet. Both were measured in a member's own sales (38 sales, 2026).
+Under attack means that at least half as much was done against the system this week as for it; quiet, less than a tenth. Between the
+two it shows both ends. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
+measured. For another power's system nobody has measured it, so there is no figure. If the market wants less than four
+times your load, the price may drop as you sell.
+
+**How it knows where you mined.** The game writes that nowhere. It writes one line for each ton your refinery makes, and the plugin
+counts those by the system you were in. When EDMC starts it reads the journals of the last 14 days on this PC for it. What you
+mined longer ago is not known, nor what you mined on another PC, unless it is the very same tons of the same good that this PC
+last saw in your hold. At each start of the game its own list of your hold is held beside the count.
+
+Nothing of it is sent, and ED-Finder is asked nothing for it. Its box, **Mining for merits**, is in the **ED-Finder** tab. It starts ticked, as it
+says nothing to who is not pledged or has not mined. It is silent at building sites too, where you deliver.
 
 ### Before your SRV runs out of fuel
 
