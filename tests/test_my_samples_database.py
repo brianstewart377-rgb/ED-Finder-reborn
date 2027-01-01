@@ -138,7 +138,9 @@ def test_both_deaths_of_an_evening_are_read_as_the_lines_say_and_agree_with_the_
     # To the target list none of them is sampled: the four planets are to be sampled again.
     left = {one["body_name"] for each in (first, second) for one in each["samples"] if not one["taken_again"]}
     places = {(int(place[0]), place[1]): f"{place[2]} {place[3]}" for place in (j.YU_P_D4, j.WU_F_A2, j.WU_F_A3, j.YR_U_3)}
-    assert there.kept == {} and {places[one] for one in there.lost} == left == set(places.values())
+    assert {places[one] for one in there.lost} == left == set(places.values())
+    # Sampled there is only what the other commander has on board, on one of the four.
+    assert {one: list(species) for one, species in there.kept.items()} == {(int(j.YR_U_3[0]), j.YR_U_3[1]): ["osseus_03"]}
     assert all(one["taken"] == [] for one in holdings(site, upload.THEIRS))
 
 
