@@ -4,13 +4,19 @@ import { describe, expect, it } from 'vitest';
 import {
   anotherOne,
   chooses,
+  everyNoPlace,
+  everySeen,
   goneBy,
+  hasPlace,
   lastHeard,
   placeIsOld,
   seenThere,
   staysWith,
   whereNow,
+  whoseItIs,
+  whyNoPlace,
   whyOld,
+  type NoPlace,
   type Seen,
 } from './last-seen';
 import type { Chosen } from './whose-place';
@@ -295,5 +301,167 @@ describe('what the pages say of it', () => {
     expect(says('stopped', 5)).toBe('Two');
     expect(says('stopped', 15)).toBeUndefined();
     expect(says('not known', 15)).toBeUndefined();
+  });
+});
+
+describe('one of two commanders has no known system', () => {
+  const nowhere = (play: Play, more: Partial<NoPlace> = {}): NoPlace => ({
+    commander: 'Test Commander Two',
+    fid: 'Two',
+    plays: seen('Two', play).plays,
+    explored: 0,
+    told: '',
+    ...more,
+  });
+  /** One was seen two days ago; of Two no system is known. */
+  const state = (one: Play, two: Play, more: Partial<NoPlace> = {}) => ({
+    each: [seen('One', one, 2 * 24 * 60)],
+    without: [nowhere(two, more)],
+  });
+  const goes = (
+    { each, without }: ReturnType<typeof state>,
+    picked: Chosen | null = null,
+    begun: Chosen | null = null,
+  ) => whoseItIs(each, without, picked, begun);
+
+  it('goes by the one who plays, and not by the place of the one who does not', () => {
+    for (const one of ['stopped', 'not known'] as const) {
+      const gone = goes(state(one, 'plays'));
+      expect(gone?.fid, one).toBe('Two');
+      // There is no place to measure from, and no other one's is taken.
+      expect(gone && hasPlace(gone), one).toBe(false);
+    }
+  });
+
+  it('goes by the one with a place while the other one does not play', () => {
+    for (const one of PLAYS)
+      for (const two of ['stopped', 'not known'] as const)
+        expect(goes(state(one, two))?.fid, `${one} ${two}`).toBe('One');
+  });
+
+  it('goes, where both play, by the one who explored last, and else by the one with a place', () => {
+    expect(goes(state('plays', 'plays'))?.fid).toBe('One');
+    expect(goes(state('plays', 'plays', { explored: NOW }))?.fid).toBe('Two');
+  });
+
+  it('stays with the other one where their name was pressed, until anybody starts or stops', () => {
+    const now = state('stopped', 'plays');
+    const all = [...now.each, ...now.without];
+    expect(goes(now, chooses(all, 'One'))?.fid).toBe('One');
+    // Pressed before the other one began to play: that is over.
+    const then = state('stopped', 'stopped');
+    const before = chooses([...then.each, ...then.without], 'One');
+    expect(goes(then, before)?.fid).toBe('One');
+    expect(goes(now, before)?.fid).toBe('Two');
+    // Something begun for One before is over likewise.
+    expect(goes(now, null, before)?.fid).toBe('Two');
+  });
+
+  it('is the same rule as before among those with a place', () => {
+    for (const each of [both('plays', 'stopped', 'Two'), []])
+      expect(whoseItIs(each, [], null, null)).toBe(goneBy(each, null, null));
+  });
+
+  it('reads them from the site, each with whether EDMC said a system', () => {
+    const one = {
+      system: { id64: '1', name: 'Sol' },
+      seen_at: '2026-12-22T20:00:00Z',
+      commander: 'Test Commander One',
+      journal_fid: 'F1000001',
+    };
+    const two = {
+      commander: 'Test Commander Two',
+      journal_fid: 'F1000002',
+      plays: { now: true, since: '2026-12-24T19:00:00Z', pc: 'laptop' },
+      told_at: '2026-12-24T19:51:00Z',
+    };
+    const answer = { ...one, commanders: [one, two] };
+    expect(everySeen(answer).map(({ fid }) => fid)).toEqual(['F1000001']);
+    expect(everyNoPlace(answer)).toEqual([
+      {
+        commander: 'Test Commander Two',
+        fid: 'F1000002',
+        plays: two.plays,
+        explored: 0,
+        told: '2026-12-24T19:51:00Z',
+      },
+    ]);
+    // One commander alone is not named. Seen somewhere, nothing is missing.
+    expect(everyNoPlace({ plays: two.plays })).toEqual([
+      { commander: null, fid: null, plays: two.plays, explored: 0, told: '' },
+    ]);
+    expect(everyNoPlace({ system: one.system, seen_at: one.seen_at })).toEqual(
+      [],
+    );
+    expect(everyNoPlace(undefined)).toEqual([]);
+  });
+});
+
+describe('what to do where no system is known', () => {
+  const TICK_IT = /\btick it\b|\bTick "Tell/u;
+  const laptop = { now: true, since: '2026-12-24T19:00:00Z', pc: 'laptop' };
+  const one = (more: Partial<NoPlace>): NoPlace => ({
+    commander: 'Test Commander Two',
+    fid: 'Two',
+    plays: null,
+    explored: 0,
+    told: '',
+    ...more,
+  });
+
+  it('never says to tick the box where EDMC has said a system: it is ticked', () => {
+    const { what, todo } = whyNoPlace(
+      one({ plays: laptop, told: new Date(NOW - 9 * MINUTE).toISOString() }),
+      NOW,
+    );
+    expect(what).toBe(
+      'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system.',
+    );
+    expect(todo).toMatch(
+      /^EDMC said a system 9 minutes ago that nobody has reported yet/u,
+    );
+    expect(todo).toContain(
+      '"Tell ED-Finder which system I\'m in" is ticked and working.',
+    );
+    expect(todo).toContain('Fly one jump with EDMC running');
+    // The other box by the words it has in EDMC, and the PC it is on.
+    expect(todo).toContain(
+      '"Send my exploration to ED-Finder" is ticked on the laptop too',
+    );
+    expect(todo).not.toMatch(TICK_IT);
+    // The same of one who has stopped, and of a member with one commander.
+    for (const who of [
+      one({ told: '2026-12-24T10:00:00Z' }),
+      one({ commander: null, told: '2026-12-24T10:00:00Z' }),
+    ])
+      expect(whyNoPlace(who, NOW).todo).not.toMatch(TICK_IT);
+  });
+
+  it('names the PC of the one who plays, and says both what to do with the box empty and with it ticked', () => {
+    const { todo } = whyNoPlace(one({ plays: laptop }), NOW);
+    expect(todo).toBe(
+      'No system has come from EDMC on the laptop. Look there in EDMC\'s Settings, on the ED-Finder tab. If "Tell ED-Finder which system I\'m in" is not ticked, tick it and press OK. If it is ticked, fly one jump with EDMC running.',
+    );
+    expect(
+      whyNoPlace(one({ commander: null, plays: { ...laptop, pc: null } }), NOW),
+    ).toEqual({
+      what: 'You are playing, and ED-Finder does not know in which system.',
+      todo: expect.stringMatching(
+        /^No system has come from EDMC\. Look there/u,
+      ),
+    });
+  });
+
+  it('says of one who does not play where it comes from, and not that they play', () => {
+    for (const plays of [null, { ...laptop, now: false }]) {
+      const named = whyNoPlace(one({ plays }), NOW);
+      expect(named.what).toBe(
+        'ED-Finder does not know where Test Commander Two is.',
+      );
+      expect(named.todo).toContain('upload their journals on the Account page');
+      const alone = whyNoPlace(one({ plays, commander: null }), NOW);
+      expect(alone.what).toBe('ED-Finder does not know where you are.');
+      expect(alone.todo).toContain('If it is ticked, fly one jump');
+    }
   });
 });

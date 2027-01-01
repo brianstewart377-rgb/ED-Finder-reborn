@@ -1158,6 +1158,33 @@ describe('the front page of a member', () => {
       }));
     });
 
+    it("is not about the other one's flight where the one who plays has no known system, and says whose is missing", async () => {
+      const played = seen(second, 0, false, 3000);
+      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+        ...played,
+        commanders: [
+          played,
+          {
+            commander: first.commander!,
+            journal_fid: first.journal_fid!,
+            plays: { now: true, since: '2026-12-14T20:00:00Z', pc: 'laptop' },
+            told_at: new Date(NOW.valueOf() - 9 * 60_000).toISOString(),
+          },
+        ],
+      });
+      render(HomeNow);
+      const said = await screen.findByTestId('now-place-not-known');
+      expect(said).toHaveTextContent(
+        `${first.commander} is playing on the laptop, and ED-Finder does not know in which system.`,
+      );
+      expect(screen.queryByTestId('now-flight')).toBeNull();
+      await fireEvent.click(
+        within(said).getByRole('button', { name: 'What to do' }),
+      );
+      expect(said).toHaveTextContent('is ticked and working');
+      expect(said.textContent).not.toMatch(/tick it|Tick "Tell/u);
+    });
+
     it('is about where that one goes next, with the build as a tile', async () => {
       keepNextTargets(TARGETS, NOW, first.journal_fid!);
       buildOf(second.journal_fid!, 6 * 24);

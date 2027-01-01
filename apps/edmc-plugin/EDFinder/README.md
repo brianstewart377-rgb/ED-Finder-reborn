@@ -190,6 +190,9 @@ clipboard, to paste into the game's galaxy map.
 
 ED-Finder's pages go by that too: with two commanders they start from the place of the
 one you are playing, and say so. It is known while you play and not written down.
+Where ED-Finder has no system for the one you are playing, the pages say that, and
+what to do on which PC. They do not start from your other commander's place unless
+you press that one's name.
 
 ## What to do in the system you are in
 

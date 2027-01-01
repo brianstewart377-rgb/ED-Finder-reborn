@@ -36,15 +36,15 @@ export const isAtIt = (
 /** The list of the one whose place is gone by. */
 export const listOf = (
   route: Pick<MyRouteState, 'before' | 'theirs'>,
-  who: Seen | null,
+  who: Pick<Seen, 'fid'> | null,
 ) => route.before(route.theirs(who?.fid));
 
 /** Whether anybody flies from shop to shop: the one who is gone by, or another of
  *  theirs who is in the game now. */
 export const isShopping = (
   route: Pick<MyRouteState, 'before' | 'theirs'>,
-  who: Seen | null,
-  each: readonly Seen[],
+  who: Pick<Seen, 'fid' | 'explored'> | null,
+  each: readonly Pick<Seen, 'fid' | 'explored' | 'plays'>[],
 ): boolean =>
   [who, ...each.filter((one) => one.plays?.now)].some((one) => {
     const list = listOf(route, one);

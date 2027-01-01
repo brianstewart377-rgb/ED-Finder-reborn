@@ -44,7 +44,13 @@
   const lastSeen = createLastSeen(() =>
     route.routes.some((one) => one.kind === 'buying' && isOpen(one)),
   );
-  const shopping = $derived(isShopping(route, lastSeen.chosen, lastSeen.each));
+  // One who plays counts whether their system is known or not.
+  const shopping = $derived(
+    isShopping(route, lastSeen.chosen ?? lastSeen.noPlace, [
+      ...lastSeen.each,
+      ...lastSeen.without,
+    ]),
+  );
 </script>
 
 <div class="haul-bar">

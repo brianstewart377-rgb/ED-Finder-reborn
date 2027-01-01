@@ -50,6 +50,7 @@
   import { timeZone } from '$lib/features/map/flight-log.svelte';
   import { createTrips } from '$lib/features/map/trips.svelte';
   import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
+  import PlaceNotKnown from '$lib/features/last-seen/PlaceNotKnown.svelte';
   import { lastStop, tripToEnd } from '$lib/features/trips-ahead/flown';
   import { lookWhileOpen } from '$lib/marks/account-marks';
   import { newsPutAway } from '$lib/marks/news-marks';
@@ -162,6 +163,11 @@
   });
   const deciding = $derived(builds.isPending || (!waited && !lastSeen.settled));
   const who = $derived(lastSeen.chosen);
+  /** The one the page goes by plays, or EDMC said a system for them, and nobody
+   * knows which system it is. Not for one who has never sent anything. */
+  const playsNowhere = $derived(
+    Boolean(lastSeen.noPlace?.plays?.now || lastSeen.noPlace?.told),
+  );
   let was = $state<Lead | null>(null);
   const lead = $derived(
     deciding
@@ -426,6 +432,13 @@
   </div>
 {/if}
 <TripWaits {route} />
+<!-- The one who plays has no known system: no card here is about the other one's
+     place in their stead. -->
+{#if !deciding && playsNowhere}
+  <div class="kit-panel nowhere" data-testid="now-place-not-known">
+    <PlaceNotKnown where={lastSeen} />
+  </div>
+{/if}
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
 <!-- There is no year behind who has sent no journal yet. -->
 {#if hasJournals(journals.data)}<YearNow {now} />{/if}
@@ -549,6 +562,14 @@
 {/snippet}
 
 <style>
+  .nowhere {
+    margin-bottom: 0.9rem;
+    padding: 0.6rem 0.9rem;
+  }
+  .nowhere :global(.place-not-known) {
+    margin: 0;
+    font-size: 0.95rem;
+  }
   .now {
     display: grid;
     gap: 0.9rem;
