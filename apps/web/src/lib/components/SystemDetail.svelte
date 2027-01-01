@@ -44,9 +44,14 @@
   import { systemOverviews } from '$lib/features/plan/overview';
   import { SNAPSHOT_SOL_ID64 } from '$lib/persistence/storage';
   import { colonyProjects } from '$lib/persistence/stores';
-  import { lifeOfBody } from '$lib/features/exobiology/system-life';
+  import {
+    LIFE_ID,
+    lifeComesFirst,
+    lifeOfBody,
+  } from '$lib/features/exobiology/system-life';
   import { createSystemLife } from '$lib/features/exobiology/system-life.svelte';
   import SystemLife from '$lib/features/exobiology/SystemLife.svelte';
+  import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
   import PassOn from '$lib/features/explore/PassOn.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { windowRem } from '$lib/look/window-width';
@@ -288,6 +293,7 @@
   /** What lives here, for one who is signed in: the site knows of no planet's
    * life for anybody else. */
   const life = createSystemLife(() => String(id64));
+  const onPhone = createOnPhone();
   const lifeAt = (bodyKey: string): string | null =>
     life.life ? lifeOfBody(life.life, bodyKey) : null;
   /** From them and their carriers, and always from Sol: with nothing known of
@@ -409,6 +415,27 @@
     ),
   );
   const lived = $derived(livedIn(seen, colony));
+  /** On a phone Life stands straight under the star, where nobody lives in the
+   * system and there is life to sample: that is what a member opens its page
+   * for from EDMC, and it was on the second screen. Not while it is still being
+   * asked whether somebody lives there: it would move once that is known. */
+  const lifeFirst = $derived(
+    onPhone.current &&
+      !(mayBeLived && seenPorts.isPending) &&
+      lifeComesFirst(life.life, lived !== null),
+  );
+  // A link to "#life" (the Exobiology page has one) is followed once the answer
+  // is there: it comes after the page, so the browser finds nothing to go to.
+  let wentToLife = false;
+  $effect(() => {
+    if (wentToLife || !life.life || tab !== 'overview') return;
+    if (typeof window === 'undefined' || window.location.hash !== `#${LIFE_ID}`)
+      return;
+    wentToLife = true;
+    void tick().then(() =>
+      document.getElementById(LIFE_ID)?.scrollIntoView({ block: 'start' }),
+    );
+  });
   // How many people live there, and since when: for who has the system.
   const people = createQuery(() => ({
     queryKey: queryKeys.populationSince(accountId ?? '', id64),
@@ -740,6 +767,9 @@
         onbody={showBody}
         ontab={activateTab}
       />
+      {#if lifeFirst}
+        <SystemLife id={LIFE_ID} of={life} onbody={showBody} />
+      {/if}
       <!-- At a desk, a column at the side. On a phone the member's own notes
            come here, and what is known of the system last. -->
       <div class="beside">
@@ -856,8 +886,11 @@
         {headingId}
         onSourceChange={updateFactsSource}
       />
-      <!-- It comes late, and pushes nothing down but the member's history. -->
-      <SystemLife of={life} onbody={showBody} />
+      <!-- It comes late, and pushes nothing down but the member's history. On a
+           phone it may stand under the star instead (`lifeFirst`). -->
+      {#if !lifeFirst}
+        <SystemLife id={LIFE_ID} of={life} onbody={showBody} />
+      {/if}
       {#if history}
         <YourHistory {history} bodies={detail.data.bodies} />
       {/if}

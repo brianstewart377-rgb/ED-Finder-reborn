@@ -16,6 +16,10 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-system.json';
 import recordedOpen from '../../../../cypress/fixtures/journeys/exobiology-system-not-counted.json';
 import {
+  KINDS_FOLDED,
+  kindsInWords,
+  kindsOnPlanet,
+  lifeComesFirst,
   lifeInAll,
   lifeOfBody,
   lifeOnPlanet,
@@ -80,6 +84,86 @@ describe('the words', () => {
     expect(lifeOnPlanet({ ...THREE, kinds: [] })).toBe('3 life signals');
   });
 
+  it('name every kind a planet is known to have, and fold only on a phone', () => {
+    const seven = kindsOnPlanet(SEVEN)!;
+    expect(seven).toEqual({
+      names: [
+        'Stratum Tectonicas',
+        'Cactoida Vermis',
+        'Tussock Virgam',
+        'Clypeus Margaritus',
+        'Concha Renibus',
+        'Fungoida',
+        'Bacterium',
+      ],
+      more: 0,
+    });
+    expect(kindsInWords(seven, false)).toEqual({
+      said: 'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida and Bacterium',
+      behind: 0,
+    });
+    expect(KINDS_FOLDED).toBe(4);
+    expect(kindsInWords(seven, true)).toEqual({
+      said: 'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus',
+      behind: 3,
+    });
+    // One name alone is never folded away: five are said in full, six fold.
+    const of = (names: number, more = 0) =>
+      kindsInWords({ names: seven.names.slice(0, names), more }, true);
+    expect(of(5)).toEqual({
+      said: 'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus and Concha Renibus',
+      behind: 0,
+    });
+    expect(of(6).behind).toBe(2);
+    // Signals that no map has named yet are counted behind the names.
+    expect(of(2, 3)).toEqual({
+      said: 'Stratum Tectonicas, Cactoida Vermis and 3 more',
+      behind: 0,
+    });
+    expect(of(6, 1).behind).toBe(3);
+    expect(kindsOnPlanet({ ...SEVEN, biological_signals: 9 })).toMatchObject({
+      more: 2,
+    });
+  });
+
+  it('leave one line where nothing is named for sure, or only one kind is', () => {
+    // "Likely": like other planets, not by a map.
+    expect(kindsOnPlanet(THREE)).toBeNull();
+    expect(kindsOnPlanet({ ...THREE, kinds: [] })).toBeNull();
+    expect(
+      kindsOnPlanet({ ...SEVEN, kinds: SEVEN.kinds.slice(0, 1) }),
+    ).toBeNull();
+    // A name that is only likely is not among those that are known.
+    const mixed = [
+      ...SEVEN.kinds.slice(0, 2),
+      { name: 'Bacterium Aurasus', known: false },
+    ];
+    expect(kindsOnPlanet({ ...SEVEN, kinds: mixed })).toEqual({
+      names: ['Stratum Tectonicas', 'Cactoida Vermis'],
+      more: 5,
+    });
+  });
+
+  it('put Life first on a phone only where nobody lives and something is left to sample', () => {
+    expect(lifeComesFirst(real, false)).toBe(true);
+    expect(lifeComesFirst(null, false)).toBe(false);
+    // Somebody lives there, by the page or by the answer itself.
+    expect(lifeComesFirst(real, true)).toBe(false);
+    expect(lifeComesFirst({ ...real, lived_in: true }, false)).toBe(false);
+    // Nobody has counted any life, or all of it is sampled.
+    expect(
+      lifeComesFirst({ ...open, planets: open.planets.slice(1) }, false),
+    ).toBe(false);
+    const done = real.planets.map((one) => ({ ...one, done: true }));
+    expect(lifeComesFirst({ ...real, planets: done }, false)).toBe(false);
+    expect(
+      lifeComesFirst(
+        { ...real, planets: [real.planets[0], ...done.slice(1)] },
+        false,
+      ),
+    ).toBe(true);
+  });
+
   it('say what became of what they sampled there, on whichever PC', () => {
     const stratum = { name: 'Stratum Tectonicas', fate: 'sold' as const };
     const of = (
@@ -130,12 +214,43 @@ describe('the panel', () => {
     const rows = within(shown).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('A 4');
-    expect(rows[0]).toHaveTextContent('Stratum Tectonicas and 6 more');
+    // At a desk every kind the map names is there, and nothing to unfold.
+    expect(within(rows[0]).getByTestId('system-life-kinds')).toHaveTextContent(
+      'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida and Bacterium',
+    );
+    expect(screen.queryByTestId('system-life-more')).toBeNull();
+    expect(rows[1]).toHaveTextContent('Likely Bacterium Aurasus and 2 more');
     expect(rows[0]).toHaveTextContent('Not walked on: 1 in 10');
     await fireEvent.click(within(rows[1]).getByRole('button', { name: 'A 7' }));
     expect(onbody).toHaveBeenCalledExactlyOnceWith(THREE.body_id);
     expect(screen.queryByTestId('system-life-open')).toBeNull();
     expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it('folds a long row of kinds on a phone, and one press shows them all', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 40rem)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    render(SystemLife, { id64: real.system.id64 });
+    const [row] = within(await panel()).getAllByRole('listitem');
+    const kinds = () => within(row).getByTestId('system-life-kinds');
+    expect(kinds().textContent!.replace(/\s+/gu, ' ')).toBe(
+      'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus and 3 more',
+    );
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    // It is called by the words on it, and what they are of comes after.
+    await fireEvent.click(
+      within(row).getByRole('button', {
+        name: 'and 3 more on A 4: show them',
+      }),
+    );
+    expect(kinds()).toHaveTextContent(
+      'Stratum Tectonicas, Cactoida Vermis, Tussock Virgam, Clypeus Margaritus, Concha Renibus, Fungoida and Bacterium',
+    );
+    expect(screen.queryByTestId('system-life-more')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('names the planets nobody has counted, and what is sampled already', async () => {
