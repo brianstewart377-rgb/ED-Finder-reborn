@@ -228,6 +228,27 @@ describe('keys for the EDMC plugin on the Account page', () => {
     expect(document.body.textContent).not.toContain(secret);
   });
 
+  it('says beside the grey Make a key what is missing, in a box that is empty', async () => {
+    vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+    render(PluginKeysPanel);
+    await screen.findByText('You have no keys yet.');
+    const box = screen.getByLabelText<HTMLInputElement>('Name for the new key');
+    const key = screen.getByTestId('make-plugin-key');
+    // No grey example in the box: it looked filled in.
+    expect(box.value).toBe('');
+    expect(box.placeholder).toBe('');
+    expect(key).toBeDisabled();
+    expect(key).toHaveAccessibleDescription(
+      'Type a name for this PC first, for example “gaming PC”.',
+    );
+    expect(screen.getByTestId('plugin-key-why')).toBeVisible();
+
+    await fireEvent.input(box, { target: { value: 'laptop' } });
+    expect(key).toBeEnabled();
+    expect(screen.queryByTestId('plugin-key-why')).toBeNull();
+    expect(key).not.toHaveAccessibleDescription();
+  });
+
   it('asks for a fresh sign-in when the site wants one', async () => {
     vi.mocked(api.getPluginKeys).mockResolvedValue([]);
     vi.mocked(api.makePluginKey).mockRejectedValue(
