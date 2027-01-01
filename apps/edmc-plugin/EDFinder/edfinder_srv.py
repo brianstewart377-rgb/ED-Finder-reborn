@@ -11,6 +11,8 @@ What it goes by, all of it the game's own, on this PC:
 - the journal: ``LaunchSRV`` with the SRV's type, ``DockSRV``, ``SRVDestroyed``, ``Died``,
   ``Embark`` and ``Disembark`` with ``SRV`` true, ``Synthesis`` of fuel, and ``ShieldState``. That
   line does not say whose shields: it counts while they sit in the SRV, by the two above.
+- EDMC's own count of the raw materials in the hold, handed over with each line of the journal:
+  of it only the two that SRV Refuel takes (``NEEDS``), to say whether fuel can be made.
 
 What the game writes nowhere is how much a full tank holds. A Scorpion's reads ``FULL_KNOWN``
 when it is full, as one player read it in the game. For a type that is not in that list the fullest
@@ -41,6 +43,8 @@ on the clock, in and out. So four minutes are counted, and no more is promised; 
 says to get out. On foot the samples are safe: they can walk to the ship and leave the SRV behind.
 It ends when the shields are up again, when the tank's reading goes up,
 when the SRV is docked or gone, and with a death.
+A count that has stood at its end in the seat for ``LONG_OVER_SECONDS`` is
+no longer shown: the game stopped writing, or it would have said that the SRV is gone.
 
 An SRV that is docked keeps the fuel it had, so one that was put away nearly empty comes out
 nearly empty: the first reading after a launch says so. A fresh SRV's shields come up some
@@ -103,6 +107,9 @@ TANK_MOST = 5.0
 # From the shields' drop to the end, in the seat: the shorter of the two that were seen. With so
 # few seconds left it says to get out.
 SECONDS, GET_OUT_SECONDS = 240.0, 30.0
+# A count that has stood at its end in the seat for so long is no longer shown: the game would
+# have written long since that the SRV is gone, so it is the game that stopped writing.
+LONG_OVER_SECONDS = 60.0
 # How fast the fuel goes is measured only after so long in the seat and so much burnt; and that is
 # low too when it leaves fewer minutes than this.
 RATE_AFTER_SECONDS, RATE_AFTER_TONNES, LOW_MINUTES = 120.0, 0.001, 10.0
@@ -120,11 +127,18 @@ AMBER, ALARM = "#ffd54a", "#ff3d2e"
 # or the tank reads empty, and the tank is low; the shields are down and no reading says how the
 # tank is.
 LOW, KNOCK, OUT, CHECK = "low", "knock", "out", "check"
+# The journal's lines that are read.
+EVENTS = frozenset({"LaunchSRV", "DockSRV", "SRVDestroyed", "Died", "ShieldState", "Embark", "Disembark", "Synthesis", "Shutdown"})
 # And before any of the shields: so little fuel that it is large and red, with no count yet.
 NEARLY = "nearly"
 WHERE = "Right panel > Inventory > Synthesis"
 # The name the game gives it there, and what its plainest kind takes.
-RECIPE = "SRV Refuel: 1 sulphur and 1 phosphorus"
+NEEDS = (("sulphur", 1), ("phosphorus", 1))
+TAKES = " and ".join("%d %s" % (count, name) for name, count in NEEDS)
+RECIPE = "SRV Refuel: %s" % TAKES
+# With what EDMC counts of those in the hold: all that it takes is there, or one of them is not.
+HAVE = "You have %s"
+LACK = "You have %s: SRV Refuel needs " + TAKES
 LOW_TITLE = "SRV fuel low: make fuel (right panel > Inventory > Synthesis)"
 NEARLY_TITLE = "SRV FUEL NEARLY GONE"
 MINUTES_LEFT = "about %d minute%s left"
@@ -144,6 +158,8 @@ CHECK_TITLE, CHECK_ON_FOOT = "SRV shields down: check its fuel", "SRV shields do
 GET_OUT_TITLE = "GET OUT NOW: %s until the SRV blows up"
 MAKE = "Make fuel now: right panel > Inventory > Synthesis > SRV Refuel"
 WALK = "Or get out and walk to your ship. The timer stops while you are on foot."
+# The same where no fuel can be made: there is no "or".
+WALK_ONLY = "Get out and walk to your ship. The timer stops while you are on foot."
 STAY_OUT = "Do not get back in unless you make fuel at once"
 SAFE = "Walk to your ship: your samples are safe on foot"
 GET_OUT_LINE = "The timer stops while you are on foot. Walk to your ship."
@@ -166,7 +182,8 @@ class Alert(NamedTuple):
     CHECK. ``left``: seconds of the count, and ``waits`` while they are on foot. ``share``: how full
     the tank is, of one; ``minutes``: how long that lasts, and ``guessed`` where that is the first
     guess and not what was measured; ``worth``: what the samples on board would pay, in words;
-    ``stored``: it left the ship with a tank that was low already."""
+    ``stored``: it left the ship with a tank that was low already; ``have``: how many they have of
+    each material in ``NEEDS``, in that order, or None where EDMC did not say."""
     kind: str
     left: float = 0.0
     waits: bool = False
@@ -177,6 +194,7 @@ class Alert(NamedTuple):
     # Of a knock: the tank is above the member's "low" too.
     fine: bool = True
     guessed: bool = False
+    have: "Optional[tuple[int, ...]]" = None
 
     @property
     def red(self) -> bool:
@@ -201,6 +219,19 @@ class Alert(NamedTuple):
         whole = round(self.minutes)
         return under if whole < 1 else (guessed if self.guessed else measured) % (whole, "" if whole == 1 else "s")
 
+    def lacks(self) -> bool:
+        """They are known not to have what SRV Refuel takes."""
+        return self.have is not None and any(count < need for count, (_, need) in zip(self.have, NEEDS, strict=True))
+
+    def materials(self) -> str:
+        """"You have sulphur 291, phosphorus 282", or which of them they have none of; nothing where
+        EDMC did not say."""
+        if self.have is None:
+            return ""
+        if self.lacks():
+            return LACK % " and ".join("no %s" % name for count, (name, need) in zip(self.have, NEEDS, strict=True) if count < need)
+        return HAVE % ", ".join("%s %d" % (name, count) for count, (name, _) in zip(self.have, NEEDS, strict=True))
+
     def title(self) -> str:
         """In the largest letters, with the time left: what is seen first on getting back in."""
         left = clock_words(self.left)
@@ -218,15 +249,21 @@ class Alert(NamedTuple):
 
     def do(self) -> "tuple[str, ...]":
         """What to do, a line for each thing."""
-        if self.kind in (LOW, KNOCK):
+        lacks, has = self.lacks(), self.materials()
+        if self.kind == KNOCK:
             return ()
+        if self.kind == LOW:
+            # Quiet, and said early: there is time to fetch what is missing.
+            return (has,) if lacks else ()
         if self.kind == NEARLY:
-            return (MAKE, RECIPE)
+            return (has,) if lacks else tuple(filter(None, (MAKE, RECIPE, has)))
         if self.hurry():
             return (GET_OUT_LINE,)
+        # "Make fuel now" is not said to somebody who cannot: what they lack, and the other way out.
+        make = (has, WALK_ONLY) if lacks else tuple(filter(None, (MAKE, has, WALK)))
         if self.kind == OUT:
-            return (STAY_OUT, SAFE) if self.waits else (MAKE, WALK)
-        return (IF_EMPTY_ON_FOOT, SAFE) if self.waits else (IF_EMPTY % clock_words(self.left), MAKE, WALK)
+            return tuple(filter(None, (STAY_OUT, has if lacks else "", SAFE))) if self.waits else make
+        return tuple(filter(None, (IF_EMPTY_ON_FOOT, has if lacks else "", SAFE))) if self.waits else (IF_EMPTY % clock_words(self.left), *make)
 
     def tank(self) -> str:
         """"About 22% of a tank of fuel left, enough for some 12 minutes"; nothing where no reading
@@ -353,6 +390,8 @@ class Srv:
         # journal gives it at the launch: None where it gave none.
         self.premium = False
         self.ident: Optional[int] = None
+        # How many they have of each material in ``NEEDS``, as EDMC counts them; None until it said.
+        self.have: "Optional[tuple[int, ...]]" = None
         # Why it is red, and the seconds that were left when they last sat down or it began.
         self.why = ""
         self.left = 0.0
@@ -484,15 +523,23 @@ class Srv:
     def _keep(self) -> None:
         self.config().set(FULL_SETTING, json.dumps(self.fullest, sort_keys=True))
 
-    def entry(self, entry: Any) -> None:
-        """A line of the journal, as EDMC hands it over."""
+    def entry(self, entry: Any, raw: Any = None) -> None:
+        """A line of the journal, as EDMC hands it over; and with it EDMC's own count of the raw
+        materials in the hold, by their names in small letters, which is read and kept nowhere else."""
         if not self.wanted or not isinstance(entry, dict):
             return
+        have = self.have
+        if isinstance(raw, dict):
+            # Nothing in it at all: EDMC has not read the game's list yet.
+            counts = tuple(raw.get(name) for name, _ in NEEDS)
+            have = None if not raw else tuple(one if isinstance(one, int) and not isinstance(one, bool) and one > 0 else 0 for one in counts)
         event = entry.get("event")
-        if event not in ("LaunchSRV", "DockSRV", "SRVDestroyed", "Died", "ShieldState", "Embark", "Disembark", "Synthesis", "Shutdown"):
+        if have == self.have and event not in EVENTS:
             return
         with self.lock:
-            self._entry(event, entry, self.clock())
+            self.have = have
+            if event in EVENTS:
+                self._entry(event, entry, self.clock())
         self._tell()
 
     def _entry(self, event: str, entry: dict, now: float) -> None:
@@ -629,26 +676,32 @@ class Srv:
             nearly = gone or (measured is not None and measured < LOW_MINUTES)
             near = self.inside or (self.out and self.on_foot)
             found = None
-            if self.why and (share is None or gone or self.why == FUEL):
+            left = self.left - (now - self.since if self.inside and self.since is not None else 0.0)
+            # At its end in the seat for long, and no line of the game said that the SRV is gone: the
+            # game stopped writing. No "GET OUT NOW: 0:00" for hours; what the tank last read is
+            # still said.
+            stale = bool(self.why) and left <= -LONG_OVER_SECONDS
+            if stale and share is None:
+                pass
+            elif self.why and not stale and (share is None or gone or self.why == FUEL):
                 # It says what the tank's reading says: out of fuel, or that nothing is known of it.
-                left = self.left - (now - self.since if self.inside and self.since is not None else 0.0)
-                found = Alert(CHECK if share is None else OUT, max(0.0, left), not self.inside, share, stored=self.stored)
+                found = Alert(CHECK if share is None else OUT, max(0.0, left), not self.inside, share, stored=self.stored, have=self.have)
             elif not near:
                 pass
             elif nearly:
                 # Before the knock's line: "fuel is fine" is not said of a tank with ten minutes in it.
-                found = Alert(NEARLY, share=share, minutes=minutes, stored=self.stored, guessed=guessed)
+                found = Alert(NEARLY, share=share, minutes=minutes, stored=self.stored, guessed=guessed, have=self.have)
             elif self.why:
                 # A knock: there is fuel, and nothing is counted.
                 found = Alert(KNOCK, share=share, fine=not low)
             elif low:
-                found = Alert(LOW, share=share, minutes=minutes, guessed=guessed)
+                found = Alert(LOW, share=share, minutes=minutes, guessed=guessed, have=self.have)
         return found._replace(worth=worth()) if found is not None and found.red else found
 
     def _tell(self) -> None:
         """Only when what is said has changed, but for the seconds of the count."""
         found = self.warning()
-        said = None if found is None else (found.kind, found.waits, found.hurry(), found.title() if not found.counts else "", found.tank())
+        said = None if found is None else (found.kind, found.waits, found.hurry(), found.title() if not found.counts else "", found.tank(), found.materials())
         if said != self.said:
             self.said = said
             self.changed()
