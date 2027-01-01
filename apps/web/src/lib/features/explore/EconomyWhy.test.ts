@@ -776,4 +776,30 @@ describe('the slots the member counted in the game', () => {
       show(next, economy).why.querySelector('[data-you-counted]'),
     ).toBeNull();
   });
+
+  it('say that the figure needs a slot in orbit where none was counted', () => {
+    const { results, economy } = recorded('refinery-near-sol');
+    const [system] = results;
+    const { body } = system.card!.picks[0];
+    const counting = (orbital_slots: number) => {
+      cleanup();
+      const record = plannerToRecord({
+        system_id64: system.id64,
+        sites: [],
+        slots: { [body.id]: { orbital_slots, surface_slots: 4 } },
+      });
+      colonyProjects.set({
+        version: 3,
+        state: { projects: { [record.id]: record } },
+      });
+      return show(system, economy).why.querySelector('[data-you-counted]');
+    };
+    expect(body.is_landable).toBe(true);
+    expect(said(counting(0))).toBe(
+      'You counted 4 ground slots and no orbital slots at body 2. The sum below needs one free slot in orbit at body 2 for the port, and you counted none. With the port on the ground it takes one ground slot, and the figure is lower.',
+    );
+    expect(said(counting(1))).toBe(
+      'You counted 4 ground slots and 1 orbital slot at body 2.',
+    );
+  });
 });

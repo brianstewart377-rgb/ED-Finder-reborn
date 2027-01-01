@@ -10,6 +10,7 @@ import {
   countedHereWords,
   countedSlots,
   countedSystemWords,
+  noOrbitWords,
 } from './counted-slots';
 import { plannerToRecord, type SlotCounts } from './model';
 
@@ -57,6 +58,25 @@ describe('the slots a member counted', () => {
         HERE,
       ),
     ).toBeNull();
+  });
+
+  it('say that the figure needs a slot in orbit, only where none was counted', () => {
+    const body = { name: 'Sol 3', is_landable: true };
+    expect(noOrbitWords(at('1', 4, 0)?.at('1'), body)).toBe(
+      'The sum below needs one free slot in orbit at Sol 3 for the port, and you counted none. With the port on the ground it takes one ground slot, and the figure is lower.',
+    );
+    // Where nothing can stand on the ground there is nothing more to say.
+    for (const is_landable of [false, null])
+      expect(
+        noOrbitWords(at('1', null, 0)?.at('1'), { ...body, is_landable }),
+      ).toBe(
+        'The sum below needs one free slot in orbit at Sol 3 for the port, and you counted none.',
+      );
+    // One slot is enough, and a body not counted in orbit is not known.
+    expect(noOrbitWords(at('1', 4, 1)?.at('1'), body)).toBeNull();
+    expect(noOrbitWords(at('1', 4, null)?.at('1'), body)).toBeNull();
+    expect(noOrbitWords(at('1', 4, 0)?.at('2'), body)).toBeNull();
+    expect(noOrbitWords(undefined, body)).toBeNull();
   });
 
   it('stand for the whole system only once every body is counted', () => {

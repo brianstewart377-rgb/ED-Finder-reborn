@@ -14,6 +14,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import PlainTextResponse
 
+from edfinder_api import failures
 from edfinder_api.config import settings
 from edfinder_api.deps import get_pool
 from edfinder_api.models import HealthResponse
@@ -108,4 +109,7 @@ async def metrics_endpoint():
         '# TYPE ed_finder_uptime_seconds gauge',
         f'ed_finder_uptime_seconds {uptime:.0f}',
     ])
+    # The API's own loops (the carrier reader, the phone messages): the Pi's
+    # half-hourly check reads these lines (deploy/eddn_check.py).
+    lines.extend(failures.metric_lines())
     return '\n'.join(lines) + '\n'

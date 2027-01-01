@@ -14,7 +14,7 @@ tests/test_my_samples_database.py holds the two together.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import uuid
@@ -127,6 +127,25 @@ STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
 }
 
 
+# The same member on another evening: the first commander sampled on two planets of
+# one system and on one of another, and died on foot four minutes before their
+# newest line.
+DIED_STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
+    FIRST: [
+        sale(["Stratum Tectonicas", "Frutexa Acus"], "2026-08-14T20:10:00Z"),
+        scanned(WU_F_A2, "2026-12-22T18:02:00Z", WasMapped=False),
+        sampled("Frutexa Acus", WU_F_A2, "2026-12-22T18:30:00Z", logged=True),
+        scanned(WU_F_A3, "2026-12-22T18:40:00Z", WasMapped=False),
+        sampled("Concha Labiata", WU_F_A3, "2026-12-22T19:05:00Z", logged=False),
+        scanned(YU_P_D4, "2026-12-22T19:20:00Z", WasDiscovered=False, WasMapped=False),
+        sampled("Stratum Tectonicas", YU_P_D4, "2026-12-22T19:50:00Z", logged=False),
+        changed(DIED, "2026-12-22T20:00:00Z"),
+        changed(RECOVER, "2026-12-22T20:04:00Z"),
+    ],
+    SECOND: STORY[SECOND],
+}
+
+
 def row(line: dict[str, Any], commander: uuid.UUID = FIRST) -> dict[str, Any]:
     """The line as ``EVENTS_SQL`` gives it."""
     fields = {key: value for key, value in line.items() if key not in ("timestamp", "event")}
@@ -224,9 +243,24 @@ def carried_by(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST, upload
                said: tuple[datetime, ...] = ()) -> my_samples.Carried:
     """One commander's, with the hole in their journals if there is one, and
     when they ``said`` that nothing was on board."""
-    mine = my_samples.carried(rows(lines, commander), said=said)
+    died = [at] if (at := my_samples.last_death_at(rows(lines, commander))) else []
+    mine = my_samples.carried(rows(lines, commander), died, said=said)
     hole = hole_of(lines, mine, unsold_scans(lines, mine, commander), uploaded=uploaded)
-    return my_samples.carried(rows(lines, commander), hole=hole, said=said) if hole else mine
+    return my_samples.carried(rows(lines, commander), died, hole=hole, said=said) if hole else mine
+
+
+def taken_from(lines: list[dict[str, Any]], mine: my_samples.Carried, read_to: datetime | None,
+               commander: uuid.UUID = FIRST, uploaded: bool = True,
+               said: tuple[datetime, ...] = ()) -> my_samples.Taken | None:
+    """What ``my_samples._taken`` makes of one commander's last death."""
+    mine_rows = rows(lines, commander)
+    found = my_samples.to_tell_taken(my_samples.taken(mine_rows, mine, said), read_to)
+    if found is None:
+        return None
+    died = found.death.at
+    hole = hole_of(lines, mine.until[died], [], died - timedelta(microseconds=1), uploaded)
+    return my_samples.to_tell_taken(my_samples.taken(
+        mine_rows, my_samples.carried(mine_rows, [died], hole, said), said), read_to) if hole else found
 
 
 def walked_on(lines: list[dict[str, Any]]) -> frozenset[tuple[str, str]]:
@@ -261,6 +295,9 @@ def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[
         for one in sorted((one for one in lines if one["event"] == "Scan"), key=written_at):
             names[(str(one["SystemAddress"]), str(one["BodyID"]))] = (one["BodyName"], one["StarSystem"])
         scans += unsold_scans(lines, carried[commander], commander)
+    went = {one: lost for one, lines in story.items() if (lost := taken_from(
+        lines, carried[one], read_to[one], one, uploaded, (said or {}).get(one, ())))}
     return my_samples.Read(
         {one: NAMES[one] for one in story}, read_to, carried, scans, names, lived_in,
-        {one: FIDS[one] for one in story}, unseen=unseen, walked=walked_on([one for lines in story.values() for one in lines]))
+        {one: FIDS[one] for one in story}, unseen=unseen, walked=walked_on([one for lines in story.values() for one in lines]),
+        taken=went)

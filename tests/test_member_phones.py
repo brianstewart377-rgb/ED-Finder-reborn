@@ -404,7 +404,7 @@ def test_one_members_trouble_is_nobody_elses(database, companies, monkeypatch, c
     monkeypatch.setattr(due, "of_member", broken)
     caplog.set_level(logging.INFO, "ed_finder")
     assert passes(database, NOW, each=companies.said) == [[(FIREFOX, CAN_JUMP)]]
-    assert "one member's could not be looked up (DivisionByZeroError)" in caplog.text and str(MINE) not in caplog.text
+    assert "one member's could not be looked up (DivisionByZeroError sqlstate=22012 at " in caplog.text and str(MINE) not in caplog.text
     # And one phone's is no other's.
     monkeypatch.setattr(due, "of_member", whole)
     sending = push.hand_in
@@ -416,7 +416,7 @@ def test_one_members_trouble_is_nobody_elses(database, companies, monkeypatch, c
     monkeypatch.setattr(push, "hand_in", odd)
     a_jump(database, THEIRS, OTHER, NOW - 4 * MINUTE)
     assert passes(database, NOW + MINUTE, each=companies.said) == [[(CHROME, CAN_JUMP)]]
-    assert "one phone could not be told (RuntimeError)" in caplog.text
+    assert "one phone could not be told (RuntimeError at " in caplog.text
 
 
 def test_two_sites_at_once_tell_it_once(database, companies):

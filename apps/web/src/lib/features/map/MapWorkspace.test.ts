@@ -1567,16 +1567,53 @@ describe('Where I am, on the map', () => {
     ]);
   });
 
+  it('marks nobody as the one who plays where that one has no known system, and says whose is missing', async () => {
+    aMember();
+    says({
+      ...seen(ALPHA),
+      commanders: [
+        {
+          ...seen(ALPHA),
+          commander: 'Test Commander One',
+          journal_fid: 'F1000001',
+          plays: { now: false, since: NOW(), pc: null },
+        },
+        {
+          commander: 'Test Commander Two',
+          journal_fid: 'F1000002',
+          plays: { now: true, since: NOW(), pc: 'laptop' },
+          told_at: NOW(),
+        },
+      ],
+    });
+    open('/map');
+    const map = await theMap();
+    // The other one is on the map as the other one, and not as where they are.
+    await waitFor(() =>
+      expect(map.namesIn('My other commander')).toEqual(['Alpha Centauri']),
+    );
+    expect(map.namesIn(mine)).toEqual([]);
+    const unknown = document.querySelector('[data-map-status="me-unknown"]');
+    expect(unknown).toHaveTextContent(
+      'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system.',
+    );
+    // The box is ticked: EDMC has said a system. Nothing says to tick it.
+    expect(document.body.textContent).not.toMatch(/Tick "Tell|tick it/u);
+  });
+
   it('says so where nobody knows, or our data does not have the system', async () => {
     aMember();
     open('/map');
     await theMap();
     const status = () => document.querySelector('[data-map-status="me"]');
-    await waitFor(() => expect(status()).toHaveTextContent('Not known yet.'));
-    // The tick is off to begin with: without it nothing would ever come.
-    expect(status()).toHaveTextContent(
-      'Tick "Tell ED-Finder which system I\'m in" in EDMC\'s Settings',
+    const unknown = () =>
+      document.querySelector('[data-map-status="me-unknown"]');
+    await waitFor(() =>
+      expect(unknown()).toHaveTextContent(
+        'ED-Finder does not know where you are.',
+      ),
     );
+    expect(status()).toBeNull();
     expect(goThere()).toBeNull();
     cleanup();
     queryClient.clear();

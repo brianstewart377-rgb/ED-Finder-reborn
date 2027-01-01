@@ -17,7 +17,13 @@ import {
   putBuildsBack,
   ticksInWords,
 } from './build-marks';
-import { withBrought, type Brought } from './brought';
+import {
+  mostSeen,
+  NOTHING_SEEN,
+  withBrought,
+  type Brought,
+  type Most,
+} from './brought';
 import { addsUpWanted, countedIds, type CountChoices } from './haul';
 import { isEveryBuild, withPutBack } from './put-back';
 import { tickedIds } from './sharing';
@@ -37,8 +43,11 @@ export function createHaulAsking({
   let given = $state.raw<HaulAnswer | null>(null);
   // What the lists that came in while the page is open have more of.
   let brought = $state.raw<readonly Brought[]>([]);
+  // The most ever seen delivered of each good, so that a load is said once.
+  let most: Most = NOTHING_SEEN;
   function take(next: HaulAnswer): void {
-    brought = withBrought(brought, given, next);
+    brought = withBrought(brought, given, next, most);
+    most = mostSeen(most, next);
     given = next;
   }
   // The finished builds the member has put back in the list.

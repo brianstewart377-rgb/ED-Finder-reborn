@@ -38,6 +38,22 @@ async def keep(conn: Any, account_id: uuid.UUID, journal_fid: str, system_id64: 
         account_id, journal_fid, system_id64, seen_at))
 
 
+async def told(conn: Any, account_id: uuid.UUID, journal_fid: str | None = None) -> datetime | None:
+    """When the plugin last said which system this commander of the member's is in, or
+    any of theirs where none is named. None where it has said none, where the member
+    has unticked the box since (``forget``), and until the table is there. One row for
+    each commander, found by the table's own key."""
+    if not await ready(conn):
+        return None
+    return await conn.fetchval(
+        """
+        SELECT max(seen_at)
+          FROM v3_private.commander_position
+         WHERE owner_account_id = $1 AND ($2::text IS NULL OR journal_fid = $2)
+        """,
+        account_id, journal_fid)
+
+
 async def forget(conn: Any, account_id: uuid.UUID) -> int:
     """Forget where all of the member's commanders are. How many rows went."""
     return int(await conn.fetchval(

@@ -311,6 +311,8 @@ with open(os.environ["FAKE_DOCKER_LOG"], "a") as log:
     log.write(json.dumps(args) + "\n")
 if args[0] == "inspect":
     print("%(image)s")
+if args[0] == "exec":
+    print(state.get("psql", ""))
 if args[0] != "run":
     sys.exit(0)
 mounts = [args[at + 1].split(":") for at, one in enumerate(args) if one == "--volume"]
@@ -432,7 +434,63 @@ def test_what_comes_after_the_galaxy_update_cannot_touch_it():
     assert {"edfinder-galaxy-update.service", "edfinder-find-warmup.service"} <= set(pictures["After"].split())
     assert pictures["ExecStart"] == "/usr/bin/python3 /opt/edfinder/codex_pictures.py run"
     assert pictures["TimeoutStartSec"] == "45min" and tool.MOST_SECONDS + 2 * 120 < 45 * 60
-    assert not {"Requires", "ExecStopPost", "OnFailure"} & set(pictures)
+    assert not {"Requires", "OnFailure"} & set(pictures)
+    # It reports its end like the other nightly jobs, and the report cannot fail it (the dash).
+    assert pictures["ExecStopPost"] == "-/usr/bin/python3 /opt/edfinder/report_in.py codex-pictures"
+
+
+# What the database says of the pictures: listed, here, the day the list was last read,
+# their bytes, and how many days ago that day is.
+STANDS = "412|380|2026-12-30|5200000|%d"
+LAST_LINE = "Pictures for the codex: 380 of 412 are here, 5.2 MB. Canonn's list was last read on 2026-12-30."
+
+
+def test_every_run_ends_with_how_many_are_here_and_when_the_list_was_last_read(machine, capfd):
+    assert machine.run(psql=STANDS % 2) == 0
+    assert capfd.readouterr().out.splitlines()[-1] == LAST_LINE
+    # A night that went wrong says why, and then the same: one night is only a picture missing.
+    assert machine.run(psql=STANDS % 13, fetch=1) == 0
+    said = capfd.readouterr().out.splitlines()
+    assert said[-2:] == ['Pictures for the codex: left out this time: the step "fetch" ended with code 1. '
+                         'The next night carries on.', LAST_LINE]
+
+
+def test_a_list_not_read_for_two_weeks_is_a_failed_run_that_says_what_to_look_at(machine, capfd):
+    """It is read again every six and a half days, so two readings have been missed:
+    the pictures have stopped coming, and each night by itself ended well."""
+    assert tool.LIST_STOPPED_DAYS == 14 and job.LIST_AGAIN.days * 2 < tool.LIST_STOPPED_DAYS
+    assert machine.run(psql=STANDS % 14, fetch=1) == 1
+    said = capfd.readouterr().out.splitlines()
+    assert said[-2] == LAST_LINE
+    assert said[-1] == ("FAILED: Canonn's list of pictures has not been read for 14 days, and it is read every week. "
+                        "The pictures for My codex have stopped coming; the ones that are here are still shown. "
+                        "To see why: sudo journalctl -u edfinder-codex-pictures.service --since '3 days ago' "
+                        "--no-pager -o cat | tail -40")
+    # Also when the night itself went through: what counts is that the list was not read.
+    assert machine.run(psql=STANDS % 30) == 1
+    capfd.readouterr()
+    # Looking by hand says the same first line, and is never a failure.
+    (machine.folder.parent / "state").write_text(json.dumps({**machine.state, "psql": STANDS % 30}))
+    settings = tool.galaxy.Settings(environ={"EDFINDER_GALAXY_DIR": str(machine.folder)}, conf={})
+    assert tool.cmd_status(settings) == 30
+    assert capfd.readouterr().out.splitlines() == [LAST_LINE]
+
+
+@pytest.mark.parametrize("psql, last", [
+    ("", "There is no place for the codex's pictures in this database yet (migration 064)."),
+    ("0|0||0|", "Pictures for the codex: none yet. The first are fetched after the next galaxy update."),
+    ("412|380|2026-12-30|5200000|", LAST_LINE)])
+def test_where_nothing_says_how_old_the_list_is_the_run_ends_well(machine, capfd, psql, last):
+    assert machine.run(psql=psql) == 0
+    assert capfd.readouterr().out.splitlines()[-1] == last
+
+
+def test_the_status_command_changes_nothing_and_ends_well_whatever_it_finds(machine, capfd, monkeypatch):
+    (machine.folder.parent / "state").write_text(json.dumps({**machine.state, "psql": STANDS % 30}))
+    monkeypatch.setenv("EDFINDER_GALAXY_DIR", str(machine.folder))
+    monkeypatch.setattr(tool.galaxy, "HERE", machine.folder)  # no deploy.conf of this machine's
+    assert tool.main(["status"]) == 0
+    assert capfd.readouterr().out.splitlines() == [LAST_LINE] and machine.calls("run") == []
 
 
 def test_the_builds_own_try_draws_the_made_up_picture(machine, tmp_path, capfd):

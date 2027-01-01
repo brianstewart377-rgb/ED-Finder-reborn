@@ -251,6 +251,32 @@ decided. The words on the page are in the pull requests.
   of a tank of fuel left" read as the opposite. Not tried in the game: any of
   it. Not known: what a full Scarab reads, whether premium fuel fills a tank
   to the same reading, and what an SRV burns while nobody sits in it.
+- **The SRV's warning, small things left (1 January 2027).** A time left
+  that rounds to no minute says "under a minute left" and not "0 minutes". A
+  reading above a full tank is the ship's, which Status.json can give with the
+  SRV's flag as the game switches between the two: for a Scorpion nothing
+  goes by it; for a type whose full tank is not known it is taken back when
+  the next reading is far under it at one step, and it is not kept as that
+  type's full tank. A fall of more than a tenth of a tank from one reading to
+  the next is not counted as fuel burnt. The guide's examples are played by a
+  test, and a test holds the plugin's number against the guide's "New in
+  version" line. The plugin's tests have one plugin however the files are
+  run: `tests/test_edmc_plugin.py` was loaded under two names and loaded the
+  plugin twice. Not tried in the game; not known: whether the game ever gives
+  the ship's tank with the SRV's flag.
+- **The SRV's warning: can fuel be made, and four small things (1 January
+  2027).** EDMC hands its own count of the raw materials over with every
+  journal line; the plugin dropped it. Now the warning reads the two that SRV
+  Refuel takes: with both it adds "You have sulphur 291, phosphorus 282"; with
+  none of one it no longer says to make fuel, and says "You have no
+  phosphorus: SRV Refuel needs 1 sulphur and 1 phosphorus". Nothing of it is
+  kept or sent. In EDMC's window the line is red or amber, in colours for a
+  dark and for a light window. While the game does not run nothing is said,
+  and a timer that stood at 0:00 for a minute in the seat is taken away: after
+  a crash "GET OUT NOW: 0:00" stood for hours. And the warning is drawn over
+  the game with "Draw what to do here over the game" unticked too: it has its
+  own box. Seen in the real EDMC here, in its three looks; not tried in the
+  game, on Windows, or with the real overlay program.
 - **A sample's late last line (#799, #800).** The game writes the last line of
   a sample when the tool is next in the hand, which can be on the next planet
   or in the next system, and it names the system of the plant. The plugin took

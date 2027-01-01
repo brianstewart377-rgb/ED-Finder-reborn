@@ -1819,6 +1819,23 @@ describe('a page that knows where they are', () => {
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
+  it('does not look by itself for a member who went straight to another view, and does when they come to Targets', async () => {
+    signedIn();
+    lastSeen.mockResolvedValue(seenLately);
+    const { rerender } = render(ExobiologyBoard, { shown: false });
+    // Where they are is known, and filled in: nothing is searched from it.
+    await waitFor(() =>
+      expect(screen.getByLabelText('Where you are')).toHaveValue(
+        real.start.name,
+      ),
+    );
+    await new Promise((later) => setTimeout(later, 50));
+    expect(asked).not.toHaveBeenCalled();
+    await rerender({ shown: true });
+    expect(await screen.findByTestId('exo-table')).toBeVisible();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
   it('has that first search as one line from the moment it opens: nothing jumps on a phone', async () => {
     signedIn();
     lastSeen.mockResolvedValue(seenLately);

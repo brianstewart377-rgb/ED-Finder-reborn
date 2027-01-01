@@ -909,8 +909,8 @@ def test_the_limit_for_a_small_kind_is_a_box_that_ok_keeps_on_this_pc(monkeypatc
     assert config.saved[plugin.SMALL_SETTING] == "" and shown[-1] == 40_000_000
     # Its words say what an empty box means, and the guide tells of it; nothing of it is among what is sent.
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
-    assert plugin.SMALL_UNDER == "Call a kind of life small under, M with the bonus (empty: 40, 0: none)"
-    assert "**Call a kind of life small under**" in guide and "less than 40 M with the bonus" in guide
+    assert plugin.SMALL_UNDER == "Planets: call a kind of life small under, M with the bonus (empty: 40, 0: none)"
+    assert "**Planets: call a kind of life small under**" in guide and "less than 40 M with the bonus" in guide
     assert "nothing is sent for it" in guide and not any("small" in words for _, words in plugin.in_full())
 
 

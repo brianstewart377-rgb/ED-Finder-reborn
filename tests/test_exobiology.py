@@ -32,7 +32,7 @@ from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.exobiology import (  # noqa: E402
-    cells, codex_marks, flown_past, jump_range, own_carrier, ranking, regions, rules, sightings, targets, to_sell)
+    cells, codex_marks, flown_past, jump_range, own_carrier, position, ranking, regions, rules, sightings, targets, to_sell)
 from edfinder_api.haul import claims, heard, keys  # noqa: E402
 from edfinder_api.journal.flight_log import SOL_ID64 as SOL  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
@@ -1536,6 +1536,13 @@ def places(site, monkeypatch):
     monkeypatch.setattr(claims, "claimed", claimed)
     monkeypatch.setattr(route, "_longest_jump", no_jump)
     monkeypatch.setattr(heard, "newest", nothing_heard)
+
+    async def told(_, account_id, journal_fid=None):
+        assert account_id == MEMBER
+        return placed.told.get(journal_fid)
+
+    placed.told = {}
+    monkeypatch.setattr(position, "told", told)
     return placed
 
 
@@ -1641,6 +1648,37 @@ def test_it_says_up_to_when_they_were_there_and_who_is_playing(site, places, mon
     lines = [(pc, "F1", ago(3)), (laptop, "F2", ago(2))]
     plays["F2"] = playing.Plays(True, ago(9), laptop)
     assert told() == [("F2", 2, (True, "laptop"), False), ("F1", 3, (True, "gaming PC"), True)]
+
+
+def test_a_system_the_plugin_said_and_nobody_can_name_is_said_to_have_been_told(site, places, monkeypatch):
+    """The box is ticked, so no page may say to tick it. Only where no system can be named."""
+    def told():
+        answer = site("/api/v1/exobiology/last-seen").json()
+        return answer["system"] and answer["system"]["name"], answer["told_at"] and datetime.fromisoformat(answer["told_at"])
+
+    places.told = {None: SEEN_AT, "F1": SEEN_AT - timedelta(minutes=4), "F2": SEEN_AT - timedelta(minutes=9)}
+    # One commander, seen somewhere: their system says it all.
+    assert told() == ("Somewhere", None)
+    places.seen = None
+    # With one commander every row of the member's is theirs.
+    assert told() == (None, SEEN_AT)
+    places.told = {}
+    assert told() == (None, None)
+    # Two: each has their own, and the one with a system has none.
+    ids = {"F1": uuid.uuid4(), "F2": uuid.uuid4()}
+    places.told = {None: SEEN_AT, "F1": SEEN_AT - timedelta(minutes=4), "F2": SEEN_AT - timedelta(minutes=9)}
+
+    async def commanders(*_):
+        return [{"commander_id": ids[fid], "journal_fid": fid, "commander_name": fid} for fid in ids]
+
+    async def last_seen(_, schema, account_id, whose=None):
+        return targets.LastSeen(SOL, "Sol", SEEN_AT, "journal") if whose and whose.journal_fid == "F1" else None
+
+    monkeypatch.setattr(route, "verified_commanders", commanders)
+    monkeypatch.setattr(targets, "last_seen", last_seen)
+    answer = site("/api/v1/exobiology/last-seen").json()
+    assert [(one["journal_fid"], one["system"] is not None, one["told_at"] and datetime.fromisoformat(one["told_at"]))
+            for one in answer["commanders"]] == [("F1", True, None), ("F2", False, SEEN_AT - timedelta(minutes=9))]
 
 
 def test_one_commander_is_not_listed_apart(site, places, monkeypatch):
