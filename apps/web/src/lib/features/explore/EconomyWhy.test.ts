@@ -1,3 +1,7 @@
+import {
+  economyPercent,
+  ruleSaid,
+} from '$lib/features/plan/economy-presentation';
 import { cleanup, render } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,7 +15,7 @@ import {
   recordedSystemEconomies,
 } from './economy-fixtures';
 import {
-  amount,
+  upToWords,
   BASE_WORDS,
   bodiesKnownWords,
   bodyKindWords,
@@ -32,7 +36,7 @@ import {
   reasonWords,
   reserveRangeWords,
   signalsWords,
-  signedAmount,
+  signedPercent,
   SPECIALISED_PORT_WORDS,
   watchOut,
   WAY_WORDS,
@@ -97,7 +101,7 @@ describe('"Why here?"', () => {
             ) as HTMLElement;
             const text = said(block);
             expect(text).toContain(
-              `Each facility adds ${amount(numbers.each_facility_adds)}.`,
+              `Each facility adds ${economyPercent(numbers.each_facility_adds)}.`,
             );
             // Each way a facility can add to the port, with its sum.
             const ways = [...block.querySelectorAll('[data-way]')];
@@ -107,7 +111,7 @@ describe('"Why here?"', () => {
             numbers.ways.forEach((way, index) => {
               const line = said(ways[index]);
               expect(line).toContain(
-                `${WAY_WORDS[way.where]}: ${amount(way.value)}.`,
+                `${WAY_WORDS[way.where]}: ${economyPercent(way.value)}.`,
               );
               expect(line).toContain(
                 `That is ${itemSum(way, BASE_WORDS.way)}.`,
@@ -123,14 +127,14 @@ describe('"Why here?"', () => {
               Math.max(...numbers.ways.map((way) => way.value)),
             ).toBeCloseTo(numbers.each_facility_adds, 6);
             expect(text).toContain(
-              `A port here starts with ${amount(numbers.port_starts_with)}.`,
+              `A port here starts with ${economyPercent(numbers.port_starts_with)}.`,
             );
             expect(text).toContain(
               numbers.port_start
                 ? `That is ${itemSum(numbers.port_start, 'from the body')}.`
                 : `This body does not give a port ${economyLabel(numbers.economy)}`,
             );
-            expect(text).toContain(`Up to ${amount(numbers.ground_part)}:`);
+            expect(text).toContain(`Up to ${upToWords(numbers.ground_part)}:`);
             const sum = groundSum(numbers);
             if (sum) expect(text).toContain(`plus ${sum} for a facility on`);
             const reserves = block.querySelector('[data-why-reserves]');
@@ -147,7 +151,7 @@ describe('"Why here?"', () => {
           pick.also_at_that_port.forEach((other, index) => {
             const line = said(others[index]);
             expect(line).toContain(
-              `${economyLabel(other.economy)} ${amount(other.value)}.`,
+              `${economyLabel(other.economy)} ${economyPercent(other.value)}.`,
             );
             expect(line).toContain(`It ${placeWords(other)}.`);
           });
@@ -210,9 +214,9 @@ describe('"Why here?"', () => {
             )!;
             const text = said(sum);
             expect(text).toContain(
-              `Port's start: ${amount(numbers.port_starts_with)}`,
+              `Port's start: ${economyPercent(numbers.port_starts_with)}`,
             );
-            expect(text).toContain(`= up to ${amount(numbers.ground_part)}`);
+            expect(text).toContain(`= up to ${upToWords(numbers.ground_part)}`);
             const sumOnGround = groundSum(numbers)?.replace(
               ' × ',
               ` ground build${numbers.ground_slots_used === 1 ? '' : 's'} on this body × `,
@@ -232,7 +236,7 @@ describe('"Why here?"', () => {
             expect(chips).toHaveLength(modifiers.length);
             modifiers.forEach((modifier, index) => {
               expect(
-                said(chips[index]).startsWith(signedAmount(modifier.delta)),
+                said(chips[index]).startsWith(signedPercent(modifier.delta)),
               ).toBe(true);
               expect(chips[index].getAttribute('data-chip')).toBe(
                 modifier.delta < 0 ? 'penalty' : 'bonus',
@@ -314,7 +318,7 @@ describe('"Why here?"', () => {
           '[data-why-sum="Agriculture"] [data-chip="penalty"]',
         ),
       ].map(said),
-    ).toContain('−0.4 icy body');
+    ).toContain('−40% icy body');
   });
 
   it('says where the first port goes only while none stands', () => {
@@ -361,9 +365,11 @@ describe('"Why here?"', () => {
           const explained = answer.economy.rules[ids[index]];
           // Each is headed by its id: the rules name each other by them.
           expect(
-            said(rule).startsWith(`${ids[index]} · ${explained.title}.`),
+            said(rule).startsWith(
+              `${ids[index]} · ${ruleSaid(explained).title}.`,
+            ),
           ).toBe(true);
-          expect(said(rule)).toContain(explained.statement);
+          expect(said(rule)).toContain(ruleSaid(explained).statement);
           if (explained.pages?.length)
             expect(said(rule)).toContain(
               `(guide p. ${explained.pages.join(', ')})`,
@@ -414,9 +420,9 @@ describe('"Why here?" checked by hand', () => {
       const text = said(block);
       return [
         block.getAttribute('data-why-economy'),
-        /Each facility adds ([\d.]+)\. /u.exec(text)?.[1],
-        /A port here starts with ([\d.]+)\. /u.exec(text)?.[1],
-        /Up to ([\d.]+): /u.exec(text)?.[1],
+        /Each facility adds ([\d.]+%)\. /u.exec(text)?.[1],
+        /A port here starts with ([\d.]+%)\. /u.exec(text)?.[1],
+        /Up to ([\d.]+%): /u.exec(text)?.[1],
       ];
     });
 
@@ -430,7 +436,7 @@ describe('"Why here?" checked by hand', () => {
       'refinery-band',
       'HD 52057',
       ['Body 16 i: Rocky body · 5,921 ls from the main star'],
-      [['Refinery', '1.2', '1.4', '9.8']],
+      [['Refinery', '120%', '140%', '980%']],
     ],
     // Biological signals give the port Agriculture 1.0 and add 0.4 to it and
     // to a large farm settlement's 0.8: 1.4 + 6 × 1.2.
@@ -438,13 +444,13 @@ describe('"Why here?" checked by hand', () => {
       'agriculture-near-sol',
       'HIP 40136',
       ['Body A 4: High metal content world · 1,115 ls from the main star'],
-      [['Agriculture', '1.2', '1.4', '8.6']],
+      [['Agriculture', '120%', '140%', '860%']],
     ],
     [
       'agriculture-near-colonia',
       'Eol Prou WY-P c6-0',
       ['Body B 5: High metal content world · 268,261 ls from the main star'],
-      [['Agriculture', '1.2', '1.4', '8.6']],
+      [['Agriculture', '120%', '140%', '860%']],
     ],
     // Orbiting an ammonia world adds 0.4 to both; the system's black hole
     // and its neutron star add 0.4 each to Tourism. Nothing is built on the
@@ -454,8 +460,8 @@ describe('"Why here?" checked by hand', () => {
       'Eol Prou GG-Y f32',
       ['Body B 5: Ammonia world · 19,280 ls from the main star'],
       [
-        ['HighTech', '1.2', '1.4', '1.4'],
-        ['Tourism', '2.0', '2.2', '2.2'],
+        ['HighTech', '120%', '140%', '140%'],
+        ['Tourism', '200%', '220%', '220%'],
       ],
     ],
     // 0.8 for the link and four bonuses of 0.4.
@@ -463,7 +469,7 @@ describe('"Why here?" checked by hand', () => {
       'tourism-purest-band',
       'Eol Prou PX-U e2-1579',
       ['Body B 1: Water world · 5,453 ls from the main star'],
-      [['Tourism', '2.4', '2.6', '2.6']],
+      [['Tourism', '240%', '260%', '260%']],
     ],
     // Its biological signals add 0.4 to each High Tech and Tourism facility:
     // 5 ground slots × 1.2.
@@ -475,8 +481,8 @@ describe('"Why here?" checked by hand', () => {
         'Body 2: Icy body · 500 ls from the main star',
       ],
       [
-        ['HighTech', '1.2', '0.0', '6.0'],
-        ['Tourism', '1.2', '0.0', '6.0'],
+        ['HighTech', '120%', '0%', '600%'],
+        ['Tourism', '120%', '0%', '600%'],
       ],
     ],
     // A white dwarf gives a port both, and adds 0.4 to Tourism. Nothing to
@@ -489,8 +495,8 @@ describe('"Why here?" checked by hand', () => {
         "Star A: White Dwarf (DC) Star · the system's main star",
       ],
       [
-        ['Tourism', '1.2', '1.4', '1.4'],
-        ['HighTech', '0.8', '1.0', '1.0'],
+        ['Tourism', '120%', '140%', '140%'],
+        ['HighTech', '80%', '100%', '100%'],
       ],
     ],
     // Two moons. Extraction: 1.8 and 2 ground slots × 1.6. Industrial: 1.4
@@ -503,8 +509,8 @@ describe('"Why here?" checked by hand', () => {
         'Body 1 a: Icy body · 158 ls from the main star',
       ],
       [
-        ['Extraction', '1.6', '1.8', '5.0'],
-        ['Industrial', '1.2', '1.4', '5.0'],
+        ['Extraction', '160%', '180%', '500%'],
+        ['Industrial', '120%', '140%', '500%'],
       ],
     ],
     // Each counts all six ground slots: 1.8 + 6 × 1.6, and 1.4 + 6 × 1.2.
@@ -516,8 +522,8 @@ describe('"Why here?" checked by hand', () => {
         'Body A 3: High metal content world · 76 ls from the main star',
       ],
       [
-        ['Extraction', '1.6', '1.8', '11.4'],
-        ['Industrial', '1.2', '1.4', '8.6'],
+        ['Extraction', '160%', '180%', '999%'],
+        ['Industrial', '120%', '140%', '860%'],
       ],
     ],
   ] as const)('every figure of %s, %s', (name, system, bodies, economies) => {
@@ -531,6 +537,66 @@ describe('"Why here?" checked by hand', () => {
     expect(said(why.querySelector('[data-why-alternatives]'))).toBe(
       'Each "up to" takes every ground slot there: it is one or the other, not both.',
     );
+  });
+
+  it.each(answers.map((answer) => [answer.name, answer] as const))(
+    'adds up as it is written, in per cent and with no figure left as 1.0: %s',
+    (_name, answer) => {
+      const number = (words: string) => Number(words.replace(/[,%]/gu, ''));
+      let sums = 0;
+      for (const system of answer.results) {
+        const { why } = show(system, answer.economy);
+        const text = said(why);
+        // "That is 80% for the link, +40% for …": after what it comes to.
+        for (const [, comes, sum] of text.matchAll(
+          /(\d+%)\. That is ((?:[^.;]|\.(?=\d))+?)[.;]/gu,
+        )) {
+          const parts = [...sum.matchAll(/([−+]?)(\d+)%/gu)];
+          if (text.includes(`${sum}; raised to`)) continue;
+          expect(
+            parts.reduce(
+              (all, [, sign, part]) =>
+                all + Number(part) * (sign === '−' ? -1 : 1),
+              0,
+            ),
+            sum,
+          ).toBe(number(comes));
+          sums += 1;
+        }
+        // "Up to 980%: the port's 140%, plus 7 × 120%".
+        for (const [, comes, port, slots, each] of text.matchAll(
+          /Up to (\d+%): the port's (\d+%), plus (\d+) × (\d+%)/gu,
+        )) {
+          const all = number(port) + Number(slots) * number(each);
+          expect(number(comes)).toBe(Math.min(all, 999));
+          if (all > 999)
+            expect(text).toContain(
+              `The game shows no more than 999%. The parts add up to ${economyPercent(all / 100)}.`,
+            );
+          sums += 1;
+        }
+        // People in billions, and shares of a production, are no strengths.
+        expect(
+          text
+            .replace(/\d+\.\d+(?:%| billion| million)/gu, '')
+            .match(/(?<![\d.])\d\.\d{1,2}(?![\d.])/gu) ?? [],
+        ).toEqual([]);
+        cleanup();
+      }
+      expect(sums).toBeGreaterThan(0);
+    },
+  );
+
+  it('says what the parts add up to where the game would stop at 999%', () => {
+    const why = whyOf('none-band', 'Hypoae Ain RM-Z c27-18');
+    const extraction = why.querySelector('[data-why-sum="Extraction"]');
+    expect(said(extraction)).toContain('= up to 999%');
+    expect(said(extraction!.querySelector('[data-why-stops]'))).toBe(
+      'The game shows no more than 999%. The parts add up to 1,140%.',
+    );
+    expect(
+      why.querySelector('[data-why-sum="Industrial"] [data-why-stops]'),
+    ).toBeNull();
   });
 
   it('two bodies that circle each other, with the warning', () => {
@@ -563,15 +629,15 @@ describe('"Why here?" checked by hand', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(said(why.querySelector('h3'))).toBe('Refinery at body 16 i');
     expect(lines(why, '[data-way]')).toEqual([
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
-      'A small port nested in orbit beside the main one: 0.8. That is 0.4 for the link, +0.4 for major or pristine reserves in the system. A small port passes its economy on to the main one.',
+      'On the ground: 120%. That is 80% for the link, +40% for major or pristine reserves in the system. Built as: Refinery hub.',
+      'A small port nested in orbit beside the main one: 80%. That is 40% for the link, +40% for major or pristine reserves in the system. A small port passes its economy on to the main one.',
     ]);
     const text = said(why.querySelector('[data-why-economy="Refinery"]'));
     expect(text).toContain(
-      'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
+      'A port here starts with 140%. That is 100% from the body, +40% for major or pristine reserves in the system.',
     );
     expect(text).toContain(
-      "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of the 7 ground slots at body 16 i.",
+      "Up to 980%: the port's 140%, plus 7 × 120% for a facility on each of the 7 ground slots at body 16 i.",
     );
     // Seven is where the slot rule stops; the guide says a few have more.
     expect(said(why)).toContain(
@@ -597,7 +663,7 @@ describe('"Why here?" checked by hand', () => {
       'RB-0015 · Strong link base strength by facility tier.',
       'RB-0017 · Strong links form only on the same body.',
       'RB-0018 · Strong link modifiers by economy.',
-      'RB-0019 · Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1.',
+      'RB-0019 · Strong link modifier size: plus or minus 40%, applied per link, floor 10%.',
       'RB-0020 · Several ports on one body: which port receives the links.',
       'RB-0027 · Bodies that cannot carry geological or biological overrides.',
       "RB-0028 · Modifiers also apply to a port's own economies.",
@@ -607,19 +673,19 @@ describe('"Why here?" checked by hand', () => {
   it('Refinery at a glance: all that is said on opening', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(onOpening(why)).toBe(
-      `Refinery at body 16 i Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. Your first port goes where the game's flag stands: see the system map. If that is not body 16 i, build this one second. Body 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 1.4 1.0 from the body +0.4 rich reserves + 7 ground builds on this body × 1.2 0.8 before bonuses +0.4 rich reserves = up to 9.8 ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
+      `Refinery at body 16 i Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. Your first port goes where the game's flag stands: see the system map. If that is not body 16 i, build this one second. Body 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 140% 100% from the body +40% rich reserves + 7 ground builds on this body × 120% 80% before bonuses +40% rich reserves = up to 980% ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
     );
   });
 
   it('Agriculture where the port has two more economies', () => {
     const why = whyOf('agriculture-near-sol', 'HIP 40136');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 0.8. That is 0.4 for the link, +0.4 for biological signals on the body. Built as: Space farm.',
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for biological signals on the body. Built as: large agriculture settlement.',
+      'In orbit: 80%. That is 40% for the link, +40% for biological signals on the body. Built as: Space farm.',
+      'On the ground: 120%. That is 80% for the link, +40% for biological signals on the body. Built as: large agriculture settlement.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
-      'Extraction 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system. It would sit second, which does no harm.',
-      "Terraforming 1.0. That is 1.0 from the body. It would sit third or lower, where its own goods are not sure; the guide's table has it at odds with Agriculture; highly compatible with Extraction.",
+      'Extraction 140%. That is 100% from the body, +40% for major or pristine reserves in the system. It would sit second, which does no harm.',
+      "Terraforming 100%. That is 100% from the body. It would sit third or lower, where its own goods are not sure; the guide's table has it at odds with Agriculture; highly compatible with Extraction.",
     ]);
     // One of them sits lower than second, so the guide's table is named.
     expect(said(why)).toContain(
@@ -630,7 +696,7 @@ describe('"Why here?" checked by hand', () => {
   it('Refinery where the port’s only other economy sits second', () => {
     const why = whyOf('refinery-band', 'Graea Hypue OM-H b15-19');
     expect(lines(why, '[data-why-other]')).toEqual([
-      'Industrial 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system. It would sit second, which does no harm.',
+      'Industrial 140%. That is 100% from the body, +40% for major or pristine reserves in the system. It would sit second, which does no harm.',
     ]);
     // Nothing sits lower than second: the guide's table has no part here.
     expect(said(why)).toContain(
@@ -647,13 +713,13 @@ describe('"Why here?" checked by hand', () => {
     expect(
       said(why.querySelector('[data-why-economy="Industrial"]')),
     ).toContain(
-      "Up to 5.0: the port's 1.4, plus 3 × 1.2 for a facility on its share of the ground slots at body 2 (3).",
+      "Up to 500%: the port's 140%, plus 3 × 120% for a facility on its share of the ground slots at body 2 (3).",
     );
     expect(said(why.querySelector('[data-why-economy="Refinery"]'))).toContain(
-      "Up to 6.2: the port's 1.4, plus 4 × 1.2 for a facility on its share of the ground slots at body 2 (4).",
+      "Up to 620%: the port's 140%, plus 4 × 120% for a facility on its share of the ground slots at body 2 (4).",
     );
     expect(lines(why, '[data-why-economy="Industrial"] [data-way]')[0]).toBe(
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Industrial hub or large industrial settlement.',
+      'On the ground: 120%. That is 80% for the link, +40% for major or pristine reserves in the system. Built as: Industrial hub or large industrial settlement.',
     );
   });
 
@@ -665,10 +731,10 @@ describe('"Why here?" checked by hand', () => {
     ]);
     const tourism = said(why.querySelector('[data-why-economy="Tourism"]'));
     expect(tourism).toContain(
-      'A port here starts with 1.4. That is 1.0 from the body, +0.4 for a white dwarf in the system.',
+      'A port here starts with 140%. That is 100% from the body, +40% for a white dwarf in the system.',
     );
     expect(tourism).toContain(
-      "Up to 1.4: the port's 1.4; nothing can be built on the ground here. Facilities in orbit add to it.",
+      "Up to 140%: the port's 140%; nothing can be built on the ground here. Facilities in orbit add to it.",
     );
     expect(said(why)).toContain(
       'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game.',
@@ -696,13 +762,13 @@ describe('"Why here?" checked by hand', () => {
     // nothing to land on its "up to" is 0.0, which is not all there is.
     const hightech = said(why.querySelector('[data-why-economy="HighTech"]'));
     expect(hightech).toContain(
-      'In orbit: 0.8. That is 0.8 for the link. Built as: Medical installation or Research station.',
+      'In orbit: 80%. That is 80% for the link. Built as: Medical installation or Research station.',
     );
     expect(hightech).toContain(
-      'A port here starts with 0.0. This body does not give a port High Tech; facilities bring it.',
+      'A port here starts with 0%. This body does not give a port High Tech; facilities bring it.',
     );
     expect(hightech).toContain(
-      "Up to 0.0: the port's 0.0; nothing can be built on the ground here. Facilities in orbit add to it.",
+      "Up to 0%: the port's 0%; nothing can be built on the ground here. Facilities in orbit add to it.",
     );
     expect(said(why.querySelector('[data-why-room]'))).toContain(
       'Its 1 body is known. It cannot be landed on. For the whole system, orbital slots very uncertain with fewer than 7 bodies known; check in game.',
@@ -712,10 +778,10 @@ describe('"Why here?" checked by hand', () => {
   it('a water world: four bonuses, each with its page, and what big ports hold there', () => {
     const why = whyOf('tourism-purest-band', 'Eol Prou PX-U e2-1579');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 2.4. That is 0.8 for the link, +0.4 for a black hole in the system, +0.4 for orbiting a water world, +0.4 for a white dwarf in the system, +0.4 for a neutron star in the system. Built as: Space bar or Tourist installation.',
+      'In orbit: 240%. That is 80% for the link, +40% for a black hole in the system, +40% for orbiting a water world, +40% for a white dwarf in the system, +40% for a neutron star in the system. Built as: Space bar or Tourist installation.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
-      'Agriculture 1.4. That is 1.0 from the body, +0.4 for orbiting a water world. It would sit second, which does no harm.',
+      'Agriculture 140%. That is 100% from the body, +40% for orbiting a water world. It would sit second, which does no harm.',
     ]);
     expect(said(why)).toContain(
       'People: at a water world, a Dodecahedron fills up to about 4.2 billion people, an Orbis or Ocellus to about 1.8 billion and a Coriolis to about 60 million. It takes over a year. More people means more goods.',

@@ -20,7 +20,7 @@
   }: {
     value: number;
     max: number;
-    /** The figure as it is written: "9.8", "42+", "24%", "+133". */
+    /** The figure as it is written: "980%", "42+", "24%", "+133". */
     text: string;
     label?: string;
     /** The glossary's entry that says what the label means. Not where the

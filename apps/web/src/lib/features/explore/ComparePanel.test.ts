@@ -321,7 +321,7 @@ describe('comparison panel', () => {
       await within(row).findByRole('button', { name: '4 systems' }),
     );
     expect(document.querySelector('[data-opens-more]')).toHaveTextContent(
-      'Extraction 9.8',
+      'Extraction 980%',
     );
     await waitFor(() => expect(row).toHaveTextContent('Nothing new known'));
     // More is not called better.
@@ -443,12 +443,12 @@ describe('comparison panel', () => {
     });
     const extraction = await waitFor(() => {
       const row = metricRow(/^Extraction$/);
-      expect(row).toHaveTextContent('7.4 at Persephone');
+      expect(row).toHaveTextContent('740% at Persephone');
       return row;
     });
     const cells = within(extraction).getAllByRole('cell');
-    expect(cells[0]).toHaveTextContent(/^7\.4 at Persephone best$/u);
-    expect(cells[1]).toHaveTextContent(/^1\.6 at body 1 a$/u);
+    expect(cells[0]).toHaveTextContent(/^740% at Persephone best$/u);
+    expect(cells[1]).toHaveTextContent(/^160% at body 1 a$/u);
     // Said once under the table, and not a row of it.
     expect(screen.queryByRole('rowheader', { name: /Earth-like/ })).toBeNull();
     expect(document.querySelector('[data-compare-alike]')).toHaveTextContent(
@@ -463,7 +463,7 @@ describe('comparison panel', () => {
     expect(document.body).not.toHaveTextContent(
       /Tier [SABCD]|Best Colony Potential|Colony fit|Primary colony type|Buildability/u,
     );
-    expect(await exportCsv()).toContain('"Extraction","7.4","1.6","0"');
+    expect(await exportCsv()).toContain('"Extraction","740%","160%","0%"');
     expect(getSystemEconomies).toHaveBeenCalledTimes(3);
   });
 
@@ -479,12 +479,12 @@ describe('comparison panel', () => {
     expect(chosen).toHaveValue('Extraction');
     await fireEvent.change(chosen, { target: { value: 'Refinery' } });
     await waitFor(() =>
-      expect(metricRow(/^Refinery$/)).toHaveTextContent('4.0 at Persephone'),
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('400% at Persephone'),
     );
     expect(screen.queryByRole('rowheader', { name: 'Extraction' })).toBeNull();
     await fireEvent.change(chosen, { target: { value: '' } });
     expect(metricRow(/^Strongest economy$/)).toHaveTextContent(
-      'Industrial 2.6 at body 1 a',
+      'Industrial 260% at body 1 a',
     );
   });
 
@@ -524,9 +524,9 @@ describe('comparison panel', () => {
       },
     });
     await waitFor(() =>
-      expect(metricRow(/^Industrial$/)).toHaveTextContent('4.8 at body 16 i'),
+      expect(metricRow(/^Industrial$/)).toHaveTextContent('480% at body 16 i'),
     );
-    expect(metricRow(/^Refinery$/)).toHaveTextContent('5.0 at body 16 i');
+    expect(metricRow(/^Refinery$/)).toHaveTextContent('500% at body 16 i');
     expect(lastAsked()).toEqual({ economies: ['Industrial', 'Refinery'] });
     expect(
       screen.getAllByRole('rowheader', { name: /slots there/ }),
@@ -543,11 +543,11 @@ describe('comparison panel', () => {
     // One of them by itself, and back.
     await fireEvent.change(chosen, { target: { value: 'Refinery' } });
     await waitFor(() =>
-      expect(metricRow(/^Refinery$/)).toHaveTextContent('9.8 at body 16 i'),
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('980% at body 16 i'),
     );
     expect(lastAsked()).toEqual({});
     await fireEvent.change(chosen, { target: { value: 'as-asked' } });
-    expect(metricRow(/^Refinery$/)).toHaveTextContent('5.0 at body 16 i');
+    expect(metricRow(/^Refinery$/)).toHaveTextContent('500% at body 16 i');
   });
 
   it('after Purest names the purest body, and says that it is that', async () => {
@@ -557,7 +557,7 @@ describe('comparison panel', () => {
     });
     await waitFor(() =>
       expect(metricRow(/^Extraction, purest$/)).toHaveTextContent(
-        '7.4 at body 7',
+        '740% at body 7',
       ),
     );
     expect(lastAsked()).toEqual({ economies: ['Extraction'], order: 'purest' });
@@ -565,7 +565,7 @@ describe('comparison panel', () => {
     expect(chosen).toHaveDisplayValue('Extraction, purest');
     await fireEvent.change(chosen, { target: { value: 'Extraction' } });
     await waitFor(() =>
-      expect(metricRow(/^Extraction$/)).toHaveTextContent('11.4 at body 6'),
+      expect(metricRow(/^Extraction$/)).toHaveTextContent('999% at body 6'),
     );
   });
 
@@ -575,12 +575,12 @@ describe('comparison panel', () => {
       props: { asked: { economies: ['Refinery'], order: 'strongest' } },
     });
     await waitFor(() =>
-      expect(metricRow(/^Refinery$/)).toHaveTextContent('9.8 at body 16 i'),
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('980% at body 16 i'),
     );
     expect(document.querySelector('[data-compare-counted]')).toBeNull();
     countedAtHd52057(2);
     await waitFor(() =>
-      expect(metricRow(/^Refinery$/)).toHaveTextContent('7.2 at body 6'),
+      expect(metricRow(/^Refinery$/)).toHaveTextContent('720% at body 6'),
     );
     expect(lastAsked()).toEqual({ ground_slots: { [HD_16_I]: 2 } });
     expect(document.querySelector('[data-compare-counted]')).toHaveTextContent(
@@ -623,7 +623,7 @@ describe('comparison panel', () => {
     );
     await waitFor(() =>
       expect(within(economy).getAllByRole('cell')[1]).toHaveTextContent(
-        /\d at Persephone|\d at body/u,
+        /\d% at Persephone|\d% at body/u,
       ),
     );
     expect(vi.mocked(getSystemEconomies).mock.calls.length).toBe(calls + 1);

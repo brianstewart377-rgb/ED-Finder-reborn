@@ -235,6 +235,24 @@ describe('the request a search by economy adds up to', () => {
     });
   });
 
+  it('is the same for a link or a search kept from when a strength read 2.6', () => {
+    const old = 'by=economy&economy=Industrial&order=purest&elw_count=1-';
+    const { state, issues } = parseEconomySearchParams(
+      new URLSearchParams(old),
+    );
+    expect(issues).toEqual([]);
+    expect(state).toMatchObject({ economies: ['Industrial'], order: 'purest' });
+    expect(
+      serializeEconomySearchParams(state, new URLSearchParams(old)).toString(),
+    ).toBe(old);
+    // No strength is asked for, so there is none to have another meaning.
+    expect(
+      JSON.stringify(
+        selectEconomyRequest(state, paging, sol, { radius: 100, reach: 500 }),
+      ),
+    ).not.toMatch(/%|strength|ground_part|up_to/u);
+  });
+
   it('looks across the band where there is none, with no radius', () => {
     const { request } = selectEconomyRequest(
       { economies: ['HighTech', 'Tourism'] },

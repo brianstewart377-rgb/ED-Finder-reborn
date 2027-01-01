@@ -29,6 +29,11 @@ import type {
   EconomySystem,
 } from '$lib/api/client';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
+import {
+  asTheGameShows,
+  economyPercent,
+  ruleSaid,
+} from '$lib/features/plan/economy-presentation';
 import { shortBodyName } from '$lib/features/plan/locations';
 import {
   BIG_PORTS_IN_ORBIT,
@@ -55,17 +60,13 @@ export function inWords(items: readonly string[], last = 'or'): string {
 export const sentence = (words: string): string =>
   `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
 
-/** A game number as the guide writes it: 1.2, 6.0, 0.05. */
-export function amount(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  return Number.isInteger(Math.round(rounded * 100) / 10)
-    ? rounded.toFixed(1)
-    : rounded.toFixed(2);
-}
+/** How far an economy goes, as Plan and the game show it: never above 999%. */
+export const upToWords = (strength: number): string =>
+  economyPercent(asTheGameShows(strength));
 
-/** A bonus or a penalty: "+0.4", "−0.4". */
-export const signedAmount = (delta: number): string =>
-  `${delta < 0 ? '−' : '+'}${amount(Math.abs(delta))}`;
+/** A bonus or a penalty: "+40%", "−40%". It is added, not multiplied by. */
+export const signedPercent = (delta: number): string =>
+  `${delta < 0 ? '−' : '+'}${economyPercent(Math.abs(delta))}`;
 
 /**
  * "p. 56" or "p. 88, 93"; nothing for no pages. The guide's pages are named
@@ -185,27 +186,27 @@ export const CONDITION_WORDS: Readonly<Record<string, string>> = {
 export const conditionWords = (condition: string): string =>
   CONDITION_WORDS[condition] ?? condition.replaceAll('_', ' ');
 
-/** "+0.4 for a white dwarf in the system". */
+/** "+40% for a white dwarf in the system". */
 export function modifierWords(
   modifier: Pick<EconomyCardItem['modifiers'][number], 'condition' | 'delta'>,
 ): string {
-  return `${signedAmount(modifier.delta)} for ${conditionWords(modifier.condition)}`;
+  return `${signedPercent(modifier.delta)} for ${conditionWords(modifier.condition)}`;
 }
 
 /**
- * How a number is made up: "0.8 for the link, +0.4 for major or pristine
+ * How a number is made up: "80% for the link, +40% for major or pristine
  * reserves in the system (p. 56)". `base` says what the first part is.
  * Where the sum fell below the least a link can be, it says so.
  */
 export function itemSum(item: EconomyCardItem, base: string): string {
   const parts = [
-    `${amount(item.base)} ${base}`,
+    `${economyPercent(item.base)} ${base}`,
     ...item.modifiers.map(modifierWords),
   ];
   const sum = parts.join(', ');
   return item.floored
-    ? // A link stops at 0.1, a port's own Agriculture at 1.0 (RB-0019, RB-0028).
-      `${sum}; raised to ${amount(item.value)}, the least ${item.value < 1 ? 'a link can be' : 'a port starts with'}`
+    ? // A link stops at 10%, a port's own Agriculture at 100% (RB-0019, RB-0028).
+      `${sum}; raised to ${economyPercent(item.value)}, the least ${item.value < 1 ? 'a link can be' : 'a port starts with'}`
     : sum;
 }
 
@@ -230,11 +231,11 @@ export const WAY_WORDS: Readonly<Record<EconomyCardWay['where'], string>> = {
 export const facilityWords = (ids: readonly string[]): string =>
   inWords(namesOf(ids));
 
-/** "5 × 1.2": the ground slots an economy is given and what each adds. */
+/** "5 × 120%": the ground slots an economy is given and what each adds. */
 export function groundSum(numbers: EconomyCardNumbers): string | null {
   if (numbers.ground_adds == null || numbers.ground_slots_used <= 0)
     return null;
-  return `${numbers.ground_slots_used} × ${amount(numbers.ground_adds)}`;
+  return `${numbers.ground_slots_used} × ${economyPercent(numbers.ground_adds)}`;
 }
 
 /**
@@ -246,9 +247,9 @@ export function reserveRangeWords(numbers: EconomyCardNumbers): string | null {
   const range = numbers.if_reserve;
   if (!range) return null;
   return (
-    `with the worst reserves each facility adds ${amount(range.low.each_facility_adds)} ` +
-    `(up to ${amount(range.low.ground_part)}); with the best, ` +
-    `${amount(range.high.each_facility_adds)} (up to ${amount(range.high.ground_part)})`
+    `with the worst reserves each facility adds ${economyPercent(range.low.each_facility_adds)} ` +
+    `(up to ${upToWords(range.low.ground_part)}); with the best, ` +
+    `${economyPercent(range.high.each_facility_adds)} (up to ${upToWords(range.high.ground_part)})`
   );
 }
 
@@ -334,7 +335,7 @@ export const PLACE_WORDS: Readonly<
   third_or_lower: 'third or lower',
 };
 
-/** The short form for a card: "Industrial 1.0 (third or lower, its goods not sure)". */
+/** The short form for a card: "Industrial 100% (third or lower, its goods not sure)". */
 export function otherBrief(other: EconomyCardOtherEconomy): string {
   const where = PLACE_WORDS[other.place] ?? other.place.replaceAll('_', ' ');
   const worst = other.place === 'second' ? null : worstColour(other);
@@ -343,7 +344,7 @@ export function otherBrief(other: EconomyCardOtherEconomy): string {
     : other.place === 'second_or_lower'
       ? `; ${COLOUR_BRIEF[worst]} if lower`
       : `, ${COLOUR_BRIEF[worst]}`;
-  return `${economyLabel(other.economy)} ${amount(other.value)} (${where}${mark})`;
+  return `${economyLabel(other.economy)} ${economyPercent(other.value)} (${where}${mark})`;
 }
 
 /** What a card says when a port there starts with nothing else. */
@@ -691,7 +692,7 @@ export const HELP = {
   each_facility_adds:
     "What one facility of this economy adds to a port on this body. It is the game's own number: the link, plus the body's bonuses and minus its penalties.",
   port_starts_with:
-    'What a colony port here starts with, before anything else is built. A body that does not give a port this economy starts it at 0.0; facilities then bring it.',
+    'What a colony port here starts with, before anything else is built. A body that does not give a port this economy starts it at 0%; facilities then bring it.',
   room: 'How much there is to build on in the whole system, not at one body: the ground slots predicted on all its landable bodies, added up, and a likely range of orbital slots.',
 } as const;
 
@@ -780,7 +781,7 @@ export function summaryPlaces(
   return places;
 }
 
-/** A result's line in plain text: "Refinery up to 7.2 at body 6". */
+/** A result's line in plain text: "Refinery up to 720% at body 6". */
 export function summaryWords(
   picks: Parameters<typeof summaryPlaces>[0],
   system: string | null | undefined,
@@ -789,7 +790,7 @@ export function summaryWords(
     .map(({ body, items }) => {
       const upTo = items.map(
         (item) =>
-          `${item.economies.map(economyLabel).join(' or ')} up to ${amount(item.upTo)}`,
+          `${item.economies.map(economyLabel).join(' or ')} up to ${upToWords(item.upTo)}`,
       );
       return `${inWords(upTo, 'and')} at ${bodyOfThis(body.name, system)}`;
     })
@@ -812,10 +813,10 @@ export const PICKER_HELP = {
 
 /**
  * What the numbers mean (RB-0012: an economy a port takes from its body is
- * 1.0, which the guide writes as 100%; more is added on top of that).
+ * 100%; more is added on top of that).
  */
 export const NUMBER_WORDS =
-  "The numbers are the economy's strength in your port. 1.0 is 100% in game.";
+  "The numbers are the economy's strength in your port, as in the game. They add up: 80% and +40% make 120%.";
 
 /** Each bonus and penalty in a word or two, for a chip. */
 export const CONDITION_BRIEF: Readonly<Record<string, string>> = {
@@ -973,7 +974,7 @@ function otherPoint(other: EconomyCardOtherEconomy): {
   words: string;
   care: boolean;
 } {
-  const named = `${economyLabel(other.economy)} ${amount(other.value)}`;
+  const named = `${economyLabel(other.economy)} ${economyPercent(other.value)}`;
   const worst = other.place === 'second' ? null : worstColour(other);
   if (other.place === 'second')
     return {
@@ -1088,7 +1089,7 @@ export function watchOut(pick: EconomyCardPick): WhyPoint[] {
         if (!range) return [];
         const name =
           pick.numbers.length > 1 ? `${economyLabel(numbers.economy)} ` : '';
-        return `${name}up to ${amount(range.low.ground_part)}`;
+        return `${name}up to ${upToWords(range.low.ground_part)}`;
       });
       points.push({
         key: unknown,
@@ -1116,7 +1117,7 @@ const UNKNOWN_BRIEF: Readonly<Record<string, string>> = {
 /** A rule as "Why here?" lists it. */
 export function ruleWords(rule: EconomyRule): string {
   const pages = pagesWords(rule.pages?.length ? rule.pages : null);
-  return `${rule.statement}${pages ? ` (guide ${pages})` : ''}`;
+  return `${ruleSaid(rule).statement}${pages ? ` (guide ${pages})` : ''}`;
 }
 
 /** "body 16 i" for "HD 52057 16 i" of HD 52057, and "star A" for its stars, which

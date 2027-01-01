@@ -16,6 +16,7 @@
     CONTRIBUTION_LABELS,
     economyPercent,
     economyWords,
+    strengthsInPerCent,
   } from './economy-presentation';
   import {
     facilityKind,
@@ -847,7 +848,7 @@
                 No economy or links returned for this facility.
               </p>{/if}
             {#each economies.notes as note, index (index)}<p>
-                {note.message}
+                {strengthsInPerCent(note.message)}
               </p>{/each}
           {:else}<p>
               {previewErrors[selected.id]

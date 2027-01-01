@@ -6,7 +6,6 @@
   import {
     HELP,
     alternativesWords,
-    amount,
     bodyKindWords,
     economyLabel,
     nothingElseWords,
@@ -15,6 +14,7 @@
     summaryWords,
     unknownNames,
     unknownWords,
+    upToWords,
     warningWords,
     worstColour,
   } from '$lib/features/explore/economy-words';
@@ -33,7 +33,11 @@
     countedSlots,
     countedSystemWords,
   } from '$lib/features/plan/counted-slots';
-  import { economyColour } from '$lib/features/plan/economy-presentation';
+  import {
+    asTheGameShows,
+    economyColour,
+    economyPercent,
+  } from '$lib/features/plan/economy-presentation';
   import { colonyProjects } from '$lib/persistence/stores';
   import BodyName from './BodyName.svelte';
   import type { FactsSourceState } from './source-freshness';
@@ -243,9 +247,8 @@
               </th>
               <td
                 class="number up-to"
-                style:--share={numbers.ground_part /
-                  Math.max(10, picks[0].numbers[0].ground_part)}
-                >{amount(numbers.ground_part)}</td
+                style:--share={asTheGameShows(numbers.ground_part) / 10}
+                >{upToWords(numbers.ground_part)}</td
               >
               <td>
                 <span class="body-name"
@@ -253,8 +256,12 @@
                 >
                 <span class="body-kind">{bodyKindWords(pick.body)}</span>
               </td>
-              <td class="number wide">{amount(numbers.each_facility_adds)}</td>
-              <td class="number wide">{amount(numbers.port_starts_with)}</td>
+              <td class="number wide"
+                >{economyPercent(numbers.each_facility_adds)}</td
+              >
+              <td class="number wide"
+                >{economyPercent(numbers.port_starts_with)}</td
+              >
               <td class="also wide">{@render alsoThere(pick)}</td>
             </tr>
             <!-- Narrow: the last three columns, under their row. -->
@@ -268,14 +275,15 @@
                       label="Each facility adds"
                       help={HELP.each_facility_adds}
                     />
-                    <strong>{amount(numbers.each_facility_adds)}</strong>
+                    <strong>{economyPercent(numbers.each_facility_adds)}</strong
+                    >
                   </p>
                   <p>
                     <Term
                       label="Port starts with"
                       help={HELP.port_starts_with}
                     />
-                    <strong>{amount(numbers.port_starts_with)}</strong>
+                    <strong>{economyPercent(numbers.port_starts_with)}</strong>
                   </p>
                   <p>
                     {#if pick.also_at_that_port.length > 0}Also at that port:

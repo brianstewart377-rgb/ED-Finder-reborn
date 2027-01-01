@@ -1,3 +1,4 @@
+import { economyPercent } from '$lib/features/plan/economy-presentation';
 import { describe, expect, it } from 'vitest';
 import type { EconomyCardPick, EconomySystem } from '$lib/api/client';
 import {
@@ -9,7 +10,7 @@ import {
 import {
   economyLabel,
   alternativesWords,
-  amount,
+  upToWords,
   arrivalWords,
   BODY_KIND_WORDS,
   bodyKindWords,
@@ -49,7 +50,7 @@ import {
   roomWords,
   scopeWords,
   signalsWords,
-  signedAmount,
+  signedPercent,
   SPECIALISED_PORT_WORDS,
   summaryPlaces,
   systemGroundWords,
@@ -86,13 +87,13 @@ const roomOf = (system: string) => {
 
 describe('numbers and lists, as the guide writes them', () => {
   it('writes a game number with one decimal, or two where it needs them', () => {
-    expect([1.2, 6, 0, 0.05, 7.4000000001, 11.399999, 0.1].map(amount)).toEqual(
-      ['1.2', '6.0', '0.0', '0.05', '7.4', '11.4', '0.1'],
-    );
-    expect([0.4, -0.4, 0.05].map(signedAmount)).toEqual([
-      '+0.4',
-      '−0.4',
-      '+0.05',
+    expect(
+      [1.2, 6, 0, 0.05, 2.45, 7.4000000001, 9.99, 11.4].map(upToWords),
+    ).toEqual(['120%', '600%', '0%', '5%', '245%', '740%', '999%', '999%']);
+    expect([0.4, -0.4, 0.05].map(signedPercent)).toEqual([
+      '+40%',
+      '−40%',
+      '+5%',
     ]);
   });
 
@@ -224,26 +225,26 @@ describe('how a number is made up', () => {
     expect(conditionWords('orbiting_a_new_thing')).toBe('orbiting a new thing');
   });
 
-  it('writes a bonus as the design does: amount, what it is for, the page', () => {
+  it('writes a bonus as the design does: how much, what it is for, the page', () => {
     expect(
       modifierWords({
         condition: 'system_with_white_dwarf',
         delta: 0.4,
       }),
-    ).toBe('+0.4 for a white dwarf in the system');
+    ).toBe('+40% for a white dwarf in the system');
     expect(
       modifierWords({
         condition: 'on_or_orbiting_icy_body',
         delta: -0.4,
       }),
-    ).toBe('−0.4 for an icy body');
+    ).toBe('−40% for an icy body');
     // What is orbited is said as that: nothing is built on such a world.
     expect(
       modifierWords({
         condition: 'orbiting_earth_like_world',
         delta: 0.4,
       }),
-    ).toBe('+0.4 for orbiting an Earth-like world');
+    ).toBe('+40% for orbiting an Earth-like world');
   });
 
   it('adds every way of every recorded card up to the number shown', () => {
@@ -253,7 +254,9 @@ describe('how a number is made up', () => {
         for (const way of numbers.ways) {
           ways += 1;
           const sum = itemSum(way, 'for the link');
-          expect(sum.startsWith(`${amount(way.base)} for the link`)).toBe(true);
+          expect(
+            sum.startsWith(`${economyPercent(way.base)} for the link`),
+          ).toBe(true);
           for (const modifier of way.modifiers)
             expect(sum).toContain(modifierWords(modifier));
           // Raised to the least a link can be: the words say so.
@@ -301,7 +304,7 @@ describe('how a number is made up', () => {
           expect(numbers.ground_part).toBeCloseTo(numbers.port_starts_with, 6);
         } else {
           expect(sum).toBe(
-            `${numbers.ground_slots_used} × ${amount(numbers.ground_adds)}`,
+            `${numbers.ground_slots_used} × ${economyPercent(numbers.ground_adds)}`,
           );
           expect(
             numbers.port_starts_with +
@@ -398,7 +401,7 @@ describe('how a number is made up', () => {
         numbers.ground_part,
       );
       expect(reserveRangeWords(numbers)).toBe(
-        `with the worst reserves each facility adds ${amount(range.low.each_facility_adds)} (up to ${amount(range.low.ground_part)}); with the best, ${amount(range.high.each_facility_adds)} (up to ${amount(range.high.ground_part)})`,
+        `with the worst reserves each facility adds ${economyPercent(range.low.each_facility_adds)} (up to ${upToWords(range.low.ground_part)}); with the best, ${economyPercent(range.high.each_facility_adds)} (up to ${upToWords(range.high.ground_part)})`,
       );
     }
   });
@@ -414,7 +417,7 @@ describe("the port's other economies", () => {
       const words = placeWords(other);
       expect(
         brief.startsWith(
-          `${economiesLabel([other.economy])} ${amount(other.value)} (`,
+          `${economiesLabel([other.economy])} ${economyPercent(other.value)} (`,
         ),
       ).toBe(true);
       if (other.place === 'second') {
@@ -911,7 +914,7 @@ describe('the search, in words', () => {
           `${items
             .map(
               ({ economies, upTo }) =>
-                `${economies.map(economyLabel).join(' or ')} up to ${amount(upTo)}`,
+                `${economies.map(economyLabel).join(' or ')} up to ${upToWords(upTo)}`,
             )
             .join(' · ')} at ${body.name}`,
       )
@@ -928,25 +931,25 @@ describe('the search, in words', () => {
       );
     // One economy.
     expect(line('refinery-band', 'HD 52057')).toBe(
-      'Refinery up to 9.8 at HD 52057 16 i',
+      'Refinery up to 980% at HD 52057 16 i',
     );
     // A pair: one body, each economy with its share of the ground slots.
     expect(
       line('industrial-refinery-near-sol', 'Col 285 Sector GD-F b26-1'),
     ).toBe(
-      'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2',
+      'Industrial up to 500% · Refinery up to 620% at Col 285 Sector GD-F b26-1 2',
     );
     // None asked for: both at one body, said once.
     expect(line('none-band', 'Hypoae Ain RM-Z c27-18')).toBe(
-      'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3',
+      'Extraction up to 999% · Industrial up to 860% at Hypoae Ain RM-Z c27-18 A 3',
     );
     // Two that stand level, with the same numbers: one item.
     expect(line('none-near-sol', "Teegarden's star")).toBe(
-      "High Tech or Tourism up to 6.0 at Teegarden's star 2",
+      "High Tech or Tourism up to 600% at Teegarden's star 2",
     );
     // Each at its own body.
     expect(line('none-near-sol', 'Hermitage')).toBe(
-      'Extraction up to 5.0 at Hermitage 4 a · Industrial up to 5.0 at Hermitage 1 a',
+      'Extraction up to 500% at Hermitage 4 a · Industrial up to 500% at Hermitage 1 a',
     );
     // Nothing to say where nothing suits.
     expect(summaryPlaces([])).toEqual([]);
@@ -968,7 +971,7 @@ describe('the search, in words', () => {
       level_with_previous: true,
     } as typeof second;
     expect(summaryWords(summaryPlaces([...card.picks, third]))).toBe(
-      "High Tech or Tourism or Military up to 6.0 at Teegarden's star 2",
+      "High Tech or Tourism or Military up to 600% at Teegarden's star 2",
     );
   });
 
@@ -1108,20 +1111,20 @@ describe('"Why here?" in short', () => {
     };
     expect(lines('HIP 40136 A 4')).toEqual([
       [
-        'Extraction 1.4 comes too, in second place: no harm.',
+        'Extraction 140% comes too, in second place: no harm.',
         'Facilities in orbit add more. The game shows how many fit.',
       ],
       [
         'A farm port on the ground sells beer and wine, but only half sell grain. In orbit it sells both.',
-        'Terraforming 1.0 comes too, third or lower: its own goods are not sure. The top two keep theirs.',
+        'Terraforming 100% comes too, third or lower: its own goods are not sure. The top two keep theirs.',
       ],
     ]);
     // Level with others: whichever sits second does no harm.
     expect(lines("Teegarden's star 2")[1]).toContain(
-      'Industrial 1.0 comes too: unless it sits second, its own goods are not sure.',
+      'Industrial 100% comes too: unless it sits second, its own goods are not sure.',
     );
     expect(lines('Col 285 Sector UB-I b24-1 A 3')[1]).toContain(
-      'Reserves are not on record, so they count as pristine. With the worst: up to 3.0.',
+      'Reserves are not on record, so they count as pristine. With the worst: up to 300%.',
     );
     for (const pick of picks) {
       const good = goodToKnow(pick);

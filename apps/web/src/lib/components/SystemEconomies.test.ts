@@ -1,4 +1,8 @@
 import {
+  economyPercent,
+  ruleSaid,
+} from '$lib/features/plan/economy-presentation';
+import {
   cleanup,
   fireEvent,
   render,
@@ -20,7 +24,7 @@ import {
   HD_52057,
   recordedSystemEconomies,
 } from '$lib/features/explore/economy-fixtures';
-import { amount, economyLabel } from '$lib/features/explore/economy-words';
+import { economyLabel, upToWords } from '$lib/features/explore/economy-words';
 import SystemEconomiesTestHost from './SystemEconomiesTestHost.svelte';
 
 const { mockedPage } = vi.hoisted(() => ({
@@ -94,9 +98,9 @@ describe("Inspect's economies", () => {
         );
         expect(body.startsWith(pick.body.name)).toBe(true);
         expect([adds, starts, upTo]).toEqual([
-          amount(numbers.each_facility_adds),
-          amount(numbers.port_starts_with),
-          amount(numbers.ground_part),
+          economyPercent(numbers.each_facility_adds),
+          economyPercent(numbers.port_starts_with),
+          upToWords(numbers.ground_part),
         ]);
       });
       // The economies no body suits come last, and say so.
@@ -114,21 +118,21 @@ describe("Inspect's economies", () => {
     const rows = rowsOf(await table(SOL, sol()));
     expect(rows[0]).toEqual([
       'Extraction',
-      '7.4',
+      '740%',
       'Persephone Icy body',
-      '1.2',
-      '1.4',
-      'Industrial 1.0 (second)',
+      '120%',
+      '140%',
+      'Industrial 100% (second)',
     ]);
     expect(rows[2]!.slice(0, 5)).toEqual([
       'Tourism level with High Tech',
-      '6.0',
+      '600%',
       'Persephone Icy body',
-      '1.2',
-      '0.0',
+      '120%',
+      '0%',
     ]);
     expect(rows[1]![5]).toBe(
-      'Extraction 1.4 (second), Industrial 1.0 (third or lower, its goods not sure)',
+      'Extraction 140% (second), Industrial 100% (third or lower, its goods not sure)',
     );
     // All seven at one body: one or the other, not both.
     await fireEvent.click(screen.getByRole('button', { name: 'Up to' }));
@@ -195,13 +199,13 @@ describe("Inspect's economies", () => {
         'by=economy&economy=Industrial+Refinery',
         { economies: ['Industrial', 'Refinery'] },
         hd52057('pair'),
-        'You looked for both at one body: Industrial up to 4.8 and Refinery up to 5.0 at HD 52057 16 i.',
+        'You looked for both at one body: Industrial up to 480% and Refinery up to 500% at HD 52057 16 i.',
       ],
       [
         'by=economy&economy=Extraction&order=purest',
         { economies: ['Extraction'], order: 'purest' },
         hd52057('purest'),
-        'You looked for the purest: Extraction up to 7.4 at HD 52057 7.',
+        'You looked for the purest: Extraction up to 740% at HD 52057 7.',
       ],
     ] as const) {
       cleanup();
@@ -218,7 +222,7 @@ describe("Inspect's economies", () => {
         words,
       );
       // The table is as it always is: each economy at its strongest.
-      expect(rowsOf(found)[0].slice(0, 2)).toEqual(['Extraction', '11.4']);
+      expect(rowsOf(found)[0].slice(0, 2)).toEqual(['Extraction', '999%']);
     }
   });
 
@@ -227,7 +231,7 @@ describe("Inspect's economies", () => {
     const found = await table(HD_52057, hd52057('counted'));
     expect(
       rowsOf(found).find(([economy]) => economy.startsWith('Refinery'))?.[1],
-    ).toBe('7.2');
+    ).toBe('720%');
     expect(document.querySelector('[data-economies-room]')).toHaveTextContent(
       'You counted 2 ground slots at 1 body. The numbers above go by your count.',
     );
@@ -306,7 +310,7 @@ describe("Inspect's economies", () => {
     expect(why).not.toHaveTextContent(/in (this|the) list/u);
     // Its rules, from the answer.
     for (const rule of Object.values(sol().context.rules))
-      expect(why).toHaveTextContent(rule.title);
+      expect(why).toHaveTextContent(ruleSaid(rule).title);
   });
 
   it('names the guide’s bug in the row it is about, and above the table for the best one', async () => {
