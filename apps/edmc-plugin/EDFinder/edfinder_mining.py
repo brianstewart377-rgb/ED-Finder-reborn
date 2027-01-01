@@ -381,11 +381,12 @@ class Run:
     def _at(self, rate: float) -> "list[Optional[int]]":
         out: "list[Optional[int]]" = [None] * len(self.sales)
         for at, merits in self.gains:
-            fits = [(abs(sale.credits / rate - merits), number) for number, sale in enumerate(self.sales)
+            # Of two that fit alike the later: the line of a sale comes before the next sale, in nearly all that were looked at.
+            fits = [(abs(sale.credits / rate - merits), -number) for number, sale in enumerate(self.sales)
                     if out[number] is None and 0 <= at - sale.at <= MERITS_WITHIN
                     and abs(sale.credits / rate - merits) <= max(ONE_RATE_MERITS, ONE_RATE * merits)]
             if fits:
-                out[min(fits)[1]] = merits
+                out[-min(fits)[1]] = merits
         return out
 
     def merits(self) -> int:
