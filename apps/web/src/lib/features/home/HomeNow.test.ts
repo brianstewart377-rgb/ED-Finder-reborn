@@ -36,6 +36,7 @@ import {
 } from '$lib/features/haul/__fixtures__/plans';
 import { leg } from '$lib/features/exobiology/good-order';
 import { lightYears, saveChoices } from '$lib/features/haul/haul';
+import { nextStep } from '$lib/features/haul/next-trip';
 import {
   ONE,
   theRoutes,
@@ -304,6 +305,7 @@ describe('the front page of a member', () => {
     it('counts the trips as before where it takes more', async () => {
       vi.mocked(api.getHaul).mockResolvedValue({
         ...HAUL,
+        carriers: [],
         commanders: [ship],
         hold_size_t: ship.hold_size_t,
       });
@@ -311,6 +313,73 @@ describe('the front page of a member', () => {
       const build = await screen.findByTestId('now-build');
       expect(build).toHaveTextContent('Trips left');
       expect(within(build).queryByTestId('now-trip')).toBeNull();
+    });
+  });
+
+  describe('with a build that one load of a carrier finishes', () => {
+    const carrier = (free_t: number) => ({
+      ...CARRIER,
+      counted_t: 0,
+      capacity_t: free_t,
+    });
+    const answer = (free_t: number): HaulAnswer => ({
+      ...HAUL,
+      carriers: [carrier(free_t)],
+      hold_size_t: 784,
+    });
+    const keys = (build: HTMLElement) =>
+      within(build)
+        .getAllByRole('link')
+        .map((key) => [
+          key.textContent!.trim(),
+          key.classList.contains('main'),
+          key.getAttribute('href'),
+        ]);
+    const at = `/build/haul?system=${SITE.system_id64}`;
+
+    it('says it as Haul does, and the orange key fills the carrier for it', async () => {
+      const room = SITE.needs.to_buy_t;
+      vi.mocked(api.getHaul).mockResolvedValue(answer(room));
+      render(HomeNow);
+      const build = await screen.findByTestId('now-build');
+      const { what, where } = nextStep(SITE.needs, answer(room)).words!;
+      expect(what).toBe('One load of your carrier finishes it.');
+      expect(within(build).getByTestId('now-trip')).toHaveTextContent(
+        `${what} ${where}`,
+      );
+      expect(keys(build)).toEqual([
+        ['Fill a carrier', true, `${at}&build=${SITE.market_id}&buy=load`],
+        ['Where to buy', false, `${at}&buy=${SITE.market_id}`],
+        ['Haul, and 1 more build', false, `${at}&ticked=all`],
+      ]);
+      // The ship's trips from the carrier are still counted.
+      expect(build).toHaveTextContent('Trips left');
+      expect((await axe.run(build)).violations).toEqual([]);
+    });
+
+    it('promises nothing a tonne short, and Where to buy leads', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answer(SITE.needs.to_buy_t - 1));
+      render(HomeNow);
+      const build = await screen.findByTestId('now-build');
+      expect(within(build).queryByTestId('now-trip')).toBeNull();
+      expect(keys(build).map(([name, main]) => [name, main])).toEqual([
+        ['Where to buy', true],
+        ['Haul, and 1 more build', false],
+      ]);
+    });
+
+    it('says it on the tile too', () => {
+      render(BuildTile, {
+        props: {
+          build: SITE,
+          answer: answer(SITE.needs.to_buy_t),
+          others: 0,
+          now: NOW,
+        },
+      });
+      expect(screen.getByTestId('now-build-tile')).toHaveTextContent(
+        'One load of your carrier finishes it.',
+      );
     });
   });
 
@@ -1586,12 +1655,12 @@ describe('the front page of a member', () => {
       for (const [day, words] of [
         [
           both,
-          /Flown today ?500 ly ?500 ly ?10 jumps, and 620 ly on a carrier/u,
+          /Flown today ?500 ly ?500 ly ?12 jumps, 2 of them on a carrier\. Carried 620 ly/u,
         ],
         [aboard, /On a carrier today ?620 ly ?620 ly ?2 jumps/u],
         [
           { ...both, earned_cr: 9_000_000 },
-          /Sold today.*10 jumps, 500 ly, and 620 ly on a carrier/u,
+          /Sold today.*12 jumps, 2 of them on a carrier\. Flown 500 ly, carried 620 ly/u,
         ],
         [
           { ...aboard, earned_cr: 9_000_000 },

@@ -11,7 +11,7 @@
     percentDone,
     tonnes,
   } from '$lib/features/haul/haul';
-  import { nextTrip, tripWords } from '$lib/features/haul/next-trip';
+  import { nextStep } from '$lib/features/haul/next-trip';
   import NowSystem from './NowSystem.svelte';
   import NowTile from './NowTile.svelte';
   import { ownerOf } from './now';
@@ -31,8 +31,8 @@
 
   const names = $derived(buildNames(build));
   const done = $derived(percentDone(build.progress));
-  const trip = $derived(
-    tripWords(nextTrip(build.needs, answer, ownerOf(build, answer))),
+  const { words } = $derived(
+    nextStep(build.needs, answer, ownerOf(build, answer)),
   );
   const whose = $derived(
     whoseText(
@@ -71,7 +71,7 @@
       ? `, and ${others === 1 ? '1 more build' : `${others} more builds`}`
       : ''}
   </p>
-  {#if trip}<p>{trip.what}</p>{/if}
+  {#if words}<p>{words.what}</p>{/if}
   <p class="read">{asOf(build.read_at, now)}</p>
 </NowTile>
 

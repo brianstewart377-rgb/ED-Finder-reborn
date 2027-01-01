@@ -416,10 +416,9 @@ export function carrierWords(
   };
 }
 
-/** The next step in two short sentences, for the top of Haul and for the front
- * page. Null when the figures say it better: something is to buy, and it takes
- * more than a trip each. (Haul then says whether one load of a carrier does it:
- * `carrierWords`.) */
+/** A ship's next trip in two short sentences. Null when the figures say it
+ * better: something is to buy, and it takes more than a trip each. (Then it is
+ * said whether one load of a carrier does it: `nextStep`.) */
 export function tripWords(next: NextTrip | null): TripWords | null {
   if (!next) return null;
   const { trips, last, buy, buy_t } = next;
@@ -447,4 +446,26 @@ export function tripWords(next: NextTrip | null): TripWords | null {
     what,
     where: carriers.length === 0 ? null : `${still}. The rest is on ${on}.`,
   };
+}
+
+export interface NextStep {
+  next: NextTrip | null;
+  /** One load of a carrier finishes it, and no ship's trip does. */
+  carrier: CarrierLoad | null;
+  /** What is said of it; null where the figures say it better. */
+  words: TripWords | null;
+}
+
+/** What to do next for one build: the one rule of the top of Haul and of the
+ * front page, so that the two name the same step. A ship's last trip comes
+ * first, and then one load of a carrier that finishes it. */
+export function nextStep(
+  table: Pick<HaulTable, 'goods'>,
+  known: Known,
+  owner: string | null = null,
+): NextStep {
+  const next = nextTrip(table, known, owner);
+  const trip = tripWords(next);
+  const carrier = trip ? null : carrierLoad(table, known, owner);
+  return { next, carrier, words: trip ?? carrierWords(carrier) };
 }

@@ -485,6 +485,15 @@ describe('the Haul page', () => {
     render(HaulBoard, { buy: '1' });
     await screen.findByTestId('haul-table');
     expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
+    cleanup();
+    // "Fill a carrier" on the front page: for the build that it names there.
+    render(HaulBoard, { build: String(second.market_id), buy: 'load' });
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-fit-panel')).toBeVisible(),
+    );
+    expect(
+      screen.getByTestId(`haul-build-${second.market_id}`),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('has a cart button for where to buy at the top, for the builds being counted, with no build chosen', async () => {

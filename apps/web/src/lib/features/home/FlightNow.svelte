@@ -23,6 +23,7 @@
   import { ago } from '$lib/words/ago';
   import { lightYears } from '$lib/features/haul/haul';
   import { seenWords } from '$lib/features/ports/ports';
+  import { madeByACarrier } from '$lib/words/on-a-carrier';
   import { placeIsOld, type Seen } from '$lib/features/last-seen/last-seen';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
@@ -86,14 +87,20 @@
   );
   /** "Sold today", "Sold yesterday", "Sold 12 December": the day they flew last. */
   const when = $derived(day && seenWords(`${day.day}T12:00:00`, now));
+  /** Every jump, as the flight log counts them: "6 jumps, 1 of them on a carrier". */
+  const jumps = $derived(
+    day &&
+      [counted(day.jumps, 'jump'), madeByACarrier(day)]
+        .filter(Boolean)
+        .join(', '),
+  );
   /** What a carrier carried them is no flying: it is said after it. */
   const flew = $derived.by(() => {
     if (!day) return null;
-    const [own, far] = [day.jumps - day.carrier_jumps, day.carried_ly];
-    const flown = `${counted(own, 'jump')}, ${lightYears(day.light_years)}`;
-    if (!day.carrier_jumps) return flown;
-    if (own)
-      return far ? `${flown}, and ${lightYears(far)} on a carrier` : flown;
+    const far = day.carried_ly;
+    if (!day.carrier_jumps) return `${jumps}, ${lightYears(day.light_years)}`;
+    if (day.carrier_jumps < day.jumps)
+      return `${jumps}. Flown ${lightYears(day.light_years)}${far ? `, carried ${lightYears(far)}` : ''}`;
     const aboard = `${counted(day.carrier_jumps, 'jump')} on a carrier`;
     return far ? `${aboard}, ${lightYears(far)}` : aboard;
   });
@@ -209,12 +216,7 @@
         label={`Flown ${when}`}
         value={day.light_years}
         format={lightYears}
-        note={[
-          counted(day.jumps - day.carrier_jumps, 'jump'),
-          ...(day.carried_ly
-            ? [`and ${lightYears(day.carried_ly)} on a carrier`]
-            : []),
-        ].join(', ')}
+        note={`${jumps}${day.carried_ly ? `. Carried ${lightYears(day.carried_ly)}` : ''}`}
       />
     {:else if day.carried_ly > 0}
       <BigNumber

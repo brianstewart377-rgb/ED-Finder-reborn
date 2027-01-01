@@ -22,7 +22,7 @@
   } from './haul';
   import type { HaulAsking } from './haul-asking.svelte';
   import type { HaulLooking } from './haul-looking.svelte';
-  import { carrierWords, loadsOf, tripWords } from './next-trip';
+  import { loadsOf } from './next-trip';
   import NextLoads from './NextLoads.svelte';
   import { isPlanned } from './planned';
   import ShareBuild from './ShareBuild.svelte';
@@ -54,7 +54,7 @@
     table,
     carrierColumn,
     next,
-    carrierFirst,
+    stepWords,
     ahead,
   } = $derived(at);
   // Two or more commanders with a hold size of their own: trips are counted
@@ -108,9 +108,7 @@
   // What to do next, where that is one thing (haul-looking.svelte.ts): a
   // ship's last trip, or else one load of a carrier: for this build, or for all
   // that are ticked here.
-  const say = $derived(
-    tripWords(next) ?? carrierWords(carrierFirst) ?? ahead?.words ?? null,
-  );
+  const say = $derived(stepWords ?? ahead?.words ?? null);
   const loads = $derived(loadsOf(next));
   /** "Steel 500 t, Water 200 t, Tea 84 t and 2 more". */
   function broughtGoods({ goods }: BroughtNow): string {

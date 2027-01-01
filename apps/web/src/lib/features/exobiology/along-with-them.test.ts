@@ -32,6 +32,7 @@ import { jumpsText } from './exobiology';
 import { leg } from './good-order';
 import { BY_ITSELF_EVERY_MS, forgetSearch } from './last-search';
 import { nextTargets } from './next-targets';
+import { isPoor } from './poor-ones';
 
 vi.mock('$lib/api/client', async () => ({
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
@@ -287,6 +288,41 @@ it('takes flying to one of the targets for using the list, though nothing was pr
   await open();
   await lookAgain(5);
   expect(targets()).toHaveLength(1);
+});
+
+it('leads with the system they are in, wherever it stands in the list, and then goes on from the best', async () => {
+  await open();
+  const before = names();
+  const order = () => nextTargets.read().value?.stops.map(({ id64 }) => id64);
+  const kept = order();
+  const third = real.stops[2];
+  lastSeen.mockResolvedValue(seen(third.system));
+  await lookAgain(5);
+  await waitFor(() => expect(card()).toHaveTextContent('You are here'));
+  expect(
+    within(card()).getByRole('heading', { name: third.system.name }),
+  ).toBeVisible();
+  // The list stays as it is, and so does the next one of the front page.
+  expect(names()).toEqual(before);
+  expect(order()).toEqual(kept);
+  await fireEvent.click(screen.getByTestId('exo-go'));
+  await screen.findByText(
+    `Done with ${third.system.name}. Copied ${FIRST.system.name}.`,
+  );
+  expect(card()).toHaveTextContent('Next target');
+  expect(
+    within(card()).getByRole('heading', { name: FIRST.system.name }),
+  ).toBeVisible();
+});
+
+it('does not stop them at one of the list where they would most likely find nothing', async () => {
+  const poor = real.stops.find(({ targets }) => isPoor(targets))!;
+  await open();
+  lastSeen.mockResolvedValue(seen(poor.system));
+  await lookAgain(5);
+  await waitFor(() => expect(line()).toHaveTextContent(poor.system.name));
+  expect(card()).toHaveTextContent('Next target');
+  expect(card()).toHaveTextContent(FIRST.system.name);
 });
 
 it('does not take the list away that they began to use while it looked', async () => {

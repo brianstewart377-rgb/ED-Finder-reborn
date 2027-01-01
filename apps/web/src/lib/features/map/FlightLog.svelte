@@ -27,7 +27,6 @@
   import TripsAhead from '$lib/features/trips-ahead/TripsAhead.svelte';
   import { credits } from '$lib/features/exobiology/my-samples';
   import {
-    andOnACarrier,
     clock,
     dayInWords,
     daysOfMonth,
@@ -42,6 +41,7 @@
     stopMarks,
     stopNote,
   } from '$lib/galaxy-map/flight-log';
+  import { carrierInWords } from '$lib/words/on-a-carrier';
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
   import { stellarPresentation } from '$lib/spatial/stellar-presentation';
   import type { FlightLog } from './flight-log.svelte';
@@ -374,8 +374,8 @@
             <strong>{figure(Math.round(day.light_years))}</strong>
             <span>Light years flown</span>
           </p>
-          {#if andOnACarrier(day.carried_ly)}<p class="carried">
-              {andOnACarrier(day.carried_ly)}
+          {#if carrierInWords(day)}<p class="carried">
+              {carrierInWords(day)}
             </p>{/if}
           <p>
             <strong>{figure(day.bodies_scanned)}</strong>

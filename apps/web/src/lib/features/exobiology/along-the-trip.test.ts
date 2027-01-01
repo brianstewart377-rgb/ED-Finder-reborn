@@ -114,6 +114,39 @@ async function open(): Promise<void> {
   await screen.findByTestId('exo-table');
 }
 
+it('leads with the next of the trip, also while they are at another of the list', async () => {
+  has(TRIP);
+  const here = {
+    system: B,
+    place: real.places[B.id64],
+    seen_at: new Date().toISOString(),
+    source: 'plugin' as const,
+    longest_jump: { ly: 30, at: new Date().toISOString() },
+  };
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+    ...here,
+    commanders: [
+      { ...here, commander: ONE.commander_name, journal_fid: ONE.journal_fid },
+    ],
+  });
+  vi.mocked(api.getExobiologyTargets).mockResolvedValue({
+    ...real,
+    start: B,
+  });
+  await open();
+  await waitFor(() => expect(card()).toHaveTextContent(D.name));
+  expect(card()).toHaveTextContent('Next target');
+  expect(names()[0]).toBe(D.name);
+  // Without the trip it is where they are.
+  cleanup();
+  forgetSearch();
+  theRoutes.clear();
+  await open();
+  await waitFor(() => expect(card()).toHaveTextContent('You are here'));
+  expect(card()).toHaveTextContent(B.name);
+  expect(names()[0]).toBe(A.name);
+});
+
 it('stands in the order of the trip, with the same next one as EDMC', async () => {
   has(TRIP);
   await open();

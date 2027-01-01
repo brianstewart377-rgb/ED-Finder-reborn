@@ -169,6 +169,27 @@ describe('What a member meets first', () => {
             answers.within_150,
           ),
         );
+        // One carrier load finishes it: the orange key fills the carrier for it,
+        // and Haul says the same of it.
+        cy.get('[data-testid=now-trip]').then(([said]) => {
+          const words = said.textContent!.replace(/\s+/gu, ' ').trim();
+          expect(words).to.contain("One load of Test Commander One's carrier");
+          cy.contains(
+            '[data-testid=now-build] a.main',
+            'Fill a carrier',
+          ).click();
+          cy.location('pathname').should('eq', '/build/haul');
+          cy.get('[data-testid=haul-fit-panel]')
+            .should('be.visible')
+            .find('[data-testid=haul-fit-in]')
+            .should('contain.text', build.site_name);
+          cy.get('[data-testid=haul-next]').should(([top]) =>
+            expect(top.textContent!.replace(/\s+/gu, ' ').trim()).to.equal(
+              words,
+            ),
+          );
+        });
+        cy.go('back');
         cy.contains('[data-testid=now-build] a', 'Where to buy').click();
         cy.location('pathname').should('eq', '/build/haul');
         cy.get('[data-testid=haul-where-panel]')
