@@ -586,3 +586,20 @@ which is built around Raven Colonial's own server.
   system's sum is made on the page from the builds it has (`tableFor`, held by
   a test to the site's own sum of the same two), and nothing more is asked.
   Each side keeps its own last search (`here:` and the system).
+- **The plan's next build on the same carrier load (1 January 2027, the
+  owner's way of hauling: he always uses the carrier, and buys for the next
+  build or two at the same time).** Fill a carrier offers them once every real
+  site is in the load: the next two at most, in the plan's order, each whole,
+  with the tonnes it adds on top of what is in and aboard. "Add it" is the tick
+  the planned build has in the list already, and "Take it off" takes it away,
+  so the top, Where to buy, the stops sent to EDMC and EDMC's tracker all go on
+  with that load over the evenings it takes to buy; nothing new is kept. Where
+  the next one does not fit whole, no smaller one after it is offered: a plan's
+  order is the order to build in, and goods for a later build would lie aboard
+  until the ones before it stand. Any can still be ticked by hand. A ticked
+  planned build used to compete with the real sites for the room (the most
+  sites, then the least to load) and could push one out; now the real ones come
+  first and the planned ones after, in the plan's order. The top says in one
+  line that there is room for the next one, and with planned ones ticked what
+  one load does ("finishes … and brings 1 planned build"). Not done: an offer
+  where the load is shared out between two carriers.
