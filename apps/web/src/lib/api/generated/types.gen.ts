@@ -4130,6 +4130,7 @@ export type HaulCarrierJump = {
      * Leaves At
      */
     leaves_at: string;
+    place?: SystemPlace | null;
 };
 
 /**

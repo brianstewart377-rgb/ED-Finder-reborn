@@ -621,3 +621,21 @@ which is built around Raven Colonial's own server.
   nearest first. A list that is in EDMC keeps its order, wherever they fly. The
   sum is in `shortest-way.ts` alone, where it begins and ends in `in-order.ts`;
   the site's answer, the plugin and what is sent are as they were.
+- **The way from stop to stop, and the list ends at the carrier (1 January
+  2027; both the owner's yes).** The light years beside a stop are from the
+  stop before it, "92.1 ly from stop 3", and beside the first from where the
+  one who shops is; they add up to the whole that is said over them, which is
+  the way once through. Where nobody knows where they are, the first says how
+  far it is from where the search looked, by name, and is left out of the
+  whole. Every distance that is not of the way (a station that is no stop,
+  "further away", the table) is from where the search looked and says so. Where
+  the way is counted to a carrier, the list ends there and no longer at the
+  building site, in EDMC too, and the page says whose it is. Two commanders who
+  both take the whole list each get their own end. A carrier that is about to
+  jump counts as where it goes (its place is a new field of `GET
+  /api/v1/haul/carriers`, looked up already); the list in EDMC follows it once
+  it has jumped, as it did. A list sent before keeps its order and its end. The
+  plugin is as it was: lists for a carrier's load have ended so since December,
+  and 0.23.0, 0.25.0 and 0.25.5 were each tried on one by their own code. What
+  the list no longer says is that the goods go on from the carrier to the site:
+  Haul's top says that, once the carrier has all of it.

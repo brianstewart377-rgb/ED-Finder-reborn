@@ -6,6 +6,7 @@ import type {
   HaulCarrierPlace,
   HaulCommander,
   HaulCommanderHold,
+  HaulOffer,
   HaulSellersAnswer,
   HaulStop,
   MyRoute,
@@ -16,10 +17,15 @@ import {
   type NoPlace,
   type Seen,
 } from '$lib/features/last-seen/last-seen';
-import { isBringTo, stopsOf } from '$lib/features/route/my-route.svelte';
+import {
+  isBringTo,
+  isCarrier,
+  stopsOf,
+} from '$lib/features/route/my-route.svelte';
 import { apart, type Place } from '$lib/spatial/apart';
+import { carrierToBringTo, isThisList, stillNeeded } from './bring-to';
 import { carrierSystem } from './carrier-where';
-import { isHauler, tonnes, tripsText } from './haul';
+import { isHauler, lightYears, tonnes, tripsText } from './haul';
 import { MOST_STOPS, shortestWay, type StopOnTheWay } from './shortest-way';
 
 /** What is known of who shops, and with what. */
@@ -34,17 +40,51 @@ export interface Known {
   holds: readonly HaulCommanderHold[];
 }
 
-export interface InOrder {
+/** The way to a stop from the one before it. */
+export interface Leg {
+  ly: number;
+  /** "stop 2"; of the first "Sol", where they are. Where nobody knows that, it is
+   * where the search looked from, which is then no part of the way. */
+  from: string;
+}
+
+/** Where what is bought goes. */
+export interface End {
+  /** The stops after the shops: one of the member's carriers, or building sites. */
+  bringTo: readonly RouteStop[];
+  /** That carrier, where it is known, and whose it is: "Your carrier", or by name. */
+  carrier: HaulCarrierPlace | null;
+  whose: string;
+}
+
+export interface InOrder extends End {
   /** The answer, with its stops in that order. */
   answer: HaulSellersAnswer;
   /** What is said of it; null where there is nothing to put in order. */
   words: string | null;
+  /** One for each stop, those where it is brought to after the shops; null where
+   * one of its two ends is not known, or it is behind them already. */
+  legs: readonly (Leg | null)[];
+  /** The building sites that need some of it, or the carrier a load is for: what a
+   * list in EDMC is known by (isThisList). */
+  sites: readonly RouteStop[];
 }
 
-interface Somewhere {
+/** From where the search looked: how far it is there says whether a station is in
+ * reach, and nothing of the way from stop to stop. */
+export const fromTheSearch = (
+  answer: Pick<HaulSellersAnswer, 'near_name' | 'system_name'>,
+  station: Pick<HaulOffer, 'distance_ly'>,
+): Leg => ({
+  ly: station.distance_ly,
+  from: answer.near_name ?? answer.system_name ?? 'the build',
+});
+
+/** An end, and where that is. */
+interface Somewhere extends End {
   /** Null where nobody can say how far it is. */
   place: Place | null;
-  name: string;
+  name: string | null;
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) =>
@@ -63,64 +103,111 @@ function listOf(
   stops: readonly RouteStop[],
   lists: readonly MyRoute[],
   fid: string | null,
-): RouteStop[] | null {
-  const all = stops.map(shop).toSorted().join('|');
-  const sent = lists
-    .filter(({ kind }) => kind === 'buying')
-    .toSorted(
-      (a, b) => Number(b.commander === fid) - Number(a.commander === fid),
-    )
-    .map((list) => list.stops.filter((stop) => !isBringTo(stop)));
+): MyRoute | null {
+  const key = (all: readonly RouteStop[]) =>
+    all
+      .filter((stop) => !isBringTo(stop))
+      .map(shop)
+      .toSorted()
+      .join('|');
   return (
-    sent.find((list) => list.map(shop).toSorted().join('|') === all) ?? null
+    lists
+      .filter(({ kind }) => kind === 'buying')
+      .toSorted(
+        (a, b) => Number(b.commander === fid) - Number(a.commander === fid),
+      )
+      .find((list) => key(list.stops) === key(stops)) ?? null
   );
 }
 
-/** Where what is bought goes: on the carrier the load is for; else on the carrier
- * of whoever shops, where that is as near as stations were looked for; else to the
- * building site. */
-function endOf(
-  answer: HaulSellersAnswer,
-  bringTo: readonly RouteStop[],
-  { commanders, carriers }: Known,
-  who: string | null,
-): Somewhere | null {
-  const places = answer.places ?? {};
-  const whose = (carrier: HaulCarrierPlace): Somewhere | null => {
-    const system = carrierSystem(carrier);
-    return system
-      ? {
-          place: carrier.place ?? null,
-          name: `${commanders.length > 1 && carrier.commander_name ? `${carrier.commander_name}'s` : 'your'} carrier in ${system}`,
-        }
-      : null;
-  };
-  const loaded = carrierOf(bringTo, carriers);
-  if (loaded) return whose(loaded);
-  const centre = places[answer.near_id64 ?? answer.system_id64 ?? ''];
-  const own = carriers.find(
-    ({ commander_name, place }) =>
-      (commanders.length < 2 || same(commander_name, who)) &&
-      place &&
-      centre &&
-      apart(place, centre) <= answer.radius_ly,
-  );
-  if (own) return whose(own);
-  const site = bringTo.find(({ system_id64 }) => places[system_id64]);
-  const id64 = site?.system_id64 ?? answer.system_id64;
-  const place = id64 ? places[id64] : null;
-  const name = site?.system ?? answer.system_name;
-  return place && name ? { place, name: `the build in ${name}` } : null;
-}
+/** Where a carrier is once they get there: where it is about to jump to, if it is. */
+const placeOf = ({ jump, place }: HaulCarrierPlace): Place | null =>
+  (jump ? jump.place : place) ?? null;
 
-/** The carrier that is docked at last, where there is one. */
-const carrierOf = (
-  bringTo: readonly RouteStop[],
+const carrierAt = (
+  stops: readonly RouteStop[],
   carriers: readonly HaulCarrierPlace[],
 ): HaulCarrierPlace | null =>
   carriers.find(({ carrier_id }) =>
-    bringTo.some(({ market_id }) => market_id === Number(carrier_id)),
+    stops.some(({ market_id }) => market_id === Number(carrier_id)),
   ) ?? null;
+
+const whoseIs = (
+  carrier: HaulCarrierPlace | null,
+  { commanders }: Known,
+): string =>
+  commanders.length > 1 && carrier?.commander_name
+    ? `${carrier.commander_name}'s carrier`
+    : 'Your carrier';
+
+const atCarrier = (
+  carrier: HaulCarrierPlace | null,
+  bringTo: readonly RouteStop[],
+  known: Known,
+): Somewhere => {
+  const whose = whoseIs(carrier, known);
+  const name = commandersName(whose);
+  return {
+    bringTo,
+    carrier,
+    whose,
+    place: carrier && placeOf(carrier),
+    name:
+      carrier &&
+      (carrier.jump
+        ? `${name}, which jumps to ${carrier.jump.system_name ?? `System ${carrier.jump.system_id64}`}`
+        : `${name} in ${carrierSystem(carrier)}`),
+  };
+};
+/** In the middle of a sentence. */
+const commandersName = (whose: string): string =>
+  whose.replace(/^Your/u, 'your');
+
+/** Where what is bought goes, for the one who shops: the carrier the load is for;
+ * else their own, where that is as near as stations were looked for; else the
+ * building sites. */
+export function endOf(
+  answer: HaulSellersAnswer,
+  sites: readonly RouteStop[],
+  known: Known,
+  who: string | null,
+): Somewhere {
+  const { commanders, carriers } = known;
+  const places = answer.places ?? {};
+  if (sites.some(isCarrier))
+    return atCarrier(carrierAt(sites, carriers), sites, known);
+  const centre = places[answer.near_id64 ?? answer.system_id64 ?? ''];
+  const own = carriers.find((carrier) => {
+    const place = placeOf(carrier);
+    return (
+      (commanders.length < 2 || same(carrier.commander_name, who)) &&
+      place &&
+      centre &&
+      apart(place, centre) <= answer.radius_ly
+    );
+  });
+  const stop = carrierToBringTo(own);
+  if (own && stop.length) return atCarrier(own, stop, known);
+  const id64 = sites[0]?.system_id64 ?? answer.system_id64;
+  const place = (id64 && places[id64]) || null;
+  const system = sites[0]?.system ?? answer.system_name;
+  return {
+    bringTo: sites,
+    carrier: null,
+    whose: 'Your carrier',
+    place,
+    name:
+      sites.length > 1
+        ? `the ${sites.length} building sites`
+        : place && system
+          ? `the build in ${system}`
+          : null,
+  };
+}
+
+/** What a figure of light years says, to the tenth: so the legs that are shown add
+ * up to the whole that is shown. */
+const tenth = (ly: number): number => Math.round(ly * 10) / 10;
 
 /** Who shops. */
 export interface Shopper {
@@ -133,39 +220,110 @@ export interface Shopper {
   tripsSaid?: boolean;
 }
 
+const nameOf = (known: Known, fid: string | null): string | null =>
+  known.commanders.find(({ journal_fid }) => journal_fid === fid)
+    ?.commander_name ?? null;
+
+/** The same list for another commander ends where theirs goes. */
+export const endFor = (
+  answer: HaulSellersAnswer,
+  sites: readonly RouteStop[],
+  known: Known,
+  fid: string,
+): Pick<Somewhere, 'bringTo' | 'name'> =>
+  endOf(answer, sites, known, nameOf(known, fid));
+
 /** The answer with its stops in the order of the shortest way, for the one who
- * shops. */
+ * shops, and where it ends. `sites`: the building sites that need some of it, or
+ * the carrier that a load is for. */
 export function inOrder(
   answer: HaulSellersAnswer,
-  bringTo: readonly RouteStop[],
+  sites: readonly RouteStop[],
   known: Known,
   { fid, first, tripsSaid = false }: Shopper,
 ): InOrder {
   const { stops } = answer;
-  if (stops.length < 2) return { answer, words: null };
   const { commanders, seen, holds, carriers } = known;
-  const owner = carrierOf(bringTo, carriers)?.commander_name;
+  const places = answer.places ?? {};
+  const owner = carrierAt(sites, carriers)?.commander_name;
   const shops =
     fid ??
     commanders.find(({ commander_name }) => same(commander_name, owner))
       ?.journal_fid ??
     first;
-  const who =
-    commanders.find(({ journal_fid }) => journal_fid === shops)
-      ?.commander_name ?? null;
+  const who = nameOf(known, shops);
+  const theirs =
+    seen?.find((one) => one.fid === shops) ??
+    (seen?.length === 1 && commanders.length < 2 ? seen[0] : null);
+  const at = theirs && hasPlace(theirs) && theirs.place ? theirs : null;
   const sent = listOf(stopsOf(answer), known.lists, shops);
+
+  /** What is shown of these stops, in this order, with this end. */
+  const shown = (
+    order: readonly HaulStop[],
+    end: End & { place: Place | null },
+    done: number,
+  ) => {
+    const ends = end.bringTo.map((stop) =>
+      isCarrier(stop) ? end.place : (places[stop.system_id64] ?? null),
+    );
+    const all = [
+      ...order.map(({ station }) => places[station.system_id64] ?? null),
+      ...ends,
+    ];
+    const legs = all.map((place, index): Leg | null => {
+      if (index > 0) {
+        const before = all[index - 1];
+        return place && before
+          ? { ly: tenth(apart(before, place)), from: `stop ${index}` }
+          : null;
+      }
+      if (done > 0) return null;
+      return at && place
+        ? { ly: tenth(apart(at.place!, place)), from: at.system.name }
+        : order.length
+          ? fromTheSearch(answer, order[0].station)
+          : null;
+    });
+    const { bringTo, carrier, whose } = end;
+    return {
+      answer: { ...answer, stops: [...order] },
+      bringTo,
+      carrier,
+      whose,
+      legs,
+      sites,
+    };
+  };
+
   if (sent) {
     const inTheirs = (stop: HaulStop) =>
-      sent.findIndex(({ market_id }) => market_id === stop.station.market_id);
+      sent.stops.findIndex(
+        ({ market_id }) => market_id === stop.station.market_id,
+      );
+    const order = stops.toSorted((a, b) => inTheirs(a) - inTheirs(b));
+    const end = endOf(answer, sites, known, who);
+    const now = { ...answer, stops: order };
+    const list = stillNeeded(sent, sites);
+    const bringTo = list.stops.filter(isBringTo);
+    const carrier = carrierAt(bringTo, carriers);
     return {
-      answer: {
-        ...answer,
-        stops: stops.toSorted((a, b) => inTheirs(a) - inTheirs(b)),
-      },
-      words: 'In the order you sent them.',
+      ...shown(
+        order,
+        isThisList(sent, now, end.bringTo, sites) && bringTo.length
+          ? {
+              bringTo,
+              carrier,
+              whose: whoseIs(carrier, known),
+              place: carrier && placeOf(carrier),
+            }
+          : end,
+        list.done,
+      ),
+      words: stops.length > 1 ? 'In the order you sent them.' : null,
     };
   }
-  const places = answer.places ?? {};
+
   const placed = stops.flatMap(({ station, tonnes }): StopOnTheWay[] =>
     places[station.system_id64]
       ? [
@@ -178,34 +336,48 @@ export function inOrder(
         ]
       : [],
   );
+  const end = endOf(answer, sites, known, who);
   // Kept on this browser from before an answer said where its stations are.
   if (placed.length < stops.length || stops.length > MOST_STOPS)
-    return { answer, words: 'Nearest first.' };
-  const theirs =
-    seen?.find((one) => one.fid === shops) ??
-    (seen?.length === 1 && commanders.length < 2 ? seen[0] : null);
-  const at = theirs && hasPlace(theirs) && theirs.place ? theirs : null;
-  const end = endOf(answer, bringTo, known, who);
+    return {
+      ...shown(stops, end, 0),
+      words: stops.length > 1 ? 'Nearest first.' : null,
+    };
   const hold =
     holds.find(({ commander_name }) => same(commander_name, who)) ??
     (commanders.length < 2 && holds.length === 1 ? holds[0] : null);
   const hold_t = hold && isHauler(hold.hold_size_t) ? hold.hold_size_t : null;
   const order = shortestWay(placed, {
     from: at?.place ?? null,
-    to: end?.place ?? null,
+    to: end.place,
     hold_t,
   });
+  const found = shown(
+    order.map((place) => stops[place]),
+    end,
+    0,
+  );
+  if (stops.length < 2) return { ...found, words: null };
   const all = stops.reduce((total, stop) => total + stop.tonnes, 0);
-  const trips =
-    hold_t && end?.place && !tripsSaid ? Math.ceil(all / hold_t) : 1;
+  const trips = hold_t && end.place ? Math.ceil(all / hold_t) : 1;
+  // From the first stop on, where it is not known where they are.
+  const legs = at ? found.legs : found.legs.slice(1);
+  const whole = legs.every((leg) => leg !== null)
+    ? legs.reduce((total, leg) => total + leg!.ly, 0)
+    : null;
   return {
-    answer: { ...answer, stops: order.map((place) => stops[place]) },
+    ...found,
     words: [
       'In the order of the shortest way',
       at ? ` from ${at.system.name}` : '',
-      end?.place ? ` to ${end.name}` : '',
-      trips > 1 ? `, in ${tripsText(trips)} of ${tonnes(hold_t!)}` : '',
+      end.place && end.name ? ` to ${end.name}` : '',
+      whole === null
+        ? ''
+        : `: ${lightYears(whole)}${at ? '' : ' from stop 1'}${trips > 1 ? ' once through' : ''}`,
       '.',
+      trips > 1 && !tripsSaid
+        ? ` It takes ${tripsText(trips)} of ${tonnes(hold_t!)}.`
+        : '',
       at || !seen
         ? ''
         : ` We do not know where ${theirs && hasPlace(theirs) ? `${theirs.system.name} is` : commanders.length > 1 && who ? `${who} is` : 'you are'}.`,

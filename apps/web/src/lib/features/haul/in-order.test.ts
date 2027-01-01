@@ -13,7 +13,8 @@ import type { NoPlace, Seen } from '$lib/features/last-seen/last-seen';
 import { stopsOf } from '$lib/features/route/my-route.svelte';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import { carrierToBringTo } from './bring-to';
-import { inOrder, type Known } from './in-order';
+import { lightYears } from './haul';
+import { endFor, inOrder, type Known } from './in-order';
 
 const found = told.within_150 as unknown as HaulSellersAnswer;
 const SYSTEMS = {
@@ -78,7 +79,8 @@ const says = (
   answer = found,
 ) => {
   const { answer: now, words } = inOrder(answer, bringTo, one, { fid, first });
-  return `${letters(now)} ${words}`;
+  // How far it is has tests of its own, below.
+  return `${letters(now)} ${words?.replace(/: [\d,.]+ ly( from stop 1)?/u, '')}`;
 };
 const list = (stops: readonly RouteStop[], more: Partial<MyRoute> = {}) =>
   ({
@@ -191,17 +193,17 @@ describe('the order of the stops', () => {
     };
     // 15,661 t.
     expect(says(known(two), [SITE], TWO.journal_fid)).toBe(
-      `FDSA ${WAY} from Sol to ${BUILD}, in 13 trips of 1,232 t.`,
+      `FDSA ${WAY} from Sol to ${BUILD} once through. It takes 13 trips of 1,232 t.`,
     );
     expect(says(known(two), [SITE], ONE.journal_fid)).toContain(
-      'in 20 trips of 784 t.',
+      'It takes 20 trips of 784 t.',
     );
     // Where that stands beside them already, the order is the same and it is not
     // said twice.
     const shopper = { fid: TWO.journal_fid, first: null, tripsSaid: true };
     const { answer, words } = inOrder(found, [SITE], known(two), shopper);
     expect(`${letters(answer)} ${words}`).toBe(
-      `FDSA ${WAY} from Sol to ${BUILD}.`,
+      `FDSA ${WAY} from Sol to ${BUILD}: 513.5 ly once through.`,
     );
     // A Viper's hold is no cargo ship's, and one load says nothing of trips.
     for (const size of [6, 20_000])
@@ -271,10 +273,10 @@ describe('the order of the stops', () => {
     });
     // Where there is one stop there is no order, and nothing is said of it.
     const one = told.one_stop_more as unknown as HaulSellersAnswer;
-    expect(inOrder(one, [SITE], known(), { fid: null, first: null })).toEqual({
-      answer: one,
-      words: null,
-    });
+    const alone = inOrder(one, [SITE], known(), { fid: null, first: null });
+    expect(alone.answer).toEqual(one);
+    expect(alone.words).toBeNull();
+    expect(alone.bringTo).toEqual([SITE]);
   });
 
   it('stays as it came where an answer kept from before does not say where they are', () => {
@@ -282,5 +284,195 @@ describe('the order of the stops', () => {
     expect(says(known(), [SITE], null, null, before)).toBe(
       'FDAS Nearest first.',
     );
+  });
+});
+
+describe('how far it is from stop to stop', () => {
+  const at = (
+    one: Known,
+    sites: readonly RouteStop[] = [SITE],
+    answer = found,
+  ) => inOrder(answer, sites, one, { fid: null, first: ONE.journal_fid });
+  const say = ({ legs }: ReturnType<typeof at>) =>
+    legs.map((leg) => leg && `${lightYears(leg.ly)} from ${leg.from}`);
+  /** The whole that is said, and what the legs that are shown come to. */
+  const whole = ({ words, legs }: ReturnType<typeof at>, first = 0) => [
+    /: ([\d,.]+ ly)/u.exec(words!)![1],
+    lightYears(
+      legs
+        .slice(first)
+        .reduce((all, leg) => all + Number(leg!.ly.toFixed(1)), 0),
+    ),
+  ];
+
+  it('is from the stop before, of the first from where they are, and adds up', () => {
+    const now = at(
+      known({ carriers: [carrierIn('Sol')], seen: [seenIn('Alioth')] }),
+    );
+    expect(letters(now.answer)).toBe('ASFD');
+    expect(say(now)).toEqual([
+      '0 ly from Alioth',
+      '92.1 ly from stop 1',
+      '83.6 ly from stop 2',
+      '0 ly from stop 3',
+      '0 ly from stop 4',
+    ]);
+    for (const from of Object.keys(SYSTEMS) as Name[])
+      for (const to of Object.keys(SYSTEMS) as Name[]) {
+        const one = at(
+          known({ carriers: [carrierIn(to)], seen: [seenIn(from)] }),
+        );
+        const [said, legs] = whole(one);
+        expect(said).toBe(legs);
+      }
+    // To the site it is a leg as well.
+    const [said, legs] = whole(at(known()));
+    expect([said, legs]).toEqual(['513.5 ly', '513.5 ly']);
+  });
+
+  it('says from where the search looked where nobody knows where they are, and leaves that out of the whole', () => {
+    const now = at(
+      known({ seen: [notSeen()], carriers: [carrierIn('Alioth')] }),
+    );
+    expect(now.words).toContain(
+      ' ly from stop 1. We do not know where you are.',
+    );
+    expect(say(now)[0]).toBe('83.6 ly from Sol');
+    const [said, legs] = whole(now, 1);
+    expect(said).toBe(legs);
+  });
+
+  it('says none of a way that is behind them, or that nobody can measure', () => {
+    const sent = at(known({ carriers: [carrierIn('Alioth')] }));
+    const stops = stopsOf(sent.answer, sent.bringTo);
+    const on = (done: number) =>
+      say(
+        at(
+          known({
+            carriers: [carrierIn('Alioth')],
+            seen: [seenIn('Deriv-Dar')],
+            lists: [list(stops, { done })],
+          }),
+        ),
+      );
+    // Before they set off the first is from where they are now.
+    expect(on(0)[0]).toBe('83.6 ly from Deriv-Dar');
+    expect(on(1)).toEqual([null, ...on(0).slice(1)]);
+    // A second building site in a system whose place did not come with the answer.
+    const far = {
+      ...SITE,
+      system_id64: '1',
+      system: 'Test System',
+      market_id: 7,
+    };
+    const two = at(known(), [SITE, far]);
+    expect(say(two).at(-1)).toBeNull();
+    expect(two.words).toBe(`${WAY} from Sol to the 2 building sites.`);
+    const next = at(known(), [SITE, { ...SITE, market_id: 7 }]);
+    expect(say(next).at(-1)).toBe('0 ly from stop 5');
+  });
+});
+
+describe('where the list ends', () => {
+  const ends = (
+    one: Known,
+    sites: readonly RouteStop[] = [SITE],
+    fid = ONE.journal_fid,
+  ) => {
+    const { bringTo, whose } = inOrder(found, sites, one, { fid, first: null });
+    return [
+      whose,
+      ...bringTo.map(({ station, system }) => `${station} in ${system}`),
+    ];
+  };
+
+  it('is at the carrier that the way is counted to, and else at the sites', () => {
+    expect(ends(known({ carriers: [carrierIn('Alioth')] }))).toEqual([
+      'Your carrier',
+      'ABC-011 in Alioth',
+    ]);
+    const far = { ...carrierIn('Alioth'), place: { x: 900, y: 0, z: 0 } };
+    for (const carriers of [[], [far], [carrierIn(null)]])
+      expect(ends(known({ carriers })).slice(1)).toEqual([
+        `Test Site in ${found.system_name}`,
+      ]);
+  });
+
+  it('is each one’s own, by name, where two fly the same stops', () => {
+    const two = known({
+      commanders: [ONE, TWO],
+      seen: [seenIn('Sol', ONE), seenIn('Sol', TWO)],
+      carriers: [carrierIn('Alioth')],
+    });
+    expect(ends(two)).toEqual([
+      "Test Commander One's carrier",
+      'ABC-011 in Alioth',
+    ]);
+    // The other one has none near: never to this one's, who alone can take it aboard.
+    expect(ends(two, [SITE], TWO.journal_fid)[1]).toBe(
+      `Test Site in ${found.system_name}`,
+    );
+    expect(endFor(found, [SITE], two, TWO.journal_fid)).toMatchObject({
+      bringTo: [SITE],
+      name: BUILD,
+    });
+  });
+
+  it('is where the carrier will be, when it is about to jump', () => {
+    const jumping = {
+      ...carrierIn('Sol'),
+      jump: {
+        system_id64: SYSTEMS.Alioth,
+        system_name: 'Alioth',
+        leaves_at: '2026-12-23T14:15:00Z',
+        place: found.places![SYSTEMS.Alioth],
+      },
+    };
+    const now = inOrder(found, [SITE], known({ carriers: [jumping] }), {
+      fid: null,
+      first: null,
+    });
+    // As for one that is in Alioth; the stop goes by where it is until then, as the
+    // site has it (at_carriers in my_route.py), and follows it by itself.
+    expect(letters(now.answer)).toBe('FDSA');
+    expect(now.words).toBe(
+      `${WAY} from Sol to your carrier, which jumps to Alioth: 175.7 ly.`,
+    );
+    expect(now.legs.at(-1)).toEqual({ ly: 0, from: 'stop 4' });
+    expect(now.bringTo[0].system).toBe('Sol');
+    // A site from before this does not say where that is: then nobody can measure it.
+    const jump = { ...jumping.jump, place: undefined };
+    const before = inOrder(
+      found,
+      carrierToBringTo(jumping),
+      known({ carriers: [{ ...jumping, jump }] }),
+      { fid: null, first: null },
+    );
+    expect(before.legs.at(-1)).toBeNull();
+    expect(before.words).toBe(`${WAY} from Sol.`);
+  });
+
+  it('is as it was sent, wherever that is', () => {
+    const carriers = [carrierIn('Alioth')];
+    const sent = (bringTo: readonly RouteStop[], more = known({ carriers })) =>
+      inOrder(
+        found,
+        [SITE],
+        { ...more, lists: [list(stopsOf(found, bringTo))] },
+        { fid: null, first: null },
+      );
+    // Sent before it ended at a carrier, and after.
+    expect(sent([SITE]).bringTo).toEqual([SITE]);
+    const aboard = carrierToBringTo(carriers[0]);
+    expect(sent(aboard).bringTo).toEqual(aboard);
+    // The site has the carrier where it is since: that is no other list.
+    const [stop] = aboard;
+    const moved = [{ ...stop, system: 'Sol', system_id64: SYSTEMS.Sol }];
+    expect(sent(moved).bringTo).toEqual(moved);
+    // Nor is it where the carrier is not near any more, or not known here.
+    expect(sent(aboard, known()).bringTo).toEqual(aboard);
+    expect(sent(aboard, known()).whose).toBe('Your carrier');
+    // With only the shops in it, it ends where it would now.
+    expect(sent([]).bringTo).toEqual(aboard);
   });
 });

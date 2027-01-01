@@ -251,7 +251,7 @@ describe('a site bigger than a carrier', () => {
       commanders,
     } as never);
     const words =
-      "In the order of the shortest way from Sol to Test Commander One's carrier in Alioth.";
+      "In the order of the shortest way from Sol to Test Commander One's carrier in Alioth: 175.7 ly.";
     const [furukawa, daedalus, crosby, stillman] = four.stops.map(
       ({ station }) => station.market_id,
     );

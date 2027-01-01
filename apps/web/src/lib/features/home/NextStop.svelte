@@ -11,6 +11,7 @@
   import { fromArrival, isStale } from '$lib/features/haul/haul';
   import { onDay } from '$lib/words/on-day';
   import {
+    bringHere,
     isBringTo,
     type MyRouteState,
   } from '$lib/features/route/my-route.svelte';
@@ -82,7 +83,7 @@
         </p>
       {/if}
       {#if stop.words}<p class="about">{stop.words}</p>{/if}
-      {#if isBringTo(stop)}<p class="about">Bring what you bought here</p>{/if}
+      {#if isBringTo(stop)}<p class="about">{bringHere(stop)}</p>{/if}
     {/if}
     {#if !stop && trip}
       <div class="end"><EndTrip {of} {trips} told /></div>

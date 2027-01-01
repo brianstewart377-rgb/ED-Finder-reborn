@@ -51,13 +51,8 @@
   /** Each one's own stops in the order for them, from where they are. */
   const own = (share: Share): ShareInOrder => {
     const one = { ...answer, stops: share.stops };
-    const { answer: now, words } = ways.of(
-      one,
-      bringTo(one),
-      share.who.fid,
-      true,
-    );
-    return { ...share, stops: now.stops, order: words };
+    const flown = ways.of(one, bringTo(one), share.who.fid, true);
+    return { ...share, stops: flown.answer.stops, flown };
   };
   const forEach = (
     both: readonly [Share, Share] | null,
@@ -90,24 +85,16 @@
 </script>
 
 {#if both}
-  <StopsForBoth
-    {route}
-    {answer}
-    shares={both}
-    {stale}
-    {bringTo}
-    onwhole={() => pick(false)}
-  />
+  <StopsForBoth {route} shares={both} {stale} onwhole={() => pick(false)} />
   {#if tell && inEdmc && !stale}
     <TellOthers build={tell.build} stops={answer.stops} ontold={tell.ontold} />
   {/if}
 {:else}
   <StopsToSend
-    answer={whole.answer}
-    order={whole.words}
+    flown={whole}
+    endFor={(fid) => ways.endFor(answer, bringTo(answer), fid)}
     {stale}
     {tell}
-    bringTo={bringTo(answer)}
     beside={shares && !stale ? shareIt : undefined}
   />
 {/if}

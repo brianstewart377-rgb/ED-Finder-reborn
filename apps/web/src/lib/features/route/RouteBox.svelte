@@ -18,7 +18,12 @@
   import { fromArrival, isStale } from '$lib/features/haul/haul';
   import { thisMinute } from '$lib/words/this-minute';
   import RouteKeys from './RouteKeys.svelte';
-  import { byName, createMyRoute, isBringTo } from './my-route.svelte';
+  import {
+    bringHere,
+    byName,
+    createMyRoute,
+    isBringTo,
+  } from './my-route.svelte';
   import SoldOut from './SoldOut.svelte';
   import TripWaits from './TripWaits.svelte';
 
@@ -143,7 +148,7 @@
         </div>
         <div class="goods">
           {#if isBringTo(stop)}
-            Bring what you bought here
+            {bringHere(stop)}
           {:else}
             <SoldOut {stop} soldOut={route.soldOut} />
             <GoodsToBuy
