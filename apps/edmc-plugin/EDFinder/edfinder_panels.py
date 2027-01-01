@@ -549,7 +549,8 @@ def _loads(panel: Panel, view: Any) -> None:
 
 
 def _needed(panel: Panel, view: Any) -> None:
-    named = {name for name, _ in view.loads[:LOADS_SHOWN]}
+    # What is to be loaded is not said twice; where it is not said at all it belongs here.
+    named = {name for name, _ in view.loads[:LOADS_SHOWN]} if view.says_load() else set()
     rows = sorted((row for row in view.rows if not row.covered and row.name not in named),
                   key=lambda row: not row.here)[:max(2, GOODS_SHOWN - len(named))]
     if not rows:

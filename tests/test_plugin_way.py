@@ -192,6 +192,8 @@ def test_with_a_stop_to_buy_at_the_table_of_what_is_needed_has_its_place_back(tw
                     "Still to buy: 4,510 t", "4 trips", "Your carrier leaves for Sol", left[8]]
     assert right[:3] == ["Womack Landing", "24%", "10,201 t still to deliver · 14 trips"] and "Still needed" in right and "CMM Composite" in right
     assert not set(right) & set(left) and "Buy here" not in right
+    # What the next load would be is not said beside a stop: so that good is in the table, as the others are.
+    assert two.view.loads == [("Steel", 784)] and "Steel" in right
     # What can be put in the ship where they are is what to do here: it stays there.
     two.view.mark = "sold here"
     two.look()
