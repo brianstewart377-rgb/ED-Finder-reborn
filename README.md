@@ -924,8 +924,7 @@ healthchecks.io emails the owner:
 A job also says it failed when it ran well and still brought nothing: Spansh has
 made no new file for three and a half days, Spansh's galaxy file cannot be read
 (it is empty, or more than 2% of its systems are not understood), or Haul's
-markets were cut off three nights in a row, or Canonn's list of pictures has not
-been read for two weeks. A single night with nothing new, or
+markets were cut off three nights in a row. A single night with nothing new, or
 one that was cut off, is no failure.
 
 systemd runs it when a job ends, whichever way the job ended (the
