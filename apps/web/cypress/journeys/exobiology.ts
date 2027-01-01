@@ -325,6 +325,10 @@ describe('What a member does on the Exobiology page', () => {
   it('flies the targets as the evening’s trip, with the same next one here, on Home and in EDMC', () => {
     cy.viewport(390, 844);
     let sent: ReturnType<typeof aMembersStops> = [];
+    // Where the plugin sees them later on, and the systems they have sampled all
+    // of by then.
+    let seen: (() => object) | null = null;
+    const sampled: string[] = [];
     aMemberOnExobiology(
       {
         seen_at: new Date(Date.now() - 3_600_000).toISOString(),
@@ -333,6 +337,12 @@ describe('What a member does on the Exobiology page', () => {
       },
       undefined,
       () => {
+        // Until then the answer above stands: a rule that does not answer leaves
+        // the question to the one before it.
+        cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) => {
+          if (seen) request.reply(seen());
+        });
+        whatLivesAtATarget(() => sampled);
         sent = aMembersStops();
         cy.intercept('GET', /\/api\/v1\/journal\/trips/u, {
           ready: true,
@@ -380,8 +390,11 @@ describe('What a member does on the Exobiology page', () => {
     cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
       const [{ stops }] = sent;
       const { system_id64: id, system: name } = stops[1];
-      cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
-        request.reply(
+      // Both answers change in one step: the page may look where they are at any
+      // moment, and it keeps what it is told of a system for a minute.
+      cy.then(() => {
+        sampled.push(id);
+        seen = () =>
           lastSeenIn(Date.now(), {
             who: 'One',
             system: { id64: id, name },
@@ -389,11 +402,9 @@ describe('What a member does on the Exobiology page', () => {
             ago: 0,
             ly: 30,
             pc: 'gaming PC',
-          }),
-        ),
-      );
-      whatLivesAtATarget(() => [id]);
-      cy.then(() => somethingChanged('place'));
+          });
+        somethingChanged('place');
+      });
       cy.window().then((page) =>
         page.document.dispatchEvent(
           new page.Event('visibilitychange', { bubbles: true }),
@@ -867,7 +878,11 @@ describe('What a member does on the Exobiology page', () => {
         cy.contains(row, second.name).should('not.exist');
         cy.focused().should('have.attr', 'aria-label', `Skip ${third.name}`);
 
-        cy.contains('button', 'First 10 in a good order').click();
+        // In this view: Targets, which is hidden by now, may have found a list for
+        // where they are by itself, and it has a key of the same name.
+        cy.get('#exo-view-unreported')
+          .contains('button', 'First 10 in a good order')
+          .click();
         cy.contains('[role=status]', /^10 stops, \d+ jumps/u);
         cy.contains(
           'button',
