@@ -384,20 +384,27 @@ export function unknownNames(
 }
 
 /**
- * The same in a sentence. Reserves nobody has recorded are counted, as rich
- * ones: at every real colony where it could be told they were (docs/development/
- * rulebook-real-colonies.md). The rest is left out of the numbers.
+ * The same under a system's Economies, one thing a line: what is not known,
+ * and what that does to the numbers. Reserves nobody has recorded are counted,
+ * as rich ones: at every real colony where it could be told they were (docs/
+ * development/rulebook-real-colonies.md). So the numbers may be too high, and
+ * the line says so. The rest is left out of the numbers.
  */
-export function unknownWords(names: readonly string[]): string | null {
+export function unknownLines(names: readonly string[]): string[] {
   const reserves = names.includes(UNKNOWN_NAMES.reserve);
   const others = names.filter((name) => name !== UNKNOWN_NAMES.reserve);
-  const said = [
-    ...(reserves ? ['Reserves are not known, and counted as rich.'] : []),
+  return [
+    ...(reserves
+      ? [
+          'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above are too high.',
+        ]
+      : []),
     ...(others.length
-      ? [`Not known, so not counted: ${inWords(others, 'and')}.`]
+      ? [
+          `${sentence(inWords(others, 'and')).slice(0, -1)}: not known, so left out of the numbers above.`,
+        ]
       : []),
   ];
-  return said.length ? said.join(' ') : null;
 }
 
 /** The signals note for "Why here?"; nothing where signals are on record. */
@@ -494,11 +501,24 @@ export const bodiesKnownWords = (room: EconomyCardRoom): string =>
 export const bodiesMissing = (room: EconomyCardRoom): boolean =>
   room.bodies_total != null && room.bodies_total > room.bodies_known;
 
-/** The system's room in one line (the page puts "Room:" and its help before it). */
-export function roomWords(room: EconomyCardRoom): string {
-  const line = `${systemGroundWords(room)}; ${orbitalWords(room)}.`;
-  if (!bodiesMissing(room)) return line;
-  return `${line} Only ${figure(room.bodies_known)} of its ${figure(room.bodies_total ?? 0)} bodies ${room.bodies_known === 1 ? 'is' : 'are'} known, so it may be better than this.`;
+/**
+ * The system's room under its Economies, one thing a line (the page puts
+ * "Room:" and its help above them): the ground, the orbit with what to do
+ * about it, and whether bodies are missing.
+ */
+export function roomLines(room: EconomyCardRoom): string[] {
+  const orbit = room.orbital_slots
+    ? `In orbit: probably ${figure(room.orbital_slots.low)} to ${figure(room.orbital_slots.high)} orbital slots across these ${figure(room.bodies_known)} bodies. Check each body in the game.`
+    : `In orbit: cannot be said, as fewer than ${room.orbital_min_bodies} bodies are known. Count the orbital slots in the game.`;
+  return [
+    `On the ground: ${systemGroundWords(room)}.`,
+    orbit,
+    ...(bodiesMissing(room)
+      ? [
+          `Only ${figure(room.bodies_known)} of its ${figure(room.bodies_total ?? 0)} bodies ${room.bodies_known === 1 ? 'is' : 'are'} known, so it may be better than this.`,
+        ]
+      : []),
+  ];
 }
 
 /**
@@ -713,9 +733,10 @@ export const HOW_TO_READ: readonly { lead: string; words: string }[] = [
       'compare the results on this page. The pale one is how far the body is from where you arrive: shorter is better.',
   },
   {
-    lead: 'Press it',
+    // Named as the key on each result is: "Press it" did not say what.
+    lead: '“Why here?”',
     words:
-      'to see what to build and why, what to watch out for, and every number behind it.',
+      'on a result shows what to build and why, what to watch out for, and every number behind it.',
   },
   {
     lead: 'A dotted line',
