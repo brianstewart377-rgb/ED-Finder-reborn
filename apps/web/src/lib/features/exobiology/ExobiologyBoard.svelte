@@ -124,7 +124,7 @@
     type Begun,
     type LastSearch,
   } from './last-search';
-  import { keepBestFirst, useTargets } from './next-targets';
+  import { asKept, keepBestFirst, useTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
   import { lessSampled, renewed } from './renewed';
   import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
@@ -550,11 +550,16 @@
         lookingFor: answer.looking_for.name,
         start: measured.start,
         ordered: legs !== null,
+        whose: begun?.fid ?? null,
         targets: waiting.map(({ stop, open }) => ({
           id64: stop.system.id64,
           name: stop.system.name,
           way: wayTo(stop),
           what: whatIsThere(stop, open),
+          stop: {
+            ...asKept(stop, open, !oneSpecies),
+            place: measured!.places[stop.system.id64] ?? null,
+          },
         })),
         places: measured.places,
       },

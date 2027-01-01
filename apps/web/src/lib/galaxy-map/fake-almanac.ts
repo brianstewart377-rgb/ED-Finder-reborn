@@ -244,6 +244,8 @@ export class FakeMap {
     this.looks.regions = on;
   }
 
+  setSystemIconsVisible(): void {}
+  setCursorMarkerVisible(): void {}
   setNebulaeVisible(on: boolean): void {
     this.looks.nebulae = on;
   }

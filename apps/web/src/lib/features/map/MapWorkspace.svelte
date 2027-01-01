@@ -1,7 +1,9 @@
 <script lang="ts">
   // The Map tab: the galaxy map as large as the window allows, with
   // everything that works it in one panel at its side: back to Find's
-  // results, a system to go to, the camera, and the layers.
+  // results, a system to go to, the camera, and the layers. Or it is on a view for
+  // one thing he is doing (Exobiology), with signs of its own; the key for all the
+  // layers is beside that one's (MapViewKeys).
   //
   // What the map shows is worked out from the address (the chosen system),
   // the results Find handed over (../explore/kept-results.ts) and the list of
@@ -24,7 +26,6 @@
   import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
-  import Switch from '$lib/components/kit/Switch.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import Term from '$lib/features/explore/Term.svelte';
@@ -45,10 +46,16 @@
     TARGETS_ON_MAP,
     takeTargets,
   } from '$lib/features/exobiology/kept-targets';
+  import {
+    nextTargets,
+    stopsLeft,
+  } from '$lib/features/exobiology/next-targets';
+  import { markedPlanets } from '$lib/features/exobiology/planet-marks';
   import { targetsStart, targetsToSee } from '$lib/galaxy-map/exo-targets';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
+  import { isLately } from '$lib/features/last-seen/last-seen';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
@@ -115,12 +122,30 @@
   import { createChosenSystem } from './chosen-system.svelte';
   import FlightLog from './FlightLog.svelte';
   import { createFlightLog } from './flight-log.svelte';
-  import { leftToBrowser, mapHref, whereToBuyHref } from './map-href';
+  import {
+    EXOBIOLOGY_VIEW,
+    LAYERS_VIEW,
+    leftToBrowser,
+    mapHref,
+    viewHref,
+    whereToBuyHref,
+  } from './map-href';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
   import { createMyCarriers } from './my-carriers.svelte';
+  import {
+    exobiologyView,
+    KEY_ROWS,
+    targetsFor,
+    VIEW_AIM,
+    VIEW_ME_AIM,
+    type KeyRowId,
+  } from './exobiology-view';
+  import ExobiologyViewPanel from './ExobiologyViewPanel.svelte';
+  import MapViewKeys, { type MapViewId } from './MapViewKeys.svelte';
   import { createMyColonies } from './my-colonies.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
+  import { createMyLife } from './my-life.svelte';
   import { createMyPlace } from './my-place.svelte';
   import { createTrips } from './trips.svelte';
   import WhereToBuyList from './WhereToBuyList.svelte';
@@ -149,6 +174,10 @@
     });
   }
   const on = $derived($layerPreferences.value);
+  /** None of the layers: what they ask the site for waits while a view is open. */
+  const noLayers = Object.fromEntries(
+    Object.keys(layerPreferences.read().value).map((layer) => [layer, false]),
+  ) as typeof on;
 
   let galaxyMap = $state<ReturnType<typeof GalaxyMap>>();
   let phase = $state<'starting' | 'ready' | 'failed'>('starting');
@@ -198,6 +227,22 @@
         ? ('trips' as const)
         : ('days' as const),
   );
+  /** The search of Haul's that the address has, when it was opened from one;
+   *  or ``TARGETS_ON_MAP``, for the targets from Exobiology. */
+  const buy = $derived(page.url.searchParams.get('buy'));
+  /** What was asked of the address: a view by its name, or the layers. */
+  const askedView = $derived(page.url.searchParams.get('view'));
+  /** The Exobiology view is open: asked for, or opened on its targets, or as the map
+   * was used last where the address says nothing. */
+  const inView = $derived(
+    !logOpen &&
+      id === null &&
+      (askedView === EXOBIOLOGY_VIEW ||
+        (askedView === null &&
+          (buy === TARGETS_ON_MAP ||
+            (buy === null && $mapPanel.value['view:exobiology'] === true)))),
+  );
+  const asks = $derived(inView ? noLayers : on);
   const flightLog = createFlightLog(() => ({
     open: logOpen,
     day: loggedDay,
@@ -230,9 +275,9 @@
     id: null,
     buy: null,
   };
-  /** The search of Haul's that the address has, when it was opened from one;
-   *  or ``TARGETS_ON_MAP``, for the targets from Exobiology. */
-  const buy = $derived(page.url.searchParams.get('buy'));
+  /** The targets have a view of their own: with all the layers the address says so. */
+  const withLayers = (search: string | null): string | null =>
+    search === TARGETS_ON_MAP ? LAYERS_VIEW : null;
   const onTargets = $derived(buy === TARGETS_ON_MAP);
   /** Only for the account that asked. */
   const whoAsked = $derived($auth.user?.account_id ?? null);
@@ -278,22 +323,22 @@
     // A map that could not start has nowhere to show them.
     // "Where I've been" marks the stars and lists them, switched on by itself.
     wantStars: () =>
-      (on.stars || (on.been && $auth.authenticated)) && phase !== 'failed',
+      (asks.stars || (asks.been && $auth.authenticated)) && phase !== 'failed',
   });
   const chosen = $derived(chosenSystem.chosen);
   const showing = $derived(chosenSystem.showing);
-  const myJourneys = createMyJourneys(() => on.journeys);
-  const myColonies = createMyColonies(() => on);
+  const myJourneys = createMyJourneys(() => asks.journeys);
+  const myColonies = createMyColonies(() => asks);
   const myNotes = createMyNotes();
-  const myCarriers = createMyCarriers(() => on.carriers);
-  const myPlace = createMyPlace(() => on.me);
+  const myCarriers = createMyCarriers(() => asks.carriers);
+  const myPlace = createMyPlace(() => on.me || inView);
   /** None come for a map that could not start: then there is no waiting. */
   const starsOnTheWay = $derived(
     showing?.starsState === 'loading' && phase !== 'failed',
   );
   /** Asked once, when the stars around the chosen system are known. */
   const beenHere = createBeenHere(() =>
-    on.been && !starsOnTheWay
+    asks.been && !starsOnTheWay
       ? [
           ...((on.results && kept?.systems) || []),
           ...(showing ? [showing.chosen, ...showing.stars] : []),
@@ -382,18 +427,97 @@
   const offTheMap = $derived(
     mapData.carriers?.filter((carrier) => carrier.place === null) ?? [],
   );
+
+  // -- the Exobiology view -----------------------------------------------------
+  const life = createMyLife(() => inView);
+  /** The lines of its key that are switched off, kept in the browser. On a phone
+   * what is done with starts off: there is little room. */
+  const signsOff = $derived(
+    new Set<KeyRowId>(
+      KEY_ROWS.filter(
+        (row) =>
+          !($mapPanel.value[`sign:${row}`] ?? !(row === 'sold' && onPhone())),
+      ),
+    ),
+  );
+  const lifeTargets = $derived(
+    life.signedIn
+      ? targetsFor(
+          targets,
+          {
+            stops: stopsLeft($nextTargets.value, $markedPlanets, new Date()),
+            whose: $nextTargets.value?.whose ?? null,
+          },
+          $markedPlanets,
+          onTargets,
+        )
+      : { stops: [], whose: null },
+  );
+  /** Found for another one of theirs than the one the page goes by. */
+  const targetsFoundFor = $derived(
+    lifeTargets.whose && lifeTargets.whose !== life.where.whose
+      ? life.where.named(lifeTargets.whose)
+      : null,
+  );
+  const lifeMe = $derived.by((): MapSystem | null => {
+    const seen = life.where.chosen;
+    return seen && chosenFromFind({ ...seen.system, coords: seen.place });
+  });
+  const isThere = $derived(
+    life.where.chosen !== null && isLately(life.where.chosen, life.where.now),
+  );
+  const view = $derived.by(() => {
+    if (!inView) return null;
+    const who = life.where.chosen?.commander ?? null;
+    return exobiologyView({
+      me: lifeMe,
+      here: isThere
+        ? who
+          ? `${who} is here`
+          : 'You are here'
+        : `${who ?? 'You'} ${who ? 'was' : 'were'} last seen here`,
+      rangeLy: life.where.chosen?.longest_jump?.ly ?? null,
+      targets: lifeTargets.stops,
+      marked: $markedPlanets,
+      holding: life.holding,
+      onMap: life.onMap,
+      passed: life.passed,
+      sell: life.sell,
+      off: signsOff,
+      settled: !$auth.loading && (!life.signedIn || life.where.settled),
+      room: onPhone() ? 1.7 : 1,
+    });
+  });
+  /** What the view looks at: all of it, or where they are. */
+  let looksAt = $state<'all' | 'me'>('all');
+  const viewAim = $derived<MapAim | null>(
+    view && looksAt === 'me' && lifeMe
+      ? { ...aimAtAll(VIEW_ME_AIM, [lifeMe])!, pick: lifeMe.id64 }
+      : (view?.aim ?? null),
+  );
+  function lookAt(what: 'all' | 'me'): void {
+    if (onPhone()) panelOpen = false;
+    if (looksAt === what) galaxyMap?.centre();
+    looksAt = what;
+  }
+  function switchSign(row: KeyRowId): void {
+    mapPanel.set({ ...$mapPanel.value, [`sign:${row}`]: signsOff.has(row) });
+  }
+
   const content = $derived(
-    mapContent([
-      // The day that is being read, before anything else on the map.
-      ...(flightLog.flown ? [flightDrawing(flightLog.flown)] : []),
-      ...(trips.flown ? [tripDrawing(trips.flown)] : []),
-      ...(plan ? [planDrawing(plan)] : []),
-      ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
-        const drawing = on[layer.id] ? layer.draw(mapData) : null;
-        return drawing ? [drawing] : [];
-      }),
-      ...(showing ? [chosenDrawing(showing)] : []),
-    ]),
+    view
+      ? mapContent([view.drawing])
+      : mapContent([
+          // The day that is being read, before anything else on the map.
+          ...(flightLog.flown ? [flightDrawing(flightLog.flown)] : []),
+          ...(trips.flown ? [tripDrawing(trips.flown)] : []),
+          ...(plan ? [planDrawing(plan)] : []),
+          ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
+            const drawing = on[layer.id] ? layer.draw(mapData) : null;
+            return drawing ? [drawing] : [];
+          }),
+          ...(showing ? [chosenDrawing(showing)] : []),
+        ]),
   );
 
   // All the results in one view, for the map opened on all of them.
@@ -429,46 +553,48 @@
       : null,
   );
   const aim = $derived<MapAim | null>(
-    chosen
-      ? {
-          key: chosen.id64,
-          cursor: [chosen.x, chosen.y, chosen.z],
-          distance: OPENING_DISTANCE_LY,
-          pick: chosen.id64,
-        }
-      : id !== null
-        ? null
-        : !logOpen
-          ? buy !== null
-            ? onTargets
-              ? targetsAim
-              : buyingAim
-            : (resultsAim ?? meAim)
-          : flightLog.flown
-            ? aimAtAll(
-                flightAimKey(flightLog.flown.day),
-                systemsOfDay(flightLog.flown),
-                onPhone() ? 1.6 : 1,
-              )
-            : trips.flown
+    view
+      ? viewAim
+      : chosen
+        ? {
+            key: chosen.id64,
+            cursor: [chosen.x, chosen.y, chosen.z],
+            distance: OPENING_DISTANCE_LY,
+            pick: chosen.id64,
+          }
+        : id !== null
+          ? null
+          : !logOpen
+            ? buy !== null
+              ? onTargets
+                ? targetsAim
+                : buyingAim
+              : (resultsAim ?? meAim)
+            : flightLog.flown
               ? aimAtAll(
-                  tripAimKey(trips.flown.trip.trip_id),
-                  systemsOfTrip(trips.flown),
+                  flightAimKey(flightLog.flown.day),
+                  systemsOfDay(flightLog.flown),
                   onPhone() ? 1.6 : 1,
                 )
-              : plan
+              : trips.flown
                 ? aimAtAll(
-                    planAimKey(plan.id),
-                    systemsOfPlan(plan),
+                    tripAimKey(trips.flown.trip.trip_id),
+                    systemsOfTrip(trips.flown),
                     onPhone() ? 1.6 : 1,
                   )
-                : null,
+                : plan
+                  ? aimAtAll(
+                      planAimKey(plan.id),
+                      systemsOfPlan(plan),
+                      onPhone() ? 1.6 : 1,
+                    )
+                  : null,
   );
 
   /** What the page was opened on, as the camera names it. */
   const openedOn = untrack(
     () =>
-      id ??
+      (inView ? VIEW_AIM : id) ??
       (tripOpen
         ? tripAimKey(tripOpen)
         : planOpen
@@ -519,9 +645,11 @@
   });
   /** What there is to do in the system on the card, for whoever flies there. */
   const pickedFor = $derived(
-    on.targets
-      ? targets?.targets.find((one) => one.id64 === pickedSystem?.id64)?.what
-      : undefined,
+    view
+      ? pickedSystem && view.todo.get(pickedSystem.id64)
+      : on.targets
+        ? targets?.targets.find((one) => one.id64 === pickedSystem?.id64)?.what
+        : undefined,
   );
   const claims = createCanClaim(
     () => (pickedSystem ? [parseId64(pickedSystem.id64)] : []),
@@ -530,6 +658,7 @@
   const cardFacts = $derived.by((): string[] => {
     if (!pickedSystem) return [];
     const that = pickedSystem.id64;
+    if (view) return [...(view.facts.get(that) ?? [])];
     const flown = flightLog.flown
       ? flightOnCard(flightLog.flown, that, flightLog.whose)
       : trips.flown
@@ -545,6 +674,12 @@
   });
   /** What the map is on, in the page's header. */
   const facts = $derived.by((): string => {
+    if (inView) {
+      const who = life.where.chosen?.commander;
+      return who
+        ? `Life near ${who}, and what they have of it`
+        : 'Life near you, and what you have of it';
+    }
     if (logOpen && logView === 'planned')
       return plan ? `Planned trip · ${plan.name}` : 'Your planned trips';
     if (logOpen && logView === 'trips')
@@ -585,13 +720,16 @@
     targets && on.targets ? targetsStart(targets) : null,
   );
   const measuredFrom = $derived(
-    [
-      ...(buyingFrom ? [buyingFrom] : []),
-      ...(targetsFrom ? [targetsFrom] : []),
-      ...(kept?.anchor && on.results ? [kept.anchor] : []),
-      ...(chosen ? [chosen] : []),
-      SOL,
-    ].filter(
+    (view
+      ? [...(lifeMe ? [lifeMe] : []), SOL]
+      : [
+          ...(buyingFrom ? [buyingFrom] : []),
+          ...(targetsFrom ? [targetsFrom] : []),
+          ...(kept?.anchor && on.results ? [kept.anchor] : []),
+          ...(chosen ? [chosen] : []),
+          SOL,
+        ]
+    ).filter(
       (one, at, all) =>
         all.findIndex((other) => other.id64 === one.id64) === at,
     ),
@@ -655,15 +793,31 @@
     });
   }
 
-  /** Turn the panel to the flight log, or back to what the map was on. */
-  function turnTo(view: 'layers' | 'log'): void {
-    const log = view === 'log';
-    if (log === logOpen) return;
-    if (log) beforeLog = { id, buy };
+  /** Turn the map to a view, to the flight log, or back to the layers and what they
+   *  were on. The view that was used last is the one the map opens on. */
+  function turnTo(to: MapViewId | 'log'): void {
+    const now = logOpen ? 'log' : inView ? 'exobiology' : 'layers';
+    if (to === now) {
+      if (to === 'exobiology') lookAt('all');
+      return;
+    }
+    if (now !== 'log') beforeLog = { id, buy };
+    if (to !== 'log')
+      mapPanel.set({
+        ...$mapPanel.value,
+        'view:exobiology': to === 'exobiology',
+      });
+    // The two have different systems on the map.
+    if (to === 'exobiology' || now === 'exobiology') pick(null);
+    looksAt = 'all';
     const { id: system, buy: search } = beforeLog;
     void goto(
-      // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-      log ? mapHref(null, 'latest') : mapHref(id ?? system, null, search),
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- both resolve the Map route
+      to === 'exobiology'
+        ? viewHref()
+        : to === 'log'
+          ? mapHref(null, 'latest')
+          : mapHref(id ?? system, null, search, withLayers(search)),
       { keepFocus: true, noScroll: true },
     );
   }
@@ -688,7 +842,7 @@
       return;
     }
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    void goto(mapHref(null, loggedDay, search), {
+    void goto(mapHref(null, loggedDay, search, withLayers(search)), {
       keepFocus: true,
       noScroll: true,
     });
@@ -743,6 +897,19 @@
   </Key>
 {/snippet}
 
+{#snippet wholeGalaxy()}
+  <button
+    type="button"
+    class="quiet-button"
+    data-map-camera="galaxy"
+    disabled={phase !== 'ready'}
+    onclick={() => {
+      if (onPhone()) panelOpen = false;
+      galaxyMap?.wholeGalaxy();
+    }}>Whole galaxy</button
+  >
+{/snippet}
+
 {#snippet back()}
   <Key
     href={`${kept!.pathname}${kept!.search}`}
@@ -786,13 +953,8 @@
       hidden={!panelOpen}
     >
       <div class="tools-top">
-        <Switch
-          label="What the panel shows"
-          options={[
-            { value: 'layers', text: 'Layers' },
-            { value: 'log', text: 'Flight log' },
-          ]}
-          value={logOpen ? 'log' : 'layers'}
+        <MapViewKeys
+          value={logOpen ? 'log' : inView ? 'exobiology' : 'layers'}
           onchange={turnTo}
         />
         <button
@@ -803,7 +965,7 @@
           aria-expanded="true"
           data-map-panel-hide
           onclick={() => void togglePanel(false)}
-          ><PanelLeftClose aria-hidden="true" size={15} /> Hide</button
+          ><PanelLeftClose aria-hidden="true" size={17} />Hide</button
         >
       </div>
       {#if logOpen}
@@ -819,6 +981,41 @@
           onpick={pickFromList}
           onwhole={phase === 'ready' ? () => showAll() : undefined}
         />
+      {:else if view}
+        <ExobiologyViewPanel
+          {view}
+          {life}
+          off={signsOff}
+          {picked}
+          targetsGone={targetsGone && !lifeTargets.stops.length}
+          foundFor={targetsFoundFor}
+          onswitch={switchSign}
+          onpick={pickFromList}
+        >
+          {#snippet camera()}
+            <div class="camera" role="group" aria-label="Map camera">
+              {#if view.next.length}
+                <button
+                  type="button"
+                  class="quiet-button"
+                  data-map-camera="targets"
+                  disabled={phase !== 'ready'}
+                  onclick={() => lookAt('all')}>All targets</button
+                >
+              {/if}
+              {#if lifeMe}
+                <button
+                  type="button"
+                  class="quiet-button"
+                  data-map-camera="me"
+                  disabled={phase !== 'ready'}
+                  onclick={() => lookAt('me')}>Where I am</button
+                >
+              {/if}
+              {@render wholeGalaxy()}
+            </div>
+          {/snippet}
+        </ExobiologyViewPanel>
       {:else}
         <section aria-labelledby="map-go-title">
           <h2 id="map-go-title">Go to a system</h2>
@@ -876,16 +1073,7 @@
                 onclick={() => choose(own)}>Where I am</button
               >
             {/if}
-            <button
-              type="button"
-              class="quiet-button"
-              data-map-camera="galaxy"
-              disabled={phase !== 'ready'}
-              onclick={() => {
-                if (onPhone()) panelOpen = false;
-                galaxyMap?.wholeGalaxy();
-              }}>Whole galaxy</button
-            >
+            {@render wholeGalaxy()}
           </div>
         </section>
 
@@ -1192,6 +1380,8 @@
         {content}
         {aim}
         looks={on}
+        marks={view?.marks ?? null}
+        {picked}
         hidden={new Set(hidden)}
         {resume}
         onLeave={rememberMapLeftAt}
@@ -1199,7 +1389,16 @@
       >
         {#snippet over()}
           {#if !panelOpen}
-            <div class="show-panel">
+            {#if !logOpen && !pickedSystem}
+              <div class="on-phone" data-over-map>
+                <MapViewKeys
+                  value={inView ? 'exobiology' : 'layers'}
+                  log={false}
+                  onchange={turnTo}
+                />
+              </div>
+            {/if}
+            <div class="show-panel" data-over-map>
               <button
                 bind:this={showPanel}
                 type="button"
@@ -1208,10 +1407,11 @@
                 aria-expanded="false"
                 data-map-panel-show
                 onclick={() => {
-                  turnTo('layers');
+                  if (!inView) turnTo('layers');
                   void togglePanel(true);
                 }}
-                ><Layers aria-hidden="true" size={15} /> Search and layers</button
+                ><Layers aria-hidden="true" size={15} />
+                {inView ? 'Key and list' : 'Search and layers'}</button
               >
               <button
                 bind:this={showLog}
@@ -1340,11 +1540,16 @@
     font-size: 0.8rem;
   }
   .tools-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr auto;
     gap: 0.5rem;
-    font-size: 0.85rem;
+  }
+  /* Beside the keys of the views, and as tall as they are. */
+  .tools-top .hide {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    padding: 0.3rem 0.6rem;
   }
   .map-tools h2 {
     margin: 0 0 0.7rem;
@@ -1421,6 +1626,10 @@
     flex-wrap: wrap;
     gap: 0.4rem;
   }
+  /* The keys of the views lie over the map's foot where the panel is not beside it. */
+  .on-phone {
+    display: none;
+  }
   .day-by-day {
     display: inline-flex;
     align-items: center;
@@ -1478,6 +1687,18 @@
       position: absolute;
       inset: 0;
       z-index: 5;
+    }
+    .on-phone {
+      position: absolute;
+      right: 0.75rem;
+      bottom: 0.75rem;
+      left: 0.75rem;
+      z-index: 3;
+      display: block;
+      max-width: 20rem;
+      margin-inline: auto;
+      border-radius: var(--radius);
+      background: var(--panel);
     }
     /* Under the middle, which is where the map puts the system. */
     .card-place {

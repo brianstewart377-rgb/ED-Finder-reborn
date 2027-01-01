@@ -42,7 +42,7 @@ auth.subscribe(() => nextTargets.hydrate());
 
 /** A system with these planets, as the front page has it. `named`: what may live
  * there is one of several species. */
-function asKept(
+export function asKept(
   { system, evidence }: Pick<ExobiologyStop, 'system' | 'evidence'>,
   planets: readonly ExobiologyTarget[],
   named: boolean,
@@ -240,6 +240,22 @@ export const isOver = (
     .find(({ id64 }) => id64 === system)
     ?.planets.every(({ id }) => marks[id] !== undefined) ?? false;
 
+/** All the stops with a planet that is not marked, each holding only those: none
+ * where the search is an old one. */
+export const stopsLeft = (
+  kept: NextTargets | null,
+  marks: Marks,
+  now: Date,
+): NextTargetStop[] =>
+  !kept || now.valueOf() - Date.parse(kept.found_at) > OLD_AFTER_MS
+    ? []
+    : kept.stops.flatMap((stop) => {
+        const planets = stop.planets.filter(
+          ({ id }) => marks[id] === undefined,
+        );
+        return planets.length > 0 ? [{ ...stop, planets }] : [];
+      });
+
 /** The next stop with a planet that is not marked, holding only those; null
  * when none is left or the search is an old one. `system`: that one, wherever it
  * stands in the list. */
@@ -249,12 +265,6 @@ export function nextTarget(
   now: Date,
   system: string | null = null,
 ): NextTargetStop | null {
-  if (!kept || now.valueOf() - Date.parse(kept.found_at) > OLD_AFTER_MS)
-    return null;
-  for (const stop of kept.stops) {
-    if (system && stop.id64 !== system) continue;
-    const planets = stop.planets.filter(({ id }) => marks[id] === undefined);
-    if (planets.length > 0) return { ...stop, planets };
-  }
-  return null;
+  const left = stopsLeft(kept, marks, now);
+  return (system ? left.find(({ id64 }) => id64 === system) : left[0]) ?? null;
 }

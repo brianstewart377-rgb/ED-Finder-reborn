@@ -78,7 +78,11 @@
   import { chosenFromFind, type MapSystem } from '$lib/galaxy-map/map-content';
   import { beenTagInFull } from '$lib/galaxy-map/my-systems';
   import { createBeenHere } from '$lib/features/map/been-here.svelte';
-  import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
+  import {
+    LAYERS_VIEW,
+    leftToBrowser,
+    mapHref,
+  } from '$lib/features/map/map-href';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import SavedSystems from '$lib/features/notes/SavedSystems.svelte';
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
@@ -861,7 +865,9 @@
     }
     leftAt = window.scrollY;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    void goto(mapHref(system?.id64 ?? null));
+    void goto(
+      mapHref(system?.id64 ?? null, null, null, system ? null : LAYERS_VIEW),
+    );
   }
 </script>
 
@@ -910,7 +916,7 @@
       >
       {#if systems.some((system) => chosenFromFind(system) !== null)}
         <Key
-          href={mapHref()}
+          href={mapHref(null, null, null, LAYERS_VIEW)}
           data-results-map-open
           onclick={(event) => void showOnMap(event, null)}
         >

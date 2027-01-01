@@ -24,6 +24,20 @@ export type TargetOnMap = Readonly<{
   way: string;
   /** "Stratum Tectonicas on D 4 and D 6, 174 M on average" */
   what: string;
+  /** The same in its parts, for the Map's Exobiology view. */
+  stop?: TargetStop;
+}>;
+
+/** A target as the front page keeps it too (`NextTargetStop`). */
+export type TargetStop = Readonly<{
+  id64: string;
+  name: string;
+  star: string | null;
+  /** What it is worth is known to be there, or only can be. */
+  known: boolean;
+  place?: Readonly<{ x: number; y: number; z: number }> | null;
+  /** The planets that are left to do. */
+  planets: readonly Readonly<{ id: string; name: string; worth_cr: number }>[];
 }>;
 
 export type TargetsOnMap = Readonly<{
@@ -32,6 +46,8 @@ export type TargetsOnMap = Readonly<{
   start: Readonly<{ id64: string; name: string }>;
   /** In a good order, or else best first. */
   ordered: boolean;
+  /** The commander it was found for, by their Frontier ID. */
+  whose?: string | null;
   /** As the page lists them. */
   targets: readonly TargetOnMap[];
   places: Places;

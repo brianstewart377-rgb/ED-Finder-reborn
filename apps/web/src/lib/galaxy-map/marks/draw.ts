@@ -1,0 +1,482 @@
+/**
+ * Draws a view's signs and names over the galaxy map, on a canvas of our own that
+ * lies on the map's and takes no presses. The map library draws the galaxy, its
+ * stars and the systems' own points under it.
+ *
+ * What is not obvious:
+ *  - Signs of one kind that would lie on one another are put together, with how many
+ *    they are ("12"), so that a few hundred can be read from far out.
+ *  - A name is written only where there is room for it: the one that matters most is
+ *    placed first, and one with no room is left out. It comes as they fly nearer or
+ *    rest the mouse on the sign, and is always in the list beside the map.
+ *  - Each sign stands over its star, so that the star keeps its own colour.
+ */
+import type { MapView } from '@elite-dangerous-almanac/galaxy-map';
+import {
+  projector,
+  type OnScreen,
+  type Point,
+  type Screen,
+} from './projection';
+import { SIGNS, type SignId } from './signs';
+
+export type Mark = Readonly<{
+  id64: string;
+  at: Point;
+  sign: SignId;
+  /** In the sign: a target's place in the list. */
+  number?: number;
+  name: string;
+  /** Smaller, under the name. */
+  more: string;
+  /** The lowest is drawn last, and named first. */
+  rank: number;
+  /** Named wherever there is room; the others only under the mouse or picked. */
+  named: boolean;
+}>;
+/** A circle on the plane through its middle: so many jumps from here. */
+export type Ring = Readonly<{ at: Point; radius: number; words: string }>;
+/** Something to be told of also where it is out of the picture. */
+export type Pointer = Readonly<{ at: Point; sign: SignId; words: string }>;
+export type Marks = Readonly<{
+  marks: readonly Mark[];
+  rings: readonly Ring[];
+  pointers: readonly Pointer[];
+  /** The height of the plane the signs stand over, or none for no stems. */
+  plane: number | null;
+}>;
+/** Where a sign is on the screen, for the mouse. */
+export type Drawn = Readonly<{ id64: string; x: number; y: number }>;
+/** From the left, the top, to the right, the bottom. */
+export type Box = readonly [number, number, number, number];
+
+const clear = (one: Box, other: Box): boolean =>
+  one[2] <= other[0] ||
+  other[2] <= one[0] ||
+  one[3] <= other[1] ||
+  other[3] <= one[1];
+
+const SIZE = 21;
+/** So far over its star a sign stands. */
+const LIFT = 17;
+/** From further out it stands on it, and there are no stems. */
+const NEAR_LY = 900;
+/** Signs of a kind nearer than this, in pixels, are one with their number. */
+const TOGETHER = { near: 13, far: 30 };
+/** A ring narrower than this says nothing. */
+const LEAST_RING = 90;
+
+const shapes = new Map<string, Path2D>();
+const shape = (d: string): Path2D => {
+  const held = shapes.get(d) ?? new Path2D(d);
+  shapes.set(d, held);
+  return held;
+};
+
+type Placed = {
+  mark: Mark;
+  x: number;
+  y: number;
+  /** Its star. */
+  foot: OnScreen;
+  /** How many others are in it. */
+  more: number;
+};
+
+/** Which signs are drawn, and where: the ones that would lie on one another
+ * together, and two of one system side by side. */
+export function placeSigns(
+  marks: readonly Mark[],
+  on: (point: Point) => OnScreen,
+  { width, height }: Screen,
+  near: boolean,
+  picked: string | null,
+): Placed[] {
+  const placed: Placed[] = [];
+  const gap = near ? TOGETHER.near : TOGETHER.far;
+  const alone = (mark: Mark) =>
+    mark.sign === 'me' || mark.number !== undefined || mark.id64 === picked;
+  for (const mark of marks.toSorted((one, two) => one.rank - two.rank)) {
+    const foot = on(mark.at);
+    if (
+      foot.depth <= 0 ||
+      foot.x < -40 ||
+      foot.y < -40 ||
+      foot.x > width + 40 ||
+      foot.y > height + 40
+    )
+      continue;
+    const [x, y] = [foot.x, near ? foot.y - LIFT : foot.y];
+    const same =
+      !alone(mark) &&
+      placed.find(
+        (one) =>
+          one.mark.sign === mark.sign &&
+          !alone(one.mark) &&
+          Math.hypot(one.x - x, one.y - y) < gap,
+      );
+    if (same) same.more += 1;
+    else placed.push({ mark, x, y, foot, more: 0 });
+  }
+  const beside = new Map<string, number>();
+  for (const one of placed) {
+    const before = beside.get(one.mark.id64) ?? 0;
+    one.x += before * (SIZE + 2);
+    beside.set(one.mark.id64, before + 1);
+  }
+  return placed;
+}
+
+export function drawMarks(
+  ctx: CanvasRenderingContext2D,
+  screen: Screen,
+  view: MapView,
+  what: Marks,
+  {
+    picked,
+    hover,
+    over,
+    token,
+  }: {
+    picked: string | null;
+    hover: string | null;
+    /** What the page lays over the map: no name goes under it. */
+    over: readonly Box[];
+    /** A colour or a letter of the look (app.css). */
+    token: (name: string) => string;
+  },
+): Drawn[] {
+  const { width, height } = screen;
+  const on = projector(view, screen);
+  const near = view.distance < NEAR_LY;
+  const halo = token('--mark-halo');
+  const [letters, heading] = [token('--font-sans'), token('--font-hud')];
+  ctx.clearRect(0, 0, width, height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+
+  const taken: Box[] = [...over];
+  /** Small signs: a name keeps clear of them if it can. */
+  const soft: Box[] = [];
+  const free = (box: Box, also: readonly Box[] = []): boolean =>
+    box[0] > 3 &&
+    box[1] > 6 &&
+    box[2] < width - 3 &&
+    box[3] < height - 6 &&
+    taken.every((one) => clear(one, box)) &&
+    also.every((one) => clear(one, box));
+  const wide = (text: string, font: string): number => {
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  };
+  const write = (
+    text: string,
+    x: number,
+    y: number,
+    font: string,
+    tone: string,
+  ): void => {
+    ctx.font = font;
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = halo;
+    ctx.lineWidth = 4;
+    ctx.strokeText(text, x, y);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = token(tone);
+    ctx.fillText(text, x, y);
+  };
+
+  // -- how far a jump goes -------------------------------------------------
+  const ringWords: [string, number, number][] = [];
+  for (const { at, radius, words } of what.rings) {
+    const round = Array.from({ length: 121 }, (_, step) => {
+      const turn = (step * Math.PI) / 60;
+      return on([
+        at[0] + radius * Math.cos(turn),
+        at[1],
+        at[2] + radius * Math.sin(turn),
+      ]);
+    });
+    const along = round.map(({ x }) => x);
+    if (
+      // The camera stands in it: there is no circle to see.
+      round.some(({ depth }) => depth <= 0) ||
+      Math.max(...along) - Math.min(...along) < LEAST_RING
+    )
+      continue;
+    ctx.beginPath();
+    round.forEach(({ x, y }, step) =>
+      step === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y),
+    );
+    ctx.strokeStyle = ctx.fillStyle = token('--mark-ring');
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.globalAlpha = 0.035;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const front = round.reduce((low, one) => (one.y > low.y ? one : low));
+    ringWords.push([words, front.x, front.y]);
+  }
+
+  // -- the signs -----------------------------------------------------------
+  const placed = placeSigns(what.marks, on, screen, near, picked);
+  /** One ring and one name for a system, however many signs it has. */
+  const lead = new Map<string, Placed>();
+  const beside = new Map<string, number>();
+  for (const one of placed) {
+    const { id64 } = one.mark;
+    if (!lead.has(id64)) lead.set(id64, one);
+    beside.set(id64, (beside.get(id64) ?? 0) + 1);
+  }
+  for (const one of placed.toReversed()) {
+    const { mark, x, y, foot } = one;
+    const sign = SIGNS[mark.sign];
+    const tone = token(sign.tone);
+    const size =
+      (sign.small ? 13 : SIZE) *
+      (mark.id64 === picked ? 1.3 : 1) *
+      (near ? 1 : 0.86);
+    if (
+      near &&
+      what.plane !== null &&
+      mark.sign !== 'me' &&
+      lead.get(mark.id64) === one &&
+      (mark.named || mark.id64 === picked)
+    ) {
+      // Down or up to their own height: how far over them or under them it is.
+      const ground = on([mark.at[0], what.plane, mark.at[2]]);
+      if (ground.depth > 0) {
+        ctx.beginPath();
+        ctx.moveTo(foot.x, foot.y);
+        ctx.lineTo(ground.x, ground.y);
+        ctx.strokeStyle = ctx.fillStyle = tone;
+        ctx.globalAlpha = 0.4;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(ground.x, ground.y, 3, 1.6, 0, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.save();
+    ctx.translate(x - size / 2, y - size / 2);
+    ctx.scale(size / 24, size / 24);
+    ctx.strokeStyle = halo;
+    ctx.lineWidth = 5;
+    ctx.globalAlpha = 0.85;
+    ctx.stroke(shape(sign.body ?? sign.fill ?? sign.line ?? ''));
+    ctx.globalAlpha = sign.small ? 0.75 : 1;
+    if (sign.body) {
+      ctx.fillStyle = halo;
+      ctx.fill(shape(sign.body));
+    }
+    if (sign.fill) {
+      ctx.fillStyle = tone;
+      ctx.fill(shape(sign.fill));
+    }
+    if (sign.line) {
+      ctx.strokeStyle = tone;
+      ctx.lineWidth = sign.small ? 3.4 : 2.3;
+      ctx.stroke(shape(sign.line));
+    }
+    if (sign.cut) {
+      ctx.strokeStyle = halo;
+      ctx.lineWidth = 1.9;
+      ctx.stroke(shape(sign.cut));
+    }
+    if (mark.number !== undefined) {
+      ctx.fillStyle = halo;
+      ctx.font = `700 ${mark.number > 9 ? 13 : 15}px ${heading}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(mark.number), 12, mark.number > 9 ? 16.7 : 17.3);
+    }
+    ctx.restore();
+    (sign.small ? soft : taken).push([
+      x - size / 2 - 2,
+      y - size / 2 - 2,
+      x + size / 2 + 2,
+      y + size / 2 + (near ? 9 : 2),
+    ]);
+    if (mark.id64 === picked && lead.get(picked) === one) {
+      ctx.beginPath();
+      ctx.arc(x, y, size * 0.86, 0, 2 * Math.PI);
+      ctx.strokeStyle = token('--focus');
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  // -- how many are in a sign, and the names, the one that matters most first
+  for (const { mark, x, y, more } of placed) {
+    if (more === 0) continue;
+    const font = `700 13.5px ${heading}`;
+    const left = x + SIZE / 2 + 1;
+    const many = String(more + 1);
+    write(many, left, y + 5, font, SIGNS[mark.sign].tone);
+    taken.push([left, y - 8, left + wide(many, font), y + 8]);
+  }
+  const wanted = ({ mark }: Placed): boolean =>
+    mark.id64 === picked || mark.id64 === hover;
+  for (const one of [
+    ...placed.filter(wanted),
+    ...placed.filter((each) => !wanted(each)),
+  ]) {
+    const { mark, x, y, more } = one;
+    const asked = wanted(one);
+    if (lead.get(mark.id64) !== one || more > 0 || !(mark.named || asked))
+      continue;
+    const font = `600 ${asked || mark.sign === 'me' ? 14 : 12.5}px ${letters}`;
+    const small = `500 11.5px ${letters}`;
+    const broad = Math.max(
+      wide(mark.name, font),
+      mark.more ? wide(mark.more, small) : 0,
+    );
+    const tall = mark.more ? 29 : 15;
+    const out = (SIZE / 2) * (mark.id64 === picked ? 1.75 : 1) + 5;
+    // What stands to the right of the first sign is passed over.
+    const right = ((beside.get(mark.id64) ?? 1) - 1) * (SIZE + 2);
+    const ways: [number, number][] = [
+      [x + out + right, y - tall / 2],
+      [x - out - broad, y - tall / 2],
+      [x - broad / 2, y + out + (near ? 8 : 0)],
+      [x - broad / 2, y - out - tall],
+    ];
+    const boxOf = ([left, top]: [number, number]): Box => [
+      left - 3,
+      top,
+      left + broad + 3,
+      top + tall,
+    ];
+    const at =
+      ways.find((way) => free(boxOf(way), soft)) ??
+      ways.find((way) => free(boxOf(way))) ??
+      // The one under the mouse is named all the same.
+      (asked
+        ? ([
+            Math.min(Math.max(ways[0][0], 6), width - broad - 6),
+            ways[0][1],
+          ] as [number, number])
+        : null);
+    if (!at) continue;
+    taken.push(boxOf(at));
+    write(mark.name, at[0], at[1] + 12, font, '--name');
+    if (mark.more) write(mark.more, at[0], at[1] + 26, small, '--text-muted');
+  }
+
+  for (const [words, x, y] of ringWords) {
+    const font = `600 12px ${heading}`;
+    const half = wide(words, font) / 2;
+    const box: Box = [x - half, y + 4, x + half, y + 18];
+    if (!free(box)) continue;
+    taken.push(box);
+    write(words, x - half, y + 15, font, '--mark-ring');
+  }
+
+  for (const pointer of what.pointers) {
+    const here = on(pointer.at);
+    // Within the picture its own sign shows it, unless it is so far behind what
+    // is looked at that only its direction can be told.
+    if (
+      here.depth > 0 &&
+      here.depth <= 5 * view.distance &&
+      here.x > 30 &&
+      here.y > 30 &&
+      here.x < width - 30 &&
+      here.y < height - 30
+    )
+      continue;
+    drawPointer(ctx, screen, pointer, here, { taken, wide, token });
+  }
+  return placed.map(({ mark, x, y }) => ({ id64: mark.id64, x, y }));
+}
+
+/** A small board at the edge of the picture, the way the thing is from the middle. */
+function drawPointer(
+  ctx: CanvasRenderingContext2D,
+  { width, height }: Screen,
+  { sign, words }: Pointer,
+  here: OnScreen,
+  {
+    taken,
+    wide,
+    token,
+  }: {
+    taken: Box[];
+    wide: (text: string, font: string) => number;
+    token: (name: string) => string;
+  },
+): void {
+  const side = here.depth > 0 ? 1 : -1;
+  const turn = Math.atan2(
+    (here.y - height / 2) * side,
+    (here.x - width / 2) * side,
+  );
+  const font = `600 12.5px ${token('--font-sans')}`;
+  const broad = Math.min(wide(words, font) + 72, width - 16);
+  const reach = Math.min(
+    width / 2 / Math.max(Math.abs(Math.cos(turn)), 1e-6),
+    height / 2 / Math.max(Math.abs(Math.sin(turn)), 1e-6),
+  );
+  const hold = (value: number, low: number, high: number) =>
+    Math.min(Math.max(value, low), Math.max(low, high));
+  const x = hold(
+    width / 2 + Math.cos(turn) * reach,
+    broad / 2 + 8,
+    width - broad / 2 - 8,
+  );
+  let y = hold(height / 2 + Math.sin(turn) * reach, 27, height - 27);
+  const boxAt = (top: number): Box => [
+    x - broad / 2,
+    top - 15,
+    x + broad / 2,
+    top + 15,
+  ];
+  // Clear of what the page lays over the map, and of the names, towards the middle.
+  const step = y < height / 2 ? 6 : -6;
+  for (let tries = 0; tries < 40; tries += 1) {
+    if (taken.every((one) => clear(one, boxAt(y)))) break;
+    y += step;
+  }
+  taken.push(boxAt(y));
+  const halo = token('--mark-halo');
+  const tone = token(SIGNS[sign].tone);
+  ctx.beginPath();
+  ctx.roundRect(x - broad / 2, y - 15, broad, 30, 9);
+  ctx.fillStyle = halo;
+  ctx.globalAlpha = 0.86;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = tone;
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  const leftwards = Math.cos(turn) < 0;
+  const from = x - broad / 2 + (leftwards ? 24 : 0);
+  ctx.save();
+  ctx.translate(from + 10, y - 9);
+  ctx.scale(18 / 24, 18 / 24);
+  ctx.fillStyle = tone;
+  ctx.fill(shape(SIGNS[sign].fill ?? ''));
+  ctx.strokeStyle = halo;
+  ctx.lineWidth = 2;
+  if (SIGNS[sign].cut) ctx.stroke(shape(SIGNS[sign].cut));
+  ctx.restore();
+  ctx.fillStyle = token('--name');
+  ctx.font = font;
+  ctx.fillText(words, from + 35, y + 4.5, broad - 66);
+  ctx.save();
+  ctx.translate(leftwards ? x - broad / 2 + 17 : x + broad / 2 - 15, y);
+  ctx.rotate(turn);
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-5, -5);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-5, 5);
+  ctx.closePath();
+  ctx.fillStyle = tone;
+  ctx.fill();
+  ctx.restore();
+}
