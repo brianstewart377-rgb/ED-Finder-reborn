@@ -189,8 +189,9 @@ def test_the_srvs_box_has_its_row_to_itself_and_its_figures_are_set_in_under_its
     assert laid[row] == [box] and box.at["columnspan"] == 2
     (line,), (figures,) = laid[row + 1], laid[row + 2]
     assert line.words == (
-        "In EDMC's main window and over the game, also with \"Draw what to do here over the game\" unticked. Nothing is sent."
+        "In EDMC's main window and over the game, also with \"Draw what to do here\" unticked. Nothing is sent."
         if overlay else "In EDMC's main window. Nothing is sent.")
+    assert plugin.DRAW_HERE.startswith("Draw what to do here") and len(line.words) <= 102, "one row: EDMC's settings do not scroll"
     assert figures.kind == "Frame" and set_in(figures)
     assert [one.words for one in figures.inside if one.kind == "Label"] == [page.SRV_LOW, page.SRV_RED]
     assert [one.options["textvariable"] for one in figures.inside if one.kind == "EntryMenu"] == [
