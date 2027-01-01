@@ -197,7 +197,7 @@
           ({ id, count }) =>
             ['flag', 'result'].includes(id) && count !== 'none',
         )
-          ? 'Nothing you planned, saved or last found in Find is in reach of a station that sells claims.'
+          ? 'Nothing you planned, saved or last found in Find can be claimed today. Press one to see why.'
           : 'Nothing planned, saved or found in Find yet.'}
       </p>
       <div class="look">

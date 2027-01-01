@@ -599,6 +599,61 @@ describe('with little to show', () => {
     expect(screen.queryByTestId('map-view-trouble')).toBeNull();
   });
 
+  it('does not say that they can claim where their first ports could not be read', async () => {
+    planned();
+    vi.mocked(api.getHaulSites).mockRejectedValue(new ApiError(503, '', null));
+    open(COLONIES);
+    await theMap();
+    await read();
+    expect(screen.getByTestId('map-view-trouble')).toHaveTextContent(
+      'how your first ports stand',
+    );
+    // It keeps nobody from a claim, by the rule of the site.
+    expect(today()).toBe('1');
+    expect(screen.getByText('Where you can claim next')).toBeVisible();
+    expect(screen.queryByText(/can claim now$/u)).toBeNull();
+  });
+
+  it('says of one in reach that the game may refuse only that it cannot be claimed', async () => {
+    open(COLONIES);
+    await theMap();
+    await read();
+    expect(screen.getByTestId('map-nothing-to-claim')).toHaveTextContent(
+      'Nothing you planned, saved or last found in Find can be claimed today. Press one to see why.',
+    );
+  });
+
+  it('asks about 200 at once, and says of the rest that it is not known', async () => {
+    vi.mocked(api.getSystemNotes).mockResolvedValue([]);
+    keepResults(
+      {
+        pathname: '/find',
+        search: '',
+        anchor: null,
+        finderRequested: true,
+        title: 'Many',
+        systems: Array.from({ length: 205 }, (_, n) => ({
+          id64: String(1_000 + n),
+          name: `Test ${n}`,
+          ...FAR_AT,
+          star: null,
+        })),
+      },
+      { key: [], data: null, at: 0 },
+    );
+    vi.mocked(api.getCanClaim).mockImplementation(async (ids) =>
+      ids.map((system_id64) => ({ ...FAR, system_id64 })),
+    );
+    open(COLONIES);
+    await theMap();
+    await read();
+    expect(today()).toBe('0');
+    expect(vi.mocked(api.getCanClaim).mock.calls[0][0]).toHaveLength(200);
+    expect(
+      document.querySelector('[data-map-note="result"]'),
+    ).toHaveTextContent('Of 5 of them it is not known');
+  });
+
   it('goes on where their systems could not be read', async () => {
     found();
     vi.mocked(api.getHaulColonies).mockRejectedValue(

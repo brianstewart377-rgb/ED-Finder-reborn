@@ -138,8 +138,13 @@ export function createMyClaiming(
     now: () => now,
   });
 
+  /** More than one question may have: of the last of them nothing is known. */
+  const leftOut = (id64: string): boolean =>
+    asked.length === CAN_CLAIM_AT_ONCE && !asked.some((one) => one === id64);
+
   function line(id64: string): ClaimLine | null {
     if (own.has(id64)) return claimLine(null, now, { mine: true });
+    if (leftOut(id64)) return claimLine(null, now);
     return claims.failed ? null : claims.line(id64);
   }
   const ofIt = (id64: string): ClaimLine | null =>

@@ -828,7 +828,8 @@
         : 'Where you flew and what you found';
     if (openView === 'colonies')
       return (
-        (claiming.visitor
+        // What was not read keeps nobody from a claim, and is not said as known.
+        (claiming.visitor || claiming.asked.sites === 'failed'
           ? null
           : whoMayClaim(claiming.may, claiming.commanders)) ??
         'Where you can claim next'

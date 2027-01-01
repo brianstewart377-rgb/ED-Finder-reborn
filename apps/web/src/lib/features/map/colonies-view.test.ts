@@ -254,7 +254,39 @@ describe('where a claim could go', () => {
     expect(view.today).toBe(0);
     expect(row(view, 'flag').count).toBe('1');
     expect(row(view, 'flag').note).toMatch(
-      /^Of 1 of them it is not known: no place near it is known to sell claims.* 1 system is not on the map, nobody knows where it is: System 5\.$/u,
+      /^Of 1 of them it is not known whether it can be claimed\. Press one to see why\. 1 system is not on the map, nobody knows where it is: System 5\.$/u,
+    );
+  });
+
+  it('sends nobody to one that the game may refuse, though a station in reach sells claims', () => {
+    const ended = { ...NEAR, status: 'claim_ended_unknown' as const };
+    const placed = { ...NEAR, placed_site: 'generation_ship' as const };
+    for (const [id64, states] of [
+      [REFUSED.system_id64, CLAIM_STATES],
+      [NEAR.system_id64, [ended]],
+      [NEAR.system_id64, [placed]],
+    ] as const) {
+      const view = coloniesView(
+        given({ states }, { wanted: [wanted(id64)], picked: id64 }),
+      );
+      expect(view.next).toEqual([]);
+      expect(view.marks.lines).toEqual([]);
+      expect(says(view, id64).join(' ')).toContain(
+        'it sells claims, and this is in its reach',
+      );
+      expect(says(view, id64).join(' ')).not.toContain('buy the claim here');
+    }
+    const open = coloniesView(
+      given(
+        {},
+        { wanted: [wanted(NEAR.system_id64), wanted(FAR.system_id64)] },
+      ),
+    );
+    expect(says(open, NEAR.system_id64).join(' ')).toContain(
+      'buy the claim here',
+    );
+    expect(says(open, FAR.system_id64).join(' ')).toContain(
+      'the nearest that sells claims',
     );
   });
 
@@ -485,7 +517,11 @@ describe('how far a claim reaches', () => {
               place: { ...system(FAR.system_id64), id64: '101', x: -20 },
             }),
           ],
-          results: [NEAR, FAR].map((one) => system(one.system_id64)),
+          // The second can be claimed today: it is not opened by this port.
+          results: [
+            system(FAR.system_id64),
+            { ...system(NEAR.system_id64), x: -22, y: -10, z: 28 },
+          ],
         },
       ),
     );

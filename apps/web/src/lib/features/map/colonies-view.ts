@@ -520,9 +520,14 @@ export function coloniesView(given: ColoniesGiven): ColoniesView {
               title: seller.station_name,
               planet: null,
               says: [
-                said.inReach
-                  ? `in ${seller.system_name ?? `System ${seller.system_id64}`}: buy the claim here`
-                  : `in ${seller.system_name ?? `System ${seller.system_id64}`}: the nearest that sells claims`,
+                `in ${seller.system_name ?? `System ${seller.system_id64}`}: ${
+                  said.tone === 'yes'
+                    ? 'buy the claim here'
+                    : // The line over it says what stands in the way.
+                      said.inReach
+                      ? 'it sells claims, and this is in its reach'
+                      : 'the nearest that sells claims'
+                }`,
                 sellerWords(seller, given.now).seen,
               ],
               pay: lightYearsAway(seller.distance_ly),
@@ -598,7 +603,7 @@ export function coloniesView(given: ColoniesGiven): ColoniesView {
       taken > 0 &&
         `${figure(taken)} of them ${taken === 1 ? 'is' : 'are'} taken by now.`,
       unknown > 0 &&
-        `Of ${figure(unknown)} of them it is not known: no place near ${unknown === 1 ? 'it' : 'them'} is known to sell claims, or ED-Finder does not have the system.`,
+        `Of ${figure(unknown)} of them it is not known whether ${unknown === 1 ? 'it' : 'they'} can be claimed. Press one to see why.`,
     );
   };
   const notYet = found.filter(({ system }) => !claimable(system.id64));
