@@ -44,8 +44,10 @@ const STOPS = found.stops.map((stop) => ({
 const given = (more: Partial<ViewGiven> = {}): ViewGiven => ({
   me: ETA,
   here: 'You are here',
+  isThere: true,
   rangeLy: 30,
   targets: STOPS,
+  trip: null,
   marked: {},
   holding: FIRST,
   maybeSold: null,
@@ -67,6 +69,150 @@ const row = (shown: ReturnType<typeof view>, id: KeyRowId) =>
 const YR_U = 'Bleia Eork YR-U c19-1';
 const YU_P = 'NGC 3324 Sector YU-P d5-18';
 const WU_F = 'NGC 3324 Sector WU-F c11-1';
+
+describe('the targets along the trip in EDMC', () => {
+  const names = found.stops.map(({ system }) => system.name);
+  const stop = (n: number) => ({
+    system_id64: found.stops[n].system.id64,
+    system: names[n],
+  });
+  /** PUT TOGETHER: where a trip ends, which is no target. */
+  const SELL = {
+    system_id64: '2957217181161',
+    system: 'NGC 5315 Sector PD-S b4-1',
+  };
+  /** In another order than the list, and one of them beyond the first ten. */
+  const TRIP = {
+    kind: 'trip' as const,
+    done: 0,
+    stops: [stop(3), stop(11), stop(1), SELL],
+  };
+  const order = (shown: ReturnType<typeof view>) =>
+    shown.next.map(({ name }) => names.indexOf(name));
+
+  it('come first, in its order, with their numbers in every place', () => {
+    const shown = view({ trip: TRIP });
+    expect(order(shown)).toEqual([3, 11, 1, 0, 2]);
+    expect(namesOf(shown, 'target').slice(0, 4)).toEqual(
+      [3, 11, 1, 0].map((n) => names[n]),
+    );
+    expect(marksOf(shown, 'target').map(({ number }) => number)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ]);
+    expect(shown.lines.get(found.stops[3].system.id64)![0]).toMatchObject({
+      number: 1,
+    });
+    expect(shown.before).toBeNull();
+  });
+
+  it('go on with it, and what it has gone past comes last', () => {
+    expect(order(view({ trip: { ...TRIP, done: 2 } }))).toEqual([
+      1, 0, 2, 4, 5,
+    ]);
+    const few = { targets: STOPS.slice(0, 4) };
+    expect(order(view({ ...few, trip: { ...TRIP, done: 2 } }))).toEqual([
+      1, 0, 2, 3,
+    ]);
+    // Finished: as they were found.
+    expect(order(view({ ...few, trip: { ...TRIP, done: 4 } }))).toEqual([
+      0, 1, 2, 3,
+    ]);
+  });
+
+  it('stay as they are with shopping, with nothing and with a trip that is done', () => {
+    for (const trip of [
+      null,
+      { ...TRIP, kind: 'buying' as const },
+      { ...TRIP, done: 4 },
+    ]) {
+      const shown = view({ trip });
+      expect(order(shown)).toEqual([0, 1, 2, 3, 4]);
+      expect(shown.before).toBeNull();
+    }
+  });
+
+  it('say where the trip goes first where that is no target, but not of where they are', () => {
+    const trip = { ...TRIP, stops: [SELL, stop(3)] };
+    // Also of a trip through none of them, and with no targets at all.
+    const other = { ...TRIP, stops: [SELL] };
+    expect(order(view({ trip: other }))).toEqual([0, 1, 2, 3, 4]);
+    expect(view({ trip: other }).before).toBe(SELL.system);
+    expect(view({ trip, targets: [] }).before).toBe(SELL.system);
+    const shown = view({ trip });
+    expect(shown.before).toBe(SELL.system);
+    expect(order(shown)[0]).toBe(3);
+    expect(
+      view({ trip, me: { ...ETA, id64: SELL.system_id64 } }).before,
+    ).toBeNull();
+  });
+
+  it('wait until it is known, and no number is there before', () => {
+    const shown = view({ trip: undefined });
+    expect(row(shown, 'target').count).toBeNull();
+    expect(shown.next).toEqual([]);
+    expect(namesOf(shown, 'target')).toEqual([]);
+  });
+});
+
+describe('at one of the targets', () => {
+  const at = (n: number): Partial<ViewGiven> => ({
+    me: {
+      ...ETA,
+      id64: found.stops[n].system.id64,
+      name: found.stops[n].system.name,
+      ...found.places[found.stops[n].system.id64],
+    },
+  });
+  const numbers = (shown: ReturnType<typeof view>) =>
+    shown.next.map(({ number }) => number);
+
+  it('that one comes first, with its own number, and the rest stay', () => {
+    const shown = view(at(2));
+    expect(numbers(shown)).toEqual([3, 1, 2, 4, 5]);
+    expect(shown.next[0].name).toBe(found.stops[2].system.name);
+    expect(marksOf(shown, 'target').map(({ number }) => number)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ]);
+    // Also one further down than the map has signs for.
+    const last = view({
+      ...at(10),
+      targets: [
+        ...STOPS.slice(0, 10),
+        ...STOPS.slice(11, 13),
+        STOPS[10],
+        STOPS[13],
+      ],
+    });
+    expect(numbers(last)).toEqual([13, 1, 2, 3, 4]);
+    expect(marksOf(last, 'target')).toHaveLength(11);
+    expect(marksOf(last, 'target').at(-1)).toMatchObject({ number: 13 });
+    expect(last.lines.get(STOPS[10].id64)![0].number).toBe(13);
+  });
+
+  it('but not where they would most likely find nothing, nor a day later, nor on a trip', () => {
+    expect(numbers(view(at(11)))).toEqual([1, 2, 3, 4, 5]);
+    expect(numbers(view({ ...at(2), isThere: false }))).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    const on = view({
+      ...at(2),
+      trip: {
+        kind: 'trip',
+        done: 0,
+        stops: [
+          {
+            system_id64: found.stops[4].system.id64,
+            system: found.stops[4].system.name,
+          },
+        ],
+      },
+    });
+    expect(on.next[0]).toMatchObject({
+      name: found.stops[4].system.name,
+      number: 1,
+    });
+  });
+});
 
 describe('the signs', () => {
   it('numbers the first ten targets, each with its planets and what they pay', () => {

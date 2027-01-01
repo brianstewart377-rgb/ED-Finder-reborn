@@ -13,7 +13,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { ApiError } from '$lib/api/client';
-import { queryClient } from '$lib/api/query';
+import { queryClient, queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import {
   forgetTargets,
@@ -560,6 +560,124 @@ describe('the Exobiology view', () => {
     await theMap();
     await waitFor(() => expect(many('target')).toBe('10'));
     expect(next()[0]).toHaveTextContent(found.stops[0].system.name);
+  });
+
+  const targetOf = (n: number) => ({
+    system_id64: found.stops[n].system.id64,
+    system: found.stops[n].system.name,
+  });
+  /** A trip in another order than the list. */
+  const aTrip = (commander: string | null, done = 0): api.MyRoutes => ({
+    commanders: commander
+      ? [
+          { journal_fid: 'F1000001', commander_name: 'Test Commander One' },
+          { journal_fid: 'F1000003', commander_name: 'Test Commander Two' },
+        ]
+      : [],
+    routes: [
+      {
+        route_id: '00000000-0000-4000-8000-000000000001',
+        kind: 'trip',
+        done,
+        sent_at: NOW(),
+        commander,
+        stops: [targetOf(3), targetOf(1), targetOf(4)],
+      },
+    ],
+  });
+  const firstOf = (n: number) =>
+    expect(next()[0]).toHaveTextContent(found.stops[n].system.name);
+
+  it('goes along the trip in EDMC, and on with it while it is open, with no number before that is known', async () => {
+    await auth.bootstrap();
+    keepNextTargets(found, new Date());
+    let answer: (routes: api.MyRoutes) => void = () => {};
+    vi.mocked(api.getMyRoute).mockReturnValue(
+      new Promise((done) => (answer = done)),
+    );
+    open('/map?view=exobiology');
+    const map = await theMap();
+    await waitFor(() => expect(api.getMyRoute).toHaveBeenCalledOnce());
+    expect(many('target')).toBe('…');
+    expect(next()).toHaveLength(0);
+    expect(screen.queryByTestId('map-no-targets')).toBeNull();
+    for (const call of THEIRS) expect(call).not.toHaveBeenCalled();
+    // The first look has the targets in it.
+    expect(map.flights).toHaveLength(0);
+    answer(aTrip(null));
+    await everything();
+    expect(many('target')).toBe('10');
+    firstOf(3);
+    expect(map.flights).toHaveLength(1);
+    // They jump: EDMC goes on.
+    vi.mocked(api.getMyRoute).mockResolvedValue(aTrip(null, 1));
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.myRoute('account-a'),
+    });
+    await waitFor(() => firstOf(1));
+    // The camera is left where it is.
+    expect(map.flights).toHaveLength(1);
+  });
+
+  it('has the list as it was found where the trip could not be read, and says so', async () => {
+    await auth.bootstrap();
+    keepNextTargets(found, new Date());
+    vi.mocked(api.getMyRoute).mockRejectedValue(new ApiError(503, '', null));
+    open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    firstOf(0);
+    const trouble = screen.getByTestId('map-view-trouble');
+    expect(trouble).toHaveTextContent('your trip in EDMC');
+    vi.mocked(api.getMyRoute).mockResolvedValue(aTrip(null));
+    await fireEvent.click(
+      within(trouble).getByRole('button', { name: 'Try again' }),
+    );
+    await waitFor(() => firstOf(3));
+  });
+
+  it('begins with the target they are at', async () => {
+    await auth.bootstrap();
+    keepNextTargets(found, new Date());
+    const { system } = found.stops[2];
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(
+      seen(system, found.places[system.id64]),
+    );
+    open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    firstOf(2);
+    expect(next()[0]).toHaveTextContent(/^ *3/u);
+  });
+
+  it('names the next stop of the trip where no targets are kept', async () => {
+    vi.mocked(api.getMyRoute).mockResolvedValue(aTrip(null));
+    open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    expect(screen.getByTestId('map-trip-first')).toHaveTextContent(
+      `Your trip goes to ${found.stops[3].system.name}.`,
+    );
+    expect(screen.getByTestId('map-no-targets')).toBeVisible();
+  });
+
+  it('goes by the trip of the one the page goes by, and not by the other’s', async () => {
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(two());
+    vi.mocked(api.getExobiologySamplesOnMap).mockResolvedValue(samples);
+    vi.mocked(api.getMyRoute).mockResolvedValue(aTrip('F1000003'));
+    await auth.bootstrap();
+    keepNextTargets(found, new Date(), 'F1000001');
+    open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    firstOf(0);
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: /^Test Commander Two/u,
+        hidden: true,
+      }),
+    );
+    await waitFor(() => firstOf(3));
   });
 
   it('switches a sign off and on, and keeps that', async () => {

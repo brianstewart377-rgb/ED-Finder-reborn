@@ -11,6 +11,7 @@ import nearEtaCarinae from '../../../../cypress/fixtures/journeys/exobiology-nea
 import system from '../../../../cypress/fixtures/journeys/exobiology-system.json';
 import { nextTargetsCodec } from '$lib/persistence/storage';
 import { asKept, isOverHere, targetHere } from './next-targets';
+import { isWorthALanding } from './poor-ones';
 
 /** A 4 has four kinds of the well paid life; on A 7 and A 8 there is other life. */
 const LIFE = system as unknown as ExobiologySystemLife;
@@ -143,6 +144,32 @@ describe('worth a landing before any other target', () => {
     expect(names(life)).toBe(0);
     expect(names(life, { newFor: { whose: null } })).toBe(1);
   });
+});
+
+it('keeps which planets are worth a landing before any other target, by the rule of the page', () => {
+  const landed = (stop: (typeof LIST)[number], onlyNew = false) =>
+    asKept(stop, stop.targets, false, onlyNew).planets.map(
+      ({ worth_landing }) => worth_landing === true,
+    );
+  for (const stop of LIST)
+    expect(landed(stop)).toEqual(stop.targets.map(isWorthALanding));
+  const poor = LIST.find((stop) => landed(stop).includes(false))!;
+  // Where the chance of something new is what they fly for it is every one.
+  expect(landed(poor, true)).not.toContain(false);
+  const kept = {
+    ...asKept(LIST[0], LIST[0].targets, false),
+    jumps: 1,
+    distance_ly: 1,
+  };
+  const read = nextTargetsCodec.decode(
+    nextTargetsCodec.encode({
+      found_at: '2026-12-27',
+      start: 'x',
+      stops: [kept],
+    }),
+  );
+  if (!read.ok) throw new Error(read.detail);
+  expect(read.value.stops[0].planets[0].worth_landing).toBe(true);
 });
 
 it('keeps the main star of each in the browser, for the map, and none where it is not known', () => {

@@ -44,6 +44,8 @@ export type TargetStop = Readonly<{
     worth_cr: number;
     /** The kinds of life it is listed for, where that is kept. */
     genera?: readonly string[];
+    /** To be landed on before any other target, for who is in its system. */
+    worth_landing?: true;
   }>[];
 }>;
 

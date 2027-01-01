@@ -51,6 +51,7 @@
     ),
   );
   const WHAT = {
+    trip: 'your trip in EDMC',
     samples: 'your samples',
     selling: 'where to sell them',
     passed: 'the life you flew past',
@@ -61,9 +62,11 @@
   );
   /** Of the lines that wait for the site. */
   const waits = (id: KeyRowId): boolean =>
-    id === 'passed'
-      ? life.asked.passed === 'waiting'
-      : id !== 'target' && id !== 'rings' && life.asked.samples === 'waiting';
+    id === 'target'
+      ? life.asked.trip === 'waiting'
+      : id === 'passed'
+        ? life.asked.passed === 'waiting'
+        : id !== 'rings' && life.asked.samples === 'waiting';
   const many = (id: KeyRowId): string => (waits(id) ? '…' : 'not known');
 </script>
 
@@ -139,7 +142,14 @@
 
   <section aria-labelledby="map-next">
     <h2 id="map-next">Go to next</h2>
-    {#if view.next.length}
+    {#if view.before}<p class="quiet" data-testid="map-trip-first">
+        Your trip goes to <strong>{view.before}</strong>{view.next.length
+          ? ' first'
+          : ''}.
+      </p>{/if}
+    {#if life.asked.trip === 'waiting'}
+      <p class="quiet" role="status">Looking up your trip in EDMC…</p>
+    {:else if view.next.length}
       {#if foundFor}<p class="quiet" data-testid="map-found-for">
           Found for {foundFor}.
         </p>{/if}
@@ -200,6 +210,10 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  strong {
+    color: var(--name);
+    font-weight: 600;
   }
   .quiet {
     color: var(--text-muted);
