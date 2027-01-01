@@ -670,8 +670,19 @@ describe('What a member does on the Haul page', () => {
         );
         cy.get('[data-testid=haul-stops-order]').should(
           'have.text',
-          `In the order of the shortest way from Sol to the build in ${answer.system_name}.`,
+          `In the order of the shortest way from Sol to the build in ${answer.system_name}: 513.5 ly.`,
         );
+        // Each is so far from the one before it, and what is no stop from Sol.
+        for (const [at, far] of [
+          '0 ly from Sol',
+          '0 ly from stop 1',
+          '83.6 ly from stop 2',
+          '92.1 ly from stop 3',
+          '337.8 ly from stop 4',
+        ].entries())
+          cy.get('[data-testid=haul-stops] > li')
+            .eq(at)
+            .should('contain.text', far);
         cy.get('[data-testid=haul-stops] > li > .stop-head > strong').should(
           (names) =>
             expect(
@@ -734,7 +745,8 @@ describe('What a member does on the Haul page', () => {
         cy.contains('#map-tools button', 'All layers').click();
         cy.get('[data-buying-stop]').should('have.length', 4);
         cy.contains('[data-buying-stop=3]', far.station.station_name)
-          .should('contain.text', 'large pad')
+          .should('contain.text', '83.6 ly from stop 2')
+          .and('contain.text', 'large pad')
           .and('contain.text', 'days old')
           .and('contain.text', 'Steel')
           .and('contain.text', '4,262 t');

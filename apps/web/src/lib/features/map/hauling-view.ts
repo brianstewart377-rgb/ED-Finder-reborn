@@ -17,6 +17,7 @@ import type {
   HaulCarriersAnswer,
   MyRoute,
 } from '$lib/api/client';
+import { sitesToBringTo, stillNeeded } from '$lib/features/haul/bring-to';
 import { carrierRoom } from '$lib/features/haul/carrier-fit';
 import { jumpFuel, jumpsTo } from '$lib/features/haul/carrier-fuel';
 import {
@@ -121,6 +122,23 @@ const sumOf = (goods: readonly { tonnes: number }[]): number =>
 
 const shopsOf = (list: MyRoute) => list.stops.filter((one) => !isBringTo(one));
 
+/** A list in EDMC without the building sites that are known to need nothing more of it,
+ * as Haul shows it. A site that Haul does not have stays. */
+function withoutFull(list: MyRoute, haul: HaulAnswer | null): MyRoute {
+  if (!haul) return list;
+  const builds = [...haul.builds, ...(haul.shared ?? [])];
+  const known = new Set(
+    [...builds, ...(haul.finished ?? [])].map(({ market_id }) => market_id),
+  );
+  const needing = sitesToBringTo(builds, {
+    stops: shopsOf(list).map(({ goods }) => ({ goods: goods ?? [] })),
+  });
+  return stillNeeded(list, [
+    ...needing,
+    ...list.stops.filter(({ market_id }) => !known.has(market_id ?? 0)),
+  ]);
+}
+
 /** The list the view goes by: the one this commander sent to EDMC, with its stops, its
  * order and its end, as that is what the plugin takes them along; or Haul's search that
  * this tab holds, where that is newer. `asked`: the page was opened on the search. Then
@@ -131,9 +149,12 @@ export function shoppingList({
   asked,
   routes,
   whose,
+  haul = null,
 }: Readonly<{
   buying: WhereToBuy | null;
   asked: boolean;
+  /** What the builds still need, once it is read. */
+  haul?: HaulAnswer | null;
   routes: readonly MyRoute[];
   /** The commander the page goes by, by their Frontier ID. */
   whose: string | null;
@@ -200,8 +221,9 @@ export function shoppingList({
       searched: true,
     };
   }
-  const sent = own ?? lists[0];
-  if (!sent) return null;
+  const newest = own ?? lists[0];
+  if (!newest) return null;
+  const sent = withoutFull(newest, haul);
   const shops = shopsOf(sent);
   const searched = isLater(sent) && isWhole(sent);
   return {
@@ -422,7 +444,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
     onMap.length < stops.length &&
       'It leaves out the stops that are not on the map.',
     ends.length === 0 &&
-      'It ends at the last stop: the list does not say where the goods go.',
+      'It ends at the last stop: where the goods go is not known.',
     end.length < ends.length &&
       'It leaves out where the goods go, as that is not on the map.',
   ].filter((one) => one !== false);

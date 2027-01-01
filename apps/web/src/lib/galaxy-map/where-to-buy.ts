@@ -10,6 +10,7 @@
 import { figure } from '$lib/words/figures';
 import { thisMinute } from '$lib/words/this-minute';
 import type { HaulOffer, HaulSellersAnswer } from '$lib/api/client';
+import type { Leg } from '$lib/features/haul/in-order';
 import { ago, daysOld } from '$lib/words/ago';
 import {
   asOf,
@@ -50,7 +51,10 @@ export type StationToBuyAt = Readonly<{
   name: string;
   id64: string;
   system: string;
+  /** From where the search looked. */
   distanceLy: number;
+  /** Of a stop: from the one before it, or of the first from where they are. */
+  leg?: Leg | null;
   arrivalLs: number | null;
   pad: string | null;
   /** When a player last reported its market. */
@@ -108,12 +112,13 @@ export function whereToBuyFrom(
   answer: HaulSellersAnswer,
   searchedAt: string,
   changed: boolean,
+  legs: readonly (Leg | null)[] = [],
 ): WhereToBuy | null {
   const places = answer.places ?? {};
   const stations = new Map<number, StationToBuyAt>();
   const add = (
     station: HaulOffer,
-    more: Pick<StationToBuyAt, 'stop' | 'goods' | 'enoughOf'>,
+    more: Pick<StationToBuyAt, 'stop' | 'goods' | 'enoughOf' | 'leg'>,
   ): void => {
     if (stations.has(station.market_id)) return;
     stations.set(station.market_id, {
@@ -136,6 +141,7 @@ export function whereToBuyFrom(
   answer.stops.forEach(({ station, goods }, at) =>
     add(station, {
       stop: at + 1,
+      ...(legs[at] ? { leg: legs[at] } : {}),
       goods: goods.map((good) => ({
         name: named(good),
         tonnes: good.tonnes,
@@ -310,10 +316,16 @@ export function marketAge(
     .join(', ');
 }
 
-/** "12.3 ly · 506 ls · large pad". */
-export const whereItIs = (station: StationToBuyAt): string =>
+/** "12.3 ly from stop 1 · 506 ls · large pad"; a station that is no stop, from
+ *  where the search looked. */
+export const whereItIs = (
+  station: StationToBuyAt,
+  { from }: Pick<WhereToBuy, 'from'>,
+): string =>
   [
-    lightYears(station.distanceLy),
+    station.leg
+      ? `${lightYears(station.leg.ly)} from ${station.leg.from}`
+      : `${lightYears(station.distanceLy)}${from ? ` from ${from.name}` : ''}`,
     station.arrivalLs === null
       ? fromArrival(null)
       : lightSeconds(station.arrivalLs),

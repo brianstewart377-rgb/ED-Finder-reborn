@@ -21,6 +21,9 @@
     only,
     without = [],
     part = (one) => one,
+    isSame = (one) => sameStops(part(one), stops),
+    stopsFor = () => stops,
+    endsAt = () => null,
     again = () => null,
     also,
     more,
@@ -41,6 +44,12 @@
     /** What of a list are these stops, where another page has put one of its
      *  own among them. */
     part?: (route: MyRoute) => MyRoute;
+    /** Whether a list is these stops. */
+    isSame?: (route: MyRoute) => boolean;
+    /** The same for one of two commanders, by their Frontier ID, where it does not
+     *  end at the same place for both; and where it ends for them, in words. */
+    stopsFor?: (commander: string) => RouteStop[];
+    endsAt?: (commander: string) => string | null;
     /** What a list that has them as they were before a change is sent as now;
      *  null for any other list. */
     again?: (route: MyRoute) => { stops: RouteStop[]; done: number } | null;
@@ -62,7 +71,7 @@
         (!only || !one.commander || one.commander === only),
     ),
   );
-  const sent = $derived(lists.filter((one) => sameStops(part(one), stops)));
+  const sent = $derived(lists.filter(isSame));
   const changed = $derived(
     lists.filter((one) => !sent.includes(one) && again(one) !== null),
   );
@@ -97,7 +106,7 @@
   async function send(commander?: string, of?: MyRoute): Promise<void> {
     asking = false;
     const now = of ? again(of) : null;
-    await route.send(now?.stops ?? stops, {
+    await route.send(now?.stops ?? (commander ? stopsFor(commander) : stops), {
       kind,
       done: now?.done ?? 0,
       commander,
@@ -116,6 +125,15 @@
       waits,
       goes && before ? route.waitsBehind(before) : null,
     );
+  };
+
+  /** What to know before it is sent to one of two: what it takes the place of, and
+   *  where it ends for them. */
+  const about = (commander: string, otherwise: string): string => {
+    const end = endsAt(commander);
+    return [place(commander) ?? otherwise, end && `Ends at ${end}.`]
+      .filter(Boolean)
+      .join(' ');
   };
 
   async function ask(): Promise<void> {
@@ -138,7 +156,7 @@
     <p id="edmc-whom">For whom?</p>
     <ul aria-labelledby="edmc-whom">
       {#each others as one (one.journal_fid)}
-        {@const instead = place(one.journal_fid)}
+        {@const instead = about(one.journal_fid, '')}
         <li>
           <Key
             disabled={route.busy}
@@ -183,7 +201,7 @@
             onclick={() => void send(one.journal_fid)}
             data-testid="edmc-too">Send to {one.commander_name} too</Key
           >
-          <small>{place(one.journal_fid) ?? ''}</small>
+          <small>{about(one.journal_fid, '')}</small>
         </div>
       {/each}
       {#if others.length}{@render also?.(others)}{/if}
@@ -202,7 +220,7 @@
               />{/snippet}
             Send to {one.commander_name}
           </Key>
-          <small>{place(one.journal_fid) ?? (at === 0 ? note : '')}</small>
+          <small>{about(one.journal_fid, at === 0 ? note : '')}</small>
         </div>
       {/each}
       {@render also?.(route.commanders)}

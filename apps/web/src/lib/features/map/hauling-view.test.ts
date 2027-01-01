@@ -278,6 +278,38 @@ describe('which stops', () => {
     expect(list(BUYING, [part], true)!.from).toBe('haul');
   });
 
+  it('do not end at a building site that is full, as in Haul', () => {
+    const site = (market_id: number) => ({
+      system_id64: '32',
+      system: 'Test System 32',
+      market_id,
+      station: `Test Site ${market_id}`,
+      goods: [],
+    });
+    const steel = {
+      ...sent().stops[1],
+      goods: [{ symbol: 'steel', name: 'Steel', tonnes: 6_262 }],
+    };
+    const ends = (haul: HaulAnswer | null) =>
+      shoppingList({
+        buying: null,
+        asked: false,
+        routes: [
+          sent({ done: 0, stops: [steel, site(1), site(2), site(3), site(4)] }),
+        ],
+        whose: ONE,
+        haul,
+      })!.then.map(({ market }) => market);
+    // 1 needs steel, 2 is full and 3 is finished. Haul does not have 4.
+    const haul = haulOf({
+      builds: [build(1, '32', 0.5, 10), build(2, '32', 1, 0)],
+      finished: [build(3, '32', 1, 0)] as never,
+    });
+    expect(ends(haul)).toEqual([1, 4]);
+    // Not read is not full.
+    expect(ends(null)).toEqual([1, 2, 3, 4]);
+  });
+
   it('are the other commander’s only where there is nothing else, and it says so', () => {
     const others = sent({ commander: TWO, done: 0 });
     expect(list(BUYING, [others])).toMatchObject({
@@ -424,7 +456,7 @@ describe('the way', () => {
     // A build that is only planned has no site to bring it to.
     expect(round({ list: list(BUYING) })).toEqual([
       'in part',
-      'It ends at the last stop: the list does not say where the goods go.',
+      'It ends at the last stop: where the goods go is not known.',
     ]);
     const without = (id64: string) =>
       Object.fromEntries(

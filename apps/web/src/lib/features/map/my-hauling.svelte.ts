@@ -79,6 +79,7 @@ export function createMyHauling(
           ...handed(),
           routes: route.routes,
           whose: where.whose,
+          haul,
         })
       : null,
   );

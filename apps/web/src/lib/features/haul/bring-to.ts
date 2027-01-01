@@ -9,7 +9,12 @@ import type {
   MyRoute,
   RouteStop,
 } from '$lib/api/client';
-import { isBringTo } from '$lib/features/route/my-route.svelte';
+import {
+  isBringTo,
+  isCarrier,
+  sameStops,
+  stopsOf,
+} from '$lib/features/route/my-route.svelte';
 import { carrierSystem } from './carrier-where';
 import { isPlanned } from './planned';
 
@@ -17,7 +22,9 @@ import { isPlanned } from './planned';
  *  after each other. */
 export function sitesToBringTo(
   builds: readonly HaulBuild[],
-  answer: Pick<HaulSellersAnswer, 'stops'>,
+  answer: Readonly<{
+    stops: readonly Readonly<{ goods: readonly { symbol: string }[] }>[];
+  }>,
 ): RouteStop[] {
   const bought = new Set(
     answer.stops.flatMap(({ goods }) => goods.map(({ symbol }) => symbol)),
@@ -65,13 +72,15 @@ export function carrierToBringTo(
 }
 
 /** What EDMC has, without the building sites that need nothing more: a site that
- *  is full makes no other list of the one that was sent. */
+ *  is full makes no other list of the one that was sent. A carrier is never full of
+ *  what is meant for it. */
 export function stillNeeded(
   route: MyRoute,
   bringTo: readonly RouteStop[],
 ): MyRoute {
   const full = (one: RouteStop) =>
     isBringTo(one) &&
+    !isCarrier(one) &&
     !bringTo.some(({ market_id }) => market_id === one.market_id);
   const stops = route.stops.filter((one) => !full(one));
   return stops.length === route.stops.length
@@ -82,4 +91,19 @@ export function stillNeeded(
         done: route.stops.slice(0, route.done).filter((one) => !full(one))
           .length,
       };
+}
+
+/** Whether a list in EDMC is this shopping, in this order. Where one of the two ends
+ *  at a carrier and the other somewhere else it is the same all the same: where it
+ *  ends is said from the list then, and nobody has to send it again. */
+export function isThisList(
+  route: MyRoute,
+  answer: Pick<HaulSellersAnswer, 'stops'>,
+  bringTo: readonly RouteStop[],
+  sites: readonly RouteStop[],
+): boolean {
+  const shops = route.stops.filter((one) => !isBringTo(one));
+  return [...route.stops, ...bringTo].some(isCarrier)
+    ? sameStops({ stops: shops }, stopsOf(answer))
+    : sameStops(stillNeeded(route, sites), stopsOf(answer, sites));
 }

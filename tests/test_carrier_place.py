@@ -407,7 +407,8 @@ def test_each_commander_has_their_own_and_the_way_to_a_system_is_told(two_comman
 
     async def scenario(client, key):
         await send(client, key, [stats("2026-12-20T09:00:00Z"), changed(
-            LOCATED, "2026-12-20T10:00:00Z", SystemAddress=here, StarSystem="Another name")])
+            LOCATED, "2026-12-20T10:00:00Z", SystemAddress=here, StarSystem="Another name"), changed(
+            ASKED, "2026-12-20T10:10:00Z", SystemAddress=goal, DepartureTime="2026-12-20T10:25:00Z")])
         # An older carrier of the same commander's, long gone, and the second commander's.
         await send(client, key, [stats("2024-01-01T09:00:00Z", ANOTHER, Callsign="BBB-000")])
         body = {"fid": SECOND_FID, "plugin_version": "0.8.0", "events": [
@@ -423,6 +424,8 @@ def test_each_commander_has_their_own_and_the_way_to_a_system_is_told(two_comman
     # This one the test's galaxy has: its own name for the system, and the way.
     apart = sum((a - b) ** 2 for a, b in zip(at, (x, y, z), strict=True)) ** 0.5
     assert found[0]["system_name"] == name and abs(found[0]["distance_ly"] - apart) < 0.01
+    # And where it is about to jump to, for the way to it once it is there.
+    assert found[0]["jump"]["place"] == {"x": x, "y": y, "z": z}
     # The other it does not have: no place and no distance, never Sol's.
     assert (found[1]["place"], found[1]["distance_ly"]) == (None, None)
     assert [one["distance_ly"] for one in no_way] == [None, None] and odd == 422

@@ -1632,6 +1632,38 @@ describe('showing the stations on the map', () => {
     expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the map the carrier where the list ends there, and not the building site', async () => {
+    render(WhereToBuy, {
+      marketId: SITE,
+      needs: wanted(),
+      bringTo: [
+        {
+          system_id64: String(alioth.id64),
+          system: 'Alioth',
+          market_id: SITE,
+          station: 'Test Site',
+          goods: [],
+        },
+      ],
+      carriers: [
+        {
+          carrier_id: '3700000011',
+          callsign: 'ABC-011',
+          commander_name: 'Test Commander',
+          system_id64: String(sol.id64),
+          system_name: 'Sol',
+          place: sol.coords,
+          seen_at: NOW.toISOString(),
+        },
+      ],
+    });
+    await findStations();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
+    expect(keptStations()!.buying.then).toEqual([
+      { id64: String(sol.id64), name: 'Sol', market: 3700000011 },
+    ]);
+  });
+
   it('says to the map which search it was, and that the need has changed since', async () => {
     const { rerender } = render(WhereToBuy, {
       marketId: null,

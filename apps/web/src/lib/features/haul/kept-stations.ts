@@ -54,6 +54,8 @@ function isKept(value: unknown): value is KeptStations {
         text(one.id64) &&
         text(one.system) &&
         finite(one.distanceLy) &&
+        (one.leg === undefined ||
+          (fields(one.leg) && finite(one.leg.ly) && text(one.leg.from))) &&
         orNull(finite)(one.arrivalLs) &&
         orNull(text)(one.pad) &&
         text(one.updatedAt) &&
