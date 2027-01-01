@@ -137,6 +137,23 @@ def test_the_rise_of_the_total_counts_where_the_line_says_more():
     assert [row[1] for row in rows(one)] == ["781", "781"]
 
 
+def test_the_note_is_for_the_one_edmc_follows_and_for_what_is_new():
+    for fid, late, notes in ((MY_FID, 15, 1), (OTHER_FID, 15, 0), (MY_FID, 600, 0)):
+        one = started().mined(platinum=10).say(DOCKED, sold(), gained(781))
+        one.one.fid = fid
+        one.now[0] += late
+        one.one.look()
+        assert len(one.notes) == notes and one.config.saved[mining.SALES_SETTING], (fid, late)
+
+
+def test_what_is_usual_is_what_their_own_sales_gave():
+    config = FakeConfig(**{mining.SALES_SETTING: "[[1.0, 9, \"attacked\", 8000000, 10000]]"})
+    one = started(config=config).mined(platinum=20).say(DOCKED, sold(), gained(400))
+    assert rows(one)[0][2] in ("waiting", "none came"), "5,000 credits for one is six times what they ever had"
+    one.say(sold(), gained(2_400))
+    assert rows(one)[1][1] == "2,400"
+
+
 def test_two_sales_together_and_then_their_two_lines():
     """Made up: by one rate for both each finds its own, in either order."""
     for order in ((2_440, 1_220), (1_220, 2_440)):
@@ -269,6 +286,10 @@ def test_this_evening_counts_the_runs_since_it_began():
     assert one.one.told().total is None, "how long this evening is was not said"
     one.one.evening_from = lambda fid: began if fid == MY_FID else 0.0
     assert one.one.told().total == ("This evening: 2 runs", "1,590 merits") and "This evening: 2 runs, 1,590 merits" in one.lines()
+    # Summed up, this one is not counted twice.
+    one.now[0] += 15
+    one.one.look()
+    assert one.one.told().total == ("This evening: 2 runs", "1,590 merits")
     one.one.evening_from = lambda fid: one.now[0] - 5
     assert one.one.told().total is None
 
@@ -314,7 +335,9 @@ def test_the_panel_after_the_real_run(over_it):  # noqa: F811
     assert said[0] == "10,754 merits" and "Osmium 50 t" in said and "3,475" in said and "70 a ton" in said
     assert words(over_it.screen, "edfinder-note-") == ["+10,754 merits", "247 t, 28 M credits"] and broken(over_it.screen) == []
     for told in (one.one.told(), one.one.told()._replace(total=("This evening: 12 runs", "1,238,490 merits"), so_far=("Sold so far", "138,490 merits"))):
-        for item in panels.system_panel(panels.Told(mined=told)).items:
+        drawn = panels.system_panel(panels.Told(mined=told)).items
+        assert all(text in [item.text for item in drawn if isinstance(item, panels.Words)] for text in told.so_far or ())
+        for item in drawn:
             if isinstance(item, panels.Words):
                 assert item.x + panels.wide(item.text, item.size) <= panels.WIDTH and ("…" not in item.text or item.text.startswith("Lowtemp") and item.text.endswith("… 13 t")), item
 
