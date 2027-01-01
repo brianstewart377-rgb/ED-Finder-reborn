@@ -122,15 +122,24 @@ const carrierOf = (
     bringTo.some(({ market_id }) => market_id === Number(carrier_id)),
   ) ?? null;
 
+/** Who shops. */
+export interface Shopper {
+  /** By their Frontier ID; null where it is not said: it is whoever the carrier is
+   * of that the load is for, or else `first`. */
+  fid: string | null;
+  /** The one the page would send the stops to. */
+  first: string | null;
+  /** Beside the stops it says already how many trips they are. */
+  tripsSaid?: boolean;
+}
+
 /** The answer with its stops in the order of the shortest way, for the one who
- * shops: `fid`, or whoever the carrier is of that the load is for, or else `first`,
- * the one the page would send them to. */
+ * shops. */
 export function inOrder(
   answer: HaulSellersAnswer,
   bringTo: readonly RouteStop[],
   known: Known,
-  fid: string | null,
-  first: string | null,
+  { fid, first, tripsSaid = false }: Shopper,
 ): InOrder {
   const { stops } = answer;
   if (stops.length < 2) return { answer, words: null };
@@ -187,7 +196,8 @@ export function inOrder(
     hold_t,
   });
   const all = stops.reduce((total, stop) => total + stop.tonnes, 0);
-  const trips = hold_t && end?.place ? Math.ceil(all / hold_t) : 1;
+  const trips =
+    hold_t && end?.place && !tripsSaid ? Math.ceil(all / hold_t) : 1;
   return {
     answer: { ...answer, stops: order.map((place) => stops[place]) },
     words: [

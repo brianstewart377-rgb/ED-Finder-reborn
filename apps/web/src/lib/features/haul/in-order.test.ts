@@ -77,7 +77,7 @@ const says = (
   first: string | null = one.commanders[0]?.journal_fid ?? null,
   answer = found,
 ) => {
-  const { answer: now, words } = inOrder(answer, bringTo, one, fid, first);
+  const { answer: now, words } = inOrder(answer, bringTo, one, { fid, first });
   return `${letters(now)} ${words}`;
 };
 const list = (stops: readonly RouteStop[], more: Partial<MyRoute> = {}) =>
@@ -196,6 +196,13 @@ describe('the order of the stops', () => {
     expect(says(known(two), [SITE], ONE.journal_fid)).toContain(
       'in 20 trips of 784 t.',
     );
+    // Where that stands beside them already, the order is the same and it is not
+    // said twice.
+    const shopper = { fid: TWO.journal_fid, first: null, tripsSaid: true };
+    const { answer, words } = inOrder(found, [SITE], known(two), shopper);
+    expect(`${letters(answer)} ${words}`).toBe(
+      `FDSA ${WAY} from Sol to ${BUILD}.`,
+    );
     // A Viper's hold is no cargo ship's, and one load says nothing of trips.
     for (const size of [6, 20_000])
       expect(
@@ -207,7 +214,10 @@ describe('the order of the stops', () => {
 
   it('is never turned round under who flies it', () => {
     // Sent from Sol; two stops are done, and they are in Deriv-Dar, or anywhere.
-    const sent = inOrder(found, [SITE], known(), null, ONE.journal_fid).answer;
+    const sent = inOrder(found, [SITE], known(), {
+      fid: null,
+      first: null,
+    }).answer;
     expect(letters(sent)).toBe('FDSA');
     const stops = stopsOf(sent, [SITE]);
     for (const at of ['Alioth', 'Deriv-Dar', 'Sol'] as const)
@@ -250,8 +260,7 @@ describe('the order of the stops', () => {
       found,
       [SITE],
       known({ seen: [seenIn('Alioth')] }),
-      null,
-      null,
+      { fid: null, first: null },
     );
     const byMarket = (one: HaulSellersAnswer) =>
       one.stops.toSorted((a, b) => a.station.market_id - b.station.market_id);
@@ -262,7 +271,7 @@ describe('the order of the stops', () => {
     });
     // Where there is one stop there is no order, and nothing is said of it.
     const one = told.one_stop_more as unknown as HaulSellersAnswer;
-    expect(inOrder(one, [SITE], known(), null, null)).toEqual({
+    expect(inOrder(one, [SITE], known(), { fid: null, first: null })).toEqual({
       answer: one,
       words: null,
     });

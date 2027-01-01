@@ -51,7 +51,12 @@
   /** Each one's own stops in the order for them, from where they are. */
   const own = (share: Share): ShareInOrder => {
     const one = { ...answer, stops: share.stops };
-    const { answer: now, words } = ways.of(one, bringTo(one), share.who.fid);
+    const { answer: now, words } = ways.of(
+      one,
+      bringTo(one),
+      share.who.fid,
+      true,
+    );
     return { ...share, stops: now.stops, order: words };
   };
   const forEach = (

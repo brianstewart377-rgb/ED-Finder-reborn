@@ -27,6 +27,7 @@ export function createInOrder(
       answer: HaulSellersAnswer,
       bringTo: readonly RouteStop[],
       fid: string | null = null,
+      tripsSaid = false,
     ): InOrder =>
       inOrder(
         answer,
@@ -38,8 +39,7 @@ export function createInOrder(
           carriers: page.carriers,
           holds: page.holds ?? [],
         },
-        fid,
-        page.route.theirs(null),
+        { fid, first: page.route.theirs(null), tripsSaid },
       ),
   };
 }
