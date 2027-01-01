@@ -170,6 +170,8 @@ SHOW_TARGET_SHORT = "In EDMC's main window. Needs the first box ticked. Sends yo
 COPY_NEXT_SHORT = (
     "When nothing is left where you are, when you send a stop, and when the galaxy map opens: your next stop, or else your next target.")
 DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
+DRAW_WAY_SHORT = (
+    "Needs EDMCModernOverlay, and the box above or the tracker's ticked. Gone on foot, in the SRV, and with a game panel or map open.")
 WHAT_IS_SENT = "What is sent, in full"
 ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
 SAVE = "Save"
@@ -199,6 +201,11 @@ DRAW_HERE_MEANS = (
     "The planets to go to, the samples you have, your carrier's clock and the next system, and a short note at the top "
     "when something happens. What your build needs waits meanwhile: only one of the two is there. With stops to buy at, "
     "those stay instead, until you explore.")
+DRAW_WAY = "Second panel on the left: where next, and what I carry"
+DRAW_WAY_MEANS = (
+    "The next stop or system, your carrier's clock and the samples on board move from the panel over the game to one of their own on "
+    "the other side. When you explore it also says why you go to the next target, and what you sampled this evening on this PC; when you "
+    "haul, how much of what your builds still need is on your carriers, and how much is still to buy. Nothing more is sent or asked for it.")
 NO_OVERLAY = (
     "What to do here can be drawn over the game too, once EDMC has an overlay plugin: EDMCModernOverlay or EDMCOverlay.")
 
@@ -501,4 +508,4 @@ def in_full() -> "list[tuple[str, str]]":
     """All that is sent and shown, by the words of each box."""
     return [("Always", ALWAYS_SENT), (TELL_PLACE, TELL_PLACE_MEANS), (TELL_CARRIER, TELL_CARRIER_MEANS),
             (SEND_EXPLORATION, SEND_EXPLORATION_MEANS), (SHOW_TARGET, SHOW_TARGET_MEANS), (COPY_NEXT, COPY_NEXT_MEANS),
-            (DRAW_HERE, DRAW_HERE_MEANS)]
+            (DRAW_HERE, DRAW_HERE_MEANS), (DRAW_WAY, DRAW_WAY_MEANS)]

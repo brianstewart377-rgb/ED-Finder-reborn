@@ -122,6 +122,7 @@ it uses:
 - edfinder_bank.py: how long your carrier's bank lasts: never sent;
 - edfinder_unsold.py: what the samples on board would pay, and where to sell them;
 - edfinder_srv.py: the warning before an SRV runs out of fuel: never sent;
+- edfinder_way.py: what the second panel over the game goes by: never sent;
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
@@ -182,7 +183,7 @@ def _own_file(name: str) -> Any:
 
 # The files nothing works without, each after those it uses: it finds them loaded.
 NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_maps", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
-          "edfinder_unsold", "edfinder_srv", "edfinder_sending",
+          "edfinder_unsold", "edfinder_srv", "edfinder_way", "edfinder_sending",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_flight", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
 # After the first that is not there, no other is tried.
@@ -205,6 +206,7 @@ if WHOLE:
     from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
+    from edfinder_way import Evenings, Seat
     from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_fuel, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
@@ -243,6 +245,7 @@ def plugin_start3(plugin_dir: str) -> str:
         if over_game is not None:
             wiring._tracker.over = over_game.OverGame(wiring._tracker)
             wiring._over = over_game.HereOverGame(wiring._tracker.over, wiring._over_here, wiring._over_panel, wiring._new_notes)
+            wiring._seat = Seat(over_game.WayOverGame(wiring._over, wiring._over_way, lambda: wiring._seat is None or wiring._seat.free()).wake.set)
             wiring._over.above = wiring._srv_warning
             wiring._over.warns = lambda: wiring._srv is not None and wiring._srv.on()
         wiring._tracker.route = wiring._route
@@ -268,6 +271,8 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._route.plotted = wiring._flight.jumps_to
     wiring._life = wiring._sender.life = Life(_life_changed, wiring._target.new_here)
     wiring._life.on_board = wiring._unsold.happened
+    wiring._evenings = Evenings()
+    wiring._life.on_line = wiring._evenings.line
     wiring._life.small_under = _small_choice().under
     wiring._life.map_from = _map_choice().least
     if wiring._route is not None:
@@ -397,6 +402,11 @@ def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
             wiring._flight.status(entry)
         except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
             logger.exception("ED-Finder: could not read the ship's fuel")
+    if wiring._seat is not None:
+        try:
+            wiring._seat.status(entry)
+        except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
+            logger.exception("ED-Finder: could not read whether one of the game's panels is open")
     if wiring._srv is not None and not is_beta:
         try:
             wiring._srv.status(entry)

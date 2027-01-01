@@ -265,6 +265,45 @@ class Told(NamedTuple):
     to_map: "tuple[str, str]" = ("", "")
 
 
+class Stock(NamedTuple):
+    """How far the member's carriers are filled for the builds that are shown, in tonnes: what they hold of what is
+    still to deliver, each good counted up to what is needed of it; all that is still to deliver; and what is
+    still to buy, less what is in the ship. ``trips``: with the hold that the trips of the whole are counted with; None
+    where that is not known."""
+    held: int
+    left: int
+    to_buy: int
+    trips: Optional[int]
+    carriers: int
+    builds: int
+
+
+class Way(NamedTuple):
+    """All that the second panel can say: where next, and what they carry. ``after``, ``copied``, ``clocks``, ``unsold``,
+    ``buyer`` and ``perhaps_sold`` as in ``Told``, whose lines these are where there is no second panel; ``stop``:
+    route.py's words for the next stop of a list or a trip; ``why``: what they go to the next system for; ``stock``:
+    how full their carriers are; ``samples``: how many are on board, None where that is not known; ``evening``: what they
+    sampled this evening, and what that pays."""
+    stop: Any = None
+    after: "Optional[tuple[str, str]]" = None
+    copied: bool = False
+    why: str = ""
+    stock: Optional[Stock] = None
+    clocks: "tuple[Clock, ...]" = ()
+    samples: Optional[int] = None
+    unsold: str = ""
+    buyer: Any = None
+    perhaps_sold: str = ""
+    evening: "Optional[tuple[str, str]]" = None
+
+
+def beside_the_way(told: Told) -> Told:
+    """What is left to say of a system where the second panel says where next and what they carry: nothing twice.
+    That the fuel does not last stays: it is to be seen while the galaxy map is open, where a route is plotted, and the second
+    panel is gone then."""
+    return told._replace(stop=None, after=None, copied=False, clocks=(), unsold="", buyer=None, perhaps_sold="")
+
+
 KINDS_SHOWN = 7
 SPOTS_SHOWN, SPOTS_BESIDE = 3, 2
 WITH_THE_BONUS = "each with the bonus"
@@ -364,7 +403,8 @@ def _spots(panel: Panel, spots: "tuple[Spot, ...]", more: str, beside: bool) -> 
     panel.lines(more, QUIET)
 
 
-def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None, perhaps_sold: str = "") -> None:
+def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = None, perhaps_sold: str = "",
+          on_board: str = "Samples on board") -> None:
     for clock in clocks:
         panel.rule()
         panel.pair(clock.words, clock.left, ORANGE, WHITE)
@@ -373,7 +413,7 @@ def _foot(panel: Panel, clocks: "tuple[Clock, ...]", unsold: str, buyer: Any = N
             panel.y += 12
     if unsold:
         panel.rule()
-        panel.pair("Samples on board", unsold, QUIET, RED)
+        panel.pair(on_board, unsold, QUIET, RED)
         panel.lines(perhaps_sold, QUIET, 3)
         if buyer is not None:
             panel.pair("Sell them in %s" % buyer.system, buyer.far, QUIET)
@@ -390,6 +430,11 @@ def _stop(panel: Panel, stop: Any) -> None:
     for words, colour, rows in ((stop.title, WHITE, 2), (stop.whose, QUIET, 1), (stop.where, QUIET, 2),
                                 (stop.buy, ORANGE, 3), (stop.gone, RED, 2)):
         panel.lines(words, colour, rows)
+
+
+def _after(panel: Panel, after: "tuple[str, str]", copied: bool) -> None:
+    name, far = after
+    panel.pair("Next: %s" % name, "%s, copied" % far if copied and far else "copied" if copied else far)
 
 
 def system_panel(told: Told) -> Panel:
@@ -421,10 +466,46 @@ def system_panel(told: Told) -> Panel:
             panel.lines(told.to_map[0], QUIET, 2)
     if told.after is not None:
         panel.rule()
-        name, far = told.after
-        panel.pair("Next: %s" % name, "%s, copied" % far if told.copied and far else "copied" if told.copied else far)
+        _after(panel, told.after, told.copied)
     _fuel(panel, told.fuel, told.after is not None)
     _foot(panel, told.clocks, told.unsold, told.buyer, told.perhaps_sold)
+    return panel
+
+
+# -- the second panel: where next, and what they carry ---------------------------------------
+
+
+def _stock(panel: Panel, stock: Stock) -> None:
+    """How full the carriers are for the builds: of what is still to deliver, how much they hold."""
+    panel.rule()
+    panel.pair("On your carrier%s for the build%s" % ("" if stock.carriers == 1 else "s", "" if stock.builds == 1 else "s"),
+               "{:,} t".format(stock.held), QUIET, WHITE)
+    panel.bar(stock.held / stock.left, colour=BLUE, down=2, high=8)
+    panel.y += 14
+    if stock.to_buy:
+        trips = "" if stock.trips is None else "{:,} trip{}".format(stock.trips, "" if stock.trips == 1 else "s")
+        panel.pair("Still to buy: {:,} t".format(stock.to_buy), trips)
+    else:
+        panel.pair("Nothing more to buy", "", GREEN)
+
+
+def way_panel(way: Way) -> Panel:
+    """Nothing at all where there is nothing to say: no empty box."""
+    panel = Panel()
+    if way.stop is not None:
+        _stop(panel, way.stop)
+    if way.after is not None:
+        panel.rule()
+        _after(panel, way.after, way.copied)
+        panel.lines(way.why, QUIET, 2)
+    if way.stock is not None:
+        _stock(panel, way.stock)
+    _foot(panel, way.clocks, way.unsold, way.buyer, way.perhaps_sold,
+          "Samples on board" if way.samples is None else "On board: %d sample%s" % (way.samples, "" if way.samples == 1 else "s"))
+    if way.evening is not None:
+        if not way.unsold:
+            panel.rule()
+        panel.pair(*way.evening, QUIET)
     return panel
 
 
@@ -434,9 +515,10 @@ GOODS_SHOWN, LOADS_SHOWN = 5, 4
 
 
 def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", spots: "tuple[Spot, ...]" = (),
-                perhaps_sold: str = "", fuel: str = "") -> Panel:
-    """``view`` is tracker.py's ``View``; ``spots``: planets with life that wait for this, in a line."""
-    panel, stop = Panel(), view.stop
+                perhaps_sold: str = "", fuel: str = "", beside_the_way: bool = False) -> Panel:
+    """``view`` is tracker.py's ``View``; ``spots``: planets with life that wait for this, in a line. ``beside_the_way``:
+    the second panel has the stop, so what is still needed has its place here."""
+    panel, stop = Panel(), None if beside_the_way else view.stop
     done = view.other or view.progress is None or not view.rows
     if not done:
         share = "%d%%" % percent_done(view.progress)
@@ -489,7 +571,8 @@ def _loads(panel: Panel, view: Any) -> None:
 
 
 def _needed(panel: Panel, view: Any) -> None:
-    named = {name for name, _ in view.loads[:LOADS_SHOWN]}
+    # What is to be loaded is not said twice; where it is not said at all it belongs here.
+    named = {name for name, _ in view.loads[:LOADS_SHOWN]} if view.says_load() else set()
     rows = sorted((row for row in view.rows if not row.covered and row.name not in named),
                   key=lambda row: not row.here)[:max(2, GOODS_SHOWN - len(named))]
     if not rows:
@@ -535,4 +618,7 @@ EXAMPLE = Told(
         Sampled("Fungoida Setisis", 0, "8.4 M", False, True), Sampled("Bacterium Vesicula", 3, "5 M", True))),
     spots=(Spot("D 4", False, 3, "37,885 ls", "0.31 g"),), after=("Achenar", "3 jumps"), copied=True,
     clocks=(Clock("Your carrier leaves for Sol", "6:12", 0.6),), unsold="312 M")
+EXAMPLE_WAY = Way(
+    after=EXAMPLE.after, copied=True, why="Stratum Tectonicas on A 2, 88% chance", stock=Stock(14322, 18832, 4510, 4, 2, 3),
+    clocks=EXAMPLE.clocks, samples=6, unsold=EXAMPLE.unsold, evening=("This evening: 4 samples", "214 M"))
 EXAMPLE_NOTE = Note("An example, for 30 seconds", "To move it: \"Where on the screen\" in EDMC")

@@ -31,6 +31,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -39,7 +40,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from edfinder_panels import percent_done
+from edfinder_panels import Stock, percent_done
 
 ADDRESS = "/api/v1/plugin/tracker"
 EVENTS_ADDRESS = "/api/v1/plugin/events"
@@ -324,6 +325,8 @@ class View:
         self.other = False
         # route.py's words for the stop that is next, when the member has sent some.
         self.stop: Any = None
+        # What their carriers hold for the builds, for the second panel over the game; None where there is none.
+        self.stock: "Optional[Stock]" = None
         # The clock of the member's carriers, for the lines over the game.
         self.carriers: "list[str]" = []
 
@@ -331,6 +334,14 @@ class View:
         """With a stop to go to, what to load is said only where it can be loaded: anywhere else
         the stop says what to do next, and that is another thing."""
         return self.stop is None or bool(self.mark)
+
+
+def stock_of(answer: Answer, aboard: "dict[str, int]", hold: Optional[int], builds: int) -> "Optional[Stock]":
+    held = sum(min(good.carrier or 0, good.left) for good in answer.goods)
+    if not held:
+        return None
+    to_buy = sum(max(0, good.to_buy - aboard.get(good.symbol, 0)) for good in answer.goods)
+    return Stock(held, sum(good.left for good in answer.goods), to_buy, math.ceil(to_buy / hold) if hold else None, len(answer.carriers), builds)
 
 
 def planned_line(counted: "list[Build]") -> str:
@@ -453,6 +464,8 @@ class Tracker:
         self.refused = False
         # Goods have moved and ED-Finder has not answered since.
         self.behind = False
+        # What the carriers held for the builds before that: goods on the way would count twice, or not at all.
+        self.stock: "Optional[Stock]" = None
         # Whether ED-Finder knows of TICKED: one from before plugin 0.11.0 does not.
         self.knows_ticks = True
         self.wake = threading.Event()
@@ -785,6 +798,9 @@ class Tracker:
             if told.trips:
                 view.summary += " · {:,} trip{}".format(told.trips, "" if told.trips == 1 else "s")
             view.planned = planned_line(counted)
+            if not self.behind:
+                self.stock = stock_of(told, self.aboard, told.hold or self.capacity, len(counted))
+            view.stock = self.stock
             head, view.loads = load_of(told, self.aboard, self.capacity or told.hold, here, at_site)
             view.load_head = head if view.loads else ""
             view.load = "%s: %s" % (head, in_words(view.loads)) if view.loads else head

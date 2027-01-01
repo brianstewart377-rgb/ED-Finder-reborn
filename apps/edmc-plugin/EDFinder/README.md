@@ -83,6 +83,9 @@ your PC:
   on your plotted route that gives fuel. Nothing is said while it does.
 - **Worth mapping: A 3, 2.8 M** names a planet that nobody has mapped and whose map alone pays well. The limit
   is yours to change in the **ED-Finder** tab, and 0 is never.
+- **A second panel over the game**, on the left, for where next and what you carry. It has a box of its own in
+  the **ED-Finder** tab, which starts unticked: until you tick it nothing on your screen changes
+  (**The second panel**, below).
 
 ## The tracker: a small window beside the game
 
@@ -152,7 +155,7 @@ overlay. The same is written to EDMC's log, in one line that begins with `ED-Fin
 - **EDMCModernOverlay has "Here" and "Note" switched off.** The overlay can switch every plugin's
   panels off and on: `!ovr off` and `!ovr on`, typed in the game's chat, or its own settings. What is
   switched off it does not draw, and it tells nobody. Type `!ovr on` in the game's chat. (`!ovr status`
-  there lists what is on and off: ours are **Tracker**, **Here** and **Note**.)
+  there lists what is on and off: ours are **Tracker**, **Here**, **Second panel**, **Note** and **Warning**.)
 - **EDMC does not see the game running.** Nothing is drawn until it does; the example is sent all the same.
 - **The overlay did not take the panel: ...** What was sent, and what the overlay answered.
 - **Sent to the overlay at 20:41: 80 pieces.** The plugin has done its part. If you see nothing, the
@@ -341,8 +344,9 @@ All of it comes from the lines the game writes on this PC, but for one word: at 
 ED-Finder's targets a planet can end in `codex: new species` (**Your next exobiology
 target**, below). The rest needs no key and no
 ED-Finder account, and nothing is sent for it. When
-EDMC is started again it looks through the journals of the last three times you played, so what you sampled
-the evening before still counts as done. What you sampled before those is not known to it.
+EDMC is started again it looks through the journals of the last three times you played, and all those of the last
+24 hours, so what you sampled the evening before still counts as done. What you sampled before those is not
+known to it.
 
 **What you sampled on another PC** is marked here too, within a minute or so of the game starting,
 if both PCs have **Send my exploration to ED-Finder** ticked, with samples, sales and deaths: the kinds you
@@ -467,6 +471,63 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
     supercruise, and not while you have stops to buy at. It goes by the game's Status.json on this PC;
     where that says nothing, the note comes as the jump begins, as before); and as you dock with samples worth 100 million or more where they
     are bought, your own carrier among them. Untick them under **Where on the screen**.
+
+### The second panel: where next, and what I carry
+
+With EDMCModernOverlay there can be two panels over the game. The one on the right says **what to do where
+you are**: the planet with its kinds of life and the ones after it, or the build with what it still needs. The
+second one, on the left, says **where next, and what you carry**. It is off until you switch it on:
+
+1. In EDMC open **File → Settings** and the **ED-Finder** tab.
+2. Tick **Second panel on the left: where next, and what I carry** and press **Save**. **Draw what to do here
+   over the game** must be ticked too, or the tracker's **Draw it over the game**: with neither nothing is drawn,
+   and the line under **How solid the panel is** says so.
+3. Press **Where on the screen**, then **Show an example for 30 seconds**: both panels are there, with made-up
+   names and figures. **Second panel: up a bit**, **Second panel: down a bit** and the two after them move the
+   second one. It is always on the side that the first one has not.
+
+What it has on it is taken off the first one, so nothing stands twice, and the first is shorter.
+
+**When you explore:**
+
+- **Next: Achenar**, how many jumps, and whether the name is on the clipboard; below it why you go there:
+  `Stratum Tectonicas on A 2, 88% chance`. On a trip you sent, its next stop stands there instead;
+- **your carrier's clock**;
+- **On board: 11 samples**, what they pay, and the nearest place to sell them, from 100 million on;
+- **This evening: 4 samples**, and what those pay.
+
+**When you haul:**
+
+- **the next stop** of the list you sent, and what to buy there. The table of what is still needed then has its
+  place on the first panel again;
+- **On your carriers for the builds**: how many tonnes of what is still to deliver are on your carriers, each good
+  counted only up to what is needed, with a bar. Below it **Still to buy**, less what is in your ship, and how
+  many trips that is; or **Nothing more to buy**: then the carriers, with your ship, have it all. It is for the builds that the
+  first panel shows, and as old as ED-Finder's last answer, which is up to a minute;
+- **your carrier's clock**, and the samples on board as above. If a next target is known, its name too.
+
+What stays on the first panel, also when it is there: that your fuel does not last to the next star you can scoop
+at, as you need to see it while the galaxy map is open; and what is worth mapping.
+
+**How it knows which of the two.** By the last thing you did that nobody does in passing. You haul from a
+delivery or a stay at a building site, goods moved to or from a carrier, or something bought at a market;
+and always while you follow stops to buy at. You explore from the full spectrum scanner zoomed in on a
+body, a planet mapped, or a sample. A jump, a docking or a planet with life that you pass changes nothing.
+
+**This evening** begins with the first thing you do after four hours without play, and goes on past midnight.
+It counts finished samples, those with all three scans. What you sold stays, at what Vista Genomics paid you. If you die, the
+samples you had not sold are taken out of it. It counts what was sampled on this PC only, for each commander
+by themselves, from the game's own journals: after a restart of EDMC it is the same. Nothing of it is written
+down or sent.
+
+**When it is not there:** on foot, in an SRV, and while one of the game's own panels, maps or scanners or a station's
+services are open, by the game's Status.json. It comes back a second after. The first panel stays as it is
+meanwhile, and the red warning about your SRV has its own place. It is also not there when it has nothing to say.
+While you are docked it has only the clock, the stop and the carriers' goods. If you run two games at once on one PC,
+both write the same Status.json, so a map opened in one can hide the panel in the other.
+
+How solid it is goes by the same figure as the first. The older EDMCOverlay has no second panel: there nothing
+changes, ticked or not. Nothing more is sent for it, and ED-Finder is asked nothing more.
 
 ### Before your SRV runs out of fuel
 

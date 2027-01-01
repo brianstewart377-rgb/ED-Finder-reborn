@@ -1745,3 +1745,23 @@ def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, mo
     mine, theirs, last = marks
     assert mine == [{"id64": str(system), "planets": sorted(planets_of(system))} for system in sorted((FIRST, SECOND))]
     assert theirs == [] and sum(len(one.planets) for one in last) == 1
+
+
+def test_why_they_go_there_is_the_best_life_and_its_chance_by_the_sites_own_answer(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    assert pilot.target.why_next("Sol") == ""
+    pilot.target.one_round()
+    stop, name = pilot.target._next(), pilot.target.in_short()[1]
+    best = max(stop.planets, key=lambda one: (one["seen"], one["chance"]))
+    for one in stop.planets:
+        one["seen"], one["chance"] = False, 0.876 if one is best else 0.5
+    rest = len(stop.planets) - 1
+    more = "" if not rest else ". 1 more planet" if rest == 1 else ". %d more planets" % rest
+    assert pilot.target.why_next(name) == "%s on %s, 88%% chance%s" % (best["kinds"][0]["name"], best["name"], more)
+    best["seen"] = True
+    assert pilot.target.why_next(name) == "%s on %s, seen there%s" % (best["kinds"][0]["name"], best["name"], more)
+    # Never of another than the one that is named, nor of a planet that was marked.
+    assert pilot.target.why_next("Sol") == ""
+    pilot.target.marked = {(stop.system, one["number"]) for one in stop.planets if one is not best}
+    assert pilot.target.why_next(name).endswith("seen there")
