@@ -169,6 +169,8 @@ def _over_here() -> "tuple[list[str], bool]":
     if _route is not None and _route.on_trip():
         said = _route.said()
         lines = [*(said.lines() if said is not None else []), *lines]
+    else:
+        lines = [*filter(None, [_came_for()]), *lines]
     short = _target.in_short() if _target is not None else None
     if short is not None:
         _, name, jumps, _ = short
@@ -195,7 +197,12 @@ def _over_panel() -> Told:
     if after is None and stop is not None and copied:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
-                buyers[0] if buyers else None, _perhaps_sold())
+                buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for())
+
+
+def _came_for() -> str:
+    """Without a trip: what the next target they are in has for them, in the words of EDMC's window."""
+    return _target.here_words() if _target is not None else ""
 
 
 def _not_the_stop(buyers: "tuple[Buyer, ...]") -> "tuple[Buyer, ...]":

@@ -671,6 +671,29 @@ def test_on_arriving_it_moves_on_and_says_what_to_do_here_until_it_is_done(site)
     assert len(pilot.asked) == 2 and FIRST in pilot.target.passed
 
 
+def test_what_they_came_for_is_said_for_over_the_game_in_the_windows_words_until_it_is_sampled(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.target.here_words() == ""
+    pilot.jump(FIRST)
+    # At once on arriving, while the next one is still looked for.
+    assert pilot.target.here_words() == pilot.shows()[0] == "Here: Stratum Tectonicas on D 4 and D 6"
+    pilot.later()
+    day = "2026-12-22T12:00:00Z"
+    pilot.line(my_journal.sampled("Stratum Tectonicas", my_journal.YU_P_D4, day))
+    assert pilot.target.here_words() == pilot.shows()[0] == "Here: Stratum Tectonicas on D 6"
+    pilot.line(my_journal.sampled("Stratum Tectonicas", (str(FIRST), 39), day))
+    assert pilot.target.here_words() == "" and not pilot.shows()[0].startswith("Here")
+    # Nothing in a system that is no target, and nothing with the box empty.
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    pilot.jump(FIRST)
+    plugin.TargetChoice(lambda: pilot.config).choose(False, "30", "", rules.STRATUM)
+    assert pilot.target.here_words() == ""
+
+
 def test_the_next_target_in_short_is_the_windows_and_says_what_is_left_here(site):
     pilot = Pilot(site)
     assert pilot.target.in_short() is None

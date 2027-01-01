@@ -623,7 +623,8 @@ Then in EDMC's main window:
   **Copy the next system's name when I am done here** ticked it is copied then. A note of your own stays.
   An older trip names the planets alone, and stays as it is.
 - When you arrive, the line **Here** says which planets to look at, until you have
-  sampled them, and below it is the next system.
+  sampled them, and below it is the next system. Over the game the same line is the first of
+  the system's panel, in orange, as a trip's stop has it (and the first of the older overlay's lines).
 
 It is the first part of the list on ED-Finder's Exobiology page for what you look for,
 in the same order. Planets you marked Done or Skip on that page are left out here too. When you
