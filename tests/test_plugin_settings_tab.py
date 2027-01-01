@@ -232,9 +232,16 @@ def test_the_box_about_mining_starts_ticked_and_ok_keeps_what_they_choose(tab, o
     assert line.words == ("In EDMC's main window, and over the game with \"Draw what to do here\" ticked. Nothing is sent." if overlay
                           else "In EDMC's main window. Nothing is sent.")
     assert frame.ui["mining_var"].get() == 1 and plugin.wiring._mining.on()
+    # What a rock is worth a word for stands under it, set in.
+    (rocks,) = rows(frame)[box.at["row"] + 2]
+    assert rocks.kind == "Frame" and set_in(rocks) and rocks.inside[0].words == page.ROCKS_WORDS and rocks.inside[1].options["textvariable"] is frame.ui["rocks_var"]
+    frame.ui["rocks_var"].set("Osmium 30, nonsense")
     frame.ui["mining_var"].set(0)
+    typed = frame.ui["rocks_var"]
     page.prefs_changed("Test Commander One", False)
+    assert typed.get() == "Osmium 30", "with the settings still open it shows what counts"
     assert not plugin.wiring._mining.on() and tab(overlay).ui["mining_var"].get() == 0
+    assert frame.ui["rocks_var"].get() == plugin.wiring._mining.rocks_typed() == "Osmium 30"
     # What it shows, and that nothing of it is sent, stands with the rest in full.
     assert "Nothing of it is sent" in page.MINING_MEANS
 

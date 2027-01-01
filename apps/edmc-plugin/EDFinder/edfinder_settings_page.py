@@ -17,7 +17,7 @@ from edfinder_choices import (
     COPY_NEXT, COPY_NEXT_SHORT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_SHORT, DRAW_WAY, DRAW_WAY_SHORT, KEY_SETTING, LOOK_FOR, MAP_FROM,
     NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
     SITE_SETTING, SMALL_UNDER, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
-from edfinder_mining import MINING_BOX, MINING_MEANS
+from edfinder_mining import MINING_BOX, MINING_MEANS, ROCKS_WORDS
 from edfinder_sending import ADDRESS, VERSION, safe_address
 from edfinder_srv import LOW_WORDS as SRV_LOW, RED_WORDS as SRV_RED, WARN as SRV_WARN
 from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_planets, _show_this_pc, explore_chosen
@@ -162,6 +162,11 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     if wiring._mining is not None:
         box(23, "mining_var", MINING_BOX, wiring._mining.on())
         means(24, MINING_SHORT if _ui["over_var"] is None else MINING_SHORT_OVER)
+        _ui["rocks_var"] = tk.StringVar(value=wiring._mining.rocks_typed())
+        rocks = nb.Frame(frame)
+        rocks.grid(row=25, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
+        nb.Label(rocks, text=ROCKS_WORDS).grid(row=0, column=0, sticky=tk.W)
+        nb.EntryMenu(rocks, textvariable=_ui["rocks_var"], width=30).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["srv_var"] = None
     if wiring._srv is not None:
         # On this PC only, and with or without an overlay: EDMC's window says it too. Its two figures are
@@ -281,6 +286,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         wiring._over.choose_solid(_ui["solid_var"].get())
     if _ui.get("mining_var") is not None and wiring._mining is not None:
         wiring._mining.choose(bool(_ui["mining_var"].get()))
+        wiring._mining.choose_rocks(_ui["rocks_var"].get())
+        # What of it can be used is what stays in the box.
+        _ui["rocks_var"].set(wiring._mining.rocks_typed())
     if _ui.get("srv_var") is not None and wiring._srv is not None:
         wiring._srv.choose(bool(_ui["srv_var"].get()), _ui["srv_low_var"].get(), _ui["srv_red_var"].get())
         if wiring._over is not None and wiring._over.begun:

@@ -96,6 +96,7 @@ def market(folder, *items, number=1, wants=10_000):
 
 def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
     one = started().mined(**{sale["Type"]: sale["Count"] for sale in SALES})
+    one.say({"event": "SupercruiseEntry"})
     assert one.lines() == [] and not one.notes, "nothing is said while they fly"
     one.say(DOCKED)
     assert one.lines() == ["Merits: yes. Mined in this system, and it is your power's.", "Open the market here to see about how many."]
@@ -108,7 +109,7 @@ def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
     # Sold elsewhere, where a power holds the system.
     (system(), system(2, "Achenar", 12.34), "No merits for this hold",
      "You mined it in Example System. Merits come only when it is sold in the same system, players say. It pays in Example System, 12.3 ly from here, "
-     "or in a free system within 30 ly of it."),
+     "or, players say, in a free system within 30 ly of it."),
     (system(ControllingPower=THEM), system(2, "Achenar", 12.34, ControllingPower=THEM), "No merits for this hold",
      "You mined it in Example System. Merits come only when it is sold in the same system, players say. It pays in Example System, 12.3 ly from here."),
     (system(**FREE), system(2, "Achenar", 12.34), "No merits for this hold",
@@ -116,7 +117,7 @@ def test_the_real_run_mined_and_sold_in_the_members_own_system_gives_merits():
      "Goods from there give none anywhere, players say."),
     # No power has a hand in the system.
     (system(), system(2, "Achenar", 12.34, **NO_POWER), "No merits for this hold",
-     "No power has a hand in this system, so a sale here gives none. It pays in Example System, 12.3 ly from here, or in a free system within 30 ly of it."),
+     "No power has a hand in this system, so a sale here gives none. It pays in Example System, 12.3 ly from here, or, players say, in a free system within 30 ly of it."),
     # A free system: from a Stronghold up to 30 ly, from a Fortified system up to 20.
     (system(), system(2, "Achenar", 29.9, **FREE), "Merits: yes", "Mined in reach of this free system, in one of your power's. That counts, players say."),
     (system(PowerplayState="Fortified"), system(2, "Achenar", 19.9, **FREE), "Merits: yes", "Mined in reach of this free system, in one of your power's. That counts, players say."),
@@ -489,7 +490,7 @@ def test_what_was_mined_before_edmc_was_started_counts_and_once(tmp_path):
     os.utime(live, (NOW, NOW))
     reads, out = follower(tmp_path, one, now)
     reads.look()
-    assert one.one.each[MY_FID].lots["osmium"].tons == {1: 22} and one.lines() == []
+    assert one.one.each[MY_FID].lots["osmium"].tons == {1: 22} and one.one.each[MY_FID].berth is None
     write(live, at(0, system(2, "Achenar", 9.0)), at(0, DOCKED))
     reads.look()
     assert one.title() == "No merits for this hold" and [note.title for note in one.notes] == ["Do not sell here for merits"]
@@ -574,6 +575,7 @@ def over_it(flying, monkeypatch, tmp_path):  # noqa: F811
 
 def test_docked_it_has_the_place_of_the_system_and_of_the_build_and_gives_it_back(over_it):
     a_build(over_it.view)
+    over_it.mining.say({"event": "SupercruiseEntry"})
     over_it.look()
     before = words(over_it.screen)
     assert before and not words(over_it.screen, "edfinder-tracker-")

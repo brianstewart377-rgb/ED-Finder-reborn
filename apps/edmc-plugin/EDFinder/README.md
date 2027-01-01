@@ -56,8 +56,8 @@ key and what you have ticked are in EDMC's settings and not in that folder, so t
 stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
 main window says so, and nothing is sent.
 
-New in version 0.26.0: nothing more is sent. If you are pledged to a power and mine, the plugin says as you
-dock whether your hold gives merits there, why not and where it would, and about how many, and after a sale what
+New in version 0.26.0: nothing more is sent. If you are pledged to a power and mine, the plugin shows how your
+hold fills, which rocks are worth it by your own limits, and says as you dock whether your hold gives merits there, why not and where it would, and about how many, and after a sale what
 it gave (**Mining for merits**, below). Its box in the **ED-Finder** tab starts ticked.
 
 New in version 0.25.5: one thing more is sent, the game's own note that a jump was boosted. It goes only
@@ -539,7 +539,19 @@ changes, ticked or not. Nothing more is sent for it, and ED-Finder is asked noth
 
 ### Mining for merits
 
-For who is pledged to a power and mines. When you dock with goods that you mined, the plugin says whether selling
+For who is pledged to a power and mines.
+
+**While you mine** it shows how full your hold is, tons an hour and about when it is full, the limpets left, the last rock you
+prospected, and whether goods from this system can give merits at all: in red if no power holds it. It comes with your first
+rock or ton and goes as you leave the ring, or after ten minutes without either. The tons an hour are those of the last
+quarter of an hour, and are said once there are five minutes to count. A short note says **Your hold is full**.
+
+A rock that has enough of a good you look for has a short note too: **Platinum 34%**, "Above your 25%". You type
+what that is in the **ED-Finder** tab, beside **Rocks worth mining**: "Platinum 25, Osmium 30, core", say. With
+the box empty it is "Platinum 25, core": **core** is any rock to crack open. With **none** there is no note. Every other rock is only in the
+panel, in grey.
+
+When you dock with goods that you mined, the plugin says whether selling
 them there gives merits. It says so in a few lines in EDMC's main window and, with **Draw what to do here over the game** ticked, in the
 panel over the game in the place of the system's planets. While you follow stops to buy at, those keep their place.
 

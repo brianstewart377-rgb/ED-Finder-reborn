@@ -1,5 +1,5 @@
-"""Mining for merits: whether the goods that were mined give merits where the ship is docked, about
-how many, and after a sale what it gave. Nothing of it is sent: it is worked out from the game's own lines, on this PC.
+"""Mining for merits: how the hold fills while they mine, whether what was mined gives merits
+where the ship is docked, about how many, and after a sale what it gave. Nothing of it is sent: it is worked out from the game's own lines, on this PC.
 
 **Where a hold was mined** the game writes nowhere. It writes one line for each ton that the refinery
 makes (``MiningRefined``), so each ton is counted here for the system it came from. Goods that were
@@ -33,6 +33,11 @@ seen is another thing's line that fits by chance, with a sale that gave none: so
 several visits, and one visit with a single sale that is far from what was measured is not gone by. The rate of each visit is
 kept in EDMC's settings on this PC, by whose system it was and whether that was under attack.
 
+**While they mine**: how full the hold is and when it will be full, by the tons of the last minutes; the limpets
+left; the last rock that a prospector limpet read, by the share of the goods in the member's own list; and whether goods
+from this system can give merits at all. From the first rock or ton until they leave the ring, and not after some
+minutes without either.
+
 Said only to who is pledged to a power and has mined, by the game's own lines. The box for it is in the
 settings. What it looks like is in edfinder_panels.py.
 
@@ -52,13 +57,14 @@ from typing import Any, Callable, Iterable, NamedTuple, Optional
 
 from edfinder_journal import FID, from_a_beta, not_read, seconds_of, three_numbers
 from edfinder_life import millions
-from edfinder_panels import GREEN, RED, Mined, MinedRow, Note
+from edfinder_panels import GREEN, QUIET, RED, WHITE, Digging, Mined, MinedRow, Note
 
 # Kept by EDMC on this PC: "no" where the member does not want it.
 MINING_SETTING, NOT_WANTED = "edfinder_mining_merits", "no"
-MINING_BOX = "Mining for merits: whether a port gives any for my hold, and what each sale gave"
+MINING_BOX = "Mining for merits: my hold and rocks, where it pays, and what each sale gave"
 MINING_MEANS = (
-    "When you dock with goods you mined: whether they give merits there, why not and where they would, and about how many once "
+    "While you mine: how full your hold is, tons an hour, about when it is full, the limpets left, and the last rock you prospected, with a note "
+    "where it has as much of a good as you typed. When you dock with goods you mined: whether they give merits there, why not and where they would, and about how many once "
     "you have opened the market. After a sale: what it gave, by the good and a ton. From your own sales it learns how many credits "
     "one merit takes, and keeps that on this PC. Only if you are pledged to a power. It goes by the game's own lines and files on this PC: where "
     "each ton was mined, the last arrival's word on who holds the system, the market's list, and your merits after each sale. Nothing of it is sent, and "
@@ -100,11 +106,26 @@ MEASURED, ALONE_WITHIN = (ATTACKED, CALM), 1.25
 # What a visit gave stays there so long after its last sale, while they are docked.
 SHOWN_SECONDS = 300.0
 
+# The goods whose share of a rock is worth a word, and from how many per cent, as the member typed them; and a rock with a
+# core. Kept on this PC.
+ROCKS_SETTING, ROCKS_USUAL, NO_ROCKS = "edfinder_mining_rocks", "Platinum 25, core", "none"
+ROCKS_WORDS = "Rocks worth mining, % (empty: {}; or {})".format(ROCKS_USUAL, NO_ROCKS)
+A_CORE = "core"
+A_ROCK = re.compile(r"(.*?[^\W\d_])\s*(\d{1,3}(?:[.,]\d+)?)\s*%?")
+# Tons an hour are counted over the last so many seconds, once there were so many seconds and tons to count.
+RATE_OVER, RATE_AFTER, RATE_TONS = 15 * 60.0, 5 * 60.0, 5
+# They stopped mining: so long without a rock or a ton.
+STOPPED_SECONDS = 10 * 60.0
+# Further off than this the hour at which it is full says nothing.
+FULL_WITHIN_HOURS = 6
+FEW_LIMPETS = 10
+
 LOOK_BACK_DAYS = 14
 # Of each journal only the lines of these kinds are taken apart.
 READ = ("Commander", "LoadGame", "Fileheader", "Powerplay", "PowerplayJoin", "PowerplayLeave", "PowerplayDefect", "FSDJump",
         "Location", "CarrierJump", "Docked", "Undocked", "Died", "Cargo", "MiningRefined", "Market", "MarketBuy", "MarketSell",
-        "CargoTransfer", "CollectCargo", "EjectCargo", "ColonisationContribution", "ShipyardSwap", "ShipyardNew", "PowerplayMerits")
+        "CargoTransfer", "CollectCargo", "EjectCargo", "ColonisationContribution", "ShipyardSwap", "ShipyardNew", "PowerplayMerits",
+        "ProspectedAsteroid", "SupercruiseEntry", "LaunchDrone")
 A_KIND = re.compile(rb'"event" ?: ?"(?:%s)"' % "|".join(READ).encode())
 MINED_LINE = re.compile(rb'"event" ?: ?"MiningRefined"')
 # A journal that names no commander, with one of these in it: whoever it was sold, mined or went somewhere.
@@ -289,9 +310,9 @@ def pays_where(mined_in: Where, here: Where, power: str, now: float) -> str:
     if not mined_in.held():
         return "No power held %s when you mined it. Goods from there give none anywhere, players say." % mined_in.name
     reach = REACH.get(mined_in.state or "") if mined_in.holder == power else None
-    free = ", or in a free system within %d ly of it" % reach if reach is not None else ""
+    free = ", or, players say, in a free system within %d ly of it" % reach if reach is not None else ""
     if mined_in.number == here.number:
-        return "It pays%s." % free[4:] if free else ""
+        return "It pays, players say, in a free system within %d ly of it." % reach if free else ""
     far = mined_in.far_from(here)
     return "It pays in %s%s%s." % (mined_in.name, ", %.1f ly from here" % far if far is not None else "", free)
 
@@ -450,6 +471,86 @@ class Run:
         return Visit(self.at, self.here.number, kind_of(self.why, self.here, self.at), credits_, merits, len(clean)) if credits_ >= TELLS_FROM else None
 
 
+class Rocks(NamedTuple):
+    """What a rock is worth a word for: from how many per cent of each good, by the letters of its name, and whether a core is."""
+    least: "dict[str, float]"
+    core: bool
+
+    def found(self, name: str) -> Optional[float]:
+        """The limit for a good with this name. A few letters less or more, as for "Void Opals", are the same good."""
+        name = letters_of(name)
+        return next((least for typed, least in self.least.items() if typed.startswith(name) or name.startswith(typed)), None) if len(name) > 3 else None
+
+
+def letters_of(name: str) -> str:
+    return "".join(letter for letter in name.casefold() if letter.isalnum())
+
+
+def as_rocks(text: str) -> "tuple[Rocks, str]":
+    """What was typed: "Platinum 25, Void Opals 20, core". And the parts of it that can be used, as they are kept."""
+    least, core, kept = {}, False, []
+    for part in re.split(r"[;\n]|,(?!\d)", text):
+        part, typed = part.strip(), A_ROCK.fullmatch(part.strip())
+        if part.casefold() == A_CORE:
+            core = True
+            kept.append(A_CORE)
+        elif typed is not None and len(letters_of(typed.group(1))) > 3 and 0 < float(typed.group(2).replace(",", ".")) <= 100:
+            least[letters_of(typed.group(1))] = float(typed.group(2).replace(",", "."))
+            kept.append("%s %s" % (typed.group(1), typed.group(2)))
+    return Rocks(least, core), ", ".join(dict.fromkeys(kept))
+
+
+class Rock(NamedTuple):
+    """The last one that a prospector limpet read. ``goods``: those of the member's list, with their share and limit, the best against its limit first."""
+    goods: "tuple[tuple[str, float, float], ...]"
+    core: str
+    made_of: Any
+
+    def over(self) -> "list[tuple[str, float, float]]":
+        return [one for one in self.goods if one[1] >= one[2]]
+
+
+def rock_of(entry: dict, rocks: Rocks) -> Rock:
+    goods = []
+    for one in _dicts(entry.get("Materials")):
+        names = [name for name in (one.get("Name_Localised"), one.get("Name")) if isinstance(name, str) and name]
+        share, least = one.get("Proportion"), next((found for found in map(rocks.found, names) if found is not None), None)
+        if least is not None and isinstance(share, (int, float)) and not isinstance(share, bool):
+            goods.append((names[0], float(share), least))
+    core = next((name for name in (entry.get("MotherlodeMaterial_Localised"), entry.get("MotherlodeMaterial")) if isinstance(name, str) and name), "")
+    return Rock(tuple(sorted(goods, key=lambda one: -one[1] / one[2])), core if rocks.core else "", (entry.get("Materials"), entry.get("MotherlodeMaterial")))
+
+
+def percent(share: float) -> str:
+    """Cut off and not rounded: 24.9 is not 25."""
+    return "%d%%" % int(share)
+
+
+class Dig:
+    """One stay in a ring: when it began, the last rock or ton, and when each ton was made."""
+
+    def __init__(self, at: float):
+        self.began = self.last = at
+        self.tons: "list[float]" = []
+        # And when each limpet left the hold.
+        self.limpets: "list[float]" = []
+        self.rock: Optional[Rock] = None
+        # That the hold is full was said.
+        self.full = False
+
+    def an_hour(self, now: float) -> Optional[float]:
+        over = min(now - self.began, RATE_OVER)
+        tons = sum(at > now - RATE_OVER for at in self.tons)
+        return tons / over * 3600 if over >= RATE_AFTER and tons >= RATE_TONS else None
+
+    def hours_to_full(self, now: float, room: int, limpets: int, rate: float) -> float:
+        """With so much room left, at so many tons an hour. Each limpet that goes makes room for one more ton, until none are left."""
+        gone = sum(at > now - RATE_OVER for at in self.limpets) / min(now - self.began, RATE_OVER) * 3600
+        if gone < rate and room / (rate - gone) * gone <= limpets:
+            return room / (rate - gone)
+        return (room + limpets) / rate
+
+
 class Miner:
     """What the journals say of one commander."""
 
@@ -474,6 +575,9 @@ class Miner:
         self.runs: "dict[float, int]" = {}
         # Told a visit that is over, or is summed up.
         self.on_visit: "Callable[[Visit], None]" = lambda visit: None
+        # While they mine; and what a rock is worth a word for.
+        self.dig: Optional[Dig] = None
+        self.rocks: "Callable[[], Rocks]" = lambda: as_rocks(ROCKS_USUAL)[0]
         # Of a kind the usual rate, and whether anybody measured that.
         self.usual: "Callable[[str], tuple[int, bool]]" = lambda kind: (RATES.get(kind, RATES[FREE]), kind in MEASURED)
 
@@ -496,17 +600,29 @@ class Miner:
             self._arrived(entry)
         elif kind == "Docked":
             self.end_run()
+            self.dig = None
             self.berth, self.market = None if in_anothers(entry) else berth_of(entry), None
         elif kind == "Undocked":
             self.end_run()
             self.berth = self.market = None
         elif kind == "Died":
             self.end_run()
+            self.dig = None
             self.lots, self.berth, self.market = {}, None, None
         elif kind == "Cargo":
             self._whole_hold(entry)
         elif kind == "MiningRefined":
             self._mined(entry)
+        elif kind == "SupercruiseEntry":
+            self.dig = None
+        elif kind == "ProspectedAsteroid":
+            dig = self._digs(entry)
+            if dig is not None:
+                dig.rock = rock_of(entry, self.rocks())
+        elif kind == "LaunchDrone":
+            # It alone is no mining: limpets do other things too.
+            if self.dig is not None:
+                self.dig.limpets = [*self.dig.limpets[-999:], seconds_of(entry.get("timestamp")) or 0.0]
         elif kind in ("ShipyardSwap", "ShipyardNew"):
             for lot in self.lots.values():
                 if lot.mined():
@@ -562,15 +678,26 @@ class Miner:
         self.sum_up()
         self.run = None
 
+    def _digs(self, entry: dict) -> Optional[Dig]:
+        """A rock or a ton, out in space."""
+        at = seconds_of(entry.get("timestamp"))
+        if at is None or self.berth is not None:
+            return None
+        if self.dig is None or at - self.dig.last > STOPPED_SECONDS:
+            self.dig = Dig(at)
+        self.dig.last = at
+        return self.dig
+
     def forget(self) -> None:
         for lot in self.lots.values():
             if lot.mined():
                 lot.tons = {NOT_KNOWN: lot.all()}
         self.end_run()
-        self.here = self.berth = self.market = self.total = None
+        self.here = self.berth = self.market = self.total = self.dig = None
 
     def _arrived(self, entry: dict) -> None:
         self.end_run()
+        self.dig = None
         here = where_of(entry)
         if here is not None or entry.get("event") == "FSDJump":
             self.here = here
@@ -584,6 +711,9 @@ class Miner:
         if not good:
             return
         self.started = False
+        dig = self._digs(entry)
+        if dig is not None:
+            dig.tons = [*dig.tons[-999:], dig.last]
         name = entry.get("Type_Localised")
         self.goods[good] = name if isinstance(name, str) and name else good.capitalize()
         # With a full hold the refinery keeps ore, and makes tons of it at the station as soon as some were sold. In
@@ -751,6 +881,53 @@ def _with_figures(miner: Miner, found: "dict[str, list[tuple[Any, int, Verdict]]
                           basis=(*(("It wants less than %d times your load: the price may drop, players say." % WANTS_TIMES,) if little else ()), *basis))
 
 
+def from_here(here: Where, power: str) -> "tuple[str, str]":
+    """Whether goods from this system can give merits at all: to be known before the hold is full."""
+    if not here.held():
+        return "No power holds this system. Goods from here give no merits anywhere, players say.", RED
+    if here.holder != power:
+        return "For merits sell it in this system, players say. %s holds it." % here.holder, QUIET
+    reach = REACH.get(here.state or "")
+    return "For merits sell it in this system%s." % (", or, players say, in a free system within %d ly" % reach if reach is not None else ""), QUIET
+
+
+def while_mining(miner: Miner, counted: "Optional[dict[str, int]]", room: Optional[int], now: float) -> Optional[Digging]:
+    """None where they do not mine, or are pledged to no power."""
+    dig, here = miner.dig, miner.here
+    if dig is None or here is None or miner.power is None or now - dig.last > STOPPED_SECONDS:
+        return None
+    held = sum(counted.values()) if counted is not None else sum(lot.all() for lot in miner.lots.values())
+    full = bool(room) and held >= (room or 0)
+    title = ("Hold full: %s" % t(held)) if full else "Hold %s of %s" % ("{:,}".format(held), t(room)) if room else "Hold %s" % t(held)
+    rows: "list[tuple[str, str, str]]" = []
+    rate = dig.an_hour(now)
+    if rate is not None and not full:
+        hours = dig.hours_to_full(now, room - held, (counted or {}).get(LIMPETS, 0), rate) if room else FULL_WITHIN_HOURS
+        # To five minutes: it is an estimate.
+        at = time.strftime("full about %H:%M", time.localtime(round((now + hours * 3600) / 300) * 300)) if hours < FULL_WITHIN_HOURS else ""
+        rows.append(("%s an hour" % t(round(rate)), at, WHITE))
+    if counted is not None:
+        limpets = counted.get(LIMPETS, 0)
+        rows.append(("Limpets left" if limpets else "No limpets left", "{:,}".format(limpets) if limpets else "", RED if limpets <= FEW_LIMPETS else WHITE))
+    if dig.rock is not None and (dig.rock.goods or dig.rock.core):
+        over = dig.rock.over()
+        said = "Core: %s" % dig.rock.core if dig.rock.core else "%s %s" % (dig.rock.goods[0][0], percent(dig.rock.goods[0][1]))
+        rows.append(("Last rock", said, GREEN if over or dig.rock.core else QUIET))
+    elif dig.rock is not None:
+        rows.append(("Last rock", "none of your goods", QUIET))
+    return Digging(title, full, min(1.0, held / room) if room else None, tuple(rows), from_here(here, miner.power))
+
+
+def note_of(rock: Rock) -> Optional[Note]:
+    over = rock.over()
+    if rock.core:
+        return Note("Core: %s" % rock.core, ", ".join(["A rock to crack open", *("%s %s" % (name, percent(share)) for name, share, _ in over)]), GREEN)
+    if not over:
+        return None
+    return Note(", ".join("%s %s" % (name, percent(share)) for name, share, _ in over),
+                "Above your %s" % (", ".join("%g%%" % least for _, _, least in over)), GREEN)
+
+
 WAITS, UNCLEAR = "Sold", "Merits: not known"
 
 
@@ -797,6 +974,8 @@ class Mining:
         # The one EDMC follows, and its count of what each has in the hold.
         self.fid: Optional[str] = None
         self.counted: "dict[str, dict[str, int]]" = {}
+        # And how many tons its ship holds.
+        self.room: "dict[str, int]" = {}
         # Whose market's file is still to be read, its number, and the looks left.
         self.to_read: "Optional[tuple[str, int, int]]" = None
         # The window was told that something changed and has not looked yet.
@@ -829,6 +1008,7 @@ class Mining:
         if fid not in self.each:
             self.each[fid] = miner = Miner()
             miner.on_visit = self._keep
+            miner.rocks = self.rocks
             miner.usual = self._usual
         return self.each[fid]
 
@@ -836,6 +1016,17 @@ class Mining:
 
     def on(self) -> bool:
         return self.config().get_str(MINING_SETTING) != NOT_WANTED
+
+    def rocks_typed(self) -> str:
+        return self.config().get_str(ROCKS_SETTING) or ""
+
+    def rocks(self) -> Rocks:
+        typed = self.rocks_typed()
+        return as_rocks(typed or ROCKS_USUAL)[0] if typed != NO_ROCKS else Rocks({}, False)
+
+    def choose_rocks(self, text: str) -> None:
+        """Only what can be used is kept: the box then shows what counts. Empty, and with nothing that can be used, the usual counts."""
+        self.config().set(ROCKS_SETTING, NO_ROCKS if text.strip().casefold() == NO_ROCKS else as_rocks(text)[1])
 
     def choose(self, on: bool) -> None:
         self.config().set(MINING_SETTING, "" if on else NOT_WANTED)
@@ -852,14 +1043,24 @@ class Mining:
         """EDMC's own account of the ship of the commander it follows, with each line of the journal."""
         cargo = state.get("Cargo") if isinstance(state, dict) else None
         counted = {good_of(good): tons for good, tons in cargo.items() if count_of(tons)} if isinstance(cargo, dict) else None
+        room = count_of(state.get("CargoCapacity")) if isinstance(state, dict) else None
         with self.lock:
-            before = (self.fid, self.counted.get(fid))
+            before = (self.fid, self.counted.get(fid), self.room.get(fid))
             self.fid = fid
             if counted is not None:
                 self.counted[fid] = counted
-            new = before != (fid, self.counted.get(fid))
+            if room is not None:
+                self.room[fid] = room
+            new = before != (fid, self.counted.get(fid), self.room.get(fid))
+            miner = self.each.get(fid)
+            said = while_mining(miner, self.counted.get(fid), self.room.get(fid), self.now()) if miner is not None and counted is not None else None
+            full = said is not None and said.full and miner is not None and miner.dig is not None and not miner.dig.full
+            if full and miner is not None and miner.dig is not None:
+                miner.dig.full = True
         if new:
             self._tell()
+        if full and said is not None and self.on():
+            self.on_note(Note("Your hold is full", said.merits[0], GREEN if said.merits[1] == QUIET else RED))
 
     def line(self, fid: str, entry: dict) -> None:
         """A line that the game has just written, or wrote before EDMC was started in a file it still writes."""
@@ -883,8 +1084,15 @@ class Mining:
             if at < miner.newest - OLD_LINE_SECONDS:
                 return None
             miner.newest = max(at, miner.newest)
+            last = miner.dig.rock if miner.dig is not None else None
             miner.line(entry)
             news = self.now() - at < NEW_SECONDS
+            if entry.get("event") == "ProspectedAsteroid":
+                rock = miner.dig.rock if miner.dig is not None else None
+                if rock is None or not news or miner.power is None or self.fid not in (None, fid) or (last is not None and last.made_of == rock.made_of):
+                    # The same rock read once more, when some of it was mined, is no news.
+                    return None
+                return note_of(rock)
             if entry.get("event") == "Market" and miner.berth is not None and count_of(entry.get("MarketID")) == miner.berth.market and news:
                 # An old file, or another market's, says nothing of this one.
                 self.to_read = (fid, entry["MarketID"], MARKET_LOOKS)
@@ -985,7 +1193,7 @@ class Mining:
 
     # -- what is shown
 
-    def told(self) -> Optional[Mined]:
+    def told(self) -> "Optional[Mined | Digging]":
         """What to say now to the commander EDMC follows; None for nothing."""
         self.told_it = False
         if not self.on():
@@ -994,6 +1202,9 @@ class Mining:
             miner = self.each.get(self.fid or "")
             if miner is None:
                 return None
+            digging = while_mining(miner, self.counted.get(self.fid or ""), self.room.get(self.fid or ""), self.now())
+            if digging is not None:
+                return digging
             found, sold = before_a_sale(miner, self.counted.get(self.fid or ""), self.visits), after_a_sale(miner, self.now(), self.evening_from(self.fid or ""))
         if found is None or sold is None:
             return found.said if found is not None else sold
