@@ -39,6 +39,12 @@ export function freshlyTaken(
   return newest ?? null;
 }
 
+/** What it means that they were lost, and no more than that: a lost planet only
+ * stops counting as sampled. Targets lists it when it is within a search from
+ * where they are, and for the life that is looked for. */
+export const AGAIN_WORDS =
+  'They count as not sampled again: Targets offers them when you search near them, and the plugin says “lost before” when you are back there.';
+
 /** "4 minutes ago", and from two days on "on 22 December, 20:00". */
 function when(taken: ExobiologyTaken, now: Date): string {
   const since = now.valueOf() - Date.parse(taken.at);

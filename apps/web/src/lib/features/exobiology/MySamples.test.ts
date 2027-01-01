@@ -1505,6 +1505,11 @@ describe('after a death', () => {
     expect(lost).toHaveTextContent(
       'They were on foot or in the SRV, and kept their scans.',
     );
+    // No more is promised than is so: Targets lists them only near a search.
+    expect(lost).toHaveTextContent(
+      'They count as not sampled again: Targets offers them when you search near them, and the plugin says “lost before” when you are back there.',
+    );
+    expect(lost).not.toHaveTextContent('on your target list');
     const [far, near] = within(lost).getAllByTestId('exo-lost-system');
     expect(far).toHaveTextContent('NGC 3324 Sector YU-P d5-18');
     expect(far).toHaveTextContent('1 sample to take again, 95.1 M');

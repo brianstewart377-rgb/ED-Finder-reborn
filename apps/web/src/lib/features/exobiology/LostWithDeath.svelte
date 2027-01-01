@@ -16,6 +16,7 @@
   import { createTripChanges } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { counted } from '$lib/words/figures';
   import {
+    AGAIN_WORDS,
     lostBeside,
     lostBySystem,
     lostHeading,
@@ -103,8 +104,7 @@
     {/each}
   </ul>
   <p class="words">
-    {#if first}They are on your target list again, and the plugin says “lost
-      before” when you are back there.{/if}
+    {#if first}{AGAIN_WORDS}{/if}
     {notes.join(' ')}
   </p>
 </Panel>
