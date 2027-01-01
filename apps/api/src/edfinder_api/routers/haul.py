@@ -51,7 +51,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api import changes
+from edfinder_api import can_claim, changes
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -463,6 +463,9 @@ class HaulColony(BaseModel):
     # member has unticked.
     may_be_finished: int = 0
     unticked: int = 0
+    # Whether a station there sells claims, by the list of last night; empty where there
+    # is no such list. A port finished since then is not on it yet.
+    sells_claims: Optional[bool] = None
     # The member's commanders it is listed under: the one who claimed it, or
     # with no claim known those who docked there. Empty when not known.
     journal_fids: list[str] = Field(default_factory=list)
@@ -513,6 +516,7 @@ async def get_haul_colonies(
             raise HTTPException(503, NOT_READY)
         found, claims_known = await colonies.load(conn, user.account_id, galaxy)
         where = await colonies.places(conn, galaxy, [*wanted, *(one.system_id64 for one in found)])
+        selling = await can_claim.that_sell(conn, [one.system_id64 for one in found])
         my_commanders = await _to_choose(conn, await verified_commanders(conn, user.account_id))
 
     def place_of(system: int) -> Optional[SystemPlace]:
@@ -526,7 +530,7 @@ async def get_haul_colonies(
             place=place_of(one.system_id64), claimed_at=one.claimed_at,
             building=one.building, complete=one.complete, left_t=one.left_t,
             may_be_finished=one.may_be_finished, unticked=one.unticked,
-            journal_fids=one.journal_fids) for one in found],
+            sells_claims=None if selling is None else one.system_id64 in selling, journal_fids=one.journal_fids) for one in found],
         claims_known=claims_known, my_commanders=my_commanders,
         planned=[PlannedSystem(system_id64=str(one), system_name=where[one].name, place=place_of(one))
                  for one in dict.fromkeys(wanted) if one in where])

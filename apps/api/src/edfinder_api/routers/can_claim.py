@@ -26,6 +26,7 @@ from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log
 from edfinder_api.deps import get_pool, get_readonly_pool
 from edfinder_api.models_economy import EconomyName
+from edfinder_api.routers.haul import SystemPlace
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1", tags=["can-claim"])
@@ -57,6 +58,8 @@ class ClaimSeller(BaseModel):
     distance_to_arrival_ls: Optional[float] = None
     # When anybody last sent in what the station offers.
     seen_at: Optional[datetime] = None
+    # Where its system is.
+    place: Optional[SystemPlace] = None
 
 
 class SeenSignal(BaseModel):
@@ -157,7 +160,8 @@ def _seller(one: can_claim.Seller) -> ClaimSeller:
     return ClaimSeller(
         station_name=one.station_name, station_type=one.station_type, system_id64=str(one.system_id64),
         system_name=one.system_name, distance_ly=one.distance_ly,
-        distance_to_arrival_ls=one.distance_to_arrival_ls, seen_at=one.seen_at)
+        distance_to_arrival_ls=one.distance_to_arrival_ls, seen_at=one.seen_at,
+        place=SystemPlace(x=one.place[0], y=one.place[1], z=one.place[2]) if one.place else None)
 
 
 def answer_of(states: list[can_claim.ClaimState]) -> CanClaimAnswer:

@@ -139,7 +139,9 @@ def test_a_member_sees_their_own_colonies_and_nobody_elses(claimed):  # noqa: F8
         "system_id64": str(CLAIMED), "system_name": CLAIM["StarSystem"], "place": None,
         "claimed_at": "2026-11-14T01:51:22Z", "building": 0, "complete": 0, "left_t": 0,
         # The site's list is of 20 November and its claim has run out since: it does not count in Haul.
-        "may_be_finished": 1, "unticked": 0, "journal_fids": [MY_FID]}], "my_commanders": [
+        "may_be_finished": 1, "unticked": 0,
+        # No night has written down yet who sells claims.
+        "sells_claims": None, "journal_fids": [MY_FID]}], "my_commanders": [
             {"journal_fid": MY_FID, "commander_name": "Verified commander " + MY_FID}]}
     assert theirs == {"claims_known": False, "planned": [], "colonies": [], "my_commanders": [
         {"journal_fid": THEIR_FID, "commander_name": "Verified commander " + THEIR_FID}]}
@@ -202,6 +204,24 @@ def test_a_system_is_placed_where_the_galaxy_has_it(claimed):  # noqa: F811
     assert [one["system_name"], *one["place"].values()] == at
     # The one the galaxy does not have is not made up.
     assert [planned["system_id64"] for planned in answer["planned"]] == [str(second)]
+
+
+def test_which_of_their_systems_sell_claims_is_what_the_nightly_list_has(claimed):  # noqa: F811
+    async def scenario(client, key):
+        await send(client, key, [claim_at("2026-11-14T01:51:22Z"), claim_at("2026-11-20T01:51:22Z", SystemAddress=77)])
+        before = (await colonies(client)).json()["colonies"]
+        # Somebody else's system sells too: there is a list, and none of theirs is on it.
+        claimed.execute("INSERT INTO v3_state.claim_seller (system_id64, position) VALUES (1, cube(array[0, 0, 0]::float8[]))")
+        none = (await colonies(client)).json()["colonies"]
+        claimed.execute("INSERT INTO v3_state.claim_seller (system_id64, position) VALUES (77, cube(array[0, 0, 0]::float8[]))")
+        return before, none, (await colonies(client)).json()["colonies"]
+
+    try:
+        told = [{one["system_id64"]: one["sells_claims"] for one in answer} for answer in session(claimed, scenario)]
+    finally:
+        claimed.execute("DELETE FROM v3_state.claim_seller WHERE system_id64 IN (1, 77)")
+    assert told == [{str(CLAIMED): None, "77": None}, {str(CLAIMED): False, "77": False},
+                    {str(CLAIMED): False, "77": True}]
 
 
 @pytest.mark.parametrize("planned", ["0", "1,", "1;2", "x", ",".join(["1"] * 201), "1" * 20])
