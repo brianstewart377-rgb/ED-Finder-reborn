@@ -707,6 +707,8 @@ def test_who_was_first_is_told_to_the_member_alone(database):
             "frontier_body_id": "13", "body_name": AIRLESS["BodyName"],
             "discovered": {"state": "already", **scanned}, "mapped": {"state": "nobody_yet", **scanned},
             "walked": {"state": "first", **scanned},
-            "done": {"scanned": True, "mapped": False, "landed": True, "sampled": []}}]}
+            "done": {"scanned": True, "mapped": False, "landed": True, "sampled": []},
+            # A small rock: no map of it is worth a detour.
+            "star_or_planet": True, "worth_mapping": None}]}
     assert mine.headers["cache-control"] == "private, no-store"
     assert theirs["bodies"] == [] and elsewhere["bodies"] == []
