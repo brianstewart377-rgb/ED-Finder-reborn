@@ -4,10 +4,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ExobiologyMySamples, ExobiologyTaken } from '$lib/api/client';
 import died from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died.json';
+import diedTwice from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died-twice.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
 import {
+  DEATHS_TOLD,
+  earlierThan,
   FRESH_MS,
   freshlyTaken,
+  isLastTold,
   lostBeside,
   lostBySystem,
   lostHeading,
@@ -169,6 +173,76 @@ describe('what the last death took', () => {
     ]);
     expect(lostNotes({ ...TAKEN, samples_total: 600 })).toEqual([
       'The best paid 3 of 600 are listed.',
+    ]);
+  });
+});
+
+describe('who died again before all of it was sampled again', () => {
+  const [BOTH, THEIRS] = (diedTwice as ExobiologyMySamples).holdings;
+  const LATER = new Date('2026-12-22T21:24:00Z');
+  const [newest, first] = takenOf(THEIRS);
+
+  it('is told of each death by itself, the newest first', () => {
+    expect(takenOf(BOTH)).toEqual([newest, first]);
+    expect([newest, first].map((one) => lostHeading(one, LATER))).toEqual([
+      'Lost when Test Pilot died 4 minutes ago',
+      'Lost when Test Pilot died 1 hour ago',
+    ]);
+    // Taken again after the first and lost again: ticked there, and to take here.
+    const concha = (of: ExobiologyTaken) =>
+      of.samples.find(({ name }) => name === 'Concha Labiata')?.taken_again;
+    expect([concha(newest), concha(first)]).toEqual([false, true]);
+    expect(lostNotes(first)).toEqual([
+      '1 of the 3 they have sampled again since: it is ticked.',
+    ]);
+  });
+
+  it('reads on Home of the newest, and that there is an earlier one', () => {
+    expect(freshlyTaken(BOTH, LATER)).toEqual(newest);
+    const earlier = earlierThan(newest, BOTH);
+    expect(earlier).toEqual({ deaths: 1, left: 2 });
+    expect(lostInShort(newest, LATER, earlier)).toBe(
+      'Test Pilot died 4 minutes ago and lost 2 samples that would have paid 50.6 M in 2 systems. From an earlier death, 2 samples are still to be taken again too.',
+    );
+    expect(lostInShort(newest, LATER, { deaths: 2, left: 1 })).toMatch(
+      / From 2 earlier deaths, 1 sample is still to be taken again too\.$/u,
+    );
+    // Nothing of it once the first is all taken again, and nothing of another
+    // commander's: the line names one.
+    const all = { ...first, taken_again: first.samples_total };
+    for (const taken of [
+      [newest, all],
+      [newest, { ...first, journal_fid: 'F1000003' }],
+      [newest],
+    ])
+      expect(earlierThan(newest, { ...BOTH, taken })).toEqual({
+        deaths: 0,
+        left: 0,
+      });
+    expect(lostInShort(newest, LATER, { deaths: 0, left: 0 })).toBe(
+      lostInShort(newest, LATER),
+    );
+  });
+
+  it('says under the fifth that no older one is shown', () => {
+    const five = Array.from({ length: DEATHS_TOLD }, (_, at) => ({
+      ...first,
+      at: `2026-12-${20 - at}T20:00:00Z`,
+    }));
+    expect(five.map((one) => isLastTold(one, five))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    const four = five.slice(1);
+    expect(four.some((one) => isLastTold(one, four))).toBe(false);
+    // Another commander's are not counted with them.
+    const other = { ...first, journal_fid: 'F1000003' };
+    expect(isLastTold(four[3], [...four, other])).toBe(false);
+    expect(lostNotes(TAKEN, true)).toEqual([
+      'Only the last 5 deaths are shown. What an older one took counts as not sampled too.',
     ]);
   });
 });
