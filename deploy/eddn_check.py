@@ -62,6 +62,19 @@ And it looks at four things that nothing else tells the owner about:
     the heat     80 C or more, where a Pi 5 slows itself down, in each of three
                  looks; well again under 75 C
 
+And at the API's own work. Two loops run inside the API for as long as it lives:
+the phone messages and the carrier reader. Each catches whatever goes wrong in a
+pass, writes a line to the API's log and goes round again a minute later. Nobody
+reads that log, so a loop could fail at every pass for weeks while the site
+looked well. The API counts the passes that failed in a row and says so at
+/api/metrics, which this reads on this machine:
+
+    a loop       three or more of its passes in a row have failed (the API's
+                 metrics say which line of the code it was); well again when a
+                 pass has gone through
+
+A build of the API from before it counted says no such line, and nothing is said.
+
 Each fails the run. healthchecks.io sends an email when a check goes from well
 to failed and one when it is well again, and nothing in between. So a trouble
 that lasts is told once, and once more when it is over. One that begins or ends
@@ -82,6 +95,7 @@ import argparse
 import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -135,6 +149,17 @@ HEAT_FILE = Path("/sys/class/thermal/thermal_zone0/temp")
 HEAT_HIGH, HEAT_WELL = 80.0, 75.0
 HEAT_LOOKS = 3
 HEAT_PAUSE_SECONDS = 5.0
+
+# The API's own loops, as /api/metrics names them (apps/api, failures.py): what
+# each is called here, and what does not happen while it fails.
+LOOP_FAILING = 3
+LOOPS = {
+    "phone messages": ("No phone is told anything while this lasts", "Phone messages"),
+    "carrier reader": ("No fleet carrier is read from Frontier while this lasts", "Carrier reader"),
+}
+LOOP_LINE = re.compile(r'^ed_finder_background_failing_passes\{work="([a-z ]{1,40})"\} (\d{1,9})$', re.MULTILINE)
+LOOP_WHERE = re.compile(r'^ed_finder_background_last_failure_info\{work="([a-z ]{1,40})",where="([A-Za-z0-9 ./:=_-]{1,200})"\} 1$',
+                        re.MULTILINE)
 
 ALL_WELL = "The site and the API answer, the drives have room and the Pi is cool enough."
 
@@ -408,8 +433,32 @@ def heat(known: Set[str], read: Callable[[], str] = HEAT_FILE.read_text,
                     % coolest}
 
 
+def api_loops(known: Set[str], get: Callable[[str], Tuple[int, bytes]] = fetch) -> Wrong:
+    """The loops inside the API whose passes fail one after another. One that was
+    failing is well again once a pass has gone through."""
+    code, said = get(SITE_HERE + "/api/metrics")
+    if code != 200:
+        # The API is not answering (which is said above), so nobody knows how they are.
+        return {name: "The API's own work was failing at the last look (the %s), and the API does not say "
+                      "how it is now." % name[4:] for name in sorted(known) if name.startswith("api ")}
+    text = said.decode("utf-8", "replace")
+    last = dict(LOOP_WHERE.findall(text))
+    wrong: Wrong = {}
+    for work, count in LOOP_LINE.findall(text):
+        name, in_a_row = "api " + work, int(count)
+        if in_a_row < (1 if name in known else LOOP_FAILING):
+            continue
+        meanwhile, in_the_log = LOOPS.get(work, ("", work))
+        wrong[name] = ("The API's own work is failing (the %s): %d pass%s in a row went wrong%s.%s To see more: "
+                       "sudo docker logs --since 1h edfinder-api 2>&1 | grep -i '%s' | tail -20") % (
+            work, in_a_row, "" if in_a_row == 1 else "es",
+            ", the last one with %s" % last[work] if work in last else "",
+            " %s." % meanwhile if meanwhile else "", in_the_log)
+    return wrong
+
+
 def site_and_machine(known: Set[str]) -> Wrong:
-    return {**site_and_api(), **drives(known), **heat(known)}
+    return {**site_and_api(), **api_loops(known), **drives(known), **heat(known)}
 
 
 def what_was_wrong(path: Path) -> Set[str]:

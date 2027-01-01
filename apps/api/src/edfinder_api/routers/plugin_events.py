@@ -23,6 +23,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import failures
 from edfinder_api import changes, playing
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
@@ -124,4 +125,4 @@ async def _carrier_activity(conn: Any, account: Any, batch: PluginBatch) -> None
             await frontier_link.mark_wanted(
                 conn, account, batch.fid, has_carrier=bool(kinds & SHOWS_A_CARRIER))
     except Exception as error:  # the batch is kept; the log says what kind of thing went wrong
-        log.warning("Carrier link: could not mark a read as wanted (%s)", type(error).__name__)
+        log.warning("Carrier link: could not mark a read as wanted (%s)", failures.where(error))

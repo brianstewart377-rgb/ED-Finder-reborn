@@ -39,6 +39,7 @@ import asyncpg
 from cryptography.hazmat.primitives.asymmetric import ec
 import httpx
 
+from edfinder_api import failures
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.phones import due, phones, push
 from edfinder_api.v3_schema import current_generation_schema
@@ -118,7 +119,7 @@ class Sender:
                 fids = [one["journal_fid"] for one in await verified_commanders(conn, account_id)]
                 found = await due.of_member(conn, account_id, fids, min(one.told_until for one in theirs), now, galaxy)
         except Exception as error:  # the others are still to be told; the log says what kind
-            log.warning("Phone messages: one member's could not be looked up (%s)", type(error).__name__)
+            log.warning("Phone messages: one member's could not be looked up (%s)", failures.went_wrong(failures.PHONE_MESSAGES, error))
             return []
         wanted = [(phone, [one for one in found if one.at > phone.told_until and getattr(phone, one.kind)])
                   for phone in theirs if self._waits.get(phone.phone_id, (0, now))[1] <= now]
@@ -143,7 +144,7 @@ class Sender:
                     if outcome == push.GONE:
                         return
         except Exception as error:  # one phone's trouble is no other's; the log says what kind
-            log.warning("Phone messages: one phone could not be told (%s)", type(error).__name__)
+            log.warning("Phone messages: one phone could not be told (%s)", failures.went_wrong(failures.PHONE_MESSAGES, error))
 
     async def _written(self, phone: phones.Phone, until: datetime) -> bool:
         async with self.pool.acquire() as conn:
@@ -157,6 +158,7 @@ async def run_forever(pool: asyncpg.Pool, sender: Optional[Sender] = None) -> No
     while True:
         try:
             await asyncio.wait_for(sender.one_pass(), PASS_SECONDS)
-        except Exception as error:  # one bad pass must not end the loop; the log says what kind
-            log.warning("Phone messages: a pass failed (%s)", type(error).__name__)
+            failures.pass_went_well(failures.PHONE_MESSAGES)
+        except Exception as error:  # one bad pass must not end the loop; the log says what kind and where
+            log.warning("Phone messages: a pass failed (%s)", failures.pass_failed(failures.PHONE_MESSAGES, error))
         await asyncio.sleep(LOOP_SECONDS)

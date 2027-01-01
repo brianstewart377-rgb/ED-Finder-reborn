@@ -1361,7 +1361,7 @@ def test_the_carrier_list_is_given_a_minute_to_come_and_a_new_key_twelve_seconds
 # -- the loop --------------------------------------------------------------------------
 
 
-def test_the_loop_goes_on_after_a_pass_fails_says_only_the_kind_of_error_and_a_slow_pass_is_given_up(monkeypatch, caplog):
+def test_the_loop_goes_on_after_a_pass_fails_says_only_the_kind_of_error_and_where_and_a_slow_pass_is_given_up(monkeypatch, caplog):
     caplog.set_level(logging.DEBUG)
     monkeypatch.setattr(runner, "FIRST_PASS_SECONDS", 0)
     monkeypatch.setattr(runner, "LOOP_SECONDS", 0.01)
@@ -1385,7 +1385,8 @@ def test_the_loop_goes_on_after_a_pass_fails_says_only_the_kind_of_error_and_a_s
         with pytest.raises(asyncio.CancelledError):
             await task
     asyncio.run(run())
-    assert "a pass failed (ValueError)" in caplog.text and "a pass failed (TimeoutError)" in caplog.text
+    assert "a pass failed (ValueError at haul/carrier_runner.py:" in caplog.text
+    assert "a pass failed (TimeoutError at haul/carrier_runner.py:" in caplog.text
     assert "secret" not in caplog.text
 
 
@@ -1474,7 +1475,7 @@ def test_a_trigger_that_fails_never_loses_the_batch_and_says_only_the_kind_of_er
         return await send(client, key, my_fid, ["LoadGame"])
     answer = through_the_plugin_address(database, mine, scenario)
     assert answer.status_code == 200 and answer.json()["received"] == 1
-    assert "could not mark a read as wanted (RuntimeError)" in caplog.text and "secret" not in caplog.text
+    assert "could not mark a read as wanted (RuntimeError at " in caplog.text and "secret" not in caplog.text
 
 
 def test_the_plugin_address_works_with_no_link_table_at_all(database, due, monkeypatch):
