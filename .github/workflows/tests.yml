@@ -24,33 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         share: [1, 2, 3, 4, 5]
-    services:
-      postgres:
-        # Same major version as the real database.
-        image: postgres:18
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: state_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 1s
-          --health-timeout 5s
-          --health-retries 60
-      # The second half's own server.
-      postgres-second:
-        image: postgres:18
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: state_test
-        ports:
-          - 5433:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 1s
-          --health-timeout 5s
-          --health-retries 60
     env:
       SYSTEM_STATE_TEST_DSN: postgresql://postgres@localhost:5432/state_test
       # The Finder tests create and drop their own throwaway databases; this
@@ -76,6 +49,17 @@ jobs:
           python -m pip install --quiet uv==0.13.17
           python -m uv sync --project apps/api --frozen --group test --no-install-project
           echo "$UV_PROJECT_ENVIRONMENT/bin" >> "$GITHUB_PATH"
+      - name: Trial only, start the two databases with their clock moved too
+        run: |
+          sudo apt-get install -y -q faketime > /dev/null
+          for port in 5432 5433; do
+            docker run -d --name pg$port -p $port:5432 -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=state_test \
+              -v /usr/lib/x86_64-linux-gnu/faketime:/ft:ro -e LD_PRELOAD=/ft/libfaketime.so.1 -e "FAKETIME=+31d" -e DONT_FAKE_MONOTONIC=1 postgres:18
+          done
+          for port in 5432 5433; do for i in $(seq 1 90); do pg_isready -h localhost -p $port -U postgres && break; sleep 1; done; done
+          sleep 3
+          psql -X -At -d "$SYSTEM_STATE_TEST_DSN" -c "SELECT 'DATABASE CLOCK', now()"
+          psql -X -At -d "${SYSTEM_STATE_TEST_DSN/5432/5433}" -c "SELECT 'DATABASE CLOCK', now()"
       - name: Show tool versions
         run: |
           python --version
@@ -229,7 +213,8 @@ jobs:
           test -x "$GECKODRIVER_PATH"
           # Ends and says what the browser was doing, if nothing is said for two minutes.
           sudo apt-get install -y -q faketime > /dev/null
-          faketime -f '+31d' pnpm exec node cypress/watched.mjs run --browser ${{ matrix.browser }} --config specPattern=cypress/e2e/${{ matrix.file }}.cy.ts
+          pnpm exec cypress verify
+          faketime -f '+31d' pnpm exec cypress run --browser ${{ matrix.browser }} --config specPattern=cypress/e2e/${{ matrix.file }}.cy.ts
       - name: Keep the videos and screenshots, whichever way it ended
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
