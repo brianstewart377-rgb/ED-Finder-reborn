@@ -125,7 +125,7 @@ describe('What a visitor does', () => {
   // later day with no change to the code.
   it('is on the held day, in the journey and on every page, also one the page loads anew by itself', () => {
     const near = (when: number, what: string): void => {
-      expect(when - HELD_DAY, what).to.be.within(0, 120_000);
+      expect(when - HELD_DAY, what).to.be.within(0, 3_600_000);
     };
     near(Date.now(), 'the journey is on the held day');
     visit('/');

@@ -54,8 +54,9 @@ afterEach(() => {
   );
 });
 
-// Every journey starts on the same day (src/held-day.ts says which, and why):
-// in the journey's own code, and in every page it opens.
+// Every run of the journeys starts on the same day (src/held-day.ts says
+// which, and why), and the clock goes on from there: in the journeys' own
+// code, from before a journey file is read, and in every page they open.
 //
 // Cypress tells of a page as it loads only when a journey's own command opened
 // it. Of one that the page loads by itself (a sign-in and back, its own reload)
@@ -67,8 +68,8 @@ afterEach(() => {
 // A journey that holds a day of its own with `cy.clock` has that day on the
 // pages it visits: `cy.clock` is put over this.
 type Held = { dayIsHeld?: true; Date: DateConstructor & { isFake?: boolean } };
-const realDate = Date;
-let letGo = (): void => {};
+const startedAt = Date.now();
+holdTheDay(globalThis, HELD_DAY);
 let inEachPage: string | undefined;
 const toldTheBrowser = Cypress.isBrowser({ family: 'chromium' });
 const browser = (command: string, params: object): Promise<unknown> =>
@@ -82,8 +83,6 @@ Cypress.on('window:before:load', (loading) => {
   page.dayIsHeld = true;
 });
 beforeEach(() => {
-  const startedAt = realDate.now();
-  letGo = holdTheDay(globalThis, HELD_DAY);
   if (!toldTheBrowser) return;
   // Only the pages: what is not in a frame is Cypress itself.
   const source = `if (window.top !== window && !window.dayIsHeld) {
@@ -97,7 +96,6 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  letGo();
   if (inEachPage === undefined) return;
   const identifier = inEachPage;
   inEachPage = undefined;

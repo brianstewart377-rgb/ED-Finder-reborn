@@ -296,7 +296,7 @@ describe('Who gets in', () => {
       expect(
         page.Date.now() - HELD_DAY,
         'the page that came back is on the held day',
-      ).to.be.within(0, 120_000),
+      ).to.be.within(0, 3_600_000),
     );
     cy.contains('[role=status]', 'is ready').should('be.visible');
     cy.get('@file.all').should('have.length', 2);
