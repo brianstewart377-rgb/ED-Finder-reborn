@@ -1545,7 +1545,7 @@
     grid-template-columns: 1fr auto;
     gap: 0.5rem;
     /* At a desk every layer is in the window without scrolling. */
-    margin-bottom: -0.5rem;
+    margin-bottom: -0.65rem;
   }
   /* Beside the keys of the views, and as tall as they are. */
   .tools-top .hide {
