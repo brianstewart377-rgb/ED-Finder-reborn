@@ -113,6 +113,9 @@
   --mark-path-old: #93b4e0;
   --mark-me: #ff8a2b;
   --mark-ring: #8fb0d8;
+  --mark-home: #ff9a4a;
+  --mark-claim: #86e57f;
+  --mark-result: #7ab6ff;
   --map-calm: linear-gradient(
     180deg,
     rgba(5, 10, 26, 0.12),

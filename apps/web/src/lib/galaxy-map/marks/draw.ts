@@ -20,7 +20,7 @@ import {
   type Point,
   type Screen,
 } from './projection';
-import { SIGNS, type SignId } from './signs';
+import { filledFrom, SIGNS, type SignId } from './signs';
 
 export type Mark = Readonly<{
   id64: string;
@@ -28,6 +28,8 @@ export type Mark = Readonly<{
   sign: SignId;
   /** In the sign: a target's place in the list. */
   number?: number;
+  /** How far it is done, 0 to 1, for a sign that fills from its foot. */
+  share?: number;
   name: string;
   /** Smaller, under the name. */
   more: string;
@@ -44,6 +46,17 @@ export type Path = Readonly<{
   /** Where it began. */
   from: string | null;
 }>;
+/** From one place to another, with its length beside its middle. */
+export type Line = Readonly<{
+  from: Point;
+  to: Point;
+  /** The name of its colour (app.css). */
+  tone: string;
+  words: string;
+}>;
+/** All round a place as far as a claim reaches: a ball, seen as a disc. Those that
+ * overlap are one ground with one edge. `soon`: not yet, and its edge is dashed. */
+export type Reach = Readonly<{ at: Point; radius: number; soon: boolean }>;
 /** A circle on the plane through its middle: so many jumps from here. */
 export type Ring = Readonly<{ at: Point; radius: number; words: string }>;
 /** Something to be told of also where it is out of the picture. */
@@ -53,6 +66,10 @@ export type Marks = Readonly<{
   rings: readonly Ring[];
   /** Drawn under the signs. */
   path?: Path | null;
+  /** Drawn over the path: what is pressed, and where it goes from. */
+  lines?: readonly Line[];
+  /** Drawn under everything. */
+  reaches?: readonly Reach[];
   pointers: readonly Pointer[];
   /** The height of the plane the signs stand over, or none for no stems. */
   plane: number | null;
@@ -111,6 +128,10 @@ const READABLE = 20;
 const FAR_BEHIND = 5;
 /** A ring narrower than this says nothing. */
 const LEAST_RING = 90;
+/** A line of dashes, and the gaps between them. */
+const DASHES = [7, 8];
+/** The edge of a claim's reach is drawn in so many short lines. */
+const EDGE_STEPS = 240;
 
 /** Between two colours written "#rrggbb". */
 function between(one: string, other: string, share: number): string {
@@ -288,6 +309,8 @@ export function drawMarks(
     ctx.fillText(text, x, y);
   };
 
+  drawReaches(ctx, screen, on, what.reaches ?? [], token('--mark-home'));
+
   // -- how far a jump goes -------------------------------------------------
   const ringWords: [string, OnScreen[]][] = [];
   for (const { at, radius, words } of what.rings) {
@@ -351,6 +374,27 @@ export function drawMarks(
         if (dark && near) alongLine(from, to);
       }
     ctx.globalAlpha = 1;
+  }
+
+  // -- from one place to another ----------------------------------------------
+  const lineWords: [string, string, number, number][] = [];
+  for (const { from, to, tone, words } of what.lines ?? []) {
+    const [start, end] = [on(from), on(to)];
+    if (start.depth <= 0 || end.depth <= 0) continue;
+    ctx.setLineDash(DASHES);
+    for (const dark of [true, false]) {
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.strokeStyle = dark ? halo : token(tone);
+      ctx.lineWidth = dark ? 7 : 3.4;
+      ctx.globalAlpha = dark ? 0.5 : 1;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    alongLine(start, end);
+    lineWords.push([words, tone, (start.x + end.x) / 2, (start.y + end.y) / 2]);
   }
 
   // -- what is out of the picture --------------------------------------------
@@ -440,6 +484,15 @@ export function drawMarks(
       ctx.fillStyle = tone;
       ctx.fill(shape(sign.fill));
     }
+    if (sign.fills && mark.share) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, filledFrom(mark.share), 24, 24);
+      ctx.clip();
+      ctx.fillStyle = tone;
+      ctx.fill(shape(sign.fills));
+      ctx.restore();
+    }
     if (sign.line) {
       ctx.strokeStyle = tone;
       ctx.lineWidth = sign.small ? 3.4 : 2.3;
@@ -451,7 +504,7 @@ export function drawMarks(
       ctx.stroke(shape(sign.cut));
     }
     if (mark.number !== undefined) {
-      ctx.fillStyle = halo;
+      ctx.fillStyle = sign.fill ? halo : tone;
       ctx.font = `700 ${mark.number > 9 ? 13 : 15}px ${heading}`;
       ctx.textAlign = 'center';
       ctx.fillText(String(mark.number), 12, mark.number > 9 ? 16.7 : 17.3);
@@ -543,6 +596,15 @@ export function drawMarks(
     if (name.more) write(name.more, at[0], at[1] + 26, small, '--text-muted');
   }
 
+  for (const [words, tone, x, y] of lineWords) {
+    const font = `600 12.5px ${heading}`;
+    const half = wide(words, font) / 2;
+    const box: Box = [x - half - 3, y - 22, x + half + 3, y - 6];
+    if (!free(box)) continue;
+    taken.push(box);
+    write(words, x - half, y - 9, font, tone);
+  }
+
   // Where the way began, if that is in the picture and there is room.
   const began = what.path?.from && points[0] ? on(points[0].at) : null;
   if (began && began.depth > 0) {
@@ -590,6 +652,66 @@ export function drawMarks(
   );
 
   return placed.map(({ mark, x, y }) => ({ id64: mark.id64, x, y }));
+}
+
+/** The ground of all places a claim can be bought at, under everything else. The edge
+ * is left out where another ball lies over it, so that it is one line round all. */
+function drawReaches(
+  ctx: CanvasRenderingContext2D,
+  { height }: Screen,
+  on: (point: Point) => OnScreen,
+  reaches: readonly Reach[],
+  tone: string,
+): void {
+  const focal = height / 2 / Math.tan(Math.PI / 6);
+  const discs = reaches.flatMap(({ at, radius, soon }) => {
+    const { x, y, depth } = on(at);
+    // The camera stands in it, or nearly: there is no edge to see.
+    if (depth <= radius * 1.2) return [];
+    const r = (radius * focal) / Math.sqrt(depth ** 2 - radius ** 2);
+    return [{ x, y, r, soon }];
+  });
+  for (const soon of [true, false]) {
+    const these = discs.filter((one) => one.soon === soon);
+    if (!these.length) continue;
+    ctx.beginPath();
+    for (const { x, y, r } of these) {
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+    }
+    ctx.fillStyle = ctx.strokeStyle = tone;
+    ctx.globalAlpha = soon ? 0.045 : 0.1;
+    ctx.fill();
+    ctx.beginPath();
+    for (const one of these) {
+      // What is open today has the last word: the dashes end at its edge.
+      const over = (soon ? discs : these).filter(
+        (other) =>
+          other !== one &&
+          Math.hypot(other.x - one.x, other.y - one.y) < other.r + one.r,
+      );
+      let down = false;
+      for (let step = 0; step <= EDGE_STEPS; step += 1) {
+        const turn = (step * 2 * Math.PI) / EDGE_STEPS;
+        const [x, y] = [
+          one.x + one.r * Math.cos(turn),
+          one.y + one.r * Math.sin(turn),
+        ];
+        const bare =
+          (!soon || step % 6 < 3) &&
+          over.every(
+            (other) => Math.hypot(other.x - x, other.y - y) >= other.r,
+          );
+        if (bare && down) ctx.lineTo(x, y);
+        else if (bare) ctx.moveTo(x, y);
+        down = bare;
+      }
+    }
+    ctx.globalAlpha = soon ? 0.75 : 0.6;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Where a board is, how wide, and which way its arrow points. */

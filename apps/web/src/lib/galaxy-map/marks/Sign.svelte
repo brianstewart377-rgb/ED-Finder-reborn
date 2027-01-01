@@ -1,11 +1,19 @@
 <script lang="ts">
   // One of the map's signs as a small picture, for the panel beside the map.
-  import { SIGNS, type SignId } from './signs';
+  import { filledFrom, SIGNS, type SignId } from './signs';
   let {
     of,
     size = 20,
     number,
-  }: { of: SignId; size?: number; number?: number } = $props();
+    share = 0,
+  }: {
+    of: SignId;
+    size?: number;
+    number?: number;
+    /** How far it is done, 0 to 1, for a sign that fills from its foot. */
+    share?: number;
+  } = $props();
+  const id = $props.id();
   const sign = $derived(SIGNS[of]);
 </script>
 
@@ -19,10 +27,21 @@
 >
   {#if sign.body}<path class="body" d={sign.body} />{/if}
   {#if sign.fill}<path class="fill" d={sign.fill} />{/if}
+  {#if sign.fills && share > 0}<clipPath id={`${id}-done`}
+      ><rect x="0" y={filledFrom(share)} width="24" height="24" /></clipPath
+    ><path
+      class="fill"
+      d={sign.fills}
+      clip-path={`url(#${id}-done)`}
+      data-share={share}
+    />{/if}
   {#if sign.line}<path class="line" d={sign.line} />{/if}
   {#if sign.cut}<path class="cut" d={sign.cut} />{/if}
-  {#if number !== undefined}<text x="12" y="16.6" text-anchor="middle"
-      >{number}</text
+  {#if number !== undefined}<text
+      class:hollow={!sign.fill}
+      x="12"
+      y="16.6"
+      text-anchor="middle">{number}</text
     >{/if}
 </svg>
 
@@ -53,5 +72,8 @@
   text {
     fill: var(--mark-halo);
     font: 700 13px var(--font-hud);
+  }
+  text.hollow {
+    fill: var(--tone);
   }
 </style>

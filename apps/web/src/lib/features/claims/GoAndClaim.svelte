@@ -14,6 +14,7 @@
     commander,
     there = false,
     brief = false,
+    main = false,
   }: {
     /** The system to be claimed. */
     system: Id64;
@@ -25,6 +26,8 @@
     there?: boolean;
     /** One of the many. */
     brief?: boolean;
+    /** What there is to do where it stands. */
+    main?: boolean;
   } = $props();
   const { buy, beacon } = $derived(claimStops(seller, system, name));
 </script>
@@ -40,4 +43,5 @@
   goes={buysClaimOn(system)}
   many={there || brief}
   {brief}
+  {main}
 />

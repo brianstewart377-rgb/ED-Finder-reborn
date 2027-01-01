@@ -5,7 +5,7 @@
   import { NOT_IN_JOURNALS } from '$lib/components/journal-firsts';
   import { LIFE_ID } from '$lib/features/exobiology/system-life';
   import { eachOf, visitsInWords } from '$lib/galaxy-map/map-content';
-  import Sign from '$lib/galaxy-map/marks/Sign.svelte';
+  import CardLineList from './CardLineList.svelte';
   import type { CardAnswers } from './card-answers.svelte';
   import {
     foundLines,
@@ -68,30 +68,11 @@
   });
 </script>
 
-{#snippet list(these: readonly CardLine[])}
-  <ul>
-    {#each these as line, n (n)}
-      <li data-card-line={line.sign}>
-        <Sign of={line.sign} size={22} number={line.number} />
-        <span class="what">
-          <b>{line.title}</b>
-          {#each line.says as words (words)}<small>{words}</small>{/each}
-        </span>
-        {#if line.pay}
-          <span class="pay"
-            >{line.pay}{#if line.means}<small>{line.means}</small>{/if}</span
-          >
-        {/if}
-      </li>
-    {/each}
-  </ul>
-{/snippet}
-
 {#snippet living()}
   {#if life.lines.length || life.open}
     <section aria-label="Life" data-card-part="life">
       <h3>Life</h3>
-      {#if life.lines.length}{@render list(life.lines)}{/if}
+      {#if life.lines.length}<CardLineList lines={life.lines} />{/if}
       {#if life.more}
         <p>
           <a href={resolve(`/system?system=${system.id64}#${LIFE_ID}`)}
@@ -108,14 +89,14 @@
   {#if visits || found.lines.length}
     <section aria-label="Exploring" data-card-part="exploring">
       <h3>Exploring</h3>
-      {#if found.lines.length}{@render list(found.lines)}{/if}
+      {#if found.lines.length}<CardLineList lines={found.lines} />{/if}
       {#if found.more}<p>{moreWith(found.more, 'worth a map')}</p>{/if}
       {#if visits}<p>{visits}</p>{/if}
     </section>
   {/if}
 {/snippet}
 
-{#if sells.length}{@render list(sells)}{/if}
+{#if sells.length}<CardLineList lines={sells} />{/if}
 {#if foundFirst}{@render exploring()}{/if}
 {@render living()}
 {#if !foundFirst}{@render exploring()}{/if}
@@ -138,23 +119,6 @@
     font-size: 0.98rem;
     line-height: 1.2;
   }
-  ul {
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--well-face);
-    list-style: none;
-  }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.4rem 0.6rem;
-  }
-  li + li {
-    border-top: 1px solid var(--line);
-  }
   p {
     margin: 0.35rem 0;
     color: var(--text-muted);
@@ -163,44 +127,6 @@
   }
   .status {
     margin-top: 0.6rem;
-  }
-  .what {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    line-height: 1.3;
-  }
-  b {
-    color: var(--name);
-    font-size: 0.86rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  small {
-    display: block;
-    color: var(--text-muted);
-    font-size: 0.76rem;
-    line-height: 1.35;
-  }
-  small::first-letter {
-    text-transform: uppercase;
-  }
-  .pay {
-    max-width: 6rem;
-    color: var(--number);
-    font-family: var(--font-hud);
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 1.15;
-    text-align: right;
-  }
-  .pay small {
-    font-family: var(--font-sans);
-    font-size: 0.75rem;
-    font-weight: 400;
-  }
-  .pay small::first-letter {
-    text-transform: none;
   }
   a {
     text-decoration: underline;

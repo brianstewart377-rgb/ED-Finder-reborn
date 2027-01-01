@@ -31,6 +31,8 @@ export type CardLine = Readonly<{
   sign: SignId;
   /** In the sign: a target's place in the list. */
   number?: number;
+  /** For a sign that fills. */
+  share?: number;
   /** "Target 5: D 6", "D 4", or what it is about. */
   title: string;
   /** The planet it is about, by its short name; null for the whole system. */

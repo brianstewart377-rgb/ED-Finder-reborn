@@ -4,7 +4,7 @@ import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import type { MapView } from '@elite-dangerous-almanac/galaxy-map';
 import { drawMarks, placeSigns, type Box, type Mark, type Marks } from './draw';
 import { projector } from './projection';
-import { SIGNS, type SignId } from './signs';
+import { filledFrom, SIGNS, type SignId } from './signs';
 
 const SCREEN = { width: 1000, height: 700 };
 const VIEW: MapView = { cursor: [0, 0, 0], distance: 200, yaw: 0, pitch: 45 };
@@ -43,7 +43,7 @@ const only = (marks: readonly Mark[], more: Partial<Marks> = {}): Marks => ({
   ...more,
 });
 
-type Said = { text: string; box: Box };
+type Said = { text: string; box: Box; tone: string };
 function draw(
   what: Marks,
   {
@@ -60,6 +60,7 @@ function draw(
 ) {
   const said: Said[] = [];
   const shapes: string[] = [];
+  const filled: string[] = [];
   let circles = 0;
   let font = '';
   const ctx = new Proxy({} as Record<string, unknown>, {
@@ -71,9 +72,15 @@ function draw(
           said.push({
             text,
             box: [x, y - 10, x + text.length * LETTER, y + 2],
+            tone: String(held.fillStyle),
           });
       if (name === 'fill' || name === 'stroke')
-        return (path?: { d: string }) => void (path && shapes.push(path.d));
+        return (path?: { d: string }) => {
+          if (!path) return;
+          shapes.push(path.d);
+          if (name === 'fill' && held.fillStyle !== '--mark-halo')
+            filled.push(path.d);
+        };
       if (name === 'lineTo') return () => (circles += 1);
       if (name === 'font') return font;
       return held[name as string] ?? (() => {});
@@ -97,6 +104,8 @@ function draw(
     words: said.map(({ text }) => text),
     has: (sign: SignId) =>
       shapes.includes(SIGNS[sign].fill ?? SIGNS[sign].line ?? ''),
+    /** What is filled with its own colour. */
+    filled,
     circles,
   };
 }
@@ -427,5 +436,74 @@ describe('the board that points to the nearest buyer', () => {
     const view = { ...VIEW, pitch: 20 };
     const [one] = draw(buyer(0, 9_000), { view, over: [keys] }).said;
     expect(one.box[1]).toBeGreaterThan(60);
+  });
+});
+
+describe('the ground round the places that sell a claim', () => {
+  const reach = (x: number, soon = false) => ({
+    at: [x, 0, 0] as const,
+    radius: 15,
+    soon,
+  });
+  const edge = (...reaches: ReturnType<typeof reach>[]) =>
+    draw(only([], { reaches })).circles;
+
+  it('has one edge round all of it, and none where one ball lies over another', () => {
+    const alone = edge(reach(0));
+    expect(edge(reach(0), reach(100))).toBe(2 * alone);
+    const joined = edge(reach(0), reach(15));
+    expect(joined).toBeLessThan(1.6 * alone);
+    expect(joined).toBeGreaterThan(alone);
+  });
+
+  it('is dashed where it is not yet, and ends at the edge of what is open today', () => {
+    const today = edge(reach(0));
+    expect(edge(reach(0, true))).toBeLessThan(0.7 * today);
+    // What is open today keeps its whole edge.
+    const both = edge(reach(0), reach(15, true));
+    expect(both).toBeGreaterThan(today);
+    expect(both - today).toBeLessThan(edge(reach(15, true)));
+  });
+
+  it('is left out round a camera that stands in it', () => {
+    expect(
+      draw(only([], { reaches: [reach(0)] }), {
+        view: { ...VIEW, distance: 16 },
+      }).circles,
+    ).toBe(0);
+  });
+});
+
+describe('a claim on the map', () => {
+  it('has the way from where it is sold, with how far, and a name keeps clear of it', () => {
+    const line = {
+      from: [-40, 0, 0] as const,
+      to: [40, 0, 40] as const,
+      tone: '--mark-claim',
+      words: '12.2 ly',
+    };
+    expect(draw(only([], { lines: [line] })).words).toEqual(['12.2 ly']);
+    expect(
+      draw(only([], { lines: [{ ...line, from: [0, 0, -2_000] }] })).words,
+    ).toEqual([]);
+    const name = (lines: (typeof line)[]) =>
+      draw(
+        only([mark('1', [-40, 0], 'flag', { named: true })], { lines }),
+      ).said.find(({ text }) => text === 'System 1')!.box;
+    expect(name([line])[0]).not.toBe(name([])[0]);
+  });
+
+  it('fills a house as far as its port is built, and writes a number that is hollow in its colour', () => {
+    const fills = (share: number) =>
+      draw(only([mark('1', [0, 0], 'building', { share })])).filled;
+    expect(fills(0)).not.toContain(SIGNS.building.fills);
+    expect(fills(0.5)).toContain(SIGNS.building.fills);
+    expect([0, 0.5, 1, 7].map(filledFrom)).toEqual([22, 12, 2, 2]);
+    const tone = (sign: SignId) =>
+      draw(only([mark('1', [0, 0], sign, { number: 4 })])).said.find(
+        ({ text }) => text === '4',
+      )!.tone;
+    expect(tone('result')).toBe('--mark-halo');
+    expect(tone('result-not-yet')).toBe('--mark-result');
   });
 });
