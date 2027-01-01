@@ -316,7 +316,20 @@ decided. The words on the page are in the pull requests.
   count that burnt fuel as the newest three did for their length (fuel over
   length to the power 2.45, within 1.6 times of the middle one), which leaves
   out a jump made longer with materials and another ship. The game's
-  `BoostUsed` would say it surely; the site does not keep that field yet.
+  `BoostUsed` says it surely: see "A boosted jump", below.
+- **A boosted jump (plugin 0.25.5; the owner, 1 January 2027: yes).** The
+  game writes `BoostUsed` in the line of a jump made longer with materials or
+  by a star. The plugin sends it with the jump, and the site leaves that jump
+  out before it looks at the fuel: two boosted jumps among the newest three
+  were taken for how the ship burns fuel, and the range filled in was theirs.
+  A line without the field goes by the fuel, as before: older plugins, and the
+  page's upload, which does not send it (the yes was for the plugin). Who had
+  "Send my exploration" ticked before sends the jump without it until they
+  press Save, and is told so once, as for the three numbers. The plugin's
+  reader is v8; a file read by v7 is no reason to ask for an upload. No
+  migration: the field stands in the jump's own row. The value was read in
+  Frontier's manual ("whether FSD boost was used") and not in a real journal,
+  so a number or a yes both count.
 - **"Not reported" says "give or take 25" (#818),** not 20. A system is
   somewhere in a box 40 ly to a side: of places and boxes within 100 ly of each
   other, taken at random 300,000 times, 20 held 93 times in 100 and 25 holds 99.

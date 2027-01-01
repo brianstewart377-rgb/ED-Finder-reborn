@@ -56,6 +56,28 @@ key and what you have ticked are in EDMC's settings and not in that folder, so t
 stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
 main window says so, and nothing is sent.
 
+New in version 0.25.5: one thing more is sent, the game's own note that a jump was boosted. It goes only
+with **Send my exploration to ED-Finder** ticked. If you had that ticked before, it goes only after you
+have pressed **Save** in EDMC's settings once (**Send your exploration**, below). The rest happens on
+your PC:
+
+- **The SRV's warning** says whether you have the sulphur and phosphorus to make fuel, and what the
+  samples on board would pay, whatever that is. It is red or amber in EDMC's window. It is drawn over
+  the game by its own box, also with **Draw what to do here over the game** unticked. Less than a
+  minute of fuel is "under a minute", and the ship's tank is not taken for the SRV's.
+- **The galaxy map:** without a list of stops too, the name of your next target is on the clipboard when
+  you open it, unless you have copied something yourself since you arrived in the system. With a list
+  its next stop is copied as before, and only what you copied with the key under **Sell at** stays.
+- **You are leaving A 2 unsampled** comes while the frame shift drive charges, when you can still stay.
+- **Back in one of the last 20 systems** its planets are there again at once. In a finished system
+  the next name is copied once, and not again when you come back to it.
+- **The panel over the game** says which planet you came for without a trip too: "Here: Stratum
+  Tectonicas on A 4". The older overlay's line no longer reads "✓ Stratum, with the bonus".
+- **A build's per cent** is the game's. 29, 57 and 58% used to read one too low.
+- **The game's beta** is known by what its journal says, and nothing of it is sent. One line of a journal
+  that cannot be read no longer stops the lines after it.
+- **The ED-Finder tab in EDMC's settings** is narrower again, with a line under the SRV's box.
+
 ## The tracker: a small window beside the game
 
 Press **Show tracker** in EDMC's main window. A small window opens that stays on
@@ -725,6 +747,9 @@ you switch it on:
   has its time and place, the name of the journal file, and your commander's
   Frontier ID. They go every couple of minutes; a sale or a death, and what
   waits before it, at once; and the rest when you close the game.
+- **Of a jump:** also how long it was, the fuel it burnt and what was left in the tank. And from
+  version 0.25.5 the game's own note when it was boosted, with materials or by a star. ED-Finder
+  fills in how far your ship jumps by your longest jump of the last 30 days, and leaves a boosted one out.
 - **Of a death:** that it happened, and whether you kept your ship. The
   Exobiology page then stops counting what you lost. Not who did it, and not
   what coming back cost.
@@ -757,6 +782,11 @@ If you ticked it before version 0.25.0, its words left the game's own count out.
 sent until you open **File → Settings**, look at the **ED-Finder** tab and press **Save** with
 the box ticked. EDMC's main window says so once. Nothing older needs sending: the next start of
 the game writes the count again.
+
+If you ticked it before version 0.25.5, its words left out the note that a jump was boosted. Your
+jumps are sent as before, without it, until you press **Save** there in the same way; EDMC's main
+window says so once. Nothing older needs sending: only the jumps of the last 30 days are asked it,
+and those without the note are told apart by the fuel they burnt, as before.
 
 **While the box is empty**, ED-Finder does not know what you sell or lose, and its
 Exobiology page goes on showing what your last journals said. So EDMC's main window
