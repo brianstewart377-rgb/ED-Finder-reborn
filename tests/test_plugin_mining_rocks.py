@@ -213,7 +213,7 @@ def test_a_good_is_known_by_either_of_its_names():
     opal = {**ROCK, "Materials": [{"Name": "Opal", "Name_Localised": "Void Opal", "Proportion": 11.0}, {"Name": "LowTemperatureDiamond", "Proportion": 21.0},
                                   {"Name": "Goslarite", "Proportion": 50.0}]}
     assert [name for name, _, _ in mining.rock_of(opal, rocks).over()] == ["Void Opal", "LowTemperatureDiamond"]
-    assert mining.rock_of({"event": "ProspectedAsteroid", "Materials": [{"Name": 5}, {"Name": "Gold", "Proportion": "much"}, 7]}, rocks).goods == ()
+    assert mining.rock_of({"event": "ProspectedAsteroid", "Materials": [{"Name": 5}, {"Name": "Gold", "Proportion": "much"}, {"Name": "$;", "Proportion": 90.0}, 7]}, rocks).goods == ()
 
 
 # -- the panel and the guide ------------------------------------------------------------------------------------
