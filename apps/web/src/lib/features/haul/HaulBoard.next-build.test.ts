@@ -18,6 +18,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import type { PlannerSite } from '$lib/features/plan/model';
 import {
   ONE as FIRST,
+  TWO as SECOND,
   theRoutes,
 } from '$lib/features/route/__fixtures__/the-routes';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
@@ -327,6 +328,106 @@ describe('the next planned builds in Fill a carrier', () => {
     expect(text('haul-next')).toMatch(
       /^One load of Test Commander Two's carrier finishes Judson Depot and brings 1 planned build\./u,
     );
+  });
+
+  describe('stay on the carrier that is shown, though the top names another', () => {
+    const isShown = (one: typeof ONE) =>
+      expect(
+        screen.getByTestId(`haul-fit-carrier-${one.carrier_id}`),
+      ).toHaveAttribute('aria-pressed', 'true');
+    /** All the build needs is on the first carrier. */
+    const aboard = {
+      ...SMALL,
+      needs: {
+        ...SMALL.needs,
+        to_buy_t: 0,
+        goods: SMALL.needs.goods.map((good) => ({
+          ...good,
+          carrier: good.left,
+          to_buy: 0,
+          by_carrier: { [ONE.carrier_id]: good.left, [TWO.carrier_id]: 0 },
+        })),
+      },
+    };
+    const both = [
+      { ...ONE, capacity_t: 25_000 },
+      { ...TWO, capacity_t: 30_000 },
+    ];
+    const hold = (whose: typeof ONE) => [
+      {
+        commander_name: whose.commander_name,
+        hold_size_t: SMALL.needs.left_t,
+        hold_size_at: answer.carrier_at!,
+      },
+    ];
+
+    it.each([
+      [
+        "a ship's trip finishes the build",
+        'One trip by',
+        { ...answer, carriers: both, commanders: hold(ONE) },
+      ],
+      [
+        'all of the build is aboard',
+        'All of it is on',
+        { ...answer, carriers: both, builds: [BIG, aboard] },
+      ],
+    ])('where %s', async (_, top, has) => {
+      plan(SMALL, FARM, FARM);
+      vi.mocked(api.getHaul).mockResolvedValue(has);
+      await fill(SMALL);
+      expect(text('haul-next')).toContain(top);
+      isShown(ONE);
+      await press(`haul-fit-carrier-${TWO.carrier_id}`);
+      await press('haul-fit-add');
+      await found(`haul-fit-off-${steps[1].site_id}`);
+      isShown(TWO);
+      await press('haul-fit-add');
+      await found(`haul-fit-off-${steps[2].site_id}`);
+      isShown(TWO);
+      await press(`haul-fit-off-${steps[2].site_id}`);
+      await press(`haul-fit-off-${steps[1].site_id}`);
+      await found('haul-fit-add-all');
+      isShown(TWO);
+      await press('haul-fit-add-all');
+      await found(`haul-fit-off-${steps[2].site_id}`);
+      isShown(TWO);
+    });
+
+    it('also where none was picked, and the build is of the other commander', async () => {
+      plan(SMALL, FARM);
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        builds: [BIG, { ...SMALL, journal_fid: 'F1000062' }],
+        my_commanders: [FIRST, SECOND],
+        carriers: both,
+        commanders: hold(TWO),
+      });
+      await fill(SMALL);
+      isShown(ONE);
+      await press('haul-fit-add');
+      await found(`haul-fit-off-${steps[1].site_id}`);
+      expect(text('haul-next')).toContain("Test Commander Two's carrier");
+      isShown(ONE);
+    });
+
+    it('until the top names another for a reason of its own', async () => {
+      plan(SMALL, FARM);
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        carriers: both,
+        commanders: hold(ONE),
+      });
+      await fill(SMALL);
+      await press(`haul-fit-carrier-${TWO.carrier_id}`);
+      await press('haul-fit-add');
+      await found(`haul-fit-off-${steps[1].site_id}`);
+      isShown(TWO);
+      // The tick is taken off in the list.
+      await press(`haul-count-plan-${steps[1].site_id}`);
+      await found('haul-fit-next');
+      isShown(ONE);
+    });
   });
 
   it('are offered by themselves where nothing is being built', async () => {

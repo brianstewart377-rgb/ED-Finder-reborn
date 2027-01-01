@@ -93,8 +93,26 @@
     for: string;
     carrier: string | null;
     apart: number | null;
+    /** The ticks there are once Add it or Take it off has done its work. */
+    ticks?: string;
   }>({ for: '', carrier: null, apart: null });
-  const now = $derived(pressed.for === namedKey ? pressed : null);
+  const ticksOf = (ids: Iterable<string>): string => [...ids].sort().join(',');
+  const ticks = $derived(
+    ticksOf(builds.filter(isPlanned).map((build) => build.planned.id)),
+  );
+  const now = $derived(
+    pressed.for === namedKey || pressed.ticks === ticks ? pressed : null,
+  );
+  // Those keys change what the top names, and not which carrier is asked about:
+  // what was picked holds for what the top names after them.
+  $effect(() => {
+    if (pressed.ticks === ticks)
+      pressed = {
+        for: namedKey,
+        carrier: pressed.carrier,
+        apart: pressed.apart,
+      };
+  });
   const picked = $derived(now?.carrier ?? null);
   const apart = $derived(now?.apart ?? null);
   /** One load of each carrier finishes the build, and nothing was picked. */
@@ -293,6 +311,24 @@
     pressed = { for: namedKey, carrier: picked, apart: which };
   }
 
+  /** Puts planned builds on the load shown, or takes them off: on the carrier
+   * that is shown. */
+  function tick(these: readonly PlannedBuild[], on: boolean): void {
+    const ids = new Set(
+      builds.filter(isPlanned).map((build) => build.planned.id),
+    );
+    for (const { planned } of these)
+      if (on) ids.add(planned.id);
+      else ids.delete(planned.id);
+    pressed = {
+      for: namedKey,
+      carrier: carrier?.carrier_id ?? null,
+      apart: null,
+      ticks: ticksOf(ids),
+    };
+    onplan?.(these, on);
+  }
+
   /** Where to buy for the whole sites and the rest together: the goods of
    * this one load, to the tonne. */
   function whereForAll(): void {
@@ -347,7 +383,7 @@
                 type="button"
                 class="secondary-button fit-step-key"
                 aria-label={`Add it: ${step.site_name}`}
-                onclick={() => onplan([step], true)}
+                onclick={() => tick([step], true)}
                 data-testid="haul-fit-add">Add it</button
               >
             {/if}
@@ -360,7 +396,7 @@
             type="button"
             class="secondary-button"
             onclick={() =>
-              onplan(
+              tick(
                 offers.map(({ step }) => step),
                 true,
               )}
@@ -569,7 +605,7 @@
                     type="button"
                     class="secondary-button fit-step-key"
                     aria-label={`Take it off: ${siteName(step)}`}
-                    onclick={() => onplan([step], false)}
+                    onclick={() => tick([step], false)}
                     data-testid={`haul-fit-off-${step.planned.id}`}
                     >Take it off</button
                   >
