@@ -251,6 +251,12 @@ def test_what_was_foretold_is_not_said_against_what_is_known_to_be_there():
     small = arrives(*life_on(FIRST, "A 2", 3))
     small.elsewhere(MY_FID, site_says(*sampled(SMALL_ONE), j.changed(j.DIED, MINUTE(30))))
     assert small.spots_now(4)[1][0].likely == "lost before: Bacterium Aurasus. Likely Stratum Tectonicas and 1 more kind"
+    # A well paid kind is likely, whichever it is: that was the one they sold.
+    lines = life_on(FIRST, "A 2", 4, PlanetClass="Rocky ice body", AtmosphereType="Argon", SurfaceTemperature=100.0, SurfaceGravity=0.5)
+    assert arrives(*lines).spots_now(4)[1][0].likely == "likely %s" % plugin.having("good_life")[0].good_life(5)
+    sold = arrives(*lines)
+    sold.elsewhere(MY_FID, site_says(*sampled(GOOD), j.sale([GOOD], MINUTE(10)), *sampled(SMALL_ONE, minute=20), j.changed(j.DIED, MINUTE(30))))
+    assert sold.spots_now(4)[1][0].likely == "lost before: Bacterium Aurasus. 2 more kinds"
 
 
 def test_what_somebody_had_logged_has_no_bonus_in_the_sum_and_what_was_sold_is_not_in_it():
@@ -299,6 +305,15 @@ def test_what_was_lost_is_said_of_every_planet_and_of_those_with_no_line_of_thei
     alone = arrives(*life_on(OTHER, "A 3", 1))
     alone.elsewhere(MY_FID, site_says(*small))
     assert alone.lines_now() == ["Only small kinds left here: 1 on A 3, 5 M with the bonus. Lost before: Bacterium Aurasus"]
+    # Over the game the whole of it is there, also below how many bodies are still to be scanned.
+    scanning = plugin.Life()
+    for line in (jumped(THERE, name=NAME, timestamp=LATER(0)), {**honk(42), "Progress": 0.1}, *life_on(OTHER, "A 3", 1)):
+        scanning.line(MY_FID, line)
+    scanning.elsewhere(MY_FID, site_says(*small))
+    for one, begins in ((alone, "Only small kinds left here: 1 on A 3"), (scanning, "41 of 42 bodies still to scan. Only small kinds left here: 1 on A 3")):
+        here, spots, more, said = one.spots_now(4)
+        text = " ".join(item.text for item in panels.system_panel(panels.Told(here, tuple(spots), more, said)).items if hasattr(item, "text"))
+        assert text == "%s, 5 M with the bonus. Lost before: Bacterium Aurasus" % begins
 
 
 def test_what_is_on_board_is_done_and_what_nobody_can_say_of_is_no_longer_on_board():

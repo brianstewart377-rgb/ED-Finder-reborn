@@ -498,8 +498,10 @@ class Planet:
         left = [kind for kind in self.kinds.values() if not kind.done and kind.pays()]
         rest = (self.left() or 0) - len(left)
         least, most = (sum(way(kind.pays()) for kind in left) + rest * CHEAPEST for way in (min, max))
+        # That there is a well paid kind is answered by one that is sold too; that there is little, only by one that is left.
         answered = any(FAMILIES.get((kind.family or "")[:-1], kind.name) in said.words for kind in self.kinds.values()) or (
-            (said.words == PAYS_LITTLE or good_life(self.bonus()) in said.words) and any(max(kind.pays()) >= GOOD for kind in left))
+            good_life(self.bonus()) in said.words and any(max(pays) >= GOOD for pays in [*done, *(kind.pays() for kind in left)])) or (
+            said.words == PAYS_LITTLE and any(max(kind.pays()) >= GOOD for kind in left))
         return Foretold("" if answered else said.words, max(said.least - sum(max(one) for one in done), least),
                         max(said.most - sum(min(one) for one in done), most), logged=sum(min(kind.pays()) for kind in left if kind.logged))
 
@@ -1304,7 +1306,7 @@ class Planets:
             here = told
             shown.remove(told)
         out = [planet.spot(words.get(id(planet), "")) for planet in shown]
-        said = "best planets so far" if place == "so far" else "" if shown else " ".join(self._nothing())
+        said = "best planets so far" if place == "so far" else "" if shown else ". ".join(self._nothing())
         return here.spot(words.get(id(here), ""), kinds=True, under=self.under) if here is not None else None, out, more, said
 
     def worth_mapping(self, least: float) -> "tuple[str, str]":

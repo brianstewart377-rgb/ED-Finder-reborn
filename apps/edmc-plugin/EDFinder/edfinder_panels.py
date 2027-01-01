@@ -461,7 +461,8 @@ def system_panel(told: Told) -> Panel:
         _spots(panel, told.spots, told.more, told.here is not None)
     elif told.nothing:
         panel.rule()
-        panel.lines(told.nothing, QUIET, 2)
+        # As many rows as it takes to scan on, what small kinds are left and the names of those that were lost.
+        panel.lines(told.nothing, QUIET, 5)
     if told.to_map[0]:
         if told.here is None and not told.spots and not told.nothing:
             panel.rule()
