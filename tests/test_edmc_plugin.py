@@ -1894,6 +1894,10 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         mined = whole.wiring._mining
         assert mined is whole.wiring._sender.mining and mined.on_note == whole.wiring._over.note and mined.fid == MY_FID
         assert mined.each[MY_FID].berth is not None and mined.folder() == tmp_path / "journals"
+        # The hold of the game's beta is another.
+        whole.journal_entry("Test Commander One", True, None, None, depot(), {"FID": OTHER_FID, "Cargo": {"platinum": 9}})
+        assert mined.fid == MY_FID and OTHER_FID not in mined.counted
+        whole.journal_entry("Test Commander One", False, None, None, depot(), {"FID": MY_FID})
         # From how many on a map is worth it is the member's own figure.
         assert whole.wiring._life.map_from() == 2_000_000
         config.set(plugin.MAP_SETTING, "0")
