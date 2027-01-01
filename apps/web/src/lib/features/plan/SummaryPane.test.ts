@@ -70,7 +70,8 @@ it('keeps initial evaluation guidance readable before any result exists', () => 
 });
 
 it('uses a retired former belt cluster alias to find known slot totals', async () => {
-  const fixture = compactPlanFixture(2, 1);
+  // Two builds there: the first port alone makes no body need a count.
+  const fixture = compactPlanFixture(2, 2);
   const belt = fixture.bodies.belts[0];
   fixture.bodies.bodies.push(
     {
@@ -87,7 +88,7 @@ it('uses a retired former belt cluster alias to find known slot totals', async (
       body_type: 'belt cluster',
     },
   );
-  fixture.model.sites[0].body_ref = 'current-cluster';
+  for (const site of fixture.model.sites) site.body_ref = 'current-cluster';
   fixture.model.slots = {
     'old-cluster': { orbital_slots: 2, surface_slots: null },
   };
