@@ -125,12 +125,12 @@ def test_edmc_is_told_when_the_carrier_is_about_to_leave(leaves, seen_at, words)
 
 def test_the_page_is_told_all_it_needs():
     seen = targets.LastSeen(5, "Far Out", NOON, "plugin")
-    mine = replace(MINE, jump=own_carrier.Jump(8, "There", NOON))
+    mine = replace(MINE, jump=own_carrier.Jump(8, "There", NOON), place=(0.0, 0.0, 0.0))
     found = to_sell.with_carriers(to_sell.Nearest(to_sell.Places(LARGE)), own_carrier.OwnCarriers(mine))
     answer = route.where_to_sell_answer(seen, found).model_dump(mode="json")
     assert answer["samples"]["carrier"] == {
         "carrier_id": "3700000007", "callsign": "AAA-000", "journal_fid": "F1000001",
-        "system": {"id64": "10477373803", "name": "Sol"}, "distance_ly": 14.4, "seen_at": "2026-12-26T12:00:00Z",
+        "system": {"id64": "10477373803", "name": "Sol"}, "place": {"x": 0.0, "y": 0.0, "z": 0.0}, "distance_ly": 14.4, "seen_at": "2026-12-26T12:00:00Z",
         "sold_at": "2026-12-26T12:00:00Z",
         "jump": {"system": {"id64": "8", "name": "There"}, "leaves_at": "2026-12-26T12:00:00Z"}}
     assert answer["samples"]["nearest"]["name"] == "Abraham Lincoln" and answer["scans"]["carrier"] is None

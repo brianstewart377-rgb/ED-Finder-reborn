@@ -58,7 +58,9 @@ def found_from(start: int = real.ETA_CARINAE, own: tuple[int, ...] = ()) -> to_s
             rows += [{**row, "distance": near[id64], "seen_at": row["source_updated_at"]}
                      for row in real.table_rows(record, "stations")
                      if row["station_pk"] in offers and not row["is_fleet_carrier"]]
-        found = to_sell.stations_from(rows, KINDS, {}, {id64: record["name"] for id64, record in real.stations().items()})
+        found = to_sell.stations_from(rows, KINDS, {}, {id64: record["name"] for id64, record in real.stations().items()},
+                                      {id64: tuple(record["coords"][axis] for axis in "xyz")
+                                       for id64, record in real.stations().items()})
         return to_sell.with_who_runs_them(to_sell.best(found, [one for one in found if one.system_id64 in own]), DOCKED)
     return to_sell.Nearest(places(to_sell.SAMPLES), places(to_sell.SCANS), max(near.values()))
 

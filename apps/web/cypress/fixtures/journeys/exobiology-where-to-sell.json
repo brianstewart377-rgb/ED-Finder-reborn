@@ -16,6 +16,11 @@
         "id64": "2957217181161",
         "name": "NGC 5315 Sector PD-S b4-1"
       },
+      "place": {
+        "x": 6497.40625,
+        "y": -638.625,
+        "z": 5278.8125
+      },
       "distance_ly": 3118.5,
       "distance_to_arrival_ls": 5036.705465,
       "largest_pad": "L",
@@ -30,6 +35,11 @@
       "system": {
         "id64": "11852974971",
         "name": "CPD-65 2513"
+      },
+      "place": {
+        "x": 6499.5625,
+        "y": -644.46875,
+        "z": 5282.0625
       },
       "distance_ly": 3122.0,
       "distance_to_arrival_ls": 1269.01504,
@@ -48,6 +58,11 @@
         "id64": "2957217181161",
         "name": "NGC 5315 Sector PD-S b4-1"
       },
+      "place": {
+        "x": 6497.40625,
+        "y": -638.625,
+        "z": 5278.8125
+      },
       "distance_ly": 3118.5,
       "distance_to_arrival_ls": 5036.705465,
       "largest_pad": "L",
@@ -62,6 +77,11 @@
       "system": {
         "id64": "11852974971",
         "name": "CPD-65 2513"
+      },
+      "place": {
+        "x": 6499.5625,
+        "y": -644.46875,
+        "z": 5282.0625
       },
       "distance_ly": 3122.0,
       "distance_to_arrival_ls": 1269.01504,

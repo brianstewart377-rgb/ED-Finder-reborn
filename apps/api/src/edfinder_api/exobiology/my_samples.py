@@ -114,6 +114,7 @@ is an estimate (scan_values.json).
 """
 from __future__ import annotations
 
+import asyncio
 from collections import Counter
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -149,6 +150,8 @@ BODIES_MAX: Final = 50_000
 SHIPS_MAX: Final = 5
 # The best paid of the samples are listed; the sums count them all.
 LISTED_MAX: Final = 500
+# For the map: so many systems of each commander where they sampled and sold, the newest first.
+SOLD_SYSTEMS_MAX: Final = 200
 # The newest deaths of one commander that are told of. For each the missing time is
 # looked for that is between it and the death before, so that all of them together
 # go through the journals once.
@@ -652,6 +655,14 @@ def became(rows: Rows, on_board: Iterable[Sample], said: Sequence[datetime] = ()
     return {system: tuple(each) for system, each in found.items()}
 
 
+def sold_systems(rows: Rows, on_board: Iterable[Sample], said: Sequence[datetime] = ()) -> list[str]:
+    """The systems where one commander sampled something that a sale names, by ``became``,
+    the newest sample first."""
+    newest = {system: max(one.sample.at for one in each if one.fate == SOLD)
+              for system, each in became(rows, on_board, said).items() if any(one.fate == SOLD for one in each)}
+    return sorted(newest, key=lambda system: newest[system], reverse=True)
+
+
 def _ship_lost(rows: Rows, after: int) -> bool:
     """Whether the ship went with the death at ``after``."""
     for row in rows[after + 1:]:
@@ -1030,6 +1041,9 @@ class Read:
     # Of each commander who has any, what their deaths took, while that is told of:
     # the newest first.
     taken: Mapping[uuid.UUID, Sequence[Taken]] = field(default_factory=dict)
+    # Of each commander, the systems where something they sampled was sold, the newest sample first.
+    # Only where the map asked.
+    sold_in: Mapping[uuid.UUID, Sequence[str]] = field(default_factory=dict)
 
 
 def _unsold(sample: Sample, read: Read, commander: str | None = None) -> Unsold:
@@ -1307,9 +1321,10 @@ async def _unsold_scans(connection: asyncpg.Connection, account_id: uuid.UUID, c
         return None
 
 
-async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
+async def read(connection: asyncpg.Connection, account_id: uuid.UUID, where_sold: bool = False) -> Read:
     """The member's own rows, and those of nobody else, in one read-only
-    picture of the database."""
+    picture of the database. ``where_sold``: also the systems of what they sold, from
+    the same rows."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         mine = await verified_commanders(connection, account_id)
@@ -1352,9 +1367,12 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
         walked = await walked_on(connection, account_id, places)
         lived_in = await _lived_in(connection, told)
+    sold_in = {number: await asyncio.to_thread(sold_systems, lines.get(number, ()), found[number].samples,
+                                               said.get(number, ()))
+               for number in numbers if number in found} if where_sold else {}
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                lived_in, fids, seen, heard_at, sends, unseen, walked, went)
+                lived_in, fids, seen, heard_at, sends, unseen, walked, went, sold_in)
 
 
 # -- one commander's samples alone, for the plugin ---------------------------------------

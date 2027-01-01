@@ -32,7 +32,7 @@ import pytest
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
 from edfinder_api.exobiology import (  # noqa: E402
-    along, codex, codex_marks, codex_places, flown_past, in_system, jump_range, known_by_name, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets,
+    along, codex, codex_marks, codex_places, flown_past, in_system, jump_range, known_by_name, on_map, own_carrier, own_visits, people, ranking, rules, sell_now, sightings, targets,
     to_sell, unreported)
 from edfinder_api.routers import map as map_stars  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
@@ -47,6 +47,7 @@ from tests import test_own_visits as own  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
 from tests.test_map_star_queries import on_the_database  # noqa: E402
+from tests.test_my_samples import on_the_map  # noqa: E402
 from tests.test_to_sell import CLAIMED, DOCKED, found_from  # noqa: E402
 
 pytestmark = pytest.mark.db
@@ -570,6 +571,26 @@ def test_a_search_begins_in_a_system_that_only_their_own_jump_names(galaxy, pion
     # Nobody else is told, nor where it is not asked for a member.
     assert on_the_database(galaxy, lambda connection: start(connection, THEIRS)) is None
     assert on_the_database(galaxy, lambda connection: start(connection, None)) is None
+
+
+def test_where_the_samples_are_for_the_map_and_one_that_nobody_has_reported_for_its_finder_alone(galaxy, pioneer):
+    """The galaxy's name, place and star of each system; else the member's own jump."""
+    pioneer.then(0, line=True)
+    samples = j.read_from(j.MAP_STORY, where_sold=True)
+    samples = replace(samples, sold_in={**samples.sold_in, j.SECOND: [str(UNREPORTED), "18446744073709551615", "1"]})
+
+    def places(account):
+        async def work(connection):
+            await as_the_sites_own(connection)
+            return await on_map.read(connection, galaxy.schema, account, samples)
+        return on_the_database(galaxy, work)
+    expected = on_the_map(samples)
+    assert len(expected.places) == 3 and {one.star_class[0] for one in expected.places.values()} <= set("OBAFGKM")
+    found = places(MINE)
+    assert found.sold == expected.sold and found.sold[j.SECOND][1] == 3
+    # Of the number that is none, and of a system that nobody knows, nothing is said.
+    assert found.places == {**expected.places, str(UNREPORTED): on_map.Place(ITS_NAME, ITS_PLACE)}
+    assert places(THEIRS).places == expected.places
 
 
 def test_half_an_hour_on_foot_is_half_an_hour_there(galaxy):
