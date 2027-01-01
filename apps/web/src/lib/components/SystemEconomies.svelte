@@ -11,6 +11,7 @@
     economyLabel,
     nothingElseWords,
     otherBrief,
+    reserveRows,
     roomLines,
     summaryWords,
     unknownNames,
@@ -90,7 +91,9 @@
     ),
   );
   const alternatives = $derived(alternativesWords(picks));
-  const unknown = $derived(unknownLines(unknownNames(picks)));
+  const unknown = $derived(
+    unknownLines(unknownNames(picks), reserveRows(picks)),
+  );
   /** What to take care of with the best one stands above the table; with
    * another one, in its row. */
   const warningsOf = (pick: EconomyCardPick | undefined): string[] => [

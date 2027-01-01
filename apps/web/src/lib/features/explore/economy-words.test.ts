@@ -46,6 +46,7 @@ import {
   placeWords,
   populationWords,
   reserveRangeWords,
+  reserveRows,
   roomLines,
   scopeWords,
   signalsWords,
@@ -502,17 +503,41 @@ describe('what is not known, and what to take care with', () => {
     expect(unknownNames([{ unknowns: ['signals'] }])).toEqual([]);
     expect(unknownNames([])).toEqual([]);
     // Reserves are counted, and not left out as the rest is.
-    // One thing a line, each with what it does to the numbers.
-    expect(unknownLines(['reserves', 'volcanism'])).toEqual([
-      'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above are too high.',
+    // One thing a line, each with what it does to the numbers. The rows that
+    // reserves bear on are named, in the table's order: no other row is lower.
+    const rows = reserveRows(system.card!.picks);
+    expect(rows).toHaveLength(2);
+    expect(unknownLines(['reserves', 'volcanism'], rows)).toEqual([
+      `Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above for ${rows[0]} and ${rows[1]} are too high.`,
       'Volcanism: not known, so left out of the numbers above.',
     ]);
     expect(unknownLines(['volcanism', 'tidal lock'])).toEqual([
       'Volcanism and tidal lock: not known, so left out of the numbers above.',
     ]);
-    expect(unknownLines(['reserves'])).toEqual([
-      'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above are too high.',
+    expect(unknownLines(['reserves'], ['Refinery'])).toEqual([
+      'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the number above for Refinery is too high.',
     ]);
+    expect(
+      unknownLines(['reserves'], ['Extraction', 'Industrial', 'Refinery']),
+    ).toEqual([
+      'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above for Extraction, Industrial and Refinery are too high.',
+    ]);
+    // A real card with rows of both sorts: a row that reserves do not bear on
+    // is not named, as its numbers would be no lower.
+    const mixed = systems
+      .flatMap((each) => (each.card ? [each.card.picks] : []))
+      .find(
+        (all) =>
+          all.some((pick) => pick.numbers[0].if_reserve) &&
+          all.some((pick) => !pick.numbers[0].if_reserve),
+      )!;
+    const [line] = unknownLines(['reserves'], reserveRows(mixed));
+    for (const pick of mixed) {
+      const name = economyLabel(pick.economies[0]);
+      expect(line.includes(name), name).toBe(
+        Boolean(pick.numbers[0].if_reserve),
+      );
+    }
     expect(unknownLines([])).toEqual([]);
   });
 

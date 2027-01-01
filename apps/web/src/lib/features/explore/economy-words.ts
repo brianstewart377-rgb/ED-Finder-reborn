@@ -384,20 +384,37 @@ export function unknownNames(
 }
 
 /**
+ * The rows of a system's Economies that reserves bear on, by name and in the
+ * table's order: each row's numbers hold both ways exactly then.
+ */
+export const reserveRows = (
+  picks: readonly Pick<EconomyCardPick, 'economies' | 'numbers'>[],
+): string[] =>
+  picks
+    .filter((pick) => pick.numbers[0]?.if_reserve)
+    .map((pick) => economyLabel(pick.economies[0]));
+
+/**
  * The same under a system's Economies, one thing a line: what is not known,
  * and what that does to the numbers. Reserves nobody has recorded are counted,
  * as rich ones: at every real colony where it could be told they were (docs/
- * development/rulebook-real-colonies.md). So the numbers may be too high, and
- * the line says so. The rest is left out of the numbers.
+ * development/rulebook-real-colonies.md). So the numbers of the rows they bear
+ * on (`rows`) may be too high, and the line names those rows; the other rows
+ * would be no lower. The rest is left out of the numbers.
  */
-export function unknownLines(names: readonly string[]): string[] {
+export function unknownLines(
+  names: readonly string[],
+  rows: readonly string[] = [],
+): string[] {
   const reserves = names.includes(UNKNOWN_NAMES.reserve);
   const others = names.filter((name) => name !== UNKNOWN_NAMES.reserve);
+  const poorer =
+    rows.length === 0
+      ? ''
+      : ` If they are poorer, the ${rows.length === 1 ? 'number' : 'numbers'} above for ${inWords(rows, 'and')} ${rows.length === 1 ? 'is' : 'are'} too high.`;
   return [
     ...(reserves
-      ? [
-          'Reserves: not known. ED-Finder counts them as rich. If they are poorer, the numbers above are too high.',
-        ]
+      ? [`Reserves: not known. ED-Finder counts them as rich.${poorer}`]
       : []),
     ...(others.length
       ? [
