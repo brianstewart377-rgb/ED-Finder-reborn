@@ -36,6 +36,7 @@ import type { createMyColonies } from './my-colonies.svelte';
 
 /** How a question of the view stands. */
 type Asked = 'waiting' | 'there' | 'failed';
+const HOUR_MS = 3_600_000;
 const NONE: HaulSitesAnswer = { sites: [], claims: [], my_commanders: [] };
 
 export function createMyClaiming(
@@ -69,8 +70,12 @@ export function createMyClaiming(
   const haul = $derived(
     account === null || signInEnded(sites.error) ? null : (sites.data ?? null),
   );
+  /** By the hour: nothing here is said finer than a day, and the map is not to be
+   * drawn again with every half minute. */
+  const now = $derived(Math.floor(thisMinute().valueOf() / HOUR_MS) * HOUR_MS);
   const clocks = $derived(
-    clocksOf(haul?.claims ?? [], marks.current.value, thisMinute()),
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- made anew, never changed
+    clocksOf(haul?.claims ?? [], marks.current.value, new Date(now)),
   );
   const sitesDone = $derived(visitor || haul !== null || sites.isError);
   /** What the site cannot tell keeps nobody from anything (who-may-claim.svelte.ts). */
@@ -128,11 +133,13 @@ export function createMyClaiming(
           .toSorted()
       : [],
   );
-  const claims = createCanClaim(() => asked, { may: () => may });
-  const now = (): number => thisMinute().valueOf();
+  const claims = createCanClaim(() => asked, {
+    may: () => may,
+    now: () => now,
+  });
 
   function line(id64: string): ClaimLine | null {
-    if (own.has(id64)) return claimLine(null, now(), { mine: true });
+    if (own.has(id64)) return claimLine(null, now, { mine: true });
     return claims.failed ? null : claims.line(id64);
   }
   const ofIt = (id64: string): ClaimLine | null =>
@@ -164,6 +171,9 @@ export function createMyClaiming(
     /** A visitor has none; null while they are not known. */
     get sites(): HaulSitesAnswer | null {
       return visitor && !session.current.error ? NONE : haul;
+    },
+    get now(): number {
+      return now;
     },
     get clocks() {
       return clocks;

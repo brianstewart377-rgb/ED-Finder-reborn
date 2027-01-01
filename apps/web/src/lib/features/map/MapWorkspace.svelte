@@ -55,7 +55,6 @@
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
-  import { thisMinute } from '$lib/words/this-minute';
   import { isLately } from '$lib/features/last-seen/last-seen';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
@@ -573,7 +572,7 @@
           ofIt: claiming.ofIt,
           may: claiming.may,
           commanders: claiming.commanders,
-          now: thisMinute().valueOf(),
+          now: claiming.now,
           off: coloniesOff,
           picked,
           phone: onPhone(),
