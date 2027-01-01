@@ -45,7 +45,8 @@ And only if you tick "Send my exploration to ED-Finder" in the settings (it is
 not ticked to start with): the lines listed in ``EXPLORED``, which are your
 jumps, scans, mapping, samples, codex entries, sales of scans and samples, and deaths; and of
 the line the game writes at each start (``Statistics``) three numbers: how many samples you
-have ever sold, what they paid, and how many ships you have lost. Of each
+have ever sold, what they paid, and how many ships you have lost. With a jump goes the
+game's own note when it was boosted (``BoostUsed``). Of each
 line the fields named there are sent, with the time, the name of the journal
 file, the line's place in it and fingerprints of both. The site keeps them with
 the journals you upload, for you alone. The Account page's upload makes the same
@@ -57,7 +58,8 @@ the plugin keeps, in EDMC's settings on this PC, how much of each file the site 
 taken. If you ticked the box before version 0.17.0, whose words are the first to name codex
 entries, none is sent until you press OK in the settings with this tab before you; those of
 flights sent by then are looked for once, after that. The three numbers are held back in
-the same way if you ticked the box before its words named them (version 0.25.0). While the box is empty the window
+the same way if you ticked the box before its words named them (version 0.25.0), and so is the
+note that a jump was boosted (version 0.25.5): the jump is sent without it. While the box is empty the window
 says so, once each time EDMC runs, when you finish a sample, sell or die. Nothing is
 sent by that, and it is not said again once you have pressed OK with the box empty.
 

@@ -124,13 +124,16 @@ def test_the_plugin_and_the_site_agree_on_the_kinds_and_the_fields():
     assert set(plugin.EXPLORED) == KINDS
     assert plugin.EXPLORATION_READER == event_contract.EXPLORATION_READER
     assert plugin.EXPLORATION_READER in event_contract.EXPLORATION_READERS_TODAY
-    # The plugin sends deaths since v5, codex entries since v6 and the game's own count since v7.
+    # The plugin sends deaths since v5, codex entries since v6, the game's own count since v7 and
+    # that a jump was boosted since v8, which only the jumps of the last month are asked.
     # The fields of the others are those of v4, so nobody is asked to upload everything again: the
     # page's reader keeps its number.
-    assert {"edmc-plugin-exploration-v4", "edmc-plugin-exploration-v5", "edmc-plugin-exploration-v6"} < (
+    assert {"edmc-plugin-exploration-v4", "edmc-plugin-exploration-v5", "edmc-plugin-exploration-v6",
+            "edmc-plugin-exploration-v7"} < (
         event_contract.EXPLORATION_READERS_TODAY)
     assert (event_contract.EXPLORATION_READER, event_contract.JOURNAL_READER) == (
-        "edmc-plugin-exploration-v7", "journal-import-worker-v4")
+        "edmc-plugin-exploration-v8", "journal-import-worker-v4")
+    assert event_contract.PLUGIN_ONLY_FIELDS == {"FSDJump": (plugin.BOOSTED,)}
     # Of the line of a start of the game: three numbers, each from inside one part of it.
     assert plugin.EXPLORED[plugin.STATISTICS] == event_contract.STATISTICS_FIELDS == tuple(plugin.COUNTED_IN)
     assert set(plugin.COUNTED_IN.values()) == {"Exobiology", "Bank_Account"}
@@ -544,7 +547,7 @@ def test_who_ticked_the_box_before_its_words_named_the_count_sends_none_until_th
     choice, unread = plugin.ExploreChoice(lambda: config), plugin.Unread(lambda: config)
     assert choice.on() and choice.codex() and not choice.counts()
     plugin.tell_of_the_new(config, unread)
-    assert unread.text() == plugin.NEW_LINE_COUNTS
+    assert unread.text() == plugin.NEW_LINE_COUNTS + "\n" + plugin.NEW_LINE_BOOSTS
     out, _, _, clock = pc(tmp_path, site, config)
     out.one_round()
     assert sum(len(body["events"]) for body in bodies(site)) == ALL - 1 and counts_sent(site) == []
@@ -574,6 +577,75 @@ def test_ok_in_the_settings_puts_the_line_about_the_count_away(window, monkeypat
     assert plugin.NEW_LINE_COUNTS in unread.text() and not choice.counts()
     press_ok(monkeypatch, True)
     assert plugin.NEW_LINE_COUNTS not in unread.text() and choice.counts()
+
+
+# -- that a jump was boosted, which it did not cover before 0.25.5 ---------------------------------
+
+A_JUMP = next(line for line in JOURNAL.split(b"\r\n") if b'"FSDJump"' in line)
+# MADE UP: the real line with the game's own field put in, as Frontier's journal manual names it.
+BOOSTED_JUMP = JOURNAL.replace(A_JUMP, A_JUMP.replace(b'"FuelUsed"', b'"BoostUsed":3, "FuelUsed"'))
+
+
+def jumps_sent(site) -> list[dict]:
+    return [event["payload"] for body in bodies(site) for event in body["events"] if event["event_type"] == "FSDJump"]
+
+
+def test_with_a_boosted_jump_goes_the_games_note_and_the_site_keeps_it(tmp_path):
+    site, config = Site(), Settings(True)
+    pc(tmp_path, site, config, BOOSTED_JUMP)[0].one_round()
+    (jump,) = jumps_sent(site)
+    assert jump["BoostUsed"] == 3
+    assert event_contract.strip_payload("FSDJump", jump) == (jump, 0)
+    # A jump that was not boosted has no such field in the game's line, and gains none.
+    plain = Site()
+    pc(tmp_path, plain, config)[0].one_round()
+    assert jumps_sent(plain) == [{key: value for key, value in jump.items() if key != "BoostUsed"}]
+
+
+def test_who_ticked_the_box_before_its_words_named_the_boost_sends_the_jump_without_it_until_they_say_yes(tmp_path, window, monkeypatch):
+    site, config = Site(), FakeConfig(**{plugin.KEY_SETTING: "edfp_key", plugin.WORDS_SETTING: "4", plugin.EXPLORE_SETTING: plugin.YES,
+                                         plugin.DEATHS_SETTING: plugin.YES, plugin.CODEX_SETTING: plugin.YES, plugin.COUNTS_SETTING: plugin.YES})
+    choice, unread = plugin.ExploreChoice(lambda: config), plugin.Unread(lambda: config)
+    assert choice.on() and choice.counts() and not choice.boosts()
+    plugin.tell_of_the_new(config, unread)
+    assert unread.text() == plugin.NEW_LINE_BOOSTS and config.get_str(plugin.WORDS_SETTING) == plugin.WORDS
+    out, _, _, clock = pc(tmp_path, site, config, BOOSTED_JUMP)
+    out.one_round()
+    (jump,) = jumps_sent(site)
+    assert sum(len(body["events"]) for body in bodies(site)) == ALL and "BoostUsed" not in jump and jump["JumpDist"] and jump["FuelUsed"]
+    # OK pressed for another tab says nothing of it; with this one before them it does.
+    choice.choose(True, seen=False)
+    assert not choice.boosts()
+    choice.choose(True)
+    assert choice.boosts()
+    clock.now += 1000
+    plugin.queue_past_exploration([tmp_path / NAME], out, lambda text: None)
+    out.one_round()
+    assert [one.get("BoostUsed") for one in jumps_sent(site)] == [None, 3]
+    choice.choose(False)
+    assert not choice.boosts() and config.get_str(plugin.BOOSTS_SETTING) == ""
+
+
+def test_ok_in_the_settings_puts_the_line_about_the_boost_away(window, monkeypatch):
+    config = window.config
+    config.set(plugin.EXPLORE_SETTING, plugin.YES)
+    unread, choice = plugin.Unread(lambda: config), plugin.ExploreChoice(lambda: config)
+    plugin.tell_of_the_new(config, unread)
+    press_ok(monkeypatch, True, seen=False)
+    assert plugin.NEW_LINE_BOOSTS in unread.text() and not choice.boosts()
+    press_ok(monkeypatch, True)
+    assert plugin.NEW_LINE_BOOSTS not in unread.text() and choice.boosts()
+
+
+def test_the_settings_the_guide_and_the_page_name_the_boost():
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
+    for words in (plugin.SEND_EXPLORATION_MEANS, plugin.NEW_LINE_BOOSTS, guide, page.replace("’", "'")):
+        assert "the game's own note" in words and "boosted, with materials or by a star" in words
+    # The key that ticks the box for what another PC sends is a yes too, by the words above it.
+    offered = plugin.having("SENT_KINDS")[0]
+    assert "jumps and which of them were boosted" in offered.SENT_KINDS["exploration"][1] and "jumps and which of them were boosted" in page
+    assert "boosts" in plugin.SEND_EXPLORATION_SHORT and "(``BoostUsed``)" in " ".join(plugin.__doc__.split())
 
 
 # -- codex entries, which it did not cover before 0.17.0 -----------------------------------------

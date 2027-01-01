@@ -96,6 +96,8 @@ def explore_chosen(on: bool, seen: bool) -> None:
         _unread().take_back("codex")
     if _explore_choice().counts() or not _explore_choice().on():
         _unread().take_back("counts")
+    if _explore_choice().boosts() or not _explore_choice().on():
+        _unread().take_back("boosts")
     _show_unread()
 
 

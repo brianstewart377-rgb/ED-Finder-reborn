@@ -134,9 +134,6 @@ MOVED = re.compile(r"(-?\d{1,2}),(-?\d{1,2})\Z")
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
-# One line: its text, colour and place.
-Line = "tuple[str, str, int, int]"
-
 
 def found() -> bool:
     """Whether an overlay plugin is there, without loading it. Another plugin may have it loaded

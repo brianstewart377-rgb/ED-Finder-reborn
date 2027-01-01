@@ -20,6 +20,12 @@ burns another amount. So only the jumps count whose figure is within
 ``ALIKE`` times of the middle one of the newest three. A jump whose fuel
 the journal does not give counts as before.
 
+**The game says it surely where the plugin sent it.** A jump that was boosted has
+``BoostUsed`` in its line. It is sent by plugin 0.25.5 and later, for a member who
+said yes to it there, and by no upload. Such a jump is left out first, so that
+several of them in a row are never taken for how the ship burns fuel. Nothing in
+a line says that the field was left out, so the fuel is gone by as well.
+
 Bounded: the newest ``JUMPS_MAX`` jumps of the last ``LATELY``.
 """
 from __future__ import annotations
@@ -47,7 +53,7 @@ ALIKE: Final = 1.6
 JUMPS_SQL = """
 SELECT e.owner_commander_id AS commander_id, e.event_timestamp AS jumped_at,
        e.event_key->>'SystemAddress' AS system_id64, e.event_payload->>'JumpDist' AS jump_ly,
-       e.event_payload->>'FuelUsed' AS fuel_t
+       e.event_payload->>'FuelUsed' AS fuel_t, e.event_payload->>'BoostUsed' AS boosted
   FROM v3_private.journal_event e
  WHERE e.owner_account_id = $1 AND e.event_type = 'FSDJump'
  ORDER BY e.event_timestamp DESC
@@ -100,11 +106,16 @@ def _burn(row: Mapping[str, Any]) -> float | None:
     return fuel / length ** FUEL_POWER if math.isfinite(fuel) and fuel > 0 and length > 0 else None
 
 
+def _boosted(row: Mapping[str, Any]) -> bool:
+    """The game's own note, as the database gives the value in words: a number or a yes."""
+    return (row.get("boosted") or "").lower() not in ("", "0", "false", "null")
+
+
 def longest(jumps: Sequence[tuple[Mapping[str, Any], str]], boosting: Collection[str]) -> LongestJump | None:
-    """The longest of them that no star helped along and that burnt fuel as the
-    newest ones did; the newest of several. ``jumps`` are newest first."""
+    """The longest of them that was not boosted, that no star helped along and that burnt
+    fuel as the newest ones did; the newest of several. ``jumps`` are newest first."""
     counted = [(row, length, _burn(row)) for row, began in jumps
-               if began not in boosting and (length := _length(row["jump_ly"])) is not None]
+               if not _boosted(row) and began not in boosting and (length := _length(row["jump_ly"])) is not None]
     newest = sorted(burn for _, _, burn in counted[:NEWEST] if burn is not None)
     today = newest[len(newest) // 2] if newest else None
     best = None
