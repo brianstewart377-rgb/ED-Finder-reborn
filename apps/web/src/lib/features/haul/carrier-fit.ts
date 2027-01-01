@@ -67,7 +67,8 @@ export const FIT_SEARCH_LIMIT = 500_000;
  * together less what is aboard (never below nothing), added up; and that must
  * fit in `roomT`. Of the sets that fit, the answer is the one with the most
  * sites, then the least to put on, then the one whose sites come first in the
- * list.
+ * list. `always` is a site, by its id, that the page's top has said one load
+ * finishes: where it fits at all, only the sets that hold it are looked at.
  *
  * The search tries sites from the smallest load up and drops a branch as soon
  * as the room is spent, or as soon as it cannot catch up with the best set so
@@ -79,6 +80,7 @@ export function fitCarrier(
   stock: Readonly<Record<string, number>>,
   roomT: number,
   limit: number = FIT_SEARCH_LIMIT,
+  always: number | null = null,
 ): CarrierFit {
   const room = Math.max(0, Math.floor(roomT));
   const symbols = [
@@ -106,8 +108,11 @@ export function fitCarrier(
     ),
   );
   // Smallest load first; the list's order among equals.
+  const wanted = sites.findIndex((site) => site.id === always);
+  const held = wanted >= 0 && alone[wanted] <= room;
   const order = sites
     .map((_, index) => index)
+    .filter((index) => !held || index !== wanted)
     .sort((a, b) => alone[a] - alone[b] || a - b);
   // prefix[k]: the least the k smallest sites together could add.
   const prefix = [0];
@@ -184,7 +189,12 @@ export function fitCarrier(
     take(lines[index]);
     walk(position + 1, load);
   }
-  walk(0, 0);
+  if (held) {
+    picked.push(wanted);
+    // The best so far, should the search be stopped early.
+    consider(add(lines[wanted]));
+  }
+  walk(0, held ? alone[wanted] : 0);
 
   const inLoad = new Set(best);
   totals.fill(0);
@@ -214,6 +224,106 @@ export function fitCarrier(
     roomT: room,
     spareT: room - bestLoad,
     exact,
+  };
+}
+
+/** What of a site that was left out goes into the room the load leaves. */
+export interface RestSite {
+  id: number;
+  /** Tonnes of its goods put on. */
+  tonnes: number;
+  /** Tonnes it would take to finish it too. */
+  ofT: number;
+}
+
+/** The load with the room that was left filled up. */
+export interface FitRest {
+  /** One for each left-out site that gets something, in the order given. */
+  sites: RestSite[];
+  /** Everything to put on now, the whole sites' goods and the rest's, most
+   * first. */
+  load: FitLine[];
+  /** The tonnes in `load`. */
+  loadT: number;
+  /** The tonnes of it that are for the left-out sites. */
+  restT: number;
+  spareT: number;
+}
+
+/** "Fill the rest": goods of the sites that were left out, for the room the
+ * load leaves. The sites are taken in the order given, which is the page's, and
+ * of each its goods with the most to put on first, until the room is spent; the
+ * last good is cut to what fits. What is aboard counts once here too: a good
+ * the carriers hold enough of adds nothing. Null where nothing more goes on. */
+export function fillRest(
+  fit: CarrierFit,
+  sites: readonly FitSite[],
+  stock: Readonly<Record<string, number>>,
+): FitRest | null {
+  const held = (symbol: string): number =>
+    Object.hasOwn(stock, symbol) ? Math.max(0, Math.floor(stock[symbol])) : 0;
+  const state = new Map(fit.sites.map((site) => [site.id, site.state]));
+  /** What the sites taken so far need of each good. */
+  const needed = new Map<string, number>();
+  for (const site of sites)
+    if (state.get(site.id) === 'in')
+      for (const [symbol, amount] of Object.entries(site.needs))
+        if (amount > 0)
+          needed.set(symbol, (needed.get(symbol) ?? 0) + Math.floor(amount));
+  const toLoad = (symbol: string): number =>
+    Math.max(0, (needed.get(symbol) ?? 0) - held(symbol));
+
+  let room = fit.spareT;
+  const rest: RestSite[] = [];
+  for (const site of sites) {
+    if (room <= 0) break;
+    if (state.get(site.id) === 'in' || !state.has(site.id)) continue;
+    // What each good of it would add, on top of what is in the load by now.
+    const adds = Object.entries(site.needs)
+      .filter(([, amount]) => amount > 0)
+      .map(([symbol, amount]) => {
+        const before = toLoad(symbol);
+        const all = (needed.get(symbol) ?? 0) + Math.floor(amount);
+        const more = Math.max(0, all - held(symbol)) - before;
+        // Aboard already: it is this site's now, and not the next one's too.
+        if (more === 0) needed.set(symbol, all);
+        return { symbol, adds: more };
+      })
+      .filter((one) => one.adds > 0)
+      .sort((a, b) => b.adds - a.adds || (a.symbol < b.symbol ? -1 : 1));
+    let taken = 0;
+    for (const one of adds) {
+      const put = Math.min(one.adds, room);
+      if (put <= 0) break;
+      // So much more of it is to load: what is aboard is used up first.
+      needed.set(one.symbol, held(one.symbol) + toLoad(one.symbol) + put);
+      taken += put;
+      room -= put;
+    }
+    if (taken > 0)
+      rest.push({
+        id: site.id,
+        tonnes: taken,
+        ofT: adds.reduce((total, one) => total + one.adds, 0),
+      });
+  }
+  const restT = rest.reduce((total, one) => total + one.tonnes, 0);
+  if (restT === 0) return null;
+  const load = [...needed.keys()]
+    .map((symbol): FitLine => ({
+      symbol,
+      tonnes: toLoad(symbol),
+      needed: needed.get(symbol)!,
+      aboard: held(symbol),
+    }))
+    .filter((line) => line.tonnes > 0)
+    .sort((a, b) => b.tonnes - a.tonnes || (a.symbol < b.symbol ? -1 : 1));
+  return {
+    sites: rest,
+    load,
+    loadT: fit.loadT + restT,
+    restT,
+    spareT: fit.spareT - restT,
   };
 }
 

@@ -52,6 +52,8 @@ import {
   siteType,
   tripsAtHold,
   tripsLeft,
+  tripsTogether,
+  fewerTogether,
   whoseHold,
   STALE_AFTER_DAYS,
   systemGroups,
@@ -909,6 +911,66 @@ describe('what the page says of the trips left', () => {
     ]);
     expect(line.help).toMatch(/Test Commander One: 784 t, as of .+\./u);
     expect(line.help).toContain('press Send past journals in the plugin');
+    // One hauler is no choice between two: no "alone", and nothing together.
+    expect(line.either).toBe(false);
+    expect(line.together).toBeNull();
+  });
+
+  it('says of two haulers that each figure is one of them alone, and what both together fly', () => {
+    const holds = [784, 1_232].map((hold_size_t, place) => ({
+      commander_name: `Test Commander ${['One', 'Two'][place]}`,
+      hold_size_t,
+      hold_size_at: at,
+    }));
+    // 50,072 t: 63.9 loads of 784 t, 40.6 of 1,232 t, 24.8 of both.
+    const line = tripsLeft(50_072, 64, 784, at, holds, now);
+    expect(line.each).toEqual([
+      'Test Commander One 64 alone (hold 784 t)',
+      'Test Commander Two 41 alone (hold 1,232 t)',
+    ]);
+    expect(line.either).toBe(true);
+    expect(line.together).toBe('together, up to 25 each');
+    expect(line.help).toMatch(
+      /^Each of you carrying all of it alone, in your newest cargo ship, or both of you flying at the same time\. /u,
+    );
+    // One trip each is not "up to".
+    expect(tripsLeft(1_500, 2, 784, at, holds, now).together).toBe(
+      'together, 1 each',
+    );
+    // One of them does it in one trip: both flying is no fewer.
+    const short = tripsLeft(700, 1, 784, at, holds, now);
+    expect(short.together).toBeNull();
+    expect(short.help).toMatch(
+      /^Each of you carrying all of it alone, in your newest cargo ship\. /u,
+    );
+  });
+
+  it('says of a third whose hold is not known that it is no way to fly it', () => {
+    const holds = [784, 4, 1_232].map((hold_size_t, place) => ({
+      commander_name: `Test Commander ${['One', 'Two', 'Three'][place]}`,
+      hold_size_t,
+      hold_size_at: at,
+    }));
+    const line = tripsLeft(50_072, 64, 784, at, holds, now);
+    expect(line.each).toEqual([
+      'Test Commander One 64 alone (hold 784 t)',
+      'Test Commander Three 41 alone (hold 1,232 t)',
+    ]);
+    expect(line.together).toBe('together, up to 25 each');
+    expect(line.notKnown).toEqual([
+      'Test Commander Two not known (only a 4 t ship seen so far)',
+    ]);
+  });
+
+  it('counts the trips of several at once at their holds added up, haulers only', () => {
+    expect(tripsTogether(50_072, [784, 1_232])).toBe(25);
+    expect(tripsTogether(2_016, [784, 1_232])).toBe(1);
+    expect(tripsTogether(2_017, [784, 1_232])).toBe(2);
+    expect(tripsTogether(100, [])).toBeNull();
+    // A small ship's few tonnes are not counted in.
+    expect(fewerTogether(7_840, [784, 6])).toBeNull();
+    expect(fewerTogether(7_840, [784, 784, 6])).toBe(5);
+    expect(fewerTogether(7_840, [784])).toBeNull();
   });
 });
 

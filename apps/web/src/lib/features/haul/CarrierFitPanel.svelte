@@ -13,14 +13,18 @@
   } from '$lib/api/client';
   import { asOf, buildNames, carrierLabel, siteType, tonnes } from './haul';
   import { Check } from '@lucide/svelte';
+  import { inARow } from '$lib/words/in-a-row';
+  import { carrierToBringTo } from './bring-to';
   import { jumpsTo } from './carrier-fuel';
   import CarrierFuelLine from './CarrierFuelLine.svelte';
-  import type { LoadToBuy } from './load-to-buy';
+  import { loadTable, type LoadToBuy } from './load-to-buy';
   import LoadByLoad from './LoadByLoad.svelte';
+  import { SMALL } from './loads';
   import {
     aboardAll,
     carrierRoom,
     carrierStock,
+    fillRest,
     fitCarrier,
     fitSites,
     isUnfinished,
@@ -40,6 +44,7 @@
     systemName,
     places = [],
     shown = true,
+    named = null,
     onwhere,
     onload,
   }: {
@@ -50,20 +55,41 @@
     places?: readonly HaulCarrierPlace[];
     /** Whether the panel is open. */
     shown?: boolean;
+    /** What the page's top says one load finishes: the build, by market
+     * number, and the carrier to load, or each of them. The panel opens on
+     * that, so that the two say the same. */
+    named?: { build: number; carriers: readonly string[] } | null;
     onwhere?: (markets: number[], carrierId: string) => void;
     /** Opens Where to buy for one load of many. */
     onload?: (load: LoadToBuy) => void;
   } = $props();
 
-  // The carrier asked about: the one the member picked, else the first whose
-  // room is known, else the first. Or all of them, with the goods shared out:
-  // only where it is known how much each can hold.
+  // The carrier asked about: the one the member picked, else the one the top
+  // names, else the first whose room is known, else the first. Or all of them,
+  // with the goods shared out: only where it is known how much each can hold.
   const ALL = 'all';
-  let picked = $state<string | null>(null);
+  // What was picked here holds for what the top named then: once it names
+  // another build or carrier, the panel opens on that.
+  const namedKey = $derived(
+    named ? `${named.build}:${named.carriers.join(',')}` : '',
+  );
+  let pressed = $state.raw<{
+    for: string;
+    carrier: string | null;
+    apart: number | null;
+  }>({ for: '', carrier: null, apart: null });
+  const now = $derived(pressed.for === namedKey ? pressed : null);
+  const picked = $derived(now?.carrier ?? null);
+  const apart = $derived(now?.apart ?? null);
+  /** One load of each carrier finishes the build, and nothing was picked. */
+  const each = $derived(
+    picked === null && named !== null && named.carriers.length > 1,
+  );
   const rooms = $derived(carriers.map(carrierRoom));
   const canShare = $derived(carriers.length > 1 && !rooms.includes(null));
   const carrier = $derived(
     carriers.find((one) => one.carrier_id === picked) ??
+      carriers.find((one) => one.carrier_id === named?.carriers[0]) ??
       carriers.find((one) => carrierRoom(one) !== null) ??
       carriers[0] ??
       null,
@@ -90,7 +116,7 @@
   const stock = $derived(held(carriers));
   const fit = $derived(
     carrier && room !== null && open.length > 0
-      ? fitCarrier(fitSites(open), stock, room)
+      ? fitCarrier(fitSites(open), stock, room, undefined, named?.build)
       : null,
   );
   const rows = $derived(
@@ -98,6 +124,34 @@
   );
   const inLoad = $derived(rows.filter((row) => row.site.state === 'in'));
   const leftOut = $derived(rows.filter((row) => row.site.state !== 'in'));
+  // "Fill the rest": goods of the sites that were left out, for the room the
+  // whole sites leave, in the order the sites have on the page. Offered where
+  // that room is worth a stop, and put on when the member asks for it.
+  const rest = $derived(
+    fit && capacity !== null && fit.spareT >= capacity * SMALL
+      ? fillRest(fit, fitSites(open), stock)
+      : null,
+  );
+  // Asked for with this carrier and these whole sites: another load is asked
+  // about anew.
+  const restKey = $derived(
+    `${carrier?.carrier_id}:${inLoad.map((row) => row.site.id).join(',')}`,
+  );
+  let fillsRest = $state<string | null>(null);
+  const filled = $derived(fillsRest === restKey ? rest : null);
+  const restOf = (id: number) =>
+    filled?.sites.find((site) => site.id === id) ?? null;
+  /** "14,781 t of the 21,295 t still to load for Ferrari Landing (69%)". */
+  const restText = $derived(
+    inARow(
+      (rest?.sites ?? []).map((site) => {
+        const build = open.find((one) => one.market_id === site.id);
+        return `${tonnes(site.tonnes)} of the ${tonnes(site.ofT)} still to load for ${build ? siteName(build) : 'a site'} (${Math.floor((site.tonnes / site.ofT) * 100)}%)`;
+      }),
+    ),
+  );
+  const loadNow = $derived(filled?.load ?? fit?.load ?? []);
+  const loadNowT = $derived(filled?.loadT ?? fit?.loadT ?? 0);
   const others = $derived(carriers.filter((one) => one !== carrier));
   /** What the sites in the load need and another carrier has. */
   const onOthersT = $derived.by(() => {
@@ -131,9 +185,12 @@
   const shares = $derived(
     canShare &&
       open.length > 0 &&
-      (picked === ALL || (picked === null && inLoad.length === 0)),
+      (picked === ALL || each || (picked === null && inLoad.length === 0)),
   );
-  let apart = $state<number | null>(null);
+  /** The goods of this one build are shared out, and not those of all. */
+  const sharedAlone = $derived(
+    each ? (open.find((one) => one.market_id === named?.build) ?? null) : null,
+  );
   const alone = $derived(
     leftOut.find((row) => row.site.id === apart)?.build ?? null,
   );
@@ -156,9 +213,25 @@
     return `${count} of the ${of} sites`;
   }
 
-  function pick(which: string): void {
-    picked = which;
-    apart = null;
+  function pick(which: string | null): void {
+    pressed = { for: namedKey, carrier: which, apart: null };
+    fillsRest = null;
+  }
+  function takeApart(which: number | null): void {
+    pressed = { for: namedKey, carrier: picked, apart: which };
+  }
+
+  /** Where to buy for the whole sites and the rest together: the goods of
+   * this one load, to the tonne. */
+  function whereForAll(): void {
+    if (!carrier || !filled) return;
+    onload?.({
+      about: `A full load for ${name}`,
+      needs: loadTable(filled.load, goodNames),
+      system: open.find((build) => build.system_id64)?.system_id64 ?? null,
+      bringTo: carrierToBringTo(place),
+      found: null,
+    });
   }
 
   function siteName(build: HaulBuild): string {
@@ -236,7 +309,20 @@
       </fieldset>
     {/if}
     {#if shares}
-      {@render loads(open, carriers)}
+      {#if named && named.carriers.length > 1 && open.length > 1}
+        <p>
+          <button
+            type="button"
+            class="secondary-button"
+            onclick={() => pick(sharedAlone ? ALL : null)}
+            data-testid="haul-fit-each"
+            >{sharedAlone
+              ? `All ${open.length} sites`
+              : `Only ${siteName(open.find((one) => one.market_id === named.build) ?? open[0])}`}</button
+          >
+        </p>
+      {/if}
+      {@render loads(sharedAlone ? [sharedAlone] : open, carriers)}
     {:else if room === null || capacity === null}
       <p class="state-copy" data-testid="haul-fit-no-room">
         Haul does not know how much {name} can hold yet. It learns that when you open
@@ -248,7 +334,7 @@
           <button
             type="button"
             class="secondary-button"
-            onclick={() => (apart = null)}
+            onclick={() => takeApart(null)}
             data-testid="haul-fit-whole"
             >Back to the sites that fit whole</button
           >
@@ -279,7 +365,11 @@
         </p>
       {:else if fit}
         <p class="fit-result" role="status" data-testid="haul-fit-result">
-          {#if fit.loadT === 0}
+          {#if filled}
+            Load <strong>{tonnes(filled.loadT)}</strong> to finish
+            {sitesText(inLoad.length, open.length)} and fill the rest: {restText}.
+            That leaves {tonnes(filled.spareT)} of room.
+          {:else if fit.loadT === 0}
             Nothing to load: {onOthers
               ? 'what is on your carriers'
               : 'what is already aboard'} covers {sitesText(
@@ -294,12 +384,33 @@
           {/if}
           {onOthers ?? ''}
         </p>
+        {#if filled}
+          <p class="fit-rest" data-testid="haul-fit-rest">
+            <button
+              type="button"
+              class="secondary-button"
+              onclick={() => (fillsRest = null)}
+              data-testid="haul-fit-rest-undo"
+              >Only the sites that fit whole</button
+            >
+          </p>
+        {:else if rest}
+          <p class="fit-rest" data-testid="haul-fit-rest">
+            <span>The room that is left takes {restText}.</span>
+            <button
+              type="button"
+              class="secondary-button"
+              onclick={() => (fillsRest = restKey)}
+              data-testid="haul-fit-fill-rest">Fill the rest</button
+            >
+          </p>
+        {/if}
         {#if place && jumps}
           <CarrierFuelLine
             carrier={place}
             way={`To ${systemName}: ${jumps}`}
             to={systemName}
-            loadT={fit.loadT}
+            loadT={loadNowT}
           />
         {/if}
         {#if !fit.exact}
@@ -325,7 +436,7 @@
             {/each}
           </ul>
         {/if}
-        {#if fit.load.length > 0}
+        {#if loadNow.length > 0}
           <h3>What to load</h3>
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div
@@ -348,7 +459,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each fit.load as line (line.symbol)}
+                {#each loadNow as line (line.symbol)}
                   <tr data-testid={`haul-fit-good-${line.symbol}`}>
                     <th scope="row"
                       >{goodNames.get(line.symbol) ?? line.symbol}</th
@@ -362,21 +473,23 @@
               <tfoot>
                 <tr>
                   <th scope="row" colspan="3">Total to load</th>
-                  <td data-testid="haul-fit-load-total">{tonnes(fit.loadT)}</td>
+                  <td data-testid="haul-fit-load-total">{tonnes(loadNowT)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
-          {#if onwhere && fit.loadT > 0}
+          {#if onwhere && loadNowT > 0}
             <p>
               <button
                 type="button"
                 class="secondary-button"
                 onclick={() =>
-                  onwhere(
-                    inLoad.map((row) => row.build.market_id),
-                    carrier.carrier_id,
-                  )}
+                  filled
+                    ? whereForAll()
+                    : onwhere(
+                        inLoad.map((row) => row.build.market_id),
+                        carrier.carrier_id,
+                      )}
                 data-testid="haul-fit-where"
               >
                 Where to buy this load
@@ -395,13 +508,16 @@
                   >{/if}
                 <span class="fit-meta">needs {tonnes(row.site.leftT)}</span>
                 <span class="fit-why">
-                  {#if row.site.state === 'too-big'}
+                  {#if restOf(row.site.id)}
+                    {tonnes(restOf(row.site.id)!.tonnes)} of it is in this load: the
+                    rest of the room.
+                  {:else if row.site.state === 'too-big'}
                     Does not fit: {tonnes(row.site.loadT)} to load, and the room is
                     {tonnes(room)}.
                     <button
                       type="button"
                       class="fit-apart"
-                      onclick={() => (apart = row.site.id)}
+                      onclick={() => takeApart(row.site.id)}
                       data-testid={`haul-fit-apart-${row.site.id}`}
                       >Take it load by load</button
                     >
@@ -420,8 +536,12 @@
             A site fits when the carrier can hold everything it still needs.
             What your carriers already hold is counted once, so sites that need
             the same goods share it. Haul picks the sites that finish together:
-            the most of them, then the least to load. Only the ticked builds in {systemName}
-            are looked at.
+            the most of them, then the least to load. Where the top of the page
+            says that one load finishes a build, that build is always in it,
+            ticked or not. Apart from that one, only the ticked builds in {systemName}
+            are looked at. Fill the rest puts goods of the sites that were left out
+            into the room that remains, in the order of the list and the most of a
+            good first.
           </p>
         </details>
       {/if}
@@ -491,6 +611,13 @@
     font-size: 1.7rem;
     line-height: 1;
     text-shadow: var(--number-glow);
+  }
+  /* What the room that is left would take, and the key that puts it on. */
+  .fit-rest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
   }
   .fit-sites {
     display: grid;

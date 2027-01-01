@@ -199,7 +199,7 @@ if WHOLE:
     from edfinder_this_pc import ThisPC
     from edfinder_unsold import Unsold
     from edfinder_watcher import Watcher
-    from edfinder_window import _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
+    from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
         _life_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
@@ -264,6 +264,7 @@ def plugin_start3(plugin_dir: str) -> str:
         wiring._route.sampled = functools.partial(wiring._life.sampled_here, route.SampledThere)
         wiring._route.kinds = KIND_NAMES
         wiring._route.on_sampled = wiring._life.elsewhere
+        wiring._route.on_copied = lambda: wiring._ui.update(to_sell_at=None)
     if wiring._over is not None:
         wiring._life.on_note = wiring._over.note
     wiring._sender.start()
@@ -358,6 +359,7 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         _show_site()
     if not is_beta:
         wiring._sell_here(entry)
+        _arrived(entry)
         _at_the_map(entry)
     _say_not_sent(entry, is_beta)
     # Heard of while they were docking.
@@ -366,8 +368,14 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
 
 
 def dashboard_entry(cmdr: str, is_beta: bool, entry: dict) -> None:
-    """Status.json, each time the game has written it anew. Only the SRV's warning reads it, and
-    nothing of it is sent. It comes often: edfinder_srv.py drops at once what says nothing new."""
+    """Status.json, each time the game has written it anew. The SRV's warning reads it, and the note of
+    what they leave behind as the drive charges for a jump; nothing of it is sent. It comes often:
+    edfinder_srv.py and edfinder_life.py drop at once what says nothing new."""
+    if wiring._life is not None and not is_beta:
+        try:
+            wiring._life.status(entry)
+        except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
+            logger.exception("ED-Finder: could not read whether the drive is charging")
     if wiring._srv is not None and not is_beta:
         try:
             wiring._srv.status(entry)

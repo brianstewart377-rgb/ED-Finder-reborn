@@ -955,7 +955,7 @@ def test_edmc_hands_over_status_and_journal_and_the_window_says_one_line(monkeyp
     monkeypatch.setattr(plugin, "_ui", {"srv": line_, "frame": types.SimpleNamespace(after=lambda ms, work: after.append(work))})
     unsold = plugin.Unsold()
     for name, value in (("_srv", srv.Srv(lambda: config, Clock(0.0), plugin._show_srv)), ("_unsold", unsold),
-                        ("_life", types.SimpleNamespace(shown_fid=lambda: MY_FID, follow=lambda fid: None)),
+                        ("_life", types.SimpleNamespace(shown_fid=lambda: MY_FID, follow=lambda fid: None, status=lambda entry: None)),
                         ("_explore_choice", lambda: types.SimpleNamespace(on=lambda: True, deaths=lambda: True)),
                         ("_watcher", plugin.Watcher()), ("_tracker", None), ("_route", None), ("_target", None)):
         monkeypatch.setattr(plugin.wiring, name, value)
