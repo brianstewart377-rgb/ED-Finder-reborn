@@ -96,6 +96,12 @@
   );
 </script>
 
+{#snippet then()}
+  {#each view.then as row (row.key)}
+    <SignedSystem {row} {picked} {onpick} />
+  {/each}
+{/snippet}
+
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the page resolves it -->
 {#if hauling.visitor === 'checking'}
   <p class="quiet" role="status">Checking your sign-in…</p>
@@ -125,7 +131,8 @@
 {:else}
   <dl class="figures">
     <div>
-      <dt>Still to buy</dt>
+      <!-- Haul's own figure of that name is of all that counts there. -->
+      <dt>{list ? 'To buy on this list' : 'Still to buy'}</dt>
       <dd data-testid="map-to-buy">
         {view.toBuy ??
           (waits
@@ -209,6 +216,7 @@
         {#each view.next as row (row.key)}
           <SignedSystem {row} {picked} {onpick} />
         {/each}
+        {@render then()}
       </ol>
       {#if list?.searched && buying?.left.length}
         <p class="quiet after" data-buying-left>
@@ -226,13 +234,14 @@
     {:else if !waits}
       <p class="quiet" data-testid="map-no-stops">
         {list
-          ? `${counted(list.done, 'stop')} done: nothing is left to buy on this list.`
+          ? `${counted(list.done, 'shop')} done: nothing is left to buy on this list.`
           : gone
             ? 'The stations from Haul are no longer kept in this tab.'
             : failed.includes('stops')
               ? 'Not known just now.'
               : 'No stops yet: Haul looks for where to buy what your builds need.'}
       </p>
+      {#if view.then.length}<ol class="next after">{@render then()}</ol>{/if}
       <div class="look"><Key href={haulHref}>Where to buy</Key></div>
     {/if}
   </section>

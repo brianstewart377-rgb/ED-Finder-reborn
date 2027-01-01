@@ -20,7 +20,7 @@ import {
   keepStations,
   reloadStations,
 } from '$lib/features/haul/kept-stations';
-import type { StationToBuyAt } from '$lib/galaxy-map/where-to-buy';
+import type { BringTo, StationToBuyAt } from '$lib/galaxy-map/where-to-buy';
 import {
   fakeMaps,
   resetFakeMaps,
@@ -108,7 +108,11 @@ const STATIONS: StationToBuyAt[] = [
   ...one,
 }));
 /** What Show on map in Haul does. */
-const hand = (stations = STATIONS, shopper?: string) =>
+const hand = (
+  stations = STATIONS,
+  shopper?: string,
+  then?: readonly BringTo[],
+) =>
   keepStations('account-a', 'load', {
     searchedAt: later(-30),
     changed: false,
@@ -121,6 +125,7 @@ const hand = (stations = STATIONS, shopper?: string) =>
     stations,
     places: PLACES,
     ...(shopper ? { shopper } : {}),
+    ...(then ? { then } : {}),
   });
 const sent = (
   done = 0,
@@ -404,7 +409,7 @@ describe('the Hauling view', () => {
       /^The list in EDMC of Test Commander One, sent at/u,
     );
     expect(document.querySelector('[data-map-note="stop"]')).toHaveTextContent(
-      '1 of 2 is done.',
+      '1 of 2 shops is done.',
     );
     for (const other of [
       api.getHaulSites,
@@ -452,6 +457,23 @@ describe('the Hauling view', () => {
     const card = await screen.findByRole('region', { name: 'Deriv-Dar' });
     expect(card).toHaveTextContent('Stop 2');
     expect(card).not.toHaveTextContent('Stop 1');
+  });
+
+  it('ends the list with where the goods go, and says of what it is to buy', async () => {
+    hand(STATIONS, undefined, [
+      { id64: '77', name: 'Test System', market: 11, station: 'ABC-011' },
+    ]);
+    open('/map?buy=load');
+    await theMap();
+    await read();
+    expect(next()).toHaveLength(3);
+    // The carrier is about to jump: it is where it goes by then.
+    expect(next().at(-1)).toMatch(
+      /Then to ABC-011 *in Alioth after \d\d:\d\d/u,
+    );
+    expect(toBuy()).toBe('4,864 t');
+    expect(screen.getByText('To buy on this list')).toBeVisible();
+    expect(screen.queryByText('Still to buy')).toBeNull();
   });
 
   it('begins where the one is that the search was made for, and says who', async () => {
@@ -590,7 +612,8 @@ describe('with little to show', () => {
       'href',
       '/build/haul',
     );
-    // What the builds need is known all the same.
+    // What the builds need is known all the same: it is the figure that Haul has.
+    expect(screen.getByText('Still to buy')).toBeVisible();
     expect(toBuy()).toBe('8,297 t');
     expect(many('stop')).toBe('none');
   });
@@ -612,7 +635,7 @@ describe('with little to show', () => {
     open(HAULING);
     await theMap();
     expect(await screen.findByTestId('map-no-stops')).toHaveTextContent(
-      '2 stops done: nothing is left to buy on this list.',
+      '2 shops done: nothing is left to buy on this list.',
     );
   });
 

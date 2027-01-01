@@ -233,7 +233,10 @@ describe('which stops', () => {
     const turned = sent({ done: 0, stops: [three, two, one, end] });
     for (const asked of [false, true]) {
       const found = list(
-        { ...BUYING, then: [{ id64: '5', name: 'Test Place', market: 1 }] },
+        {
+          ...BUYING,
+          then: [{ id64: '5', name: 'Test Place', market: 1, station: null }],
+        },
         [turned],
         asked,
       )!;
@@ -243,7 +246,12 @@ describe('which stops', () => {
         [3, 'Davy Terminal'],
       ]);
       expect(found.then).toEqual([
-        { id64: '1109989017963', name: 'Alioth', market: 7 },
+        {
+          id64: '1109989017963',
+          name: 'Alioth',
+          market: 7,
+          station: 'ABC-011',
+        },
       ]);
     }
   });
@@ -357,7 +365,14 @@ describe('which stops', () => {
     expect(found).toMatchObject({
       from: 'edmc',
       done: 1,
-      then: [{ id64: '1109989017963', name: 'Alioth', market: 7 }],
+      then: [
+        {
+          id64: '1109989017963',
+          name: 'Alioth',
+          market: 7,
+          station: 'ABC-011',
+        },
+      ],
     });
     expect(found.stops.map(({ number, name }) => [number, name])).toEqual([
       [2, 'Daedalus'],
@@ -413,7 +428,7 @@ describe('the stops on the map', () => {
       given({ list: list(null, [sent()]), places: { '1109989017963': SOL } }),
     );
     expect(row(view, 'stop').note).toBe(
-      '1 of 3 is done. Not on the map, as ED-Finder does not know where they are: Sol, Sol.',
+      '1 of 3 shops is done. Not on the map, as ED-Finder does not know where they are: Sol, Sol.',
     );
     expect(view.next[0].words).toContain('not on the map');
   });
@@ -442,7 +457,9 @@ describe('the way', () => {
   /** Haul's search for a load of carrier 11, which was in Alioth then. */
   const forCarrier = list({
     ...BUYING,
-    then: [{ id64: '1109989017963', name: 'Alioth', market: 11 }],
+    then: [
+      { id64: '1109989017963', name: 'Alioth', market: 11, station: 'ABC-011' },
+    ],
   });
 
   it('goes from where they are, by each stop once for a system, to where Haul says the goods go', () => {
@@ -583,6 +600,80 @@ describe('the way', () => {
     expect(along(haulingView(given({ me: ME, list: done })))).toEqual([
       40, -20.66,
     ]);
+  });
+});
+
+describe('the end of the list', () => {
+  const end = (more: Partial<HaulingGiven>) =>
+    haulingView(given({ me: ME, ...more })).then.map(
+      ({ name, words, sign, id64, copy }) => [name, words, sign, id64, copy],
+    );
+  const to = (station: string, market: number) =>
+    list({
+      ...BUYING,
+      then: [{ id64: '1109989017963', name: 'Alioth', market, station }],
+    });
+  const there = (more: Partial<HaulCarrierPlace> = {}) => ({
+    ready: true,
+    carriers: [carrier(11, '21', { x: 0, y: 0, z: 90 }, more)],
+  });
+  const jump = (at: string) => ({
+    jump: { system_id64: '23', system_name: 'Achenar', leaves_at: at },
+  });
+
+  it('says where the goods go: the carrier by its name, where it is now', () => {
+    expect(end({ list: to('ABC-011', 11), carriers: there() })).toEqual([
+      [
+        'Then to ABC-011',
+        'in Test System 21',
+        'carrier',
+        '21',
+        'Test System 21',
+      ],
+    ]);
+    // Not among the carriers that are known: where the list has it.
+    expect(end({ list: to('ABC-099', 99), carriers: there() })).toEqual([
+      ['Then to ABC-099', 'in Alioth', 'carrier', '1109989017963', 'Alioth'],
+    ]);
+  });
+
+  it('says where a carrier is about to jump to, and when', () => {
+    expect(
+      end({ list: to('ABC-011', 11), carriers: there(jump(minutes(12))) }),
+    ).toEqual([
+      [
+        'Then to ABC-011',
+        expect.stringMatching(/^in Achenar after \d\d:16$/u),
+        'carrier-next',
+        '23',
+        'Achenar',
+      ],
+    ]);
+    // Its time is over, and nobody has seen it there.
+    expect(
+      end({
+        list: to('ABC-011', 11),
+        carriers: there(jump(minutes(-4))),
+      })[0][1],
+    ).toMatch(/^in Achenar, where it was to jump at \d\d:00$/u);
+  });
+
+  it('is the building site by its name, and nothing where it is not known', () => {
+    expect(end({ list: to('Test Landing', 8) })).toEqual([
+      [
+        'Then to Test Landing',
+        'in Alioth',
+        'building',
+        '1109989017963',
+        'Alioth',
+      ],
+    ]);
+    expect(end({ list: list(BUYING) })).toEqual([]);
+    expect(end({ list: null })).toEqual([]);
+    // Also once everything is bought.
+    expect(end({ list: list(null, [sent({ done: 3 })]) })[0][0]).toBe(
+      'Then to ABC-011',
+    );
   });
 });
 
