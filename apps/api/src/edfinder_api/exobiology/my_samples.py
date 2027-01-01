@@ -1178,6 +1178,10 @@ async def _taken(connection: asyncpg.Connection, account_id: uuid.UUID, commande
     """What this commander's last death took, while it is told of. Only then is a hole
     in their journals looked for before that death, as the flight log does it
     (``lost_in``): what was on board before one may have been sold in it."""
+    death = mine.last_death
+    if death is None or read_to is None or read_to - death.at > TOLD_FOR:
+        # An old death is most of them: nothing more is worked out for it.
+        return None
     found = to_tell_taken(taken(rows, mine, said), read_to)
     if found is None:
         return None
