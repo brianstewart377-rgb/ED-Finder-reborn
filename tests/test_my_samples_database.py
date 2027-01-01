@@ -136,9 +136,9 @@ def test_both_deaths_of_an_evening_are_read_as_the_lines_say_and_agree_with_the_
     log, there = on_a_pool(site, elsewhere)
     assert [log[at].samples for at in died] == [3, 2] and log[died[0]].worth_cr == first["worth_cr"]
     # To the target list none of them is sampled: the four planets are to be sampled again.
-    left = {(int(one["system_id64"]), one["body_id"]) for each in (first, second) for one in each["samples"]
-            if not one["taken_again"]}
-    assert there.kept == {} and there.lost == left and len(left) == 4
+    left = {one["body_name"] for each in (first, second) for one in each["samples"] if not one["taken_again"]}
+    places = {(int(place[0]), place[1]): f"{place[2]} {place[3]}" for place in (j.YU_P_D4, j.WU_F_A2, j.WU_F_A3, j.YR_U_3)}
+    assert there.kept == {} and {places[one] for one in there.lost} == left == set(places.values())
     assert all(one["taken"] == [] for one in holdings(site, upload.THEIRS))
 
 
