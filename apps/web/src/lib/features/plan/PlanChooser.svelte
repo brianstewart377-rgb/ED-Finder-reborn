@@ -544,7 +544,17 @@
   }
   .plan-choose-ways {
     display: flex;
+    /* The key to the next system can name a commander: on a phone it goes
+       under the other two, and a long name goes over two lines. */
+    flex-wrap: wrap;
+    min-width: 0;
     gap: 0.5rem;
+  }
+  .plan-choose-ways :global(.kit-key.main) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+    white-space: normal;
   }
   .plan-choose-only {
     display: flex;
