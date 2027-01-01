@@ -929,6 +929,23 @@ describe('what the page says of the trips left', () => {
     );
   });
 
+  it('says of a third whose hold is not known that it is no way to fly it', () => {
+    const holds = [784, 4, 1_232].map((hold_size_t, place) => ({
+      commander_name: `Test Commander ${['One', 'Two', 'Three'][place]}`,
+      hold_size_t,
+      hold_size_at: at,
+    }));
+    const line = tripsLeft(50_072, 64, 784, at, holds, now);
+    expect(line.each).toEqual([
+      'Test Commander One 64 alone (hold 784 t)',
+      'Test Commander Three 41 alone (hold 1,232 t)',
+    ]);
+    expect(line.together).toBe('together, up to 25 each');
+    expect(line.notKnown).toEqual([
+      'Test Commander Two not known (only a 4 t ship seen so far)',
+    ]);
+  });
+
   it('counts the trips of several at once at their holds added up, haulers only', () => {
     expect(tripsTogether(50_072, [784, 1_232])).toBe(25);
     expect(tripsTogether(2_016, [784, 1_232])).toBe(1);

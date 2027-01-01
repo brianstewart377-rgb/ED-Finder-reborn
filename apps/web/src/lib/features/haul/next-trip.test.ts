@@ -349,7 +349,7 @@ describe('one load of a carrier that finishes a build', () => {
       "One load of Test Commander One's carrier finishes it.",
     );
     expect(words.where).toBe(
-      `${build.needs.goods.filter((one) => one.to_buy > 0).length} goods, 15,661 t, are still to buy. It has 24,660 t free.`,
+      `${build.needs.goods.filter((one) => one.to_buy > 0).length} goods, 15,661 t, are still to buy. It has 24,660 t free. Bring the 200 t on Test Commander Two's carrier too.`,
     );
     // No ship's trip is promised there: no hold is known at all.
     expect(tripWords(nextTrip(build.needs, recorded))).toBeNull();
@@ -390,6 +390,29 @@ describe('one load of a carrier that finishes a build', () => {
     ).toBe(
       'One load of ABC-012 finishes it. 2 goods, 21,295 t, are still to buy. It has 25,000 t free.',
     );
+  });
+
+  it('says what has to come from another carrier too', () => {
+    const on = (by: Record<string, number>) => [
+      good('Steel', 12_000),
+      // 1,000 t is left of it, and 700 t is aboard somewhere.
+      { ...good('Titanium', 1_000), to_buy: 300, by_carrier: by },
+    ];
+    const both = [room(OF_ONE, ONE, 25_000), room(OF_TWO, TWO, 25_000)];
+    const start = `One load of ${ONE}'s carrier finishes it. 2 goods, 12,300 t, are still to buy. It has 25,000 t free.`;
+    expect(said(on({ [OF_ONE]: 700 }), both)).toBe(start);
+    expect(said(on({ [OF_TWO]: 700 }), both)).toBe(
+      `${start} Bring the 700 t on ${TWO}'s carrier too.`,
+    );
+    expect(said(on({ [OF_ONE]: 500, [OF_TWO]: 200 }), both)).toBe(
+      `${start} Bring the 200 t on ${TWO}'s carrier too.`,
+    );
+    // The one to load is the one with the goods: nothing else has to come.
+    expect(said(on({ [OF_TWO]: 700 }), both, TWO)).not.toContain('Bring');
+    const third = { ...room('3700000013', null, null), callsign: 'ABC-013' };
+    expect(
+      said(on({ [OF_TWO]: 400, '3700000013': 300 }), [...both, third]),
+    ).toBe(`${start} Bring the 700 t on your other carriers too.`);
   });
 
   it('says one load of each where neither has the room alone', () => {

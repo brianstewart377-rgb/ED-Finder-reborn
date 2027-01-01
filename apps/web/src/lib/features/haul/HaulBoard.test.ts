@@ -355,6 +355,22 @@ describe('the Haul page', () => {
     );
   });
 
+  it('says last of whom no hold is known, after the ways to fly it', async () => {
+    const answer: HaulAnswer = {
+      ...answerFor(784),
+      commanders: [257, 6, 784].map((hold_size_t, place) => ({
+        commander_name: `Test Commander ${['One', 'Two', 'Three'][place]}`,
+        hold_size_t,
+        hold_size_at: '2026-06-06T10:00:00Z',
+      })),
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-trips')).toHaveTextContent(
+      /\(hold 257 t\), or Test Commander Three \d+ alone \(hold 784 t\), or together, up to \d+ each, Test Commander Two not known \(only a 6 t ship seen so far\)$/u,
+    );
+  });
+
   it('does not count trips at a commander whose only ship seen has a small hold, and says so', async () => {
     const answer: HaulAnswer = {
       ...answerFor(784),
@@ -2816,6 +2832,176 @@ describe('the Haul page', () => {
       expect(panel.getByTestId('haul-fit-rest')).toHaveTextContent(
         /^The room that is left takes 1,000 t of the 2,117 t still to load for Test Site [AB] \(47%\)\. Fill the rest$/u,
       );
+    });
+
+    describe('opens on what the top has named', () => {
+      const owned = (answer: HaulAnswer, owner: 'F1' | 'F2'): HaulAnswer => ({
+        ...answer,
+        my_commanders: [
+          { journal_fid: 'F1', commander_name: 'Test Commander One' },
+          { journal_fid: 'F2', commander_name: 'Test Commander Two' },
+        ],
+        builds: answer.builds.map((build) => ({
+          ...build,
+          journal_fid: owner,
+        })),
+      });
+      const { small, big } = sizes(fillable([carrierOf(0)]));
+      const press = (market: number) =>
+        fireEvent.click(screen.getByTestId(`haul-build-${market}`));
+      const top = () => screen.getByTestId('haul-next');
+
+      it('loads the carrier that is named, of two with the room, until another is picked', async () => {
+        vi.mocked(api.getHaul).mockResolvedValue(
+          owned(fillable([carrierOf(0), carrierOf(1)]), 'F2'),
+        );
+        render(HaulBoard);
+        const panel = within(await open());
+        await press(big.market_id);
+        await waitFor(() =>
+          expect(top()).toHaveTextContent(
+            /^One load of Test Commander Two's carrier finishes it\./u,
+          ),
+        );
+        const room = () => panel.getByTestId('haul-fit-room');
+        expect(room()).toHaveTextContent(
+          /^24,900 t of room on Test Commander Two\./u,
+        );
+        expect(
+          within(panel.getByTestId('haul-fit-in')).getByTestId(
+            `haul-fit-site-${big.market_id}`,
+          ),
+        ).toBeInTheDocument();
+        // Another carrier picked by hand is the one shown.
+        await fireEvent.click(panel.getByTestId(`haul-fit-carrier-${IDS[0]}`));
+        expect(room()).toHaveTextContent(/of room on Test Commander One\./u);
+        // And it was picked for that build: another one opens on its own.
+        await press(small.market_id);
+        await waitFor(() =>
+          expect(room()).toHaveTextContent(/of room on Test Commander Two\./u),
+        );
+      });
+
+      it('goes by the carrier that has the room for it, and not by the first', async () => {
+        vi.mocked(api.getHaul).mockResolvedValue(
+          owned(
+            fillable([carrierOf(0, { capacity_t: 5_100 }), carrierOf(1)]),
+            'F1',
+          ),
+        );
+        render(HaulBoard);
+        const panel = within(await open());
+        await press(big.market_id);
+        await waitFor(() =>
+          expect(top()).toHaveTextContent(
+            /^One load of Test Commander Two's carrier finishes it\./u,
+          ),
+        );
+        expect(panel.getByTestId('haul-fit-room')).toHaveTextContent(
+          /^24,900 t of room on Test Commander Two\./u,
+        );
+        expect(
+          within(panel.getByTestId('haul-fit-in')).getByTestId(
+            `haul-fit-site-${big.market_id}`,
+          ),
+        ).toBeInTheDocument();
+      });
+
+      it('has a build in the load that is looked at and not ticked, and says so', async () => {
+        vi.mocked(api.getHaul).mockResolvedValue(fillable([carrierOf(0)]));
+        render(HaulBoard);
+        const panel = within(await open());
+        await fireEvent.click(
+          screen.getByTestId(`haul-count-${big.market_id}`),
+        );
+        const fitPanel = screen.getByTestId('haul-fit-panel');
+        await waitFor(() =>
+          expect(
+            within(fitPanel).queryByTestId(`haul-fit-site-${big.market_id}`),
+          ).toBeNull(),
+        );
+        await press(big.market_id);
+        await waitFor(() => expect(top()).toHaveTextContent('finishes it.'));
+        expect(
+          within(panel.getByTestId('haul-fit-in')).getByTestId(
+            `haul-fit-site-${big.market_id}`,
+          ),
+        ).toBeInTheDocument();
+        expect(fitPanel).toHaveTextContent(
+          new RegExp(`${SYSTEM}: Test Site [AB] and the ticked builds`, 'u'),
+        );
+      });
+
+      it('has that build in the load also where two small ones would fit instead', async () => {
+        const answer = fillable([
+          carrierOf(0, { counted_t: 0, capacity_t: big.needs.left_t + 1_000 }),
+        ]);
+        const little = sizes(answer).small;
+        answer.builds.push({
+          ...little,
+          market_id: little.market_id + 7,
+          site_name: 'Test Site C',
+        });
+        vi.mocked(api.getHaul).mockResolvedValue(answer);
+        render(HaulBoard);
+        const panel = within(await open());
+        // Nothing pressed: the most sites.
+        expect(panel.getByTestId('haul-fit-result')).toHaveTextContent(
+          'to finish 2 of the 3 sites',
+        );
+        await press(big.market_id);
+        await waitFor(() =>
+          expect(panel.getByTestId('haul-fit-result')).toHaveTextContent(
+            `Load ${big.needs.left_t.toLocaleString()} t to finish 1 of the 3 sites.`,
+          ),
+        );
+        expect(top()).toHaveTextContent(
+          'One load of your carrier finishes it.',
+        );
+      });
+
+      it('shares that one build out where it is one load of each carrier', async () => {
+        vi.mocked(api.getHaulSellersOfGoods).mockRejectedValue(
+          new ApiError(503, '', {}),
+        );
+        // The small site fits either of them alone: it is not what was named.
+        vi.mocked(api.getHaul).mockResolvedValue(
+          fillable([
+            carrierOf(0, { capacity_t: 9_100 }),
+            carrierOf(1, { capacity_t: 9_100 }),
+          ]),
+        );
+        render(HaulBoard);
+        const panel = within(await open());
+        await press(big.market_id);
+        await waitFor(() =>
+          expect(top()).toHaveTextContent(
+            /^One load of each carrier finishes it\./u,
+          ),
+        );
+        expect(panel.getByTestId('haul-fit-carrier-all')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        const count = () => panel.getByTestId('haul-loads-count');
+        await waitFor(() =>
+          expect(count()).toHaveTextContent(
+            `2 loads to finish the site, with ${big.needs.left_t.toLocaleString()} t to buy.`,
+          ),
+        );
+        // All the sites together are one press away, and so is the way back.
+        const key = () => panel.getByTestId('haul-fit-each');
+        expect(key()).toHaveTextContent('All 2 sites');
+        await fireEvent.click(key());
+        await waitFor(() =>
+          expect(count()).toHaveTextContent('to finish all 2 sites'),
+        );
+        expect(key()).toHaveTextContent(/^Only Test Site [AB]$/u);
+        await fireEvent.click(key());
+        await waitFor(() =>
+          expect(count()).toHaveTextContent('2 loads to finish the site,'),
+        );
+      });
     });
 
     it('says what the way there takes with that load aboard', async () => {

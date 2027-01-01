@@ -102,6 +102,7 @@
         answer && whoseHold(answer),
       ),
   );
+  const beforeNotKnown = $derived(trips?.notKnown.length ? ', ' : '');
   // What to do next, where that is one thing (haul-looking.svelte.ts): a
   // ship's last trip, or else one load of a carrier.
   const say = $derived(tripWords(next) ?? carrierWords(carrierFirst));
@@ -174,12 +175,16 @@
                 ? trips.either
                   ? ', or '
                   : ', '
-                : ''}</span
+                : beforeNotKnown}</span
             >
           {/each}
           {#if trips.together}
-            <span data-testid="haul-trips-together">{trips.together}</span>
+            <span data-testid="haul-trips-together"
+              >{trips.together}{beforeNotKnown}</span
+            >
           {/if}
+          {#if trips.notKnown.length}<span>{trips.notKnown.join(', ')}</span
+            >{/if}
         </p>
       {/if}
       {#if about && !chosenShared && !isPlanned(about) && answer.sharing_ready}

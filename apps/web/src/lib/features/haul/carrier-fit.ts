@@ -66,9 +66,9 @@ export const FIT_SEARCH_LIMIT = 500_000;
  * the tonnes to put on for a set of sites are, for each good, what they need
  * together less what is aboard (never below nothing), added up; and that must
  * fit in `roomT`. Of the sets that fit, the answer is the one with the most
- * sites, then one that holds `first` (the site the member is looking at, by
- * its id: the page's top may have said that one load finishes it), then the
- * least to put on, then the one whose sites come first in the list.
+ * sites, then the least to put on, then the one whose sites come first in the
+ * list. `always` is a site, by its id, that the page's top has said one load
+ * finishes: where it fits at all, only the sets that hold it are looked at.
  *
  * The search tries sites from the smallest load up and drops a branch as soon
  * as the room is spent, or as soon as it cannot catch up with the best set so
@@ -80,7 +80,7 @@ export function fitCarrier(
   stock: Readonly<Record<string, number>>,
   roomT: number,
   limit: number = FIT_SEARCH_LIMIT,
-  first: number | null = null,
+  always: number | null = null,
 ): CarrierFit {
   const room = Math.max(0, Math.floor(roomT));
   const symbols = [
@@ -108,8 +108,11 @@ export function fitCarrier(
     ),
   );
   // Smallest load first; the list's order among equals.
+  const wanted = sites.findIndex((site) => site.id === always);
+  const held = wanted >= 0 && alone[wanted] <= room;
   const order = sites
     .map((_, index) => index)
+    .filter((index) => !held || index !== wanted)
     .sort((a, b) => alone[a] - alone[b] || a - b);
   // prefix[k]: the least the k smallest sites together could add.
   const prefix = [0];
@@ -131,7 +134,6 @@ export function fitCarrier(
     for (const [good, tonnes] of line) totals[good] -= tonnes;
   }
 
-  const wanted = sites.findIndex((site) => site.id === first);
   let best: number[] = [];
   let bestLoad = 0;
   let steps = 0;
@@ -144,13 +146,10 @@ export function fitCarrier(
   }
   function consider(load: number): void {
     const now = [...picked].sort((a, b) => a - b);
-    const has = (set: readonly number[]) => (set.includes(wanted) ? 1 : 0);
     if (
       now.length > best.length ||
       (now.length === best.length &&
-        (has(now) > has(best) ||
-          (has(now) === has(best) &&
-            (load < bestLoad || (load === bestLoad && earlier(now, best))))))
+        (load < bestLoad || (load === bestLoad && earlier(now, best))))
     ) {
       best = now;
       bestLoad = load;
@@ -190,7 +189,12 @@ export function fitCarrier(
     take(lines[index]);
     walk(position + 1, load);
   }
-  walk(0, 0);
+  if (held) {
+    picked.push(wanted);
+    // The best so far, should the search be stopped early.
+    consider(add(lines[wanted]));
+  }
+  walk(0, held ? alone[wanted] : 0);
 
   const inLoad = new Set(best);
   totals.fill(0);

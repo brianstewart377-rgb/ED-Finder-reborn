@@ -44,7 +44,7 @@
     systemName,
     places = [],
     shown = true,
-    first = null,
+    named = null,
     onwhere,
     onload,
   }: {
@@ -55,23 +55,41 @@
     places?: readonly HaulCarrierPlace[];
     /** Whether the panel is open. */
     shown?: boolean;
-    /** The build being looked at, by market number: of loads with as many
-     * sites, one with this site in it is taken. */
-    first?: number | null;
+    /** What the page's top says one load finishes: the build, by market
+     * number, and the carrier to load, or each of them. The panel opens on
+     * that, so that the two say the same. */
+    named?: { build: number; carriers: readonly string[] } | null;
     onwhere?: (markets: number[], carrierId: string) => void;
     /** Opens Where to buy for one load of many. */
     onload?: (load: LoadToBuy) => void;
   } = $props();
 
-  // The carrier asked about: the one the member picked, else the first whose
-  // room is known, else the first. Or all of them, with the goods shared out:
-  // only where it is known how much each can hold.
+  // The carrier asked about: the one the member picked, else the one the top
+  // names, else the first whose room is known, else the first. Or all of them,
+  // with the goods shared out: only where it is known how much each can hold.
   const ALL = 'all';
-  let picked = $state<string | null>(null);
+  // What was picked here holds for what the top named then: once it names
+  // another build or carrier, the panel opens on that.
+  const namedKey = $derived(
+    named ? `${named.build}:${named.carriers.join(',')}` : '',
+  );
+  let pressed = $state.raw<{
+    for: string;
+    carrier: string | null;
+    apart: number | null;
+  }>({ for: '', carrier: null, apart: null });
+  const now = $derived(pressed.for === namedKey ? pressed : null);
+  const picked = $derived(now?.carrier ?? null);
+  const apart = $derived(now?.apart ?? null);
+  /** One load of each carrier finishes the build, and nothing was picked. */
+  const each = $derived(
+    picked === null && named !== null && named.carriers.length > 1,
+  );
   const rooms = $derived(carriers.map(carrierRoom));
   const canShare = $derived(carriers.length > 1 && !rooms.includes(null));
   const carrier = $derived(
     carriers.find((one) => one.carrier_id === picked) ??
+      carriers.find((one) => one.carrier_id === named?.carriers[0]) ??
       carriers.find((one) => carrierRoom(one) !== null) ??
       carriers[0] ??
       null,
@@ -98,7 +116,7 @@
   const stock = $derived(held(carriers));
   const fit = $derived(
     carrier && room !== null && open.length > 0
-      ? fitCarrier(fitSites(open), stock, room, undefined, first)
+      ? fitCarrier(fitSites(open), stock, room, undefined, named?.build)
       : null,
   );
   const rows = $derived(
@@ -167,9 +185,12 @@
   const shares = $derived(
     canShare &&
       open.length > 0 &&
-      (picked === ALL || (picked === null && inLoad.length === 0)),
+      (picked === ALL || each || (picked === null && inLoad.length === 0)),
   );
-  let apart = $state<number | null>(null);
+  /** The goods of this one build are shared out, and not those of all. */
+  const sharedAlone = $derived(
+    each ? (open.find((one) => one.market_id === named?.build) ?? null) : null,
+  );
   const alone = $derived(
     leftOut.find((row) => row.site.id === apart)?.build ?? null,
   );
@@ -192,10 +213,12 @@
     return `${count} of the ${of} sites`;
   }
 
-  function pick(which: string): void {
-    picked = which;
-    apart = null;
+  function pick(which: string | null): void {
+    pressed = { for: namedKey, carrier: which, apart: null };
     fillsRest = null;
+  }
+  function takeApart(which: number | null): void {
+    pressed = { for: namedKey, carrier: picked, apart: which };
   }
 
   /** Where to buy for the whole sites and the rest together: the goods of
@@ -286,7 +309,20 @@
       </fieldset>
     {/if}
     {#if shares}
-      {@render loads(open, carriers)}
+      {#if named && named.carriers.length > 1 && open.length > 1}
+        <p>
+          <button
+            type="button"
+            class="secondary-button"
+            onclick={() => pick(sharedAlone ? ALL : null)}
+            data-testid="haul-fit-each"
+            >{sharedAlone
+              ? `All ${open.length} sites`
+              : `Only ${siteName(open.find((one) => one.market_id === named.build) ?? open[0])}`}</button
+          >
+        </p>
+      {/if}
+      {@render loads(sharedAlone ? [sharedAlone] : open, carriers)}
     {:else if room === null || capacity === null}
       <p class="state-copy" data-testid="haul-fit-no-room">
         Haul does not know how much {name} can hold yet. It learns that when you open
@@ -298,7 +334,7 @@
           <button
             type="button"
             class="secondary-button"
-            onclick={() => (apart = null)}
+            onclick={() => takeApart(null)}
             data-testid="haul-fit-whole"
             >Back to the sites that fit whole</button
           >
@@ -481,7 +517,7 @@
                     <button
                       type="button"
                       class="fit-apart"
-                      onclick={() => (apart = row.site.id)}
+                      onclick={() => takeApart(row.site.id)}
                       data-testid={`haul-fit-apart-${row.site.id}`}
                       >Take it load by load</button
                     >
@@ -500,11 +536,12 @@
             A site fits when the carrier can hold everything it still needs.
             What your carriers already hold is counted once, so sites that need
             the same goods share it. Haul picks the sites that finish together:
-            the most of them, then the build you are looking at before another,
-            then the least to load. Fill the rest puts goods of the sites that
-            were left out into the room that remains, in the order of the list
-            and the most of a good first. Only the ticked builds in {systemName}
-            are looked at.
+            the most of them, then the least to load. Where the top of the page
+            says that one load finishes a build, that build is always in it,
+            ticked or not. Apart from that one, only the ticked builds in {systemName}
+            are looked at. Fill the rest puts goods of the sites that were left out
+            into the room that remains, in the order of the list and the most of a
+            good first.
           </p>
         </details>
       {/if}

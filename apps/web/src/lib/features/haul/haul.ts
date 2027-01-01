@@ -306,7 +306,9 @@ export function fewerTogether(
  * not known. `trips` is the site's own count, at the one hold it has, and
  * `whose` is that hold's (`whoseHold`). Two commanders with a hauler each are
  * two ways to fly it, said with "alone" and joined with "or" (`either`), and
- * `together` is the third: both at the same time. */
+ * `together` is the third: both at the same time. One whose hold is not known
+ * is no way to fly it, so beside two that are it stands after them
+ * (`notKnown`). */
 export function tripsLeft(
   leftTonnes: number,
   trips: number | null | undefined,
@@ -315,7 +317,13 @@ export function tripsLeft(
   own: readonly HaulCommanderHold[],
   now: Date = new Date(),
   whose: string | null = null,
-): { each: string[]; either: boolean; together: string | null; help: string } {
+): {
+  each: string[];
+  either: boolean;
+  together: string | null;
+  notKnown: string[];
+  help: string;
+} {
   const seen = (at: string | null | undefined): string => {
     const when = asOf(at, now);
     return when ? `, ${when}` : '';
@@ -333,13 +341,17 @@ export function tripsLeft(
       leftTonnes,
       own.map((one) => one.hold_size_t),
     );
+    const said = (one: HaulCommanderHold): string => {
+      const count = tripsAtHold(leftTonnes, one.hold_size_t);
+      return isHauler(one.hold_size_t) && count !== null
+        ? `${commanderName(one)} ${figure(count)}${either ? ' alone' : ''} (hold ${tonnes(one.hold_size_t)})`
+        : `${commanderName(one)} not known (only a ${tonnes(one.hold_size_t)} ship seen so far)`;
+    };
     return {
-      each: own.map((one) => {
-        const count = tripsAtHold(leftTonnes, one.hold_size_t);
-        return isHauler(one.hold_size_t) && count !== null
-          ? `${commanderName(one)} ${figure(count)}${either ? ' alone' : ''} (hold ${tonnes(one.hold_size_t)})`
-          : `${commanderName(one)} not known (only a ${tonnes(one.hold_size_t)} ship seen so far)`;
-      }),
+      each: (either ? haulers : own).map(said),
+      notKnown: either
+        ? own.filter((one) => !isHauler(one.hold_size_t)).map(said)
+        : [],
       either,
       together:
         together === null
@@ -363,6 +375,7 @@ export function tripsLeft(
       ],
       either: false,
       together: null,
+      notKnown: [],
       help: whose
         ? `In ${whose}'s newest cargo ship${seen(seenAt)}.${WHICH_SHIP} No ship of your other commander has been seen yet: fly a cargo ship with EDMC running.`
         : `In your newest cargo ship${seen(seenAt)}.${WHICH_SHIP}`,
@@ -371,6 +384,7 @@ export function tripsLeft(
     each: ['fly a cargo ship with EDMC running to see them'],
     either: false,
     together: null,
+    notKnown: [],
     help: 'Haul learns how much your ship carries when you fly a cargo ship with EDMC running, and can then count trips.',
   };
 }

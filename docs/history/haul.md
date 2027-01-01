@@ -560,6 +560,11 @@ which is built around Raven Colonial's own server.
   left most of the room empty. Under the result it now says what the room that
   is left would take of the next site in the list, and "Fill the rest" puts
   that on: the most of a good first, the last one cut to fit, what is aboard
-  counted once. Where to buy is then for that one load, to the tonne. Not
-  done: among sets of as many sites, preferring one whose first port has a
-  clock.
+  counted once. Where to buy is then for that one load, to the tonne. (4) The
+  panel opens on what the top has named: that carrier (or both together, for
+  one load of each), and a load that always holds that build, ticked or not,
+  also where two smaller sites would fit instead. Without that it chose both
+  for itself, and could open on the other carrier or leave the build out. What
+  the build needs from another carrier is said at the top ("Bring the 200 t on
+  B's carrier too"). Not done: among sets of as many sites, preferring one
+  whose first port has a clock.
