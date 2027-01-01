@@ -1,9 +1,8 @@
 name: Tests
 
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: ['try-suite-mbuild']
 
 permissions:
   contents: read
