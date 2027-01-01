@@ -38,6 +38,16 @@ GROUND_COLOUR, SOLID_USUAL = "0b0e13", 50
 STRIP_SOLID, STRIP_PAD = 80, 3
 
 
+def percent_done(progress: float) -> int:
+    """A site's share done as the whole per cent the game shows: never rounded up, so a site at 99.6% is not
+    finished. The game writes six decimals, and 0.29 times 100 is 28.999999999999996 to a computer: cut off, that
+    read 28% (and 56% for 57, 57% for 58). What comes from the site is kept there as a shorter number, where 50
+    of the hundred came out one low. The same sum as the site's own (``percentDone`` in apps/web, haul.ts)."""
+    if progress >= 1:
+        return 100
+    return min(99, int(max(0.0, progress) * 100 + 1e-5))
+
+
 def ground(solid: int = SOLID_USUAL) -> str:
     """The ground's colour as the overlays take one that lets the game through: "#80" and the colour for half."""
     return "#%02x%s" % (round(255 * min(100, max(0, solid)) / 100), GROUND_COLOUR)
@@ -405,7 +415,7 @@ def build_panel(view: Any, clocks: "tuple[Clock, ...]" = (), unsold: str = "", s
     panel, stop = Panel(), view.stop
     done = view.other or view.progress is None or not view.rows
     if not done:
-        share = "%d%%" % int(view.progress * 100)
+        share = "%d%%" % percent_done(view.progress)
         # A long name is read to its end in the smaller letters.
         room = panel.inner - 50
         large = wide(view.title, LARGE) <= room

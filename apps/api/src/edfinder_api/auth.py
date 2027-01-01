@@ -12,6 +12,7 @@ from typing import Any, Optional
 import asyncpg
 from fastapi import HTTPException, Request, Response
 
+from edfinder_api import failures
 from edfinder_api import just_replaced
 from edfinder_api.config import log, settings, trusted_client_address
 from edfinder_api.state import get_pool_singleton
@@ -358,7 +359,7 @@ async def clear_away_ended(conn: asyncpg.Connection, account_id: uuid.UUID, now:
                 CLEARED_AT_ONCE,
             )
     except asyncpg.PostgresError as error:
-        log.warning('sign-ins that ended long ago were not cleared away: %s', type(error).__name__)
+        log.warning('sign-ins that ended long ago were not cleared away: %s', failures.where(error))
 
 
 async def get_request_authentication(

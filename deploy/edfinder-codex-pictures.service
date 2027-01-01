@@ -5,8 +5,9 @@
 #
 # Started whenever the galaxy update has ended, well or badly (the OnSuccess= and
 # OnFailure= lines in its unit). It has no timer. As it is a job of its own, it can
-# neither hold up the galaxy update nor make it fail, and it reports to nobody:
-# when it goes wrong, a picture is missing, and it says so in one line in the log.
+# neither hold up the galaxy update nor make it fail. When a night goes wrong, a
+# picture is missing: it says so in one line in the log and ends well. Only when
+# Canonn's list has not been read for two weeks does a run end as failed.
 #
 # By hand, which does no harm at any time:
 #     sudo systemctl start --no-block edfinder-codex-pictures.service
@@ -24,3 +25,9 @@ IOSchedulingClass=best-effort
 IOSchedulingPriority=7
 # It ends by itself after half an hour.
 TimeoutStartSec=45min
+# When the run ends, well or badly, tell healthchecks.io, which emails the
+# owner about a failure or a week with no word (deploy/report_in.py). It
+# does nothing until the check's address has been saved on the machine
+# (/etc/edfinder/report/codex-pictures.url), and it cannot make the job fail
+# (the dash).
+ExecStopPost=-/usr/bin/python3 /opt/edfinder/report_in.py codex-pictures

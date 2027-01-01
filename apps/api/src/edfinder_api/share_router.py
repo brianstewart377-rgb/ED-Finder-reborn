@@ -44,6 +44,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from fastapi.responses import HTMLResponse, RedirectResponse
 from PIL import Image, ImageDraw, ImageFont
 
+from edfinder_api import failures
 from edfinder_api.config import limiter
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import cache_get, cache_set, get_readonly_pool
@@ -136,7 +137,7 @@ async def _resolve_generation(pool: asyncpg.Pool) -> tuple[str, str]:
     except HTTPException:
         raise
     except _DB_ERRORS as exc:
-        log.warning("share canonical generation lookup failed: %s", type(exc).__name__)
+        log.warning("share canonical generation lookup failed: %s", failures.where(exc))
         raise HTTPException(503, "System preview is unavailable") from exc
     return schema, generation.generation_id
 
@@ -165,7 +166,7 @@ async def _resolve_pinned_generation(pool: asyncpg.Pool,
             timeout=LOOKUP_TIMEOUT_SECONDS,
         )
     except _DB_ERRORS as exc:
-        log.warning("share pinned generation lookup failed: %s", type(exc).__name__)
+        log.warning("share pinned generation lookup failed: %s", failures.where(exc))
         raise HTTPException(503, "System preview is unavailable") from exc
     if row is None:
         raise HTTPException(404, "Preview generation is not available")
@@ -197,7 +198,7 @@ async def _lookup_system(pool: asyncpg.Pool, schema: str, generation_id: str,
             timeout=LOOKUP_TIMEOUT_SECONDS,
         )
     except _DB_ERRORS as exc:
-        log.warning("share system lookup failed for %s: %s", id64, type(exc).__name__)
+        log.warning("share system lookup failed for %s: %s", id64, failures.where(exc))
         raise HTTPException(503, "System preview is unavailable") from exc
     return ShareSystem(generation_id, row) if row is not None else None
 

@@ -190,6 +190,9 @@ clipboard, to paste into the game's galaxy map.
 
 ED-Finder's pages go by that too: with two commanders they start from the place of the
 one you are playing, and say so. It is known while you play and not written down.
+Where ED-Finder has no system for the one you are playing, the pages say that, and
+what to do on which PC. They do not start from your other commander's place unless
+you press that one's name.
 
 ## What to do in the system you are in
 
@@ -260,7 +263,7 @@ had logged there before you has none, and says **no bonus**.
 **small** stands beside a kind that is not worth the walk next to better ones: one that pays less
 than 40 M with the bonus, at the most it can be. On a planet with several kinds the few well paid ones bring
 most of the money in a small part of the time. To change the 40, type your own figure in **File → Settings →
-ED-Finder**, at **Call a kind of life small under**; 0 marks none. It goes by the figure with the bonus
+ED-Finder**, at **Planets: call a kind of life small under**; 0 marks none. It goes by the figure with the bonus
 also where there is no bonus to be had. What the planet pays is still all of its life. The figure is kept
 on this PC and nothing is sent for it. Over the game a small kind is as quiet as one that is done, with
 **small** before its figure; the older EDMCOverlay's line says `small: Bacterium` with no figure.
@@ -417,9 +420,9 @@ nearly gone at 0.05; how long the fuel lasts is measured over the last three min
 
 - **SRV fuel low: make fuel (right panel > Inventory > Synthesis)**, a small amber line, while
   you are in the SRV or on foot beside it and the tank reads about half of a full one or less
-  (a Scorpion's: 0.22 tonnes). Below it: "About 48% of a tank of fuel left, enough for some 76
+  (a Scorpion's: 0.22 tonnes). Below it: "About 47% of a tank of fuel left, enough for some 66
   minutes". It is small because it may stand there for an hour.
-- **SRV FUEL NEARLY GONE: about 9 minutes left**, large and red, at about a ninth of a tank or
+- **SRV FUEL NEARLY GONE: about 15 minutes left**, large and red, at about a ninth of a tank or
   less (a Scorpion's: 0.05 tonnes), or when the fuel lasts under 10 minutes as it went: "Make fuel now: right panel >
   Inventory > Synthesis > SRV Refuel", "SRV Refuel: 1 sulphur and 1 phosphorus", what the tank
   reads, and what your samples on board would pay. No timer yet. Where the SRV left the ship in
@@ -437,13 +440,26 @@ nearly gone at 0.05; how long the fuel lasts is measured over the last three min
     is empty the SRV blows up in 3:32" and the two lines above.
 - A tank that reads empty is **SRV OUT OF FUEL** at once, whatever the shields do.
 
+**Whether you can make fuel.** EDMC keeps its own count of your raw materials from the game's
+journal. Where it has one, the red blocks say under the line to make fuel: "You have sulphur 291,
+phosphorus 282". If you have none of one of the two, they do not say to make fuel. They say
+**You have no phosphorus: SRV Refuel needs 1 sulphur and 1 phosphorus** instead, and with a
+timer "Get out and walk to your ship. The timer stops while you are on foot." The small amber
+line gets that row too, while there is time to fetch what is missing. The plugin reads only
+those two counts, keeps them nowhere, and sends nothing of them.
+
+**In EDMC's window** the same words stand in one line, below the keys: red for what is red over
+the game, amber for the rest, in colours that can be read on EDMC's dark and light windows.
+
 **The timer** starts at four minutes. It runs while you sit in the SRV and stops while you are
 on foot. On foot it says **SRV out of fuel. Timer stopped: 3:32 left**, "Do not get back in
 unless you make fuel at once" and "Walk to your ship: your samples are safe on foot": you can
 leave the SRV behind and fetch another. Each time you get back in, the time left is the largest
 thing on the screen. With 30 seconds left in the seat: **GET OUT NOW: 0:30 until the SRV blows
 up**. It all goes when the shields are up again, when the tank fills, when the SRV is docked or
-gone, and with a death. While a timer shows, running or stopped, nothing is said of what the
+gone, and with a death. While the game does not run nothing is said; and a timer that has stood
+at 0:00 for a minute in the seat is taken away, because by then the game has stopped writing
+(it crashed, or the PC was switched off). While a timer shows, running or stopped, nothing is said of what the
 tank reads: "About 8% of a tank of fuel left" under "SRV OUT OF FUEL" read as the opposite.
 
 Four minutes is the shorter of two losses in the game in December 2026: one after five minutes
@@ -453,14 +469,21 @@ of it. Go by the game's own warnings where they differ.
 The game does not write how large an SRV's tank is. A full Scorpion reads 0.45 tonnes: one
 player's reading in the game in December 2026. For any other type of SRV the plugin keeps the
 fullest reading it has seen, on this PC, and takes its tank to be no smaller than 0.45 tonnes: a
-guess that is too large only warns sooner. A new SRV's shields come up a few minutes after it
+guess that is too large only warns sooner. As the game switches between the ship and the SRV,
+Status.json can give the ship's tank as the SRV's for a moment. A reading above a full tank is
+not taken for the SRV's fuel: for a Scorpion nothing goes by it; for another type, whose full
+tank the plugin cannot know, it is dropped as soon as the next reading is far below it, and is
+not kept as that type's full tank. A fall of more than a tenth of a tank from one reading to
+the next is never counted as fuel burnt. A new SRV's shields come up a few minutes after it
 leaves the ship; nothing is said of that.
 
 **How long the fuel lasts** goes by how fast the tank's reading really fell over your last three
 minutes in the SRV's seat. So it follows what you do: driving burns more than standing, and it
 shows within a few minutes. When the tank is filled the measuring starts again. Until the plugin
 has measured two minutes it gives a first guess and says "up to" instead of "about" or "some":
-"enough for up to 69 minutes", "SRV FUEL NEARLY GONE: up to 16 minutes left". The guess is 0.19
+"enough for up to 69 minutes", "SRV FUEL NEARLY GONE: up to 16 minutes left". Where the time
+left comes to less than half a minute, measured or guessed, it says "under a minute" and not 0
+minutes: "SRV FUEL NEARLY GONE: under a minute left". The guess is 0.19
 tonnes an hour, or 0.07 after you made premium fuel in this SRV (the journal's Synthesis line
 named "Fuel Premium"): the same player's readings off a parked Scorpion, which make a full tank
 about 2.4 hours and about 6.4 hours. Docking the SRV does not fill it, so the guess stays at 0.07
@@ -470,10 +493,11 @@ or after three minutes with no reading at all, what was measured before stands u
 have been measured anew.
 
 In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is low, and when its
-shields drop** to have none of it. Beside it are the two shares: **Low under** (empty: 49) and
+shields drop** to have none of it. Under it are the two shares: **Low under** (empty: 49) and
 **Nearly gone under** (empty: 11), each of a hundred of a full tank. Left empty they are exactly
 0.22 and 0.05 tonnes on a Scorpion, and the same shares of another SRV's tank. Over the game it needs
-**Draw what to do here over the game**. It goes by the game's Status.json and journal on this
+an overlay, and no other box: it is drawn with **Draw what to do here over the game** unticked
+too, and then nothing else is drawn with it. It goes by the game's Status.json and journal on this
 PC, and nothing is sent for it.
 
 ### When your carrier jumps
@@ -778,8 +802,20 @@ says, and kept nothing else of them. There is nothing to clean up.
 A docking names the system because Haul needs it to know which site you are at.
 At your own fleet carrier it tells ED-Finder where the carrier is too. Which
 system you are in otherwise, where your carrier is when you are not docked at
-it, and your exploration, are sent only if you switch them on, as above. Nothing
-is sent from the game's beta.
+it, and your exploration, are sent only if you switch them on, as above.
+
+Nothing is sent from the game's beta or alpha. The plugin knows one by what its
+journal says: the game's version in the journal's first line, or in the line the
+game writes when you load in, has "beta" or "alpha" in it. What the file is
+called does not matter. EDMC's own word for a beta is obeyed too. This holds for
+what the game writes now, for **Send past journals**, and for what you flew while
+EDMC was closed. EDMC's main window says it once: `Not sending: this journal is
+from the game's beta`. The old galaxy of version 3.8 ("Legacy") is not a beta: its
+journals are sent.
+
+If one line of a journal cannot be read, that line is left out and the lines
+after it are read as always. EDMC's log then has one line that begins with
+`ED-Finder: a journal line`, with the kind of line and nothing that it held.
 
 ### The goods on your fleet carrier
 

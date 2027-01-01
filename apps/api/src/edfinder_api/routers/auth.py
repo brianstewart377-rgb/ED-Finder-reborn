@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from edfinder_api import failures
 from edfinder_api.auth import (
     AuthenticatedUser,
     clear_away_ended,
@@ -356,7 +357,7 @@ async def _exchange_frontier_tokens(code: str, verifier: str) -> FrontierExchang
                             profile_response.status_code)
     except (httpx.HTTPError, ValueError) as error:
         log.warning('Frontier profile lookup failed (%s); signing in with no commander name',
-                    type(error).__name__)
+                    failures.where(error))
         profile = None
 
     return FrontierExchange(

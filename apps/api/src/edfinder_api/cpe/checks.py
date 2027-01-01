@@ -34,8 +34,17 @@ def check_step(
     t3: int,
     cost_t2: int,
     cost_t3: int,
+    *,
+    primary: bool = False,
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Return blocking reasons and missing information, without changing state."""
+    """Return blocking reasons and missing information, without changing state.
+
+    ``primary`` is the plan's first site, the Primary Port. The game chose its
+    place when the system was claimed, so a slot is known to be there: a body
+    without a count does not make that one step need information. A count
+    that is known still holds for it, and every later site on that body is
+    asked for the count as before.
+    """
     blocked: list[str] = []
     unknown: list[str] = []
     if cost_t2 > 0 and t2 < cost_t2:
@@ -49,7 +58,8 @@ def check_step(
     else:
         slots = body.orbital_slots if site.slot_kind == 'orbital' else body.surface_slots
         if slots is None:
-            unknown.append('SLOTS_UNKNOWN')
+            if not primary:
+                unknown.append('SLOTS_UNKNOWN')
         elif occupied.get((body.body_ref, site.slot_kind), 0) >= slots:
             blocked.append('NO_FREE_SLOT')
         if site.slot_kind == 'surface':

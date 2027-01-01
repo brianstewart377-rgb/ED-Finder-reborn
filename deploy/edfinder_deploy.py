@@ -900,6 +900,23 @@ def command_warm(settings: Settings) -> None:
 
 # -- state ----------------------------------------------------------------------
 
+def put_in_place(path: Path, beside: Path, text: str) -> None:
+    """Write a file beside the old one and swap it in, so that whoever reads it
+    finds the old one or the new one, whole, also after a power cut. Without
+    the two pushes to the drive a power cut just after the swap can leave the
+    new name on a file that is still empty."""
+    with open(beside, "w", encoding="utf-8") as out:
+        out.write(text)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(beside, path)
+    folder = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+
+
 class State:
     def __init__(self, directory: Path) -> None:
         self.directory = directory
@@ -926,9 +943,7 @@ class State:
             "previous": self.previous.to_json() if self.previous else None,
             "original_containers": self.original_containers,
         }
-        temporary = self.path.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        os.replace(temporary, self.path)
+        put_in_place(self.path, self.path.with_suffix(".json.tmp"), json.dumps(data, indent=2) + "\n")
 
     def log(self, message: str) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)

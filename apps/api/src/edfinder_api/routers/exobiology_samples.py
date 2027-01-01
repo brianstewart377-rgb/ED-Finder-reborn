@@ -24,6 +24,7 @@ import uuid
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
+from edfinder_api import failures
 from edfinder_api import changes, member_marks
 from edfinder_api.auth import require_same_origin
 from edfinder_api.config import limiter, log, settings
@@ -216,6 +217,36 @@ class ExobiologyElsewhere(_Model):
     ship_lost: bool
 
 
+class ExobiologyLostSample(ExobiologySample):
+    # They have finished it again since, so it is not there to be taken any more.
+    taken_again: bool = False
+
+
+class ExobiologyTaken(_Model):
+    """What one commander lost unsold when they last died: the samples that were on
+    board for sure, which are there to be sampled again. Told for two weeks of
+    play after the death, and while one of them is still to be taken again."""
+
+    # For a member with more than one; and whose it is, by the Frontier ID.
+    commander: Optional[str] = None
+    journal_fid: Optional[str] = None
+    at: datetime
+    # False where they were on foot or in an SRV, and kept the scans.
+    ship_lost: bool
+    # The best paid of them, and how many there are.
+    samples: list[ExobiologyLostSample]
+    samples_total: int
+    # How many of all of them they have finished again since.
+    taken_again: int
+    # What all of them would have paid, by the rules of what is on board; at least
+    # that where the bonus or the price of one is not known.
+    worth_cr: int
+    at_least: bool
+    # Samples from before a time that is missing from their journals, not among
+    # those: they may have been sold in it.
+    older: int = 0
+
+
 class ExobiologyHolding(_Model):
     """What one commander has, or all of the member's together."""
 
@@ -258,6 +289,8 @@ class ExobiologyHolding(_Model):
     # The newest such sale of each commander, for two weeks of play after it.
     unseen: list[ExobiologyUnseen] = []
     last_death: Optional[ExobiologyDeath] = None
+    # What the last death of each commander took, while that is told.
+    taken: list[ExobiologyTaken] = []
     # Only months with a sale, oldest first.
     income: list[ExobiologyIncome]
 
@@ -314,6 +347,12 @@ def _holding(view: my_samples.View) -> ExobiologyHolding:
             commander=one.commander, at=one.at, samples=one.samples, sold=one.sold, paid_cr=one.paid_cr,
             ship_lost=one.ship_lost) for one in view.elsewhere],
         last_death=view.last_death and ExobiologyDeath(at=view.last_death.at, ship_lost=view.last_death.ship_lost),
+        taken=[ExobiologyTaken(
+            commander=one.commander, journal_fid=one.journal_fid, at=one.death.at, ship_lost=one.death.ship_lost,
+            samples=[ExobiologyLostSample(**_sample(sample).model_dump(), taken_again=again)
+                     for sample, again in one.samples[:my_samples.LISTED_MAX]],
+            samples_total=len(one.samples), taken_again=sum(again for _, again in one.samples),
+            worth_cr=one.worth_cr, at_least=one.at_least, older=one.older) for one in view.taken],
         income=[ExobiologyIncome(month=month, samples_cr=samples, scans_cr=scans)
                 for month, (samples, scans) in view.months.items()])
 
@@ -409,7 +448,7 @@ async def _my_samples(pool: asyncpg.Pool, account_id: uuid.UUID) -> ExobiologyMy
             found = await my_samples.read(connection, account_id)
         result = await run_cpu_bound(my_samples_answer, found)
     except (asyncpg.exceptions.QueryCanceledError, my_samples.TooManyLines, CpuWorkBusy) as error:
-        log.warning("exobiology: a member's samples could not be read: %s", type(error).__name__)
+        log.warning("exobiology: a member's samples could not be read: %s", failures.where(error))
         raise HTTPException(503, NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_my_samples", (time.monotonic() - started) * 1000)
     return result

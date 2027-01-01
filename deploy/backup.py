@@ -172,6 +172,11 @@ SETTING_NAME = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 FIRST_FULL_SHARE = 0.4
 # With an earlier one to go by: its size, and this much more.
 NEXT_FULL_GROWTH = 1.25
+# A small backup with an earlier one to go by: that one's size, this many
+# times over, must be free before a new one is begun. Twice, since it grows
+# with what the listener gathers, so that the night it is refused there would
+# still have been room: the email comes before a backup is cut short.
+NEXT_SMALL_ROOM = 2.0
 # A full backup waits this long at most for a nightly job to finish: with the
 # few hours the backup itself takes, that stays inside its service's 12 hours.
 WAIT_FOR_JOBS_SECONDS = 8 * 3600
@@ -857,11 +862,35 @@ def pack_settings(settings: Settings, target: Path) -> List[str]:
     return names
 
 
+def room_for_small(settings: Settings) -> Optional[str]:
+    """Why the drive has too little room for the next small backup, or None.
+    It goes by the last one; before the first there is nothing to go by."""
+    folder = settings.small_directory
+    existing = backups(folder, SMALL_NAME)
+    if not existing:
+        return None
+    last = size_of(existing[-1])
+    needed = last * NEXT_SMALL_ROOM
+    free = shutil.disk_usage(folder).free
+    if free >= needed:
+        return None
+    return ("not enough room on the backup drive for a small backup: %s free, about %s needed (the last one "
+            "was %s, and room for %g of that size is asked for, since it grows). %d small backups are kept in "
+            "%s, %s in all. To see what is on the drive: sudo python3 %s status"
+            % (size_text(free), size_text(needed), size_text(last), NEXT_SMALL_ROOM, len(existing), folder,
+               size_text(sum(size_of(item) for item in existing)), Path(__file__).resolve()))
+
+
 def small(settings: Settings) -> int:
     prepare(settings)
     with lock(settings, "small"):
         folder = settings.small_directory
         clear_partials(folder)
+        # Before anything is asked of the database or written. Nothing is removed
+        # to make the room: how many nights are kept is the owner's to change.
+        no_room = room_for_small(settings)
+        if no_room:
+            raise BackupError(no_room + ". Nothing was written, and nothing was removed")
         began = time.monotonic()
         name = "edfinder-small-" + stamp()
         if (folder / name).exists():
@@ -1088,7 +1117,10 @@ def status(settings: Settings) -> int:
     describe("Full (every week)", backups(settings.full_directory, FULL_NAME), settings.keep_full, 8)
     if settings.directory.exists():
         say("  Free on that drive: %s." % size_text(shutil.disk_usage(settings.directory).free))
-    return 1 if unattached else 0
+    no_room = None if unattached else room_for_small(settings)
+    if no_room:
+        say("PROBLEM: %s." % no_room)
+    return 1 if unattached or no_room else 0
 
 
 def check(settings: Settings) -> int:
