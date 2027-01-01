@@ -204,7 +204,7 @@ describe('opening the flight log', () => {
     for (const [name, value] of [
       ['Jumps', '6'],
       ['Light years flown', '206'],
-      ['on a carrier', '1 of the jumps was on a carrier: 47 more light years'],
+      ['on a carrier', '1 of the 6 on a carrier: 47 more light years'],
       ['Bodies scanned', '13'],
       ['Sold', '72.9 M'],
     ])

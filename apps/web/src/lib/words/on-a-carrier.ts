@@ -19,8 +19,8 @@ export const madeByACarrier = ({
     ? `${carriers < jumps ? `${figure(carriers)} of them ` : ''}on a carrier`
     : undefined;
 
-/** A day's jumps that a carrier made, and how far: the jumps are all of them, as the
- * game counts them, and the light years are only those they flew. */
+/** Under "6 Jumps, 206 Light years flown": "1 of the 6 on a carrier: 47 more light
+ * years". The jumps there are all of them, the light years only those they flew. */
 export const carrierInWords = ({
   jumps,
   carrier_jumps: carriers,
@@ -32,11 +32,9 @@ export const carrierInWords = ({
 }>): string | undefined => {
   if (!carriers) return undefined;
   const which =
-    carriers < jumps
-      ? `${figure(carriers)} of the jumps ${carriers === 1 ? 'was' : 'were'}`
-      : jumps === 1
-        ? 'The jump was'
-        : 'All the jumps were';
+    jumps === 1
+      ? 'On a carrier'
+      : `${carriers < jumps ? `${figure(carriers)} of the ${figure(jumps)}` : `All ${figure(jumps)}`} on a carrier`;
   const far = Math.round(carried_ly);
-  return `${which} on a carrier${far ? `: ${counted(far, 'more light year', 'more light years')}` : ''}`;
+  return `${which}${far ? `: ${counted(far, 'more light year', 'more light years')}` : ''}`;
 };
