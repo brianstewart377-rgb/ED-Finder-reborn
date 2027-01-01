@@ -702,7 +702,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
       words: !jump
         ? `in ${system}`
         : ship!.late
-          ? `in ${system}, where it was to jump at ${atTime(jump.leaves_at, now)}`
+          ? `was to jump to ${system} at ${atTime(jump.leaves_at, now)}, not seen since`
           : `in ${system} after ${atTime(jump.leaves_at, now)}`,
       more: '',
       pay: '',

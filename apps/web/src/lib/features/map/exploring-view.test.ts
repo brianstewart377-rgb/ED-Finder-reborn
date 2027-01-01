@@ -41,6 +41,7 @@ const given = (
   found: { ...FOUND, ...more },
   near: OUTSIDE,
   nearAsked: 'there',
+  nearWhere: null,
   nebulae: null,
   nebulaeFailed: false,
   off: new Set(),

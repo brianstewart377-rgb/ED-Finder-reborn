@@ -12,8 +12,13 @@ import { atTime } from '$lib/features/exobiology/as-of';
 import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { calledAll, silentAfter } from '$lib/features/pcs/who-sends';
 import { createYourPcs } from '$lib/features/pcs/your-pcs.svelte';
+import { isYear, THIRTY_DAYS } from './exploring-view';
 import { timeZone } from './flight-log.svelte';
 import { thisMinute } from '$lib/words/this-minute';
+
+/** Neither the last 30 days nor a year. */
+const isTrip = (span: string | null): boolean =>
+  span !== null && span !== THIRTY_DAYS && !isYear(span);
 
 const KEPT_MS = 5 * 60_000;
 /** While they fly with the view open: no oftener than this (seconds). */
@@ -113,7 +118,9 @@ export function createMyExploring(
       if (!(error instanceof ApiError)) return null;
       if (error.status === 422)
         return 'One month of these days has more in it than ED-Finder reads at once.';
-      return error.status === 404 ? 'That trip is not there any more.' : null;
+      return error.status === 404 && isTrip(span())
+        ? 'That trip is not there any more.'
+        : null;
     },
     /** "20 December, 21:40": up to when their journals go in these days. */
     get readTo(): string | null {

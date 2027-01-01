@@ -14,7 +14,12 @@ const home = {
   yaw: 0,
   pitch: 60,
 };
-const leftAt = (shownId: string | null): MapResume => ({ view, home, shownId });
+const leftAt = (shownId: string | null): MapResume => ({
+  view,
+  home,
+  shownId,
+  picked: null,
+});
 
 describe('where the map was left, for the visit to the site', () => {
   beforeEach(() => forgetMapLeftAt());

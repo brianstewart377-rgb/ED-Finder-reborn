@@ -445,6 +445,67 @@ describe('the Exobiology view', () => {
   });
 
   it.each([
+    ['/map?buy=targets', 'Exobiology'],
+    ['/map?view=exploring', 'Exploring'],
+  ])('counts as used last when a link opened it: %s', async (path, view) => {
+    hand();
+    open(path);
+    await theMap();
+    expect(key(view)).toHaveAttribute('aria-pressed', 'true');
+    cleanup();
+    open('/map');
+    await theMap(1);
+    expect(key(view)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('comes back with the card that was open, where the map was, and not with one that was shut', async () => {
+    hand();
+    open('/map?buy=targets');
+    const map = await theMap();
+    await everything();
+    await fireEvent.click(
+      next()[4].querySelector<HTMLElement>('[data-map-pick]')!,
+    );
+    await screen.findByRole('region', { name: YU_P });
+    map.playerMovesTo({ cursor: [7400, -100, 2310], distance: 90, yaw: 25 });
+    const left = map.getView();
+    // To its page and back: what is on the map comes a moment after the map.
+    cleanup();
+    queryClient.clear();
+    open('/map?buy=targets');
+    const again = await theMap(1);
+    expect(await screen.findByRole('region', { name: YU_P })).toBeVisible();
+    expect(again.getSelection()?.name).toBe(YU_P);
+    await everything();
+    expect(again.getView()).toMatchObject(left);
+    expect(again.flights).toHaveLength(0);
+    await fireEvent.click(screen.getByRole('button', { name: /^Close/u }));
+    cleanup();
+    open('/map?buy=targets');
+    await theMap(2);
+    await everything();
+    expect(screen.queryByRole('region', { name: YU_P })).toBeNull();
+  });
+
+  it('says that the place could not be read, and not that they made no jump', async () => {
+    vi.mocked(api.getExobiologyLastSeen).mockRejectedValue(
+      new ApiError(503, '', null),
+    );
+    open('/map?view=exobiology');
+    await theMap();
+    await everything();
+    const trouble = screen.getByTestId('map-view-trouble');
+    expect(trouble).toHaveTextContent('could not be read: where you are.');
+    expect(tools()).not.toHaveTextContent('no jump of the last 30 days');
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(seen());
+    await fireEvent.click(
+      within(trouble).getByRole('button', { name: 'Try again' }),
+    );
+    await waitFor(() => expect(many('rings')).toBe('30 ly'));
+    expect(screen.queryByTestId('map-view-trouble')).toBeNull();
+  });
+
+  it.each([
     '/map?system=10477373803',
     '/map?log=latest',
     '/map?buy=123&view=layers',
@@ -1020,7 +1081,7 @@ describe('the Exploring view', () => {
       ETA,
     ]);
     expect(noteOf('rare')).toMatch(
-      /^You are 3,756 ly from where people live, and ED-Finder’s list ends at 500 ly\./u,
+      /^Eta Carinae is 3,756 ly from where people live, and ED-Finder’s list ends at 500 ly\./u,
     );
     expect(nearest()).toHaveLength(0);
     // The names of the nebulae, by the map's own file.
@@ -1049,6 +1110,75 @@ describe('the Exploring view', () => {
       /White dwarf.*The star you arrive at.*With a fuel scoop fitted.*Risky: /u,
     );
     expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('asks for them again only past 10 ly and 5 minutes, and keeps the last answer until then', async () => {
+    const begun = Date.now();
+    const clock = vi.spyOn(Date, 'now');
+    /** They are this far along, so long after the map was opened. */
+    const flyTo = async (ly: number, minutes: number) => {
+      clock.mockReturnValue(begun + minutes * 60_000);
+      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(
+        seen({ id64: '9', name: `After ${ly} ly` }, { x: ly, y: 0, z: 0 }),
+      );
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.lastSeen('account-a'),
+      });
+      await waitFor(() => expect(nearest()[0]).not.toHaveTextContent('here'));
+    };
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue(
+      seen(SOL, { x: 0, y: 0, z: 0 }),
+    );
+    vi.mocked(api.getRareStars).mockResolvedValue(RARE_NEAR);
+    clock.mockReturnValue(begun);
+    open(EXPLORE);
+    await theMap();
+    await waitFor(() => expect(many('rare')).toBe('2'));
+    await flyTo(40, 4);
+    await flyTo(9, 6);
+    expect(api.getRareStars).toHaveBeenCalledOnce();
+    expect(noteOf('rare')).toMatch(/^Within 50 ly of Sol, /u);
+    // Past both: the signs stay while it is asked.
+    let answer: (stars: api.RareStars) => void = () => {};
+    vi.mocked(api.getRareStars).mockReturnValue(
+      new Promise((done) => (answer = done)),
+    );
+    await flyTo(12, 7);
+    await waitFor(() => expect(api.getRareStars).toHaveBeenCalledTimes(2));
+    expect(api.getRareStars).toHaveBeenLastCalledWith(
+      { x: 12, y: 0, z: 0 },
+      expect.anything(),
+    );
+    expect(many('rare')).toBe('2');
+    answer(RARE_NEAR);
+    await waitFor(() =>
+      expect(noteOf('rare')).toMatch(/^Within 50 ly of After 12 ly, /u),
+    );
+    expect(api.getRareStars).toHaveBeenCalledTimes(2);
+  });
+
+  it('says that a trip is gone only where one was chosen', async () => {
+    vi.mocked(api.getJournalOnMap).mockRejectedValue(
+      new ApiError(404, '', null),
+    );
+    for (const [n, [path, words]] of (
+      [
+        [EXPLORE, 'Just now your journals could not be read.'],
+        [`${EXPLORE}&span=2026`, 'Just now your journals could not be read.'],
+        [
+          `${EXPLORE}&span=00000000-0000-4000-8000-000000000009`,
+          'That trip is not there any more.',
+        ],
+      ] as const
+    ).entries()) {
+      open(path);
+      await theMap(n);
+      expect(await screen.findByTestId('map-view-trouble')).toHaveTextContent(
+        words,
+      );
+      cleanup();
+      queryClient.clear();
+    }
   });
 
   it('asks nothing for a line of the key that is off, and keeps that it is', async () => {

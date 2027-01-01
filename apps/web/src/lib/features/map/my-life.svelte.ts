@@ -180,9 +180,10 @@ export function createMyLife(
     },
     /** How each question stands, for what the panel says. */
     get asked(): Readonly<
-      Record<'trip' | 'samples' | 'selling' | 'passed', Asked>
+      Record<'place' | 'trip' | 'samples' | 'selling' | 'passed', Asked>
     > {
       return {
+        place: where.failed ? 'failed' : where.settled ? 'there' : 'waiting',
         trip: !tripDone ? 'waiting' : route.failed ? 'failed' : 'there',
         samples: stands(samples),
         selling: carries ? stands(selling) : 'there',
@@ -193,6 +194,7 @@ export function createMyLife(
     again(): void {
       for (const one of [samples, selling, flown])
         if (one.isError) void one.refetch();
+      if (where.failed) where.again();
       if (route.failed) void route.again();
     },
   };

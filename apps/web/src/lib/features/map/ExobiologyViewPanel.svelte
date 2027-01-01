@@ -51,6 +51,7 @@
     ),
   );
   const WHAT = {
+    place: 'where you are',
     trip: 'your trip in EDMC',
     samples: 'your samples',
     selling: 'where to sell them',
@@ -101,7 +102,7 @@
     </div>
     {#if view.buyer || life.asked.selling !== 'there'}
       <div>
-        <dt><Sign of="sell" size={14} /> Nearest buyer</dt>
+        <dt><Sign of="sell" size={14} /> Nearest place to sell</dt>
         <dd data-testid="map-buyer">
           {view.buyer ?? (life.asked.selling === 'waiting' ? '…' : 'not known')}
         </dd>
