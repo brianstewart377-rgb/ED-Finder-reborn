@@ -17,6 +17,7 @@ import lpBodies from '../../../../cypress/fixtures/journeys/lp-634-1/bodies.json
 import lpPlanBodies from '../../../../cypress/fixtures/journeys/lp-634-1/plan-bodies.json';
 import real from './__fixtures__/plan-propose-real.json';
 import { CLASSED, classedPlan } from './__fixtures__/recorded-classes';
+import subTypes from './__fixtures__/spansh-sub-types.json';
 import {
   bodyKind,
   bodyClassWords,
@@ -383,29 +384,13 @@ describe('the colour and words of a star’s class and a gas giant’s', () => {
     expect(compared).toBeGreaterThan(40);
   });
 
-  // Every class Spansh's galaxy file can give a body, as the importer lists
-  // them from Spansh's own schema (with the Frontier spellings it accepts),
-  // and the class the importer itself gives each star.
-  const vocabulary = readFileSync(
-    resolve(
-      process.cwd(),
-      '../importer/src/v3_spansh_classified/classification.py',
-    ),
-    'utf8',
-  );
-  function pythonDict(name: string): [string, string][] {
-    const block = vocabulary.match(
-      new RegExp(`^${name}: dict\\[str, str\\] = \\{\\n([\\s\\S]*?)^\\}`, 'm'),
-    );
-    if (!block) throw new Error(`No ${name} in the importer`);
-    return [...block[1].matchAll(/^\s+"([^"]+)": "([^"]+)",$/gm)].map(
-      (found) => [found[1], found[2]],
-    );
-  }
-  const starSubTypes = pythonDict('STAR_SUBTYPE_TO_SPECTRAL_CLASS');
-  const planetSubTypes = pythonDict('PLANET_CLASS_TO_PUBLIC_CODE');
+  // Every class Spansh's galaxy file can give a body, from Spansh's own schema
+  // (with the Frontier spellings ED-Finder reads as well), and the family of
+  // stars each star's sub-type belongs to. The file says where it is from.
+  const starSubTypes = Object.entries(subTypes.stars);
+  const planetSubTypes = subTypes.planets.map((subType) => [subType]);
 
-  it('gives every star sub-type in Spansh’s galaxy file the class the importer gives it, in plain words', () => {
+  it('gives every star sub-type in Spansh’s galaxy file the class of its family, in plain words', () => {
     expect(starSubTypes).toHaveLength(43);
     const words: Record<string, string> = {};
     for (const [subType, family] of starSubTypes) {
@@ -415,8 +400,8 @@ describe('the colour and words of a star’s class and a gas giant’s', () => {
         spectral_class: null,
       });
       expect(found, subType).not.toBeNull();
-      // The importer's class: a letter for an ordinary star or a brown
-      // dwarf, which has a colour of its own; a name for any other.
+      // The family: a letter for an ordinary star or a brown dwarf, which
+      // has a colour of its own; a name for any other.
       expect(found!.key, subType).toBe(
         /^[OBAFGKMLTY]$/.test(family) ? `star_${family.toLowerCase()}` : null,
       );
@@ -549,8 +534,8 @@ describe('the colour and words of a star’s class and a gas giant’s', () => {
   });
 
   it.each<[string, BodyClass | null, string | undefined]>([
-    // As Spansh's file gives a star's spectral class, and as the importer
-    // stores it from Spansh's sub-type (its own value for each).
+    // As Spansh's file gives a star's spectral class, and by the family of
+    // each sub-type alone.
     ['G2', 'star_g', 'G-type star'],
     ['K4', 'star_k', 'K-type star'],
     ['B6', 'star_b', 'B-type star'],
