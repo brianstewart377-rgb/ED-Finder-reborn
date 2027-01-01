@@ -18,6 +18,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
+from edfinder_api import failures
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.deps import get_pool, log_slow
@@ -214,7 +215,7 @@ async def exobiology_codex(request: Request, response: Response,
         async with pool.acquire() as connection:
             found = await codex.read(connection, schema, user.account_id)
     except (asyncpg.exceptions.QueryCanceledError, codex.TooManyFinds) as error:
-        log.warning("exobiology: a member's codex could not be read: %s", type(error).__name__)
+        log.warning("exobiology: a member's codex could not be read: %s", failures.where(error))
         raise HTTPException(503, NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_codex", (time.monotonic() - started) * 1000)
     return answer(found)
@@ -244,7 +245,7 @@ async def exobiology_codex_places(
             found = await codex_places.read(connection, schema, user.account_id, species, colour, region,
                                             await _whose(connection, user.account_id, commander))
     except (asyncpg.exceptions.QueryCanceledError, codex_places.NotRead) as error:
-        log.warning("exobiology: where a codex entry was reported could not be read: %s", type(error).__name__)
+        log.warning("exobiology: where a codex entry was reported could not be read: %s", failures.where(error))
         raise HTTPException(503, PLACES_NOT_READ, headers=PRIVATE) from error
     log_slow("exobiology_codex_places", (time.monotonic() - started) * 1000)
     return places_answer(found)

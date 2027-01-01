@@ -32,6 +32,7 @@
     beside?: Snippet;
   } = $props();
 
+  const READY = 'Ready to import your journals';
   const STOPPED =
     'Stopped. What was sent is kept. To go on, press Import journals again.';
 
@@ -90,9 +91,16 @@
       return;
     }
     status = commanders.length
-      ? 'Ready to import your journals'
+      ? READY
       : 'Sign in again first, so that ED-Finder knows your commander';
   }
+  // "Ready" only with files chosen: until then Import journals is grey, and
+  // the line under it says what is missing.
+  const said = $derived(
+    status === READY && !selected?.length
+      ? 'Choose your journal files first.'
+      : status,
+  );
 
   /** Only a reminder: if it cannot be asked, nothing is said. */
   async function checkOldJournals(): Promise<void> {
@@ -278,7 +286,7 @@
             onclick={() => operation?.abort()}>Stop import</button
           >{/if}
       </div>
-      <p role="status">{status}</p>
+      <p role="status" data-testid="journal-import-status">{said}</p>
       {#if heldSummary}<p role="alert">{heldSummary}</p>{/if}
       {#if error}<p role="alert">{error}</p>{/if}
       {#if who === 'failed'}<p role="alert">

@@ -56,6 +56,7 @@ import { leftOff, mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import samples from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
+import samplesDied from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died.json';
 import targets from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import WHERE from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 
@@ -341,6 +342,33 @@ describe('the front page of a member', () => {
     fakeChanges.tell('sold', 'flown');
     await vi.advanceTimersByTimeAsync(75_000);
     expect(screen.queryByTestId('now-unsold')).toBeNull();
+  });
+
+  it('says for a day that a death took samples, and leads to where they are', async () => {
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue(
+      samplesDied as unknown as ExobiologyMySamples,
+    );
+    vi.setSystemTime(new Date('2026-12-22T20:04:00Z'));
+    render(HomeNow);
+    const line = await screen.findByTestId('now-lost');
+    expect(line).toHaveTextContent(
+      'Test Pilot died 4 minutes ago and lost 3 samples that would have paid 115 M in 2 systems. See what and where',
+    );
+    expect(line).toHaveAttribute('href', '/exobiology?view=mine');
+    cleanup();
+    vi.setSystemTime(new Date('2026-12-23T20:00:01Z'));
+    render(HomeNow);
+    await screen.findByText(/^Plugin:/u);
+    await waitFor(() =>
+      expect(api.getExobiologyMySamples).toHaveBeenCalledTimes(2),
+    );
+    expect(screen.queryByTestId('now-lost')).toBeNull();
+  });
+
+  it('says nothing of a death where none took a sample', async () => {
+    render(HomeNow);
+    await screen.findByTestId('now-unsold');
+    expect(screen.queryByTestId('now-lost')).toBeNull();
   });
 
   it('says where the carrier is and when it jumps, and what is not sold', async () => {

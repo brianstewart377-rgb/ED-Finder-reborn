@@ -215,38 +215,170 @@ describe('choosing the system to plan', () => {
     expect(api.getCanClaim).not.toHaveBeenCalled();
   });
 
-  it('leads on to the next system once nothing is going on in any of them', async () => {
-    const claim = (system_id64: string, claimed_at: string) => ({
+  describe('the key to the next system', () => {
+    const NOW = Date.parse('2026-12-15T00:00:00Z');
+    const DAY = 86_400_000;
+    const ONE = {
+      journal_fid: 'F1000001',
+      commander_name: 'Test Commander One',
+    };
+    const TWO = {
+      journal_fid: 'F1000002',
+      commander_name: 'Test Commander Two',
+    };
+    const done = (
+      system_id64: string,
+      claimed_at: string,
+      journal_fid: string | null = null,
+    ) => ({
       system_id64,
       system_name: null,
+      journal_fid,
       claimed_at,
       first_port: 'finished' as const,
       due_at: null,
     });
-    vi.mocked(api.getHaulSites).mockResolvedValue({
-      sites: realSites().map((site) => ({ ...site, state: 'complete' })),
-      claims: [
-        claim(TWO_SITE_SYSTEM, '2026-10-01T12:00:00Z'),
-        claim(SHIP_SYSTEM, '2026-11-01T12:00:00Z'),
-      ],
+    /** Claimed two days ago, with its first port still to finish. */
+    const due = (system_id64: string, journal_fid: string | null) => ({
+      system_id64,
+      system_name: 'LP 634-1',
+      journal_fid,
+      claimed_at: new Date(NOW - 2 * DAY).toISOString(),
+      first_port: 'building' as const,
+      due_at: new Date(NOW + 26 * DAY).toISOString(),
     });
-    render(PlanChooser);
-    await cardOf(TWO_SITE_SYSTEM);
-    expect(
-      screen.getByRole('link', { name: 'Find the next one' }),
-    ).toHaveAttribute(
-      'href',
-      `/find?by=economy&claimable=now&near=${SHIP_SYSTEM}`,
-    );
-    cleanup();
-    vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
-    render(PlanChooser);
-    await cardOf(TWO_SITE_SYSTEM);
-    await vi.waitFor(() =>
+    const key = () => screen.queryByTestId('build-find-next');
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is there with builds under way and a plan kept, once no first port is due', async () => {
+      // The real plan, with 24 builds still planned, and sites being built.
+      keep(realRecord());
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites,
+        claims: [
+          done(TWO_SITE_SYSTEM, '2026-10-01T12:00:00Z'),
+          done(SHIP_SYSTEM, '2026-11-01T12:00:00Z'),
+        ],
+      });
+      render(PlanChooser);
+      await cardOf(REAL_SYSTEM);
+      await cardOf(TWO_SITE_SYSTEM);
       expect(
-        screen.queryByRole('link', { name: 'Find the next one' }),
-      ).toBeNull(),
-    );
+        await screen.findByRole('link', { name: 'Find the next one' }),
+      ).toHaveAttribute(
+        'href',
+        `/find?by=economy&claimable=now&near=${SHIP_SYSTEM}`,
+      );
+      expect(key()).toHaveAttribute(
+        'title',
+        'What you can claim now, near the colony you claimed last',
+      );
+    });
+
+    it('is not there while the one commander has a first port to finish', async () => {
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites,
+        claims: [
+          done(TWO_SITE_SYSTEM, '2026-10-01T12:00:00Z', ONE.journal_fid),
+          due(SHIP_SYSTEM, ONE.journal_fid),
+        ],
+        my_commanders: [ONE],
+      });
+      render(PlanChooser);
+      await cardOf(SHIP_SYSTEM);
+      await cardOf(TWO_SITE_SYSTEM);
+      expect(key()).toBeNull();
+    });
+
+    it('names the commander who may claim where the other has a first port to finish', async () => {
+      const answer = (busy: typeof ONE) => ({
+        sites,
+        claims: [
+          done(TWO_SITE_SYSTEM, '2026-10-01T12:00:00Z', ONE.journal_fid),
+          done(REAL_SYSTEM, '2026-11-20T12:00:00Z', TWO.journal_fid),
+          due(SHIP_SYSTEM, busy.journal_fid),
+        ],
+        my_commanders: [ONE, TWO],
+      });
+      vi.mocked(api.getHaulSites).mockResolvedValue(answer(ONE));
+      render(PlanChooser);
+      await cardOf(SHIP_SYSTEM);
+      // Near the colony that commander claimed last, not the newest of all.
+      expect(
+        await screen.findByRole('link', {
+          name: 'Find the next one for Test Commander Two',
+        }),
+      ).toHaveAttribute(
+        'href',
+        `/find?by=economy&claimable=now&near=${REAL_SYSTEM}`,
+      );
+      expect(key()).toHaveAttribute(
+        'title',
+        'What can be claimed now, near the colony Test Commander Two claimed last',
+      );
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      cleanup();
+      vi.mocked(api.getHaulSites).mockResolvedValue(answer(TWO));
+      render(PlanChooser);
+      await cardOf(SHIP_SYSTEM);
+      expect(
+        await screen.findByRole('link', {
+          name: 'Find the next one for Test Commander One',
+        }),
+      ).toHaveAttribute(
+        'href',
+        `/find?by=economy&claimable=now&near=${TWO_SITE_SYSTEM}`,
+      );
+    });
+
+    it('is not there when both have a first port to finish, or whose it is is not known', async () => {
+      const answer = (...whose: (string | null)[]) => ({
+        sites,
+        claims: whose.map((fid, index) =>
+          due([SHIP_SYSTEM, TWO_SITE_SYSTEM][index], fid),
+        ),
+        my_commanders: [ONE, TWO],
+      });
+      vi.mocked(api.getHaulSites).mockResolvedValue(
+        answer(ONE.journal_fid, TWO.journal_fid),
+      );
+      render(PlanChooser);
+      await cardOf(SHIP_SYSTEM);
+      await cardOf(TWO_SITE_SYSTEM);
+      expect(key()).toBeNull();
+      cleanup();
+      vi.mocked(api.getHaulSites).mockResolvedValue(answer(null));
+      render(PlanChooser);
+      await cardOf(SHIP_SYSTEM);
+      expect(key()).toBeNull();
+    });
+  });
+
+  it('ends a card that has a plan in the same keys as one that has none: Haul, then Plan', async () => {
+    keep(realRecord());
+    render(PlanChooser);
+    for (const id of [REAL_SYSTEM, TWO_SITE_SYSTEM]) {
+      const card = await cardOf(id);
+      const keys = card.querySelectorAll<HTMLAnchorElement>(
+        '.card-foot > .card-keys > a',
+      );
+      expect([...keys].map((one) => one.textContent)).toEqual(['Haul', 'Plan']);
+      expect(keys[1]).toHaveAccessibleName(/^Plan /);
+      expect(keys[1]).toHaveAttribute('href', `/build/plan?system=${id}`);
+    }
+    // The one with the plan is the one with its points worked out.
+    expect(
+      (await cardOf(REAL_SYSTEM)).querySelector('[data-card-no-plan]'),
+    ).toBeNull();
+    expect(
+      (await cardOf(TWO_SITE_SYSTEM)).querySelector('[data-card-no-plan]'),
+    ).not.toBeNull();
   });
 
   it('has its cards without the people when those could not be read, and asks nothing for a visitor', async () => {

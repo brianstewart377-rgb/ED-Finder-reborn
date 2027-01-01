@@ -47,6 +47,7 @@ import asyncpg
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from edfinder_api import failures
 from edfinder_api.auth import write_security_audit_event
 from edfinder_api.config import settings
 
@@ -367,5 +368,5 @@ async def after_sign_in(
                                       external_identity_id=identity_id, sealed_key=sealed)
         return KEPT if agreeing else None
     except Exception as error:  # a sign-in must never fail because of this; the log says what
-        log.warning('Frontier key could not be kept (%s)', type(error).__name__)
+        log.warning('Frontier key could not be kept (%s)', failures.where(error))
         return FAILED if agreeing else None

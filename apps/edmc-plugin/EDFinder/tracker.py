@@ -39,6 +39,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from edfinder_panels import percent_done
+
 ADDRESS = "/api/v1/plugin/tracker"
 EVENTS_ADDRESS = "/api/v1/plugin/events"
 
@@ -1079,7 +1081,7 @@ class Window:
         self.drawn = self.tracker.seen()
         view = self.tracker.view()
         self.title["text"] = view.title
-        self.percent["text"] = "" if view.progress is None else "%d%%" % int(view.progress * 100)
+        self.percent["text"] = "" if view.progress is None else "%d%%" % percent_done(view.progress)
         self.done = view.progress or 0.0
         self._draw_bar()
         for label, text in ((self.bar, view.progress is not None), (self.summary, view.summary),
@@ -1146,7 +1148,7 @@ class Window:
             self.held.append(on)
             where = ", " + build.system if build.system and build.system != build.name else ""
             menu.add_checkbutton(
-                label="%s%s · %d%%" % (build.name, where, int(build.progress * 100)), variable=on,
+                label="%s%s · %d%%" % (build.name, where, percent_done(build.progress)), variable=on,
                 command=quietly(functools.partial(self._ticked, build.market, on)))
 
     def _ticked(self, market: int, on: Any) -> None:

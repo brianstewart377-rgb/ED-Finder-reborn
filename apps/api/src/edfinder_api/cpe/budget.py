@@ -133,7 +133,7 @@ def evaluate_plan(plan: Plan) -> Evaluation:
         before_t2, before_t3 = t2, t3
         blocked, unknown = check_step(
             site, template, bodies.get(site.body_ref), occupied, available,
-            t2, t3, cost_t2, cost_t3,
+            t2, t3, cost_t2, cost_t3, primary=index == 0,
         )
         reasons = blocked + unknown
         payers = payers_for(reasons, plan.bodies, occupied, available, t2, t3)
