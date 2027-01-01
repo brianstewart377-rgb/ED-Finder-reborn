@@ -288,7 +288,7 @@ def lines_of(view: Any, place: Place) -> "dict[str, Any]":
             out[PREFIX + name] = (text, colour, left + COLUMNS[column], top)
 
     if not done:
-        share = " %d%%" % int(view.progress * 100)
+        share = " %d%%" % panels.percent_done(view.progress)
         line("title", textwrap.shorten(view.title, LETTERS - len(share), placeholder="…") + share, normal)
         if view.planned:
             top += LINE_HIGH
