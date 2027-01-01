@@ -543,6 +543,8 @@ class HaulCarrierJump(BaseModel):
     system_id64: str
     system_name: Optional[str] = None
     leaves_at: datetime
+    # Empty when the galaxy data does not have the system.
+    place: Optional[SystemPlace] = None
 
 
 class HaulTritium(BaseModel):
@@ -661,7 +663,7 @@ def _carrier_place(one: carrier_place.CarrierRow, names: Mapping[str, Optional[s
             return None
         return found.x, found.y, found.z
 
-    here, there = placed(one.system_id64), placed(goal)
+    here, there, next_ = placed(one.system_id64), placed(goal), placed(one.jump_system_id64)
 
     def name(system: Optional[int], said: Optional[str]) -> Optional[str]:
         return where[system].name if system is not None and system in where else said
@@ -674,7 +676,8 @@ def _carrier_place(one: carrier_place.CarrierRow, names: Mapping[str, Optional[s
         place=SystemPlace(x=here[0], y=here[1], z=here[2]) if here else None,
         distance_ly=round(math.dist(here, there), 2) if here and there else None,
         jump=HaulCarrierJump(system_id64=str(one.jump_system_id64), leaves_at=one.jump_leaves_at,
-                             system_name=name(one.jump_system_id64, one.jump_system_name))
+                             system_name=name(one.jump_system_id64, one.jump_system_name),
+                             place=SystemPlace(x=next_[0], y=next_[1], z=next_[2]) if next_ else None)
         if one.jump_system_id64 is not None and one.jump_leaves_at is not None else None,
         left_at=one.left_at if one.left_at is not None
         and one.left_at > datetime.now(timezone.utc) - carrier_place.JUST_LEFT else None,

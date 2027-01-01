@@ -87,6 +87,15 @@ export type WhereToBuy = Readonly<{
   stations: readonly StationToBuyAt[];
   /** Where each system is, by its number. */
   places: Places;
+  /** Where the goods go after the last stop, as the list in EDMC has it. Not known of a
+   * search that was kept before that came along. */
+  then?: readonly BringTo[];
+}>;
+/** The carrier that a load is for, or a building site: `market` is its number. */
+export type BringTo = Readonly<{
+  id64: string;
+  name: string;
+  market: number | null;
 }>;
 
 const named = (good: { name?: string | null; symbol: string }): string =>

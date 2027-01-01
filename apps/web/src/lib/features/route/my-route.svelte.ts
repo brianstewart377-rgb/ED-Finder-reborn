@@ -103,7 +103,10 @@ export const whatWaits = ({
 }: Pick<TripWaiting, 'kind' | 'name'>): string =>
   kind === 'buying' ? 'Your shopping' : `Your trip${name ? ` “${name}”` : ''}`;
 
-export function createMyRoute() {
+export function createMyRoute(
+  /** Whether they are needed: nothing is asked for before. */
+  wanted: () => boolean = () => true,
+) {
   commanderShown.hydrate();
   const client = useQueryClient();
   const session = fromStore(auth);
@@ -117,7 +120,7 @@ export function createMyRoute() {
     queryFn: async ({ signal }: { signal: AbortSignal }) => ({
       there: await getMyRoute(signal),
     }),
-    enabled: accountId !== null,
+    enabled: accountId !== null && wanted(),
     ...whileOpen({ stops: 0 }),
     retry: 0,
     refetchInterval: ({
@@ -199,6 +202,11 @@ export function createMyRoute() {
         session.current.loading || (accountId !== null && answer.isPending)
       );
     },
+    /** It could not be read, and there is nothing from before. */
+    get failed(): boolean {
+      return accountId !== null && answer.isError && there === undefined;
+    },
+    again: () => answer.refetch(),
     /** One at most for each commander, the one sent last first. */
     get routes(): readonly MyRoute[] {
       return there?.routes ?? [];

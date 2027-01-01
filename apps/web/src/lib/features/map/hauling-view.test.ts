@@ -1,0 +1,526 @@
+// What has which sign in the Map's Hauling view, and what is said of it. The stops are
+// of real stations, as Haul hands them over; their tonnes and ages are made up.
+// Carriers, commanders and "Test" systems are made up.
+import { describe, expect, it } from 'vitest';
+import type {
+  HaulAnswer,
+  HaulBuild,
+  HaulCarrierPlace,
+  MyRoute,
+} from '$lib/api/client';
+import type { SignId } from '$lib/galaxy-map/marks/signs';
+import type { StationToBuyAt, WhereToBuy } from '$lib/galaxy-map/where-to-buy';
+import {
+  haulingView,
+  shoppingList,
+  waitingBuilds,
+  type HaulingGiven,
+  type HaulingRowId,
+} from './hauling-view';
+
+const NOW = Date.UTC(2026, 11, 20, 21, 4);
+const minutes = (many: number) => new Date(NOW + many * 60_000).toISOString();
+const ONE = 'F1000011';
+const TWO = 'F1000013';
+const SOL = { x: 0, y: 0, z: 0 };
+const PLACES = {
+  '10477373803': SOL,
+  '2037701937507': { x: -4.47, y: 11, z: -82.72 },
+  '1109989017963': { x: -33.66, y: 72.47, z: -20.66 },
+};
+const station = (
+  stop: number | null,
+  name: string,
+  id64: string,
+  system: string,
+  goods: [string, number][],
+): StationToBuyAt => ({
+  market: 1_000 + (stop ?? 99),
+  name,
+  id64,
+  system,
+  distanceLy: 10,
+  arrivalLs: 412,
+  pad: 'L',
+  updatedAt: minutes(-180),
+  old: false,
+  stop,
+  goods: goods.map(([good, tonnes]) => ({ name: good, tonnes, short: false })),
+  enoughOf: null,
+});
+const BUYING: WhereToBuy = {
+  searchedAt: minutes(-30),
+  changed: false,
+  marketsAsOf: null,
+  withinLy: 150,
+  build: null,
+  from: null,
+  goods: 5,
+  left: [],
+  stations: [
+    station(1, 'Davy Terminal', '2037701937507', 'Deriv-Dar', [
+      ['Insulating Membrane', 487],
+      ['CMM Composite', 3_868],
+      ['Ceramic Composites', 1_216],
+    ]),
+    station(2, 'Daedalus', '10477373803', 'Sol', [['Steel', 6_262]]),
+    station(3, 'Furukawa Enterprise', '10477373803', 'Sol', [
+      ['Polymers', 111],
+    ]),
+    station(null, 'Abraham Lincoln', '10477373803', 'Sol', [['Steel', 900]]),
+  ],
+  places: PLACES,
+};
+const sent = (more: Partial<MyRoute> = {}): MyRoute => ({
+  route_id: 'sent',
+  commander: ONE,
+  kind: 'buying',
+  done: 1,
+  sent_at: minutes(-10),
+  stops: [
+    ...BUYING.stations
+      .filter(({ stop }) => stop !== null)
+      .map((one) => ({
+        system_id64: one.id64,
+        system: one.system,
+        market_id: one.market,
+        station: one.name,
+        arrival_ls: one.arrivalLs,
+        goods: one.goods.map(({ name, tonnes }) => ({
+          symbol: name,
+          name,
+          tonnes,
+        })),
+      })),
+    {
+      system_id64: '1109989017963',
+      system: 'Alioth',
+      market_id: 7,
+      station: 'ABC-011',
+      goods: [],
+    },
+  ],
+  ...more,
+});
+/** A list of other stations than the search has. */
+const another = (more: Partial<MyRoute> = {}): MyRoute => ({
+  ...sent(),
+  done: 0,
+  stops: [{ ...sent().stops[0], market_id: 5, station: 'Another Port' }],
+  ...more,
+});
+const list = (
+  buying: WhereToBuy | null,
+  routes: MyRoute[] = [],
+  asked = false,
+  whose = ONE,
+) => shoppingList({ buying, asked, routes, whose });
+
+const needs = (left: number, buy = left) => ({
+  goods: [
+    {
+      symbol: 'steel',
+      name: 'Steel',
+      required: 1_000,
+      provided: 1_000 - left,
+      left,
+      to_buy: buy,
+    },
+  ],
+  delivered: [],
+  left_t: left,
+  to_buy_t: buy,
+});
+const build = (
+  market_id: number,
+  system_id64: string,
+  progress: number,
+  left: number,
+  more: Partial<HaulBuild> = {},
+): HaulBuild => ({
+  market_id,
+  read_at: minutes(-60),
+  system_id64,
+  system_name: `Test System ${system_id64}`,
+  site_name: `Test Site ${market_id}`,
+  progress,
+  needs: needs(left),
+  ...more,
+});
+const carrier = (
+  n: number,
+  id64: string | null,
+  place: HaulCarrierPlace['place'],
+  more: Partial<HaulCarrierPlace> = {},
+): HaulCarrierPlace => ({
+  carrier_id: String(n),
+  callsign: `ABC-0${n}`,
+  commander_name: `Test Commander ${n}`,
+  system_id64: id64,
+  system_name: id64 && `Test System ${id64}`,
+  seen_at: minutes(-20),
+  place,
+  ...more,
+});
+const haulOf = (more: Partial<HaulAnswer> = {}): HaulAnswer => ({
+  builds: [],
+  together: needs(0),
+  carriers: [
+    {
+      carrier_id: '11',
+      counted_t: 3_000,
+      aboard_t: 3_360,
+      capacity_t: 24_660,
+      read_at: minutes(-60),
+    },
+  ],
+  ...more,
+});
+const given = (more: Partial<HaulingGiven> = {}): HaulingGiven => ({
+  me: null,
+  here: 'You are here',
+  list: list(BUYING),
+  haul: haulOf(),
+  builds: [],
+  carriers: { ready: true, carriers: [] },
+  places: PLACES,
+  now: NOW,
+  settled: true,
+  off: new Set(),
+  phone: false,
+  ...more,
+});
+const signs = (view: ReturnType<typeof haulingView>) =>
+  view.marks.marks.map(({ sign, name, more }): [SignId, string, string] => [
+    sign,
+    name,
+    more,
+  ]);
+const row = (view: ReturnType<typeof haulingView>, id: HaulingRowId) =>
+  view.rows.find((one) => one.id === id)!;
+const ME = { id64: '5', name: 'Test Place', x: 0, y: 0, z: 40, star: null };
+
+describe('which stops', () => {
+  it('are of Haul’s search that the tab holds, in its order, with its numbers', () => {
+    const found = list(BUYING)!;
+    expect(found.from).toBe('haul');
+    expect(found.stops.map(({ number, name }) => [number, name])).toEqual([
+      [1, 'Davy Terminal'],
+      [2, 'Daedalus'],
+      [3, 'Furukawa Enterprise'],
+    ]);
+  });
+
+  it('are without the ones that EDMC has behind them since', () => {
+    const found = list(BUYING, [sent()])!;
+    expect(found).toMatchObject({ from: 'haul', done: 1 });
+    expect(found.stops.map(({ number }) => number)).toEqual([2, 3]);
+    // Sent before this search, it says nothing of it.
+    expect(list(BUYING, [sent({ sent_at: minutes(-40) })])!.done).toBe(0);
+  });
+
+  it('are EDMC’s where there is no search, with where the goods go after them', () => {
+    const found = list(null, [sent()])!;
+    expect(found).toMatchObject({
+      from: 'edmc',
+      done: 1,
+      then: [{ id64: '1109989017963', name: 'Alioth', market: 7 }],
+    });
+    expect(found.stops.map(({ number, name }) => [number, name])).toEqual([
+      [2, 'Daedalus'],
+      [3, 'Furukawa Enterprise'],
+    ]);
+  });
+
+  it('are EDMC’s where another list was sent since, but not where the search was asked for', () => {
+    expect(list(BUYING, [another()])!.from).toBe('edmc');
+    expect(list(BUYING, [another()], true)!.from).toBe('haul');
+    expect(list(BUYING, [another({ sent_at: minutes(-50) })])!.from).toBe(
+      'haul',
+    );
+  });
+
+  it('are of the commander the page goes by, and never a trip', () => {
+    const both = [another({ commander: TWO, route_id: 'two' }), sent()];
+    expect(list(null, both)!.id).toBe('sent');
+    expect(list(null, both, false, TWO)!.id).toBe('two');
+    expect(list(null, [sent({ kind: 'trip' })])).toBeNull();
+    expect(list(null)).toBeNull();
+  });
+});
+
+describe('the stops on the map', () => {
+  it('stand side by side in one system, with one name and their tonnes together', () => {
+    expect(signs(haulingView(given()))).toEqual([
+      ['stop', 'Deriv-Dar', 'Davy Terminal · 5,571 t'],
+      ['stop', 'Sol', '2 stops · 6,373 t'],
+      ['stop', 'Sol', '2 stops · 6,373 t'],
+    ]);
+  });
+
+  it('are a list with the largest goods first, and the system’s name to copy', () => {
+    const view = haulingView(given());
+    expect(view.next[0]).toMatchObject({
+      name: 'Davy Terminal',
+      number: 1,
+      words: 'Deriv-Dar · 412 ls',
+      more: 'CMM Composite 3,868 t, Ceramic Composites 1,216 t, 1 more',
+      pay: '5,571 t',
+      copy: 'Deriv-Dar',
+    });
+    expect(new Set(view.next.map(({ key }) => key)).size).toBe(3);
+    expect(view.toBuy).toBe('11,944 t');
+    expect(view.todo.get('10477373803')).toBe(
+      'Buy at Daedalus: Steel 6,262 t · Buy at Furukawa Enterprise: Polymers 111 t',
+    );
+  });
+
+  it('say how many are done, and which nobody can place', () => {
+    const view = haulingView(
+      given({ list: list(null, [sent()]), places: { '1109989017963': SOL } }),
+    );
+    expect(row(view, 'stop').note).toBe(
+      '1 of 3 is done. Not on the map, as ED-Finder does not know where they are: Sol, Sol.',
+    );
+    expect(view.next[0].words).toContain('not on the map');
+  });
+
+  it('have their goods on the card where they are EDMC’s: Haul’s card has its own', () => {
+    expect(haulingView(given()).lines.get('10477373803')).toBeUndefined();
+    const card = haulingView(given({ list: list(null, [sent()]) })).lines.get(
+      '10477373803',
+    )!;
+    expect(card.map(({ number, title, pay }) => [number, title, pay])).toEqual([
+      [2, 'Daedalus', '6,262 t'],
+      [3, 'Furukawa Enterprise', '111 t'],
+    ]);
+  });
+});
+
+describe('the way', () => {
+  const along = (view: ReturnType<typeof haulingView>) =>
+    view.marks.path?.points.map(({ at }) => at[2]);
+  /** Haul's search for a load of carrier 11, which was in Alioth then. */
+  const forCarrier = list({
+    ...BUYING,
+    then: [{ id64: '1109989017963', name: 'Alioth', market: 11 }],
+  });
+
+  it('goes from where they are, by each stop once for a system, to where Haul says the goods go', () => {
+    const view = haulingView(given({ me: ME, list: forCarrier }));
+    expect(along(view)).toEqual([40, -82.72, 0, -20.66]);
+    expect(view.marks.path!.arrows).toBe(true);
+    expect(view.way).toBe('289 ly');
+    expect(row(view, 'round').count).toBe('289 ly');
+  });
+
+  it('goes to the carrier where it is now, and never to another one that is nearer', () => {
+    const fleet = [
+      carrier(12, '22', { x: 0, y: 0, z: 1 }),
+      carrier(11, '21', { x: 0, y: 0, z: 90 }),
+    ];
+    const carriers = { ready: true, carriers: fleet };
+    expect(
+      along(haulingView(given({ list: forCarrier, carriers })))!.at(-1),
+    ).toBe(90);
+    // Where the goods go is not known: the last stop is the end.
+    expect(along(haulingView(given({ carriers })))).toEqual([-82.72, 0]);
+  });
+
+  it('goes where EDMC has it, also when all of the stops are done', () => {
+    expect(
+      along(haulingView(given({ list: list(null, [sent()]) })))!.at(-1),
+    ).toBe(-20.66);
+    const done = list(null, [sent({ done: 3 })]);
+    expect(along(haulingView(given({ me: ME, list: done })))).toEqual([
+      40, -20.66,
+    ]);
+  });
+});
+
+describe('the carriers', () => {
+  const at21 = carrier(
+    11,
+    '21',
+    { x: 0, y: 0, z: 10 },
+    {
+      fuel_t: 780,
+      used_t: 9_000,
+    },
+  );
+  const leaving = (at: string) =>
+    carrier(
+      12,
+      '22',
+      { x: 0, y: 0, z: 300 },
+      {
+        jump: {
+          system_id64: '23',
+          system_name: 'Test System 23',
+          leaves_at: at,
+          place: { x: 0, y: 0, z: 60 },
+        },
+      },
+    );
+
+  it('have their room, and hollow where the next jump goes, with the way there', () => {
+    const view = haulingView(
+      given({
+        carriers: { ready: true, carriers: [at21, leaving(minutes(41))] },
+      }),
+    );
+    const ships = signs(view).filter(([sign]) => sign !== 'stop');
+    expect(ships).toEqual([
+      ['carrier', 'ABC-011', '21,300 t free'],
+      ['carrier', 'ABC-012', 'room not known'],
+      [
+        'carrier-next',
+        'ABC-012',
+        expect.stringMatching(/^is here after \d\d:45$/u),
+      ],
+    ]);
+    expect(view.marks.lines).toEqual([
+      expect.objectContaining({ from: [0, 0, 300], to: [0, 0, 60], words: '' }),
+    ]);
+    expect(view.leaves).toEqual({ callsign: 'ABC-012', at: minutes(41) });
+    expect(row(view, 'carrier').note).toBeNull();
+    expect(view.lines.get('21')![0].says).toEqual(
+      expect.arrayContaining([
+        '21,300 t free',
+        'Tank for about 8 jumps of 500 ly',
+      ]),
+    );
+  });
+
+  it('are not said to have jumped once the time has passed', () => {
+    const view = haulingView(
+      given({ carriers: { ready: true, carriers: [leaving(minutes(-5))] } }),
+    );
+    expect(signs(view).at(-1)![2]).toMatch(/^was to jump here at/u);
+    expect(view.leaves).toBeNull();
+  });
+
+  it('say what has to be done for a jump, or a carrier, to be seen', () => {
+    const note = (carriers: HaulCarrierPlace[]) =>
+      row(
+        haulingView(given({ carriers: { ready: true, carriers } })),
+        'carrier',
+      ).note;
+    expect(note([at21])).toMatch(/“Tell ED-Finder where my fleet carrier is”/u);
+    expect(note([])).toMatch(/^None known yet\. Open Carrier Management/u);
+    expect(note([carrier(11, null, null)])).toMatch(
+      /ABC-011 has not been seen yet: dock at it/u,
+    );
+    // Not read is not none.
+    const unread = row(haulingView(given({ carriers: null })), 'carrier');
+    expect([unread.count, unread.note]).toEqual([null, null]);
+  });
+});
+
+describe('the builds', () => {
+  const far = { '31': { x: 0, y: 0, z: 700 }, '32': { x: 0, y: 0, z: 20 } };
+
+  it('are one house for a system, filled with what has been brought', () => {
+    const view = haulingView(
+      given({
+        places: { ...PLACES, ...far },
+        builds: [
+          build(1, '32', 0.62, 380),
+          build(2, '31', 0.9, 800),
+          build(3, '31', 0.1, 600),
+        ],
+      }),
+    );
+    expect(
+      view.marks.marks
+        .filter(({ sign }) => sign === 'building')
+        .map(({ share, more }) => [share, more]),
+    ).toEqual([
+      [0.62, '380 t to bring'],
+      // By the tonnes of both, as Haul has it, and not by their own shares.
+      [0.3, '1,400 t to bring'],
+    ]);
+    expect(row(view, 'waiting').count).toBe('3');
+  });
+
+  it('have a board for when they are out of the picture, with the carrier that stands there', () => {
+    const view = haulingView(
+      given({
+        places: { ...PLACES, ...far },
+        builds: [build(2, '31', 0.9, 800)],
+        carriers: { ready: true, carriers: [carrier(11, '31', far['31'])] },
+      }),
+    );
+    expect(view.marks.pointers.map(({ sign, words }) => [sign, words])).toEqual(
+      [['building', 'Test System 31 · 2 carrier jumps · ABC-011']],
+    );
+  });
+
+  it('are the ones that count in Haul and need something, and those they help with', () => {
+    const old = build(3, '32', 0.5, 10, { read_at: minutes(-60 * 24 * 20) });
+    const shared = { ...build(5, '32', 0.5, 10), owner_name: 'A friend' };
+    const found = (choices: Record<string, boolean>) =>
+      waitingBuilds(
+        haulOf({
+          builds: [build(1, '32', 0.5, 10), build(2, '32', 1, 0), old],
+          shared: [
+            { ...shared, helping: false },
+            { ...shared, market_id: 6, helping: true },
+          ],
+        }),
+        choices,
+        new Date(NOW),
+      ).map(({ market_id }) => market_id);
+    expect(found({})).toEqual([1, 6]);
+    expect(found({ '1': false, '3': true })).toEqual([3, 6]);
+  });
+});
+
+describe('the first look', () => {
+  it('is at the stops and what is near them, and not at a carrier far off', () => {
+    const near = haulingView(given({ me: ME })).aim!;
+    const away = haulingView(
+      given({
+        me: ME,
+        carriers: {
+          ready: true,
+          carriers: [carrier(11, '21', { x: 0, y: 0, z: 9_000 })],
+        },
+      }),
+    ).aim!;
+    expect(away.distance).toBe(near.distance);
+    expect(haulingView(given({ settled: false })).aim).toBeNull();
+    // Another list is another look.
+    expect(
+      haulingView(given({ list: list(null, [sent()]) })).aim!.key,
+    ).not.toBe(near.key);
+  });
+});
+
+describe('the lines of the key', () => {
+  it('each take their own signs away, and the boards with them', () => {
+    const shown = given({
+      me: ME,
+      places: { ...PLACES, '31': { x: 0, y: 0, z: 700 } },
+      builds: [build(1, '31', 0.5, 10)],
+      carriers: {
+        ready: true,
+        carriers: [carrier(11, '21', { x: 0, y: 0, z: 10 })],
+      },
+    });
+    const without = (id: HaulingRowId) =>
+      haulingView({ ...shown, off: new Set([id]) }).marks;
+    const kinds = (id: HaulingRowId) =>
+      without(id).marks.map(({ sign }) => sign);
+    expect(kinds('stop')).not.toContain('stop');
+    expect(kinds('carrier')).not.toContain('carrier');
+    expect(without('carrier').pointers.map(({ sign }) => sign)).toEqual([
+      'building',
+    ]);
+    expect(kinds('waiting')).not.toContain('building');
+    expect(without('waiting').pointers.map(({ sign }) => sign)).toEqual([
+      'carrier',
+    ]);
+    expect(without('round').path).toBeNull();
+  });
+});

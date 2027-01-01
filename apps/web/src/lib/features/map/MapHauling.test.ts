@@ -1,0 +1,603 @@
+// The Map page's Hauling view: what it asks the site and in which order, what it opens
+// on, and what it says with little to show. What has which sign is hauling-view.test.ts's.
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as api from '$lib/api/client';
+import { ApiError } from '$lib/api/client';
+import { queryClient, queryKeys } from '$lib/api/query';
+import { auth } from '$lib/auth/auth';
+import { forgetKeptResults } from '$lib/features/explore/kept-results';
+import {
+  forgetStations,
+  keepStations,
+  reloadStations,
+} from '$lib/features/haul/kept-stations';
+import type { StationToBuyAt } from '$lib/galaxy-map/where-to-buy';
+import {
+  fakeMaps,
+  resetFakeMaps,
+  type FakeMap,
+} from '$lib/galaxy-map/fake-almanac';
+import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { commanderShown, mapPanel } from '$lib/persistence/stores';
+import FindAndMapTestHost from './FindAndMapTestHost.svelte';
+
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
+  mockedPage: {
+    url: new URL('http://localhost/map'),
+    state: {} as App.PageState,
+  },
+  mockedGoto: vi.fn(),
+}));
+vi.mock('$app/state', () => ({ page: mockedPage }));
+vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
+vi.mock(
+  '@elite-dangerous-almanac/galaxy-map',
+  () => import('$lib/galaxy-map/fake-almanac'),
+);
+vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({ nebulae: {} }));
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  getSystemPlace: vi.fn(),
+  getCatalogueViewportSystems: vi.fn(),
+  getCommanderTravelHeatmap: vi.fn(),
+  getCommanderJournalSummary: vi.fn(),
+  getHaulCarriers: vi.fn(),
+  getHaulColonies: vi.fn(),
+  getHaul: vi.fn(),
+  getHaulSellersOfGoods: vi.fn(),
+  getHaulSellersTogether: vi.fn(),
+  getHaulSites: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
+  getExobiologySamplesOnMap: vi.fn(),
+  getExobiologyFlownPast: vi.fn(),
+  getSystemsHistory: vi.fn(),
+  getExobiologySystem: vi.fn(),
+  getSystemFirsts: vi.fn(),
+  getJournalOnMap: vi.fn(),
+  getSystemNotes: vi.fn(),
+  getAuthSession: vi.fn(),
+  getCanClaim: vi.fn(),
+  getClaimOpens: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
+}));
+
+const HAULING = '/map?view=hauling';
+const ONE = { journal_fid: 'F1000011', commander_name: 'Test Commander One' };
+const TWO = { journal_fid: 'F1000013', commander_name: 'Test Commander Two' };
+const later = (minutes: number) =>
+  new Date(Date.now() + minutes * 60_000).toISOString();
+const PLACES: Record<string, { x: number; y: number; z: number }> = {
+  '2037701937507': { x: -4.47, y: 11, z: -82.72 },
+  '1109989017963': { x: -33.66, y: 72.47, z: -20.66 },
+  '77': { x: 20, y: 5, z: 12 },
+};
+/** Two real stations, with made-up tonnes. */
+const STATIONS: StationToBuyAt[] = [
+  {
+    market: 1,
+    name: 'Davy Terminal',
+    id64: '2037701937507',
+    system: 'Deriv-Dar',
+    goods: [{ name: 'CMM Composite', tonnes: 3_868, short: false }],
+  },
+  {
+    market: 2,
+    name: 'Crosby Agricultural Hub',
+    id64: '1109989017963',
+    system: 'Alioth',
+    goods: [{ name: 'Water', tonnes: 996, short: false }],
+  },
+].map((one, n) => ({
+  distanceLy: 10,
+  arrivalLs: 412,
+  pad: 'L',
+  updatedAt: later(-180),
+  old: false,
+  stop: n + 1,
+  enoughOf: null,
+  ...one,
+}));
+/** What Show on map in Haul does. */
+const hand = () =>
+  keepStations('account-a', 'load', {
+    searchedAt: later(-30),
+    changed: false,
+    marketsAsOf: null,
+    withinLy: 150,
+    build: null,
+    from: null,
+    goods: 2,
+    left: [],
+    stations: STATIONS,
+    places: PLACES,
+  });
+const sent = (done = 0, minutes = -10) =>
+  vi.mocked(api.getMyRoute).mockResolvedValue({
+    commanders: [ONE, TWO],
+    routes: [
+      {
+        route_id: 'sent',
+        commander: ONE.journal_fid,
+        kind: 'buying',
+        done,
+        sent_at: later(minutes),
+        stops: STATIONS.map((one) => ({
+          system_id64: one.id64,
+          system: one.system,
+          market_id: one.market,
+          station: one.name,
+          arrival_ls: 412,
+          goods: one.goods.map(({ name, tonnes }) => ({
+            symbol: name,
+            name,
+            tonnes,
+          })),
+        })),
+      },
+    ],
+  });
+const needs = (left_t: number) => ({
+  goods: [],
+  left_t,
+  to_buy_t: left_t,
+});
+const haul: api.HaulAnswer = {
+  builds: [
+    {
+      market_id: 9,
+      read_at: later(-60),
+      system_id64: '77',
+      system_name: 'Test System',
+      site_name: 'Test Landing',
+      progress: 0.62,
+      needs: needs(8_297),
+    },
+  ],
+  together: needs(8_297),
+  carriers: [
+    { carrier_id: '11', counted_t: 0, aboard_t: 3_360, capacity_t: 24_660 },
+  ],
+};
+const carriers: api.HaulCarriersAnswer = {
+  ready: true,
+  carriers: [
+    {
+      carrier_id: '11',
+      callsign: 'ABC-011',
+      commander_name: ONE.commander_name,
+      system_id64: '77',
+      system_name: 'Test System',
+      seen_at: later(-20),
+      place: PLACES['77'],
+      jump: {
+        system_id64: '1109989017963',
+        system_name: 'Alioth',
+        leaves_at: later(40.5),
+        place: PLACES['1109989017963'],
+      },
+    },
+  ],
+};
+
+let phone = false;
+function open(path: string) {
+  mockedGoto.mockImplementation(async (destination: string | URL) => {
+    mockedPage.url = new URL(destination, mockedPage.url);
+  });
+  return render(FindAndMapTestHost, {
+    path,
+    installPage(model) {
+      Object.defineProperties(mockedPage, {
+        url: {
+          configurable: true,
+          get: () => model.url,
+          set: (url: URL) => (model.url = url),
+        },
+      });
+    },
+  });
+}
+async function theMap(nth = 0): Promise<FakeMap> {
+  await waitFor(() =>
+    expect(document.querySelector('[data-galaxy-map="ready"]')).not.toBeNull(),
+  );
+  return fakeMaps[nth];
+}
+const key = (name: string) => screen.getByRole('button', { name });
+const many = (id: string) =>
+  document.querySelector(`[data-map-many="${id}"]`)?.textContent;
+const tools = () => document.getElementById('map-tools')!;
+const next = () =>
+  [...(tools().querySelector('ol.next')?.querySelectorAll('li') ?? [])].map(
+    (row) => row.textContent,
+  );
+const toBuy = () => screen.getByTestId('map-to-buy').textContent!.trim();
+const read = () => waitFor(() => expect(toBuy()).toMatch(/\d/u));
+function signedIn(is: boolean): void {
+  vi.mocked(api.getAuthSession).mockResolvedValue(
+    is
+      ? {
+          authenticated: true,
+          user: {
+            account_id: 'account-a',
+            commander_name: 'CMDR Test',
+            is_owner: false,
+          },
+        }
+      : { authenticated: false, user: null },
+  );
+}
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  queryClient.clear();
+  localStorage.clear();
+  sessionStorage.clear();
+  mapPanel.hydrate();
+  commanderShown.hydrate();
+  resetFakeMaps();
+  forgetMapLeftAt();
+  forgetKeptResults();
+  forgetStations();
+  reloadStations();
+  phone = false;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      unobserve = vi.fn();
+    },
+  );
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: phone && query === '(max-width: 56.25rem)',
+  }));
+  // As it is when a page opens: nobody knows yet who is there.
+  signedIn(false);
+  await auth.bootstrap();
+  vi.mocked(api.getAuthSession).mockReturnValue(new Promise(() => {}));
+  void auth.bootstrap();
+  signedIn(true);
+  vi.mocked(api.getHaul).mockResolvedValue(haul);
+  vi.mocked(api.getHaulCarriers).mockResolvedValue(carriers);
+  vi.mocked(api.getHaulColonies).mockImplementation(async (ids = []) => ({
+    claims_known: true,
+    colonies: [],
+    planned: ids.flatMap((id) =>
+      PLACES[id]
+        ? [{ system_id64: id, system_name: id, place: PLACES[id] }]
+        : [],
+    ),
+  }));
+  vi.mocked(api.getCanClaim).mockResolvedValue([]);
+  vi.mocked(api.getSystemNotes).mockResolvedValue([]);
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+    system: { id64: '10477373803', name: 'Sol' },
+    place: { x: 0, y: 0, z: 0 },
+    seen_at: later(0),
+    source: 'plugin',
+    longest_jump: null,
+  });
+  vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
+    systems: [],
+    truncated: false,
+  });
+  vi.mocked(api.getMyRoute).mockResolvedValue({
+    commanders: [ONE, TWO],
+    routes: [],
+  } as never);
+  vi.mocked(api.getExobiologySystem).mockRejectedValue(
+    new ApiError(404, '', null),
+  );
+  vi.mocked(api.getSystemFirsts).mockImplementation(async (id64) => ({
+    system_id64: id64,
+    visits: 0,
+    first_visited_at: null,
+    last_visited_at: null,
+    every_body_scanned: false,
+    bodies: [],
+  }));
+});
+afterEach(async () => {
+  cleanup();
+  signedIn(false);
+  await auth.bootstrap();
+  queryClient.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** Where stations are looked for: never from here. */
+const LOOKS = [api.getHaulSellersOfGoods, api.getHaulSellersTogether] as const;
+
+describe('the Hauling view', () => {
+  it('is what Show on map in Haul opens, with the stops in order, the carrier and the build', async () => {
+    hand();
+    open('/map?buy=load');
+    const map = await theMap();
+    await read();
+    expect(key('Hauling')).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('link', { name: 'Back to Where to buy' }),
+    ).toHaveAttribute('href', '/build/haul?buy=load');
+    expect(screen.getByText('4,864 t to buy in 2 stops')).toBeVisible();
+    expect(toBuy()).toBe('4,864 t');
+    expect(screen.getByTestId('map-leaves-in')).toHaveTextContent('41 min');
+    expect(next()).toEqual([
+      expect.stringMatching(/1 *Davy Terminal.*Deriv-Dar · 412 ls.*3,868 t/u),
+      expect.stringMatching(/2 *Crosby Agricultural Hub.*Alioth.*996 t/u),
+    ]);
+    // The key beside a stop copies its system, which is what the game asks for.
+    expect(screen.getByRole('button', { name: 'Copy Alioth' })).toBeVisible();
+    expect(['stop', 'carrier', 'waiting'].map(many)).toEqual([
+      '2 stops',
+      '1',
+      '1',
+    ]);
+    expect([...map.systems.values()].map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['Deriv-Dar', 'Alioth', 'Test System', 'Sol']),
+    );
+    expect(map.flights).toHaveLength(1);
+    for (const look of LOOKS) expect(look).not.toHaveBeenCalled();
+    expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('keeps all of the layers for that search one press away', async () => {
+    hand();
+    open('/map?buy=load');
+    await theMap();
+    await read();
+    await fireEvent.click(key('All layers'));
+    expect(`${mockedPage.url.pathname}${mockedPage.url.search}`).toBe(
+      '/map?buy=load&view=layers',
+    );
+    expect(
+      await screen.findByRole('list', { name: 'Fewest stops' }),
+    ).toBeVisible();
+    await fireEvent.click(key('Hauling'));
+    await read();
+    expect(next()).toHaveLength(2);
+  });
+
+  it('asks one thing after the other, where systems are only as far as it is not known', async () => {
+    sent(1);
+    const order: string[] = [];
+    let busy = 0;
+    const slowly =
+      <T>(name: string, answer: T) =>
+      async () => {
+        order.push(name);
+        busy += 1;
+        expect(busy).toBe(1);
+        await new Promise((done) => setTimeout(done, 20));
+        busy -= 1;
+        return answer;
+      };
+    const route = await api.getMyRoute();
+    vi.mocked(api.getHaul).mockImplementation(slowly('builds', haul));
+    vi.mocked(api.getHaulCarriers).mockImplementation(
+      slowly('carriers', carriers),
+    );
+    vi.mocked(api.getMyRoute).mockImplementation(slowly('stops', route));
+    open(HAULING);
+    await theMap();
+    await screen.findByTestId('map-list-from');
+    expect(next()).toHaveLength(1);
+    expect(order).toEqual(['builds', 'carriers', 'stops']);
+    // The one that is left is where the carrier jumps to: its place is known.
+    expect(api.getHaulColonies).not.toHaveBeenCalled();
+    expect(screen.getByTestId('map-list-from')).toHaveTextContent(
+      /^The list in EDMC of Test Commander One, sent at/u,
+    );
+    expect(document.querySelector('[data-map-note="stop"]')).toHaveTextContent(
+      '1 of 2 is done.',
+    );
+    for (const other of [
+      api.getHaulSites,
+      api.getCanClaim,
+      api.getJournalOnMap,
+      api.getExobiologySamplesOnMap,
+      ...LOOKS,
+    ])
+      expect(other).not.toHaveBeenCalled();
+  });
+
+  it('looks up where a stop is that was sent to EDMC from another tab or PC', async () => {
+    sent();
+    open(HAULING);
+    await theMap();
+    await waitFor(() => expect(next()).toHaveLength(2));
+    await waitFor(() =>
+      expect(api.getHaulColonies).toHaveBeenCalledExactlyOnceWith(
+        ['2037701937507'],
+        expect.anything(),
+      ),
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-map-note="stop"]')).toBeNull(),
+    );
+  });
+
+  it('asks nothing of it while another part of the map is open', async () => {
+    hand();
+    open('/map?buy=load&view=layers');
+    await theMap();
+    await screen.findByRole('list', { name: 'Fewest stops' });
+    expect(api.getHaul).not.toHaveBeenCalled();
+  });
+
+  it('says on a card what there is to buy, and asks once whether it can be claimed', async () => {
+    hand();
+    open('/map?buy=load');
+    await theMap();
+    await read();
+    vi.mocked(api.getCanClaim).mockImplementation(
+      (_, signal) =>
+        new Promise((_done, stop) =>
+          // As a question to the site is: no longer waited for, it is over.
+          signal?.addEventListener('abort', () => stop(new Error('stopped'))),
+        ),
+    );
+    await fireEvent.click(
+      tools().querySelector<HTMLElement>('ol.next [data-map-pick]')!,
+    );
+    const card = await screen.findByRole('region', { name: 'Deriv-Dar' });
+    expect(card).toHaveTextContent('Stop 1');
+    expect(card).toHaveTextContent('CMM Composite');
+    await waitFor(() => expect(api.getCanClaim).toHaveBeenCalled());
+    // The plugin sends a new list meanwhile: the map is worked out anew.
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...haul,
+      builds: [{ ...haul.builds[0], needs: needs(7_000) }],
+    });
+    await queryClient.refetchQueries({
+      queryKey: queryKeys.haulNow('account-a'),
+    });
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(api.getCanClaim).toHaveBeenCalledOnce();
+  });
+
+  it('says on a card what a carrier has free and where it goes, and what the build there needs', async () => {
+    hand();
+    open('/map?buy=load');
+    await theMap();
+    await read();
+    await fireEvent.click(screen.getByText('Every carrier and build'));
+    await fireEvent.click(
+      tools().querySelector<HTMLElement>('.all [data-map-pick="77"]')!,
+    );
+    const card = await screen.findByRole('region', { name: 'Test System' });
+    expect(card).toHaveTextContent('Test Landing');
+    expect(card).toHaveTextContent('8,297 t to bring');
+    expect(card).toHaveTextContent('62%');
+    expect(card).toHaveTextContent('ABC-011, Test Commander One');
+    expect(card).toHaveTextContent('21,300 t free');
+    expect(card).toHaveTextContent(/Leaves for Alioth in 41 min/u);
+    expect(within(card).getByRole('link', { name: 'Haul' })).toBeVisible();
+    expect((await axe.run(card)).violations).toEqual([]);
+  });
+
+  it('is what the map opens on once it was used last', async () => {
+    open('/map?view=layers');
+    await theMap();
+    await fireEvent.click(key('Hauling'));
+    cleanup();
+    open('/map');
+    await theMap(1);
+    await waitFor(() =>
+      expect(key('Hauling')).toHaveAttribute('aria-pressed', 'true'),
+    );
+  });
+});
+
+describe('with little to show', () => {
+  it('has the way to Haul where no stops are kept or sent', async () => {
+    open(HAULING);
+    await theMap();
+    expect(await screen.findByTestId('map-no-stops')).toHaveTextContent(
+      'No stops yet',
+    );
+    expect(screen.getByRole('link', { name: 'Where to buy' })).toHaveAttribute(
+      'href',
+      '/build/haul',
+    );
+    // What the builds need is known all the same.
+    expect(toBuy()).toBe('8,297 t');
+    expect(many('stop')).toBe('none');
+  });
+
+  it('says so of a search that the tab no longer has, and goes to that one in Haul', async () => {
+    open('/map?buy=load');
+    await theMap();
+    expect(await screen.findByTestId('map-no-stops')).toHaveTextContent(
+      'no longer kept in this tab',
+    );
+    expect(screen.getByRole('link', { name: 'Where to buy' })).toHaveAttribute(
+      'href',
+      '/build/haul?buy=load',
+    );
+  });
+
+  it('says so when all the stops are done', async () => {
+    sent(2);
+    open(HAULING);
+    await theMap();
+    expect(await screen.findByTestId('map-no-stops')).toHaveTextContent(
+      '2 stops done: nothing is left to buy on this list.',
+    );
+  });
+
+  it('tells a new member what brings their hauling here', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({
+      builds: [],
+      together: needs(0),
+    });
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: true,
+      carriers: [],
+    });
+    open(HAULING);
+    await theMap();
+    expect(await screen.findByTestId('map-nothing-to-haul')).toHaveTextContent(
+      'Dock at a construction site of yours',
+    );
+  });
+
+  it('asks a visitor to sign in, and the site for nothing', async () => {
+    signedIn(false);
+    open(HAULING);
+    await theMap();
+    await screen.findByTestId('map-view-signed-out');
+    for (const call of [
+      api.getHaul,
+      api.getHaulCarriers,
+      api.getMyRoute,
+      api.getHaulColonies,
+    ])
+      expect(call).not.toHaveBeenCalled();
+    expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('says what could not be read, shows the rest, and asks again when told to', async () => {
+    hand();
+    vi.mocked(api.getHaul).mockRejectedValue(new ApiError(503, '', null));
+    open('/map?buy=load');
+    await theMap();
+    await read();
+    expect(screen.getByTestId('map-view-trouble')).toHaveTextContent(
+      'Just now this could not be read: your builds.',
+    );
+    expect(many('waiting')).toBe('not known');
+    expect(many('carrier')).toBe('1');
+    expect(next()).toHaveLength(2);
+    vi.mocked(api.getHaul).mockResolvedValue(haul);
+    await fireEvent.click(key('Try again'));
+    await waitFor(() => expect(many('waiting')).toBe('1'));
+    expect(screen.queryByTestId('map-view-trouble')).toBeNull();
+  });
+});
+
+describe('on a phone', () => {
+  it('has the four keys over the map’s foot', async () => {
+    phone = true;
+    hand();
+    open('/map?buy=load');
+    await theMap();
+    expect(
+      [...document.querySelectorAll('.on-phone [data-map-view]')].map(
+        (one) => one.textContent,
+      ),
+    ).toEqual(['Exobiology', 'Exploring', 'Colonies', 'Hauling']);
+  });
+});

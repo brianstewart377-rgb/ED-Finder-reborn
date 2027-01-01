@@ -23,7 +23,7 @@
 
 <ul class="key">
   {#each rows as row (row.id)}
-    {@const sign = signOf(row.id)}
+    {@const sign = row.sign ?? signOf(row.id)}
     <li>
       <button
         type="button"
@@ -133,6 +133,12 @@
     border: 1.5px solid var(--mark-home);
     border-radius: 50%;
     background: color-mix(in srgb, var(--mark-home) 22%, transparent);
+  }
+  .round {
+    width: 1.45rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--mark-path-old);
   }
   .chain {
     width: 1.45rem;

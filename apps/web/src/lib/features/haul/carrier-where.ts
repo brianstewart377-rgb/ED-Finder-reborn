@@ -43,7 +43,7 @@ export const seenWhen = (carrier: Whereabouts, nowMs: number): string | null =>
   carrier.seen_at ? `seen ${ago(carrier.seen_at, nowMs)}` : null;
 
 /** "15:40", with the day where that is not today's. */
-function atTime(iso: string, nowMs: number): string {
+export function atTime(iso: string, nowMs: number): string {
   const when = new Date(iso);
   const time = when.toLocaleTimeString(LANGUAGE, {
     hour: '2-digit',
@@ -55,7 +55,7 @@ function atTime(iso: string, nowMs: number): string {
 }
 
 /** "6 min", "1 h", "1 h 5 min": never less than is left. */
-function wait(ms: number): string {
+export function wait(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / MINUTE_MS));
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;

@@ -195,7 +195,14 @@
     const account = $auth.user?.account_id;
     if (!forMap || !account) return;
     const search = memory ?? marketId ?? 'together';
-    keepStations(account, search, forMap);
+    keepStations(account, search, {
+      ...forMap,
+      then: bringTo(answer!).map(({ system_id64, system, market_id }) => ({
+        id64: system_id64,
+        name: system,
+        market: market_id ?? null,
+      })),
+    });
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
     void goto(mapHref(null, null, String(search)));
   }

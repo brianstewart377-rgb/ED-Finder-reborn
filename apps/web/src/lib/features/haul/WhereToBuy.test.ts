@@ -1595,7 +1595,19 @@ describe('showing the stations on the map', () => {
   afterEach(() => cleanup());
 
   it('hands the answer on screen to the map, and asks for nothing more', async () => {
-    render(WhereToBuy, { marketId: SITE, needs: wanted() });
+    render(WhereToBuy, {
+      marketId: SITE,
+      needs: wanted(),
+      bringTo: [
+        {
+          system_id64: String(alioth.id64),
+          system: 'Alioth',
+          market_id: SITE,
+          station: 'Test Site',
+          goods: [],
+        },
+      ],
+    });
     expect(screen.queryByRole('button', { name: 'Show on map' })).toBeNull();
     await findStations();
     await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
@@ -1603,7 +1615,12 @@ describe('showing the stations on the map', () => {
     expect(keptStations()).toMatchObject({
       account: 'account-a',
       search: String(SITE),
-      buying: { changed: false, withinLy: 150 },
+      buying: {
+        changed: false,
+        withinLy: 150,
+        // Where the goods go, for the end of the way.
+        then: [{ id64: String(alioth.id64), name: 'Alioth', market: SITE }],
+      },
     });
     expect(
       keptStations()!.buying.stations.filter((one) => one.stop !== null),

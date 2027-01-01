@@ -2,7 +2,7 @@
   // The Map tab: the galaxy map as large as the window allows, with
   // everything that works it in one panel at its side: back to Find's
   // results, a system to go to, the camera, and the layers. Or it is on a view for
-  // one thing he is doing (Exobiology, Exploring, Colonies), with signs of its own; the key for all the
+  // one thing he is doing (Exobiology, Exploring, Colonies, Hauling), with signs of its own; the key for all the
   // layers is beside that one's (MapViewKeys).
   //
   // What the map shows is worked out from the address (the chosen system),
@@ -55,6 +55,7 @@
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
+  import { thisMinute } from '$lib/words/this-minute';
   import { isLately } from '$lib/features/last-seen/last-seen';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
@@ -127,6 +128,7 @@
     COLONIES_VIEW,
     EXOBIOLOGY_VIEW,
     EXPLORING_VIEW,
+    HAULING_VIEW,
     LAYERS_VIEW,
     leftToBrowser,
     mapHref,
@@ -141,7 +143,15 @@
     whoMayClaim,
     type ColoniesRowId,
   } from './colonies-view';
+  import CardLineList from './CardLineList.svelte';
   import ColonyCardParts from './ColonyCardParts.svelte';
+  import {
+    HAULING_ROWS,
+    haulingAim,
+    haulingView,
+    type HaulingRowId,
+  } from './hauling-view';
+  import HaulingViewPanel from './HaulingViewPanel.svelte';
   import GoAndClaim from '$lib/features/claims/GoAndClaim.svelte';
   import MapCardParts from './MapCardParts.svelte';
   import MapLayersPanel from './MapLayersPanel.svelte';
@@ -168,6 +178,7 @@
   import { createMyClaiming } from './my-claiming.svelte';
   import { createMyColonies } from './my-colonies.svelte';
   import { createMyExploring } from './my-exploring.svelte';
+  import { createMyHauling } from './my-hauling.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
   import { createMyLife } from './my-life.svelte';
   import { createMyPlace } from './my-place.svelte';
@@ -261,7 +272,12 @@
   const askedView = $derived(page.url.searchParams.get('view'));
   /** The view that is open: asked for, or opened on its targets, or as the map was
    * used last where the address says nothing. */
-  const VIEWS = [EXOBIOLOGY_VIEW, EXPLORING_VIEW, COLONIES_VIEW] as const;
+  const VIEWS = [
+    EXOBIOLOGY_VIEW,
+    EXPLORING_VIEW,
+    COLONIES_VIEW,
+    HAULING_VIEW,
+  ] as const;
   type OpenView = (typeof VIEWS)[number];
   const isView = (one: string | null): one is OpenView =>
     VIEWS.some((each) => each === one);
@@ -269,7 +285,7 @@
     if (logOpen || id !== null) return null;
     if (isView(askedView)) return askedView;
     if (askedView !== null) return null;
-    if (buy !== null) return buy === TARGETS_ON_MAP ? 'exobiology' : null;
+    if (buy !== null) return buy === TARGETS_ON_MAP ? 'exobiology' : 'hauling';
     return VIEWS.find((one) => $mapPanel.value[`view:${one}`] === true) ?? null;
   });
   const inView = $derived(openView !== null);
@@ -314,9 +330,10 @@
     id: null,
     buy: null,
   };
-  /** The targets have a view of their own: with all the layers the address says so. */
+  /** The targets and the stops each have a view of their own: with all the layers the
+   * address says so. */
   const withLayers = (search: string | null): string | null =>
-    search === TARGETS_ON_MAP ? LAYERS_VIEW : null;
+    search === null ? null : LAYERS_VIEW;
   const onTargets = $derived(buy === TARGETS_ON_MAP);
   /** Only for the account that asked. */
   const whoAsked = $derived($auth.user?.account_id ?? null);
@@ -579,6 +596,33 @@
         })
       : null,
   );
+  const hauling = createMyHauling(
+    () => openView === 'hauling',
+    () => ({ buying, asked: buy !== null && !buyingGone }),
+    life.where,
+  );
+  const haulingOff = $derived(
+    new Set<HaulingRowId>(
+      HAULING_ROWS.filter((row) => $mapPanel.value[`sign:${row}`] === false),
+    ),
+  );
+  const toHaul = $derived(
+    openView === 'hauling'
+      ? haulingView({
+          me: hauling.visitor ? null : lifeMe,
+          here,
+          list: hauling.list,
+          haul: hauling.haul,
+          builds: hauling.builds,
+          carriers: hauling.carriers,
+          places: hauling.places,
+          now: thisMinute().valueOf(),
+          settled: hauling.settled,
+          off: haulingOff,
+          phone: onPhone(),
+        })
+      : null,
+  );
   const lifeView = $derived.by(() => {
     if (openView !== 'exobiology') return null;
     return exobiologyView({
@@ -597,7 +641,7 @@
       room: onPhone() ? 1.7 : 1,
     });
   });
-  const view = $derived(lifeView ?? exploring ?? claimable);
+  const view = $derived(lifeView ?? exploring ?? claimable ?? toHaul);
   /** What the view looks at: its first look, all there is, or where they are. */
   let looksAt = $state<'all' | 'whole' | 'me'>('all');
   const viewAim = $derived<MapAim | null>(
@@ -612,11 +656,14 @@
     if (looksAt === what) galaxyMap?.centre();
     looksAt = what;
   }
-  function switchSign(row: KeyRowId | ExploringRowId | ColoniesRowId): void {
+  function switchSign(
+    row: KeyRowId | ExploringRowId | ColoniesRowId | HaulingRowId,
+  ): void {
     const isOff =
       signsOff.has(row as KeyRowId) ||
       exploringOff.has(row as ExploringRowId) ||
-      coloniesOff.has(row as ColoniesRowId);
+      coloniesOff.has(row as ColoniesRowId) ||
+      haulingOff.has(row as HaulingRowId);
     mapPanel.set({ ...$mapPanel.value, [`sign:${row}`]: isOff });
   }
   /** Other days: the way is another one, and its systems. */
@@ -727,7 +774,9 @@
           ? exploringAim(span)
           : openView === 'colonies'
             ? COLONIES_AIM
-            : id) ??
+            : openView === 'hauling'
+              ? haulingAim(handed?.buying.searchedAt ?? null)
+              : id) ??
       (tripOpen
         ? tripAimKey(tripOpen)
         : planOpen
@@ -784,6 +833,9 @@
         ? targets?.targets.find((one) => one.id64 === pickedSystem?.id64)?.what
         : undefined,
   );
+  /** The same as long as it is picked, though the map is worked out anew: nothing is
+   * asked twice for that. */
+  const pickedId = $derived(pickedSystem?.id64 ?? null);
   /** The Colonies view has asked about it with all the others. */
   const claimAsked = $derived(
     openView === 'colonies' &&
@@ -791,7 +843,7 @@
       claiming.has(pickedSystem.id64),
   );
   const claims = createCanClaim(
-    () => (pickedSystem && !claimAsked ? [parseId64(pickedSystem.id64)] : []),
+    () => (pickedId && !claimAsked ? [parseId64(pickedId)] : []),
     // In a view nothing of the layers is asked for: then it waits for a card.
     { mine: () => !inView || (pickedSystem !== null && !claimAsked) },
   );
@@ -834,6 +886,12 @@
           : whoMayClaim(claiming.may, claiming.commanders)) ??
         'Where you can claim next'
       );
+    if (openView === 'hauling') {
+      const stops = hauling.list?.stops.length ?? 0;
+      return stops
+        ? `${toHaul!.toBuy} to buy in ${howMany(stops, 'stop', 'stops')}`
+        : 'What to buy, where, and where your carriers are';
+    }
     if (inView) {
       const who = life.where.chosen?.commander;
       return who
@@ -962,7 +1020,7 @@
       return;
     }
     // A view has no system and no search of its own, but for the targets.
-    if (now === 'layers' || (now === 'exobiology' && buy !== null))
+    if (now === 'layers' || (now !== 'log' && buy !== null))
       beforeLog = { id, buy };
     const opens = isView(to) ? to : null;
     if (to !== 'log')
@@ -1112,7 +1170,7 @@
     {facts}
     actions={onTargets
       ? backToTargets
-      : buy !== null && haulHref
+      : (buy !== null || openView === 'hauling') && haulHref
         ? backToBuying
         : kept
           ? back
@@ -1190,6 +1248,36 @@
             </div>
           {/snippet}
         </ExploringViewPanel>
+      {:else if toHaul}
+        <HaulingViewPanel
+          view={toHaul}
+          {hauling}
+          where={life.where}
+          {buying}
+          haulHref={haulHref ?? resolve('/build/haul')}
+          gone={buyingGone}
+          off={haulingOff}
+          {picked}
+          onswitch={switchSign}
+          onpick={pickFromList}
+        >
+          {#snippet camera()}
+            <div class="camera in-a-row" role="group" aria-label="Map camera">
+              {#if toHaul.aim}
+                <button
+                  type="button"
+                  class="quiet-button"
+                  data-map-camera="stops"
+                  disabled={phase !== 'ready'}
+                  onclick={() => lookAt('all')}
+                  >{toHaul.next.length ? 'All stops' : 'All of it'}</button
+                >
+              {/if}
+              {@render whereIAm()}
+              {@render wholeGalaxy()}
+            </div>
+          {/snippet}
+        </HaulingViewPanel>
       {:else if claimable}
         <ColoniesViewPanel
           view={claimable}
@@ -1670,13 +1758,18 @@
                 system={pickedSystem}
                 from={measuredFrom}
                 facts={cardFacts}
-                stops={buying && on.buying
+                stops={buying &&
+                (toHaul ? hauling.list?.from === 'haul' : on.buying)
                   ? stopsAt(buying, pickedSystem.id64)
                   : []}
                 search={kept?.search ?? null}
                 haul={myColonies.every?.some(
                   (one) => one.id64 === pickedSystem.id64 && isInHaul(one),
-                )}
+                ) ||
+                  (toHaul !== null &&
+                    hauling.builds.some(
+                      (one) => one.system_id64 === pickedSystem.id64,
+                    ))}
                 claim={claimAsked
                   ? claiming.line(pickedSystem.id64)
                   : claims.line(pickedSystem.id64)}
@@ -1688,6 +1781,14 @@
                 onclose={closeCard}
               >
                 {#snippet parts()}
+                  {#if toHaul}
+                    {@const lines = toHaul.lines.get(pickedSystem.id64) ?? []}
+                    {#if lines.length}
+                      <section aria-label="Hauling" data-card-part="hauling">
+                        <CardLineList {lines} />
+                      </section>
+                    {/if}
+                  {/if}
                   {#if claimable}
                     <ColonyCardParts
                       name={pickedSystem.name}
@@ -1697,7 +1798,7 @@
                   {/if}
                   <MapCardParts
                     system={pickedSystem}
-                    lines={(claimable
+                    lines={(claimable || toHaul
                       ? null
                       : view?.lines.get(pickedSystem.id64)) ?? []}
                     {answers}
@@ -1908,6 +2009,9 @@
     margin: 0.5rem 0 0;
     padding: 0.3rem 0.75rem;
     font-size: 0.8rem;
+  }
+  [data-card-part='hauling'] {
+    margin-top: 0.7rem;
   }
   /* Only the card itself takes presses: the rest is the map's. */
   .card-place {

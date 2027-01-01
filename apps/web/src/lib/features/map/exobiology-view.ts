@@ -91,6 +91,8 @@ export type KeyRow<T extends string = KeyRowId> = Readonly<{
   note: string | null;
   /** For a sign that fills. */
   share?: number;
+  /** Its sign, where the line has not the name of one. */
+  sign?: SignId;
 }>;
 /** A system with what is there, in the lists beside the map. */
 export type Listed = Readonly<{
@@ -101,7 +103,11 @@ export type Listed = Readonly<{
   /** For a sign that fills. */
   share?: number;
   words: string;
+  /** A second line under that. */
+  more?: string;
   pay: string;
+  /** What the key beside it copies, where that is not the name. */
+  copy?: string;
 }>;
 export type ExobiologyView = Readonly<{
   aboard: string;

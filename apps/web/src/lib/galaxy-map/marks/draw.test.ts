@@ -51,11 +51,13 @@ function draw(
     picked = null,
     hover = null,
     over = [],
+    screen = SCREEN,
   }: {
     view?: MapView;
     picked?: string | null;
     hover?: string | null;
     over?: Box[];
+    screen?: typeof SCREEN;
   } = {},
 ) {
   const said: Said[] = [];
@@ -91,7 +93,7 @@ function draw(
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
-  const drawn = drawMarks(ctx, SCREEN, view, what, {
+  const drawn = drawMarks(ctx, screen, view, what, {
     picked,
     hover,
     over,
@@ -217,9 +219,13 @@ describe('the signs', () => {
   });
 
   it('each has a shape of its own, so that no colour is needed to tell them', () => {
-    const shapes = Object.values(SIGNS).map(({ body, fill, line, cut }) =>
-      [body, fill, line, cut].join('|'),
-    );
+    // A stop to buy at and a result of Find's are both a disc with its number in a
+    // list: they are in two views, and never on the map together.
+    const shapes = Object.entries(SIGNS)
+      .filter(([id]) => id !== 'stop')
+      .map(([, { body, fill, line, cut }]) =>
+        [body, fill, line, cut].join('|'),
+      );
     expect(new Set(shapes).size).toBe(shapes.length);
   });
 });
@@ -505,5 +511,62 @@ describe('a claim on the map', () => {
       )!.tone;
     expect(tone('result')).toBe('--mark-halo');
     expect(tone('result-not-yet')).toBe('--mark-result');
+  });
+});
+
+describe('hauling on the map', () => {
+  const way = (arrows: boolean, x = 60) => ({
+    points: [-x, x].map((at, n) => ({
+      at: [at, 0, 0] as const,
+      age: 0.45,
+      joined: n > 0,
+    })),
+    from: null,
+    arrows,
+  });
+
+  it('has an arrow on each part of the way that is long enough for one', () => {
+    // An arrow is three short lines more.
+    const lines = (arrows: boolean, x?: number) =>
+      draw(only([], { path: way(arrows, x) })).circles;
+    expect(lines(true) - lines(false)).toBe(3);
+    expect(lines(true, 2)).toBe(lines(false, 2));
+  });
+
+  const build = (x: number) => ({
+    at: [x, 0, 0] as const,
+    sign: 'building' as const,
+    words: `Board ${x}`,
+  });
+
+  it('hides only what the board stands for, and a second build of its kind stays', () => {
+    const { drawn, words } = draw(
+      only(
+        [
+          mark('1', [0, 0], 'building', { named: true }),
+          mark('2', [5_000, 0], 'building', { named: true }),
+          mark('2', [5_000, 0], 'carrier', { named: true }),
+        ],
+        { pointers: [build(0), build(5_000)] },
+      ),
+    );
+    expect(drawn.map(({ id64 }) => id64)).toEqual(['1']);
+    expect(words).toEqual(expect.arrayContaining(['System 1', 'Board 5000']));
+    expect(words).not.toContain('Board 0');
+  });
+
+  it('has its boards at the top on a phone, one under the other', () => {
+    const narrow = { width: 360, height: 500 };
+    const said = draw(only([], { pointers: [build(5_000), build(6_000)] }), {
+      screen: narrow,
+    }).said;
+    const tops = said.map(({ box }) => box[1]).toSorted((a, b) => a - b);
+    expect(tops[0]).toBeLessThan(60);
+    expect(tops[1] - tops[0]).toBeGreaterThanOrEqual(30);
+    expect(tops[1]).toBeLessThan(120);
+    // At a desk they are at the side the thing is on.
+    expect(
+      draw(only([], { pointers: [build(5_000)] })).said[0].box[1],
+    ).toBeGreaterThan(150);
   });
 });

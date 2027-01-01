@@ -456,14 +456,14 @@ describe('the front page of a member', () => {
     expect(screen.queryByTestId('now-lost')).toBeNull();
   });
 
-  it('with no build shows the carriers on the map among all its layers', async () => {
+  it('with no build shows the carriers on the map, in its Hauling view', async () => {
     vi.mocked(api.getHaul).mockResolvedValue({ ...HAUL, builds: [] });
     render(HomeNow);
     const carrier = await screen.findByTestId('now-carriers');
     await waitFor(() =>
       expect(within(carrier).getByRole('link')).toHaveAttribute(
         'href',
-        '/map?view=layers',
+        '/map?view=hauling',
       ),
     );
   });
