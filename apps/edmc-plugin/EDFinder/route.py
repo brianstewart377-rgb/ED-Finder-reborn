@@ -304,6 +304,8 @@ class Route:
         self.on_elsewhere: Callable[[Any], None] = lambda told: None
         # Who is told what the commander who is flying has sampled, by the same answer as ``on_unsold``.
         self.on_sampled: Callable[[Any, Any], None] = lambda pilot, told: None
+        # A stop's name was copied with its key, here or in the tracker's window. On EDMC's main thread.
+        self.on_copied: Callable[[], None] = lambda: None
         self.more_not_before = 0.0
         # Whether the box for exploration is ticked on this PC.
         self.explores = explores
@@ -1050,7 +1052,7 @@ class Keys:
     """Copy (the system), Next and Back: in EDMC's main window, and in the tracker's."""
 
     def __init__(self, route: Route, tk: Any, frame: Any, **looks: Any):
-        self.frame = frame
+        self.frame, self.route = frame, route
         self.system = ""
         self.copy = tk.Button(frame, text="", command=self._copy, **looks)
         self.next = tk.Button(frame, text=NEXT, command=route.next, **looks)
@@ -1074,3 +1076,4 @@ class Keys:
             self.frame.clipboard_clear()
             self.frame.clipboard_append(self.system)
             self.copy["text"] = copy_words(self.system, True)
+            self.route.on_copied()
