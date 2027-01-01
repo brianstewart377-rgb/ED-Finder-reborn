@@ -623,6 +623,19 @@
         })
       : null,
   );
+  /** The stops of Haul's search in the system that is open, without the ones that are
+   * done. A list in EDMC has its own on the card. */
+  const cardStops = $derived.by(() => {
+    if (!buying || !pickedSystem) return [];
+    const here = stopsAt(buying, pickedSystem.id64);
+    if (!toHaul) return on.buying ? here : [];
+    const { list } = hauling;
+    return list?.from === 'haul'
+      ? here.filter((one) =>
+          list.stops.some(({ market }) => market === one.market),
+        )
+      : [];
+  });
   const lifeView = $derived.by(() => {
     if (openView !== 'exobiology') return null;
     return exobiologyView({
@@ -1758,10 +1771,7 @@
                 system={pickedSystem}
                 from={measuredFrom}
                 facts={cardFacts}
-                stops={buying &&
-                (toHaul ? hauling.list?.from === 'haul' : on.buying)
-                  ? stopsAt(buying, pickedSystem.id64)
-                  : []}
+                stops={cardStops}
                 search={kept?.search ?? null}
                 haul={myColonies.every?.some(
                   (one) => one.id64 === pickedSystem.id64 && isInHaul(one),

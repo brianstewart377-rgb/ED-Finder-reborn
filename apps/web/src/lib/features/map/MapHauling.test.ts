@@ -108,7 +108,7 @@ const STATIONS: StationToBuyAt[] = [
   ...one,
 }));
 /** What Show on map in Haul does. */
-const hand = () =>
+const hand = (stations = STATIONS) =>
   keepStations('account-a', 'load', {
     searchedAt: later(-30),
     changed: false,
@@ -118,20 +118,23 @@ const hand = () =>
     from: null,
     goods: 2,
     left: [],
-    stations: STATIONS,
+    stations,
     places: PLACES,
   });
-const sent = (done = 0, minutes = -10) =>
+const sent = (
+  done = 0,
+  { minutes = -10, commander = ONE.journal_fid, stations = STATIONS } = {},
+) =>
   vi.mocked(api.getMyRoute).mockResolvedValue({
     commanders: [ONE, TWO],
     routes: [
       {
         route_id: 'sent',
-        commander: ONE.journal_fid,
+        commander,
         kind: 'buying',
         done,
         sent_at: later(minutes),
-        stops: STATIONS.map((one) => ({
+        stops: stations.map((one) => ({
           system_id64: one.id64,
           system: one.system,
           market_id: one.market,
@@ -410,6 +413,78 @@ describe('the Hauling view', () => {
       ...LOOKS,
     ])
       expect(other).not.toHaveBeenCalled();
+  });
+
+  it('goes by the list that was sent after the search, and has no stop on a card that is done', async () => {
+    hand();
+    sent(1);
+    open('/map?buy=load');
+    await theMap();
+    await screen.findByTestId('map-list-from');
+    expect(screen.getByTestId('map-list-from')).toHaveTextContent(
+      'The list in EDMC of Test Commander One',
+    );
+    expect(next()).toHaveLength(1);
+    await fireEvent.click(
+      tools().querySelector<HTMLElement>('ol.next [data-map-pick]')!,
+    );
+    const card = await screen.findByRole('region', { name: 'Alioth' });
+    expect(card).toHaveTextContent('Crosby Agricultural Hub');
+    expect(card).toHaveTextContent('Market reported');
+    // Haul's own part of the card would say it a second time, as "Stop 2".
+    expect(card).not.toHaveTextContent('Stop 2');
+  });
+
+  it('has no stop of the search on a card once everyone has been there', async () => {
+    // Both in one system.
+    const [first, second] = STATIONS;
+    const { id64, system } = first;
+    hand([first, { ...second, id64, system }]);
+    // Only the first of them was sent: a part of what was asked for.
+    sent(1, { stations: [first] });
+    open('/map?buy=load');
+    await theMap();
+    await screen.findByTestId('map-list-from');
+    await fireEvent.click(
+      tools().querySelector<HTMLElement>('ol.next [data-map-pick]')!,
+    );
+    const card = await screen.findByRole('region', { name: 'Deriv-Dar' });
+    expect(card).toHaveTextContent('Stop 2');
+    expect(card).not.toHaveTextContent('Stop 1');
+  });
+
+  it('says whose list it is where it is not of the commander the page goes by', async () => {
+    const seen = {
+      place: { x: 0, y: 0, z: 0 },
+      system: { id64: '10477373803', name: 'Sol' },
+      seen_at: later(0),
+      source: 'plugin',
+      longest_jump: null,
+    } as const;
+    vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+      ...seen,
+      commanders: [
+        {
+          ...seen,
+          ...ONE,
+          commander: ONE.commander_name,
+          fid: ONE.journal_fid,
+        },
+        {
+          ...seen,
+          ...TWO,
+          commander: TWO.commander_name,
+          fid: TWO.journal_fid,
+        },
+      ],
+    } as never);
+    sent(0, { commander: TWO.journal_fid });
+    open(HAULING);
+    await theMap();
+    await screen.findByTestId('map-list-from');
+    expect(screen.getByTestId('map-goes-by')).toHaveTextContent(
+      'This commander has no list in EDMC. The one here is of Test Commander Two, and its way begins at its first stop.',
+    );
   });
 
   it('looks up where a stop is that was sent to EDMC from another tab or PC', async () => {

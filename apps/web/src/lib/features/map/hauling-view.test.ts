@@ -211,12 +211,91 @@ describe('which stops', () => {
     ]);
   });
 
-  it('are without the ones that EDMC has behind them since', () => {
+  it('are EDMC’s once they are sent: with what is behind them, and the search’s markets', () => {
     const found = list(BUYING, [sent()])!;
-    expect(found).toMatchObject({ from: 'haul', done: 1 });
-    expect(found.stops.map(({ number }) => number)).toEqual([2, 3]);
+    expect(found).toMatchObject({ from: 'edmc', done: 1, searched: true });
+    expect(found.stops.map(({ number, seen }) => [number, seen?.pad])).toEqual([
+      [2, 'L'],
+      [3, 'L'],
+    ]);
+    // The same shopping is the same look.
+    expect(found.id).toBe(list(BUYING)!.id);
     // Sent before this search, it says nothing of it.
-    expect(list(BUYING, [sent({ sent_at: minutes(-40) })])!.done).toBe(0);
+    expect(list(BUYING, [sent({ sent_at: minutes(-40) })])).toMatchObject({
+      from: 'haul',
+      done: 0,
+    });
+  });
+
+  it('have the order, the numbers and the end that were sent, and not those of the search', () => {
+    const [one, two, three, end] = sent().stops;
+    const turned = sent({ done: 0, stops: [three, two, one, end] });
+    for (const asked of [false, true]) {
+      const found = list(
+        { ...BUYING, then: [{ id64: '5', name: 'Test Place', market: 1 }] },
+        [turned],
+        asked,
+      )!;
+      expect(found.stops.map(({ number, name }) => [number, name])).toEqual([
+        [1, 'Furukawa Enterprise'],
+        [2, 'Daedalus'],
+        [3, 'Davy Terminal'],
+      ]);
+      expect(found.then).toEqual([
+        { id64: '1109989017963', name: 'Alioth', market: 7 },
+      ]);
+    }
+  });
+
+  it('are each commander’s own where they are shared out, and all of them where the search was asked for', () => {
+    const [one, two, three] = sent().stops;
+    const shared = [
+      sent({ done: 0, stops: [two] }),
+      sent({ commander: TWO, route_id: 'two', done: 1, stops: [one, three] }),
+    ];
+    const names = (found: ReturnType<typeof list>) => [
+      found!.done,
+      ...found!.stops.map(({ number, name }) => `${number} ${name}`),
+    ];
+    expect(names(list(BUYING, shared))).toEqual([0, '1 Daedalus']);
+    expect(list(BUYING, shared)!.searched).toBe(false);
+    expect(names(list(BUYING, shared, false, TWO))).toEqual([
+      1,
+      '2 Furukawa Enterprise',
+    ]);
+    // What either of them has bought is done.
+    expect(names(list(BUYING, shared, true))).toEqual([
+      1,
+      '2 Daedalus',
+      '3 Furukawa Enterprise',
+    ]);
+    // Both are to buy at it, and only one of them has been.
+    const both = [shared[0], sent({ ...shared[1], stops: [two, three] })];
+    expect(list(BUYING, both, true)!.done).toBe(0);
+    // The same stations with less to buy at one of them is a part as well.
+    const less = { ...one, goods: [{ symbol: 'a', name: 'A', tonnes: 1 }] };
+    const part = sent({ done: 0, stops: [less, two, three] });
+    expect(list(BUYING, [part], true)!.from).toBe('haul');
+  });
+
+  it('are the other commander’s only where there is nothing else, and it says so', () => {
+    const others = sent({ commander: TWO, done: 0 });
+    expect(list(BUYING, [others])).toMatchObject({
+      from: 'haul',
+      theirs: true,
+    });
+    expect(list(null, [others])).toMatchObject({ from: 'edmc', theirs: false });
+    expect(list(null, [others], false, TWO)!.theirs).toBe(true);
+    // Where nobody knows who it is, or whose the list is, it is not said to be another's.
+    expect(
+      shoppingList({
+        buying: BUYING,
+        asked: false,
+        routes: [others],
+        whose: null,
+      }),
+    ).toMatchObject({ from: 'edmc', theirs: true });
+    expect(list(null, [sent({ commander: null })])!.theirs).toBe(true);
   });
 
   it('are EDMC’s where there is no search, with where the goods go after them', () => {
@@ -294,6 +373,12 @@ describe('the stops on the map', () => {
       [2, 'Daedalus', '6,262 t'],
       [3, 'Furukawa Enterprise', '111 t'],
     ]);
+    // How old its market is comes from the search, where the tab still has it.
+    expect(card[0].says.join()).not.toMatch(/market/iu);
+    const both = haulingView(given({ list: list(BUYING, [sent()]) })).lines;
+    expect(both.get('10477373803')![0].says).toContain('Market reported today');
+    // The one that is done is on no card.
+    expect(both.get('2037701937507')).toBeUndefined();
   });
 });
 
@@ -310,8 +395,100 @@ describe('the way', () => {
     const view = haulingView(given({ me: ME, list: forCarrier }));
     expect(along(view)).toEqual([40, -82.72, 0, -20.66]);
     expect(view.marks.path!.arrows).toBe(true);
-    expect(view.way).toBe('289 ly');
-    expect(row(view, 'round').count).toBe('289 ly');
+    expect(view.way).toBe('289.4 ly');
+    expect(row(view, 'round')).toMatchObject({ count: '289.4 ly', note: null });
+  });
+
+  it('has the light years that Haul has: each leg to the tenth, and then the sum', () => {
+    const on = (z: number) => ({ x: 0, y: 0, z });
+    const view = haulingView(
+      given({
+        me: { ...ME, z: 0 },
+        list: forCarrier,
+        places: {
+          '2037701937507': on(10.04),
+          '10477373803': on(20.08),
+          '1109989017963': on(30.12),
+        },
+      }),
+    );
+    expect(view.way).toBe('30 ly');
+  });
+
+  it('has no light years where a part of it is not known, and says which', () => {
+    const round = (more: Partial<HaulingGiven>) => {
+      const view = haulingView(given({ me: ME, list: forCarrier, ...more }));
+      expect(view.way).toBeNull();
+      return [row(view, 'round').count, row(view, 'round').note];
+    };
+    // A build that is only planned has no site to bring it to.
+    expect(round({ list: list(BUYING) })).toEqual([
+      'in part',
+      'It ends at the last stop: the list does not say where the goods go.',
+    ]);
+    const without = (id64: string) =>
+      Object.fromEntries(
+        Object.entries(PLACES).filter(([one]) => one !== id64),
+      );
+    expect(round({ places: without('2037701937507') })).toEqual([
+      'in part',
+      'It leaves out the stops that are not on the map.',
+    ]);
+    expect(round({ places: without('1109989017963') })).toEqual([
+      'in part',
+      'It leaves out where the goods go, as that is not on the map.',
+    ]);
+    // Nobody knows where they are: the light years are from the first stop on.
+    expect(round({ me: null })).toEqual([
+      '166.1 ly',
+      'It begins at stop 1: where you are is not known.',
+    ]);
+  });
+
+  it('does not begin where this commander is where the list is the other one’s', () => {
+    const view = haulingView(
+      given({ me: ME, list: list(null, [sent({ commander: TWO, done: 0 })]) }),
+    );
+    expect(along(view)).toEqual([-82.72, 0, -20.66]);
+    expect(row(view, 'round').note).toBe(
+      'It begins at stop 1: the list is not of the commander this page goes by.',
+    );
+    const done = sent({ commander: TWO, done: 3 });
+    expect(
+      haulingView(given({ me: ME, list: list(null, [done]) })).marks.path,
+    ).toBeNull();
+  });
+
+  it('ends where the carrier is about to jump to, as in Haul', () => {
+    const jump = {
+      system_id64: '23',
+      system_name: 'Test System 23',
+      leaves_at: minutes(20),
+    };
+    const to = (place: HaulCarrierPlace['place']) =>
+      haulingView(
+        given({
+          me: ME,
+          list: forCarrier,
+          carriers: {
+            ready: true,
+            carriers: [
+              carrier(
+                11,
+                '21',
+                { x: 0, y: 0, z: 90 },
+                {
+                  jump: { ...jump, place },
+                },
+              ),
+            ],
+          },
+        }),
+      );
+    expect(along(to({ x: 0, y: 0, z: 60 }))!.at(-1)).toBe(60);
+    // Nobody can place it: it is not said to end where the carrier is now.
+    expect(along(to(null))!.at(-1)).toBe(0);
+    expect(row(to(null), 'round').count).toBe('in part');
   });
 
   it('goes to the carrier where it is now, and never to another one that is nearer', () => {

@@ -156,7 +156,7 @@ export function createMyHauling(
     },
     /** Whose list in EDMC it is, where that does not go without saying. */
     get listOf(): string | null {
-      const one = route.routes.find(({ route_id }) => route_id === list?.id);
+      const one = route.routes.find(({ route_id }) => route_id === list?.route);
       return one ? route.whose(one) : null;
     },
     get builds() {

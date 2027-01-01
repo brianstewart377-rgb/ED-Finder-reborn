@@ -77,10 +77,10 @@
       ? 'not known'
       : '…';
   const old = $derived(
-    list?.from === 'haul' && buying ? outOfDate(buying, now) : null,
+    list?.searched && buying ? outOfDate(buying, now) : null,
   );
   const others = $derived(
-    list?.from === 'haul' && buying ? othersOf(buying).length : 0,
+    list?.searched && buying ? othersOf(buying).length : 0,
   );
   const whose = $derived(
     where.chosen?.commander ?? where.noPlace?.commander ?? null,
@@ -158,7 +158,12 @@
         onpick={() => {}}
       />
       <p class="quiet">
-        The way begins where this commander is, and a list in EDMC is theirs.
+        {#if list && !list.theirs}
+          This commander has no list in EDMC. The one here is of {hauling.listOf ??
+            'another'}, and its way begins at its first stop.
+        {:else}
+          The way begins where this commander is, and a list in EDMC is theirs.
+        {/if}
         The carriers and builds are of all your commanders.
       </p>
     </details>
@@ -201,7 +206,7 @@
           <SignedSystem {row} {picked} {onpick} />
         {/each}
       </ol>
-      {#if list?.from === 'haul' && buying?.left.length}
+      {#if list?.searched && buying?.left.length}
         <p class="quiet after" data-buying-left>
           Not at these stops: {buying.left
             .map((good) => `${good.name} ${tonnes(good.tonnes)}`)

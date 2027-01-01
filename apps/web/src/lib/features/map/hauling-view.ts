@@ -58,8 +58,10 @@ import type {
   Pointer,
 } from '$lib/galaxy-map/marks/draw';
 import {
+  marketAge,
   stopsOf,
   type BringTo,
+  type StationToBuyAt,
   type WhereToBuy,
 } from '$lib/galaxy-map/where-to-buy';
 import { apart, type Place } from '$lib/spatial/apart';
@@ -91,10 +93,14 @@ export type Stop = Readonly<{
   system: string;
   arrivalLs: number | null;
   goods: readonly Readonly<{ name: string; tonnes: number }>[];
+  /** What the search in this tab has of its market. */
+  seen: StationToBuyAt | null;
 }>;
 export type ShoppingList = Readonly<{
-  /** Which one it is, for the camera. */
+  /** Which one it is, for the camera: the same shopping is the same look. */
   id: string;
+  /** The list in EDMC that it is; null of a search. */
+  route: string | null;
   from: 'haul' | 'edmc';
   /** When it was searched for, or sent. */
   at: string;
@@ -104,14 +110,22 @@ export type ShoppingList = Readonly<{
   done: number;
   /** Where the goods go after the last of them, as Haul and EDMC have it. */
   then: readonly BringTo[];
+  /** It is for the commander the page goes by, and not the other one's list. */
+  theirs: boolean;
+  /** The search in this tab is of just this shopping. */
+  searched: boolean;
 }>;
 
 const sumOf = (goods: readonly { tonnes: number }[]): number =>
   goods.reduce((sum, one) => sum + one.tonnes, 0);
 
-/** The list the view goes by: Haul's search that this tab holds, without the stops that
- * EDMC has behind them since; or the list in EDMC, where there is no such search, or that
- * list was sent after it and is another one. `asked`: the page was opened on the search. */
+const shopsOf = (list: MyRoute) => list.stops.filter((one) => !isBringTo(one));
+
+/** The list the view goes by: the one this commander sent to EDMC, with its stops, its
+ * order and its end, as that is what the plugin takes them along; or Haul's search that
+ * this tab holds, where that is newer. `asked`: the page was opened on the search. Then
+ * it is that shopping, and a list of a part of it, or of something else, does not take
+ * its place. The other commander's list is shown only where there is nothing else. */
 export function shoppingList({
   buying,
   asked,
@@ -124,30 +138,50 @@ export function shoppingList({
   /** The commander the page goes by, by their Frontier ID. */
   whose: string | null;
 }>): ShoppingList | null {
-  const lists = routes.filter((one) => one.kind === 'buying');
-  const sent =
+  const lists = routes.filter(
+    (one) => one.kind === 'buying' && shopsOf(one).length > 0,
+  );
+  const own =
     lists.find((one) => one.commander === whose) ??
     lists.find((one) => !one.commander) ??
-    lists[0] ??
-    null;
-  const shops = sent?.stops.filter((one) => !isBringTo(one)) ?? [];
-  const behind = new Set(
-    (sent?.stops.slice(0, sent.done) ?? []).map(({ market_id }) => market_id),
-  );
+    // Nobody can say who it is: then any list may be theirs.
+    (whose === null ? (lists[0] ?? null) : null);
   const stops = buying ? stopsOf(buying) : [];
-  const later =
-    sent !== null &&
-    buying !== null &&
-    Date.parse(sent.sent_at) > Date.parse(buying.searchedAt);
-  const same = shops.every((one) =>
-    stops.some(({ market }) => market === one.market_id),
-  );
-  if (buying && stops.length && (asked || !later || same)) {
-    const ahead = stops.filter(
-      ({ market }) => !(later && same && behind.has(market)),
+  const isLater = (one: MyRoute): boolean =>
+    buying !== null && Date.parse(one.sent_at) > Date.parse(buying.searchedAt);
+  const inSearch = (one: MyRoute): boolean =>
+    shopsOf(one).every(({ market_id }) =>
+      stops.some(({ market }) => market === market_id),
     );
+  /** All of it: where two share the stops out, each has less. */
+  const isWhole = (one: MyRoute): boolean =>
+    shopsOf(one).length === stops.length &&
+    stops.every(({ market, goods }) =>
+      shopsOf(one).some(
+        (shop) =>
+          shop.market_id === market && sumOf(shop.goods ?? []) === sumOf(goods),
+      ),
+    );
+
+  if (
+    buying &&
+    stops.length &&
+    (!own || !isLater(own) || (asked && !isWhole(own)))
+  ) {
+    const since = lists.filter((one) => isLater(one) && inSearch(one));
+    /** Everyone who was to buy there has been. */
+    const isDone = (market: number): boolean => {
+      const at = since.flatMap((one) =>
+        one.stops.flatMap(({ market_id }, n) =>
+          market_id === market ? [n < one.done] : [],
+        ),
+      );
+      return at.length > 0 && at.every(Boolean);
+    };
+    const ahead = stops.filter(({ market }) => !isDone(market));
     return {
       id: buying.searchedAt,
+      route: null,
       from: 'haul',
       at: buying.searchedAt,
       stops: ahead.map((one) => ({
@@ -158,14 +192,21 @@ export function shoppingList({
         system: one.system,
         arrivalLs: one.arrivalLs,
         goods: one.goods,
+        seen: one,
       })),
       done: stops.length - ahead.length,
       then: buying.then ?? [],
+      theirs: true,
+      searched: true,
     };
   }
-  if (!sent || !shops.length) return null;
+  const sent = own ?? lists[0];
+  if (!sent) return null;
+  const shops = shopsOf(sent);
+  const searched = isLater(sent) && isWhole(sent);
   return {
-    id: sent.route_id,
+    id: searched ? buying!.searchedAt : sent.route_id,
+    route: sent.route_id,
     from: 'edmc',
     at: sent.sent_at,
     stops: sent.stops.flatMap((one, n): Stop[] =>
@@ -180,6 +221,10 @@ export function shoppingList({
               system: one.system,
               arrivalLs: one.arrival_ls ?? null,
               goods: one.goods ?? [],
+              seen:
+                buying?.stations.find(
+                  ({ market }) => market === one.market_id,
+                ) ?? null,
             },
           ],
     ),
@@ -193,6 +238,8 @@ export function shoppingList({
         name: system,
         market: market_id ?? null,
       })),
+    theirs: own !== null,
+    searched,
   };
 }
 
@@ -233,7 +280,8 @@ export type HaulingView = Readonly<{
   toBuy: string | null;
   /** The jump that is asked for and comes first: "ABC-022", and when. */
   leaves: Readonly<{ callsign: string; at: string }> | null;
-  /** "251 ly", from where they are to where the goods go; null with no way. */
+  /** "251.3 ly", from where they are to where the goods go; null where any of it is not
+   * known. */
   way: string | null;
   rows: readonly KeyRow<HaulingRowId>[];
   next: readonly (Listed & { key: string })[];
@@ -350,26 +398,41 @@ export function haulingView(given: HaulingGiven): HaulingView {
       .map(({ one }) => one.callsign);
 
   // -- the way -----------------------------------------------------------------
+  /** The other commander's list does not begin where this one is. */
+  const start = list?.theirs ? me : null;
   const last =
-    onMap.at(-1)?.system ?? (list?.done && !stops.length ? me : null);
-  /** After the last stop: where Haul and EDMC have it that the goods go. A carrier may
-   * have jumped since, and is where it was last seen. */
-  const end = (list?.then ?? []).flatMap(
-    ({ id64, name, market }) =>
-      fleet.find(({ one }) => Number(one.carrier_id) === market)?.system ??
-      placed(id64, name) ??
-      [],
-  );
+    onMap.at(-1)?.system ?? (list?.done && !stops.length ? start : null);
+  /** After the last stop: where Haul and EDMC have it that the goods go; null where
+   * nobody can place it. A carrier may have jumped since. One that is about to jump
+   * counts as where it goes, as in Haul. */
+  const ends = (list?.then ?? []).map(({ id64, name, market }) => {
+    const ship = fleet.find(({ one }) => Number(one.carrier_id) === market);
+    return ship?.jump ? ship.to : (ship?.system ?? placed(id64, name));
+  });
+  const end = ends.filter((one) => one !== null);
   const way = last
     ? [
-        ...(me ? [me] : []),
+        ...(start ? [start] : []),
         ...onMap.map(({ system }) => system),
         ...end,
       ].filter((one, n, all) => n === 0 || one.id64 !== all[n - 1].id64)
     : [];
-  const far = way.reduce(
-    (sum, one, n) => sum + (n ? apart(one, way[n - 1]) : 0),
-    0,
+  /** What the way leaves out: then it has no light years, as they would be too few. */
+  const leftOut = [
+    onMap.length < stops.length &&
+      'It leaves out the stops that are not on the map.',
+    ends.length === 0 &&
+      'It ends at the last stop: the list does not say where the goods go.',
+    end.length < ends.length &&
+      'It leaves out where the goods go, as that is not on the map.',
+  ].filter((one) => one !== false);
+  // Each to the tenth, as Haul adds them up (../haul/in-order.ts).
+  const far = lightYears(
+    way.reduce(
+      (sum, one, n) =>
+        sum + (n ? Math.round(apart(one, way[n - 1]) * 10) / 10 : 0),
+      0,
+    ),
   );
   const path: Path | null =
     way.length > 1 && !off.has('round')
@@ -583,7 +646,11 @@ export function haulingView(given: HaulingGiven): HaulingView {
         number: stop.number,
         title: stop.name,
         planet: null,
-        says: [fromArrival(stop.arrivalLs), goodsIn(stop.goods)],
+        says: [
+          fromArrival(stop.arrivalLs),
+          ...(stop.seen ? [marketAge(stop.seen, new Date(now))] : []),
+          goodsIn(stop.goods),
+        ],
         pay: tonnes(sumOf(stop.goods)),
       });
   }
@@ -663,7 +730,7 @@ export function haulingView(given: HaulingGiven): HaulingView {
     leaves: soonest
       ? { callsign: soonest.one.callsign, at: soonest.jump!.leaves_at }
       : null,
-    way: way.length > 1 ? `${figure(far, 0)} ly` : null,
+    way: way.length > 1 && start && !leftOut.length ? far : null,
     rows: [
       {
         id: 'stop',
@@ -687,8 +754,15 @@ export function haulingView(given: HaulingGiven): HaulingView {
         name: 'From stop to stop',
         about:
           'From where you are, by each stop, to where the goods go: the carrier that the load is for, or the building site.',
-        count: way.length > 1 ? `${figure(far, 0)} ly` : 'none',
-        note: null,
+        count: way.length < 2 ? 'none' : leftOut.length ? 'in part' : far,
+        note:
+          way.length < 2
+            ? null
+            : leaves(
+                !start &&
+                  `It begins at stop ${onMap[0].stop.number}: ${list!.theirs ? 'where you are is not known' : 'the list is not of the commander this page goes by'}.`,
+                ...leftOut,
+              ),
       },
       {
         id: 'carrier',
