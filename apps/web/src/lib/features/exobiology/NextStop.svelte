@@ -5,6 +5,7 @@
   // copies the one after.
   import type { Snippet } from 'svelte';
   import { Copy } from '@lucide/svelte';
+  import { resolve } from '$app/paths';
   import type {
     ExobiologyStop,
     ExobiologyTarget,
@@ -20,12 +21,15 @@
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
   import NextOnPhone from './NextOnPhone.svelte';
+  import { LIFE_ID } from './system-life';
   import CodexMark from './CodexMark.svelte';
   import type { Whose } from './codex-mark';
   import {
     farOut,
     IF_ALL_THERE,
     millions,
+    nextHeading,
+    nextKeyWords,
     payFigures,
     perHour,
     shortBody,
@@ -50,6 +54,7 @@
     toSend = null,
     commander = null,
     isOver,
+    here = false,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
@@ -82,6 +87,10 @@
     commander?: string | null;
     /** Whether nothing is left to do in one of the list's systems. */
     isOver?: (id64: string) => boolean;
+    /** They are in this system now. Its name is not offered to copy or to send:
+     * the large key is for when they are done there, and the way to what lives
+     * there stands beside it. */
+    here?: boolean;
   } = $props();
 
   const LINES = 3;
@@ -89,7 +98,10 @@
   let copiedId = $state<string | null>(null);
   let said = $state('');
   let last = $state.raw<readonly ExobiologyTarget[]>([]);
-  const isCopied = $derived(stop !== null && copiedId === stop.system.id64);
+  /** Its name is in the game already: copied, or they are there. */
+  const isCopied = $derived(
+    stop !== null && (here || copiedId === stop.system.id64),
+  );
 
   const figures = $derived(
     stop === null
@@ -192,22 +204,22 @@
     {#if !isCopied}
       <Copy size={18} aria-hidden="true" /> Copy next target
     {:else if after}
-      Done, copy the next
+      {nextKeyWords(here, true)}
     {:else}
-      Done
+      {nextKeyWords(here, false)}
     {/if}
   </Key>
 {/snippet}
 
-<section aria-label="Next target" data-testid="exo-next">
+<section aria-label={nextHeading(here)} data-testid="exo-next">
   {#if stop}
     <SystemTile
       name={stop.system.name}
       star={planets[0]?.star?.star_class}
       best
     >
-      {#snippet above()}<p class="next">Next target</p>{/snippet}
-      {#snippet under()}{way}
+      {#snippet above()}<p class="next">{nextHeading(here)}</p>{/snippet}
+      {#snippet under()}{here ? '' : way}
         <NoteMark {note} />{/snippet}
       {#snippet dial()}<ChanceDial {planets} />{/snippet}
       <ul class="check">
@@ -234,9 +246,19 @@
             after={toSend[1] ?? null}
             {commander}
             {isOver}
+            {here}
             ondone={done}>{@render goKey()}</NextOnPhone
           >
         {:else}{@render goKey()}{/if}
+        {#if here}
+          <Key
+            href={resolve(
+              `/system?system=${stop.system.id64}#${LIFE_ID}` as '/system',
+            )}
+            aria-label={`Life in this system: ${stop.system.name}`}
+            data-testid="exo-life-here">Life in this system</Key
+          >
+        {/if}
         <Key title={skipMeans} onclick={skip}>Skip</Key>
         {#if planets.length > 0}
           <Key onclick={() => onwhy(planets[0])}>Why this one?</Key>

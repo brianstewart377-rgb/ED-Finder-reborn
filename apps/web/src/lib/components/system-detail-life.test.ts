@@ -8,7 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import type { ExobiologySystemLife } from '$lib/api/client';
-import { queryClient } from '$lib/api/query';
+import { queryClient, queryKeys } from '$lib/api/query';
 import { v3Body, v3System } from '$lib/api/v3-system-fixtures';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
@@ -116,6 +116,106 @@ describe('what lives in a system, on its page', () => {
     expect(line(first.body_name)).toBe(said);
     expect(line(`${LIFE.system.name} A 1`)).toBeUndefined();
     expect(api.getExobiologySystem).toHaveBeenCalledTimes(1);
+  });
+
+  describe('on a phone', () => {
+    const toView = vi.fn();
+    let phone = true;
+    beforeEach(() => {
+      phone = true;
+      toView.mockClear();
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: phone && query === '(max-width: 40rem)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      Element.prototype.scrollIntoView = toView;
+    });
+    afterEach(() => {
+      window.location.hash = '';
+    });
+    /** Whether the Life part stands before this heading of the page. */
+    const before = (heading: string): boolean =>
+      Boolean(
+        screen
+          .getByTestId('system-life')
+          .compareDocumentPosition(
+            screen.getByRole('heading', { name: heading }),
+          ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    const allSampled: ExobiologySystemLife = {
+      ...LIFE,
+      planets: LIFE.planets.map((one) => ({ ...one, done: true })),
+    };
+    const comesAgain = async (answer: ExobiologySystemLife) => {
+      vi.mocked(api.getExobiologySystem).mockResolvedValue(answer);
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.systemLife('one', LIFE.system.id64),
+      });
+    };
+
+    it('puts Life before the notes where nobody lives and something is left', async () => {
+      render(SystemDetailTestHost, { props: { id64 } });
+      await screen.findByTestId('system-life');
+      await screen.findByRole('heading', { name: 'Economies' });
+      expect(before('Your notes')).toBe(true);
+      expect(before('Economies')).toBe(true);
+      expect(screen.getAllByTestId('system-life')).toHaveLength(1);
+    });
+
+    it('leaves it after Economies where people live, and at a desk', async () => {
+      vi.mocked(api.getExobiologySystem).mockResolvedValue({
+        ...LIFE,
+        lived_in: true,
+      });
+      render(SystemDetailTestHost, { props: { id64 } });
+      await screen.findByTestId('system-life');
+      await screen.findByRole('heading', { name: 'Economies' });
+      expect(before('Economies')).toBe(false);
+      cleanup();
+      queryClient.clear();
+      phone = false;
+      vi.mocked(api.getExobiologySystem).mockResolvedValue(LIFE);
+      render(SystemDetailTestHost, { props: { id64 } });
+      await screen.findByTestId('system-life');
+      await screen.findByRole('heading', { name: 'Economies' });
+      expect(before('Economies')).toBe(false);
+    });
+
+    it('keeps it where it is when the last kind is sampled with the page open', async () => {
+      render(SystemDetailTestHost, { props: { id64 } });
+      await screen.findByTestId('system-life');
+      expect(before('Your notes')).toBe(true);
+      await comesAgain(allSampled);
+      await screen.findByText(/all sampled by you/u);
+      expect(before('Your notes')).toBe(true);
+      // Opened when all of it is sampled already, it is where it always was.
+      cleanup();
+      queryClient.clear();
+      render(SystemDetailTestHost, { props: { id64 } });
+      await screen.findByText(/all sampled by you/u);
+      await screen.findByRole('heading', { name: 'Economies' });
+      expect(before('Economies')).toBe(false);
+    });
+
+    it('goes to Life for a link that ends in #life, once', async () => {
+      window.location.hash = '#life';
+      render(SystemDetailTestHost, { props: { id64 } });
+      const life = await screen.findByTestId('system-life');
+      expect(life).toHaveAttribute('id', 'life');
+      await vi.waitFor(() => expect(toView).toHaveBeenCalledTimes(1));
+      expect(toView.mock.contexts[0]).toBe(life);
+      await comesAgain(allSampled);
+      await screen.findByText(/all sampled by you/u);
+      expect(toView).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes nowhere without it', async () => {
+      render(SystemDetailTestHost, { props: { id64 } });
+      await screen.findByTestId('system-life');
+      await screen.findByRole('heading', { name: 'Economies' });
+      expect(toView).not.toHaveBeenCalled();
+    });
   });
 
   it('asks nothing and says nothing of it for a visitor', async () => {
