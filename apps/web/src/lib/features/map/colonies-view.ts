@@ -155,7 +155,7 @@ export function whoMayClaim(
   commanders: readonly HaulCommander[],
 ): string | null {
   if (!may) return null;
-  if (may.who === null) return may.waits[0] ?? null;
+  if (may.who === null) return may.waits[0]?.replace(/\.$/u, '') ?? null;
   if (may.who !== 'all' && commanders.length > 1)
     return `${may.who.commander_name} can claim now`;
   if (commanders.length < 2) return 'You can claim now';
@@ -553,7 +553,7 @@ export function coloniesView(given: ColoniesGiven): ColoniesView {
     ...all.map(({ system }) => system),
   ];
   const first = together.length ? [...together, ...round] : everything;
-  const room = phone ? 1.3 : 0.68;
+  const room = phone ? 1.3 : 0.72;
   const look = first.length ? first : given.me ? [given.me] : [];
   const sold = new Set(ground.map(({ at: [x, y, z] }) => `${x} ${y} ${z}`));
   /** With the ground round what is looked at, as far as it goes. */

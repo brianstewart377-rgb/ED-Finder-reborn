@@ -60,6 +60,12 @@
       ? 'not known'
       : '…';
   };
+  /** A visitor has nothing of their own: only the line of Find's results. */
+  const rows = $derived(
+    claiming.visitor === 'signed-out'
+      ? view.rows.filter(({ id }) => id.startsWith('result'))
+      : view.rows,
+  );
   /** Something has a sign, so that the key says something. */
   const some = $derived(view.all.length > 0);
   const waits = $derived(
@@ -162,7 +168,7 @@
 
   <section aria-labelledby="map-signs">
     <h2 id="map-signs">On the map</h2>
-    <SignKey rows={view.rows} {off} {many} {onswitch} />
+    <SignKey {rows} {off} {many} {onswitch} />
     <p class="quiet hint">Filled: can be claimed today. Hollow: not yet.</p>
     {@render camera()}
   </section>
@@ -183,7 +189,9 @@
           <SignedSystem {row} {picked} {onpick} />
         {/each}
       </ol>
-    {:else if !waits && !failed.includes('claims')}
+    {:else if failed.includes('claims')}
+      <p class="quiet">Not known just now.</p>
+    {:else if !waits}
       <p class="quiet" data-testid="map-nothing-to-claim">
         {view.rows.some(
           ({ id, count }) =>

@@ -65,7 +65,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemFirsts: vi.fn(),
   getJournalOnMap: vi.fn(),
   getSystemNotes: vi.fn(),
-  getMarks: vi.fn(),
   getAuthSession: vi.fn(),
   getCanClaim: vi.fn(),
   getClaimOpens: vi.fn(),
@@ -295,7 +294,6 @@ beforeEach(async () => {
     systems: [],
     truncated: false,
   });
-  vi.mocked(api.getMarks).mockResolvedValue(undefined as never);
   vi.mocked(api.getMyRoute).mockResolvedValue({
     commanders: [ONE, TWO],
     routes: [],
@@ -355,23 +353,21 @@ describe('the Colonies view', () => {
     const order: string[] = [];
     let busy = 0;
     const slowly =
-      <T>(name: string, answer: (...asked: never[]) => T) =>
-      async (...asked: never[]) => {
+      <T>(name: string, answer: T) =>
+      async () => {
         order.push(name);
         busy += 1;
         expect(busy).toBe(1);
         await new Promise((done) => setTimeout(done, 20));
         busy -= 1;
-        return answer(...asked);
+        return answer;
       };
     vi.mocked(api.getHaulColonies).mockImplementation(
-      slowly('colonies', () => theirs()),
+      slowly('colonies', theirs()),
     );
-    vi.mocked(api.getHaulSites).mockImplementation(
-      slowly('sites', () => sites()),
-    );
+    vi.mocked(api.getHaulSites).mockImplementation(slowly('sites', sites()));
     vi.mocked(api.getCanClaim).mockImplementation(
-      slowly('claims', () => [NEAR, REFUSED, FAR]),
+      slowly('claims', [NEAR, REFUSED, FAR]),
     );
     open(COLONIES);
     await theMap();
@@ -533,6 +529,8 @@ describe('with little to show', () => {
       'Sign in to see your colonies here',
     );
     expect(many('result')).toBe('1');
+    // Of their own there is nothing to say, not even that it is none.
+    expect(many('colony')).toBeUndefined();
     expect([...map.systems.values()].map(({ name }) => name)).toEqual([
       'LP 634-1',
     ]);

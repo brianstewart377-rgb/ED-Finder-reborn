@@ -329,7 +329,7 @@ describe('who may claim', () => {
     ]);
     expect(view.next.map(({ id64 }) => id64)).toEqual([NEAR.system_id64]);
     expect(whoMayClaim(mayClaim(given(due).clocks, [ONE]), [ONE])).toBe(
-      'You have a first port to finish in Test System 1.',
+      'You have a first port to finish in Test System 1',
     );
   });
 
