@@ -17,6 +17,7 @@ from edfinder_choices import (
     COPY_NEXT, COPY_NEXT_SHORT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_SHORT, DRAW_WAY, DRAW_WAY_SHORT, KEY_SETTING, LOOK_FOR, MAP_FROM,
     NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
     SITE_SETTING, SMALL_UNDER, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
+from edfinder_mining import MINING_BOX, MINING_MEANS
 from edfinder_sending import ADDRESS, VERSION, safe_address
 from edfinder_srv import LOW_WORDS as SRV_LOW, RED_WORDS as SRV_RED, WARN as SRV_WARN
 from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_planets, _show_this_pc, explore_chosen
@@ -38,10 +39,13 @@ SRV_SHORT = "In EDMC's main window. Nothing is sent."
 SRV_SHORT_OVER = "In EDMC's main window and over the game, also with \"Draw what to do here\" unticked. Nothing is sent."
 # The SRV's box in the line that says what was saved: its own first words, which have no comma in them.
 SRV_SAVED = SRV_WARN.split(",")[0]
+# The same one plain line for the box about what was mined.
+MINING_SHORT = SRV_SHORT
+MINING_SHORT_OVER = "In EDMC's main window, and over the game with \"Draw what to do here\" ticked. Nothing is sent."
 # Every box of the tab, in its order, with its words in "Saved ... Ticked:" (_save_all). A test holds
 # that every box of the tab is here (tests/test_plugin_settings_tab.py).
 BOXES = {"place_var": TELL_PLACE, "carrier_var": TELL_CARRIER, "explore_var": SEND_EXPLORATION, "target_var": SHOW_TARGET,
-         "copy_var": COPY_NEXT, "over_var": DRAW_HERE, "way_var": DRAW_WAY.split(":")[0], "srv_var": SRV_SAVED}
+         "copy_var": COPY_NEXT, "over_var": DRAW_HERE, "way_var": DRAW_WAY.split(":")[0], "mining_var": MINING_BOX.split(":")[0], "srv_var": SRV_SAVED}
 
 
 def _tidy_up(_event: Any = None) -> None:
@@ -154,15 +158,19 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     if _ui["over_var"] is not None and wiring._over.way is not None:
         box(21, "way_var", DRAW_WAY, wiring._over.way.ticked())
         means(22, DRAW_WAY_SHORT)
+    _ui["mining_var"] = None
+    if wiring._mining is not None:
+        box(23, "mining_var", MINING_BOX, wiring._mining.on())
+        means(24, MINING_SHORT if _ui["over_var"] is None else MINING_SHORT_OVER)
     _ui["srv_var"] = None
     if wiring._srv is not None:
         # On this PC only, and with or without an overlay: EDMC's window says it too. Its two figures are
         # on a row of their own, set in: beside the box they made the settings 1,052 pixels wide.
-        box(23, "srv_var", SRV_WARN, wiring._srv.on())
-        means(24, SRV_SHORT if _ui["over_var"] is None else SRV_SHORT_OVER)
+        box(26, "srv_var", SRV_WARN, wiring._srv.on())
+        means(27, SRV_SHORT if _ui["over_var"] is None else SRV_SHORT_OVER)
         _ui["srv_low_var"] = tk.StringVar(value=wiring._srv.low_typed())
         low = nb.Frame(frame)
-        low.grid(row=25, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
+        low.grid(row=28, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
         nb.Label(low, text=SRV_LOW).grid(row=0, column=0, sticky=tk.W)
         nb.EntryMenu(low, textvariable=_ui["srv_low_var"], width=5).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
         _ui["srv_red_var"] = tk.StringVar(value=wiring._srv.red_typed())
@@ -206,7 +214,7 @@ def _show_in_full(parent: Any) -> None:
     words.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     bar.config(command=words.yview)
     words.tag_configure("head", spacing1=10, underline=True)
-    for head, means in in_full():
+    for head, means in (*in_full(), (MINING_BOX, MINING_MEANS)):
         words.insert(tk.END, head + "\n", "head")
         words.insert(tk.END, means + "\n")
     words.config(state=tk.DISABLED)
@@ -271,6 +279,8 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         wiring._over.way.choose(bool(_ui["way_var"].get()))
     if _ui.get("solid_var") is not None and wiring._over is not None:
         wiring._over.choose_solid(_ui["solid_var"].get())
+    if _ui.get("mining_var") is not None and wiring._mining is not None:
+        wiring._mining.choose(bool(_ui["mining_var"].get()))
     if _ui.get("srv_var") is not None and wiring._srv is not None:
         wiring._srv.choose(bool(_ui["srv_var"].get()), _ui["srv_low_var"].get(), _ui["srv_red_var"].get())
         if wiring._over is not None and wiring._over.begun:

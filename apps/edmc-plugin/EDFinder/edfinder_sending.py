@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.25.5"
+VERSION = "0.26.0"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
@@ -267,6 +267,8 @@ class Sender:
         self.carriers: "Optional[Carriers]" = None
         # And how long the bank of each lasts, for this PC alone.
         self.banks: "Optional[Banks]" = None
+        # edfinder_mining.py's, told every line of the one who plays: nothing of it is sent.
+        self.mining: Any = None
         self.explored: "deque[Exploration]" = deque()
         # A batch on its way: sent again as it was until the site has answered.
         self.explore_batch: Optional[ExplorationBatch] = None

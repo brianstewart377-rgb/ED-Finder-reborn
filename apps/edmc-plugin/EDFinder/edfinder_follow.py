@@ -108,6 +108,8 @@ class Reader:
         if self.live and self.sender.banks is not None:
             self.sender.banks.line(entry)
         if self.live and self.fid and FID.fullmatch(self.fid):
+            if self.sender.mining is not None:
+                self.sender.mining.line(self.fid, entry)
             place = place_of(entry)
             if place is not None:
                 self.sender.arrived(self.fid, place)
@@ -196,6 +198,11 @@ class Follower:
             return 0
         found = journal_files(folder)
         newest = len(found) - NEWEST_FILES
+        if self.sender.mining is not None:
+            if not self.begun:
+                # What is in the hold may have been mined days ago. Before any line that is new.
+                self.sender.mining.look_back(path for path in found if self._done_with(path))
+            self.sender.mining.look()
         done_with: "deque[tuple[Path, float]]" = deque(maxlen=0 if self.begun else NEWEST_FILES)
         for number, path in enumerate(found):
             followed = self.files.get(path.name)
@@ -250,6 +257,13 @@ class Follower:
         if queued:
             self.sender.wake.set()
         return queued
+
+    def _done_with(self, path: Path) -> bool:
+        """Not written to of late when EDMC was started: as ``look`` has it."""
+        try:
+            return measure(path)[1] < self.started - FOLLOW_RECENT_SECONDS
+        except OSError:
+            return False
 
     def _planets_of(self, files: "deque[tuple[Path, float]]") -> None:
         """What was scanned and sampled in the newest of these, each with when it was written last, the oldest first: for the

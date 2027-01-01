@@ -23,6 +23,7 @@ from edfinder_choices import (
 from edfinder_follow import Follower
 from edfinder_journal import ARRIVED
 from edfinder_life import Life
+from edfinder_mining import Mining
 from edfinder_missed import Taken
 from edfinder_panels import GREEN, SPOTS_BESIDE, SPOTS_SHOWN, Note, Told, Way
 from edfinder_sending import RETRY_AFTER_MAX_SECONDS, Sender, asked_to_wait, newer
@@ -53,6 +54,8 @@ _evenings: Optional[Evenings] = None
 _seat: Optional[Seat] = None
 # edfinder_srv.py's: the warning before an SRV runs dry. None until the plugin has started.
 _srv: Any = None
+# edfinder_mining.py's: whether what they mined gives merits where they dock.
+_mining: Optional[Mining] = None
 _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
@@ -172,6 +175,9 @@ def _over_here() -> "tuple[list[str], bool]":
     """What to do in this system in a few lines, for over_game.py, and whether there is
     anything to do. While they are docked only when a carrier jumps."""
     clock = _carriers.lines() if _carriers is not None else []
+    mined = _mining.lines() if _mining is not None else []
+    if mined:
+        return [*mined, *clock], True
     if _watcher is None or _life is None or _watcher.in_dock:
         return clock, False
     lines = _life.lines_now(2)
@@ -200,8 +206,9 @@ def _over_panel() -> Told:
     """The same for a panel (edfinder_panels.py): with the samples taken, what is left to be
     paid, the carriers' clocks to the second, and what is on board unsold."""
     clocks = tuple(_carriers.clocks()) if _carriers is not None else ()
+    mined = _mining.told() if _mining is not None else None
     if _watcher is None or _life is None or _watcher.in_dock:
-        return Told(clocks=clocks)
+        return Told(clocks=clocks, mined=mined)
     here, spots, more, nothing = _life.spots_now(SPOTS_SHOWN, SPOTS_BESIDE)
     stop = _route.said() if _route is not None and _route.on_trip() else None
     short = _target.in_short() if _target is not None else None
@@ -213,7 +220,7 @@ def _over_panel() -> Told:
         after = (copied, "") if copied != stop.system else None
     return Told(here, tuple(spots), more, nothing, stop, after, bool(after and copied == after[0]), clocks, unsold,
                 buyers[0] if buyers else None, _perhaps_sold(), "" if stop is not None else _came_for(),
-                fuel.short() if fuel is not None else "", _life.worth_mapping())
+                fuel.short() if fuel is not None else "", _life.worth_mapping(), mined)
 
 
 def _over_way(told: Told, view: Any) -> Way:
@@ -428,6 +435,11 @@ def _target_changed() -> None:
     is new for the codex on the planets here."""
     _wake_window("<<EDFinderTarget>>")
     _wake_window("<<EDFinderPlanets>>")
+
+
+def _mining_changed() -> None:
+    """From any thread: what is said of what they mined has changed."""
+    _wake_window("<<EDFinderMining>>")
 
 
 def _life_changed() -> None:

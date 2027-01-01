@@ -1890,6 +1890,10 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert whole.wiring._flight.fuel_changed is whole.window._show_fuel and (whole.wiring._flight.on_note == whole.wiring._over.note)
         # And the stops hear what is sampled here, from the planets.
         assert whole.wiring._route.sampled() == {} and "stratum" in whole.wiring._route.kinds
+        # What was mined is counted from every line that is read, and EDMC's count of the hold comes with each of its own.
+        mined = whole.wiring._mining
+        assert mined is whole.wiring._sender.mining and mined.on_note == whole.wiring._over.note and mined.fid == MY_FID
+        assert mined.each[MY_FID].berth is not None and mined.folder() == tmp_path / "journals"
         # From how many on a map is worth it is the member's own figure.
         assert whole.wiring._life.map_from() == 2_000_000
         config.set(plugin.MAP_SETTING, "0")

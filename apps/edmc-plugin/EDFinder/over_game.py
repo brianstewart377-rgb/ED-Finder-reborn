@@ -858,6 +858,8 @@ class HereOverGame(OverGame):
             # Before anything is asked of the system: the example depends on nothing but the overlay.
             return True
         told = self.told_safely()
+        if told.mined is not None:
+            return not self._shopping()
         if told.here is not None and told.here.kinds:
             return True
         # That bodies are still to be scanned, or that there is no life, hides no build.
