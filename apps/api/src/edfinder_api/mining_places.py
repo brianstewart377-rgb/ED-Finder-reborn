@@ -163,11 +163,12 @@ SELECT placed.*, best.turn, best.buyers
 """
 
 
-# $1 the power, $2 the states that reach, $3 to $5 the place, $6 how far a system of its own can be and still matter.
+# $1 the power, $2 the states that reach, $3 to $5 the place, $6 how far a system of its own can be and still matter. Its
+# systems by its name, and then each by its number: the limit keeps it at one look for each, and never the whole table.
 MINES_SQL: Final = f"""
 SELECT {_ABOUT}, mine.ly
   FROM v3_state.system_power own
-  JOIN v3_state.system_state state ON state.system_id64 = own.system_id64
+ CROSS JOIN LATERAL (SELECT * FROM v3_state.system_state one WHERE one.system_id64 = own.system_id64 LIMIT 1) state
  CROSS JOIN LATERAL (SELECT sqrt((state.x_ly - $3::float8) ^ 2 + (state.y_ly - $4::float8) ^ 2 + (state.z_ly - $5::float8) ^ 2) AS ly) mine
  WHERE own.power_name = $1 AND own.is_controlling AND state.controlling_power = $1 AND state.power_state = ANY($2::text[])
    AND mine.ly <= $6::float8

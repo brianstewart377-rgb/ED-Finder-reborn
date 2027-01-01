@@ -217,6 +217,10 @@ def test_a_newer_market_replaces_the_row_and_an_older_one_never_does(night):
     later(station, -2)
     good["demand"] = 7
     assert run(night, records).mining.written == 0 and kept(night.connection) == after
+    # Not one in which it wanted nothing, either.
+    for good in station["market"]["commodities"]:
+        good["demand"] = 0
+    assert run(night, records).mining.dropped == 0 and kept(night.connection) == after
 
 
 @pytest.mark.db
@@ -268,6 +272,17 @@ def test_a_night_cut_short_empties_nothing_and_the_next_carries_on(night, monkey
     monkeypatch.undo()
     rest = run(night, records)
     assert rest.mining.written == len(full) - short.mining.written and kept(night.connection) == full
+
+
+@pytest.mark.db
+def test_what_was_read_before_the_time_was_up_is_kept(night, monkeypatch):
+    """A batch that is not full yet when the time is up."""
+    records = list(night.records.values())
+    clock = iter(range(0, 10_000))
+    monkeypatch.setattr(haul_markets.time, "monotonic", lambda: float(next(clock)))
+    short = run(night, records, minutes=4 / 60)
+    assert short.stopped_at_time_limit and 0 < short.stations_read < haul_markets.BATCH_STATIONS
+    assert kept(night.connection) == expected(records[:short.systems_read]) != {}
 
 
 @pytest.mark.db

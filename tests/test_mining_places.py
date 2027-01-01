@@ -234,6 +234,16 @@ def test_the_hold_decides_which_port_is_best_and_a_price_of_the_last_days_comes_
 
 
 @pytest.mark.db
+def test_a_port_whose_pads_are_not_known_is_named_only_for_a_small_one(own_site):
+    """CHANGED: the best port of a real system has no pads on record."""
+    power = next(record["controllingPower"] for record in HELD if record["id64"] == SOL)
+    best = ask(own_site, power)["held"][0]["ports"][0]["market_id"]
+    own_site.connection.execute("UPDATE v3_state.mining_market SET largest_pad = NULL WHERE market_id = %s", (int(best),))
+    named = {pad: {port["market_id"]: port["pad"] for port in ask(own_site, power, pad=pad)["held"][0]["ports"]} for pad in "SML"}
+    assert best not in named["L"] and best not in named["M"] and named["S"].get(best, "no") is None
+
+
+@pytest.mark.db
 def test_the_newer_of_the_nights_file_and_the_live_feed_counts_and_counts_whole(own_site):
     connection = own_site.connection
     record = next(one for one in HELD if one["id64"] == SOL)

@@ -66,6 +66,8 @@
   "tests/test_map_star_queries.py": 8,
   "tests/test_market_readings.py": 6,
   "tests/test_member_marks.py": 2,
+  "tests/test_mining_markets.py": 7,
+  "tests/test_mining_places.py": 34,
   "tests/test_my_route.py": 4,
   "tests/test_my_samples_database.py": 12,
   "tests/test_on_the_way.py": 1,
