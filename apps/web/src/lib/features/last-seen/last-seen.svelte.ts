@@ -3,7 +3,9 @@
 // site of each jump, and it is asked for again within seconds. With two
 // commanders it goes by the one who is picked for this, or by the one something
 // was begun for, or else by the one the page stays with (whose-place.ts), and at
-// first by the one who plays (`goneBy` in last-seen.ts).
+// first by the one who plays (`whoseItIs` in last-seen.ts). One who plays and has
+// no known system is gone by all the same: the pages then have no place, and say
+// whose is missing (`noPlace`), and do not take the other one's.
 //
 // Keyed by the account, so a sign-out or a switch of account never shows
 // another's.
@@ -14,7 +16,16 @@ import { heard, sureOf } from '$lib/api/pulse';
 import { queryKeys } from '$lib/api/query';
 import { whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
-import { chooses, everySeen, goneBy, staysWith, type Seen } from './last-seen';
+import {
+  chooses,
+  everyNoPlace,
+  everySeen,
+  hasPlace,
+  staysWith,
+  whoseItIs,
+  type NoPlace,
+  type Seen,
+} from './last-seen';
 import { pageStays, whosePlace, type Chosen } from './whose-place';
 
 /** Looked at within this, it is where they are now. */
@@ -43,6 +54,9 @@ export function createLastSeen(open: () => boolean = () => true) {
     retry: 0,
   }));
   const each = $derived(account === null ? [] : everySeen(answer.data));
+  /** Those of whom no system is known. */
+  const without = $derived(account === null ? [] : everyNoPlace(answer.data));
+  const all = $derived([...each, ...without]);
   let clock = $state(Date.now());
   const now = $derived(Math.max(clock, answer.dataUpdatedAt));
   /** Up to when it is known that this is where they are: it was answered then, or
@@ -54,19 +68,20 @@ export function createLastSeen(open: () => boolean = () => true) {
       sureOf(client, queryKeys.lastSeen(account ?? '')),
     );
   });
-  const picked = $derived(staysWith(each, choice.current));
+  const picked = $derived(staysWith(all, choice.current));
   // It is over, and does not come back when that one plays again.
   $effect(() => {
     const fid = choice.current?.fid;
-    if (fid && !picked && each.some((one) => one.fid === fid))
+    if (fid && !picked && all.some((one) => one.fid === fid))
       whosePlace.pick(null);
   });
-  const whose = (begun: Chosen | null): Seen | null =>
-    goneBy(each, choice.current, begun);
-  const chosen = $derived(whose(staying.current));
+  const whose = (begun: Chosen | null): Seen | NoPlace | null =>
+    whoseItIs(each, without, choice.current, begun);
+  const theirs = $derived(whose(staying.current));
+  const chosen = $derived(theirs && hasPlace(theirs) ? theirs : null);
   $effect(() => {
-    if (chosen?.fid && chosen.fid !== staying.current?.fid)
-      pageStays.set({ fid: chosen.fid, during: '' });
+    if (theirs?.fid && theirs.fid !== staying.current?.fid)
+      pageStays.set({ fid: theirs.fid, during: '' });
   });
   $effect(() => {
     const timer = setInterval(() => (clock = Date.now()), TICK_MS);
@@ -98,15 +113,33 @@ export function createLastSeen(open: () => boolean = () => true) {
     get each(): readonly Seen[] {
       return each;
     },
-    /** Whose place is gone by, where nothing has been begun for one of them. */
+    /** Those of whom no system is known. */
+    get without(): readonly NoPlace[] {
+      return without;
+    },
+    /** Whose place is gone by, where nothing has been begun for one of them. None
+     * also where that one's system is not known: `noPlace` says so then. */
     get chosen(): Seen | null {
       return chosen;
     },
+    /** The one the page goes by, whose system is not known: there is no place to
+     * measure from, and it is theirs that is missing. None where there is a place,
+     * and until there is an answer. */
+    get noPlace(): NoPlace | null {
+      return theirs && !hasPlace(theirs) ? theirs : null;
+    },
+    /** The commander the page goes by, with a place or without, by their Frontier
+     * ID. */
+    get whose(): string | null {
+      return theirs?.fid ?? null;
+    },
     /** The same for something that was begun for one of them. */
-    goneBy: (begun: Chosen | null): Seen | null =>
-      whose(begun ?? staying.current),
+    goneBy: (begun: Chosen | null): Seen | null => {
+      const one = whose(begun ?? staying.current);
+      return one && hasPlace(one) ? one : null;
+    },
     /** Something is begun for one of them by a press: a search, a list. */
-    choose: (fid: string | null): Chosen => chooses(each, fid),
+    choose: (fid: string | null): Chosen => chooses(all, fid),
     /** What was begun is what the whole site stays with. */
     stay: (begun: Chosen): void => {
       if (begun.fid) pageStays.set(begun);
@@ -116,7 +149,7 @@ export function createLastSeen(open: () => boolean = () => true) {
       return picked?.fid ?? null;
     },
     pick: (fid: string | null): void =>
-      whosePlace.pick(fid === null ? null : chooses(each, fid)),
+      whosePlace.pick(fid === null ? null : chooses(all, fid)),
     /** One of them by their Frontier ID; with none, whoever was seen last. */
     of: (fid: string | null): Seen | null =>
       (fid === null ? each[0] : each.find((one) => one.fid === fid)) ?? null,

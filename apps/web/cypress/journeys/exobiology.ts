@@ -918,6 +918,118 @@ describe('What a member does on the Exobiology page', () => {
       });
     });
 
+  // Two commanders on two PCs. The one who plays has no system that is known; the
+  // other one was last seen two days ago. The systems are those of the recorded
+  // answer, and who was where is made up.
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const)
+    it(`does not go by the other commander's place where the one who plays has none, ${width} wide`, () => {
+      cy.viewport(width, height);
+      cy.clock(AN_HOUR_AFTER, ['Date']);
+      cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
+        const start = {
+          system: found.start,
+          place: found.places[found.start.id64],
+        };
+        const [first] = found.stops.map(
+          (stop: { system: { id64: string; name: string } }) => ({
+            system: stop.system,
+            place: found.places[stop.system.id64],
+          }),
+        );
+        const one = {
+          ...start,
+          who: 'One' as const,
+          ago: 2 * 24 * 60,
+          ly: 30,
+          pc: null,
+        };
+        type Two = Parameters<typeof lastSeenIn>[1];
+        let two: Two = { who: 'Two', told: 9, pc: 'laptop' };
+        let now = AN_HOUR_AFTER;
+        aMemberOnExobiology(
+          {},
+          () => {},
+          () => {
+            cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+              request.reply(
+                // The one seen last first, as the site gives them.
+                two.system
+                  ? lastSeenIn(now, two, one)
+                  : lastSeenIn(now, one, two),
+              ),
+            ).as('looked');
+          },
+        );
+        const notKnown = '[data-testid=place-not-known]';
+        cy.get(notKnown).should(
+          'contain.text',
+          'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system.',
+        );
+        // The box stays empty: the other one's system is not put there, and
+        // nothing is searched from it.
+        cy.get('#exo-start').should('have.value', '');
+        cy.get('[data-testid=exo-last-place]').should('not.exist');
+        cy.get('@targets.all').should('have.length', 0);
+        // EDMC has said a system, so the box for it is ticked: nothing says to
+        // tick it.
+        cy.contains(`${notKnown} button`, 'What to do').click();
+        cy.get(notKnown)
+          .should('contain.text', 'EDMC said a system 9 minutes ago')
+          .and('contain.text', 'is ticked and working')
+          .and('contain.text', 'Fly one jump with EDMC running')
+          .invoke('text')
+          .should('not.match', /tick it|Tick "Tell/u);
+        cy.get('body').type('{esc}');
+        cy.injectAxe();
+        cy.checkA11y();
+        nothingScrollsSideways();
+        // The other one's place is theirs to take, by name.
+        cy.contains(
+          '[data-testid=whose-place] button',
+          'Test Commander One, here 2 days ago',
+        ).should('not.exist');
+        cy.contains('[data-testid=whose-place] button', 'Test Commander One')
+          .should('contain.text', '2 days ago')
+          .click();
+        cy.get('#exo-start').should('have.value', start.system.name);
+        cy.get(notKnown).should('not.exist');
+        cy.contains(
+          '[data-testid=whose-place] button',
+          'Whoever is playing',
+        ).click();
+        cy.get(notKnown).should('exist');
+        // The other one's system is out of the box again, name and all.
+        cy.get('#exo-start').should('have.value', '');
+        // One jump later the system is one that is known: the page goes by the one
+        // who plays, from there.
+        cy.then(() => {
+          two = { ...first, who: 'Two', ago: 0, ly: 14.2, pc: 'laptop' };
+        });
+        cy.tick(60_000).then(() => {
+          now += 60_000;
+          somethingChanged('place');
+        });
+        cy.window().then((page) =>
+          page.document.dispatchEvent(
+            new page.Event('visibilitychange', { bubbles: true }),
+          ),
+        );
+        cy.get(notKnown).should('not.exist');
+        cy.get('#exo-start').should('have.value', first.system.name);
+        cy.wait('@targets')
+          .its('request.url')
+          .should('contain', `system=${first.system.id64}`);
+        cy.get('[data-testid=exo-last-place]').should(
+          'contain.text',
+          `Test Commander Two is playing on the laptop, in ${first.system.name}.`,
+        );
+        nothingScrollsSideways();
+      });
+    });
+
   it('is shown targets without asking, where their plugin saw them today', () => {
     cy.viewport(390, 844);
     aMemberOnExobiology({

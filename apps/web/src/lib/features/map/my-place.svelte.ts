@@ -5,6 +5,7 @@ import {
   lastHeard,
   seenThere,
   whereNow,
+  whyNoPlace,
 } from '$lib/features/last-seen/last-seen';
 import { chosenFromFind } from '$lib/galaxy-map/map-content';
 import type { MyPlace } from '$lib/galaxy-map/my-place';
@@ -48,13 +49,20 @@ export function createMyPlace(shown: () => boolean) {
     get me(): readonly MyPlace[] | null {
       return shown() && me.length ? me : null;
     },
-    /** Why there is nobody, or not everybody, to draw; null where there is. */
+    /** Of each of theirs who cannot be drawn because no system of theirs is known:
+     * whose place is missing, and what to do. One who neither plays nor is the one
+     * the page goes by is left out. */
+    get unknown(): readonly { what: string; todo: string }[] {
+      if (!shown() || !where.settled || where.trouble) return [];
+      return where.without
+        .filter((one) => one === where.noPlace || one.plays?.now || one.told)
+        .map((one) => whyNoPlace(one, where.now));
+    },
+    /** Why else there is nobody, or not everybody, to draw; null where there is. */
     get missing(): string | null {
       if (!shown() || !where.settled) return null;
-      if (!each.length)
-        return where.trouble
-          ? 'Could not be read just now. It is asked for again by itself.'
-          : 'Not known yet. Tick "Tell ED-Finder which system I\'m in" in EDMC\'s Settings, on the ED-Finder tab, or upload your journals on the Account page.';
+      if (where.trouble && !each.length)
+        return 'Could not be read just now. It is asked for again by itself.';
       return (
         each
           .filter(({ place }) => !place)
