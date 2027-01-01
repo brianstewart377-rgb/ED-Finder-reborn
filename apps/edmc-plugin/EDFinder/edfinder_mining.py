@@ -103,7 +103,7 @@ SHOWN_SECONDS = 300.0
 # core. Kept on this PC.
 ROCKS_SETTING, ROCKS_USUAL, NO_ROCKS = "edfinder_mining_rocks", "Platinum 25, core", "none"
 ROCKS_WORDS = "Rocks worth mining, % (empty: {}; or {})".format(ROCKS_USUAL, NO_ROCKS)
-CORE = "core"
+A_CORE = "core"
 A_ROCK = re.compile(r"(.*?[^\W\d_])\s*(\d{1,3}(?:[.,]\d+)?)\s*%?")
 # Tons an hour are counted over the last so many seconds, once there were so many seconds and tons to count.
 RATE_OVER, RATE_AFTER, RATE_TONS = 15 * 60.0, 5 * 60.0, 5
@@ -459,9 +459,9 @@ def as_rocks(text: str) -> "tuple[Rocks, str]":
     least, core, kept = {}, False, []
     for part in re.split(r"[;\n]|,(?!\d)", text):
         part, typed = part.strip(), A_ROCK.fullmatch(part.strip())
-        if part.casefold() == CORE:
+        if part.casefold() == A_CORE:
             core = True
-            kept.append(CORE)
+            kept.append(A_CORE)
         elif typed is not None and len(letters_of(typed.group(1))) > 3 and 0 < float(typed.group(2).replace(",", ".")) <= 100:
             least[letters_of(typed.group(1))] = float(typed.group(2).replace(",", "."))
             kept.append("%s %s" % (typed.group(1), typed.group(2)))
