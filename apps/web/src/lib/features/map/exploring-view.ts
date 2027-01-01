@@ -88,6 +88,8 @@ export type ExploringGiven = Readonly<{
   /** The site's list of rare stars round them, and how that stands. */
   near: RareStars | null;
   nearAsked: NearAsked;
+  /** The system it was asked for. */
+  nearWhere: string | null;
   /** The names of the nebulae; null until they are there. */
   nebulae: readonly Label[] | null;
   nebulaeFailed: boolean;
@@ -412,7 +414,7 @@ export function exploringView(given: ExploringGiven): ExploringView {
         leaves(
           found !== null &&
             !(off.has('rare') && !given.near) &&
-            rareNote(me, given.near, given.nearAsked),
+            rareNote(me, given.near, given.nearAsked, given.nearWhere),
           found !== null &&
             found.rare.systems > found.rare.shown.length &&
             `Of those you scanned the newest ${figure(found.rare.shown.length)} of ${figure(found.rare.systems)}.`,

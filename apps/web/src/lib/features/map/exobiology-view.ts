@@ -685,9 +685,12 @@ export function exobiologyView(given: ViewGiven): ExobiologyView {
         about:
           'A circle for one jump and for two from where you are, by the longest jump you made lately in this ship.',
         count: rangeLy ? `${figure(rangeLy, 1)} ly` : 'not known',
-        note: rangeLy
-          ? null
-          : 'Your journals have no jump of the last 30 days, so no circle is drawn.',
+        note:
+          rangeLy || !given.settled
+            ? null
+            : !me
+              ? 'Where you are is not known, so no circle is drawn.'
+              : 'Your journals have no jump of the last 30 days, so no circle is drawn.',
       },
     ],
     before: goes && goes.system_id64 !== me?.id64 ? goes.system : null,

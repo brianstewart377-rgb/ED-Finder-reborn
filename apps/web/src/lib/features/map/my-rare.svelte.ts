@@ -3,16 +3,21 @@
 // and only while the view is open and the line of the key is on. And the names of the
 // nebulae, from the map's own file, while theirs is.
 import { createQuery } from '@tanstack/svelte-query';
+import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { ApiError, getRareStars } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { nebulaNames } from '$lib/galaxy-map/nebula-names';
+import { apart } from '$lib/spatial/apart';
 import type { NearAsked } from './rare-stars';
 
 /** The stars stay where they are; the list grows once a night. */
 const KEPT_MS = 30 * 60_000;
+/** Each look reads many rows: another one only this far on, and no sooner than this. */
+const AGAIN_LY = 10;
+const AGAIN_MS = 5 * 60_000;
 
 export function createMyRare(
   asks: () => Readonly<{
@@ -29,22 +34,38 @@ export function createMyRare(
       ? null
       : (session.current.user?.account_id ?? null),
   );
-  const place = $derived(where.chosen?.place ?? null);
+  const here = $derived(where.chosen?.place ? where.chosen : null);
+  const asking = $derived(
+    account !== null && asks().rare && where.settled && here !== null,
+  );
+  // One answer for each commander, with where they were when it was asked for.
   const near = createQuery(() => ({
-    queryKey: [
-      ...queryKeys.auth(),
-      account ?? '',
-      'rare-stars',
-      place?.x,
-      place?.y,
-      place?.z,
-    ],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getRareStars(place!, signal),
-    enabled: account !== null && asks().rare && where.settled && place !== null,
+    queryKey: [...queryKeys.auth(), account ?? '', 'rare-stars', where.whose],
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { system, place } = here!;
+      return {
+        system: system.name,
+        place: place!,
+        stars: await getRareStars(place!, signal),
+      };
+    },
+    enabled: asking,
     staleTime: KEPT_MS,
+    gcTime: KEPT_MS,
     retry: false,
   }));
+  /** They have gone on: the last answer stands until the new one is there. */
+  const due = $derived.by((): boolean => {
+    if (!asking || near.isFetching) return false;
+    const last = Math.max(near.dataUpdatedAt, near.errorUpdatedAt);
+    if (last === 0 || where.now - last < AGAIN_MS) return false;
+    return near.data
+      ? apart(near.data.place, here!.place!) > AGAIN_LY
+      : near.isError;
+  });
+  $effect(() => {
+    if (due) untrack(() => void near.refetch());
+  });
   const names = createQuery(() => ({
     queryKey: ['nebula-names'],
     queryFn: nebulaNames,
@@ -58,7 +79,11 @@ export function createMyRare(
 
   return {
     get near() {
-      return account !== null && !signedOut ? (near.data ?? null) : null;
+      return account !== null && !signedOut ? (near.data?.stars ?? null) : null;
+    },
+    /** The system it was asked for. */
+    get where(): string | null {
+      return near.data?.system ?? null;
     },
     get asked(): NearAsked {
       return near.data ? 'there' : near.isError ? 'failed' : 'waiting';

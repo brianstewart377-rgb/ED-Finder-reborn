@@ -44,7 +44,7 @@ const OWN: Pick<OnMapFound, 'rare' | 'places'> = {
   },
 };
 const note = (more: Partial<RareStars> = {}) =>
-  rareNote(ME, { ...NEAR, ...more }, 'there')!;
+  rareNote(ME, { ...NEAR, ...more }, 'there', null)!;
 const neutron: RareOf = {
   kind: 'neutron',
   many: 1,
@@ -202,13 +202,19 @@ describe('the card', () => {
 describe('how far it is known', () => {
   it('near people it is the list, and elsewhere what they scanned', () => {
     expect(note()).toBe(
-      'Within 50 ly of you, from ED-Finder’s list. Elsewhere: only those you scanned in these days.',
+      'Within 50 ly of Sol, from ED-Finder’s list. Elsewhere: only those you scanned in these days.',
+    );
+  });
+
+  it('names the system it was asked for, and not where they have gone on to', () => {
+    expect(rareNote(ME, NEAR, 'there', 'Achenar')).toMatch(
+      /^Within 50 ly of Achenar, /u,
     );
   });
 
   it('where the list ends before them nothing near them is known, and that is said', () => {
-    expect(rareNote(ME, OUTSIDE, 'there')).toBe(
-      'You are 3,756 ly from where people live, and ED-Finder’s list ends at 500 ly. So what is near you is not known. On the map: only those you scanned in these days.',
+    expect(rareNote(ME, OUTSIDE, 'there', 'Eta Carinae')).toBe(
+      'Eta Carinae is 3,756 ly from where people live, and ED-Finder’s list ends at 500 ly. So what is near it is not known. On the map: only those you scanned in these days.',
     );
   });
 
@@ -224,8 +230,8 @@ describe('how far it is known', () => {
       'The list is being written again, so some can be missing.',
     );
     const gone = { ...OUTSIDE, kept: false, people_ly: null };
-    expect(rareNote(ME, gone, 'there')).toBe(
-      'ED-Finder is writing its list of stars again, so what is near you is not known yet. On the map: only those you scanned in these days.',
+    expect(rareNote(ME, gone, 'there', null)).toBe(
+      'ED-Finder is writing its list of stars again, so what is near Sol is not known yet. On the map: only those you scanned in these days.',
     );
   });
 
@@ -247,9 +253,9 @@ describe('how far it is known', () => {
   });
 
   it('says so where it could not be read, or they are nowhere', () => {
-    expect(rareNote(ME, null, 'failed')).toContain('could not be read');
-    expect(rareNote(ME, null, 'waiting')).toBeNull();
-    expect(rareNote(null, null, 'waiting')).toContain(
+    expect(rareNote(ME, null, 'failed', null)).toContain('could not be read');
+    expect(rareNote(ME, null, 'waiting', null)).toBeNull();
+    expect(rareNote(null, null, 'waiting', null)).toContain(
       'Where you are is not known',
     );
   });

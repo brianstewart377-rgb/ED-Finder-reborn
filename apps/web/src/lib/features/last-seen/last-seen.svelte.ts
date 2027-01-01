@@ -110,6 +110,11 @@ export function createLastSeen(open: () => boolean = () => true) {
     get trouble(): unknown {
       return answer.error;
     },
+    /** It could not be read, and there is nothing from before. */
+    get failed(): boolean {
+      return account !== null && answer.isError && !answer.data;
+    },
+    again: () => void answer.refetch(),
     get troubleAt(): number {
       return answer.errorUpdatedAt;
     },
