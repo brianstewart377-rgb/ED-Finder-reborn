@@ -3256,9 +3256,10 @@ export type ExobiologySystemLife = {
 /**
  * ExobiologyTaken
  *
- * What one commander lost unsold when they last died: the samples that were on
+ * What one commander lost unsold when they died: the samples that were on
  * board for sure, which are there to be sampled again. Told for two weeks of
- * play after the death, and while one of them is still to be taken again.
+ * play after the death, and while one of them is still to be taken again. Who
+ * died again before that has one of these for each death, the last five at most.
  */
 export type ExobiologyTaken = {
     /**

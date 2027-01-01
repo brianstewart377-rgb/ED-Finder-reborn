@@ -3,7 +3,8 @@
   // It stands first on My samples, for as long as the site tells of it
   // (my_samples.py, `Taken`): the moment a member opens the page to see what
   // is gone. The systems are targets again by themselves; the keys here make
-  // one the next stop in EDMC, or put it in a planned trip.
+  // one the next stop in EDMC, or put it in a planned trip. Who died again before
+  // all of it was sampled again has one of these for each death, the newest first.
   import { Check } from '@lucide/svelte';
   import { resolve } from '$app/paths';
   import type { ExobiologyTaken } from '$lib/api/client';
@@ -26,12 +27,24 @@
   } from './lost';
   import { credits } from './my-samples';
 
-  let { taken, now }: { taken: ExobiologyTaken; now: Date } = $props();
+  let {
+    taken,
+    now,
+    newest = true,
+    lastTold = false,
+  }: {
+    taken: ExobiologyTaken;
+    now: Date;
+    /** It stands first: the large key is in it, and what it means is said once. */
+    newest?: boolean;
+    /** The site tells of no death before it (`isLastTold`). */
+    lastTold?: boolean;
+  } = $props();
 
   const route = createMyRoute();
   const trips = createTripChanges();
   const systems = $derived(lostBySystem(taken));
-  const notes = $derived(lostNotes(taken));
+  const notes = $derived(lostNotes(taken, lastTold));
   /** The first with something left is where to go: its key is the large one. */
   const first = $derived(systems.find((one) => one.left > 0)?.id64);
 </script>
@@ -86,7 +99,7 @@
               {route}
               {stop}
               commander={taken.journal_fid}
-              main={system.id64 === first}
+              main={newest && system.id64 === first}
             />
             <AddToTrip
               stops={[stop]}
@@ -103,10 +116,12 @@
       </li>
     {/each}
   </ul>
-  <p class="words">
-    {#if first}{AGAIN_WORDS}{/if}
-    {notes.join(' ')}
-  </p>
+  {#if newest || notes.length > 0}
+    <p class="words">
+      {#if newest}{AGAIN_WORDS}{/if}
+      {notes.join(' ')}
+    </p>
+  {/if}
 </Panel>
 
 <style>
@@ -186,6 +201,8 @@
     color: var(--text-muted);
   }
   .again :global(svg) {
+    /* In the line of the name, and not on one of its own. */
+    display: inline;
     margin-right: 0.25rem;
     vertical-align: -0.1rem;
     color: var(--ok);

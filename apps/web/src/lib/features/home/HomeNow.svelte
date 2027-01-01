@@ -65,7 +65,7 @@
   import { carriedBy } from '$lib/features/exobiology/selling';
   import LeftOff from './LeftOff.svelte';
   import LostNow from './LostNow.svelte';
-  import { freshlyTaken } from '$lib/features/exobiology/lost';
+  import { earlierThan, freshlyTaken } from '$lib/features/exobiology/lost';
   import { listOf } from '$lib/features/route/at-it';
   import NextColony from './NextColony.svelte';
   import NextStop from './NextStop.svelte';
@@ -445,7 +445,11 @@
   </div>
 {/if}
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
-{#if lost}<LostNow taken={lost} {now} />{/if}
+{#if lost}<LostNow
+    taken={lost}
+    earlier={earlierThan(lost, journals.data?.holdings[0])}
+    {now}
+  />{/if}
 <!-- There is no year behind who has sent no journal yet. -->
 {#if hasJournals(journals.data)}<YearNow {now} />{/if}
 <div

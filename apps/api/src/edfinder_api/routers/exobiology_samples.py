@@ -223,9 +223,10 @@ class ExobiologyLostSample(ExobiologySample):
 
 
 class ExobiologyTaken(_Model):
-    """What one commander lost unsold when they last died: the samples that were on
+    """What one commander lost unsold when they died: the samples that were on
     board for sure, which are there to be sampled again. Told for two weeks of
-    play after the death, and while one of them is still to be taken again."""
+    play after the death, and while one of them is still to be taken again. Who
+    died again before that has one of these for each death, the last five at most."""
 
     # For a member with more than one; and whose it is, by the Frontier ID.
     commander: Optional[str] = None
@@ -236,7 +237,8 @@ class ExobiologyTaken(_Model):
     # The best paid of them, and how many there are.
     samples: list[ExobiologyLostSample]
     samples_total: int
-    # How many of all of them they have finished again since.
+    # How many of all of them they have finished again since, be it that they lost
+    # them once more: then those are with that death.
     taken_again: int
     # What all of them would have paid, by the rules of what is on board; at least
     # that where the bonus or the price of one is not known.
@@ -289,7 +291,7 @@ class ExobiologyHolding(_Model):
     # The newest such sale of each commander, for two weeks of play after it.
     unseen: list[ExobiologyUnseen] = []
     last_death: Optional[ExobiologyDeath] = None
-    # What the last death of each commander took, while that is told.
+    # What each death took, while that is told, the newest first.
     taken: list[ExobiologyTaken] = []
     # Only months with a sale, oldest first.
     income: list[ExobiologyIncome]

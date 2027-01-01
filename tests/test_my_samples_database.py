@@ -117,6 +117,33 @@ def test_what_the_last_death_took_is_read_as_the_lines_say_and_by_the_member_alo
     assert all(one["taken"] == [] for one in holdings(site, upload.THEIRS))
 
 
+def test_both_deaths_of_an_evening_are_read_as_the_lines_say_and_agree_with_the_flight_log_and_the_targets(site):
+    send(site, j.DIED_TWICE_STORY)
+    found = holdings(site)
+    assert found == expected(j.DIED_TWICE_STORY)
+    second, first = of("Test Pilot", found)["taken"]
+    assert [(one["at"], one["samples_total"], one["taken_again"], one["ship_lost"]) for one in (second, first)] == [
+        ("2026-12-22T21:20:00Z", 2, 0, True), ("2026-12-22T20:00:00Z", 3, 1, False)]
+    died = [datetime(2026, 12, 22, 20, tzinfo=timezone.utc), datetime(2026, 12, 22, 21, 20, tzinfo=timezone.utc)]
+    systems = [int(place[0]) for place in (j.YU_P_D4, j.WU_F_A2, j.YR_U_3)]
+
+    async def elsewhere(pool):
+        async with pool.acquire() as one:
+            (mine,) = [row["commander_id"] for row in await verified_commanders(one, upload.MINE)
+                       if row["journal_fid"] == upload.MY_FID]
+            return (await my_samples.lost_in(one, upload.MINE, mine, died),
+                    await my_samples.sampled_there(one, upload.MINE, systems))
+    log, there = on_a_pool(site, elsewhere)
+    assert [log[at].samples for at in died] == [3, 2] and log[died[0]].worth_cr == first["worth_cr"]
+    # To the target list none of them is sampled: the four planets are to be sampled again.
+    left = {one["body_name"] for each in (first, second) for one in each["samples"] if not one["taken_again"]}
+    places = {(int(place[0]), place[1]): f"{place[2]} {place[3]}" for place in (j.YU_P_D4, j.WU_F_A2, j.WU_F_A3, j.YR_U_3)}
+    assert {places[one] for one in there.lost} == left == set(places.values())
+    # Sampled there is only what the other commander has on board, on one of the four.
+    assert {one: list(species) for one, species in there.kept.items()} == {(int(j.YR_U_3[0]), j.YR_U_3[1]): ["osseus_03"]}
+    assert all(one["taken"] == [] for one in holdings(site, upload.THEIRS))
+
+
 def test_what_was_on_board_before_a_hole_before_the_death_is_not_said_to_be_lost(site):
     lines = [*BEFORE[:3], *AFTER, j.changed(j.DIED, "2026-12-30T12:00:00Z")]
     send(site, {j.FIRST: lines})
