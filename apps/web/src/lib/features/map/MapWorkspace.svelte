@@ -159,6 +159,7 @@
   import { createMyJourneys } from './my-journeys.svelte';
   import { createMyLife } from './my-life.svelte';
   import { createMyPlace } from './my-place.svelte';
+  import { createMyRare } from './my-rare.svelte';
   import { createTrips } from './trips.svelte';
   import WhereToBuyList from './WhereToBuyList.svelte';
 
@@ -511,6 +512,20 @@
       EXPLORING_ROWS.filter((row) => $mapPanel.value[`sign:${row}`] === false),
     ),
   );
+  const rare = createMyRare(
+    () => ({
+      // After their own way: one question after the other.
+      rare:
+        openView === 'exploring' &&
+        !exploringOff.has('rare') &&
+        flown.found !== null,
+      nebulae:
+        openView === 'exploring' &&
+        !exploringOff.has('nebulae') &&
+        phase === 'ready',
+    }),
+    life.where,
+  );
   const exploring = $derived(
     openView === 'exploring'
       ? exploringView({
@@ -518,6 +533,10 @@
           here,
           span,
           found: flown.found,
+          near: rare.near,
+          nearAsked: rare.asked,
+          nebulae: rare.nebulae,
+          nebulaeFailed: rare.nebulaeFailed,
           off: exploringOff,
           // A way goes from side to side of the picture.
           room: onPhone() ? 2.2 : 1,

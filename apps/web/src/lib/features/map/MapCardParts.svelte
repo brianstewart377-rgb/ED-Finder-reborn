@@ -14,6 +14,7 @@
     moreWith,
     type CardLine,
   } from './card-lines';
+  import { isRare } from './rare-stars';
 
   let {
     system,
@@ -33,9 +34,12 @@
   } = $props();
 
   const sells = $derived(lines.filter(({ sign }) => sign === 'sell'));
+  const rares = $derived(lines.filter(({ sign }) => isRare(sign)));
   const life = $derived(
     lifeLines(
-      lines.filter(({ sign }) => sign !== 'sell' && !isFound(sign)),
+      lines.filter(
+        ({ sign }) => sign !== 'sell' && !isFound(sign) && !isRare(sign),
+      ),
       answers.life.life,
       whose,
     ),
@@ -49,7 +53,8 @@
   );
   /** In the view of what they found that comes first. */
   const foundFirst = $derived(
-    lines.length > 0 && lines.every(({ sign }) => isFound(sign)),
+    lines.length > 0 &&
+      lines.every(({ sign }) => isFound(sign) || isRare(sign)),
   );
   const visits = $derived.by((): string | null => {
     const been = answers.history;
@@ -116,6 +121,11 @@
 {/snippet}
 
 {#if sells.length}{@render list(sells)}{/if}
+{#if rares.length}
+  <section aria-label="Rare" data-card-part="rare">
+    {@render list(rares)}
+  </section>
+{/if}
 {#if foundFirst}{@render exploring()}{/if}
 {@render living()}
 {#if !foundFirst}{@render exploring()}{/if}

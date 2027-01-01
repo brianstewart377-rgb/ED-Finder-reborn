@@ -319,6 +319,15 @@ def body(pk, parent, kind="star", star_class=None, radius=700_000.0, temperature
     return rules.Neighbour(pk, parent, kind, star_class, radius, temperature, NOW)
 
 
+def test_the_main_star_is_the_one_they_arrive_at(found):
+    """And not the first of the system's stars that is on record, nor a planet."""
+    far = replace(body(1, None, star_class="M5"), distance_from_arrival_ls=1_730.0)
+    main = replace(body(2, None, star_class="N"), distance_from_arrival_ls=0.0)
+    here = {7: {1: far, 2: main}, 8: {1: far}, 9: {1: replace(main, star_class=None)}}
+    told = replace(found, neighbours=here)
+    assert [told.main_star(one) for one in (7, 8, 9, 10)] == ["N", None, None, None]
+
+
 def star_of(*bodies):
     everything = {one.body_pk: one for one in bodies}
     return rules.deciding_star(9, everything, STRATUM["blocked_star_classes"], STRATUM["blocked_when_alone"])

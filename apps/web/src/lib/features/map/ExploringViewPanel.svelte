@@ -97,7 +97,11 @@
       unfinished.not_counted + unfinished.not_looked_up === 0
     );
   });
-  const many = (): string => (flown.asking ? '…' : 'not known');
+  /** Of the rare stars and the nebulae there is no number while they are on their way. */
+  const many = (row: ExploringRowId): string =>
+    flown.asking || (!flown.failed && (row === 'rare' || row === 'nebulae'))
+      ? '…'
+      : 'not known';
 </script>
 
 {#if visitor === 'checking'}
@@ -228,6 +232,17 @@
             ? 'Nothing: you left no system half scanned, and no planet that is worth a map.'
             : 'Nothing that is on the map. The lines above say what is not.'}
         </p>
+      </section>
+    {/if}
+
+    {#if view.rare.length}
+      <section aria-labelledby="map-rare">
+        <h2 id="map-rare">Nearest rare stars and worlds</h2>
+        <ol class="next" data-testid="map-nearest-rare">
+          {#each view.rare as row (row.sign)}
+            <SignedSystem {row} {picked} {onpick} />
+          {/each}
+        </ol>
       </section>
     {/if}
 

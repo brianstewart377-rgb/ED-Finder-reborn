@@ -7,7 +7,7 @@
  * say (apps/api/src/edfinder_api/journal/on_map.py); this only puts it in places and in
  * words. What asks the site is ./my-exploring.svelte.ts.
  */
-import type { OnMapFound } from '$lib/api/client';
+import type { OnMapFound, RareStars } from '$lib/api/client';
 import { shortBody } from '$lib/features/exobiology/exobiology';
 import { credits } from '$lib/features/exobiology/my-samples';
 import { wordsForAStop } from '$lib/features/trips-ahead/trip-ahead';
@@ -19,11 +19,22 @@ import {
   type MapDrawing,
   type MapSystem,
 } from '$lib/galaxy-map/map-content';
-import type { Mark, Marks, Path } from '$lib/galaxy-map/marks/draw';
+import type { Label, Mark, Marks, Path } from '$lib/galaxy-map/marks/draw';
 import { apart } from '$lib/spatial/apart';
-import { counted, figure } from '$lib/words/figures';
+import { counted, figure, LANGUAGE } from '$lib/words/figures';
 import { worthInWords, type CardLine } from './card-lines';
 import type { KeyRow, Listed } from './exobiology-view';
+import {
+  nearestOfEach,
+  RARE,
+  rareInWords,
+  rareLine,
+  rareNote,
+  rareSystems,
+  rareToDo,
+  type NearAsked,
+  type RareSystemHere,
+} from './rare-stars';
 
 /** What the view is of: the last thirty days, a year, or a trip by its number. */
 export const THIRTY_DAYS = '30-days';
@@ -36,7 +47,14 @@ const NEXT = 5;
 /** The whole way is looked at from well above, as a chart is. */
 const FROM_ABOVE = 62;
 
-export const EXPLORING_ROWS = ['way', 'first', 'unfinished', 'map-it'] as const;
+export const EXPLORING_ROWS = [
+  'way',
+  'first',
+  'unfinished',
+  'map-it',
+  'rare',
+  'nebulae',
+] as const;
 export type ExploringRowId = (typeof EXPLORING_ROWS)[number];
 
 export type ExploringView = Readonly<{
@@ -47,6 +65,8 @@ export type ExploringView = Readonly<{
   rows: readonly KeyRow<ExploringRowId>[];
   /** Planets worth a map and then systems not finished, the nearest first. */
   next: readonly Listed[];
+  /** The nearest neutron star, black hole, white dwarf and Earth-like world known. */
+  rare: readonly Listed[];
   all: readonly Readonly<{
     id: ExploringRowId;
     name: string;
@@ -65,6 +85,12 @@ export type ExploringGiven = Readonly<{
   span: string;
   /** Null until it is read, or where there is nothing to read. */
   found: OnMapFound | null;
+  /** The site's list of rare stars round them, and how that stands. */
+  near: RareStars | null;
+  nearAsked: NearAsked;
+  /** The names of the nebulae; null until they are there. */
+  nebulae: readonly Label[] | null;
+  nebulaeFailed: boolean;
   off: ReadonlySet<ExploringRowId>;
   /** More around what is looked at, for a map taller than wide. */
   room: number;
@@ -86,7 +112,7 @@ export function daysInWords(first: string, last: string): string {
 
 const at = ({ x, y, z }: { x: number; y: number; z: number }) =>
   [x, y, z] as const;
-const leaves = (...parts: (string | false)[]): string | null =>
+const leaves = (...parts: (string | false | null)[]): string | null =>
   parts.filter(Boolean).join(' ') || null;
 const unplaced = (many: number): string | false =>
   many > 0 &&
@@ -113,7 +139,16 @@ function wayOf(found: OnMapFound): Path {
 
 export function exploringView(given: ExploringGiven): ExploringView {
   const { me, found, off } = given;
-  const placeOf = (id64: string) => found?.places[id64] ?? null;
+  const rares = new Map(
+    rareSystems(given.near, found).map((one) => [one.id64, one]),
+  );
+  const placeOf = (id64: string) => {
+    const rare = rares.get(id64);
+    return (
+      found?.places[id64] ??
+      (rare?.place ? { ...rare.place, name: rare.name, star: rare.star } : null)
+    );
+  };
   const nameOf = (id64: string) => placeOf(id64)?.name ?? `System ${id64}`;
   const far = (id64: string): number | null => {
     const place = placeOf(id64);
@@ -136,7 +171,17 @@ export function exploringView(given: ExploringGiven): ExploringView {
     `${one.left} of ${counted(one.bodies, 'body', 'bodies')} left to find`;
 
   type Item = Listed & Readonly<{ rank: number }>;
-  const items: Record<Exclude<ExploringRowId, 'way'>, Item[]> = {
+  const rareItem = (
+    { id64, kinds }: RareSystemHere,
+    sign: Listed['sign'],
+  ): Listed => ({
+    id64,
+    name: nameOf(id64),
+    sign,
+    words: kinds.map(rareInWords).join(', '),
+    pay: '',
+  });
+  const items: Record<Exclude<ExploringRowId, 'way' | 'nebulae'>, Item[]> = {
     first: first.map(({ system_id64: id64, bodies }, n) => ({
       id64,
       name: nameOf(id64),
@@ -170,6 +215,10 @@ export function exploringView(given: ExploringGiven): ExploringView {
         pay: one.pay,
         rank: 2 + n / 1000,
       })),
+    rare: [...rares.values()].map((one, n) => ({
+      ...rareItem(one, one.kinds[0].kind),
+      rank: 5 + n / 1000,
+    })),
   };
   const kinds = Object.keys(items) as (keyof typeof items)[];
   const onTheMap = (id: keyof typeof items) =>
@@ -177,15 +226,21 @@ export function exploringView(given: ExploringGiven): ExploringView {
   const marks = kinds.flatMap((id) =>
     off.has(id)
       ? []
-      : onTheMap(id).map((one): Mark => ({
-          id64: one.id64,
-          at: at(placeOf(one.id64)!),
-          sign: one.sign,
-          name: one.name,
-          more: [one.words, one.pay].filter(Boolean).join(' · '),
-          rank: one.rank,
-          named: false,
-        })),
+      : onTheMap(id).flatMap((one) =>
+          // A rare system has a sign for each kind of thing in it.
+          (id === 'rare'
+            ? rares.get(one.id64)!.kinds.map(({ kind }) => kind)
+            : [one.sign]
+          ).map((sign): Mark => ({
+            id64: one.id64,
+            at: at(placeOf(one.id64)!),
+            sign,
+            name: one.name,
+            more: [one.words, one.pay].filter(Boolean).join(' · '),
+            rank: one.rank,
+            named: false,
+          })),
+        ),
   );
   const own: Mark[] = me
     ? [
@@ -232,6 +287,9 @@ export function exploringView(given: ExploringGiven): ExploringView {
       `Full spectrum scanner: ${toFind(one)}`,
     );
 
+  for (const { id64, kinds } of rares.values())
+    for (const one of kinds) put(id64, rareLine(one), rareToDo(one));
+
   // -- worth going back for ----------------------------------------------------
   const nearest = (id: keyof typeof items): Listed[] =>
     off.has(id)
@@ -250,7 +308,7 @@ export function exploringView(given: ExploringGiven): ExploringView {
 
   const signed = new Set(marks.map(({ id64 }) => id64));
   const systems: MapSystem[] = [
-    ...(me ? [me] : []),
+    ...(me ? [{ ...me, star: me.star ?? placeOf(me.id64)?.star ?? null }] : []),
     ...[...signed]
       .filter((id64) => id64 !== me?.id64)
       .map((id64) => {
@@ -274,7 +332,8 @@ export function exploringView(given: ExploringGiven): ExploringView {
     about: string,
     count: string | null,
     note: string | null,
-  ): KeyRow<ExploringRowId> => ({ id, name, about, count, note });
+    signs?: KeyRow['signs'],
+  ): KeyRow<ExploringRowId> => ({ id, name, about, count, note, signs });
   const many = (number: number | undefined): string | null =>
     number === undefined ? null : number === 0 ? 'none' : figure(number);
   const missing = (id: keyof typeof items) =>
@@ -312,6 +371,8 @@ export function exploringView(given: ExploringGiven): ExploringView {
         many(firsts?.systems) ?? null,
         leaves(
           newest(first.length, firsts?.systems),
+          !!firsts?.looked_up_to &&
+            `A body you found before these days counts here too, if you scanned it again after ${dayOf(firsts.looked_up_to)} with its first scan still unsold.`,
           unplaced(missing('first')),
         ),
       ),
@@ -343,13 +404,51 @@ export function exploringView(given: ExploringGiven): ExploringView {
           unplaced(missing('map-it')),
         ),
       ),
+      row(
+        'rare',
+        'Rare stars and worlds',
+        'Neutron stars, black holes, white dwarfs and Earth-like worlds: near you from ED-Finder’s list, and anywhere those you scanned yourself. The list goes as far as 500 ly from where people live.',
+        rareCount(given, onTheMap('rare').length),
+        leaves(
+          found !== null &&
+            !(off.has('rare') && !given.near) &&
+            rareNote(me, given.near, given.nearAsked),
+          found !== null &&
+            found.rare.systems > found.rare.shown.length &&
+            `Of those you scanned the newest ${figure(found.rare.shown.length)} of ${figure(found.rare.systems)}.`,
+          unplaced(missing('rare')),
+        ),
+        RARE,
+      ),
+      row(
+        'nebulae',
+        'Names of nebulae',
+        'The names are the map’s own. Each comes where the map is near enough to draw its nebula.',
+        given.nebulae
+          ? figure(given.nebulae.length)
+          : given.nebulaeFailed
+            ? 'not read'
+            : off.has('nebulae')
+              ? ''
+              : null,
+        given.nebulaeFailed
+          ? 'Just now the map’s names could not be read.'
+          : nearestNebula(given),
+      ),
     ],
     next,
+    rare: off.has('rare')
+      ? []
+      : nearestOfEach([...rares.values()], me).map(({ system, one, ly }) => ({
+          ...rareItem({ ...system, kinds: [one] }, one.kind),
+          words: `${rareInWords(one)} · ${ly < 0.05 ? 'here' : `${figure(ly, ly < 100 ? 1 : 0)} ly`}`,
+        })),
     all: (
       [
         ['map-it', 'Worth mapping'],
         ['unfinished', 'Not finished'],
         ['first', 'Found first by you'],
+        ['rare', 'Rare stars and worlds'],
       ] as const
     ).flatMap(([id, name]) =>
       off.has(id) || !onTheMap(id).length
@@ -370,6 +469,7 @@ export function exploringView(given: ExploringGiven): ExploringView {
       rings: [],
       path,
       pointers: [],
+      labels: off.has('nebulae') ? [] : (given.nebulae ?? []),
       plane: null,
     },
     drawing: {
@@ -387,6 +487,35 @@ export function exploringView(given: ExploringGiven): ExploringView {
     lines,
     todo,
   };
+}
+
+const dayOf = (time: string): string =>
+  new Date(time).toLocaleDateString(LANGUAGE, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+/** How many have a sign. With none it is never said that there is none. */
+function rareCount(
+  { found, near, nearAsked, me, off }: ExploringGiven,
+  many: number,
+): string | null {
+  if (off.has('rare') && !near) return '';
+  if (many > 0) return figure(many);
+  return (me && nearAsked === 'waiting') || !found
+    ? null
+    : near?.kept && near.searched_ly > 0
+      ? 'none known'
+      : 'not known';
+}
+
+function nearestNebula({ me, nebulae }: ExploringGiven): string | null {
+  if (!me || !nebulae?.length) return null;
+  const [first] = nebulae
+    .map(({ words, at: [x, y, z] }) => ({ words, ly: apart(me, { x, y, z }) }))
+    .toSorted((one, other) => one.ly - other.ly);
+  return `The nearest to you: ${first.words}, ${figure(first.ly, 0)} ly.`;
 }
 
 /** "Water world" within a sentence; "Earth-like" keeps its letter. */
