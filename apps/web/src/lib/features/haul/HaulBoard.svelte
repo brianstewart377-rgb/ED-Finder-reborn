@@ -15,6 +15,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import NotAnswered from '$lib/components/NotAnswered.svelte';
+  import SignInKey from '$lib/components/SignInKey.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import BringForm from './BringForm.svelte';
@@ -273,8 +274,8 @@
   <SiteAway />
 {:else if !$auth.authenticated}
   <Nothing title="Sign in to see your builds">
-    Haul lists the construction sites you are working on. Use the sign-in button
-    above to continue with Frontier.
+    Haul lists the construction sites you are working on.
+    {#snippet keys()}<SignInKey />{/snippet}
   </Nothing>
 {:else if asking.notReady}
   <Nothing title="Nothing to show yet" data-testid="haul-not-ready">

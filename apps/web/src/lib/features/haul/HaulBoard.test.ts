@@ -2076,6 +2076,63 @@ describe('the Haul page', () => {
       );
       expect(screen.queryByTestId('haul-brought')).toBeNull();
     });
+
+    it('says a load once when the list from before comes in between', async () => {
+      const before = answerFor(257);
+      const [build] = before.builds;
+      const [good, ...rest] = build.needs.goods;
+      const list = (minutes: number, more: number) => ({
+        ...before,
+        builds: [
+          {
+            ...build,
+            read_at: at(minutes),
+            needs: {
+              ...build.needs,
+              goods: [
+                {
+                  ...good,
+                  provided: good.provided + more,
+                  left: good.left - more,
+                },
+                ...rest,
+              ],
+            },
+          },
+          before.builds[1],
+        ],
+      });
+      vi.mocked(api.getHaul).mockResolvedValue(list(30, 0));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      // The load; then another commander's game with the list from before; then
+      // the right list again; then one tonne more.
+      const said = (tonnes: number) =>
+        new RegExp(
+          `^${tonnes} t brought, \\d\\d:\\d\\d: ${good.name} ${tonnes} t$`,
+          'u',
+        );
+      for (const [minutes, more, tonnes] of [
+        [3, 257, 257],
+        [2.9, 0, 257],
+        [2.8, 257, 257],
+        [2.7, 258, 258],
+      ]) {
+        const asked = vi.mocked(api.getHaul).mock.calls.length;
+        vi.mocked(api.getHaul).mockResolvedValue(list(minutes, more));
+        await fireEvent.click(screen.getByTestId('haul-refresh'));
+        await waitFor(() =>
+          expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(
+            asked,
+          ),
+        );
+        await waitFor(() =>
+          expect(screen.getByTestId('haul-brought')).toHaveTextContent(
+            said(tonnes),
+          ),
+        );
+      }
+    });
   });
 
   describe('knowing what the plugin has sent', () => {

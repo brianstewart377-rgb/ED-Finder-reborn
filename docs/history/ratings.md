@@ -162,9 +162,14 @@ Step 7 is built in parts:
   the seven the card that search has of the system (`asked`), by the same code
   (`find_card.build_card`). Compare, "Plan here" and the System page opened
   from a search say what that card says. Compare calls a figure for a pair or
-  for Purest the best only where no other system is ahead by what Find goes by
-  first: the fewest economies in third place, and for Purest a port that starts
-  with the economy.
+  for Purest the best only where it is the most in its row and no other system
+  beside it is ahead by what Find goes by first: the fewest economies in third
+  place, and for Purest a port that starts with the economy. A pair has two
+  rows, one for each economy, and each row is marked by itself. So two systems
+  can each have a "best", one in each row: it says which goes further in which
+  economy, not which of them Find lists first. Find lists first the one whose
+  weaker economy goes further; of two systems side by side, that one is never
+  without a mark while the other has one.
 - **The slots a member counted** (27 December): what is typed in Plan is sent
   with the question (`POST`, `ground_slots`), and all numbers are worked out
   with it: another body can then be the best one. Compare, "Why here?" and the

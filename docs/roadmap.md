@@ -101,12 +101,10 @@ what was decided and measured is in [`history`](history/README.md).
 6. **With the next plugin:** the game's `BoostUsed`, which says surely that a jump was made longer with
    materials. Until then the range filled in goes by the fuel each jump burnt.
 
-**Small things left from the check of the sums**, none of them in anybody's way: "I want it to sell", asked of
-a base that leads from a star's belt, calls the star another body; Compare's sentence about "best" for a
-pair, where two systems can each have a mark; the comment the database holds on the column `landable_count`
-(migration `033`) still says "copied from the search row", and only a later migration can change it; and one
-journey ("all that is theirs is downloaded by itself") failed once with the clock moved ahead, for a reason
-not found: to look at before 1 January.
+**Small things left from the check of the sums**, none of them in anybody's way: the comment the database
+holds on the column `landable_count` (migration `033`) still says "copied from the search row", and only a
+later migration can change it; and one journey ("all that is theirs is downloaded by itself") failed once
+with the clock moved ahead, for a reason not found: to look at before 1 January.
 
 ## Waits for the owner
 

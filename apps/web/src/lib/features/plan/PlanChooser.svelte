@@ -42,6 +42,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import SavedSystems from '$lib/features/notes/SavedSystems.svelte';
+  import SignInKey from '$lib/components/SignInKey.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import {
     colonyProjects,
@@ -296,9 +297,10 @@
           data-testid="plan-choose-sign-in"
         >
           Here are the plans on your account and the systems Haul knows you are
-          building in. Use the sign-in button above to continue with Frontier.{planAccount.onAccount
+          building in.{planAccount.onAccount
             ? ''
-            : ' Until then, plans are kept in this browser.'}
+            : ' Until you sign in, plans are kept in this browser.'}
+          {#snippet keys()}<SignInKey />{/snippet}
         </Nothing>
       </div>
     {:else if all.isPending}

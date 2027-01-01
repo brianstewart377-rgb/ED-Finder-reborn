@@ -310,6 +310,11 @@ Raven's code, catalogue or numbers.
   colonies; the figures are in
   [what a port sells](../development/what-ports-sell.md) and
   [the rules against real colonies](../development/rulebook-real-colonies.md).
+  "I want it to sell" goes by it since 1 January: asked of such a base, the
+  builds at its star are its own (strong links), under "At its star" with the
+  star named, and the star is not one of the "other bodies". Before, it said
+  "On this body: no free slot", as nothing else goes in a belt, and offered a
+  build at the star as a weak link.
 - **What stands, by the orbits (27 December, #817).** For a station in orbit
   whose body no record names, "Start from what stands here" offered every
   body that can ever be as far from the star, up to twelve. It now offers

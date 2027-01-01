@@ -19,6 +19,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Select from '$lib/components/kit/Select.svelte';
+  import SignInKey from '$lib/components/SignInKey.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { pickedCommander } from '$lib/features/build/commanders';
@@ -155,8 +156,8 @@
   <SiteAway />
 {:else if !$auth.loading && !account}
   <Nothing title="Sign in to see your year">
-    It is made from your own journals and your builds, and only you see it. Use
-    the sign-in button above to continue with Frontier.
+    It is made from your own journals and your builds, and only you see it.
+    {#snippet keys()}<SignInKey />{/snippet}
   </Nothing>
 {:else if answer.isError && !told}
   {#snippet again()}<Key kind="main" onclick={() => void answer.refetch()}

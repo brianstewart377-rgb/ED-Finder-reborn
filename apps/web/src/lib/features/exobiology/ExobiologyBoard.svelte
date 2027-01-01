@@ -24,6 +24,7 @@
     type ExobiologyTargets,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import SignInKey from '$lib/components/SignInKey.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
@@ -899,8 +900,8 @@
   <SiteAway />
 {:else if !$auth.authenticated}
   <Nothing title="Sign in to find targets" data-testid="exo-signed-out">
-    Exobiology is for members. Use the sign-in button above to continue with
-    Frontier.
+    Exobiology is for members.
+    {#snippet keys()}<SignInKey />{/snippet}
   </Nothing>
 {:else if !ready}
   <p role="status">Looking for where you were last seen…</p>
