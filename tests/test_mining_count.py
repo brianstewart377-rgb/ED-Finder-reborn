@@ -24,6 +24,7 @@ import pytest
 import spansh_system_state
 from spansh_delta import haul_markets
 from tests.test_galaxy_scores import template  # noqa: F401
+from tests.test_galaxy_update import run as nightly_update
 from tests.test_haul_markets import MADE, every_station, expected as haul_expected
 from tests.test_reach import pi  # noqa: F401
 
@@ -94,6 +95,9 @@ def prepare(pi, directory: Path) -> list[dict]:  # noqa: F811
     fresh = haul_expected([by_name["Maia"]])
     station = next(one for one in every_station(by_name["Maia"]) if one["id"] in fresh)
     station["market"]["updateTime"] = (NOW - timedelta(days=2)).isoformat()
+    # The hotspots come as on the Pi: by the nightly galaxy update, which refuses to run when a number of the
+    # database's list of signals means something else than the importer's.
+    nightly_update(pi, directory, records)
     dump = directory / "galaxy_stations.json"
     dump.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
     load = io.BytesIO()
@@ -103,6 +107,17 @@ def prepare(pi, directory: Path) -> list[dict]:  # noqa: F811
     assert haul_markets.keep(pi.connection, Path("unused"), MADE, progress=False, systems=records).whole_file
     pi.connection.execute("INSERT INTO v3_state.haul_market_fill (file_modified_at, started_at, stations_read, stations_written) "
                           "VALUES (now(), '2026-12-28 04:02+00', 452158, 7)")
+    # A ring that is no longer listed, and one whose hotspots are all counted as none: neither may be counted.
+    gone, empty = (next(ring for body in by_name[name]["bodies"] for ring in body.get("rings") or []
+                        if (ring.get("signals") or {}).get("signals")) for name in ("Deriv-Dar", "Wregoe ZN-X c28-28"))
+    (left,) = pi.connection.execute("UPDATE " + GALAXY + ".rings SET lifecycle_state = 'RETIRED', retired_at = now() "
+                                    "WHERE name = %s RETURNING ring_pk", (gone["name"],)).fetchall()
+    assert left and pi.connection.execute(
+        "UPDATE " + GALAXY + ".ring_signal_current SET signal_count = 0 WHERE ring_pk = (SELECT ring_pk FROM " + GALAXY
+        + ".rings WHERE name = %s)", (empty["name"],)).rowcount == len(empty["signals"]["signals"])
+    for body in by_name["Deriv-Dar"]["bodies"]:
+        body["rings"] = [ring for ring in body.get("rings") or [] if ring is not gone]
+    empty["signals"] = None
     return records
 
 
