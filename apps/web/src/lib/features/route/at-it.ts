@@ -15,6 +15,7 @@
 // that brings goods to a build, which is as good as shopping.
 import type { MyRoute } from '$lib/api/client';
 import type { Seen } from '$lib/features/last-seen/last-seen';
+import type { LastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import type { MyRouteState } from './my-route.svelte';
 
 /** Another thing is what they do only once it is so much newer. */
@@ -36,17 +37,28 @@ export const isAtIt = (
 /** The list of the one whose place is gone by. */
 export const listOf = (
   route: Pick<MyRouteState, 'before' | 'theirs'>,
-  who: Seen | null,
+  who: Pick<Seen, 'fid'> | null,
 ) => route.before(route.theirs(who?.fid));
 
 /** Whether anybody flies from shop to shop: the one who is gone by, or another of
  *  theirs who is in the game now. */
 export const isShopping = (
   route: Pick<MyRouteState, 'before' | 'theirs'>,
-  who: Seen | null,
-  each: readonly Seen[],
+  who: Pick<Seen, 'fid' | 'explored'> | null,
+  each: readonly Pick<Seen, 'fid' | 'explored' | 'plays'>[],
 ): boolean =>
   [who, ...each.filter((one) => one.plays?.now)].some((one) => {
     const list = listOf(route, one);
     return list?.kind === 'buying' && isAtIt(list, one?.explored ?? 0);
   });
+
+/** The same, of what is known of where they are: one who plays counts whether a
+ * system of theirs is known or not. */
+export const shopsNow = (
+  route: Pick<MyRouteState, 'before' | 'theirs'>,
+  where: Pick<LastSeen, 'chosen' | 'noPlace' | 'each' | 'without'>,
+): boolean =>
+  isShopping(route, where.chosen ?? where.noPlace, [
+    ...where.each,
+    ...where.without,
+  ]);

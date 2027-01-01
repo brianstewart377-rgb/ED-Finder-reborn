@@ -304,6 +304,16 @@ export function attentionItems({
     const at = model.sites[stepNumber.get(step.site_id)! - 1].body_ref;
     return at !== null && locationAliases(bodies, bodyRef).includes(at);
   }
+  // The first port is where the game put it, so a slot is there whatever the
+  // count: it makes no body need one (Plan's check says the same of its step).
+  // A second build at that body does.
+  const port = model.sites.at(0);
+  const portHere = (bodyRef: string, kind: 'orbital' | 'surface'): number =>
+    port?.body_ref != null &&
+    port.slot_kind === kind &&
+    locationAliases(bodies, bodyRef).includes(port.body_ref)
+      ? 1
+      : 0;
   for (const location of tree) {
     const used = countLocationSlots(model, bodies, location.body_ref);
     const slots = locationSlots(model, bodies, location.body_ref);
@@ -322,7 +332,8 @@ export function attentionItems({
         continue;
       const count = used[`${kind}_slots`];
       const total = slots?.[`${kind}_slots`] ?? null;
-      if (total === null) unknownHere ||= count > 0;
+      if (total === null)
+        unknownHere ||= count - portHere(location.body_ref, kind) > 0;
       else if (count > total) overfull[kind].push(pill);
     }
     if (unknownHere)

@@ -325,6 +325,10 @@ describe('What a member does on the Exobiology page', () => {
   it('flies the targets as the evening’s trip, with the same next one here, on Home and in EDMC', () => {
     cy.viewport(390, 844);
     let sent: ReturnType<typeof aMembersStops> = [];
+    // Where the plugin sees them later on, and the systems they have sampled all
+    // of by then.
+    let seen: (() => object) | null = null;
+    const sampled: string[] = [];
     aMemberOnExobiology(
       {
         seen_at: new Date(Date.now() - 3_600_000).toISOString(),
@@ -333,6 +337,12 @@ describe('What a member does on the Exobiology page', () => {
       },
       undefined,
       () => {
+        // Until then the answer above stands: a rule that does not answer leaves
+        // the question to the one before it.
+        cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) => {
+          if (seen) request.reply(seen());
+        });
+        whatLivesAtATarget(() => sampled);
         sent = aMembersStops();
         cy.intercept('GET', /\/api\/v1\/journal\/trips/u, {
           ready: true,
@@ -380,8 +390,11 @@ describe('What a member does on the Exobiology page', () => {
     cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
       const [{ stops }] = sent;
       const { system_id64: id, system: name } = stops[1];
-      cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
-        request.reply(
+      // Both answers change in one step: the page may look where they are at any
+      // moment, and it keeps what it is told of a system for a minute.
+      cy.then(() => {
+        sampled.push(id);
+        seen = () =>
           lastSeenIn(Date.now(), {
             who: 'One',
             system: { id64: id, name },
@@ -389,11 +402,9 @@ describe('What a member does on the Exobiology page', () => {
             ago: 0,
             ly: 30,
             pc: 'gaming PC',
-          }),
-        ),
-      );
-      whatLivesAtATarget(() => [id]);
-      cy.then(() => somethingChanged('place'));
+          });
+        somethingChanged('place');
+      });
       cy.window().then((page) =>
         page.document.dispatchEvent(
           new page.Event('visibilitychange', { bubbles: true }),
@@ -487,6 +498,108 @@ describe('What a member does on the Exobiology page', () => {
     cy.contains('[role=tab]', 'Targets').click();
     cy.get('[data-testid=exo-row]').should('have.length', 14);
   });
+
+  // The site's own answer for real journal lines moved to another evening: a
+  // commander who died on foot with three samples on board, four minutes ago
+  // (tests/test_my_samples.py holds the file to the code).
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const)
+    it(`after a death, is told what went and where, and is led back to it, ${width} wide`, () => {
+      cy.viewport(width, height);
+      cy.clock(Date.UTC(2026, 11, 22, 20, 4), ['Date']);
+      let stops: ReturnType<typeof aMembersStops> = [];
+      const trips = aMemberOnExobiology(
+        {},
+        () => {},
+        () => {
+          cy.intercept('GET', '/api/v1/exobiology/my-samples', {
+            fixture: 'journeys/exobiology-my-samples-died.json',
+          });
+          stops = aMembersStops([
+            { journal_fid: 'F1000001', commander_name: 'Test Pilot' },
+            { journal_fid: 'F1000003', commander_name: 'Second Pilot' },
+          ]);
+          // What Home asks besides: nothing is being built, and no carrier.
+          cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+            ready: true,
+            builds: [],
+            shared: [],
+            first_ports: [],
+          });
+          cy.intercept('GET', '/api/v1/haul/carriers*', {
+            ready: true,
+            carriers: [],
+          });
+        },
+      );
+      cy.get('#exo-start').should('have.value', 'Eta Carinae');
+      // Home says it in one line, the evening it happened.
+      visit('/');
+      cy.get('[data-testid=now-lost]')
+        .should(
+          'contain.text',
+          'Test Pilot died 4 minutes ago and lost 3 samples that would have paid 115 M in 2 systems.',
+        )
+        .click();
+      cy.location('search').should('equal', '?view=mine');
+      // My samples says it first: what, on which planets, and what it paid.
+      cy.get('[data-testid=exo-lost]').within(() => {
+        cy.contains('h2', 'Lost when Test Pilot died 4 minutes ago').should(
+          'be.visible',
+        );
+        cy.contains('3 samples that would have paid 115 M.').should(
+          'be.visible',
+        );
+        cy.contains('They were on foot or in the SRV, and kept their scans.');
+        cy.get('[data-testid=exo-lost-system]').should('have.length', 2);
+        cy.get('[data-testid=exo-lost-system]')
+          .first()
+          .should('contain.text', 'NGC 3324 Sector YU-P d5-18')
+          .and('contain.text', '1 sample to take again, 95.1 M')
+          .and('contain.text', 'Planet D 4')
+          .and('contain.text', 'Stratum Tectonicas')
+          .contains('button', 'Next stop in EDMC')
+          .click();
+      });
+      // One press, and the system is the next stop of the one who died, with
+      // what to sample again there.
+      cy.wait('@send').then(() => {
+        expect(stops).to.have.length(1);
+        expect(stops[0].commander).to.equal('F1000001');
+        expect(stops[0].stops[0]).to.include({
+          system_id64: '630496135763',
+          system: 'NGC 3324 Sector YU-P d5-18',
+          words: 'Sample again: Stratum Tectonicas on D 4',
+        });
+      });
+      // The other system goes into a planned trip.
+      cy.get('[data-testid=exo-lost-system]')
+        .eq(1)
+        .should('contain.text', 'NGC 3324 Sector WU-F c11-1')
+        .and('contain.text', 'Planet A 3')
+        .and('contain.text', 'Planet A 2')
+        .contains('button', 'Add to trip')
+        .click();
+      cy.get('[data-testid=exo-lost]')
+        .should('contain.text', 'Undo')
+        .then(() => {
+          expect(trips).to.have.length(1);
+          expect(trips[0].stops[0]).to.include({
+            system: 'NGC 3324 Sector WU-F c11-1',
+            words: 'Sample again: Concha Labiata on A 3; Frutexa Acus on A 2',
+          });
+        });
+      // What the other commander carries stands under it, and the death is
+      // said once.
+      cy.get('[data-testid=exo-lose]')
+        .should('contain.text', 'nothing worth selling')
+        .and('not.contain.text', 'You last died');
+      cy.injectAxe();
+      cy.checkA11y();
+      nothingScrollsSideways();
+    });
 
   // The site's own answer for real planets and real journal lines moved to
   // them (tests/test_flown_past.py holds the file to the code).
@@ -765,12 +878,18 @@ describe('What a member does on the Exobiology page', () => {
         cy.contains(row, second.name).should('not.exist');
         cy.focused().should('have.attr', 'aria-label', `Skip ${third.name}`);
 
-        cy.contains('button', 'First 10 in a good order').click();
-        cy.contains('[role=status]', /^10 stops, \d+ jumps/u);
-        cy.contains(
-          'button',
-          /^Fly these 10 tonight, about \d+ jumps$/u,
-        ).click();
+        // In this view: Targets, which is hidden by now, may have found a list for
+        // where they are by itself, and it has a key of the same name.
+        cy.get('#exo-view-unreported')
+          .contains('button', 'First 10 in a good order')
+          .click();
+        cy.get('#exo-view-unreported').contains(
+          '[role=status]',
+          /^10 stops, \d+ jumps/u,
+        );
+        cy.get('#exo-view-unreported')
+          .contains('button', /^Fly these 10 tonight, about \d+ jumps$/u)
+          .click();
         cy.wait('@send').then(() => {
           expect(sent[0].stops).to.have.length(10);
           expect(sent[0].stops[0].words).to.match(/^Known by name only/u);
@@ -796,6 +915,118 @@ describe('What a member does on the Exobiology page', () => {
         const done = (name: string) => `button[aria-label="Done with ${name}"]`;
         cy.get(done(first.name)).should('not.exist');
         cy.get(done(third.name)).should('be.visible');
+      });
+    });
+
+  // Two commanders on two PCs. The one who plays has no system that is known; the
+  // other one was last seen two days ago. The systems are those of the recorded
+  // answer, and who was where is made up.
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const)
+    it(`does not go by the other commander's place where the one who plays has none, ${width} wide`, () => {
+      cy.viewport(width, height);
+      cy.clock(AN_HOUR_AFTER, ['Date']);
+      cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
+        const start = {
+          system: found.start,
+          place: found.places[found.start.id64],
+        };
+        const [first] = found.stops.map(
+          (stop: { system: { id64: string; name: string } }) => ({
+            system: stop.system,
+            place: found.places[stop.system.id64],
+          }),
+        );
+        const one = {
+          ...start,
+          who: 'One' as const,
+          ago: 2 * 24 * 60,
+          ly: 30,
+          pc: null,
+        };
+        type Two = Parameters<typeof lastSeenIn>[1];
+        let two: Two = { who: 'Two', told: 9, pc: 'laptop' };
+        let now = AN_HOUR_AFTER;
+        aMemberOnExobiology(
+          {},
+          () => {},
+          () => {
+            cy.intercept('GET', '/api/v1/exobiology/last-seen', (request) =>
+              request.reply(
+                // The one seen last first, as the site gives them.
+                two.system
+                  ? lastSeenIn(now, two, one)
+                  : lastSeenIn(now, one, two),
+              ),
+            ).as('looked');
+          },
+        );
+        const notKnown = '[data-testid=place-not-known]';
+        cy.get(notKnown).should(
+          'contain.text',
+          'Test Commander Two is playing on the laptop, and ED-Finder does not know in which system.',
+        );
+        // The box stays empty: the other one's system is not put there, and
+        // nothing is searched from it.
+        cy.get('#exo-start').should('have.value', '');
+        cy.get('[data-testid=exo-last-place]').should('not.exist');
+        cy.get('@targets.all').should('have.length', 0);
+        // EDMC has said a system, so the box for it is ticked: nothing says to
+        // tick it.
+        cy.contains(`${notKnown} button`, 'What to do').click();
+        cy.get(notKnown)
+          .should('contain.text', 'EDMC said a system 9 minutes ago')
+          .and('contain.text', 'is ticked and working')
+          .and('contain.text', 'Fly one jump with EDMC running')
+          .invoke('text')
+          .should('not.match', /tick it|Tick "Tell/u);
+        cy.get('body').type('{esc}');
+        cy.injectAxe();
+        cy.checkA11y();
+        nothingScrollsSideways();
+        // The other one's place is theirs to take, by name.
+        cy.contains(
+          '[data-testid=whose-place] button',
+          'Test Commander One, here 2 days ago',
+        ).should('not.exist');
+        cy.contains('[data-testid=whose-place] button', 'Test Commander One')
+          .should('contain.text', '2 days ago')
+          .click();
+        cy.get('#exo-start').should('have.value', start.system.name);
+        cy.get(notKnown).should('not.exist');
+        cy.contains(
+          '[data-testid=whose-place] button',
+          'Whoever is playing',
+        ).click();
+        cy.get(notKnown).should('exist');
+        // The other one's system is out of the box again, name and all.
+        cy.get('#exo-start').should('have.value', '');
+        // One jump later the system is one that is known: the page goes by the one
+        // who plays, from there.
+        cy.then(() => {
+          two = { ...first, who: 'Two', ago: 0, ly: 14.2, pc: 'laptop' };
+        });
+        cy.tick(60_000).then(() => {
+          now += 60_000;
+          somethingChanged('place');
+        });
+        cy.window().then((page) =>
+          page.document.dispatchEvent(
+            new page.Event('visibilitychange', { bubbles: true }),
+          ),
+        );
+        cy.get(notKnown).should('not.exist');
+        cy.get('#exo-start').should('have.value', first.system.name);
+        cy.wait('@targets')
+          .its('request.url')
+          .should('contain', `system=${first.system.id64}`);
+        cy.get('[data-testid=exo-last-place]').should(
+          'contain.text',
+          `Test Commander Two is playing on the laptop, in ${first.system.name}.`,
+        );
+        nothingScrollsSideways();
       });
     });
 
@@ -889,9 +1120,16 @@ describe('What a member does on the Exobiology page', () => {
         cy.contains('[data-testid=exo-go]', 'Done, copy the next');
         cy.then(() => (flies = first));
         lookAgain(9);
-        cy.get('[data-testid=exo-next]').should(
-          'contain.text',
-          'You are at it',
+        // There: its name is not offered again, and what lives there is one
+        // press away.
+        cy.get('[data-testid=exo-next]')
+          .should('contain.text', 'You are here')
+          .and('not.contain.text', 'Next target');
+        cy.contains('[data-testid=exo-go]', 'Done here, copy the next');
+        cy.get('[data-testid=exo-life-here]').should(
+          'have.attr',
+          'href',
+          `/system?system=${first.system.id64}#life`,
         );
         cy.get('[data-testid=exo-last-place]').should(
           'contain.text',

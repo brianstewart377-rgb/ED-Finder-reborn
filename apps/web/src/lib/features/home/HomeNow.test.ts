@@ -56,6 +56,7 @@ import { leftOff, mostNeeded, tripsLeft } from './now';
 import haulAnswer from '../../../../cypress/fixtures/journeys/haul/haul.json';
 import whereToBuy from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import samples from '../../../../cypress/fixtures/journeys/exobiology-my-samples.json';
+import samplesDied from '../../../../cypress/fixtures/journeys/exobiology-my-samples-died.json';
 import targets from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import WHERE from '../../../../cypress/fixtures/journeys/exobiology-where-to-sell.json';
 
@@ -345,6 +346,33 @@ describe('the front page of a member', () => {
     fakeChanges.tell('sold', 'flown');
     await vi.advanceTimersByTimeAsync(75_000);
     expect(screen.queryByTestId('now-unsold')).toBeNull();
+  });
+
+  it('says for a day that a death took samples, and leads to where they are', async () => {
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue(
+      samplesDied as unknown as ExobiologyMySamples,
+    );
+    vi.setSystemTime(new Date('2026-12-22T20:04:00Z'));
+    render(HomeNow);
+    const line = await screen.findByTestId('now-lost');
+    expect(line).toHaveTextContent(
+      'Test Pilot died 4 minutes ago and lost 3 samples that would have paid 115 M in 2 systems. See what and where',
+    );
+    expect(line).toHaveAttribute('href', '/exobiology?view=mine');
+    cleanup();
+    vi.setSystemTime(new Date('2026-12-23T20:00:01Z'));
+    render(HomeNow);
+    await screen.findByText(/^Plugin:/u);
+    await waitFor(() =>
+      expect(api.getExobiologyMySamples).toHaveBeenCalledTimes(2),
+    );
+    expect(screen.queryByTestId('now-lost')).toBeNull();
+  });
+
+  it('says nothing of a death where none took a sample', async () => {
+    render(HomeNow);
+    await screen.findByTestId('now-unsold');
+    expect(screen.queryByTestId('now-lost')).toBeNull();
   });
 
   it('says where the carrier is and when it jumps, and what is not sold', async () => {
@@ -1160,6 +1188,59 @@ describe('the front page of a member', () => {
         commander_name: one.commander!,
         journal_fid: one.journal_fid!,
       }));
+    });
+
+    it("is not about the other one's flight where the one who plays has no known system, and says whose is missing", async () => {
+      const played = seen(second, 0, false, 3000);
+      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+        ...played,
+        commanders: [
+          played,
+          {
+            commander: first.commander!,
+            journal_fid: first.journal_fid!,
+            plays: { now: true, since: '2026-12-14T20:00:00Z', pc: 'laptop' },
+            told_at: new Date(NOW.valueOf() - 9 * 60_000).toISOString(),
+          },
+        ],
+      });
+      render(HomeNow);
+      const said = await screen.findByTestId('now-place-not-known');
+      expect(said).toHaveTextContent(
+        `${first.commander} is playing on the laptop, and ED-Finder does not know in which system.`,
+      );
+      expect(screen.queryByTestId('now-flight')).toBeNull();
+      await fireEvent.click(
+        within(said).getByRole('button', { name: 'What to do' }),
+      );
+      expect(said).toHaveTextContent('is ticked and working');
+      expect(said.textContent).not.toMatch(/tick it|Tick "Tell/u);
+    });
+
+    it('says from whom the place to sell is measured, where both carry and the one who plays has no known system', async () => {
+      const played = seen(second, 0, false, 3000);
+      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+        ...played,
+        commanders: [
+          played,
+          {
+            commander: first.commander!,
+            journal_fid: first.journal_fid!,
+            plays: { now: true, since: '2026-12-14T20:00:00Z', pc: 'laptop' },
+          },
+        ],
+      });
+      render(HomeNow);
+      const sell = await screen.findByTestId('now-sell');
+      // Never a distance with nobody's name on it beside "does not know".
+      expect(sell.querySelector('summary')).toHaveTextContent(
+        `Nearest place to sell: The Pipework, 3,118.5 ly from ${second.commander}`,
+      );
+      expect(api.getExobiologyWhereToSell).toHaveBeenLastCalledWith(
+        second.journal_fid,
+        expect.any(AbortSignal),
+      );
+      await screen.findByTestId('now-place-not-known');
     });
 
     it('is about where that one goes next, with the build as a tile', async () => {

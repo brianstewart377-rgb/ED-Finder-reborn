@@ -7,6 +7,7 @@ import type {
   ExobiologyPlays,
   ExobiologyWhereSeen,
 } from '$lib/api/client';
+import { BOXES, SEND_EXPLORATION } from '$lib/components/plugin-sent';
 import { ago } from '$lib/words/ago';
 import { called } from '$lib/features/pcs/who-sends';
 import type { Chosen } from './whose-place';
@@ -29,6 +30,22 @@ export type Seen = Readonly<{
   /** When they last mapped or sampled, in milliseconds. */
   explored: number;
 }>;
+
+/** One of the member's commanders of whom no system is known: they have not been
+ * seen, or EDMC said a system that nobody can name. They are no less the one who
+ * plays, and no page goes by another one's place in their stead. */
+export type NoPlace = Readonly<
+  Pick<Seen, 'commander' | 'fid' | 'plays' | 'explored'> & {
+    /** When EDMC last said a system for them, one that nobody has reported: the box
+     * for it is ticked. Empty where it has said none. */
+    told: string;
+  }
+>;
+
+/** What the rule goes by, of one with a place and of one without. */
+type Theirs = Pick<Seen, 'fid' | 'plays' | 'explored'>;
+
+export const hasPlace = (one: Seen | NoPlace): one is Seen => 'system' in one;
 
 function seenOf(
   one: Omit<ExobiologyWhereSeen, 'commanders'> &
@@ -60,17 +77,45 @@ export function everySeen(answer: ExobiologyWhereSeen | undefined): Seen[] {
   return each.length ? each : seenOf(answer);
 }
 
+/** Each of the member's commanders of whom no system is known. With one commander
+ * it is that one, and nobody is named. */
+export function everyNoPlace(
+  answer: ExobiologyWhereSeen | undefined,
+): NoPlace[] {
+  if (!answer) return [];
+  const one = (
+    of: Omit<ExobiologyWhereSeen, 'commanders'> &
+      Partial<ExobiologyCommanderSeen>,
+  ): NoPlace[] =>
+    of.system
+      ? []
+      : [
+          {
+            commander: of.commander ?? null,
+            fid: of.journal_fid ?? null,
+            plays: of.plays ?? null,
+            explored: Date.parse(of.explored_at ?? '') || 0,
+            told: of.told_at ?? '',
+          },
+        ];
+  const each = answer.commanders ?? [];
+  return each.length ? each.flatMap(one) : one(answer);
+}
+
 const MINUTE = 60_000;
 
 /** Who plays, in a text of its own: another one with every start and stop. */
-const stateOfPlay = (each: readonly Seen[]): string =>
+const stateOfPlay = (each: readonly Theirs[]): string =>
   each
     .map(({ fid, plays }) => `${fid} ${plays?.now} ${plays?.since}`)
     .toSorted()
     .join();
 
 /** One of them is chosen: by name, or for a search, or by the page itself. */
-export const chooses = (each: readonly Seen[], fid: string | null): Chosen => ({
+export const chooses = (
+  each: readonly Theirs[],
+  fid: string | null,
+): Chosen => ({
   fid,
   during: stateOfPlay(each),
 });
@@ -78,10 +123,10 @@ export const chooses = (each: readonly Seen[], fid: string | null): Chosen => ({
 /** It stays with the one who was chosen while that one plays, or nobody does, or it
  * is not known. Chosen after they had stopped, for a look at their place, it stays
  * until anybody starts or stops. */
-export function staysWith(
-  each: readonly Seen[],
+export function staysWith<One extends Theirs>(
+  each: readonly One[],
   chosen: Chosen | null,
-): Seen | null {
+): One | null {
   const one = each.find(({ fid }) => fid === chosen?.fid);
   const over =
     one?.plays?.now === false &&
@@ -92,19 +137,34 @@ export function staysWith(
 
 /** THE RULE of whose place is gone by: a name that was pressed; else whose this was
  * begun for; else the one who plays, and of two the one who explored last; else
- * whoever was seen last. */
+ * whoever was seen last. One who plays counts whether a system of theirs is known or
+ * not (`without`): the page is then theirs, and has no place to go by, rather than
+ * the place of one who does not play. */
+export const whoseItIs = (
+  each: readonly Seen[],
+  without: readonly NoPlace[],
+  picked: Chosen | null,
+  begun: Chosen | null,
+): Seen | NoPlace | null => {
+  const all = [...each, ...without];
+  return (
+    staysWith(all, picked) ??
+    staysWith(all, begun) ??
+    all
+      .filter(({ plays }) => plays?.now)
+      .toSorted((one, other) => other.explored - one.explored)[0] ??
+    each[0] ??
+    without[0] ??
+    null
+  );
+};
+
+/** The same rule among those with a place. */
 export const goneBy = (
   each: readonly Seen[],
   picked: Chosen | null,
   begun: Chosen | null,
-): Seen | null =>
-  staysWith(each, picked) ??
-  staysWith(each, begun) ??
-  each
-    .filter(({ plays }) => plays?.now)
-    .toSorted((one, other) => other.explored - one.explored)[0] ??
-  each[0] ??
-  null;
+): Seen | null => whoseItIs(each, [], picked, begun) as Seen | null;
 
 /** Seen no longer than a day ago: by then they may well be somewhere else, and
  * no journal has said so. */
@@ -149,7 +209,10 @@ export const whyOld = ({ plays, commander }: Seen): string =>
   `No newer place has come from EDMC${plays?.pc ? ` on ${called(plays.pc, commander ? [commander] : [])}` : ''}. If you have jumped since, tick "Tell ED-Finder which system I'm in" there: in EDMC's Settings, on the ED-Finder tab.`;
 
 /** "Test Commander One is playing on the gaming PC". */
-function isPlaying({ commander, plays }: Seen): string {
+function isPlaying({
+  commander,
+  plays,
+}: Pick<Seen, 'commander' | 'plays'>): string {
   const on = plays?.pc
     ? ` on ${called(plays.pc, commander ? [commander] : [])}`
     : '';
@@ -184,3 +247,44 @@ export const seenThere = (seen: Seen, nowMs: number): string => {
   const [who, place, when] = whereNow(seen, nowMs);
   return `${who} ${place}${when}`;
 };
+
+/** The box's own words in EDMC's settings. */
+const TELL = BOXES[0].name;
+const IN_EDMC = "in EDMC's Settings, on the ED-Finder tab";
+
+/** In a list of names: "playing now, place not known". */
+export const noPlaceHeard = ({ plays }: NoPlace): string =>
+  plays?.now ? 'playing now, place not known' : 'place not known';
+
+/** Of one whose system is not known: what is so, and what to do about it. Never a
+ * box to tick that is ticked: where EDMC has said a system the box is, and what is
+ * missing is that system's name. Where it has said none, the page cannot know
+ * whether the box is ticked, and says both. */
+export function whyNoPlace(
+  one: NoPlace,
+  nowMs: number,
+): { what: string; todo: string } {
+  const { commander, plays, told } = one;
+  const pc = plays?.pc ? called(plays.pc, commander ? [commander] : []) : null;
+  const what = plays?.now
+    ? `${isPlaying(one)}, and ED-Finder does not know in which system.`
+    : `ED-Finder does not know where ${commander ? `${commander} is` : 'you are'}.`;
+  // While they play, a system said before they began says nothing of the PC they
+  // play on now: EDMC says one at each start of the game too, and none has come.
+  const before =
+    plays?.now === true && Date.parse(told) < Date.parse(plays.since);
+  if (told && !before)
+    return {
+      what,
+      todo: `EDMC said a system ${ago(told, nowMs)} that nobody has reported yet, so ED-Finder has no name or place for it. "${TELL}" is ticked and working. Fly one jump with EDMC running: a known system shows here at once. This one shows only where "${SEND_EXPLORATION.name}" is ticked${pc ? ` on ${pc}` : ''} too, about two minutes after the jump.`,
+    };
+  if (plays?.now)
+    return {
+      what,
+      todo: `No system has come from EDMC${pc ? ` on ${pc}` : ''} since you began to play. Look ${pc ? 'there' : 'on the PC you play on'}, ${IN_EDMC}. If "${TELL}" is not ticked, tick it and press OK. If it is ticked, fly one jump with EDMC running.`,
+    };
+  return {
+    what,
+    todo: `It comes from EDMC after each jump, on a PC where "${TELL}" is ticked ${IN_EDMC}. If it is ticked, fly one jump with EDMC running. Or upload ${commander ? 'their' : 'your'} journals on the Account page.`,
+  };
+}

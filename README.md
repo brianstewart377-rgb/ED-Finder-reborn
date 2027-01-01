@@ -233,7 +233,7 @@ reaches back far enough (see "Which file" below) and applies it:
 | Command | What it does |
 |---|---|
 | `check` | Downloads the file and says what would change. Read only: the database is not touched. |
-| `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. With the Find-row update switched on (`EDFINDER_GALAXY_SCORES=on`), it then writes the Find rows of the systems on the waiting list, either way. |
+| `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. It then writes the Find rows of the systems on the waiting list, either way (the Find-row update). Only where a machine's own `deploy.conf` says `EDFINDER_GALAXY_SCORES=off` is that left out: the run then says so every time, and from the third night of it the run counts as failed. |
 | `status` | Shows the last update, how many systems are on the waiting list, whether the Find-row update is switched on, how far Find's facts for each system have got (migration `031`), when Find's lists across the band were last written (migration `033`), whether Haul's markets read their file to its end, which file each run takes, and the file on disk. |
 | `markets` | Keeps what stations sell for Haul (migration `034`), from the stations file that the state refresh has downloaded, and the histories of the factions and the population. It runs straight after the state refresh and stops at `EDFINDER_MARKETS_STOP_AT` (04:15 UTC unless set); the next night carries on. |
 | `check-find-rows` | Builds the Find row of systems within 500 ly taken at random from the galaxy tables alone, and compares each with the row stored. Read only. |
@@ -322,10 +322,14 @@ Pi filled every row, so on the Pi no body row is without its class.
 through the waiting list. Each system on it gets its Find row written again
 and leaves the list, 200 systems to a transaction. A system whose row cannot
 be written stays on the list, keeping the row it had, and the report says why.
-With `EDFINDER_GALAXY_SCORES=on` in `deploy.conf` (the setting keeps the name
-it had when this step scored each system), `run` does this itself every time,
-whether or not Spansh had anything new, so a night when it fails is made up by
-the next run.
+`run` does this itself every time, whether or not Spansh had anything new, so a
+night when it fails is made up by the next run. That is the setting
+`EDFINDER_GALAXY_SCORES=on` (it keeps the name it had when this step scored each
+system), which is what the tool takes where `deploy.conf` says nothing. With
+`off` the galaxy is kept up to date and Find is not, and each run would still
+end well: so a run with it off says so in its log every time, counts the nights
+(`find-rows-off.json` beside the downloaded file), and from the third night in a
+row ends as failed, so that an email says so. `pi_report.py` names it too.
 
 One reason a row is not written is "the class of one of its bodies is not in
 the database". That is a system which a galaxy update from before migration
@@ -605,6 +609,31 @@ a minute, so a new build going live is no trouble. Each trouble is told once, an
 once more when it is over: what was wrong at the last look is kept in
 `/var/lib/edfinder/eddn-check.json`.
 
+And it fails when the API's own background work does. Two loops run inside the
+API for as long as it lives: the phone messages and the carrier reader. Each
+catches whatever goes wrong in a pass, writes a line to the API's log and goes
+round again a minute later, so either could fail for weeks while the site looked
+well. The API counts how often in a row each has failed and says so at
+`/api/metrics`; the check reads that on the machine itself and fails at three in
+a row, with the loop's name and the kind of error, file and line of the latest.
+What counts as one:
+
+- a pass that raised, for either loop (the database away, say);
+- for the carrier reader, a read that broke. A commander whose read broke is not
+  due again for a quarter of an hour, and the passes in between find nobody due,
+  so reads are counted in a row of their own: three broken reads, 30 to 45
+  minutes, with no read in between that reached one of its own endings. Frontier
+  being away or refusing is such an ending and no failure;
+- for the phone messages, a pass in which no member's rows could be read. That
+  includes a database so slow that every member's look-up passes its 20 seconds.
+
+One member's trouble among others who went through, and a phone that could not
+be told (a push company that is slow ends there), are counted and logged with
+their line, and fail nothing. It is well again when a pass, or a read, has gone
+through. The API's log lines about an error it caught name that file and line too
+(`edfinder_api/failures.py`), and never the error's own words, which can hold a
+member's data.
+
 The same half-hourly run asks systemd whether any of ED-Finder's timers has
 stopped. A timer that cannot start its job is marked failed and never goes
 off again until it is restarted; its job simply does not run, so nothing
@@ -648,6 +677,12 @@ of thing:
   one is removed only once a new one is safely there. If the drive is too full
   for a new full backup the oldest full ones go first, but never the last one.
   Only files the tool made, by their names, are ever removed.
+- **The small backup looks at the room first.** It writes everything out whole
+  each night and grows with what the listener gathers. With less than twice the
+  last one's size free on the drive it does not begin: it says how much is free
+  and how much it wants, writes nothing and removes nothing (how many nights are
+  kept is yours to change), and the failed job reports in. `status` says the same
+  beforehand, as a `PROBLEM`.
 - **A backup that is there is a whole one.** Each is written under a name
   ending in `.partial`, read back, and only then given its real name. Read back
   means every byte: it is pushed out to the drive, read from the drive again,
@@ -892,7 +927,11 @@ Members' finds are fetched first. The job asks the database for the names of
 the entries alone, all members together, and its log does not say which they are.
 
 It is a job of its own, so it cannot hold up the galaxy update or make it fail. When it goes wrong it says so
-in one line and carries on the next night. The table is about 20 MB and in no
+in one line and carries on the next night. Every run ends with a line that says how many
+are here and when Canonn's list was last read. Only when the list has not been read for two
+weeks, though it is read every week, does a run end as failed: the pictures have then stopped
+coming. It reports its end like the other nightly jobs (the next section), once its own
+address has been saved on the machine; until then nothing is sent. The table is about 20 MB and in no
 small backup, because all of it can be fetched again. On the Pi, this says how many there are:
 
 ```bash
@@ -914,7 +953,8 @@ healthchecks.io emails the owner:
 A job also says it failed when it ran well and still brought nothing: Spansh has
 made no new file for three and a half days, Spansh's galaxy file cannot be read
 (it is empty, or more than 2% of its systems are not understood), or Haul's
-markets were cut off three nights in a row. A single night with nothing new, or
+markets were cut off three nights in a row, or the Find-row update has been
+switched off for three nights. A single night with nothing new, or
 one that was cut off, is no failure.
 
 systemd runs it when a job ends, whichever way the job ended (the
@@ -934,6 +974,7 @@ well". It is kept in a file that only root can read, and is never printed:
 | Full backup (Sundays, 07:00 UTC) | `/etc/edfinder/report/backup-full.url` | 1 week, then 12 hours |
 | Find warm-up (after each galaxy update and full backup) | `/etc/edfinder/report/find-warmup.url` | 12 hours, then 14 hours (so one galaxy update that never ran, which it follows, does not raise this one too) |
 | EDDN listener check (every half hour) | `/etc/edfinder/report/eddn-check.url` | 30 minutes, then 1 hour |
+| Pictures for My codex (after each galaxy update) | `/etc/edfinder/report/codex-pictures.url` | 12 hours, then 14 hours (as for the warm-up) |
 
 A job reports when it ends, not when it starts, so the grace time has to
 cover the longest a run normally takes. Until a job's file exists, nothing is

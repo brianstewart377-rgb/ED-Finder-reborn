@@ -75,6 +75,9 @@ Raven's code, catalogue or numbers.
   need information; and bodies whose slot counts are not known. Each line has
   a button for each step or body it is about, which shows it (six at most,
   then "+N more").
+  The first port is not asked for a slot count (1 January 2027): the game
+  chose its place, so a slot is there. Every later build at that body is
+  asked as before.
 - A sites table, and Filter bodies, as Raven's Table view and body filters
   (21 December). "Bodies / Table" in the System heading switches to a table of
   every build (step, body, name, facility, status, result, points, remove),

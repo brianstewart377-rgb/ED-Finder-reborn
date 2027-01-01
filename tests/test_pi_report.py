@@ -265,6 +265,32 @@ def test_on_a_machine_that_is_not_a_pi_it_says_what_it_cannot_read_and_carries_o
     assert "THE DATABASE" not in said, "with no Docker, the database is not asked"
     assert rows["Health check"] == "no answer at 127.0.0.1:9"
     assert "The site did not answer at 127.0.0.1:9 (Health check)." in notes
+    # Where nothing is said, the nightly galaxy update brings Find up to date too.
+    assert rows["Find, after the galaxy"] == "brought up to date by each galaxy update"
+    assert not any("EDFINDER_GALAXY_SCORES" in note for note in notes)
+
+
+def test_a_nightly_update_that_leaves_find_out_is_named_under_what_stands_out(tmp_path, monkeypatch, capsys):
+    """A run with the switch off ends well, so only a look at the switch itself says so."""
+    kit = Kit(tmp_path, monkeypatch, "127.0.0.1:9")
+    monkeypatch.setenv("EDFINDER_GALAXY_SCORES", "off")
+    code, said, rows, notes = kit.run(capsys)
+    assert code == 0 and "THE NIGHTLY WORK" in said
+    assert rows["Find, after the galaxy"] == "NOT brought up to date: EDFINDER_GALAXY_SCORES=off"
+    assert any(note.startswith("The nightly galaxy update does not bring Find up to date (EDFINDER_GALAXY_SCORES=off in ")
+               and note.endswith("Find's rows, facts and lists stay as they were until it says on.") for note in notes)
+
+
+def test_the_report_and_the_galaxy_update_agree_on_what_nothing_said_means():
+    import importlib.util as loading
+    sys.path.insert(0, str(TOOL.parent))
+    try:
+        spec = loading.spec_from_file_location("galaxy_update_for_the_report", TOOL.parent / "galaxy_update.py")
+        galaxy = loading.module_from_spec(spec)
+        spec.loader.exec_module(galaxy)
+    finally:
+        sys.path.remove(str(TOOL.parent))
+    assert tool.DEFAULTS["EDFINDER_GALAXY_SCORES"] == galaxy.DEFAULTS["EDFINDER_GALAXY_SCORES"] == "on"
 
 
 @needs_database

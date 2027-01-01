@@ -173,6 +173,29 @@ it('goes on from one that EDMC has gone past, as they are there', async () => {
   expect(sent()[0]).toBe(SECOND.system.name);
 });
 
+it('does not send them to the system they are in: done there sends the one after', async () => {
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+    system: FIRST.system,
+    place: real.places[FIRST.system.id64],
+    seen_at: new Date().toISOString(),
+    source: 'plugin',
+    longest_jump: { ly: 30, at: new Date().toISOString() },
+  });
+  await open();
+  await waitFor(() => expect(key('Done here, send the next')).not.toBeNull());
+  expect(card()).toHaveTextContent('You are here');
+  expect(card()).not.toHaveTextContent('Next target');
+  expect(key(/^Next stop in EDMC/u)).toBeNull();
+  expect(
+    within(card()).getByRole('link', {
+      name: `Life in this system: ${FIRST.system.name}`,
+    }),
+  ).toHaveAttribute('href', `/system?system=${FIRST.system.id64}#life`);
+  await fireEvent.click(key('Done here, send the next')!);
+  expect(sent()).toEqual([SECOND.system.name]);
+  expect(card()).toHaveTextContent(`Done with ${FIRST.system.name}.`);
+});
+
 it('is still to be sent where it only comes later in a trip', async () => {
   await open();
   await waitFor(() => expect(key(TO_EDMC)).not.toBeNull());

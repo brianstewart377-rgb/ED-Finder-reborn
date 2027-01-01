@@ -202,7 +202,10 @@ def _not_the_stop(buyers: "tuple[Buyer, ...]") -> "tuple[Buyer, ...]":
 
 def _srv_warning() -> Any:
     """What to say of the SRV's fuel and shields now, with what the samples on board would pay; None for nothing."""
-    return _srv.warning(lambda: _on_board()[0]) if _srv is not None else None
+    if _srv is None or (_game_runs is not None and not _game_runs()):
+        # With the game gone there is no SRV to warn of, whatever was counted when it went.
+        return None
+    return _srv.warning(lambda: _on_board()[0])
 
 
 def _new_notes() -> "list[Note]":

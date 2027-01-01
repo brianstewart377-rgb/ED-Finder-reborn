@@ -54,6 +54,7 @@
     LATELY_MS,
     createLastSeen,
   } from '$lib/features/last-seen/last-seen.svelte';
+  import PlaceNotKnown from '$lib/features/last-seen/PlaceNotKnown.svelte';
   import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
@@ -184,6 +185,9 @@
   let start = $state<AutocompleteSystem | null>(null);
   /** The system that the page has put there itself. */
   let filled = $state<string | null>(null);
+  /** How often the page has taken that out again: the box is made anew, empty, as
+   * its name would stay in it otherwise (WhereToBuy does the same). */
+  let emptied = $state(0);
   const typedStart = $derived((start?.id64 ?? null) !== filled);
   let typedRange = $state('');
   /** How far that commander jumped lately, by their own journals. */
@@ -633,6 +637,20 @@
       if (over() && aside?.begun.fid === seen?.fid) takeBack(aside!);
       if (seen && !writesIn('exo-range')) fillRange(seen.longest_jump);
       if (seen && !typedStart && !writesIn('exo-start')) startFrom(seen);
+      // The one who plays has no known system: the other one's, which the page
+      // put there, is not what a search starts from now.
+      if (
+        !seen &&
+        where.noPlace &&
+        filled &&
+        !typedStart &&
+        !answer &&
+        !writesIn('exo-start')
+      ) {
+        start = null;
+        filled = null;
+        emptied += 1;
+      }
       const opens = !ready;
       ready = true;
       if (
@@ -921,25 +939,31 @@
           }}
         >
           <div class="wide">
-            <ReferenceSystemCombobox
-              bind:selected={start}
-              inputId="exo-start"
-              label="Where you are"
-              invalid={problems.start !== undefined}
-              describedBy="exo-start-note"
-            />
+            {#key emptied}
+              <ReferenceSystemCombobox
+                bind:selected={start}
+                inputId="exo-start"
+                label="Where you are"
+                invalid={problems.start !== undefined}
+                describedBy="exo-start-note"
+              />
+            {/key}
             <p id="exo-start-note" class="note" class:wrong={problems.start}>
               {problems.start ??
                 (here && !here.commander && start?.id64 === here.system.id64
                   ? lastSeenLine(here, where.now)
                   : '')}
             </p>
+            <PlaceNotKnown {where} />
             <WhosePlace
               {where}
               here={start?.id64 ?? null}
               onpick={() => {
                 codexChosen = undefined;
                 lookFrom(where.chosen);
+                // Back to the one who plays, of whom no system is known: what was
+                // begun from the other one's place is not gone on with.
+                if (!where.chosen && where.noPlace && !answer) begun = null;
               }}
             />
           </div>
@@ -1106,6 +1130,10 @@
               toSend={waiting.slice(0, 2).map(asStop)}
               {isOver}
               commander={whoseList}
+              here={waiting[0] !== undefined &&
+                own != null &&
+                isLately(own, where.now) &&
+                own.system.id64 === waiting[0].stop.system.id64}
               onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
               further={canLookFurther(answer) ? further : undefined}
               goesAlong={follows && own !== null}
