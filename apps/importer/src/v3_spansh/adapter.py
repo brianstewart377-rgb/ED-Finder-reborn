@@ -241,10 +241,6 @@ def _map_complete(values: dict[str, float] | None) -> bool | None:
     return abs(sum(values.values()) - 100.0) <= 0.0001
 
 
-def _public_code(value: str) -> str:
-    return "_".join(value.casefold().replace("-", " ").split())[:63] or "unknown"
-
-
 def station_market_id(station: dict[str, Any]) -> int | None:
     """Return the current Spansh Station.id Market ID, with legacy aliases.
 
