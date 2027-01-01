@@ -97,6 +97,9 @@ class Metrics:
         self.markets_unknown_total = 0
         self.market_failures_total = 0
         self.markets_no_table = False
+        # The columns for mined goods (migration 070) are not there, or the site's list lacks one of the goods.
+        self.mined_no_columns = False
+        self.mined_no_list = False
         # The rows of system_seen (migration 062).
         self.arrivals_total = dict.fromkeys(ARRIVAL_RESULTS, 0)
         self.system_rows_written_total = 0
@@ -218,6 +221,12 @@ class Metrics:
     def market(self, result: str) -> None:
         with self._lock:
             self.markets_total[result if result in self.markets_total else 'rejected'] += 1
+
+    def mined_kept(self, columns: bool, listed: bool) -> None:
+        """Whether what stations pay for mined goods can be saved: the columns are there, and every good is on the list."""
+        with self._lock:
+            self.mined_no_columns = not columns
+            self.mined_no_list = columns and not listed
 
     def markets_saved(self, rows: int | None, unknown: int) -> None:
         with self._lock:
@@ -341,6 +350,10 @@ class Metrics:
                 line += ' When each was last seen is not kept: waiting for migration 055.'
             if self.markets_no_table:
                 line += ' What each has in stock is not kept: waiting for migration 061.'
+            elif self.mined_no_columns:
+                line += ' What each pays for mined goods is not kept: waiting for migration 070.'
+            elif self.mined_no_list:
+                line += " What each pays for mined goods is not kept: one of them is missing from the site's list of goods."
             if self.systems_no_table:
                 line += " Who runs members' systems is not kept: waiting for migration 062."
             return line
