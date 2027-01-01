@@ -63,6 +63,23 @@ export function economyPercent(strength: number): string {
   return `${figure(strength * 100, DECIMALS)}%`;
 }
 
+/** The most the game shows for one economy of a port, and so the most the
+ * site sends: 999%. */
+export const GAME_SHOWS_AT_MOST = 9.99;
+
+/**
+ * Where an economy's parts add up to more than the game shows, what they add
+ * up to; null for every other. The figure stops at 999% as the game's does,
+ * and the parts beside it would seem not to fit.
+ */
+export function pastWhatTheGameShows(
+  economy: Pick<EconomyV1, 'strength' | 'items'>,
+): number | null {
+  if (economy.strength < GAME_SHOWS_AT_MOST - 1e-9) return null;
+  const parts = economy.items.reduce((sum, item) => sum + item.value, 0);
+  return parts > GAME_SHOWS_AT_MOST + 1e-9 ? parts : null;
+}
+
 export function economyTotal(economies: EconomyV1[]): number {
   return economies.reduce((total, economy) => total + economy.strength, 0);
 }
