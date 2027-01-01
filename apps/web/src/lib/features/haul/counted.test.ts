@@ -40,12 +40,35 @@ describe('which builds count', () => {
 });
 
 describe('what they need together', () => {
-  it('is what the site itself adds up for the same builds, with the carriers taken off once', () => {
+  it('is what the site itself adds up for the same builds', () => {
     const sum = countedTable(recorded.builds, [], null);
     expect(sum.to_buy_t).toBe(recorded.together.to_buy_t);
     expect(sum.left_t).toBe(recorded.together.left_t);
-    // The two wait for some of the same goods, of which something is aboard.
-    expect(sum.to_buy_t).toBeLessThan(sum.left_t);
     expect(countedTable([OTHER], [], null).to_buy_t).toBe(OTHER.needs.to_buy_t);
+  });
+
+  it('has what is aboard taken off once, where two wait for the same good', () => {
+    const wanting = (left: number) => ({
+      ...ONE,
+      needs: {
+        ...ONE.needs,
+        goods: [
+          {
+            symbol: 'steel',
+            name: 'Steel',
+            required: left,
+            provided: 0,
+            left,
+            carrier: 100,
+            to_buy: left - 100,
+          },
+        ],
+        left_t: left,
+        to_buy_t: left - 100,
+      },
+    });
+    expect(
+      countedTable([wanting(700), wanting(1_300)], [], null).to_buy_t,
+    ).toBe(1_900);
   });
 });
