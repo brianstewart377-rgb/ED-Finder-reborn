@@ -89,6 +89,8 @@ export type KeyRow<T extends string = KeyRowId> = Readonly<{
   count: string | null;
   /** What is not on the map, or why nothing is. */
   note: string | null;
+  /** For a sign that fills. */
+  share?: number;
 }>;
 /** A system with what is there, in the lists beside the map. */
 export type Listed = Readonly<{
@@ -96,6 +98,8 @@ export type Listed = Readonly<{
   name: string;
   sign: SignId;
   number?: number;
+  /** For a sign that fills. */
+  share?: number;
   words: string;
   pay: string;
 }>;

@@ -5,6 +5,7 @@ import { findHome, findOptions } from '$lib/features/explore/find-home';
  *  the map opens as it was used last. */
 export const EXOBIOLOGY_VIEW = 'exobiology';
 export const EXPLORING_VIEW = 'exploring';
+export const COLONIES_VIEW = 'colonies';
 export const LAYERS_VIEW = 'layers';
 
 /** One of the map's views; of Exploring also which days: "30-days" without one. */

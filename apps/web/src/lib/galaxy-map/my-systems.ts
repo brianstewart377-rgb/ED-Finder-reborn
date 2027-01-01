@@ -47,6 +47,8 @@ export type Colony = Readonly<{
   unticked?: number;
   /** Which of the member's commanders', when they have more than one. */
   whose?: string | null;
+  /** A station there sells claims, by last night's list; null where that is not known. */
+  sellsClaims?: boolean | null;
 }>;
 
 /** A system with a plan kept in this browser, and its builds planned. */

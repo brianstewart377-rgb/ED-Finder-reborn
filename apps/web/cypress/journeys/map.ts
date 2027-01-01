@@ -4,6 +4,7 @@ import {
   aMembersNotes,
   aMembersStops,
   claimsAnswer,
+  LP_634_1,
   marksStayInTheBrowser,
   nothingHasChanged,
   plansStayInTheBrowser,
@@ -728,9 +729,9 @@ describe('What a member does on the Map page', () => {
       cy.get('[data-testid=map-light-years]').should('contain.text', '282');
       cy.get('[data-map-many=first]').should('have.text', '2');
       cy.contains('#map-tools h2', 'Worth going back for');
-      // Four keys beside one another, each with all of its name.
+      // The keys of the views, and of the map as a whole, each with all of its name.
       cy.get('#map-tools [data-map-view]')
-        .should('have.length', 4)
+        .should('have.length', 5)
         .each(($key) =>
           expect($key[0].scrollWidth, $key.text()).to.be.at.most(
             $key[0].clientWidth,
@@ -774,5 +775,135 @@ describe('What a member does on the Map page', () => {
         .and('contain.text', 'Not in the journals you have uploaded.');
       cy.checkA11y('[data-map-card]');
       itFits();
+    });
+
+  // Whether a system can be claimed and from where is the site's own answer for real
+  // ones (fixtures/journeys/can-claim.json). Whose the colonies are is made up.
+  for (const [width, height, look] of [
+    [1568, 1000, 'hud'],
+    [1280, 800, 'steel'],
+    [390, 844, 'steel'],
+  ] as const)
+    it(`sees where they can claim next, and goes and claims it, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      const commanders = [
+        {
+          journal_fid: 'F1000011',
+          commander_name: 'Test Commander One',
+        },
+        {
+          journal_fid: 'F1000013',
+          commander_name: 'Test Commander Two',
+        },
+      ];
+      aMembersStops(commanders);
+      const day = (days: number) =>
+        new Date(Date.now() + days * 86_400_000).toISOString();
+      const own = systems.slice(0, 2);
+      cy.intercept('GET', '/api/v1/haul/colonies*', {
+        claims_known: true,
+        planned: [],
+        my_commanders: commanders,
+        colonies: own.map((one, n) => ({
+          system_id64: String(one.id64),
+          system_name: one.name,
+          place: { x: one.x, y: one.y, z: one.z },
+          claimed_at: day(-40 + 29 * n),
+          building: 1,
+          complete: n ? 0 : 2,
+          left_t: 8_297,
+          sells_claims: n === 0,
+          journal_fids: ['F1000011'],
+        })),
+      });
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        my_commanders: commanders,
+        claims: [
+          {
+            system_id64: String(own[1].id64),
+            system_name: own[1].name,
+            journal_fid: 'F1000011',
+            claimed_at: day(-11),
+            first_port: 'building',
+            due_at: day(17),
+          },
+        ],
+        sites: [
+          {
+            market_id: 4_300_000_201,
+            read_at: day(0),
+            system_id64: String(own[1].id64),
+            system_name: own[1].name,
+            site_name: 'Test Landing',
+            progress: 0.62,
+            state: 'building',
+            left_t: 8_297,
+          },
+        ],
+      });
+      cy.visit('/map?view=colonies', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+          page.sessionStorage.setItem(
+            'ed-finder:results-for-map:v1',
+            JSON.stringify({
+              pathname: '/find',
+              search: '',
+              title: 'Near Sol',
+              systems: [
+                {
+                  id64: LP_634_1,
+                  name: 'LP 634-1',
+                  x: -23.34,
+                  y: -9.78,
+                  z: 28.19,
+                  star: 'M',
+                },
+              ],
+            }),
+          );
+        },
+      });
+      if (width < 900) cy.contains('button', 'Key and list').click();
+      cy.contains('Test Commander Two can claim now');
+      cy.get('[data-testid=map-claim-today]').should('contain.text', '1');
+      cy.get('[data-testid=map-first-port-due]').should(
+        'contain.text',
+        '17 days',
+      );
+      const itFits = () => {
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+            panel.clientWidth,
+          ),
+        );
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+      };
+      itFits();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+      cy.contains('#map-tools summary', 'all your commanders').click();
+      cy.contains('#map-tools .commander-switch button', 'Commander One');
+      itFits();
+      cy.checkA11y('#map-tools');
+
+      cy.get('#map-tools ol.next [data-map-pick]')
+        .first()
+        .should('contain.text', 'LP 634-1')
+        .click();
+      cy.get('[data-map-card]')
+        .should('contain.text', 'Test Commander Two can claim it now')
+        .and('contain.text', 'buy the claim here')
+        .and('contain.text', 'What a port here would open');
+      cy.checkA11y('[data-map-card]');
+      itFits();
+      cy.contains('[data-map-card] button', 'Go and claim it').click();
+      cy.contains('[data-map-card]', 'Next in EDMC for Test Commander Two');
     });
 });

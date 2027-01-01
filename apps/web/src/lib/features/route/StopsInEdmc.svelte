@@ -23,6 +23,7 @@
     goes = () => false,
     many = false,
     brief = false,
+    main = false,
   }: {
     stops: readonly RouteStop[];
     /** On the key: "Go and claim it". */
@@ -42,6 +43,8 @@
     many?: boolean;
     /** A few small words, and no key. */
     brief?: boolean;
+    /** What there is to do where it stands. */
+    main?: boolean;
   } = $props();
 
   const route = createMyRoute();
@@ -112,6 +115,7 @@
         >
       {:else}
         <Key
+          kind={main ? 'main' : 'quiet'}
           disabled={route.busy}
           aria-label={`${words}${forWhom}: ${about}`}
           onclick={send}
