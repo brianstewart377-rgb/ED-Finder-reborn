@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from edfinder_api import changes, playing
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.exobiology import unsold_now
+from edfinder_api.exobiology import missing_time, unsold_now
 from edfinder_api.haul import carrier_place, heard, keys
 from edfinder_api.journal import store
 from edfinder_api.journal.commanders import FID_PATTERN, verified_commanders
@@ -160,6 +160,7 @@ async def send_plugin_journal(
                 kept, repeated = counts.events_inserted, counts.duplicates_skipped
                 # A carrier the member was aboard has arrived somewhere.
                 await carrier_place.take_arrivals(conn, account, events)
+        missing_time.came_in(account, [event["event_timestamp"] for event in events])
         newest = await heard.note_exploration(conn, key.plugin_key_id, body.fid, body.plugin_version,
                                               [event["event_timestamp"] for event in events])
     playing.told(key.plugin_key_id, account, body.fid, newest)

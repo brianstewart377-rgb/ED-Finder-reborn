@@ -274,11 +274,12 @@ def taken_from(lines: list[dict[str, Any]], mine: my_samples.Carried, read_to: d
                said: tuple[datetime, ...] = (), looked: list[datetime] | None = None) -> list[my_samples.Taken]:
     """What ``my_samples._taken`` makes of one commander's deaths; ``looked`` is filled
     with those before which it looked for a hole."""
-    async def hole_before(died: datetime) -> holes.Hole | None:
-        if looked is not None:
-            looked.append(died)
-        return hole_of(lines, mine.until[died], [], died - timedelta(microseconds=1), uploaded)
-    return _at_once(my_samples._taken(rows(lines, commander), mine, read_to, said, hole_before))
+    late = my_samples.LateDeaths(rows(lines, commander), mine, read_to, said)
+    if looked is not None:
+        looked.extend(late.took)
+    found = [late.with_hole(died, hole_of(lines, mine.until[died], [], died - timedelta(microseconds=1), uploaded))
+             for died in late.took]
+    return [one for one in found if one is not None]
 
 
 def walked_on(lines: list[dict[str, Any]]) -> frozenset[tuple[str, str]]:

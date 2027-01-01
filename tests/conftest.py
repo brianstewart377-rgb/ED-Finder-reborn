@@ -18,11 +18,14 @@ os.environ.setdefault("CORS_ORIGINS", "https://tests.invalid")
 
 @pytest.fixture(autouse=True)
 def nothing_kept_from_the_test_before():
-    """How many events an account sent today is kept in memory, and each test
-    has a database of its own."""
+    """How many events an account sent today is kept in memory, and so is what the searches
+    for missing time came to; each test has a database of its own."""
     store = sys.modules.get("edfinder_api.journal.store")
     if store is not None:
         store.kept_today.forget()
+    missing_time = sys.modules.get("edfinder_api.exobiology.missing_time")
+    if missing_time is not None:
+        missing_time._kept.clear()
 
 
 def pytest_terminal_summary(terminalreporter):
