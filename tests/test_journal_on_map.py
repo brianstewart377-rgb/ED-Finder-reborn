@@ -400,19 +400,25 @@ def test_nobody_reads_another_members(flown):
 @pytest.mark.db
 @pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
 def test_only_those_days_and_those_systems_are_read(long_records, mode):  # noqa: F811
-    """Long records of several members (tests/test_flight_log_database.py): by the index of the commander and the time,
-    and by the one of the systems, never a whole journal."""
-    connection, mine, me, *_ = long_records
-    day = dt.date(2026, 6, 15)
-    connection.execute(f"SET LOCAL plan_cache_mode = {mode}")
-    for statement, values, index in (
-            (on_map.LINES_SQL, [mine, me, list(on_map.KINDS), day, day, "UTC", 130_001, list(scan_worth.WORLDS)], "journal_event_commander_time_idx"),
-            (on_map.WHEN_SQL, [mine, me, "UTC"], "journal_event_commander_time_idx"),
-            (on_map.EVER_SQL, [mine, [id_of(f.YU_P), "42"], list(on_map.DONE)], "journal_event_system_idx")):
-        nodes = plan_nodes(_prepared(connection, statement, values))
-        used = {node.get("Index Name") for node in nodes} - {None}
-        assert index in used or "journal_event_body_idx" in used, used
-        assert not [node for node in nodes if node["Node Type"] == "Seq Scan" and node.get("Relation Name") == "journal_event"]
+    """60,000 lines each of two members: a day reads its own, and a system only what was done there."""
+    long_records.execute("SELECT set_config('plan_cache_mode', %s, true)", (mode,))
+    me, day = upload.MINE, dt.date(2026, 6, 15)
+    by_time = {"journal_event_commander_time_idx", "journal_event_owner_time_idx"}
+    by_system = {"journal_event_system_idx", "journal_event_body_idx"}
+    systems = [str(1_000 + n) for n in range(40, 140)]
+    for statement, values, indexes, most in (
+            (on_map.LINES_SQL, [me, me, list(on_map.KINDS), day, day, "Europe/London", 130_001, list(scan_worth.WORLDS)],
+             by_time, 27 * 60 // MINUTES_APART + 20),
+            (on_map.WHEN_SQL, [me, me, "Europe/London"], by_time, 20),
+            # Seven lines in each of these systems.
+            (on_map.EVER_SQL, [me, systems, list(on_map.DONE)], by_system, 7 * len(systems) + 20)):
+        found = _prepared(long_records, statement, values, "EXPLAIN (ANALYZE, FORMAT JSON) ")[0][0]
+        nodes = list(plan_nodes((json.loads(found) if isinstance(found, str) else found)[0]["Plan"]))
+        assert "Seq Scan" not in {node["Node Type"] for node in nodes}
+        looks = [node for node in nodes if node.get("Index Name")]
+        assert looks and {node["Index Name"] for node in looks} <= indexes, looks
+        read_ = sum((node["Actual Rows"] + node.get("Rows Removed by Filter", 0)) * node["Actual Loops"] for node in looks)
+        assert 0 < read_ <= most, (read_, looks)
 
 
 if __name__ == "__main__":
