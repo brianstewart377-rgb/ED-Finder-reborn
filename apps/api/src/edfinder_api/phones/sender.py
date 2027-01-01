@@ -88,6 +88,8 @@ class Sender:
         self._waits: dict[uuid.UUID, tuple[int, datetime]] = {}
         # The day on which the phones that nobody is signed in on any more were last cleared away.
         self._cleared: Optional[date] = None
+        # The members whose rows could not be read in the pass that is going.
+        self._not_looked_up: list[Exception] = []
 
     async def one_pass(self, now: Optional[datetime] = None) -> None:
         now = now or datetime.now(timezone.utc)
@@ -106,10 +108,16 @@ class Sender:
             return
         galaxy = await current_generation_schema(self.pool)
         to_tell = []
+        members, self._not_looked_up = 0, []
         for account_id, theirs in groupby(everybodys, key=lambda one: one.owner_account_id):
+            members += 1
             to_tell += [self._tell(phone, wanted, key, now)
                         for phone, wanted in await self._due(account_id, list(theirs), now, galaxy)]
         await asyncio.gather(*to_tell)
+        if len(self._not_looked_up) == members:
+            # One member's trouble is nobody else's; everybody's is the loop's own. Nobody
+            # could be told anything in this pass, so it is a pass that failed.
+            raise self._not_looked_up[-1]
 
     async def _due(self, account_id: uuid.UUID, theirs: list[phones.Phone], now: datetime,
                    galaxy: Optional[str]) -> list[tuple[phones.Phone, list[due.Due]]]:
@@ -120,6 +128,7 @@ class Sender:
                 found = await due.of_member(conn, account_id, fids, min(one.told_until for one in theirs), now, galaxy)
         except Exception as error:  # the others are still to be told; the log says what kind
             log.warning("Phone messages: one member's could not be looked up (%s)", failures.went_wrong(failures.PHONE_MESSAGES, error))
+            self._not_looked_up.append(error)
             return []
         wanted = [(phone, [one for one in found if one.at > phone.told_until and getattr(phone, one.kind)])
                   for phone in theirs if self._waits.get(phone.phone_id, (0, now))[1] <= now]

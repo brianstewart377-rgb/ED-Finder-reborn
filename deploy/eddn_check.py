@@ -66,12 +66,14 @@ And at the API's own work. Two loops run inside the API for as long as it lives:
 the phone messages and the carrier reader. Each catches whatever goes wrong in a
 pass, writes a line to the API's log and goes round again a minute later. Nobody
 reads that log, so a loop could fail at every pass for weeks while the site
-looked well. The API counts the passes that failed in a row and says so at
+looked well. The API counts how often in a row each has failed and says so at
 /api/metrics, which this reads on this machine:
 
-    a loop       three or more of its passes in a row have failed (the API's
-                 metrics say which line of the code it was); well again when a
-                 pass has gone through
+    a loop       it has failed three times or more in a row (the API's metrics
+                 say which line of the code it was); well again when it has
+                 gone through once. "In a row" is of its passes, and for the
+                 carrier reader also of its reads, which are a quarter of an
+                 hour apart when they break, with idle passes in between
 
 A build of the API from before it counted says no such line, and nothing is said.
 
@@ -157,7 +159,7 @@ LOOPS = {
     "phone messages": ("No phone is told anything while this lasts", "Phone messages"),
     "carrier reader": ("No fleet carrier is read from Frontier while this lasts", "Carrier reader"),
 }
-LOOP_LINE = re.compile(r'^ed_finder_background_failing_passes\{work="([a-z ]{1,40})"\} (\d{1,9})$', re.MULTILINE)
+LOOP_LINE = re.compile(r'^ed_finder_background_failing_in_a_row\{work="([a-z ]{1,40})"\} (\d{1,9})$', re.MULTILINE)
 LOOP_WHERE = re.compile(r'^ed_finder_background_last_failure_info\{work="([a-z ]{1,40})",where="([A-Za-z0-9 ./:=_-]{1,200})"\} 1$',
                         re.MULTILINE)
 
@@ -449,10 +451,10 @@ def api_loops(known: Set[str], get: Callable[[str], Tuple[int, bytes]] = fetch) 
         if in_a_row < (1 if name in known else LOOP_FAILING):
             continue
         meanwhile, in_the_log = LOOPS.get(work, ("", work))
-        wrong[name] = ("The API's own work is failing (the %s): %d pass%s in a row went wrong%s.%s To see more: "
-                       "sudo docker logs --since 1h edfinder-api 2>&1 | grep -i '%s' | tail -20") % (
-            work, in_a_row, "" if in_a_row == 1 else "es",
-            ", the last one with %s" % last[work] if work in last else "",
+        wrong[name] = ("The API's own work is failing (the %s): %s went wrong%s.%s To see more: "
+                       "sudo docker logs --since 2h edfinder-api 2>&1 | grep -i '%s' | tail -20") % (
+            work, "its last try" if in_a_row == 1 else "its last %d tries all" % in_a_row,
+            ", the latest with %s" % last[work] if work in last else "",
             " %s." % meanwhile if meanwhile else "", in_the_log)
     return wrong
 

@@ -450,6 +450,7 @@ class CarrierReader:
             row = await _claim(conn)
             if row is None:
                 return None
+        failures.trying(failures.CARRIER_READER)
         try:
             return await self._read(row)
         except BaseException:
@@ -722,8 +723,9 @@ async def run_forever(pool: asyncpg.Pool, reader: Optional[CarrierReader] = None
     await asyncio.sleep(FIRST_PASS_SECONDS)
     while True:
         try:
-            await asyncio.wait_for(reader.read_one(), PASS_SECONDS)
-            failures.pass_went_well(failures.CARRIER_READER)
+            ended = await asyncio.wait_for(reader.read_one(), PASS_SECONDS)
+            # Nobody due, standing down, or a commander who may not be read: no read was made.
+            failures.pass_went_well(failures.CARRIER_READER, did_its_work=ended not in (None, PAUSED, SKIPPED))
         except Exception as error:  # one bad pass must not end the loop; the log says what kind and where
             log.warning('Carrier reader: a pass failed (%s)', failures.pass_failed(failures.CARRIER_READER, error))
         await asyncio.sleep(LOOP_SECONDS)

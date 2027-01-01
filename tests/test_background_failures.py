@@ -16,11 +16,13 @@ No database is needed here.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import importlib.util
 import logging
 import os
 from pathlib import Path
 import re
+import uuid
 
 import pytest
 
@@ -28,7 +30,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://background-failures-test.invalid"
 
 from edfinder_api import failures  # noqa: E402
 from edfinder_api.haul import carrier_runner  # noqa: E402
-from edfinder_api.phones import sender  # noqa: E402
+from edfinder_api.phones import phones as phone_rows, sender  # noqa: E402
 from edfinder_api.routers import meta as meta_route  # noqa: E402
 from edfinder_api.state import metrics  # noqa: E402
 
@@ -48,6 +50,17 @@ class DatabaseSaysNo(Exception):
     sqlstate = "57014"
 
 
+def break_inside():
+    """An error raised two of ED-Finder's own lines deep: metric_lines, and _plain inside it."""
+    held = dict(metrics["background"])
+    metrics["background"] = {"odd": {"passes": 0, "tries": 0, "total": 0,
+                                     "last": type("Odd", (), {"__str__": lambda self: 1 / 0})()}}
+    try:
+        failures.metric_lines()
+    finally:
+        metrics["background"] = held
+
+
 def caught(raiser) -> BaseException:
     try:
         raiser()
@@ -60,8 +73,9 @@ def caught(raiser) -> BaseException:
 
 
 def test_where_is_the_class_and_our_own_file_and_line_and_never_the_errors_words():
-    # Raised inside ED-Finder's code: its own innermost line is named.
-    error = caught(lambda: failures._plain(type("Odd", (), {"__str__": lambda self: 1 / 0})()))
+    # Raised inside ED-Finder's code, two of our own lines deep (metric_lines calls
+    # _plain): the innermost is named, the one where it went wrong.
+    error = caught(break_inside)
     said = failures.where(error)
     assert re.fullmatch(r"ZeroDivisionError at failures\.py:\d+", said), said
     line = int(said.rsplit(":", 1)[1])
@@ -132,7 +146,7 @@ def test_passes_that_fail_one_after_another_are_counted_and_the_log_says_where(l
         raise KeyError("Test Commander One's secret")
 
     counts = go_round(module, work, 4, always_fails)
-    assert counts["in_a_row"] == 3 and counts["total"] == 3
+    assert failures.in_a_row(work) == 3 and counts["total"] == 3
     assert re.fullmatch(r"KeyError at (phones/sender|haul/carrier_runner)\.py:\d+", counts["last"]), counts["last"]
     assert "%s: a pass failed (%s)" % (in_the_log, counts["last"]) in caplog.text
     assert "secret" not in caplog.text and "Commander" not in caplog.text
@@ -150,7 +164,7 @@ def test_a_pass_that_goes_through_ends_the_row_and_keeps_the_total(loop, monkeyp
             await stop().wait()
 
     counts = go_round(module, work, 4, twice_then_well)
-    assert counts["in_a_row"] == 0 and counts["total"] == 2
+    assert failures.in_a_row(work) == 0 and counts["total"] == 2
 
 
 def test_a_loop_that_has_only_gone_well_says_nought(loop):
@@ -159,7 +173,8 @@ def test_a_loop_that_has_only_gone_well_says_nought(loop):
     async def well(number):
         return None
 
-    assert go_round(module, work, 1, well) == {"in_a_row": 0, "total": 0, "last": ""}
+    counts = go_round(module, work, 1, well)
+    assert failures.in_a_row(work) == 0 and (counts["total"], counts["last"]) == (0, "")
 
 
 # -- what the API says, and what the Pi's check makes of it ---------------------------
@@ -182,15 +197,15 @@ def the_check(known=(), said=None, code=200) -> dict:
 
 def fail_a_pass(work, times=1):
     for _ in range(times):
-        failures.pass_failed(work, caught(lambda: failures._plain(type("Odd", (), {"__str__": lambda self: 1 / 0})())))
+        failures.pass_failed(work, caught(break_inside))
 
 
 def test_the_metrics_name_each_loop_with_its_row_its_total_and_where():
     fail_a_pass(failures.PHONE_MESSAGES, 3)
     failures.pass_went_well(failures.CARRIER_READER)
     said = what_the_api_says().decode()
-    assert 'ed_finder_background_failing_passes{work="phone messages"} 3\n' in said
-    assert 'ed_finder_background_failing_passes{work="carrier reader"} 0\n' in said
+    assert 'ed_finder_background_failing_in_a_row{work="phone messages"} 3\n' in said
+    assert 'ed_finder_background_failing_in_a_row{work="carrier reader"} 0\n' in said
     assert 'ed_finder_background_failures_total{work="phone messages"} 3\n' in said
     assert re.search(r'ed_finder_background_last_failure_info\{work="phone messages",'
                      r'where="ZeroDivisionError at failures\.py:\d+"\} 1\n', said)
@@ -208,14 +223,14 @@ def test_three_failed_passes_in_a_row_fail_the_check_with_a_sentence_that_names_
     assert list(wrong) == ["api phone messages"]
     where = metrics["background"][failures.PHONE_MESSAGES]["last"]
     assert wrong["api phone messages"] == (
-        "The API's own work is failing (the phone messages): 3 passes in a row went wrong, the last one with "
+        "The API's own work is failing (the phone messages): its last 3 tries all went wrong, the latest with "
         "%s. No phone is told anything while this lasts. To see more: "
-        "sudo docker logs --since 1h edfinder-api 2>&1 | grep -i 'Phone messages' | tail -20" % where)
+        "sudo docker logs --since 2h edfinder-api 2>&1 | grep -i 'Phone messages' | tail -20" % where)
 
     fail_a_pass(failures.CARRIER_READER, 40)
     wrong = the_check()
     assert sorted(wrong) == ["api carrier reader", "api phone messages"]
-    assert "(the carrier reader): 40 passes in a row went wrong" in wrong["api carrier reader"]
+    assert "(the carrier reader): its last 40 tries all went wrong, the latest with " in wrong["api carrier reader"]
     assert "No fleet carrier is read from Frontier while this lasts." in wrong["api carrier reader"]
     assert "grep -i 'Carrier reader'" in wrong["api carrier reader"]
 
@@ -227,7 +242,7 @@ def test_a_loop_that_was_failing_is_well_again_only_when_a_pass_has_gone_through
     fail_a_pass(failures.PHONE_MESSAGES)
     # One failed pass would not start an email, and does not end one either.
     assert the_check() == {}
-    assert "1 pass in a row went wrong" in the_check(known)["api phone messages"]
+    assert "(the phone messages): its last try went wrong, the latest with " in the_check(known)["api phone messages"]
     failures.pass_went_well(failures.PHONE_MESSAGES)
     assert the_check(known) == {}
 
@@ -235,7 +250,8 @@ def test_a_loop_that_was_failing_is_well_again_only_when_a_pass_has_gone_through
 def test_what_went_wrong_inside_a_pass_that_went_on_is_counted_and_fails_nothing():
     for _ in range(50):
         assert failures.went_wrong(failures.PHONE_MESSAGES, ValueError("no")) == "ValueError"
-    assert metrics["background"][failures.PHONE_MESSAGES] == {"in_a_row": 0, "total": 50, "last": "ValueError"}
+    counts = metrics["background"][failures.PHONE_MESSAGES]
+    assert failures.in_a_row(failures.PHONE_MESSAGES) == 0 and (counts["total"], counts["last"]) == (50, "ValueError")
     assert the_check() == {}
 
 
@@ -250,11 +266,11 @@ def test_an_api_from_before_it_counted_or_one_that_does_not_answer_is_not_called
 
 
 def test_a_line_that_is_not_the_apis_own_is_not_read_as_one():
-    odd = (b'ed_finder_background_failing_passes{work="phone messages"} 3 trailing\n'
-           b'x ed_finder_background_failing_passes{work="phone messages"} 3\n'
-           b'ed_finder_background_failing_passes{work="$(reboot)"} 9\n')
+    odd = (b'ed_finder_background_failing_in_a_row{work="phone messages"} 3 trailing\n'
+           b'x ed_finder_background_failing_in_a_row{work="phone messages"} 3\n'
+           b'ed_finder_background_failing_in_a_row{work="$(reboot)"} 9\n')
     assert the_check(said=odd) == {}
-    quoted = (b'ed_finder_background_failing_passes{work="phone messages"} 3\n'
+    quoted = (b'ed_finder_background_failing_in_a_row{work="phone messages"} 3\n'
               b'ed_finder_background_last_failure_info{work="phone messages",where="x\'; reboot; \'"} 1\n')
     assert "reboot" not in the_check(said=quoted)["api phone messages"]
 
@@ -265,3 +281,195 @@ def test_the_half_hourly_run_looks_at_the_loops_with_the_site_and_the_machine(mo
     monkeypatch.setattr(check, "heat", lambda known: {})
     monkeypatch.setattr(check, "api_loops", lambda known: {"api phone messages": "said"})
     assert check.site_and_machine(set()) == {"api phone messages": "said"}
+
+
+# -- a loop that is idle between its tries, and trouble that is everybody's ---------------
+
+
+def test_what_the_api_says_cannot_be_broken_out_of_by_a_label():
+    """A label is a class, a code, a file and a line; whatever else got into one is made plain."""
+    failures.pass_went_well('phone messages"} 9\nbad{x="')
+    failures._counts(failures.CARRIER_READER)["last"] = 'x"} 9\nbad{where="'
+    said = what_the_api_says().decode()
+    assert said.count('"') % 2 == 0 and "\nbad" not in said
+    assert 'where="x__ 9_bad_where=_"} 1\n' in said and 'work="phone messages__ 9_bad_x=_"} 0\n' in said
+
+
+class Carriers:
+    """Stands in for the carrier reader, as carrier_runner.read_one goes about a pass:
+    nobody due most minutes; when somebody is, a read that breaks or reaches an ending."""
+
+    def __init__(self, passes: list) -> None:
+        self.passes, self.made = list(passes), 0
+
+    async def read_one(self):
+        self.made += 1
+        if not self.passes:
+            await asyncio.Event().wait()  # the passes the test asked for are over; this one never ends
+        what = self.passes.pop(0)
+        if what == "database away":
+            raise ConnectionError("before anybody was due")
+        if what is None or what in (carrier_runner.PAUSED, carrier_runner.SKIPPED):
+            return what
+        failures.trying(failures.CARRIER_READER)  # as read_one does before it reads
+        if what == "breaks":
+            raise KeyError("Frontier's answer is not what it was")
+        return what
+
+
+def the_reader_goes(monkeypatch, passes: list) -> int:
+    monkeypatch.setattr(carrier_runner, "FIRST_PASS_SECONDS", 0)
+    monkeypatch.setattr(carrier_runner, "LOOP_SECONDS", 0)
+    reader = Carriers(passes)
+
+    async def run():
+        task = asyncio.create_task(carrier_runner.run_forever(None, reader))
+        while reader.made <= len(passes):
+            await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    asyncio.run(run())
+    return failures.in_a_row(failures.CARRIER_READER)
+
+
+IDLE = [None] * 14  # a broken read puts its commander a quarter of an hour on
+
+
+def test_a_carrier_reader_whose_every_read_breaks_is_told_though_idle_passes_lie_between(monkeypatch):
+    assert the_reader_goes(monkeypatch, ["breaks", *IDLE, "breaks", *IDLE]) == 2
+    assert the_check() == {}
+    assert the_reader_goes(monkeypatch, ["breaks", *IDLE, carrier_runner.PAUSED, carrier_runner.SKIPPED]) == 3
+    wrong = the_check()
+    assert list(wrong) == ["api carrier reader"]
+    assert "its last 3 tries all went wrong, the latest with KeyError at " in wrong["api carrier reader"]
+    # One read that reaches an ending of its own, whichever, and it is over.
+    assert the_reader_goes(monkeypatch, [None, carrier_runner.DOWN, None]) == 0
+    assert the_check(wrong) == {}
+
+
+@pytest.mark.parametrize("ending", [carrier_runner.KEPT, carrier_runner.NO_CARRIER, carrier_runner.REFUSED,
+                                    carrier_runner.LIST_REFUSED, carrier_runner.DOWN])
+def test_a_read_that_reaches_any_ending_of_its_own_ends_the_row(monkeypatch, ending):
+    assert the_reader_goes(monkeypatch, ["breaks", None, "breaks", None, ending, None, "breaks"]) == 1
+
+
+def test_a_database_that_was_away_and_is_back_is_not_left_failing_until_somebody_is_next_read(monkeypatch):
+    assert the_reader_goes(monkeypatch, ["database away"] * 3) == 3
+    known = the_check()
+    assert list(known) == ["api carrier reader"]
+    # Back, and nobody due since: the passes go through, and no read is needed to say so.
+    assert the_reader_goes(monkeypatch, [None]) == 0
+    assert the_check(known) == {}
+    # And passes that failed before a read are no broken reads.
+    assert the_reader_goes(monkeypatch, ["breaks", "database away", "database away", None]) == 1
+    assert the_check() == {}
+
+
+def test_the_real_reader_marks_its_try_just_before_the_read():
+    source = (SOURCE / "haul" / "carrier_runner.py").read_text(encoding="utf-8")
+    marked, read = source.index("failures.trying(failures.CARRIER_READER)"), source.index("return await self._read(row)")
+    assert 0 < read - marked < 80 and source.index("row = await _claim(conn)") < marked
+
+
+# -- the phone messages: one member's trouble, and everybody's ----------------------------
+
+A_MOMENT = datetime(2026, 12, 30, 20, 0, tzinfo=timezone.utc)
+
+
+class NoDatabase:
+    """Stands in for the pool: what is asked of it is answered by the stand-ins below."""
+
+    def acquire(self):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *why):
+        return False
+
+
+@pytest.fixture
+def members(monkeypatch):
+    """Three members with a phone each, none with anything due. ``broken`` names the
+    members whose rows cannot be read; the test fills it."""
+    theirs = [phone_rows.Phone(phone_id=uuid.uuid4(), owner_account_id=uuid.uuid4(), name="a phone", carrier=True, claim=True,
+                               says_little=False, push_address="https://push.invalid/made-up", phone_key=b"k",
+                               phone_secret=b"s", added_at=A_MOMENT, signed_in_at=A_MOMENT, told_until=A_MOMENT,
+                               reached_at=None) for _ in range(3)]
+    theirs.sort(key=lambda one: one.owner_account_id)
+    broken: set[uuid.UUID] = set()
+
+    async def answer(value):
+        return value
+
+    async def of_member(conn, account_id, *more):
+        if account_id in broken:
+            raise LookupError("Test Commander One's rows")
+        return []
+    monkeypatch.setattr(sender.push, "site_key", lambda: object())
+    monkeypatch.setattr(sender.phones, "ready", lambda conn: answer(True))
+    monkeypatch.setattr(sender.phones, "forget_long_over", lambda conn: answer(None))
+    monkeypatch.setattr(sender.phones, "everybodys", lambda conn: answer(list(theirs)))
+    monkeypatch.setattr(sender, "current_generation_schema", lambda pool: answer("a_galaxy"))
+    monkeypatch.setattr(sender, "verified_commanders", lambda conn, account_id: answer([]))
+    monkeypatch.setattr(sender.due, "of_member", of_member)
+    return [one.owner_account_id for one in theirs], broken
+
+
+def phone_passes(times: int) -> int:
+    """So many passes of the real loop over the real Sender; how often in a row it has failed after them."""
+    one, made = sender.Sender(NoDatabase()), []
+    whole = one.one_pass
+
+    async def a_pass():
+        made.append(1)
+        if len(made) > times:
+            await asyncio.Event().wait()
+        await whole(A_MOMENT)
+    one.one_pass = a_pass
+
+    async def run():
+        task = asyncio.create_task(sender.run_forever(None, one))
+        while len(made) <= times:
+            await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    asyncio.run(run())
+    return failures.in_a_row(failures.PHONE_MESSAGES)
+
+
+@pytest.fixture
+def quick(monkeypatch):
+    monkeypatch.setattr(sender, "FIRST_PASS_SECONDS", 0)
+    monkeypatch.setattr(sender, "LOOP_SECONDS", 0)
+
+
+def test_when_no_members_rows_can_be_read_the_pass_has_failed_and_three_of_them_are_told(members, quick, caplog):
+    accounts, broken = members
+    broken.update(accounts)
+    caplog.set_level(logging.WARNING, logger="ed_finder")
+    assert phone_passes(2) == 2 and the_check() == {}
+    assert phone_passes(1) == 3
+    wrong = the_check()
+    assert list(wrong) == ["api phone messages"]
+    # Where it went wrong is the line that read the rows, not the line that gave up on the pass.
+    where = metrics["background"][failures.PHONE_MESSAGES]["last"]
+    line = int(where.rsplit(":", 1)[1])
+    assert where.startswith("LookupError at phones/sender.py:")
+    assert "due.of_member(" in (SOURCE / "phones" / "sender.py").read_text().splitlines()[line - 1]
+    assert "its last 3 tries all went wrong, the latest with %s. No phone is told anything" % where in wrong["api phone messages"]
+    assert "Phone messages: a pass failed (%s)" % where in caplog.text and "Commander" not in caplog.text
+    # One pass in which the rows can be read again, and it is over.
+    broken.clear()
+    assert phone_passes(1) == 0 and the_check(wrong) == {}
+
+
+def test_one_members_trouble_among_others_who_went_through_is_counted_and_fails_no_pass(members, quick):
+    accounts, broken = members
+    broken.update(accounts[:2])
+    assert phone_passes(5) == 0
+    assert metrics["background"][failures.PHONE_MESSAGES]["total"] == 10
+    assert the_check() == {}
