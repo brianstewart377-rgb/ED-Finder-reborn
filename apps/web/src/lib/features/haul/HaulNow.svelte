@@ -184,6 +184,11 @@
               : `${estimated.length} of them are only planned: an estimate.`}{/if}
         {/if}
       </p>
+      {#if at.aboardWantedElsewhere && !chosenBuild && allPlanned.length === 0}
+        <p data-testid="haul-aboard-elsewhere">
+          Ticked builds in other systems need some of what is aboard too.
+        </p>
+      {/if}
       {#if say}
         <p class="haul-next" role="status" data-testid="haul-next">
           <strong>{say.what}</strong>

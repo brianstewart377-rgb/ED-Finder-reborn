@@ -293,6 +293,86 @@ describe('This system | All ticked', () => {
     );
   });
 
+  it('says what is on its way to this system’s sites alone, or to all', async () => {
+    // Titanium is wanted in both systems, and a friend brings some to each.
+    const brings = {
+      symbol: 'titanium',
+      who: 'Test Commander Three',
+      until: '',
+    };
+    theSiteHas(
+      { ...HERE, bringing: [{ ...brings, tonnes: 30 }] },
+      { ...THERE, bringing: [{ ...brings, tonnes: 50 }] },
+    );
+    render(HaulBoard, { system: SYSTEM });
+    await shown();
+    const lines = () =>
+      screen
+        .getAllByTestId('haul-on-the-way')
+        .map((one) => one.textContent?.replace(/\s+/gu, ' ').trim());
+    const line = (tonnes: number, build: HaulBuild) =>
+      `Test Commander Three is bringing ${tonnes} t to ${build.site_name}`;
+    expect(lines()).toEqual([line(30, HERE)]);
+    await fireEvent.click(key('All ticked (2)'));
+    expect(lines()).toEqual([line(30, HERE) + line(50, THERE)]);
+  });
+
+  it('says what was just brought to this system’s sites alone, or to all', async () => {
+    render(HaulBoard, { system: SYSTEM });
+    await shown();
+    // The same list of the other system's site, read since, with 7 t more.
+    const [good, ...rest] = THERE.needs.goods;
+    theSiteHas(HERE, {
+      ...THERE,
+      read_at: new Date(Date.now() - 60_000).toISOString(),
+      needs: {
+        ...THERE.needs,
+        goods: [
+          { ...good, provided: good.provided + 7, left: good.left - 7 },
+          ...rest,
+        ],
+      },
+    });
+    await press('haul-refresh');
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+    await fireEvent.click(key('All ticked (2)'));
+    expect(await screen.findByTestId('haul-brought')).toHaveTextContent(
+      /^7 t brought, /u,
+    );
+    await fireEvent.click(key('This system (1)'));
+    expect(screen.queryByTestId('haul-brought')).toBeNull();
+  });
+
+  it('says when what is aboard is wanted in another system too, on this side alone', async () => {
+    const said = () => screen.queryByTestId('haul-aboard-elsewhere');
+    // 1,000 t of titanium is aboard, and each site alone could use all of it.
+    const withTitanium = (build: HaulBuild): HaulBuild => ({
+      ...build,
+      needs: {
+        ...build.needs,
+        goods: build.needs.goods.map((good) =>
+          good.symbol === 'titanium'
+            ? { ...good, carrier: 1_000, to_buy: good.left - 1_000 }
+            : good,
+        ),
+      },
+    });
+    theSiteHas(withTitanium(HERE), withTitanium(THERE));
+    render(HaulBoard, { system: SYSTEM });
+    await shown();
+    expect(said()).toHaveTextContent(
+      /^Ticked builds in other systems need some of what is aboard too\.$/u,
+    );
+    await fireEvent.click(key('All ticked (2)'));
+    expect(said()).toBeNull();
+    cleanup();
+    // Nothing that the other one needs is aboard, as the list was recorded.
+    theSiteHas(HERE, THERE);
+    render(HaulBoard, { system: SYSTEM });
+    await shown();
+    expect(said()).toBeNull();
+  });
+
   it('is not there where it would change nothing', async () => {
     // Every build is in this system.
     theSiteHas(HERE, BESIDE);
