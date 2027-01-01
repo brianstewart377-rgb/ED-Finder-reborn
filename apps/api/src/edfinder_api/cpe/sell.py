@@ -1,7 +1,8 @@
 """The smallest change that has a port sell one good.
 
 "I want it to sell power generators": the builds to add, on the port's own
-body (strong links) or on others (weak links), each way worked out by the
+body (strong links; for a base in a star's belt that is the star, where the
+engine counts it) or on others (weak links), each way worked out by the
 planner's own engine and points before it is given, with what it hauls, what
 it costs and earns, and which other goods come or go at any port of the plan.
 """
@@ -16,7 +17,7 @@ from typing import Literal
 from .budget import evaluate_plan
 from .cargo import facility_cargo
 from .catalogue import planner_facilities
-from .economy import EconomyBody, EconomyResult, EconomySystem, evaluate_economies
+from .economy import EconomyBody, EconomyResult, EconomySystem, evaluate_economies, place_of
 from .goods import SURE, Good, GoodAt, PortGoods, all_goods, closed_markets, goods_of
 from .plan import Body, Plan, Site
 
@@ -106,6 +107,10 @@ class _Asked:
                 self.free[body.body_ref, kind] = (
                     None if slots is None else max(0, slots - taken[body.body_ref, kind]
                                                    - keep_free.get((body.body_ref, kind), 0)))
+        # A base in a star's belt counts at the star, as the engine has it:
+        # the builds that are its own go there, and the star is not another body.
+        self.at = {belt: star for belt, star in place_of(bodies).items() if (star, 'orbital') in self.free}
+        self.home = self.at.get(port.body_ref, port.body_ref)
 
     def sites(self, builds: Iterable[Build]) -> tuple[Site, ...]:
         return (*self.plan.sites, *(
@@ -225,13 +230,13 @@ def ways_to_sell(
     here: list[SellWay] = []
     room = more = False
     for (_, _, kind), facilities in kinds.items():
-        free = asked.free[port.body_ref, kind]
+        free = asked.free[asked.home, kind]
         most = MOST_HERE if free is None else min(free, MOST_HERE)
         room, more = room or most > 0, more or free is None or free > most
         for number in range(1, most + 1):
-            builds = [Build(facilities[0], port.body_ref, kind)] * number
+            builds = [Build(facilities[0], asked.home, kind)] * number
             if asked.done(asked.here(asked.economies(builds))):
-                here += [asked.way('here', [Build(facility_id, port.body_ref, kind)] * number)
+                here += [asked.way('here', [Build(facility_id, asked.home, kind)] * number)
                          for facility_id in facilities]
                 break
     if here:
@@ -255,14 +260,14 @@ def ways_to_sell(
 def _elsewhere(asked: _Asked, kinds: Mapping[tuple[str, int, str], Sequence[str]]) -> SellWay | Reason:
     """The fewest weak links that do it: 5 points each, whatever is built.
     Where there is no such way, why."""
-    ports_at = {site.body_ref for site in asked.plan.sites
+    ports_at = {asked.at.get(site.body_ref, site.body_ref) for site in asked.plan.sites
                 if site.status != 'demolished' and planner_facilities()[site.facility_id].is_port}
 
     def slots(kind: str) -> list[tuple[Body, int]]:
         """Bodies with slots known to be free, those with no port first: a
         build beside another port gives that one a strong link."""
         found = [(body, asked.free[body.body_ref, kind] or 0) for body in asked.plan.bodies
-                 if body.body_ref != asked.port.body_ref]
+                 if asked.at.get(body.body_ref, body.body_ref) != asked.home]
         return sorted(((body, free) for body, free in found if free > 0),
                       key=lambda item: (item[0].body_ref in ports_at, -item[1]))
 

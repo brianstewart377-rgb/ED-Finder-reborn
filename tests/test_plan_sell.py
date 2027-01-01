@@ -158,6 +158,85 @@ def test_other_bodies_are_never_the_ports_own() -> None:
         assert found.cannot == {'elsewhere': 'not_enough_room'}
 
 
+# -- a base in a star's belt ---------------------------------------------------------
+
+BELT = json.loads((ROOT / 'tests/fixtures/belt_base/a-base-in-a-stars-belt.json').read_text(encoding='utf-8'))
+BASE = next(site['site_id'] for site in BELT['sites'] if site['facility_id'] == 'asteroid_base')
+STAR = '0'
+
+
+def belt_inputs(**orbital_slots: int):
+    """The real system as the page sends it, in which nobody has counted a
+    slot; or with the orbital slots of some bodies counted, and none anywhere
+    else."""
+    plan, bodies, system = plan_route.engine_inputs(plan_route.PlanRequestV1(**BELT['request']))
+    if orbital_slots:
+        plan = replace(plan, bodies=tuple(
+            replace(body, orbital_slots=orbital_slots.get(f'body_{body.body_ref}', 0), surface_slots=0)
+            for body in plan.bodies))
+    return plan, bodies, system
+
+
+def test_for_a_base_in_a_stars_belt_the_star_is_its_own_body() -> None:
+    """The engine counts the base at its star: a build there is a strong link,
+    and that is "here". It was "no free slot here", as nothing goes in a belt."""
+    request = BELT['request']
+    belt = next(site['body_ref'] for site in request['sites'] if site['site_id'] == BASE)
+    assert belt.startswith('belt:') and next(
+        body for body in request['bodies'] if body['body_ref'] == belt)['economy']['parent_ref'] == STAR
+
+    async def scenario(client):
+        found = (await client.post('/api/v1/plan/sell', json={
+            'plan': request, 'site_id': BASE, 'good': 'basicmedicines'})).json()
+        (way,) = found['ways']
+        check = (await client.post('/api/v1/plan/evaluate', json=with_builds(request, way['builds']))).json()
+        fewer = (await client.post('/api/v1/plan/evaluate', json=with_builds(request, way['builds'][:-1]))).json()
+        return found, way, check, fewer
+
+    found, way, check, fewer = ask(scenario)
+    assert (way['where'], found['cannot_here']) == ('here', None)
+    assert {build['body_ref'] for build in way['builds']} == {STAR} and len(way['builds']) == 2
+
+    def at_the_base(answer: dict) -> dict:
+        return next(item for item in answer['goods']['after_plan'] if item['site_id'] == BASE)
+    assert 'basicmedicines' in at_the_base(check)['sells'] and 'basicmedicines' not in at_the_base(fewer)['sells']
+    economies = next(item for item in check['economies']['after_plan'] if item['site_id'] == BASE)
+    assert [(item['name'], item['strength']) for item in way['after']] == [
+        (item['name'], item['strength']) for item in economies['economies'] if item['strength']]
+
+
+def test_the_star_of_a_base_in_its_belt_is_never_another_body() -> None:
+    # One free slot in orbit of the star, and none anywhere else.
+    plan, bodies, system = belt_inputs(body_0=3)
+    assert sum(site.body_ref == STAR for site in plan.sites) == 2
+    seen = Counter()
+    for good in all_goods():
+        found = ways_to_sell(plan, bodies, system, BASE, good)
+        for way in found.ways:
+            assert way.where == 'here' and {build.body_ref for build in way.builds} == {STAR}, good
+            seen[len(way.builds)] += 1
+        assert found.ways or found.already or found.cannot.get('here'), good
+        assert found.cannot.get('elsewhere') in (None, 'not_enough_room'), good
+    # One military installation at the star was "on other bodies": a weak link, which it is not.
+    (way,) = ways_to_sell(plan, bodies, system, BASE, 'nonlethalweapons').ways
+    assert [build.facility_id for build in way.builds] == ['orbital_installation_military']
+    assert dict(way.after)['Military'] > dict(way.before).get('Military', 0) + 0.05
+    assert seen[1] >= 10, seen
+
+
+def test_a_build_for_another_port_goes_to_a_body_with_no_port_before_the_star_of_a_base() -> None:
+    """Beside another port a build gives that one a strong link. The star of
+    a base in its belt is such a place, though no port stands at the star."""
+    plan, bodies, system = belt_inputs(body_0=7, body_22=3)
+    # One free slot at a body with no port, and five at the star.
+    assert Counter(site.body_ref for site in plan.sites if site.status != 'demolished')['22'] == 2
+    ports = {site.body_ref for site in plan.sites if site.facility_id in (
+        'coriolis_station', 'dodecahedron_t3', 'orbital_outpost_military', 'orbital_outpost_commercial')}
+    assert not ports & {STAR, '22'}
+    way = next(way for way in ways_to_sell(plan, bodies, system, 'site-15', 'grain').ways if way.where == 'elsewhere')
+    assert [build.body_ref for build in way.builds] == ['22', *[STAR] * 5]
+
+
 def test_no_way_says_why() -> None:
     plan, bodies, system = inputs(HR_W)
 
