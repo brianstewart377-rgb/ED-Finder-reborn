@@ -91,6 +91,26 @@ interface ListedStop {
   system: { id64: string; name: string };
   targets: Record<string, unknown>[];
 }
+/** What the card of a system on the map asks: the site knows of no life there, and it is
+ * in none of the member's journals. */
+export function aCardOfAnUnknownSystem(): void {
+  cy.intercept('GET', '/api/v1/exobiology/system/*', {
+    statusCode: 404,
+    body: { detail: 'ED-Finder does not have that system.' },
+  });
+  cy.intercept('GET', '/api/v1/journal/systems/*/firsts', (request) =>
+    request.reply({
+      system_id64: new URL(request.url).pathname.split('/').at(-2),
+      visits: 0,
+      first_visited_at: null,
+      last_visited_at: null,
+      by_commander: [],
+      every_body_scanned: false,
+      bodies: [],
+    }),
+  );
+}
+
 /** What the site says of the one system they are in: the same planets as the target
  * list has there (tests/test_in_system.py). `sampledAt`: when they had sampled all of
  * it, once they have. */
