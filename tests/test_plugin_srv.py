@@ -315,6 +315,15 @@ def test_a_reading_above_a_full_scorpions_tank_is_the_ships_and_nothing_goes_by_
     # And the first reading of this SRV is the one after: put away nearly empty is still said.
     car.say(DOCK, LAUNCH, status(tonnes=2.3), status(tonnes=0.03))
     assert car.now().kind == srv.NEARLY and car.now().stored
+    # Fuel is made, and the tank then reads more than a full one was ever read to: the red warning
+    # of before does not stay. Nothing is said until a reading comes that is the SRV's.
+    car.say(MADE_PREMIUM, status(tonnes=0.5))
+    assert car.now() is None and car.srv.fuel is None
+    car.wait(600)
+    car.say(status(tonnes=0.47))
+    assert car.now() is None
+    car.say(status(tonnes=0.46))
+    assert car.now() is None and car.srv.fuel == 0.46 and not car.srv.stored
 
 
 def test_of_an_srv_whose_full_tank_is_not_known_a_ships_reading_is_dropped_at_the_next_one(car):
@@ -335,6 +344,9 @@ def test_of_an_srv_whose_full_tank_is_not_known_a_ships_reading_is_dropped_at_th
     other.status(status(tonnes=0.03))
     assert other.full() == 0.62 and other_config.saved[srv.FULL_SETTING] == '{"%s": 0.62}' % SCARAB
     assert other.warning().kind == srv.NEARLY and other.warning().stored, "the first reading of this SRV is the second one"
+    # The ship's reading twice, with only a flag changed between: taken back all the same.
+    car.say(DOCK, status(SHIP), LAUNCH_SCARAB, status(NO_SHIELDS, 2.3), status(DRIVING, 2.3), status(DRIVING, 0.45))
+    assert car.srv.full() == 0.5 and car.srv.fullest == {SCARAB: 0.5} and car.now() is None
     # A tank that is only a little fuller than any before is its own: nothing is taken back.
     car.say(DOCK, LAUNCH_SCARAB, status(tonnes=0.62), status(tonnes=0.61), status(tonnes=0.1))
     assert car.srv.full() == 0.62

@@ -444,8 +444,16 @@ class Srv:
             # the game switches between the two. Not this SRV's fuel, so nothing goes by it. Only
             # written down, should FULL_KNOWN ever be found wrong.
             self._fuller(tonnes)
+            if self.filled:
+                # Fuel was made this moment, and this may be the tank after it, fuller than a full
+                # one was ever read: what it read before is no longer so. Nothing is said until a
+                # reading comes that is the SRV's.
+                self.fuel, self.stored = None, False
             return
         before, lifted, self.lifted = self.fuel, self.lifted, None
+        if lifted is not None and tonnes == before:
+            # The same reading again, with another flag: it says nothing about the one before.
+            self.lifted = lifted
         if lifted is not None and before is not None and before - tonnes > FALL * self.full():
             # A type whose full tank is not known: the reading before was the fullest ever seen of
             # it, and this one is far under it at one step. That was the ship's tank too: it is not
