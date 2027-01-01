@@ -52,6 +52,7 @@
     somethingToBuy,
     fitGroup,
     fitBuilds,
+    fitPlan,
     fitAbout,
     named,
     haulingKey,
@@ -287,6 +288,9 @@
         places={fitGroup?.key === haulingKey ? carriers.places?.carriers : []}
         shown={panel === 'fit'}
         {named}
+        plan={fitPlan}
+        placeOf={planned.placeOf}
+        onplan={planned.count}
         onwhere={(markets, carrierId) => {
           oneLoad = null;
           loadMarkets = markets;

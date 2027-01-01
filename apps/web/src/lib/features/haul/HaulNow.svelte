@@ -55,6 +55,7 @@
     carrierColumn,
     next,
     carrierFirst,
+    ahead,
   } = $derived(at);
   // Two or more commanders with a hold size of their own: trips are counted
   // at each one's hold instead of at the one the account has.
@@ -105,8 +106,11 @@
   );
   const beforeNotKnown = $derived(trips?.notKnown.length ? ', ' : '');
   // What to do next, where that is one thing (haul-looking.svelte.ts): a
-  // ship's last trip, or else one load of a carrier.
-  const say = $derived(tripWords(next) ?? carrierWords(carrierFirst));
+  // ship's last trip, or else one load of a carrier: for this build, or for all
+  // that are ticked here.
+  const say = $derived(
+    tripWords(next) ?? carrierWords(carrierFirst) ?? ahead?.words ?? null,
+  );
   const loads = $derived(loadsOf(next));
   /** "Steel 500 t, Water 200 t, Tea 84 t and 2 more". */
   function broughtGoods({ goods }: BroughtNow): string {
@@ -185,6 +189,9 @@
           <strong>{say.what}</strong>
           {say.where ?? ''}
         </p>
+      {/if}
+      {#if ahead?.room}
+        <p class="haul-room" data-testid="haul-room-for-next">{ahead.room}</p>
       {/if}
       {#if trips && table.goods.length > 0 && !next?.last}
         <p class="haul-trips" data-testid="haul-trips">
@@ -309,6 +316,9 @@
   .haul-about .haul-next {
     color: var(--text);
     font-size: 0.95rem;
+  }
+  .haul-about .haul-room {
+    color: var(--text);
   }
   .haul-next strong {
     color: var(--ok);

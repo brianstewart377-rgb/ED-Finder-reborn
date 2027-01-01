@@ -7,6 +7,9 @@ import {
   fitCarrier,
   fitSites,
   isUnfinished,
+  nextOn,
+  stockOn,
+  withPlannedOn,
   type CarrierFit,
   type FitSite,
 } from './carrier-fit';
@@ -442,5 +445,102 @@ describe('the figures the page gives the calculation', () => {
     );
     expect(Object.getOwnPropertyDescriptor(stock, '__proto__')?.value).toBe(5);
     expect(Object.getOwnPropertyDescriptor(stock, 'toString')?.value).toBe(0);
+  });
+});
+
+describe('planned builds on top of the real sites', () => {
+  const real = [site(1, { steel: 1000 })];
+  const fitOf = (
+    planned: FitSite[],
+    room: number,
+    stock: Record<string, number> = {},
+    sites: FitSite[] = real,
+  ) => withPlannedOn(fitCarrier(sites, stock, room), sites, planned, stock);
+
+  it('never push out a site that is being built', () => {
+    // Two small ones would be more sites for less to load.
+    const small = [site(-1, { water: 300 }), site(-2, { water: 300 })];
+    const fit = fitOf(small, 1000);
+    expect(inLoad(fit)).toEqual([1]);
+    expect(fit.sites.map((one) => one.state)).toEqual(['in', 'alone', 'alone']);
+    expect(fit.spareT).toBe(0);
+  });
+
+  it('go on in the plan’s order, each where it fits whole', () => {
+    const fit = fitOf(
+      [
+        site(-1, { water: 300 }),
+        site(-2, { water: 5000 }),
+        site(-3, { steel: 150 }),
+        site(-4, { steel: 100 }),
+      ],
+      1500,
+    );
+    expect(inLoad(fit)).toEqual([1, -1, -3]);
+    expect(fit.sites.map((one) => one.state)).toEqual([
+      'in',
+      'in',
+      'too-big',
+      'in',
+      'alone',
+    ]);
+    expect(fit.load).toEqual([
+      { symbol: 'steel', tonnes: 1150, needed: 1150, aboard: 0 },
+      { symbol: 'water', tonnes: 300, needed: 300, aboard: 0 },
+    ]);
+    expect([fit.loadT, fit.spareT]).toEqual([1450, 50]);
+  });
+
+  it('share what is aboard with the real sites, once', () => {
+    const fit = fitOf([site(-1, { steel: 300 })], 1000, { steel: 1100 });
+    expect(fit.load).toEqual([
+      { symbol: 'steel', tonnes: 200, needed: 1300, aboard: 1100 },
+    ]);
+    expect([fit.loadT, fit.spareT]).toEqual([200, 800]);
+    // By itself it would need nothing more.
+    expect(fit.sites[1]).toEqual({ id: -1, leftT: 300, loadT: 0, state: 'in' });
+  });
+
+  it('stay out while the load finishes none of the real sites', () => {
+    expect(inLoad(fitOf([site(-1, { water: 100 })], 900))).toEqual([]);
+    expect(inLoad(fitOf([site(-1, { water: 100 })], 900, {}, []))).toEqual([
+      -1,
+    ]);
+  });
+});
+
+describe("the plan's next builds for the room that is left", () => {
+  const loaded = [site(1, { steel: 1000 })];
+
+  it('are offered in its order, each with what it adds on top of the ones before', () => {
+    const steps = [
+      site(-1, { steel: 200, water: 100 }),
+      site(-2, { steel: 400 }),
+      site(-3, { water: 1 }),
+    ];
+    // 1,150 t of steel is aboard: the first site leaves 150 t of it.
+    expect(nextOn(loaded, steps, { steel: 1150 }, 600)).toEqual({
+      fits: [
+        { id: -1, addsT: 150 },
+        { id: -2, addsT: 400 },
+      ],
+      short: null,
+    });
+  });
+
+  it('end at the first that does not fit: no smaller one after it', () => {
+    const steps = [site(-1, { steel: 700 }), site(-2, { water: 10 })];
+    expect(nextOn(loaded, steps, {}, 699)).toEqual({
+      fits: [],
+      short: { id: -1, addsT: 700 },
+    });
+    expect(nextOn(loaded, steps.toReversed(), {}, 699)).toEqual({
+      fits: [{ id: -2, addsT: 10 }],
+      short: null,
+    });
+  });
+
+  it('are none without a plan', () => {
+    expect(nextOn(loaded, [], {}, 5000)).toEqual({ fits: [], short: null });
   });
 });

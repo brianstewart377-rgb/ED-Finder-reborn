@@ -227,6 +227,126 @@ export function fitCarrier(
   };
 }
 
+/** A load being put together, good by good, with what is aboard counted once. */
+function loadOf(
+  sites: readonly FitSite[],
+  stock: Readonly<Record<string, number>>,
+) {
+  const held = (symbol: string): number =>
+    Object.hasOwn(stock, symbol) ? Math.max(0, Math.floor(stock[symbol])) : 0;
+  const needed = new Map<string, number>();
+  const toLoad = (symbol: string, more = 0): number =>
+    Math.max(0, (needed.get(symbol) ?? 0) + more - held(symbol));
+  const wants = (site: FitSite): [string, number][] =>
+    Object.entries(site.needs)
+      .filter(([, amount]) => amount > 0)
+      .map(([symbol, amount]) => [symbol, Math.floor(amount)]);
+  const put = (site: FitSite): void => {
+    for (const [symbol, amount] of wants(site))
+      needed.set(symbol, (needed.get(symbol) ?? 0) + amount);
+  };
+  sites.forEach(put);
+  return {
+    put,
+    /** Tonnes a site adds on top of what is in the load by now. */
+    adds: (site: FitSite): number =>
+      wants(site).reduce(
+        (sum, [symbol, amount]) =>
+          sum + toLoad(symbol, amount) - toLoad(symbol),
+        0,
+      ),
+    /** What to put on, most first. */
+    lines: (): FitLine[] =>
+      [...needed.keys()]
+        .map((symbol): FitLine => ({
+          symbol,
+          tonnes: toLoad(symbol),
+          needed: needed.get(symbol)!,
+          aboard: held(symbol),
+        }))
+        .filter((line) => line.tonnes > 0)
+        .sort((a, b) => b.tonnes - a.tonnes || (a.symbol < b.symbol ? -1 : 1)),
+  };
+}
+
+/** The load with the ticked builds of the member's plan that are only planned.
+ * The real sites come first: a planned build never takes the place of one that
+ * is being built. Then each planned one, in the order given, which is the
+ * plan's, goes on where it fits whole on top. None does while there are real
+ * sites and the load finishes none of them. */
+export function withPlannedOn(
+  fit: CarrierFit,
+  real: readonly FitSite[],
+  planned: readonly FitSite[],
+  stock: Readonly<Record<string, number>>,
+): CarrierFit {
+  if (planned.length === 0) return fit;
+  const on = new Set(
+    fit.sites.filter((site) => site.state === 'in').map((site) => site.id),
+  );
+  const open = real.length === 0 || on.size > 0;
+  const load = loadOf(
+    real.filter((site) => on.has(site.id)),
+    stock,
+  );
+  let loadT = fit.loadT;
+  const sites = planned.map((site): FitSiteResult => {
+    const alone = loadOf([], stock).adds(site);
+    const more = load.adds(site);
+    const fits = open && loadT + more <= fit.roomT;
+    if (fits) {
+      load.put(site);
+      loadT += more;
+    }
+    return {
+      id: site.id,
+      leftT: loadOf([], {}).adds(site),
+      loadT: alone,
+      state: fits ? 'in' : alone <= fit.roomT ? 'alone' : 'too-big',
+    };
+  });
+  return {
+    ...fit,
+    sites: [...fit.sites, ...sites],
+    load: load.lines(),
+    loadT,
+    spareT: fit.roomT - loadT,
+  };
+}
+
+/** A planned build that could go on top of a load, and the tonnes it adds. */
+export interface NextOn {
+  id: number;
+  addsT: number;
+}
+
+/** The plan's next builds that fit whole in the room a load leaves, each on top
+ * of the ones before it, in the plan's order and at most `most` of them. The
+ * first that does not fit ends it, and a smaller one after it is not offered:
+ * the plan's order is the order to build in, and goods for a later build would
+ * lie aboard until the ones before it stand. Where it is the very next one, it
+ * is in `short`. */
+export function nextOn(
+  loaded: readonly FitSite[],
+  steps: readonly FitSite[],
+  stock: Readonly<Record<string, number>>,
+  spareT: number,
+  most = 2,
+): { fits: NextOn[]; short: NextOn | null } {
+  const load = loadOf(loaded, stock);
+  const fits: NextOn[] = [];
+  let room = spareT;
+  for (const step of steps.slice(0, most)) {
+    const next = { id: step.id, addsT: load.adds(step) };
+    if (next.addsT > room)
+      return { fits, short: fits.length === 0 ? next : null };
+    fits.push(next);
+    load.put(step);
+    room -= next.addsT;
+  }
+  return { fits, short: null };
+}
+
 /** What of a site that was left out goes into the room the load leaves. */
 export interface RestSite {
   id: number;
@@ -385,4 +505,16 @@ export function carrierStock(
         Math.max(stock.get(good.symbol) ?? 0, onCarrier(good, carrier)),
       );
   return Object.fromEntries(stock);
+}
+
+/** The same of several carriers together. */
+export function stockOn(
+  builds: readonly HaulBuild[],
+  carriers: readonly HaulCarrier[],
+): Record<string, number> {
+  const sum: Record<string, number> = {};
+  for (const one of carriers)
+    for (const [symbol, count] of Object.entries(carrierStock(builds, one)))
+      sum[symbol] = (sum[symbol] ?? 0) + count;
+  return sum;
 }
