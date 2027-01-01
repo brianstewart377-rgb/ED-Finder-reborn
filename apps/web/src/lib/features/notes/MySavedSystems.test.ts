@@ -15,7 +15,7 @@ import lpSystem from '../../../../cypress/fixtures/journeys/lp-634-1/system.json
 import recordedHd from '../../../../cypress/fixtures/journeys/hd-52057-system.json';
 import recordedSol from '../../../../cypress/fixtures/journeys/sol-system.json';
 import * as api from '$lib/api/client';
-import type { SystemNote } from '$lib/api/client';
+import type { ExobiologyCommanderSeen, SystemNote } from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import type { AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
@@ -24,6 +24,7 @@ import SavedSystemsTestHost from './SavedSystemsTestHost.svelte';
 import { CLAIM_STATES, claimAnswer } from '$lib/features/claims/fixtures';
 import { broughtOver } from '$lib/persistence/brought-over';
 import { savedFree } from '$lib/persistence/saved-free';
+import { pageStays } from '$lib/features/last-seen/whose-place';
 import { compare, pins } from '$lib/persistence/stores';
 import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 
@@ -46,6 +47,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   addSystemBookmarks: vi.fn(),
   getCanClaim: vi.fn(),
   getHaulColonies: vi.fn(),
+  getExobiologyLastSeen: vi.fn(),
+  getHaulCarriers: vi.fn(),
   ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
     .tripsApi,
 }));
@@ -92,6 +95,12 @@ beforeEach(() => {
   compare.set([]);
   broughtOver.set([]);
   savedFree.set({});
+  pageStays.set(null);
+  vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({ commanders: [] });
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [],
+  });
   vi.mocked(api.getCanClaim).mockImplementation(claimAnswer);
   vi.mocked(api.getHaulColonies).mockResolvedValue({
     claims_known: true,
@@ -205,6 +214,69 @@ describe('the member’s own list', () => {
       target: { value: 'distance' },
     });
     expect(names()[0]).toBe(SOL.name);
+  });
+
+  describe('from where each is measured', () => {
+    const ago = (days: number) =>
+      new Date(Date.now() - days * 24 * 3_600_000).toISOString();
+    const one = {
+      commander: 'Test Commander One',
+      journal_fid: 'F1',
+      system: { id64: LP.id64, name: LP.name },
+      place: LP.place,
+      seen_at: ago(2),
+      plays: { now: false, since: ago(1), pc: null },
+    };
+    const two = {
+      commander: 'Test Commander Two',
+      journal_fid: 'F2',
+      plays: { now: true, since: ago(0.1), pc: 'laptop' },
+    };
+    const facts = (of: typeof LP) =>
+      document.querySelector(`[data-saved-system="${of.id64}"] .facts`)
+        ?.textContent;
+    const said = () => screen.queryByTestId('measured-from');
+    const nearest = () => screen.getByRole('option', { name: /^Nearest to/u });
+    async function show(...commanders: ExobiologyCommanderSeen[]) {
+      kept = [row(LP), row(SOL)];
+      vi.mocked(api.getExobiologyLastSeen).mockResolvedValue({
+        ...commanders[0],
+        commanders,
+      });
+      render(SavedSystemsTestHost);
+      await ready();
+      await waitFor(() => expect(facts(SOL)).toMatch(/from|where|here/u));
+    }
+
+    it('is the other commander by name, where the one who plays has no known system', async () => {
+      await show(one, two);
+      expect(facts(SOL)).toMatch(/ ly from Test Commander One · /u);
+      expect(facts(LP)).toMatch(/^where Test Commander One is · /u);
+      expect(nearest()).toHaveTextContent('Nearest to Test Commander One');
+      expect(said()).toHaveTextContent(
+        `Test Commander Two is playing on the laptop, and ED-Finder does not know in which system. Distances are from Test Commander One instead, last seen in ${LP.name} 2 days ago.`,
+      );
+      await fireEvent.click(screen.getByRole('button', { name: 'What to do' }));
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'No system has come from EDMC on the laptop since you began to play.',
+      );
+    });
+
+    it('is Sol only where no place is known of any of them, and says so', async () => {
+      await show({ ...one, system: null, place: null }, two);
+      expect(facts(LP)).toMatch(/ ly from Sol · /u);
+      expect(nearest()).toHaveTextContent('Nearest to Sol');
+      expect(said()).toHaveTextContent('Distances are from Sol.');
+    });
+
+    it('is the one the page goes by where theirs is known, with nothing more to say', async () => {
+      await show(
+        { ...two, system: SOL, place: SOL.place, seen_at: ago(0) },
+        one,
+      );
+      expect(facts(LP)).toMatch(/ ly from Test Commander Two · /u);
+      expect(said()).toBeNull();
+    });
   });
 
   /** The line on one system's card, once it is there. */

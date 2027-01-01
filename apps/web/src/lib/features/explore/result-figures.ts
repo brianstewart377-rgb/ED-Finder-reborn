@@ -9,7 +9,11 @@ import type {
   EconomyFindContext,
   EconomySystem,
 } from '$lib/api/client';
-import { amount, bodiesMissing, economyLabel } from './economy-words';
+import {
+  asTheGameShows,
+  economyPercent,
+} from '$lib/features/plan/economy-presentation';
+import { bodiesMissing, economyLabel, upToWords } from './economy-words';
 
 /** "81+": where a body may have more slots than the rule can predict. */
 const slotsText = (room: {
@@ -21,7 +25,7 @@ const slotsText = (room: {
 /** What a gauge of the ground slots says under it. */
 export const SLOTS = 'ground slots';
 
-/** A gauge runs to 10, which is about as far as one body goes. */
+/** A gauge runs to 1,000%: the game shows no more than 999%. */
 const FULL = 10;
 
 export interface Dial {
@@ -44,7 +48,6 @@ export interface PageFigures {
   readonly bySlots: boolean;
   /** Every result reaches this score: a gauge of it would tell nothing. */
   readonly level: string | null;
-  readonly upTo: number;
   readonly slots: number;
   readonly arrival: number;
   readonly landable: number;
@@ -58,22 +61,15 @@ export function pageFigures(
 ): PageFigures {
   const asked = context.economies.length;
   const scores = systems.map(upToOf).filter((one) => one !== null);
-  const words = new Set(scores.map(amount));
+  const words = new Set(scores.map(upToWords));
   const level =
     asked === 1 && scores.length > 1 && words.size === 1
-      ? amount(scores[0])
+      ? upToWords(scores[0])
       : null;
   const rooms = systems.map((system) => system.card?.room);
   return {
     bySlots: asked === 0 || level !== null,
     level,
-    upTo: most([
-      FULL,
-      ...systems.flatMap(
-        (system) =>
-          first(system)?.numbers.map((numbers) => numbers.ground_part) ?? [],
-      ),
-    ]),
     slots: most(systems.map(slotsOf)),
     arrival: most(systems.map((system) => arrivalOf(system) ?? 0)),
     landable: most(rooms.map((room) => room?.landable_bodies ?? 0)),
@@ -124,9 +120,9 @@ export function dialsOf(
   if (asked === 0 || (page.bySlots && !best)) return slotsDial(system, page);
   return (first(system)?.numbers ?? []).map((numbers) => ({
     label: asked > 1 ? economyLabel(numbers.economy) : 'up to',
-    text: amount(numbers.ground_part),
-    value: numbers.ground_part,
-    max: page.upTo,
+    text: upToWords(numbers.ground_part),
+    value: asTheGameShows(numbers.ground_part),
+    max: FULL,
   }));
 }
 
@@ -193,7 +189,10 @@ export function alsoThere(
   const others = first(system)?.also_at_that_port ?? [];
   if (context.economies.length === 0 || others.length === 0) return null;
   return `also ${others
-    .map((other) => `${economyLabel(other.economy)} ${amount(other.value)}`)
+    .map(
+      (other) =>
+        `${economyLabel(other.economy)} ${economyPercent(other.value)}`,
+    )
     .join(', ')}`;
 }
 
@@ -291,7 +290,7 @@ export function leaders(
     found.push({
       what: `${context.economies.length > 1 ? 'Pure pair' : 'Pure'}, nearest to the main star`,
       name: nameOf(top),
-      figure: farText(arrivalOf(top)) ?? amount(upToOf(top) ?? 0),
+      figure: farText(arrivalOf(top)) ?? upToWords(upToOf(top) ?? 0),
       id: top.id64,
     });
   }

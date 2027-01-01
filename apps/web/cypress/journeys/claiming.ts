@@ -213,8 +213,8 @@ describe('What a member is told about claiming a system', () => {
       ).click();
       cy.contains('button', 'Compare (2)').click();
       cy.contains('.compare-panel tbody tr', 'Strongest economy')
-        .should('contain.text', 'Industrial 2.6 at body 1 a')
-        .and('contain.text', 'Military 1.0 at the star');
+        .should('contain.text', 'Industrial 260% at body 1 a')
+        .and('contain.text', 'Military 100% at the star');
       cy.contains('.compare-panel tbody tr', 'From the main star')
         .should('contain.text', '907 ls')
         .find('.best')
@@ -346,7 +346,7 @@ describe('What a member is told about claiming a system', () => {
       ).click();
       cy.get('[data-opens-more]')
         .should('contain.text', 'The best for each economy')
-        .and('contain.text', 'Extraction 8.6')
+        .and('contain.text', 'Extraction 860%')
         .and('contain.text', 'others may build near here first')
         .and(($box) => {
           const { top, bottom, left, right } = $box[0].getBoundingClientRect();

@@ -16,13 +16,18 @@
     countedSystemWords,
     noOrbitWords,
   } from '$lib/features/plan/counted-slots';
-  import { economyColour } from '$lib/features/plan/economy-presentation';
+  import {
+    asTheGameShows,
+    economyColour,
+    economyPercent,
+    ruleSaid,
+    stopsWords,
+  } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
   import Term from './Term.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
   import {
     alternativesWords,
-    amount,
     arrivalWords,
     BASE_WORDS,
     bodiesKnownWords,
@@ -51,8 +56,9 @@
     sentence,
     ruleWords,
     signalsWords,
-    signedAmount,
+    signedPercent,
     SPECIALISED_PORT_WORDS,
+    upToWords,
     WAY_EACH,
     WAY_WORDS,
     warningWords,
@@ -149,10 +155,14 @@
       ),
   );
 
+  /** Whether the game would show less of it than it adds up to. */
+  const stops = ({ ground_part }: EconomyCardNumbers): boolean =>
+    ground_part > asTheGameShows(ground_part);
+
   /** What the "up to" number adds up from. */
   function upTo(pick: EconomyCardPick, numbers: EconomyCardNumbers): string {
     const sum = groundSum(numbers);
-    const port = amount(numbers.port_starts_with);
+    const port = economyPercent(numbers.port_starts_with);
     if (!sum) {
       if (pick.body.is_landable !== true)
         return `the port's ${port}; nothing can be built on the ground here. Facilities in orbit add to it.`;
@@ -166,7 +176,8 @@
         : numbers.ground_slots_used === 1
           ? `the 1 ground slot at ${pick.body.name}`
           : `each of the ${numbers.ground_slots_used} ground slots at ${pick.body.name}`;
-    return `the port's ${port}, plus ${sum} for a facility on ${share}.`;
+    const all = `the port's ${port}, plus ${sum} for a facility on ${share}.`;
+    return stops(numbers) ? `${all} ${stopsWords(numbers.ground_part)}` : all;
   }
 </script>
 
@@ -179,7 +190,7 @@
     <span class="chip">{first}</span>
     {#each modifiers as modifier (modifier.condition)}
       <span class="chip" data-chip={modifier.delta < 0 ? 'penalty' : 'bonus'}
-        >{signedAmount(modifier.delta)}
+        >{signedPercent(modifier.delta)}
         {conditionBrief(modifier.condition)}</span
       >
     {/each}
@@ -199,12 +210,12 @@
     <h4>{economyLabel(numbers.economy)}</h4>
     <dl>
       <div>
-        <dt>Port's start: <b>{amount(numbers.port_starts_with)}</b></dt>
+        <dt>Port's start: <b>{economyPercent(numbers.port_starts_with)}</b></dt>
         <dd>
           {@render chips(
-            `${amount(start?.base ?? 0)} from the body`,
+            `${economyPercent(start?.base ?? 0)} from the body`,
             start?.modifiers ?? [],
-            start?.floored ? amount(start.value) : null,
+            start?.floored ? economyPercent(start.value) : null,
           )}
         </dd>
       </div>
@@ -214,25 +225,28 @@
             {#if slots}
               + {slots}
               {slots === 1 ? 'ground build' : 'ground builds'} on this body ×
-              <b>{amount(way.value)}</b>
+              <b>{economyPercent(way.value)}</b>
             {:else}
-              Each {WAY_EACH[way.where]}: <b>{amount(way.value)}</b>
+              Each {WAY_EACH[way.where]}: <b>{economyPercent(way.value)}</b>
             {/if}
           </dt>
           <dd>
             {@render chips(
-              `${amount(way.base)} before bonuses`,
+              `${economyPercent(way.base)} before bonuses`,
               way.modifiers,
-              way.floored ? amount(way.value) : null,
+              way.floored ? economyPercent(way.value) : null,
             )}
           </dd>
         </div>
       {/if}
     </dl>
     <p class="total">
-      <strong>= up to {amount(numbers.ground_part)}</strong>{#if !slots}, plus
-        what you build in orbit{/if}
+      <strong>= up to {upToWords(numbers.ground_part)}</strong>{#if !slots},
+        plus what you build in orbit{/if}
     </p>
+    {#if stops(numbers)}
+      <p class="why-body" data-why-stops>{stopsWords(numbers.ground_part)}</p>
+    {/if}
     {#if slots && most > 0}
       <StrengthBar {numbers} share={numbers.ground_part / most} />
     {/if}
@@ -301,7 +315,9 @@
           {/if}
           <p>
             <strong
-              >Each facility adds {amount(numbers.each_facility_adds)}.</strong
+              >Each facility adds {economyPercent(
+                numbers.each_facility_adds,
+              )}.</strong
             >
             The best of these ways:
           </p>
@@ -309,7 +325,9 @@
             {#each numbers.ways as way (way.where)}
               {@const built = facilityWords(way.facility_ids)}
               <li data-way={way.where} data-best={way.best}>
-                <strong>{WAY_WORDS[way.where]}: {amount(way.value)}.</strong>
+                <strong
+                  >{WAY_WORDS[way.where]}: {economyPercent(way.value)}.</strong
+                >
                 That is {itemSum(way, BASE_WORDS.way)}.{built
                   ? ` Built as: ${built}.`
                   : way.where === 'nested'
@@ -320,7 +338,7 @@
           </ul>
           <p>
             <strong
-              >A port here starts with {amount(
+              >A port here starts with {economyPercent(
                 numbers.port_starts_with,
               )}.</strong
             >
@@ -332,7 +350,7 @@
             {/if}
           </p>
           <p>
-            <strong>Up to {amount(numbers.ground_part)}:</strong>
+            <strong>Up to {upToWords(numbers.ground_part)}:</strong>
             {upTo(pick, numbers)}
           </p>
           {#if reserves}
@@ -380,7 +398,7 @@
             <li data-why-other={other.economy}>
               <strong
                 >{economyLabel(other.economy)}
-                {amount(other.value)}.</strong
+                {economyPercent(other.value)}.</strong
               >
               That is {itemSum(other, fromTheBody)}. It {placeWords(other)}.
             </li>
@@ -501,7 +519,7 @@
           {#each rules as rule (rule.id)}
             <!-- The rules name each other by these ids. -->
             <li data-why-rule={rule.id}>
-              <strong>{rule.id} · {rule.title}.</strong>
+              <strong>{rule.id} · {ruleSaid(rule).title}.</strong>
               {ruleWords(rule)}
             </li>
           {/each}

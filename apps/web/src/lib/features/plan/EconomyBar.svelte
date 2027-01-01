@@ -9,6 +9,7 @@
     economyTotal,
     economyWords,
     pastWhatTheGameShows,
+    stopsWords,
     type EconomyWhySelection,
   } from './economy-presentation';
   import Term from '$lib/features/explore/Term.svelte';
@@ -183,9 +184,7 @@
         >
         {#if pastWhatTheGameShows(active) !== null}
           <p data-economy-stops>
-            The game shows no more than 999%. The parts add up to {economyPercent(
-              pastWhatTheGameShows(active) ?? 0,
-            )}.
+            {stopsWords(pastWhatTheGameShows(active) ?? 0)}
           </p>
         {/if}
         <dl>

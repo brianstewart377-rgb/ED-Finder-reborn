@@ -40,7 +40,12 @@
   import SiteNews from './SiteNews.svelte';
   import RouteBox from '$lib/features/route/RouteBox.svelte';
   import { canBring } from './sharing';
-  import { buildNames } from './haul';
+  import {
+    buildNames,
+    searchedHere,
+    sideToOpenOn,
+    type TickedSide,
+  } from './haul';
   import { thisMinute } from '$lib/words/this-minute';
 
   let {
@@ -49,6 +54,7 @@
     buy = null,
     build = null,
     open = null,
+    ticked = null,
     switches,
     onpick,
   }: {
@@ -65,10 +71,14 @@
     build?: string | null;
     /** The panel to open at once (?open=carrier). */
     open?: string | null;
+    /** "all" (?ticked=all): with a system named, it opens on every ticked build
+     * all the same. */
+    ticked?: string | null;
     /** The page's own switches, in its header: Plan | Haul. */
     switches?: Snippet;
-    /** Called when the member chooses another system. */
-    onpick?: (system: string) => void;
+    /** Called when the member chooses another system, or the other side of This
+     * system | All ticked. */
+    onpick?: (system: string, side: TickedSide) => void;
   } = $props();
 
   // What a press opens, once its code is here (late-parts.ts).
@@ -80,8 +90,9 @@
   const now = $derived(asking.now);
   const at = createHaulLooking({
     asking,
-    first: untrack(() => system),
-    onpick: (key) => onpick?.(key),
+    first: untrack(() => system ?? searchedHere(buy)),
+    opensOn: untrack(() => sideToOpenOn({ system, buy, ticked })),
+    onpick: (key, side) => onpick?.(key, side),
   });
   let wasAuthenticated = false;
   // The side panel that is open, if any.
@@ -110,7 +121,7 @@
   const brought = $derived(
     broughtTo(
       asking.brought,
-      chosenBuild ? [chosenBuild.market_id] : asking.counted,
+      chosenBuild ? [chosenBuild.market_id] : at.counting,
       thisMinute(),
     ),
   );
@@ -215,11 +226,11 @@
     }
     // A planned build's search opens once the plans are here.
     if (/^plan(ned)?:/u.test(buy)) return;
-    if (buy !== 'together') {
+    if (buy !== 'together' && !searchedHere(buy)) {
       if (!at.lookAt(Number(buy))) return;
-      // Choosing a build shuts the panel; it opens once that is done.
-      await tick();
     }
+    // Choosing a build or a system shuts the panel; it opens once that is done.
+    await tick();
     if (at.somethingToBuy) panel = 'where';
   }
 
@@ -401,7 +412,7 @@
           {#if table.goods.length === 0}
             <p class="state-copy" data-testid="haul-nothing-to-add">
               {#if !chosenBuild && countedAll === 0}
-                No build is ticked. Tick the ones to add up in the list.
+                No build{at.inHere} is ticked. Tick the ones to add up in the list.
               {:else if asking.adding && !chosenBuild}
                 Adding up…
               {:else}

@@ -9,12 +9,16 @@ import {
   type CountedSlots,
 } from '$lib/features/plan/counted-slots';
 import { figure, peopleWords } from '$lib/words/figures';
+import {
+  asTheGameShows,
+  economyPercent,
+} from '$lib/features/plan/economy-presentation';
 import { shortBodyName } from '$lib/features/plan/locations';
 import { apart, type Place } from '$lib/spatial/apart';
 import { dayOf, lightYearsAway } from '$lib/features/claims/can-claim';
 import { opensWords } from '$lib/features/opens/opens';
 import { ECONOMY_NAMES } from './economy-state';
-import { amount, economyLabel } from './economy-words';
+import { economyLabel, upToWords } from './economy-words';
 import {
   ANY_ECONOMY,
   needsItsCard,
@@ -75,8 +79,8 @@ export interface CompareMetricOptions {
    * them comes first, and is what Find says. With none, each system's own
    * strongest stands in their place. */
   looking?: LookedFor;
-  /** Where the member is: what a system's distance is from where the searches
-   * they came from do not agree on a place. */
+  /** Where the member is, or whose place stands for it: what a system's distance is
+   * from where the searches they came from do not agree on a place. */
   from?: Readonly<{ from: string; place: Place }> | null;
   /** The member's own notes, by the system's id64. */
   notes?: Readonly<Record<string, string>>;
@@ -182,6 +186,7 @@ export function buildCompareRows(
     render: (value: number | null, entry: CompareEntry) => string = (value) =>
       value === null ? UNKNOWN : figure(value),
     better: 'most' | 'least' | 'neither' = 'most',
+    inTheFile: (value: number) => string | number = (value) => value,
   ): CompareMetricRow => {
     const values = entries.map((entry) => finite(extract(entry)));
     const known = values.filter((value): value is number => value !== null);
@@ -199,7 +204,7 @@ export function buildCompareRows(
       label,
       cells: values.map((value, index) => ({
         display: render(value, entries[index]),
-        csvValue: value ?? UNKNOWN,
+        csvValue: value === null ? UNKNOWN : inTheFile(value),
         best: marked && value !== null && value === top,
       })),
     };
@@ -294,7 +299,7 @@ export function setOut(rows: readonly CompareMetricRow[]): ComparisonSetOut {
     cells.every(
       ({ csvValue, display }) =>
         display !== LOADING &&
-        (aside && typeof csvValue === 'number'
+        (aside && csvValue !== UNKNOWN
           ? csvValue === cells[0].csvValue
           : display === cells[0].display),
     );
@@ -309,7 +314,7 @@ export function setOut(rows: readonly CompareMetricRow[]): ComparisonSetOut {
         label,
         words: others.every(({ display }) => display === first.display)
           ? first.display
-          : amount(Number(first.csvValue)),
+          : String(first.csvValue),
       })),
     asSaved: shown.some((row) => row.asSaved),
   };
@@ -324,6 +329,7 @@ type NumericRow = (
   extract: (entry: CompareEntry) => unknown,
   render?: (value: number | null, entry: CompareEntry) => string,
   better?: 'most' | 'least' | 'neither',
+  inTheFile?: (value: number) => string | number,
 ) => CompareMetricRow;
 
 /** What was saved with each system beside its economies. Signals and worlds to
@@ -412,10 +418,13 @@ function economyRows(
       : (known.card.picks.find((pick) => pick.economies[0] === economy) ??
           null);
   };
-  const upTo = (entry: CompareEntry, economy: string | null) =>
-    pickOf(entry, economy)?.numbers.find(
+  /** As the game shows it: of two that it stops at 999%, neither is ahead. */
+  const upTo = (entry: CompareEntry, economy: string | null) => {
+    const numbers = pickOf(entry, economy)?.numbers.find(
       (one) => economy === null || one.economy === economy,
-    )?.ground_part;
+    );
+    return numbers && asTheGameShows(numbers.ground_part);
+  };
   /** Where nothing suits what is looked for; or an answer without it, from a
    * site a moment older than this page, which has nothing to say of it. */
   const noBody = (entry: CompareEntry, economy: string | null): string => {
@@ -466,9 +475,11 @@ function economyRows(
       (value, entry) => {
         const pick = pickOf(entry, economy);
         return pick && value !== null
-          ? `${amount(value)} at ${bodyWords(pick.body, entry)}`
+          ? `${upToWords(value)} at ${bodyWords(pick.body, entry)}`
           : noBody(entry, economy);
       },
+      'most',
+      upToWords,
     );
     if (!byItsCard) return row;
     // Find goes by something else before how far it goes: the fewest economies
@@ -540,7 +551,7 @@ function economyRows(
           pick.also_at_that_port
             .map(
               (other) =>
-                `${economyLabel(other.economy)} ${amount(other.value)}`,
+                `${economyLabel(other.economy)} ${economyPercent(other.value)}`,
             )
             .join(', ') || 'Nothing: pure'
         );
@@ -557,9 +568,11 @@ function economyRows(
             (value, entry) => {
               const pick = pickOf(entry, null);
               return pick && value !== null
-                ? `${economyLabel(pick.economies[0])} ${amount(value)} at ${bodyWords(pick.body, entry)}`
+                ? `${economyLabel(pick.economies[0])} ${upToWords(value)} at ${bodyWords(pick.body, entry)}`
                 : noBody(entry, null);
             },
+            'most',
+            upToWords,
           ),
         ),
         ...there(),

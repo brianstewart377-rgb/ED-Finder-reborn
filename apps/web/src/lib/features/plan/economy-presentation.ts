@@ -67,6 +67,51 @@ export function economyPercent(strength: number): string {
  * site sends: 999%. */
 export const GAME_SHOWS_AT_MOST = 9.99;
 
+/** What the game would show of a strength that comes to so much. */
+export const asTheGameShows = (strength: number): number =>
+  Math.min(strength, GAME_SHOWS_AT_MOST);
+
+/** Beside a figure that stops there, and its parts that go on. */
+export const stopsWords = (parts: number): string =>
+  `The game shows no more than ${economyPercent(GAME_SHOWS_AT_MOST)}. The parts add up to ${economyPercent(parts)}.`;
+
+/**
+ * The strengths in a sentence of the engine's, which writes them as the
+ * rulebook does, in per cent: "a 0.8 link becomes 1.2" is "an 80% link becomes
+ * 120%". Only for a sentence whose decimals are all strengths.
+ */
+export const strengthsInPerCent = (sentence: string): string =>
+  sentence
+    .replace(/(?<![\w.])\d\.\d{1,2}(?!\.?\d|%)/gu, (strength) =>
+      economyPercent(Number(strength)),
+    )
+    .replace(/\ba (?=8\d*%)/gu, 'an ');
+
+/** The rules whose decimals are strengths. In the others a decimal is a
+ * version, a share or a number of people. */
+export const RULES_IN_STRENGTHS: ReadonlySet<string> = new Set([
+  'RB-0009',
+  'RB-0012',
+  'RB-0013',
+  'RB-0015',
+  'RB-0016',
+  'RB-0019',
+  'RB-0028',
+]);
+
+/** A rule as a page says it. The guide's own words, its quote, stay as they
+ * are in the guide. */
+export function ruleSaid(rule: {
+  id: string;
+  title: string;
+  statement: string;
+}): { title: string; statement: string } {
+  const said = RULES_IN_STRENGTHS.has(rule.id)
+    ? strengthsInPerCent
+    : (sentence: string) => sentence;
+  return { title: said(rule.title), statement: said(rule.statement) };
+}
+
 /**
  * Where an economy's parts add up to more than the game shows, what they add
  * up to; null for every other. The figure stops at 999% as the game's does,
@@ -291,7 +336,8 @@ export function groupEconomyNotes(
 ): GroupedEconomyNotes {
   const listed: EconomyNoteV1[] = [];
   const counts = new Map<string, number>();
-  for (const note of notes) {
+  for (const engines of notes) {
+    const note = { ...engines, message: strengthsInPerCent(engines.message) };
     if (note.code.startsWith('unknown_')) {
       counts.set(note.message, (counts.get(note.message) ?? 0) + 1);
     } else {

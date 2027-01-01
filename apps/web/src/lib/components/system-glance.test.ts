@@ -101,7 +101,7 @@ describe('the top of a system’s Overview', () => {
       ),
     );
     expect(within(top).getByRole('figure')).toHaveTextContent(
-      '2.6 Industrial, up to',
+      '260% Industrial, up to',
     );
     expect(top).toHaveTextContent('5 bodies 1 landable 2 ground slots');
     // It watches the answer the table asks for, and asks nothing itself.
