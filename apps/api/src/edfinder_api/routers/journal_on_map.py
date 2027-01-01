@@ -16,6 +16,7 @@ from edfinder_api.deps import get_pool
 from edfinder_api.journal import on_map, trips
 from edfinder_api.journal.flight_log import NotTheirs
 from edfinder_api.my_route import Fid
+from edfinder_api.routers.rare_stars import RareOfKind
 from edfinder_api.routers.v3_journal import NOT_YOUR_COMMANDER, TimeZone
 
 router = APIRouter(prefix="/api/v1/journal", tags=["v3-journal"])
@@ -48,6 +49,9 @@ class OnMapFirst(_Model):
 class OnMapFirsts(_Model):
     systems: int = Field(ge=0)
     bodies: int = Field(ge=0)
+    # Set for more days than the site looks up: a body found before these days and scanned again after this, before the
+    # scan was sold, is counted here as well.
+    looked_up_to: datetime | None = None
     # The newest first.
     shown: list[OnMapFirst]
 
@@ -84,6 +88,18 @@ class OnMapWorths(_Model):
     shown: list[OnMapWorth]
 
 
+class OnMapRareSystem(_Model):
+    system_id64: str
+    # Those of it they scanned: there can be more.
+    kinds: list[RareOfKind] = Field(min_length=1)
+
+
+class OnMapRare(_Model):
+    systems: int = Field(ge=0)
+    # The one they were in last first.
+    shown: list[OnMapRareSystem]
+
+
 class OnMapFound(_Model):
     first_day: date
     last_day: date
@@ -104,6 +120,8 @@ class OnMapFound(_Model):
     first: OnMapFirsts
     unfinished: OnMapUnfinished
     worth: OnMapWorths
+    # Systems with a rare star or an earth-like world that they scanned in these days.
+    rare: OnMapRare
 
 
 class OnMapTrip(_Model):

@@ -34,6 +34,8 @@ export type TargetStop = Readonly<{
   name: string;
   /** What it is worth is known to be there, or only can be. */
   known: boolean;
+  /** The class of the star they arrive at; none where it is not on record. */
+  main_star?: string | null;
   place?: Readonly<{ x: number; y: number; z: number }> | null;
   /** The planets that are left to do. */
   planets: readonly Readonly<{

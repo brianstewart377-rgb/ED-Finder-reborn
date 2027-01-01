@@ -2,8 +2,9 @@
 // the site's own, recorded (tests/test_journal_on_map.py); what is changed in it is said
 // here.
 import { describe, expect, it } from 'vitest';
-import type { JournalOnMap, OnMapFound } from '$lib/api/client';
+import type { JournalOnMap, OnMapFound, RareStars } from '$lib/api/client';
 import type { SignId } from '$lib/galaxy-map/marks/signs';
+import rareStars from '../../../../cypress/fixtures/journeys/rare-stars.json';
 import recorded from '../../../../cypress/fixtures/journeys/exploring.json';
 import {
   daysInWords,
@@ -15,6 +16,9 @@ import {
 } from './exploring-view';
 
 const FOUND = (recorded as unknown as JournalOnMap).found!;
+/** The site's own answers round Sol, and round Eta Carinae (tests/test_rare_stars.py). */
+const NEAR = rareStars.near as RareStars;
+const OUTSIDE = rareStars.outside as RareStars;
 const YU_P = '630496135763';
 const UU_F = '1195645015202';
 const NAME = FOUND.places[YU_P].name!;
@@ -35,6 +39,10 @@ const given = (
   here: 'You are here',
   span: THIRTY_DAYS,
   found: { ...FOUND, ...more },
+  near: OUTSIDE,
+  nearAsked: 'there',
+  nebulae: null,
+  nebulaeFailed: false,
   off: new Set(),
   room: 1,
   ...rest,
@@ -82,6 +90,8 @@ describe('the signs', () => {
       '2',
       '1',
       '1',
+      'not known',
+      null,
     ]);
   });
 
@@ -164,6 +174,17 @@ describe('what is not known is said', () => {
     );
   });
 
+  it('of more than 62 days: what may have been found before them', () => {
+    expect(
+      note('first', {
+        first: { ...FOUND.first, looked_up_to: '2026-03-04T12:00:00Z' },
+      }),
+    ).toBe(
+      'A body you found before these days counts here too, if you scanned it again after 4 March 2026 with its first scan still unsold.',
+    );
+    expect(note('first', {})).toBeNull();
+  });
+
   it('of what is not finished: no count of bodies, and more than was looked at', () => {
     expect(
       note('unfinished', {
@@ -197,6 +218,8 @@ describe('what is not known is said', () => {
       null,
       null,
       null,
+      null,
+      null,
     ]);
     expect([shown.lightYears, shown.firsts, shown.days]).toEqual([
       '…',
@@ -205,6 +228,122 @@ describe('what is not known is said', () => {
     ]);
     // Where they are is known, and shown.
     expect(signed(shown, 'me')).toEqual([ME.id64]);
+  });
+});
+
+describe('rare stars and worlds', () => {
+  const DWARF = NEAR.shown[1].system_id64;
+  const SOL = { ...ME, id64: NEAR.shown[0].system_id64, name: 'Sol' };
+  const there = { me: { ...SOL, x: 0, y: 0, z: 0 }, near: NEAR };
+  const own = {
+    rare: {
+      systems: 1,
+      shown: [
+        {
+          system_id64: UU_F,
+          kinds: [
+            { kind: 'black-hole' as const, many: 1, arrival: true },
+            { kind: 'earth-like' as const, many: 1, arrival: false },
+          ],
+        },
+      ],
+    },
+  };
+
+  it('have a sign for each kind, from the list and from their own scans', () => {
+    const shown = view(own, there);
+    expect(signed(shown, 'white-dwarf')).toEqual([DWARF]);
+    expect(signed(shown, 'black-hole')).toEqual([UU_F]);
+    expect(signed(shown, 'earth-like')).toEqual([SOL.id64, UU_F]);
+    expect(row(shown, 'rare')).toMatchObject({ count: '3' });
+    // Each with its own star under it, in the class of it, and theirs once.
+    const stars = shown.drawing.systems.map(({ system }) => system);
+    expect(stars.filter(({ id64 }) => id64 === SOL.id64)).toEqual([
+      expect.objectContaining({ star: 'G (White-Yellow) Star' }),
+    ]);
+    expect(stars.find(({ id64 }) => id64 === DWARF)).toMatchObject({
+      name: 'LP 634-1',
+      star: 'White Dwarf (DA) Star',
+    });
+    expect(shown.rare.map(({ sign, words }) => [sign, words])).toEqual([
+      ['earth-like', '2 Earth-like worlds · here'],
+      ['white-dwarf', 'White dwarf · 37.9 ly'],
+      ['black-hole', expect.stringMatching(/^Black hole · [\d,]+ ly$/u)],
+    ]);
+    expect(shown.lines.get(DWARF)!.map(({ title }) => title)).toEqual([
+      'White dwarf',
+    ]);
+    expect(shown.todo.get(DWARF)).toMatch(/Risky/u);
+    expect(shown.all.at(-1)!.systems).toHaveLength(3);
+  });
+
+  it('go with their line of the key, and then nothing is said of a list', () => {
+    const shown = view(own, {
+      ...there,
+      near: null,
+      nearAsked: 'waiting',
+      off: new Set(['rare']),
+    });
+    for (const sign of ['white-dwarf', 'black-hole', 'earth-like'] as const)
+      expect(signed(shown, sign)).toEqual([]);
+    expect(shown.rare).toEqual([]);
+    expect(row(shown, 'rare')).toMatchObject({ count: '', note: null });
+  });
+
+  it('with no sign it never says that there is none', () => {
+    const count = (rest: Partial<ExploringGiven>) =>
+      row(view({}, rest), 'rare').count;
+    const empty = { ...NEAR, systems: 40, totals: [], shown: [] };
+    expect(count({ ...there, near: empty })).toBe('none known');
+    expect(count({ near: OUTSIDE })).toBe('not known');
+    expect(count({ near: { ...OUTSIDE, kept: false } })).toBe('not known');
+    expect(count({ near: null, nearAsked: 'failed' })).toBe('not known');
+    // Not before there is an answer.
+    expect(count({ near: null, nearAsked: 'waiting' })).toBeNull();
+  });
+
+  it('what is to be done in the system comes before that it is rare', () => {
+    const shown = view({
+      rare: {
+        systems: 1,
+        shown: [
+          {
+            system_id64: YU_P,
+            kinds: [{ kind: 'neutron', many: 1, arrival: true }],
+          },
+        ],
+      },
+    });
+    expect(shown.todo.get(YU_P)).toMatch(/^Map D 1/u);
+    expect(shown.lines.get(YU_P)!.at(-1)!.title).toBe('Neutron star');
+  });
+});
+
+describe('the names of nebulae', () => {
+  const nebulae = [
+    { words: 'Orion Nebula', radius: 30, at: [594, -432, -1072] as const },
+    {
+      words: 'Eta Carina Nebula',
+      radius: 108,
+      at: [8582, -141, 2706] as const,
+    },
+  ];
+  it('are on the map, with the nearest told, and go with their line', () => {
+    const shown = view({}, { nebulae });
+    expect(shown.marks.labels).toEqual(nebulae);
+    expect(row(shown, 'nebulae')).toMatchObject({
+      count: '2',
+      note: 'The nearest to you: Eta Carina Nebula, 1,326 ly.',
+    });
+    expect(
+      view({}, { nebulae, off: new Set(['nebulae']) }).marks.labels,
+    ).toEqual([]);
+  });
+  it('that could not be read are said to be', () => {
+    expect(row(view({}, { nebulaeFailed: true }), 'nebulae')).toMatchObject({
+      count: 'not read',
+      note: 'Just now the map’s names could not be read.',
+    });
   });
 });
 

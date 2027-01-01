@@ -250,16 +250,40 @@ describe('the signs', () => {
     expect(groupOf(YU_P)).not.toEqual(groupOf(YR_U));
     const colours = drawing.groups.map(({ color }) => color.join());
     expect(new Set(colours).size).toBe(colours.length);
-    // A target's answer says which star its life goes by, and that can be another.
-    const [target] = view({
+    // A target kept in the browser from before the site said its main star has none, and
+    // the star its life goes by can be another.
+    const kept = {
       onMap: null,
       holding: null,
-    }).drawing.systems.filter(({ system }) => system.name === YU_P);
+      passed: null,
+      targets: STOPS.map((stop) => ({ ...stop, main_star: undefined })),
+    };
+    const [target] = view(kept).drawing.systems.filter(
+      ({ system }) => system.name === YU_P,
+    );
     expect(target.system.star).toBeNull();
     // It is grey: no colour of a class it may not have.
-    const grey = view({ onMap: null, holding: null }).drawing.groups;
+    const grey = view(kept).drawing.groups;
     expect(drawing.groups.length).toBeGreaterThan(1);
     expect(grey.map(({ color }) => color.join())).toEqual(['178,186,198']);
+  });
+
+  it('has the main star of a target and of life flown past, as their answers say it', () => {
+    const shown = view({ onMap: null, holding: null });
+    const starOf = (id64: string) =>
+      shown.drawing.systems.find(({ system }) => system.id64 === id64)!.system
+        .star;
+    const stops = found.stops.slice(0, 10);
+    expect(stops.every(({ main_star }) => main_star)).toBe(true);
+    for (const { system, main_star } of stops)
+      expect(starOf(system.id64)).toBe(main_star);
+    const flown = passed.planets.find(
+      ({ system }) =>
+        !stops.some((stop) => stop.system.id64 === system.id64) &&
+        shown.marks.marks.some(({ id64 }) => id64 === system.id64),
+    )!;
+    expect(flown.main_star).toBeTruthy();
+    expect(starOf(flown.system.id64)).toBe(flown.main_star);
   });
 });
 

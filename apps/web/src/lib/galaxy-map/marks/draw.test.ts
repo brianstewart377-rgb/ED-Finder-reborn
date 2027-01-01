@@ -439,6 +439,73 @@ describe('the board that points to the nearest buyer', () => {
   });
 });
 
+describe('the names of nebulae', () => {
+  const nebula = (words: string, [x, z]: [number, number], radius: number) => ({
+    words,
+    radius,
+    at: [x, 0, z] as const,
+  });
+  const ORION = nebula('Orion Nebula', [-60, 0], 30);
+  it('are where the map draws one, and not where it draws none', () => {
+    expect(draw(only([], { labels: [ORION] })).words).toEqual(['Orion Nebula']);
+    // Too small for the map to draw it from here.
+    expect(
+      draw(only([], { labels: [{ ...ORION, radius: 0.3 }] })).words,
+    ).toEqual([]);
+    // From further out the map draws no nebula at all.
+    const far = { ...VIEW, distance: 21_000 };
+    const huge = { ...ORION, radius: 200 };
+    expect(draw(only([], { labels: [huge] }), { view: far }).words).toEqual([]);
+    expect(
+      draw(only([], { labels: [huge] }), { view: { ...far, distance: 19_000 } })
+        .words,
+    ).toEqual(['Orion Nebula']);
+  });
+  it('give way to the names of systems, and to one another, the largest first', () => {
+    const here = only([mark('1', [-60, 0], 'target', { named: true })], {
+      labels: [nebula('Small', [-60, 0], 5), ORION],
+    });
+    const { said } = draw(here);
+    expect(said.map(({ text }) => text)).toEqual(
+      expect.arrayContaining(['System 1', 'Orion Nebula']),
+    );
+    for (const [n, one] of said.entries())
+      for (const other of said.slice(n + 1))
+        expect(apart(one.box, other.box), `${one.text} ${other.text}`).toBe(
+          true,
+        );
+    const both = draw(
+      only([], { labels: [nebula('Small', [-60, 0], 5), ORION] }),
+    );
+    expect(both.words[0]).toBe('Orion Nebula');
+  });
+  it('are not more than can be read', () => {
+    const many = Array.from({ length: 40 }, (_, n) =>
+      nebula(`N${n}`, [(n % 8) * 40 - 140, Math.floor(n / 8) * 40 - 80], 20),
+    );
+    expect(draw(only([], { labels: many })).words).toHaveLength(16);
+  });
+});
+
+it('rare stars stand on the way, and beside another sign that is there', () => {
+  const far = { ...VIEW, distance: 5_000 };
+  const on = projector(far, SCREEN);
+  const at = placeSigns(
+    [
+      mark('1', [0, 0], 'neutron'),
+      mark('2', [0, 0], 'white-dwarf', { rank: 2 }),
+      mark('3', [900, 0], 'black-hole', { rank: 3 }),
+    ],
+    on,
+    SCREEN,
+    false,
+    null,
+  );
+  expect(at.map(({ x, y }) => [x, y])[0]).toEqual([500, 350]);
+  expect(at[2].y).toBeCloseTo(at[2].foot.y);
+  expect(Math.hypot(at[1].x - at[0].x, at[1].y - at[0].y)).toBeGreaterThan(18);
+});
+
 describe('the ground round the places that sell a claim', () => {
   const reach = (x: number, soon = false) => ({
     at: [x, 0, 0] as const,

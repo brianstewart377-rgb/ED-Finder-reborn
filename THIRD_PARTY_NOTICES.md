@@ -241,6 +241,10 @@ library's own third-party notices. ED-Finder is a noncommercial, invite-only
 fan project; a commercial use would need new permission from the licensor and
 from every holder the library's notices name.
 
+The names of nebulae in the map's Exploring view are the library's own, read in the
+browser from the file it draws them from (`galaxy-map/nebula-names.ts`). No copy of them
+is in this repository.
+
 The library draws the game's galaxy: its nebula art, galaxy pictures and marker
 shapes are Frontier Developments plc's, used by the library under Frontier's
 noncommercial media rules (see "Frontier Developments fan-media boundary"

@@ -21,6 +21,7 @@ import httpx
 import pytest
 
 from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
+from tests.test_can_claim import records  # noqa: E402
 from tests.test_flight_log_database import MINUTES_APART, long_records  # noqa: E402, F401
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
 from tests.test_journal_year import commander, read as read_year  # noqa: E402
@@ -73,7 +74,7 @@ def chosen(lines: list[dict], days: on_map.Days, zone: str = "UTC") -> list[dict
             **row, "payload": kept if row["event_type"] in flight_log.JUMPS else None,
             "body": bool({"StarType", "PlanetClass"} & set(kept)), "new": f.found_by_nobody(kept),
             "detailed": kept.get("ScanType") == "Detailed" and kept.get("DistanceFromArrivalLS") != 0,
-            "star": kept.get("StarType") if kept.get("DistanceFromArrivalLS") == 0 else None,
+            "star": kept.get("StarType") if kept.get("DistanceFromArrivalLS") == 0 else None, "star_type": kept.get("StarType"),
             "world": {"name": kept.get("BodyName"), "planet_class": kept.get("PlanetClass"),
                       "terraform_state": kept.get("TerraformState"), "earth_masses": kept.get("MassEM"),
                       "was_discovered": kept.get("WasDiscovered"), "was_mapped": kept.get("WasMapped"),
@@ -173,6 +174,52 @@ def test_worth_a_map_until_somebody_mapped_it():
     had = f.scan(f.YU_P, 31, "2026-12-21T09:00:00Z", **{**WATER, **FSS, "WasDiscovered": True, "WasMapped": True})
     assert read([*MINE, had])["worth"]["planets"] == 0
     assert read(MINE, everybodys=[*MINE, {**had, "timestamp": "2027-01-21T09:00:00Z"}])["worth"]["planets"] == 0
+
+
+# Thaile HW-V e2-7, a real system: its star is a neutron star, and its planet 6 is earth-like.
+THAILE = records()[31639717276]
+THERE = {"StarSystem": THAILE["name"], "SystemAddress": THAILE["id64"]}
+
+
+def came_to(when: str) -> dict:
+    """PUT TOGETHER: a jump to it."""
+    return {"timestamp": when, "event": "FSDJump", **THERE, "StarPos": [THAILE["coords"][axis] for axis in "xyz"],
+            "JumpDist": 30.1, "FuelUsed": 1.9, "FuelLevel": 14.1}
+
+
+def scanned(kind: str, when: str, **more) -> dict:
+    """The real scan of a star or a planet, CHANGED to the body of this kind there."""
+    body = next(one for one in THAILE["bodies"] if one.get("subType") == kind)
+    return j.changed(j.STAR if body["type"] == "Star" else j.PLANET, when, **{
+        **THERE, "BodyID": body["bodyId"], "BodyName": body["name"], "DistanceFromArrivalLS": body["distanceToArrival"],
+        "WasDiscovered": True, "WasMapped": True, **more})
+
+
+NEUTRON = scanned("Neutron Star", "2026-12-20T23:10:10Z", StarType="N")
+EARTH_LIKE = scanned("Earth-like world", "2026-12-20T23:12:00Z", PlanetClass="Earthlike body", TerraformState="")
+
+
+def test_a_rare_star_or_an_earth_like_they_scanned_is_named_with_its_place():
+    assert read(MINE)["rare"] == {"systems": 0, "shown": []}
+    ours = str(THAILE["id64"])
+    found = read([*MINE, came_to("2026-12-20T23:10:00Z"), NEUTRON, EARTH_LIKE])
+    assert found["rare"] == {"systems": 1, "shown": [{"system_id64": ours, "kinds": [
+        {"kind": "neutron", "many": 1, "arrival": True}, {"kind": "earth-like", "many": 1, "arrival": False}]}]}
+    assert (found["places"][ours]["name"], found["places"][ours]["star"]) == (THAILE["name"], "N")
+    # A second one, far from where they arrive, and the same one scanned again.
+    further = {**NEUTRON, "timestamp": "2026-12-20T23:13:00Z", "BodyID": 9, "DistanceFromArrivalLS": 900.5, "StarType": "DA"}
+    again = {**NEUTRON, "timestamp": "2026-12-20T23:14:00Z"}
+    assert read([*MINE, came_to("2026-12-20T23:10:00Z"), NEUTRON, further, again])["rare"]["shown"][0]["kinds"] == [
+        {"kind": "neutron", "many": 1, "arrival": True}, {"kind": "white-dwarf", "many": 1, "arrival": False}]
+    # Where they only came to it and scanned nothing it is not told.
+    assert read([*MINE, came_to("2026-12-20T23:10:00Z")])["rare"]["systems"] == 0
+
+
+def test_no_more_rare_stars_than_the_map_can_show_and_the_last_first(monkeypatch):
+    monkeypatch.setattr(on_map, "SHOWN_MAX", 1)
+    other = {**f.arrival(f.ETA, "2026-12-20T22:16:00Z", "D")}
+    found = read([*MINE, other, came_to("2026-12-20T23:10:00Z"), NEUTRON])["rare"]
+    assert found["systems"] == 2 and [one["system_id64"] for one in found["shown"]] == [str(THAILE["id64"])]
 
 
 def test_each_system_that_has_a_sign_has_its_place_and_star():
@@ -284,6 +331,21 @@ def test_every_new_body_of_a_short_time_is_looked_up_whatever_month_it_is_in():
     asyncio.run(on_map._read(pool, uuid.uuid4(), uuid.uuid4(), on_map.Days(november.first, december.last), "UTC"))
     new = {(one["system_id64"], one["body_id"]) for one in chosen(MINE, december) if one["new"] and one["body"]}
     assert len(new) == 9 and pool.looked_up == new
+
+
+def test_of_more_than_62_days_it_says_from_when_on_a_body_may_have_been_known(monkeypatch):
+    """What they scanned after that is not looked up, so that a year is not one look for each body."""
+    year = on_map.Days(dt.date(2026, 10, 1), dt.date(2026, 12, 31))
+    first, last = on_map.Days(year.first, dt.date(2026, 10, 31)), on_map.Days(dt.date(2026, 12, 1), year.last)
+    def ask(began: str, *more: dict) -> dict:
+        begun = chosen([f.jump(f.HOME, f.ETA, began)], first)
+        answers = {first.first: begun, last.first: chosen([*MINE, *more], last)}
+        return asyncio.run(on_map._read(Pool(answers), uuid.uuid4(), uuid.uuid4(), year, "UTC")).answer["first"]
+    assert ask("2026-10-10T20:00:00Z")["looked_up_to"] == dt.datetime(2026, 12, 11, 20, tzinfo=dt.UTC)
+    # Every new body is of the first 62 days: each was looked up, so nothing has to be said.
+    assert ask("2026-10-30T20:00:00Z")["looked_up_to"] is None
+    # Nor of one that was looked up and is scanned a second time later.
+    assert ask("2026-10-30T20:00:00Z", f.scan(f.YU_P, 33, "2026-12-31T20:30:00Z", **f.NEW))["looked_up_to"] is None
 
 
 def test_with_no_jump_in_those_days_they_are_where_the_last_one_took_them():

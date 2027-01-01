@@ -97,6 +97,7 @@
         "id64": "2955340163681",
         "name": "Stock 14 Sector RJ-P b6-1"
       },
+      "main_star": "M6",
       "distance_ly": 46.2,
       "jumps": 2,
       "planets_known": 9,
@@ -187,6 +188,7 @@
         "id64": "94589916466",
         "name": "Stock 14 Sector MS-T c3-0"
       },
+      "main_star": "K5",
       "distance_ly": 0.0,
       "jumps": 0,
       "planets_known": 7,
@@ -389,6 +391,7 @@
         "id64": "492855872155",
         "name": "Stock 14 Sector GW-W d1-14"
       },
+      "main_star": "F6",
       "distance_ly": 15.1,
       "jumps": 1,
       "planets_known": 24,
@@ -548,6 +551,7 @@
         "id64": "1248770116251",
         "name": "Stock 14 Sector GW-W d1-36"
       },
+      "main_star": "F5",
       "distance_ly": 26.8,
       "jumps": 1,
       "planets_known": 7,
@@ -638,6 +642,7 @@
         "id64": "2293546095922",
         "name": "Stock 14 Sector JX-T c3-8"
       },
+      "main_star": "K2",
       "distance_ly": 36.6,
       "jumps": 2,
       "planets_known": 4,
@@ -728,6 +733,7 @@
         "id64": "458512911003",
         "name": "Graea Eork JO-X d2-13"
       },
+      "main_star": "A9",
       "distance_ly": 43.2,
       "jumps": 2,
       "planets_known": 3,
