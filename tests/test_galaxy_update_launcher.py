@@ -1532,8 +1532,8 @@ def test_with_it_off_every_run_says_so_and_the_third_night_is_a_failed_run(spans
     assert second[0] == 0 and "This is night 2 of that." in second[1][0]
     assert third[0] == 1 and "This is night 3 of that." in third[1][0]
     assert third[1][1] == (
-        "FAILED: the Find-row update has been switched off for 3 nights. Find shows every system as it was on "
-        "2026-11-12. To switch it on, make the line in %s read EDFINDER_GALAXY_SCORES=on (or take the line out: "
+        "FAILED: the Find-row update has been switched off for 3 nights. Find has not been brought up to date "
+        "since 2026-11-12. To switch it on, make the line in %s read EDFINDER_GALAXY_SCORES=on (or take the line out: "
         "on is the usual setting). The next run then works through everything that has waited."
         % (tool.HERE / "deploy.conf"))
     assert fourth[0] == 1 and "for 4 nights" in fourth[1][1]

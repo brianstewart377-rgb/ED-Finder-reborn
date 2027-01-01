@@ -1049,8 +1049,8 @@ def find_rows_switched_off(settings: Settings, today: date) -> int:
         say("If it is off on purpose, there is nothing to do; from night %d this run counts as failed, "
             "so that it is not forgotten." % SCORES_OFF_NIGHTS)
         return 0
-    say("FAILED: the Find-row update has been switched off for %d nights. Find shows every system as it "
-        "was on %s. To switch it on, make the line in %s read EDFINDER_GALAXY_SCORES=on (or take the line "
+    say("FAILED: the Find-row update has been switched off for %d nights. Find has not been brought up to "
+        "date since %s. To switch it on, make the line in %s read EDFINDER_GALAXY_SCORES=on (or take the line "
         "out: on is the usual setting). The next run then works through everything that has waited."
         % (len(nights), nights[0], HERE / "deploy.conf"))
     return 1
