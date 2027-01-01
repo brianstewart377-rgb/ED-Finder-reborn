@@ -339,6 +339,10 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
         if wiring._life is not None:
             wiring._life.follow(fid)
     wiring._now_in(entry)
+    if is_beta and fid and wiring._follower is not None:
+        # The journals are read here by themselves (edfinder_follow.py), and know a beta by what the
+        # file says. EDMC's own word for it is obeyed as well.
+        wiring._follower.edmc_says_beta(fid)
     if wiring._srv is not None and not is_beta:
         try:
             wiring._srv.entry(entry)
