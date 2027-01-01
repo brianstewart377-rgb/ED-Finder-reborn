@@ -11,6 +11,7 @@ import type {
 import type { Id64 } from '$lib/domain/id64';
 import { ago } from '$lib/words/ago';
 import { inARow } from '$lib/words/in-a-row';
+import { dayInYear } from '$lib/words/on-day';
 import { ANYBODY, type MayClaim } from './who-may-claim';
 
 /** How far a claim reaches from the place that sells it, for the words that
@@ -49,24 +50,14 @@ export interface ClaimLine {
   commander?: string;
 }
 
-const DAY: Intl.DateTimeFormatOptions = {
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC',
-};
-
-/** "3 December", with the year when it is not this one. */
+/** "3 December", with the year when it is not this one, by the game's clock. */
 export function dayOf(
   iso: string | null | undefined,
   nowMs: number,
 ): string | null {
   const when = iso ? new Date(iso) : null;
   if (!when || Number.isNaN(when.getTime())) return null;
-  const thisYear = when.getUTCFullYear() === new Date(nowMs).getUTCFullYear();
-  return when.toLocaleDateString(
-    LANGUAGE,
-    thisYear ? DAY : { ...DAY, year: 'numeric' },
-  );
+  return dayInYear(when, new Date(nowMs), 'UTC');
 }
 
 /** "4.8 ly", "114 ly", "4,993 ly". */

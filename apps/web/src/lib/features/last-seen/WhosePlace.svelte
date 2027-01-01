@@ -1,7 +1,8 @@
 <script lang="ts">
   // Whose place the page goes by: whoever plays, or one of the member's two
   // commanders, each with that they play or when they were last seen. Not there
-  // with one.
+  // with one. One of whom no system is known has no key: "Whoever is playing" is
+  // theirs while they play, and the other one's name is how to take that place.
   import Switch from '$lib/components/kit/Switch.svelte';
   import { lastHeard } from './last-seen';
   import type { LastSeen } from './last-seen.svelte';
@@ -33,7 +34,7 @@
   );
 </script>
 
-{#if each.length > 1}
+{#if each.length > 1 || (each.length === 1 && where.without.length > 0)}
   <div class="whose-place" data-testid="whose-place">
     <Switch
       label="Whose place to start from"

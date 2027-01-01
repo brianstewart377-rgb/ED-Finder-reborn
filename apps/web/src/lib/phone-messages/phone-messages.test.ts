@@ -486,7 +486,7 @@ describe('elsewhere', () => {
     expect(row).toHaveTextContent('Android, Chrome, since 27 December');
     await fireEvent.click(
       within(row).getByRole('button', {
-        name: 'Send a test to Android, Chrome',
+        name: 'Test: send a message to Android, Chrome',
       }),
     );
     await waitFor(() =>
@@ -496,8 +496,16 @@ describe('elsewhere', () => {
     );
     await nothingWrong();
     const off = within(row).getByRole('button', {
-      name: 'No more messages on Android, Chrome',
+      name: 'Off: no more messages on Android, Chrome',
     });
+    // A voice says what is written on a key: each name begins with it.
+    for (const key of within(row).getAllByRole('button')) {
+      const written = key.textContent.trim();
+      expect(['Test', 'Off']).toContain(written);
+      expect(key.getAttribute('aria-label')).toMatch(
+        new RegExp(`^${written}: `, 'u'),
+      );
+    }
     await waitFor(() => expect(off).toBeEnabled());
     await fireEvent.click(off);
     await waitFor(() => expect(there).toEqual([]));

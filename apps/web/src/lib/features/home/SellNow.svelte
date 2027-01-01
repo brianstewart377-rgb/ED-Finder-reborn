@@ -49,9 +49,13 @@
 
   const account = $derived($auth.user?.account_id ?? '');
   const lastSeen = createLastSeen();
-  /** Of the one who carries it. Where more than one does it is one of them. */
+  /** Of the one who carries it. Where more than one does it is one of them: the
+   * one the page goes by, and where that one has no known system the other one,
+   * by name, and never a distance with no name on it. */
   const from = $derived(
-    commander === null ? lastSeen.chosen : lastSeen.of(commander),
+    commander === null
+      ? (lastSeen.chosen ?? (lastSeen.noPlace ? lastSeen.of(null) : null))
+      : lastSeen.of(commander),
   );
   const where = createQuery(() => {
     // Read here, not in `queryFn`: what that reads, the subscription goes with,

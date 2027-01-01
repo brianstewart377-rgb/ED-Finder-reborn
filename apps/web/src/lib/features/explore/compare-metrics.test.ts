@@ -302,6 +302,78 @@ describe("Compare with Find by economy: each system's economies side by side", (
     );
   });
 
+  it('marks each economy of a pair by itself, so two systems can each have a "best"', () => {
+    const marks = (
+      list: 'industrial-refinery-near-sol' | 'hightech-tourism-band',
+      ...names: string[]
+    ) => {
+      const { results } = recorded(list);
+      const economies =
+        list === 'hightech-tourism-band'
+          ? ['HighTech', 'Tourism']
+          : ['Industrial', 'Refinery'];
+      const two = names.map((name) =>
+        results.find((one) => one.name === name)!,
+      );
+      return buildCompareRows(
+        two.map(({ id64, name }) => entry(id64, { name })),
+        {
+          looking: { economies, order: 'strongest' } as LookedFor,
+          economies: Object.fromEntries(
+            two.map(({ id64, card }) => [
+              id64,
+              available({ ...LP_634_1_ECONOMIES, asked: card }),
+            ]),
+          ),
+        },
+      )
+        .slice(1, 3)
+        .map(({ label, cells }) => [label, ...cells.map((cell) => cell.best)]);
+    };
+    expect(marks('hightech-tourism-band', 'Eol Prou GG-Y f32')[0][0]).toBe(
+      'High Tech',
+    );
+    // Find lists the first of these two above the second: its weaker economy
+    // goes to 4.8, the other's to 3.8. Each goes further in one of the two.
+    expect(
+      marks(
+        'industrial-refinery-near-sol',
+        'Col 285 Sector OC-V d2-86',
+        'Col 285 Sector NU-C b27-10',
+      ),
+    ).toEqual([
+      ['Industrial', true, false],
+      ['Refinery', false, true],
+    ]);
+    // Level in one and ahead in the other: one mark, at the one Find lists first.
+    expect(
+      marks(
+        'industrial-refinery-near-sol',
+        'Col 285 Sector GD-F b26-1',
+        'Pegasi Sector ZF-O b6-0',
+      ),
+    ).toEqual([
+      ['Industrial', false, false],
+      ['Refinery', true, false],
+    ]);
+    // Every two systems of both lists, side by side: the one Find lists lower
+    // never has a mark while the one above it has none.
+    for (const list of [
+      'industrial-refinery-near-sol',
+      'hightech-tourism-band',
+    ] as const) {
+      const names = recorded(list).results.map(({ name }) => name!);
+      names.forEach((first, at) =>
+        names.slice(at + 1).forEach((lower) => {
+          const [one, other] = marks(list, first, lower);
+          const has = (place: 1 | 2) =>
+            one[place] === true || other[place] === true;
+          expect(has(2) && !has(1), `${first} above ${lower}`).toBe(false);
+        }),
+      );
+    }
+  });
+
   it('after Purest names the purest body, and calls none the best that has more beside it', () => {
     const looking: LookedFor = { ...EXTRACTION, order: 'purest' };
     // By Strongest it is 11.4 at body 6, with two more economies at the port.

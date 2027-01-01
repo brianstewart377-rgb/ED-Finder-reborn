@@ -552,7 +552,7 @@ def test_a_locking_failure_never_stops_the_sign_in_and_leaves_no_key_in_the_log(
     assert back.status_code == 302 and where_it_went(back) == {"carrier": ["failed"]}
     assert settings.auth_session_cookie_name in back.headers.get("set-cookie", "")
     assert kept(database, account) == []
-    assert "Frontier key could not be kept (RuntimeError)" in caplog.text
+    assert "Frontier key could not be kept (RuntimeError at " in caplog.text
     assert frontier.refresh not in caplog.text and frontier.refresh not in str(back.headers)
 
 
@@ -569,7 +569,7 @@ def test_a_failing_write_never_stops_the_sign_in_and_leaves_no_key_in_the_log(da
 
     back = through_the_routes(database, scenario)
     assert where_it_went(back) == {"carrier": ["failed"]}
-    assert "Frontier key could not be kept (PostgresError)" in caplog.text
+    assert "Frontier key could not be kept (PostgresError at " in caplog.text
     assert frontier.refresh not in caplog.text
     assert kept(database, account) == []
 

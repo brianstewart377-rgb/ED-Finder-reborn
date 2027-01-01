@@ -21,6 +21,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -83,7 +84,7 @@ def test_a_cache_that_is_away_is_a_miss_that_is_counted_and_said(cache_counts, c
     assert cache_counts["cache_errors"] == 2
     said = [record.getMessage() for record in caplog.records]
     assert len(said) == 1, "two failures within a minute are one line in the log, not two"
-    assert "the cache could not be read (ConnectionError)" in said[0]
+    assert "the cache could not be read (ConnectionError at deps.py:" in said[0]
     assert "find:count:abc" not in said[0], "a key can be made from what a person searched for"
 
 
@@ -171,7 +172,10 @@ def test_a_sign_in_whose_name_lookup_fails_goes_ahead_and_the_log_says_why(front
     identity = _sign_in()
     assert identity, "the sign-in is not held up by the name"
     said = [record.getMessage() for record in caplog.records]
-    assert said == ["Frontier profile lookup failed (ConnectTimeout); signing in with no commander name"]
+    # The kind of error and the line of ours it came through; never its own words.
+    assert len(said) == 1 and re.fullmatch(
+        r"Frontier profile lookup failed \(ConnectTimeout at routers/auth\.py:\d+\); signing in with no commander name",
+        said[0]), said
 
 
 def test_a_sign_in_whose_name_lookup_is_refused_says_the_status(frontier, caplog):
@@ -292,8 +296,8 @@ def test_a_cache_that_was_away_at_the_start_is_picked_up_without_a_restart(monke
     # A little longer each time, so a cache that stays away is not hammered.
     assert waits == [1.0, 2.0, 4.0, 8.0]
     said = [record.getMessage() for record in caplog.records]
-    assert said[:3] == ["the cache is still away (ConnectionError); trying again in %d s" % wait
-                        for wait in (2, 4, 8)]
+    assert [re.sub(r"deps\.py:\d+", "deps.py", line) for line in said[:3]] == [
+        "the cache is still away (ConnectionError at deps.py); trying again in %d s" % wait for wait in (2, 4, 8)]
     assert "the cache was reached after the API had started without it" in said[3]
     assert not any("secret" in line for line in said), "the connection's address is never logged"
 

@@ -14,6 +14,7 @@
   import MyData from '$lib/components/MyData.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import SignInKey from '$lib/components/SignInKey.svelte';
   import SignOutKey from '$lib/components/SignOutKey.svelte';
   import WhereSignedIn from '$lib/components/WhereSignedIn.svelte';
 
@@ -54,8 +55,8 @@
     <SiteAway />
   {:else}
     <Nothing title="Sign in to manage your account">
-      Use the sign-in button above to continue with Frontier. You can use Find,
-      Map, System and Plan without signing in.
+      You can use Find, Map, System and Plan without signing in.
+      {#snippet keys()}<SignInKey />{/snippet}
     </Nothing>
   {/if}
 </main>

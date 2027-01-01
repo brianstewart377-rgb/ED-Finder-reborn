@@ -13,10 +13,15 @@ from __future__ import annotations
 import calendar
 import hashlib
 import json
+import logging
 import math
+import os
 import re
 import time
 from typing import Any, Optional
+
+plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 # The kinds of journal event sent: those ED-Finder does something with. Its own
 # list (apps/api/src/edfinder_api/haul/readings.py) has five more, which plugins
@@ -259,6 +264,35 @@ def _words(value: Any) -> Optional[str]:
     return value.strip(JS_SPACE) or None if isinstance(value, str) else None
 
 
+# The game's own word for a test version, in the version its journal gives: EDMC goes by the same two.
+TEST_VERSIONS = ("alpha", "beta")
+
+
+def from_a_beta(entry: dict) -> bool:
+    """Whether this line says that its journal is of the game's beta, whatever the file is called."""
+    version = entry.get("gameversion")
+    return (entry.get("event") in ("Fileheader", "LoadGame") and isinstance(version, str)
+            and any(word in version.lower() for word in TEST_VERSIONS))
+
+
+# A line that could not be read is said once for its kind, and for so many kinds at most.
+EVENT_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}\Z")
+NOT_READ_MOST = 50
+_not_read: "set[tuple[str, str]]" = set()
+
+
+def not_read(entry: Any, failure: BaseException) -> None:
+    """A line of the journal made the plugin stumble. Its kind and what kind of mistake go in EDMC's log,
+    once; nothing the line holds does."""
+    kind = entry.get("event") if isinstance(entry, dict) else None
+    name = kind if isinstance(kind, str) and EVENT_NAME.fullmatch(kind) else "with no name of its own"
+    said = (name, type(failure).__name__)
+    if said in _not_read or len(_not_read) >= NOT_READ_MOST:
+        return
+    _not_read.add(said)
+    logger.warning("ED-Finder: a journal line %s could not be read (%s). It is left out; the lines after it are read", *said)
+
+
 class ExplorationFile:
     """One journal file read for exploration: whose it is, and its fingerprint
     so far. It is always read from its start and in order, or the fingerprint
@@ -274,6 +308,8 @@ class ExplorationFile:
         # A file that names two commanders, or one that cannot be read: the
         # upload leaves such a file out, and so does the plugin from there on.
         self.unclear = False
+        # The game's beta, by what the file says of itself or by what EDMC says: nothing of it is sent.
+        self.beta = False
         self.version: Optional[str] = None
         self.build: Optional[str] = None
         self.hash = hashlib.sha256()
@@ -289,6 +325,7 @@ class ExplorationFile:
         """The game writes this file in the place of that one, in the middle of a session, and
         need not say again whose it is."""
         self.fid, self.assumed, before.replaced = before.fid, before.fid is not None, True
+        self.beta = before.beta
 
     def read(self, data: bytes) -> "list[Exploration]":
         """Read the next whole lines of the file; what they hold to send."""
@@ -328,7 +365,12 @@ class ExplorationFile:
             return []
         if not isinstance(entry, dict):
             return []
-        event = self._event(entry, text, start)
+        self.beta = self.beta or from_a_beta(entry)
+        try:
+            event = self._event(entry, text, start)
+        except Exception as failure:  # noqa: BLE001 - one line, whatever it is: the rest of the file is still read
+            not_read(entry, failure)
+            event = None
         # After, as the page does: a line is dressed with what came before it.
         self.version = _words(entry.get("gameversion")) or self.version
         self.build = _words(entry.get("build")) or _words(entry.get("gamebuild")) or self.build
@@ -350,7 +392,7 @@ class ExplorationFile:
         self.over = kind == "Shutdown"
         fields = EXPLORED.get(kind) if isinstance(kind, str) else None
         at = entry.get("timestamp")
-        if (fields is None or self.fid is None or self.unclear
+        if (fields is None or self.fid is None or self.unclear or self.beta
                 or not isinstance(at, str) or not JOURNAL_TIME.fullmatch(at)):
             return None
         if kind == STATISTICS:

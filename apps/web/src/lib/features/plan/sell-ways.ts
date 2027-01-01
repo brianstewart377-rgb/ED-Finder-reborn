@@ -32,6 +32,16 @@ export const WHERE_WORDS: Readonly<Record<PlanSellWayV1['where'], string>> = {
   elsewhere: 'On other bodies',
 };
 
+/** A base in a star's belt counts at the star (cpe/economy.py `place_of`):
+ * its own builds go there, as nothing else is built in a belt. */
+const AT_STAR = 'At its star';
+
+/** Over a way: where its builds go. */
+export const whereWords = (
+  where: PlanSellWayV1['where'],
+  atStar = false,
+): string => (atStar && where === 'here' ? AT_STAR : WHERE_WORDS[where]);
+
 /** How many builds one way may take: cpe/sell.py tries no more (MOST_HERE and
  * MOST_ELSEWHERE). */
 export const MOST_TRIED: Readonly<Record<PlanSellWayV1['where'], number>> = {
@@ -39,23 +49,28 @@ export const MOST_TRIED: Readonly<Record<PlanSellWayV1['where'], number>> = {
   elsewhere: 8,
 };
 
-const REASONS: Readonly<
-  Record<NonNullable<PlanSellV1['cannot_here']>, string>
-> = {
-  only_on_ground: 'Only ports on the ground sell it.',
-  only_in_orbit: 'Only ports in orbit sell it.',
-  passes_its_goods_on:
-    'Builds here add to the bigger port at this body, not to this one.',
-  not_placed: 'Give this port a body first.',
-  no_room: 'On this body: no free slot for a build that would help.',
-  not_enough_room: 'On this body: not enough free slots.',
-  too_many_builds: `On this body: it would take more than ${MOST_TRIED.here} builds.`,
+const reasons = (
+  atStar: boolean,
+): Readonly<Record<NonNullable<PlanSellV1['cannot_here']>, string>> => {
+  const here = atStar ? AT_STAR : WHERE_WORDS.here;
+  return {
+    only_on_ground: 'Only ports on the ground sell it.',
+    only_in_orbit: 'Only ports in orbit sell it.',
+    passes_its_goods_on: atStar
+      ? 'Builds at its star add to the bigger port there, not to this one.'
+      : 'Builds here add to the bigger port at this body, not to this one.',
+    not_placed: 'Give this port a body first.',
+    no_room: `${here}: no free slot for a build that would help.`,
+    not_enough_room: `${here}: not enough free slots.`,
+    too_many_builds: `${here}: it would take more than ${MOST_TRIED.here} builds.`,
+  };
 };
 
-/** Why there is no way, here and on other bodies: a line each. */
-export function cannotWords(answer: PlanSellV1): string[] {
+/** Why there is no way, here and on other bodies: a line each. `atStar`: the
+ * port is a base in a star's belt. */
+export function cannotWords(answer: PlanSellV1, atStar = false): string[] {
   const lines: string[] = [];
-  if (answer.cannot_here) lines.push(REASONS[answer.cannot_here]);
+  if (answer.cannot_here) lines.push(reasons(atStar)[answer.cannot_here]);
   if (answer.cannot_elsewhere === 'too_many_builds')
     lines.push(
       `On other bodies: it would take more than ${MOST_TRIED.elsewhere} builds.`,
@@ -74,11 +89,13 @@ export function noWayWords(answer: PlanSellV1): string {
     : 'No way with the slots there are.';
 }
 
-/** "2 × Refinery hub at 4 a, 1 × Refinery hub at 5". */
+/** "2 × Refinery hub at 4 a, 1 × Refinery hub at 5". On the port's own body
+ * the body is not named; at the star of a base in its belt it is. */
 export function buildsWords(
   way: PlanSellWayV1,
   facilities: readonly PlanFacilityV1[],
   bodyName: (ref: string) => string,
+  atStar = false,
 ): string {
   const counts = new Map<string, number>();
   for (const build of way.builds) {
@@ -87,7 +104,9 @@ export function buildsWords(
       ? facilityName(facility, facilities)
       : build.facility_id;
     const line =
-      way.where === 'here' ? name : `${name} at ${bodyName(build.body_ref)}`;
+      way.where === 'here' && !atStar
+        ? name
+        : `${name} at ${bodyName(build.body_ref)}`;
     counts.set(line, (counts.get(line) ?? 0) + 1);
   }
   return [...counts].map(([line, count]) => `${count} × ${line}`).join(', ');

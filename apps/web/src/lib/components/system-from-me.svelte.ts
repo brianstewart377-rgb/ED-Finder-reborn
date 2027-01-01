@@ -9,7 +9,7 @@ import { signInEnded, whileOpen } from '$lib/api/while-open';
 import { auth } from '$lib/auth/auth';
 import { carrierSystem, seenWhen } from '$lib/features/haul/carrier-where';
 import { lightYears } from '$lib/features/haul/haul';
-import { lastHeard } from '$lib/features/last-seen/last-seen';
+import { lastHeard, whyNoPlace } from '$lib/features/last-seen/last-seen';
 import { createLastSeen } from '$lib/features/last-seen/last-seen.svelte';
 import { apart, type Place } from '$lib/spatial/apart';
 
@@ -53,6 +53,14 @@ export function createMyPlaces(wanted: () => boolean = () => true) {
       return one?.place
         ? { from: one.commander ?? 'you', place: one.place }
         : null;
+    },
+    /** The one the page goes by, of whom no system is known: no distance is from
+     * them, and none of another one's stands for theirs. */
+    get notKnown(): { from: string; why: string } | null {
+      const one = seen.noPlace;
+      if (!one) return null;
+      const { what, todo } = whyNoPlace(one, seen.now);
+      return { from: one.commander ?? 'you', why: `${what} ${todo}` };
     },
     awayFrom(place: Place | null): Away[] {
       if (!place) return [];

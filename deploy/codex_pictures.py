@@ -24,6 +24,13 @@ It ends after half an hour at the latest and carries on after the next update. W
 something goes wrong it says so in one line and ends well: there is only a picture
 missing.
 
+But pictures that stop coming altogether must not go unsaid. So every run ends with
+one line that says how many are here and when Canonn's list was last read, like the
+other jobs' last line. The list is read again every week. When it has not been read
+for two weeks, night after night has gone wrong: the run then ends as FAILED, and is
+reported like the other nightly jobs' (deploy/report_in.py, the last line of the unit;
+it sends nothing until the job's address has been saved on the machine).
+
 Settings are those of galaxy_update.py, beside this script. Standard library only.
 """
 from __future__ import annotations
@@ -52,7 +59,12 @@ MAKER = "/app/spansh_delta/codex_picture_maker.py"
 ROUNDS = 6
 MOST_SECONDS = 30 * 60
 STATUS_SQL = ("SELECT count(*), count(digest), coalesce(to_char(max(listed_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD'), ''), "
-              "coalesce(sum(octet_length(picture) + octet_length(thumb)), 0) FROM v3_state.codex_picture")
+              "coalesce(sum(octet_length(picture) + octet_length(thumb)), 0), "
+              "coalesce(floor(extract(epoch FROM now() - max(listed_at)) / 86400)::int::text, '') "
+              "FROM v3_state.codex_picture")
+# Canonn's list is read again every six and a half days (LIST_AGAIN in the job). Not
+# read for this many days, two readings have been missed: the pictures have stopped.
+LIST_STOPPED_DAYS = 14
 
 say = galaxy.say
 
@@ -144,24 +156,42 @@ def cmd_run(settings: galaxy.Settings) -> int:
                 shutil.rmtree(folder, ignore_errors=True)
     except (LeftOut, galaxy.UpdateError, OSError) as why:
         say("Pictures for the codex: left out this time: %s. The next night carries on." % why)
-    return 0
+    return how_it_stands(settings)
 
 
-def cmd_status(settings: galaxy.Settings) -> int:
+def how_it_stands(settings: galaxy.Settings) -> int:
+    """The last line of every run: how many are here, and when the list was last
+    read. 1, with the word FAILED, when it has not been read for two weeks."""
+    try:
+        days = cmd_status(settings)
+    except (galaxy.UpdateError, OSError) as why:
+        say("Pictures for the codex: how many are here could not be asked (%s)." % why)
+        return 0
+    if days is None or days < LIST_STOPPED_DAYS:
+        return 0
+    say("FAILED: Canonn's list of pictures has not been read for %d days, and it is read every week. The "
+        "pictures for My codex have stopped coming; the ones that are here are still shown. To see why: "
+        "sudo journalctl -u edfinder-codex-pictures.service --since '3 days ago' --no-pager -o cat | tail -40"
+        % days)
+    return 1
+
+
+def cmd_status(settings: galaxy.Settings) -> Optional[int]:
+    """Say how many are here. How many days ago the list was last read, where that is known."""
     try:
         rows = galaxy.query(settings, STATUS_SQL)
     except galaxy.UpdateError:
         rows = []
-    if not rows or len(rows[0]) != 4:
+    if not rows or len(rows[0]) != 5:
         say("There is no place for the codex's pictures in this database yet (migration 064).")
-        return 0
-    listed, there, read, size = rows[0]
+        return None
+    listed, there, read, size, days = rows[0]
     if listed == "0":
         say("Pictures for the codex: none yet. The first are fetched after the next galaxy update.")
-        return 0
+        return None
     say("Pictures for the codex: %s of %s are here, %.1f MB. Canonn's list was last read on %s." % (
         galaxy.thousands(there), galaxy.thousands(listed), int(size) / 1e6, read))
-    return 0
+    return int(days) if days.isdigit() else None
 
 
 def made_up_picture(width: int = 1920, height: int = 1080) -> bytes:
@@ -202,7 +232,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "try":
             return cmd_try(args.image)
         settings = galaxy.Settings()
-        return cmd_status(settings) if args.command == "status" else cmd_run(settings)
+        if args.command == "status":
+            cmd_status(settings)
+            return 0
+        return cmd_run(settings)
     except (LeftOut, galaxy.UpdateError) as error:
         say("FAILED: %s" % error)
         return 1
