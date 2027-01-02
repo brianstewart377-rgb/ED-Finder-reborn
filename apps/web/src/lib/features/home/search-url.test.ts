@@ -44,7 +44,7 @@ describe('home search URL', () => {
       const params = new URL(destination!, 'http://localhost').searchParams;
       const parsed = parseEconomySearchParams(params);
       expect(parsed).toEqual({
-        state: { on: true, economies: [economy], order: 'strongest' },
+        state: { on: true, economies: [economy], order: 'purest' },
         issues: [],
       });
       // The same address as choosing the economy on Find's own page.
