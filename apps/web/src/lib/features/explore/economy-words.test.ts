@@ -910,16 +910,16 @@ describe('the search, in words', () => {
       'Up to 250 ly from where people live · only what can be claimed now · the best 20,000 for Refinery',
     );
     expect(emptyWords({ ...refinery, ...sol(100), filtered: false })).toBe(
-      'No system within 100 ly of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
+      'No system within 100 ly of Sol suits Refinery and can be claimed now.',
     );
     expect(emptyWords({ ...refinery, ...sol(250), filtered: true })).toBe(
-      'No system within 250 ly of Sol suits Refinery, passes your body filters and can be claimed now. Search near another system, or see what can be claimed later.',
+      'No system within 250 ly of Sol suits Refinery, passes your body filters and can be claimed now.',
     );
     expect(emptyWords({ ...refinery, near: null, filtered: true })).toBe(
-      'None of the best systems for Refinery passes your body filters and can be claimed now. Ask less of the bodies, or see what can be claimed later.',
+      'None of the best systems for Refinery passes your body filters and can be claimed now.',
     );
     expect(emptyWords({ ...refinery, near: null, filtered: false })).toBe(
-      'None of the best systems for Refinery can be claimed now. See what can be claimed later.',
+      'None of the best systems for Refinery can be claimed now.',
     );
   });
 

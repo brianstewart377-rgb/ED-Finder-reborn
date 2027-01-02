@@ -742,7 +742,7 @@ describe('the card of a system pressed on the map', () => {
       ['Plan here', `/build/plan?system=${ALPHA.id64}`],
       [
         'Search near here',
-        `/find?by=economy&near=${ALPHA.id64}&selected=${ALPHA.id64}`,
+        `/find?by=economy&near=${ALPHA.id64}&selected=${ALPHA.id64}&claimable=now`,
       ],
     ]);
   });

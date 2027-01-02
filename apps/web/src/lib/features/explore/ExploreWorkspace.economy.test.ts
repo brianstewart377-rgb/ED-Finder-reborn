@@ -27,6 +27,7 @@ import {
   recordedBeforeItsCount,
   SOL,
 } from './economy-fixtures';
+import { findStart } from './find-start';
 import {
   upToWords,
   economyLabel,
@@ -238,7 +239,7 @@ describe('Find by economy on the Explore page', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'System results' })).toBeNull();
     expect(api.findByEconomy).not.toHaveBeenCalled();
-    expect(address()).toBe('?by=economy');
+    expect(address()).toBe('?by=economy&claimable=now');
   });
 
   it('opens on an older address, one saved before the colony types went', async () => {
@@ -249,7 +250,7 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.queryByRole('combobox', { name: 'Colony type' }),
     ).not.toBeInTheDocument();
-    await waitFor(() => expect(address()).toBe('?by=economy'));
+    await waitFor(() => expect(address()).toBe('?by=economy&claimable=now'));
     expect(api.findByEconomy).not.toHaveBeenCalled();
   });
 
@@ -643,7 +644,7 @@ describe('Find by economy on the Explore page', () => {
         : answer;
     };
 
-    it('offers the last search on the empty page, for who made it, and the claims switch as it was', async () => {
+    it('offers the last search on the empty page, for who made it', async () => {
       vi.mocked(api.findByEconomy).mockImplementation(eitherKind);
       open('page_size=10&by=economy&economy=Refinery&claimable=now&selected=1');
       await waitFor(() => expect(rows()).toHaveLength(10));
@@ -660,12 +661,6 @@ describe('Find by economy on the Explore page', () => {
       );
       expect(again.getAttribute('href')).toBe(
         '/find?page_size=10&by=economy&economy=Refinery&claimable=now',
-      );
-      await waitFor(() =>
-        expect(mockedGoto).toHaveBeenLastCalledWith(
-          expect.stringContaining('claimable=now'),
-          expect.objectContaining({ replaceState: true }),
-        ),
       );
       // Not another member's on this browser.
       cleanup();
@@ -790,63 +785,85 @@ describe('Find by economy on the Explore page', () => {
       expect(document.querySelector('[data-none-now]')).toBeNull();
     });
 
-    it('says what to try when there is none, each in one press', async () => {
+    it('says so where there is none, with one key to those further away', async () => {
       vi.mocked(api.findByEconomy).mockImplementation(
-        async ({ claimable, radius_ly, ...request }) =>
-          claimable && radius_ly === 100
+        async ({ claimable, ...request }) =>
+          claimable
             ? answerTo(NOTHING_FOUND.request)
-            : eitherKind({ claimable, radius_ly, ...request }),
+            : eitherKind({ claimable, ...request }),
       );
       open(
-        `page_size=10&by=economy&economy=Refinery&${NEAR_SOL}&radius=100&claimable=now`,
+        `page_size=10&by=economy&economy=Refinery&${NEAR_SOL}&claimable=now`,
         { anchor: SOL_ANCHOR },
       );
-      expect(
+      const none = (
         await screen.findByText(
-          'No system within 100 ly of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
-        ),
-      ).toBeVisible();
-      expect(
-        screen.getByRole('button', { name: 'See what can be claimed later' }),
-      ).toBeEnabled();
+          'No system within 250 ly of Sol suits Refinery and can be claimed now.',
+        )
+      ).closest<HTMLElement>('[data-economy-empty]')!;
+      expect(within(none).getAllByRole('button')).toHaveLength(1);
       await fireEvent.click(
-        screen.getByRole('button', { name: 'Look up to 250 ly away' }),
-      );
-      await waitFor(() => expect(rows()).toHaveLength(10));
-      expect(asked().at(-1)).toEqual({
-        ...RECORDED['refinery-near-sol'],
-        claimable: true,
-      });
-    });
-
-    it('shows every system in one press while the list is not worked out yet', async () => {
-      const words =
-        'What can be claimed now is not worked out yet: the nightly work does it. Switch it off to see every system.';
-      vi.mocked(api.findByEconomy).mockImplementation(async (request) => {
-        if (request.claimable)
-          throw new api.ApiError(503, '/api/find/economy', { detail: words });
-        return answerTo(request);
-      });
-      open('page_size=10&by=economy&economy=Refinery');
-      await waitFor(() => expect(rows()).toHaveLength(10));
-      await fireEvent.click(theSwitch());
-      // It is no fault, so it is not an alarm; and the systems from before the
-      // switch are not what was asked for.
-      const notYet = (await screen.findByText(words)).closest<HTMLElement>(
-        '.kit-panel',
-      )!;
-      expect(notYet).toHaveAttribute('role', 'status');
-      expect(screen.queryByRole('alert')).toBeNull();
-      expect(within(results()).queryAllByRole('listitem')).toHaveLength(0);
-      expect(screen.queryByText(/^\d+ to \d+ of/u)).toBeNull();
-      expect(
-        screen.queryByRole('navigation', { name: 'Result pages' }),
-      ).toBeNull();
-      await fireEvent.click(
-        within(notYet).getByRole('button', { name: 'See every system' }),
+        within(none).getByRole('button', { name: 'Show those further away' }),
       );
       await waitFor(() => expect(rows()).toHaveLength(10));
       expect(theSwitch()).not.toBeChecked();
+      // For this search, and not for the next one.
+      expect(findStart().claimable).toBe(true);
+    });
+
+    it('asks once, and not again and again, for the most ground while nobody knows', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(async (request) => {
+        if (request.claimable)
+          throw new api.ApiError(503, '/api/find/economy', {
+            detail: 'What can be claimed now is not worked out yet.',
+          });
+        return answerTo({ ...request, size: 10 });
+      });
+      // This search has the address that Find is opened with.
+      open('by=economy');
+      await fireEvent.click(
+        await screen.findByRole('button', { name: /^Not sure yet/u }),
+      );
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-claims-not-known]'),
+        ).not.toBeNull(),
+      );
+      expect(address()).toBe('?by=economy');
+      expect(asked().map(({ claimable }) => claimable ?? false)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it('shows every system, and why, while nobody knows which can be claimed', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(async (request) => {
+        if (request.claimable)
+          throw new api.ApiError(503, '/api/find/economy', {
+            detail: 'What can be claimed now is not worked out yet.',
+          });
+        return answerTo(request);
+      });
+      vi.mocked(api.getCanClaim).mockImplementation(async (ids) =>
+        ids.map((system_id64) => ({ ...far, system_id64 })),
+      );
+      open('page_size=10&by=economy&economy=Refinery&claimable=now');
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      expect(
+        document.querySelector('[data-claims-not-known]'),
+      ).toHaveTextContent(
+        'Which ones can be claimed is not known just now, so these are all of them.',
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(theSwitch()).not.toBeChecked();
+      // Back does not lead to the question that had no answer, and the key that
+      // would ask it again is not offered.
+      expect(mockedGoto).toHaveBeenLastCalledWith(
+        expect.not.stringContaining('claimable'),
+        expect.objectContaining({ replaceState: true }),
+      );
+      expect(document.querySelector('[data-none-now]')).toBeNull();
+      expect(findStart().claimable).toBe(true);
     });
   });
 
@@ -870,6 +887,81 @@ describe('Find by economy on the Explore page', () => {
     expect(press).toHaveFocus();
   });
 
+  describe('a search that is begun', () => {
+    const box = () =>
+      screen.getByRole('checkbox', { name: 'Only what I can claim now' });
+    const pick = async (economy: RegExp) =>
+      fireEvent.click(
+        within(
+          await screen.findByRole('region', { name: 'What will you build?' }),
+        ).getByRole('button', { name: economy }),
+      );
+
+    it('starts with the cleaner markets and what can be claimed now', async () => {
+      open('by=economy');
+      await waitFor(() => expect(box()).toBeChecked());
+      // No step of its own: Back leaves Find.
+      expect(mockedGoto).toHaveBeenLastCalledWith(
+        expect.stringContaining('claimable=now'),
+        expect.objectContaining({ replaceState: true }),
+      );
+      await pick(/^Refinery/u);
+      await waitFor(() =>
+        expect(address()).toBe(
+          '?by=economy&economy=Refinery&order=purest&claimable=now',
+        ),
+      );
+      expect(
+        screen.getByRole('button', { name: 'Cleaner markets' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      // A pair has one order; the first economy alone starts again with it.
+      const second = screen.getByRole('combobox', { name: 'Together with' });
+      await fireEvent.change(second, { target: { value: 'Industrial' } });
+      await waitFor(() => expect(address()).not.toContain('order='));
+      await fireEvent.change(
+        screen.getByRole('combobox', { name: 'Together with' }),
+        { target: { value: '' } },
+      );
+      await waitFor(() => expect(address()).toContain('order=purest'));
+    });
+
+    it('starts as they chose themselves last time', async () => {
+      open('by=economy&economy=Refinery&order=purest&claimable=now');
+      await waitFor(() => expect(box()).toBeChecked());
+      await fireEvent.click(box());
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Highest number' }),
+      );
+      await waitFor(() => expect(address()).not.toContain('order='));
+      cleanup();
+      open('by=economy');
+      await screen.findByRole('region', { name: 'What will you build?' });
+      await pick(/^Refinery/u);
+      expect(address()).toBe('?by=economy&economy=Refinery');
+      expect(box()).not.toBeChecked();
+    });
+
+    it('unticked before the search stays unticked', async () => {
+      open('by=economy');
+      await waitFor(() => expect(box()).toBeChecked());
+      await fireEvent.click(box());
+      await waitFor(() => expect(address()).toBe('?by=economy'));
+      await pick(/^Not sure yet/u);
+      expect(address()).not.toContain('claimable');
+      expect(box()).not.toBeChecked();
+    });
+
+    it('leaves a link as it was sent', async () => {
+      open('page_size=10&by=economy&economy=Refinery');
+      await waitFor(() => expect(rows()).toHaveLength(10));
+      expect(box()).not.toBeChecked();
+      expect(
+        screen.getByRole('button', { name: 'Highest number' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(address()).toBe('?page_size=10&by=economy&economy=Refinery');
+    });
+  });
+
   it('starts a search from the economies on the empty page', async () => {
     open('by=economy');
     const choice = await screen.findByRole('region', {
@@ -878,11 +970,13 @@ describe('Find by economy on the Explore page', () => {
     await fireEvent.click(
       within(choice).getByRole('button', { name: /^Refinery/u }),
     );
-    expect(address()).toBe('?by=economy&economy=Refinery');
+    expect(address()).toBe(
+      '?by=economy&economy=Refinery&order=purest&claimable=now',
+    );
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'Refinery: highest number',
+        name: 'Refinery: cleaner markets first',
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Economy' })).toHaveValue(
@@ -1126,11 +1220,18 @@ describe('Find by economy on the Explore page', () => {
     );
     await waitFor(() =>
       expect(asked()).toEqual([
-        { scope: 'band', economies: [], reach_ly: 250, size: 50, from: 0 },
+        {
+          scope: 'band',
+          economies: [],
+          reach_ly: 250,
+          claimable: true,
+          size: 50,
+          from: 0,
+        },
       ]),
     );
     // The address is the same: what was asked for is kept with the visit.
-    expect(address()).toBe('?by=economy');
+    expect(address()).toBe('?by=economy&claimable=now');
     expect(mockedPage.state.finderRequested).toBe(true);
     expect(
       screen.queryByRole('button', {
@@ -1217,7 +1318,7 @@ describe('Find by economy on the Explore page', () => {
 
   it('says so about an address option it could not use', async () => {
     open('by=economy&economy=Mining');
-    await waitFor(() => expect(address()).toBe('?by=economy'));
+    await waitFor(() => expect(address()).toBe('?by=economy&claimable=now'));
     expect(
       await screen.findByText(
         'A part of this link was not understood, and is left out.',

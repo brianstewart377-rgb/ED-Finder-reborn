@@ -20,7 +20,7 @@ export type Reach = (typeof REACH_OPTIONS)[number];
 export const DEFAULT_REACH: Reach = 250;
 /** "Only what I can claim now": in the address only while it is on. */
 export const CLAIMABLE_URL_PARAMETER = 'claimable';
-const CLAIMABLE_ON = 'now';
+export const CLAIMABLE_ON = 'now';
 export const SEARCH_RADIUS_OPTIONS = [100, 250, 500, 1000, 2000] as const;
 export type SearchRadius = (typeof SEARCH_RADIUS_OPTIONS)[number];
 export const DEFAULT_SEARCH_RADIUS: SearchRadius = 500;

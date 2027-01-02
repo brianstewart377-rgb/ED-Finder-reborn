@@ -983,7 +983,7 @@ describe('Inspect Explore navigation', () => {
       screen.getByRole('link', { name: 'Search near here' }),
     ).toHaveAttribute(
       'href',
-      `/find?by=economy&near=${inspectedId}&selected=${inspectedId}`,
+      `/find?by=economy&near=${inspectedId}&selected=${inspectedId}&claimable=now`,
     );
   });
 

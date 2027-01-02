@@ -7,7 +7,10 @@ import { parseExploreSearchParams } from './search-state';
 describe('where the app opens Find', () => {
   it('opens Find by economy with nothing chosen', () => {
     expect(findHome()).toBe('/find?by=economy');
-    expect(findHome()).toBe(`/find?${findOptions(new URLSearchParams())}`);
+    // Find itself ticks there what every search starts with (ExploreWorkspace.svelte).
+    expect(`${findHome()}&claimable=now`).toBe(
+      `/find?${findOptions(new URLSearchParams())}`,
+    );
     expect(
       parseEconomySearchParams(new URL(findHome(), 'http://l').searchParams),
     ).toEqual({
@@ -30,7 +33,7 @@ describe('where the app opens Find', () => {
       'near=10477373803&selected=10477373803',
     );
     expect(findOptions(options).toString()).toBe(
-      'by=economy&near=10477373803&selected=10477373803',
+      'by=economy&near=10477373803&selected=10477373803&claimable=now',
     );
     // The options given are not changed.
     expect(options.toString()).toBe('near=10477373803&selected=10477373803');
