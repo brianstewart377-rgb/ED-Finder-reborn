@@ -12,7 +12,8 @@
   import StopsInEdmc from '$lib/features/route/StopsInEdmc.svelte';
   import { ago } from '$lib/words/ago';
   import { counted, figure, millions } from '$lib/words/figures';
-  import { aTon, jumpsTo, type Trip } from './order';
+  import type { Line } from './help-words';
+  import { atCarrier, aTon, jumpsTo, type Trip } from './order';
   import { LASER_TONS_AN_HOUR, MAY_FAVOUR_MINING } from './rates';
   import RingedPlanet from './RingedPlanet.svelte';
   import { creditsAMerit, isLastWeeks, toHundreds } from './sum';
@@ -45,6 +46,7 @@
     power,
     commander,
     now,
+    help,
     onback,
     onnot,
   }: {
@@ -59,6 +61,9 @@
     power: string;
     commander: string | null;
     now: number;
+    /** Where it is for the power: why it helps, and what stands in the place of the
+     * merits where nobody has measured them. */
+    help?: { lines: readonly Line[]; noFigure: string | null };
     /** It was made the first by a press: back to the best. */
     onback?: () => void;
     onnot: () => void;
@@ -69,6 +74,9 @@
   const system = $derived(trip.mine.system);
   const { free, port, ring, load, stands, merits } = $derived(trip);
   const known = $derived(merits[0] === merits[1]);
+  const noFigure = $derived(help?.noFigure ?? null);
+  /** Whose it is, where it is another power's. */
+  const theirs = $derived(trip.mine.power !== power ? trip.mine.power : null);
   const stops = $derived(asStops(trip));
   const far = $derived(
     system.id64 === here
@@ -80,8 +88,12 @@
   // Of core mining, a poor ring, and away from a hotspot, nobody has a figure for the tons an hour,
   // and none is made up.
   const perHour = $derived(
-    rate ??
-      (load.core || !load.hotspots || isPoor(ring) ? null : LASER_TONS_AN_HOUR),
+    noFigure
+      ? null
+      : (rate ??
+          (load.core || !load.hotspots || isPoor(ring)
+            ? null
+            : LASER_TONS_AN_HOUR)),
   );
   const hourly = $derived(
     perHour === null
@@ -153,7 +165,7 @@
   <div class="head">
     <p class="label">{label}</p>
     <SystemName name={system.name} level={2} />
-    <p class="under">{far} · {holdsWords(trip.mine.state)}</p>
+    <p class="under">{far} · {holdsWords(trip.mine.state, theirs)}</p>
   </div>
 
   <ol class="steps">
@@ -195,7 +207,9 @@
           <th scope="col">Good</th>
           <td aria-hidden="true"></td>
           <th scope="col"
-            >{aTon(1, stands) === null ? 'Credits a ton' : 'Merits a ton'}</th
+            >{aTon(1, stands) === null || noFigure
+              ? 'Credits a ton'
+              : 'Merits a ton'}</th
           >
           <th scope="col"
             >In the hold <Sure
@@ -214,7 +228,10 @@
               ><i style:--v={good.price / top}><b></b></i></td
             >
             <td class="fig"
-              >{figure(aTon(good.price, stands) ?? good.price, 0)}</td
+              >{figure(
+                (noFigure ? null : aTon(good.price, stands)) ?? good.price,
+                0,
+              )}</td
             >
             <td class="fig quiet">{figure(good.tons)} t</td>
             <td class="fig quiet" class:wrong={good.taken < good.tons}
@@ -231,7 +248,16 @@
   </div>
 
   <div class="pays">
-    {#if known && !free}
+    {#if noFigure}
+      <div class="sum unknown cut-key">
+        <span>Merits for a full hold</span>
+        <strong>not known</strong>
+        <small
+          >{noFigure}
+          {figure(hold)} t for {millions(load.credits)} credits.</small
+        >
+      </div>
+    {:else if known && !free}
       <div class="sum">
         <span class="how-sure"
           ><Sure how="worked" words={howWorkedOut} /> worked out</span
@@ -269,21 +295,27 @@
       </p>
     {/if}
     <ul class="why">
+      {#each help?.lines ?? [] as one (one.text)}{@render line(
+          one.good,
+          one.text,
+          one.how,
+          one.words,
+        )}{/each}
       {#if free}
-        {@render line(
-          others.length === 0 || (free.progress ?? 0) > others[0].progress,
-          free.progress === null
-            ? 'Your power works on it: how far is not known'
-            : `${figure(free.progress * 100, 1)}% of the way${others.length ? `, and ${others[0].power} is at ${figure(others[0].progress * 100, 1)}%` : ', and no other power has begun'}`,
-          'seen',
-        )}
+        {#if !help}{@render line(
+            others.length === 0 || (free.progress ?? 0) > others[0].progress,
+            free.progress === null
+              ? 'Your power works on it: how far is not known'
+              : `${figure(free.progress * 100, 1)}% of the way${others.length ? `, and ${others[0].power} is at ${figure(others[0].progress * 100, 1)}%` : ', and no other power has begun'}`,
+            'seen',
+          )}{/if}
         {@render line(
           !trip.reachOpen,
           reachWords(trip, now),
           'worked',
           'That it has to be a Fortified system within 20 ly or a Stronghold within 30, all players say. Frontier has not written it down.',
         )}
-      {:else if stands !== 'free'}
+      {:else if stands !== 'free' && !noFigure}
         {@render line(
           stands === 'attacked',
           howItStands(trip),
@@ -299,6 +331,12 @@
           ? 'The demand was seen. That four times your tons is enough, players say.'
           : 'The demand was seen. How far the price drops, nobody says.',
       )}
+      {#if atCarrier(trip) && !noFigure}{@render line(
+          false,
+          'Whether a sale at a Stronghold Carrier brings merits is not known',
+          'guess',
+          'It buys what other ports buy. Nobody has said whether it counts.',
+        )}{/if}
       {#if isPoor(ring)}{@render line(
           false,
           `The ring is ${ring.reserve === 'Low' ? 'low' : 'depleted'}: it likely takes longer to fill the hold`,
@@ -310,7 +348,7 @@
         powerSeen(seenAt, now, free?.system.name),
         'seen',
       )}
-      {#if MAY_FAVOUR_MINING.includes(power)}{@render line(
+      {#if MAY_FAVOUR_MINING.includes(power) && !noFigure}{@render line(
           true,
           `${power} may pay more for mining: not counted here`,
           'guess',

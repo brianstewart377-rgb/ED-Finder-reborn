@@ -37,6 +37,8 @@ export interface MiningQuestion {
   pad: MiningPad;
   hold: number;
   how: MiningWay;
+  /** The power's own systems and the free ones, or those of the other powers. */
+  goal: Asks['goal'];
 }
 
 export const getMiningPlaces = async (

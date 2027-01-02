@@ -1395,11 +1395,16 @@ export interface MiningShip {
   /** Tons an hour; empty for the page's guess. */
   rate: string;
 }
+/** Merits for the member; or for their power: hold its systems, take a free one, or
+ * weaken another power's. */
+export const MINING_GOALS = ['me', 'hold', 'take', 'weaken'] as const;
+export type MiningGoal = (typeof MINING_GOALS)[number];
 export interface MiningChoices {
   /** By Frontier ID; '' while there is none. */
   ships: Record<string, MiningShip>;
   how: 'laser' | 'core' | 'all';
   within: 50 | 100;
+  goal: MiningGoal;
 }
 
 export const miningCodec = jsonCodec<MiningChoices>((value) => {
@@ -1421,6 +1426,7 @@ export const miningCodec = jsonCodec<MiningChoices>((value) => {
     ships,
     how: value.how === 'core' || value.how === 'all' ? value.how : 'laser',
     within: value.within === 100 ? 100 : 50,
+    goal: MINING_GOALS.find((one) => one === value.goal) ?? 'me',
   };
 });
 

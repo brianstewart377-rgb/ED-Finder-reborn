@@ -4,6 +4,7 @@
   import SystemName from '$lib/components/kit/SystemName.svelte';
   import { ago } from '$lib/words/ago';
   import { counted, figure } from '$lib/words/figures';
+  import type { HelpTile } from './help-words';
   import { jumpsTo, type Trip } from './order';
   import RingedPlanet from './RingedPlanet.svelte';
   import { howItStands, inShort, lsWords, meritWords, padWords } from './words';
@@ -16,6 +17,7 @@
     here,
     rangeLy,
     now,
+    help,
     onfirst,
     onnot,
   }: {
@@ -26,6 +28,8 @@
     here: string | null;
     rangeLy: number;
     now: number;
+    /** Where it is for the power. */
+    help?: HelpTile;
     onfirst: () => void;
     onnot: () => void;
   } = $props();
@@ -62,12 +66,30 @@
       </div>
     </div>
     <div class="screen">
-      <p class="big">
-        {trip.load.holds ? '' : 'up to '}<strong
-          >{meritWords(trip.merits)}</strong
-        > merits
-      </p>
-      <p>{against}</p>
+      {#if help}
+        {#if help.way !== null}<p class="big">
+            <strong>{figure(help.way)}%</strong> of the way
+          </p>
+        {:else if help.week}<p class="big">
+            <strong>{figure(help.week.done)}</strong> for,
+            <strong class:bad={help.week.against > help.week.done}
+              >{figure(help.week.against)}</strong
+            > against
+          </p>{/if}
+        <p>{help.short}</p>
+        {#if trip.free}<p>
+            Sold in {trip.free.system.name}, which is free.
+          </p>{/if}
+        {#if help.merits}<p>
+            A full hold: {trip.load.holds ? 'about' : 'up to'}
+            {meritWords(trip.merits)} merits.
+          </p>{/if}
+      {:else}<p class="big">
+          {trip.load.holds ? '' : 'up to '}<strong
+            >{meritWords(trip.merits)}</strong
+          > merits
+        </p>
+        <p>{against}</p>{/if}
       <p>
         {trip.load.goods.map(({ name }) => name).join(', ')}{trip.load.core
           ? ', core'
@@ -144,6 +166,9 @@
     font-family: var(--font-hud);
     font-size: 1.45rem;
     line-height: 1.1;
+  }
+  .big strong.bad {
+    color: var(--warn);
   }
   .care {
     color: var(--warn);

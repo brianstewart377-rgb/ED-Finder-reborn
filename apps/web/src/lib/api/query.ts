@@ -50,7 +50,7 @@ export const queryKeys = {
   /** The places to mine for merits near a system, for a power. */
   mining: (
     accountId: string,
-    { power, near, reach, pad, hold, how }: MiningQuestion,
+    { power, near, reach, pad, hold, how, goal }: MiningQuestion,
   ) =>
     [
       ...queryKeys.auth(),
@@ -62,6 +62,7 @@ export const queryKeys = {
       pad,
       hold,
       how,
+      goal,
     ] as const,
   /** What the account has not sold yet, by its journals. */
   mySamples: (accountId: string) =>

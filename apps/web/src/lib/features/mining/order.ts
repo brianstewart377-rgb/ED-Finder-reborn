@@ -23,7 +23,11 @@ import {
 export interface Trip {
   /** The system to mine in, or for a free one both. */
   id: string;
-  mine: Omit<MiningSource, 'to_ly'> & { to_ly?: number };
+  mine: Omit<MiningSource, 'to_ly'> & {
+    to_ly?: number;
+    /** When another power's Stronghold Carrier was last seen there. */
+    carrier_seen_at?: string | null;
+  };
   /** The free system that it is sold in; null where it is sold where it is mined. */
   free: MiningFreePlace | null;
   ring: MiningRing;
@@ -40,7 +44,7 @@ export interface Trip {
    * this week's change, so whether the goods still count is not known. */
   reachOpen: boolean;
   /** Why it is not on the list, if it is not. */
-  out: 'little' | 'far' | 'settlement' | null;
+  out: 'little' | 'far' | 'settlement' | 'carrier' | null;
 }
 
 const DAY_MS = 24 * 3_600_000;
@@ -88,10 +92,15 @@ function tripsOf(
   );
 }
 
+/** The power's own Stronghold Carrier: it buys what other ports buy, and nobody has said
+ * whether a sale there brings merits. */
+export const atCarrier = ({ port }: Trip): boolean =>
+  port.name === 'Stronghold Carrier';
 /** What is not sure stands behind: an old price, a port that wants less than it takes
- * for the price to hold, or a mine of which it is not known whether it still counts. */
-export const isUnsure = ({ old, load, reachOpen }: Trip): boolean =>
-  old || !load.holds || reachOpen;
+ * for the price to hold or of which it is not known whether it counts, or a mine of
+ * which that is not known any more. */
+export const isUnsure = (trip: Trip): boolean =>
+  trip.old || !trip.load.holds || trip.reachOpen || atCarrier(trip);
 const behind = (trip: Trip): number => Number(isUnsure(trip));
 /** To compare by. What a free system promises is a guess, and counts for less. */
 const worth = ({ merits, free }: Trip): number =>
@@ -252,6 +261,7 @@ export function difference(
     next.every(({ mine }) => mine.distance_ly >= trip.mine.distance_ly);
   if (trip.old) return 'Least sure: an old price';
   if (trip.reachOpen) return 'Least sure: it may not count any more';
+  if (atCarrier(trip)) return 'Least sure: sold at a Stronghold Carrier';
   const dearer = trip.load.goods[0].price > first.load.goods[0].price;
   if (!trip.load.holds)
     return dearer ? 'Better price, but wants little' : 'Wants little';

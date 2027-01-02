@@ -224,6 +224,32 @@ def test_for_every_power_the_systems_it_or_another_holds_with_their_rings_and_th
 
 
 @pytest.mark.db
+def test_a_stronghold_carrier_of_another_power_is_said_and_its_system_comes_last(own_site):
+    """Three of the twelve real Strongholds have one on record, each among the stations of its system."""
+    carriers = {str(one["id64"]): port["seen_at"] for one in HELD for port in ports_of(one, "S").values()
+                if port["name"] == "Stronghold Carrier" and rings_of(one)}
+    said = {}
+    for power in POWERS:
+        for here in HELD:
+            places = ask(own_site, power, here, goal="weaken", pad="S", reach=100)["held"]
+            seen = [place["carrier_seen_at"] for place in places]
+            assert seen == sorted(seen, key=lambda at: at is not None)
+            said |= {place["system"]["id64"]: at for place, at in zip(places, seen, strict=True) if at}
+            # Of the power's own it is no matter, and not said.
+            assert all(place["carrier_seen_at"] is None for place in ask(own_site, power, here, pad="S", reach=100)["held"])
+    assert carriers and {id64: datetime.fromisoformat(at) for id64, at in said.items()} == {
+        id64: at for id64, at in carriers.items() if id64 in said}
+    # CHANGED: a player was there since, and the live feed has it.
+    (id64, at), later = next(iter(carriers.items())), MADE + timedelta(days=1)
+    record = next(one for one in HELD if str(one["id64"]) == id64)
+    own_site.connection.execute(
+        "INSERT INTO v3_observe.market_seen (market_id, system_id64, market_at, station_name, station_type, goods, buy_prices, stock) "
+        "VALUES (902, %s, %s, 'Stronghold Carrier', 'Planetary Outpost', '{}', '{}', '{}')", (int(id64), later))
+    place = next(one for one in ask(own_site, "Another Power", record, goal="weaken", pad="S")["held"] if one["system"]["id64"] == id64)
+    assert at < later == datetime.fromisoformat(place["carrier_seen_at"])
+
+
+@pytest.mark.db
 @pytest.mark.parametrize("how, goods", [("laser", LASER), ("core", CORE)])
 def test_only_what_the_members_way_of_mining_brings_decides_which_ports_are_best(site, how, goods):
     differs = 0

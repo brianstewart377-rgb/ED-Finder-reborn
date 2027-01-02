@@ -546,7 +546,8 @@ stations in systems where some power is at work that a player has looked at in t
 `market_seen`). `GET /api/v1/mining/places` reads both, and the newer counts
 (`apps/api/src/edfinder_api/mining_places.py`), for the Mining page, which works out the
 merits itself (`apps/web/src/lib/features/mining/sum.ts`; the figures it goes by, each
-with its source, are in `rates.ts` beside it).
+with its source, are in `rates.ts` beside it), and where a hold helps the power most
+(`help.ts`).
 
 Since migration `062` it does the same for who runs a system, its factions and
 its population (`v3_observe.system_seen`), but only for the systems on members' own

@@ -8,7 +8,8 @@ what gives merits says so itself, forums.frontier.co.uk, thread 629227.)
 
 * ``ours``: systems the power holds, mined and sold in the SAME system. And free systems it is working on, where goods are sold
   that were mined in a system of its own: one it has as Fortified, within 20 ly of the free one, or as a Stronghold, within 30.
-* ``weaken``: systems another power holds, mined and sold in the same system.
+* ``weaken``: systems another power holds, mined and sold in the same system. Players say that it gives nothing where that power
+  has a Stronghold Carrier: when one was last seen in a system is given with it, and those come last.
 
 **What is read.** Only rows that are there already, in one read-only picture that is over after ``SECONDS``. Nothing is worked
 out on request about the galaxy, and nothing is kept:
@@ -174,6 +175,16 @@ SELECT {_ABOUT}, mine.ly
  WHERE own.power_name = $1 AND own.is_controlling AND state.controlling_power = $1 AND state.power_state = ANY($2::text[])
    AND mine.ly <= $6::float8
 """
+# Spansh's file has every one of them by this name, among the stations of the system it stands in. The live feed may have it in
+# the player's language, and then only the file says when it was seen.
+CARRIERS_SQL: Final = """
+SELECT seen.system_id64, max(seen.at) AS seen_at
+  FROM (SELECT system_id64, station_name, market_updated_at AS at FROM v3_state.mining_market WHERE system_id64 = ANY($1::bigint[])
+        UNION ALL
+        SELECT system_id64, station_name, market_at FROM v3_observe.market_seen WHERE system_id64 = ANY($1::bigint[])) seen
+ WHERE seen.station_name = 'Stronghold Carrier'
+ GROUP BY seen.system_id64
+"""
 OTHERS_SQL: Final = """
 SELECT system_id64, power_name, conflict_progress FROM v3_state.system_power
  WHERE system_id64 = ANY($1::bigint[]) ORDER BY conflict_progress DESC NULLS LAST, power_name
@@ -233,6 +244,8 @@ class Place:
     mines: tuple[Mine, ...] = ()
     # Of a free one: how far each power is that works on it, the furthest first.
     powers: tuple[Row, ...] = ()
+    # Of one of another power's: when a Stronghold Carrier was last seen there.
+    carrier_seen_at: datetime | None = None
 
 
 @dataclass
@@ -347,7 +360,11 @@ async def _read(connection: asyncpg.Connection, schema: str, *, near: int, power
     look_in = sorted({*held_ports, *mines[:MINES_LOOKED]})
     rings = _rings(await connection.fetch(RINGS_SQL.format(schema=schema), look_in, list(SIGNAL_TYPES))) if look_in else {}
 
-    places = [Place(about[id64], ports, best_rings(rings[id64], ports, how)) for id64, ports in held_ports.items() if id64 in rings]
+    carriers = {row["system_id64"]: row["seen_at"] for row in await connection.fetch(CARRIERS_SQL, list(held_ports))} \
+        if goal == "weaken" and held_ports else {}
+    places = [Place(about[id64], ports, best_rings(rings[id64], ports, how), carrier_seen_at=carriers.get(id64))
+              for id64, ports in held_ports.items() if id64 in rings]
+    places.sort(key=lambda place: place.carrier_seen_at is not None)
     to_take = []
     for id64, ports in free_ports.items():
         to_mine = [Mine(one, best_rings(rings[one["system_id64"]], ports, how), ly)

@@ -100,6 +100,9 @@ class _MiningHeld(_MiningState):
 class MiningPlace(_MiningHeld):
     """Mined and sold in the same system."""
 
+    # When a Stronghold Carrier was last seen there. Only said of another power's systems (``weaken``); null where none is on
+    # record, which is no proof that none is there.
+    carrier_seen_at: datetime | None = None
     ports: list[MiningPort] = Field(min_length=1)
 
 
@@ -225,5 +228,6 @@ async def get_mining_places(
     return MiningPlaces(
         ready=found.ready, filled_at=found.filled_at, near=MiningNear(id64=str(int(near)), name=found.near or ""), power=power,
         goal=goal, how=how, reach_ly=reach, counts=MiningCounts(**found.counts), more=found.more,
-        held=[MiningPlace(**_held(place.system, place.rings), ports=_ports(place.ports)) for place in found.held],
+        held=[MiningPlace(**_held(place.system, place.rings), ports=_ports(place.ports), carrier_seen_at=place.carrier_seen_at)
+              for place in found.held],
         free=[_free(place, power) for place in found.free])

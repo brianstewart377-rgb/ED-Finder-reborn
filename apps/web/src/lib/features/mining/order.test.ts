@@ -156,6 +156,41 @@ describe('the order of the places', () => {
     expect(all.out).toEqual([]);
     expect(all.next.length).toBe(listed(trips).next.length + 2);
   });
+  it('puts a Stronghold Carrier behind another port: whether that counts is not known', () => {
+    const [one] = laser.held.filter(({ system }) => system.name === 'Belobog');
+    const [port] = one.ports;
+    const answer = (...names: string[]) =>
+      everyTrip(
+        {
+          ...laser,
+          free: [],
+          held: [
+            {
+              ...one,
+              ports: names.map((name, at) => ({
+                ...port,
+                name,
+                goods: port.goods.map((good) => ({
+                  ...good,
+                  sell_price: good.sell_price * (names.length - at),
+                })),
+              })),
+            },
+          ],
+        },
+        HOLD,
+        'laser',
+        NOW,
+      )[0];
+    expect(answer('Stronghold Carrier', 'Test Port').port.name).toBe(
+      'Test Port',
+    );
+    const only = answer('Stronghold Carrier');
+    expect(only.port.name).toBe('Stronghold Carrier');
+    expect(difference(only, listed(trips).first!, [], null)).toBe(
+      'Least sure: sold at a Stronghold Carrier',
+    );
+  });
   it('forgets what they said no to, and begins with what they chose', () => {
     const [first, second] = trips;
     const without = listed(trips, { not: new Set([first.id]) });
@@ -451,6 +486,7 @@ describe('the words', () => {
     expect(ring('Sol 5 a A Ring', 'Sol 5 a')).toBe('Ring A of planet 5 a');
     expect(ring('Saturn B Ring', 'Saturn')).toBe('Ring B of Saturn');
     expect(ring('Sol A Ring', 'Sol')).toBe('Ring A of the star');
+    expect(ring('Sol 6 B Ring', 'Saturn')).toBe('Ring B of Saturn');
   });
   it('say of a hotspot what is known of it', () => {
     expect(spotWords(named('Belobog'))).toBe(

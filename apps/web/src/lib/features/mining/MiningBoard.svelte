@@ -13,6 +13,7 @@
     getMiningPlaces,
     type AutocompleteSystem,
     type MiningPad,
+    type MiningPlaces,
     type MiningWay,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
@@ -35,13 +36,26 @@
   import PlaceNotKnown from '$lib/features/last-seen/PlaceNotKnown.svelte';
   import WhosePlace from '$lib/features/last-seen/WhosePlace.svelte';
   import { createMiningChoices } from '$lib/persistence/stores';
-  import type { MiningShip } from '$lib/persistence/storage';
+  import type { MiningGoal, MiningShip } from '$lib/persistence/storage';
   import { counted, figure } from '$lib/words/figures';
   import { thisMinute } from '$lib/words/this-minute';
   import BestMine from './BestMine.svelte';
   import HomeOrFree from './HomeOrFree.svelte';
   import { lastLook, rememberLook, type Asked } from './last-look';
   import NextMine from './NextMine.svelte';
+  import { helpOrder } from './help';
+  import {
+    firstLabel,
+    GOALS,
+    helpLines,
+    helpRanOut,
+    helpTile,
+    kindWords,
+    lower,
+    LOOKING,
+    NO_FIGURE,
+    NOTHING,
+  } from './help-words';
   import {
     difference,
     everyTrip,
@@ -51,6 +65,7 @@
     type Trip,
   } from './order';
   import { LASER_TONS_AN_HOUR, POWERS } from './rates';
+  import { weekBegan } from './sum';
   import TwoOfYou from './TwoOfYou.svelte';
   import {
     leftOut,
@@ -187,6 +202,25 @@
     filled = system.id64;
   }
 
+  /** What the site is asked for: another power's systems, or the power's own and the
+   * free ones. */
+  const wanted = $derived(
+    $choices.value.goal === 'weaken' ? ('weaken' as const) : ('ours' as const),
+  );
+  /** What is asked is what they have chosen. Where the two part (a box is empty, or
+   * they chose another in another tab) no answer is shown: another power's system would
+   * be called ours. */
+  const fits = $derived(
+    asked !== null && asked.goal === wanted && asked.power === ship.power,
+  );
+  $effect(() => {
+    if (!asked || fits) return;
+    untrack(() => {
+      picked = null;
+      if (!look(false)) asked = null;
+    });
+  });
+
   /** Asks by what is in the boxes now. `say`: what is missing is said, once they
    * have pressed or typed something. */
   function look(say = true): boolean {
@@ -213,6 +247,7 @@
       pad: ship.pad,
       hold: tons,
       how: $choices.value.how,
+      goal: wanted,
       fid: fid || null,
       rangeLy: ly,
       rate: typed(rate, RATE_MAX),
@@ -239,6 +274,10 @@
     choices.set({ ...$choices.value, how });
     changed();
   };
+  const workFor = (goal: MiningGoal): void => {
+    choices.set({ ...$choices.value, goal });
+    changed();
+  };
   function pledgeTo(power: string): void {
     const tons = wholeTons(hold);
     if (tons === null) {
@@ -261,6 +300,7 @@
     pad: 'L',
     hold: 0,
     how: 'laser',
+    goal: 'ours',
   } as const;
   const places = createQuery(() => ({
     queryKey: queryKeys.mining(account ?? '', asked ?? NOTHING_ASKED),
@@ -272,22 +312,31 @@
     refetchOnWindowFocus: false,
     retry: 0,
   }));
-  const questionOf = ({ power, near, reach, pad, hold, how }: Asked) => ({
+  const questionOf = ({ power, near, reach, pad, hold, how, goal }: Asked) => ({
     power,
     near,
     reach,
     pad,
     hold,
     how,
+    goal,
   });
-  const answer = $derived(asked ? places.data : undefined);
+  const answer = $derived(fits ? places.data : undefined);
   /** What goes first stays as it was when the answer came; how long ago a thing was
    * seen goes on, as the page is left open beside the game. */
   const now = $derived(places.dataUpdatedAt || Date.now());
   const clock = $derived(Math.max(now, thisMinute().valueOf()));
-  const trips = $derived(
-    answer && asked ? everyTrip(answer, asked.hold, asked.how, now) : [],
-  );
+  /** The powers' week has turned since: what was known of them is from the last one,
+   * and everything that hangs on it is worked out again, once. */
+  const asOf = $derived(Math.max(now, weekBegan(clock)));
+  const goal = $derived($choices.value.goal);
+  /** What they do for their power; null where it is merits for themselves. */
+  const helps = $derived(goal === 'me' ? null : goal);
+  const tripsIn = (found: MiningPlaces, by: Asked, at: number): Trip[] => {
+    const each = everyTrip(found, by.hold, by.how, at);
+    return helps ? helpOrder(each, helps, at) : each;
+  };
+  const trips = $derived(answer && asked ? tripsIn(answer, asked, asOf) : []);
   const shown = $derived(listed(trips, { picked, not, all: showOut }));
   const few = $derived(
     showAll || !shown.first
@@ -316,7 +365,7 @@
   const nearestThatPays = $derived.by((): Trip | null => {
     if (!wider || !further.data) return null;
     return (
-      everyTrip(further.data, wider.hold, wider.how, further.dataUpdatedAt)
+      tripsIn(further.data, wider, further.dataUpdatedAt)
         .filter(({ out }) => out === null)
         .toSorted((one, other) => one.mine.distance_ly - other.mine.distance_ly)
         .at(0) ?? null
@@ -328,10 +377,20 @@
     const { first } = shown;
     if (!first) return '';
     if (picked === first.id) return 'The one you chose';
+    if (helps) return firstLabel(first, helps, asOf);
     return first.free
       ? `Best for you now: mine here, sell in ${first.free.system.name}`
       : 'Best for you now';
   });
+  /** What makes one of the next ones another choice. */
+  function labelOf(trip: Trip, first: Trip): string {
+    const other = difference(trip, first, shown.next, isNow);
+    if (!helps) return other;
+    const kind = kindWords(trip, helps, asOf);
+    return other.startsWith('Nearest')
+      ? `${other.split(':')[0]}: ${lower(kind)}`
+      : kind;
+  }
   const isNow = $derived(asked ? isHere : null);
   const moved = $derived(
     asked && here && !typedStart && isHere !== asked.near ? here : null,
@@ -357,7 +416,9 @@
 
 <PageHeader
   title="Mining"
-  facts="Where a full hold of what you mine pays the most merits."
+  facts={helps
+    ? 'Where a full hold of what you mine helps your power most.'
+    : 'Where a full hold of what you mine pays the most merits.'}
 />
 
 {#snippet lookAgain()}
@@ -560,6 +621,28 @@
       : null}
     bind:folded
   >
+    <div class="goal">
+      <Switch
+        label="What for"
+        value={helps ? 'power' : 'me'}
+        options={[
+          { value: 'me', text: 'Merits for me' },
+          { value: 'power', text: 'Help my power' },
+        ]}
+        onchange={(who) => workFor(who === 'me' ? 'me' : 'hold')}
+      />
+      {#if helps}<div class="sub">
+          <Switch
+            label="How to help"
+            value={helps}
+            options={(['hold', 'take', 'weaken'] as const).map((value) => ({
+              value,
+              text: GOALS[value],
+            }))}
+            onchange={workFor}
+          />
+        </div>{/if}
+    </div>
     {#if moved}
       <p class="moved" data-testid="mining-moved">
         <span role="status"
@@ -593,7 +676,9 @@
     {:else if !answer}
       <Panel
         ><p role="status" data-testid="mining-loading">
-          Looking at what {asked.power} holds within {asked.reach} ly…
+          Looking at {helps
+            ? LOOKING[helps](asked.power)
+            : `what ${asked.power} holds`} within {asked.reach} ly…
         </p></Panel
       >
     {:else if !answer.ready || answer.filled_at === null}
@@ -606,6 +691,14 @@
           : 'The site has no place for them yet. Nothing is wrong, and there is nothing for you to do.'}
       </Nothing>
     {:else if shown.first}
+      {#if asOf > now}<p
+          class="turned"
+          role="status"
+          data-testid="mining-turned"
+        >
+          The powers' week has turned since you looked: what was known of them
+          is from last week now.
+        </p>{/if}
       <BestMine
         trip={shown.first}
         {label}
@@ -616,6 +709,12 @@
         power={asked.power}
         commander={asked.fid}
         now={clock}
+        help={helps
+          ? {
+              lines: helpLines(shown.first, helps, asOf),
+              noFigure: helps === 'weaken' ? NO_FIGURE : null,
+            }
+          : undefined}
         onback={picked === shown.first.id ? () => (picked = null) : undefined}
         onnot={() => notThis(shown.first!)}
       />
@@ -629,16 +728,21 @@
         />
       {/if}
       {#if few.length}
-        <h2 class="then">The next best, and what is different</h2>
+        <h2 class="then">
+          {helps
+            ? 'Where else your hold helps'
+            : 'The next best, and what is different'}
+        </h2>
         <FoundList aria-label="The next best places">
           {#each few as trip, at (trip.id)}<NextMine
               {trip}
               number={at + 2}
-              label={difference(trip, shown.first, shown.next, isNow)}
+              label={labelOf(trip, shown.first)}
               first={shown.first}
               here={isNow}
               rangeLy={asked.rangeLy}
               now={clock}
+              help={helps ? helpTile(trip, helps, asOf) : undefined}
               onfirst={() => first(trip)}
               onnot={() => {
                 notThis(trip);
@@ -650,12 +754,19 @@
       {@render foot()}
     {:else}
       <Nothing
-        title={whyNothing(shown, asked.how, asked.reach)}
+        title={whyNothing(
+          shown,
+          asked.how,
+          asked.reach,
+          helps ? NOTHING[helps] : undefined,
+        )}
         data-testid="mining-nothing"
       >
         {#if shown.hidden.length && !shown.out.length}
-          Nothing else here pays merits.
-        {:else}{#each ranOut(answer, trips, asked.hold, asked.how) as [count, of] (of)}<span
+          {helps
+            ? 'There is nothing else here.'
+            : 'Nothing else here pays merits.'}
+        {:else}{#each helps ? helpRanOut(answer, trips, helps, asked.hold, asked.how) : ranOut(answer, trips, asked.hold, asked.how) as [count, of] (of)}<span
               class="count"><b>{figure(count)}</b> <span>{of}</span></span
             >{/each}{#if shown.out.length}<span class="left"
               >{leftOut(shown.out)}</span
@@ -672,15 +783,18 @@
           {@render otherWay()}
         {/snippet}
         {#snippet also()}
-          {#if nearestThatPays}The nearest that pays:
+          {#if nearestThatPays}{helps
+              ? 'The nearest further out:'
+              : 'The nearest that pays:'}
             <b>{nearestThatPays.mine.system.name}</b>, {figure(
               nearestThatPays.mine.distance_ly,
               1,
             )} ly, {counted(
               jumpsTo(nearestThatPays.mine.distance_ly, asked!.rangeLy),
               'jump',
-            )}. {nearestThatPays.load.holds ? 'About' : 'Up to'}
-            {meritWords(nearestThatPays.merits)} merits for a full hold.{/if}
+            )}.{#if helps !== 'weaken'}
+              {nearestThatPays.load.holds ? 'About' : 'Up to'}
+              {meritWords(nearestThatPays.merits)} merits for a full hold.{/if}{/if}
         {/snippet}
       </Nothing>
       {@render foot()}
@@ -800,6 +914,21 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+  .goal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    align-items: center;
+    font-size: 1.05rem;
+  }
+  .sub {
+    font-size: 0.9rem;
+  }
+  .turned {
+    padding-inline: 0.35rem;
+    color: var(--warn);
+    font-size: 0.92rem;
+  }
   .moved {
     display: flex;
     flex-wrap: wrap;
@@ -874,6 +1003,20 @@
     }
     .narrow-only {
       display: block;
+    }
+    .goal,
+    .goal :global(.kit-switch-row) {
+      width: 100%;
+    }
+    .goal :global(.kit-switch-row) {
+      display: flex;
+    }
+    .goal :global(button) {
+      flex: 1 1 auto;
+      padding-inline: 0.4em;
+    }
+    .sub {
+      width: 100%;
     }
   }
   @media (max-width: 26rem) {

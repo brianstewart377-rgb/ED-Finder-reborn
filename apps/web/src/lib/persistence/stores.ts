@@ -210,7 +210,7 @@ export const exobiology = createPersistedStore<ExobiologyChoices>({
 export const createMiningChoices = (of: () => string | undefined) =>
   createPersistedStore<MiningChoices>({
     key: PERSISTENCE_KEYS.mining,
-    initial: () => ({ ships: {}, how: 'laser', within: 50 }),
+    initial: () => ({ ships: {}, how: 'laser', within: 50, goal: 'me' }),
     codec: miningCodec,
     crossTab: CROSS_TAB,
     of,
