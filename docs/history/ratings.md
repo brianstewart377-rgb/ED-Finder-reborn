@@ -17,16 +17,16 @@ Eight steps. Seven are done: since 4 December Find opens on the new page
 (step 6), and since 5 December Inspect and Compare show the new facts
 (step 7). Next is step 8, retiring the old scores.
 
-| Step | What | State |
-|---|---|---|
-| 1 | Speed trial, and the ground-slot rule put right | Done 22 November |
-| 2 | Body facts made without the old scorer | Done 22 November |
-| 3 | One set of rules for Find and Plan | Done 23 November |
-| 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
-| 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
-| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
-| 7 | The system page and Compare use the new facts | Done 5 December (below) |
-| 8 | Retire the old scores, tier letters and colony types | **Under way** (below) |
+| Step | What                                                                       | State                                                                              |
+| ---- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1    | Speed trial, and the ground-slot rule put right                            | Done 22 November                                                                   |
+| 2    | Body facts made without the old scorer                                     | Done 22 November                                                                   |
+| 3    | One set of rules for Find and Plan                                         | Done 23 November                                                                   |
+| 4    | Find's facts for each system, kept every night                             | Built. The first fill finished on 2 December: 41,149,591 systems                   |
+| 5    | The search on those facts: near a system, and across the whole band        | Built as the API, and measured on the Pi on 2 December (below)                     |
+| 6    | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
+| 7    | The system page and Compare use the new facts                              | Done 5 December (below)                                                            |
+| 8    | Retire the old scores, tier letters and colony types                       | **Under way** (below)                                                              |
 
 Checked on 2 December, before step 6 was started:
 
@@ -144,8 +144,7 @@ Step 7 is built in parts:
   the port's other economies there; economies no body suits are said to be.
   "How each number is made up" opens Find's "Why here?" under it. The old
   colony-potential panel (score, tier, colony types) and the Ratings V4
-  table of economy potentials are off the page; their code goes in step
-  8. In "Sources & freshness" the Ratings V4 row became Find's facts: when
+  table of economy potentials are off the page; their code goes in step 8. In "Sources & freshness" the Ratings V4 row became Find's facts: when
   they were worked out, and the rulebook.
 - **Compare** (5 December): each system's seven economies side by side,
   what each adds up to at the body that suits it best, the best marked;
@@ -294,3 +293,35 @@ be done; the table it needs has to have its design agreed first.
   longer copied from old records: the rulebook release `edfinder.4`, whose
   evidence is in
   [`rulebook-landable-and-locks.md`](../development/rulebook-landable-and-locks.md).
+
+## The System page has an order of its own (2 January 2027)
+
+Until then its table named the body that Find's Strongest order puts first: what a
+port starts with, plus a facility on every ground slot. In most systems one body
+with many slots won all seven rows, also where a port there starts with four
+economies at once. It answered "how high could the number go", and a player asks
+"where should I build it".
+
+`apps/api/src/edfinder_api/where_to_build.py` puts the bodies of one system in the
+order of the Mega Guide's table (p. 51, 52): room for two builds; then, for
+Extraction, Industrial, Military and Refinery, the fewest other economies, and for
+Agriculture, High Tech and Tourism the body that helps each build most; then room.
+It is worked out for the one system that is asked about, from the same rows as
+before, and nothing of it is stored: Find's facts, lists and orders are as they were.
+
+Held against the guide's table on real systems (`tests/test_where_to_build.py`), how
+often the body named is of the best class the system has:
+
+| Systems                                       | This order | Strongest |
+| --------------------------------------------- | ---------- | --------- |
+| 431 with ground slots counted in the game     | 88 in 100  | 71 in 100 |
+| 24 with every body, ring and signal on record | 81 in 100  | 68 in 100 |
+
+Where it still differs: Military, for which the guide wants the star itself, whose
+slots in orbit are on no record (the row says so); and High Tech, for which the
+guide likes an icy body with geology better than another with as much to help it.
+Tourism is not in the guide's table.
+
+The page then gives each economy a body of its own (`rowsOf` in
+`explore/where-to-build.ts`): first those that a body suits, so that as little as can
+be is lost in all, and only then those that take a body for its room.

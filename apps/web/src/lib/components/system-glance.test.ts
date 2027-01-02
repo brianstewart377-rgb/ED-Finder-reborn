@@ -98,7 +98,7 @@ describe('the top of a system’s Overview', () => {
       expect(top).toHaveTextContent('Industrial at Moon 1 a clean'),
     );
     expect(within(top).getByRole('figure')).toHaveTextContent(
-      '260% Industrial, up to',
+      '260% Industrial if filled',
     );
     expect(top).toHaveTextContent('5 bodies 1 landable 2 ground slots');
     // It watches the answer the table asks for, and asks nothing itself.
@@ -147,7 +147,7 @@ describe('the top of a system’s Overview', () => {
     const top = await glance();
     await screen.findByText(/Find keeps its facts only for systems/u);
     expect(top).toHaveTextContent('5 bodies 1 landable');
-    expect(top).not.toHaveTextContent(/ground slots|up to|clean/u);
+    expect(top).not.toHaveTextContent(/ground slots|if filled|clean/u);
     expect(within(top).queryByRole('figure')).toBeNull();
   });
 
@@ -248,7 +248,7 @@ describe('the top of a system’s Overview', () => {
       await vi.waitFor(() =>
         expect(top).toHaveTextContent('300 million people'),
       );
-      expect(top).not.toHaveTextContent('up to');
+      expect(top).not.toHaveTextContent('if filled');
       expect(top).toHaveTextContent('5 stations 4 being built');
       expect(top).toHaveTextContent('45 of 55 building goods sold here');
       await vi.waitFor(() =>

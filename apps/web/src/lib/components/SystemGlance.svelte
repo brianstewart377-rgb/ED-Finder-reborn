@@ -319,7 +319,7 @@
         value={asTheGameShows(best.upTo)}
         max={FULL}
         text={upToWords(best.upTo)}
-        label={`${economyLabel(best.economy)}, up to`}
+        label={`${economyLabel(best.economy)} if filled`}
         means="up-to"
       />
     {/if}
