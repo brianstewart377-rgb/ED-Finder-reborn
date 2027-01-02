@@ -982,12 +982,14 @@ def test_save_does_what_ok_does_and_says_what_is_ticked(monkeypatch):
 
 def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_press_away():
     full = dict(plugin.in_full())
-    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 8
+    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 9
     for kind in ("jumps", "boost", "scans", "mapping", "samples", "codex entries", "sales of scans and samples", "deaths"):
         assert kind in plugin.SEND_EXPLORATION_SHORT and kind in full[plugin.SEND_EXPLORATION], kind
     # And the game's own count, in few words here and in full there.
     assert plugin.SEND_EXPLORATION_SHORT.endswith("samples ever sold, ships ever lost.")
     assert "how many samples you have ever sold, what they paid, and how many ships you have lost" in full[plugin.SEND_EXPLORATION]
+    for kind in ("what you sold of what you mined", "where you mined it", "merits", "your power and rank", "how the system stood"):
+        assert kind in plugin.SEND_MINED_SHORT, kind
     assert "Nothing else of that line is sent: not your money, fines or crimes." in full[plugin.SEND_EXPLORATION]
     # As long as they are, OK went below the screen: a line or two for each box.
     for name in ("TELL_PLACE", "TELL_CARRIER", "SEND_EXPLORATION", "SHOW_TARGET", "COPY_NEXT", "DRAW_HERE", "DRAW_WAY"):
@@ -1024,6 +1026,6 @@ def test_no_line_leaves_open_what_it_counts():
     folder = plugin.Path(plugin.__file__).parent
     said = [(path.name, node.value) for path in sorted(folder.glob("*.py")) for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and len(node.value) < 200]
-    # Settings have room for more, and a docstring is not said.
-    open_ends = [one for one in said if re.search(r"%d more\s*$|%d in %d(?! chance)|\b(which|good|little here)$|else %s", one[1])]
+    # Settings have room for more, and a docstring is not said. One word alone is no line: it is the name of a field.
+    open_ends = [one for one in said if " " in one[1].strip() and re.search(r"%d more\s*$|%d in %d(?! chance)|\b(which|good|little here)$|else %s", one[1])]
     assert open_ends == []
