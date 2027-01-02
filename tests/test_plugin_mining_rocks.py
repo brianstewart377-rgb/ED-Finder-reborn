@@ -62,8 +62,8 @@ def test_the_hold_the_tons_an_hour_when_it_is_full_and_the_limpets():
     assert (said.title, said.full, round(said.share, 3)) == ("Hold 143 of 256 t", False, 0.559)
     # 30 t in a quarter of an hour; 113 t more take not quite an hour.
     full = time.strftime("full about %H:%M", time.localtime(round((one.now[0] + 113 / 120 * 3600) / 300) * 300))
-    assert said.rows == (("120 t an hour", full, WHITE), ("Limpets left", "62", WHITE), ("Last rock: Platinum", "18%", QUIET))
-    assert one.lines() == ["Hold 143 of 256 t. 120 t an hour: %s. 62 limpets left. Last rock: Platinum 18%%." % full, PAYS_HERE]
+    assert said.rows == (("120 t an hour", full, WHITE), ("Limpets left", "62", WHITE), ("Rock: Platinum", "18%", QUIET))
+    assert one.lines() == ["Hold 143 of 256 t. 120 t an hour: %s. 62 limpets left. Rock: Platinum 18%%." % full, PAYS_HERE]
     assert full[-1] in "05", "no more exact than five minutes"
 
 
@@ -177,18 +177,18 @@ def test_the_real_rock_is_said_once_by_the_members_own_limit():
     one = limits("Osmium 44.9").say(ROCK, AGAIN)
     assert ROCK["Materials"] == AGAIN["Materials"] and AGAIN["Remaining"] < 100, "the same rock, read again when some was mined"
     assert [(note.title, note.words, note.colour) for note in one.notes] == [("Osmium 44%", "Above your 44.9%", GREEN)]
-    assert row(one, "Last rock") == ("Last rock: Osmium", "44%", GREEN)
+    assert row(one, "Rock") == ("Rock: Osmium", "44%", GREEN)
     one = limits("Osmium 45").say(ROCK)
-    assert not one.notes and row(one, "Last rock") == ("Last rock: Osmium", "44%", QUIET)
+    assert not one.notes and row(one, "Rock") == ("Rock: Osmium", "44%", QUIET)
 
 
 def test_with_nothing_typed_it_is_platinum_from_25_and_a_core():
     one = started().say(rock(Platinum=24.99), rock(Platinum=25.0), rock(Osmium=60.0), rock("Monazite", Platinum=30.0, Osmium=2.0), rock("Alexandrite"))
     assert [(note.title, note.words) for note in one.notes] == [
         ("Platinum 25%", "Above your 25%"), ("Core: Monazite", "A rock to crack open, Platinum 30%"), ("Core: Alexandrite", "A rock to crack open")]
-    assert row(one, "Last rock") == ("Last rock: core of Alexandrite", "", GREEN)
+    assert row(one, "Rock") == ("Rock: core of Alexandrite", "", GREEN)
     one.say(rock(Osmium=60.0))
-    assert row(one, "Last rock") == ("Last rock: Osmium", "60%", QUIET)
+    assert row(one, "Rock") == ("Rock: Osmium", "60%", QUIET)
 
 
 def test_two_goods_over_their_limits_are_both_named_the_better_one_first():
@@ -226,7 +226,7 @@ def test_none_is_none():
     one = started()
     one.one.choose_rocks(" None ")
     one.say(rock("Monazite", Platinum=60.0))
-    assert one.one.rocks_typed() == "none" and not one.notes and row(one, "Last rock")[1:] == ("60%", QUIET)
+    assert one.one.rocks_typed() == "none" and not one.notes and row(one, "Rock")[1:] == ("60%", QUIET)
 
 
 def test_a_good_is_known_by_either_of_its_names():
@@ -238,23 +238,31 @@ def test_a_good_is_known_by_either_of_its_names():
 
 
 def rows_of(one):
-    return [found[:2] for found in one.one.told().rows if found[0].startswith(("Last rock", "and "))]
+    return [found[:2] for found in one.one.told().rows if found[0].startswith(("Rock", "and "))]
 
 
 def test_a_rock_is_never_said_to_have_nothing():
     one = started()
     for materials, found in (
             # What miners keep and there is more of stands below their own good; not below one that is over its limit.
-            ({"Platinum": 2.0, "Osmium": 44.0, "Bauxite": 50.0}, [("Last rock: Platinum", "2%"), ("and Osmium", "44%")]),
-            ({"Platinum": 30.0, "Osmium": 44.0}, [("Last rock: Platinum", "30%")]),
-            ({"Platinum": 12.0, "Osmium": 4.0}, [("Last rock: Platinum", "12%")]),
-            ({"Platinum": 12.0, "Bauxite": 40.0}, [("Last rock: Platinum", "12%")]),
+            ({"Platinum": 2.0, "Osmium": 44.0, "Bauxite": 50.0}, [("Rock: Platinum", "2%"), ("and Osmium", "44%")]),
+            ({"Platinum": 30.0, "Osmium": 44.0}, [("Rock: Platinum", "30%")]),
+            ({"Platinum": 12.0, "Osmium": 4.0}, [("Rock: Platinum", "12%")]),
+            ({"Platinum": 12.0, "Bauxite": 40.0}, [("Rock: Platinum", "12%")]),
             # None of theirs: what miners keep, however much there is of what nobody does; and else what there is most of.
-            ({"LowTemperatureDiamond": 33.0, "LiquidOxygen": 40.0}, [("Last rock: LowTemperatureDiamond", "33%")]),
-            ({"Bauxite": 20.0, "Coltan": 31.0}, [("Last rock: Coltan", "31%")]),
+            ({"LowTemperatureDiamond": 33.0, "LiquidOxygen": 40.0}, [("Rock: LowTemperatureDiamond", "33%")]),
+            ({"Bauxite": 20.0, "Coltan": 31.0}, [("Rock: Coltan", "31%")]),
             ({}, [])):
         assert rows_of(one.say(rock(**materials))) == found
-    assert "Last rock: Platinum 2%. and Osmium 44%." in one.say(rock(Platinum=2.0, Osmium=44.0)).lines()[0]
+    assert "Rock: Platinum 2%. and Osmium 44%." in one.say(rock(Platinum=2.0, Osmium=44.0)).lines()[0]
+
+
+def test_the_longest_name_is_not_cut_in_the_panel():
+    diamonds = {"Name": "LowTemperatureDiamond", "Name_Localised": "Low Temperature Diamonds", "Proportion": 33.4}
+    for materials in ([diamonds], [{"Name": "Platinum", "Proportion": 2.0}, diamonds]):
+        told = started().say({**ROCK, "Materials": materials}).one.told()
+        texts = [item.text for item in panels.system_panel(panels.Told(mined=told)).items if isinstance(item, panels.Words)]
+        assert any(text.endswith("Low Temperature Diamonds") for text in texts) and not any("…" in text for text in texts), texts
 
 
 def test_what_miners_keep_is_the_pages_own_list():
@@ -270,7 +278,7 @@ def test_in_the_system_the_page_sent_them_to_its_good_is_worth_a_word():
     one.one.sent_for = lambda number: asked.append(number) or SENT
     one.say(rock(LowTemperatureDiamond=33.0))
     assert asked == [1] and [(note.title, note.words) for note in one.notes] == [("LowTemperatureDiamond 33%", "What you came for, and 25% or more of it")]
-    assert row(one, "Last rock") == ("Last rock: LowTemperatureDiamond", "33%", GREEN)
+    assert row(one, "Rock") == ("Rock: LowTemperatureDiamond", "33%", GREEN)
     # Less than that is grey, and the second good of its list is no reason for a note. Platinum is still theirs.
     one.say(rock(LowTemperatureDiamond=24.0), rock(Osmium=60.0), rock(Platinum=30.0))
     assert [note.title for note in one.notes[1:]] == ["Platinum 30%"] and one.notes[1].words == "Above your 25%"
@@ -301,7 +309,7 @@ def test_the_panel_while_they_mine(over_it):  # noqa: F811
     ship(one, platinum=81, drones=62)
     over_it.look()
     said = words(over_it.screen)
-    assert said[0] == "Hold 143 of 256 t" and {"Limpets left", "62", "Last rock: Platinum", "34%"} < set(said) and any("an hour" in text for text in said)
+    assert said[0] == "Hold 143 of 256 t" and {"Limpets left", "62", "Rock: Platinum", "34%"} < set(said) and any("an hour" in text for text in said)
     assert words(over_it.screen, "edfinder-note-") == ["Platinum 34%", "Above your 25%"] and broken(over_it.screen) == []
     for item in panels.system_panel(panels.Told(mined=one.one.told())).items:
         if isinstance(item, panels.Words):

@@ -981,13 +981,13 @@ def rock_rows(rock: Rock) -> "list[tuple[str, str, str]]":
     """What the last rock holds: the member's own good, green from its limit on, and below it what miners keep and there is more of.
     Where it has none of theirs, what it has most of: never that there is nothing in it."""
     if rock.core:
-        return [("Last rock: core of %s" % rock.core, "", GREEN)]
+        return [("Rock: core of %s" % rock.core, "", GREEN)]
     rows = []
     if rock.goods:
         name, share, least = rock.goods[0]
-        rows.append(("Last rock: %s" % name, percent(share), GREEN if share >= least else QUIET))
+        rows.append(("Rock: %s" % name, percent(share), GREEN if share >= least else QUIET))
     if rock.other is not None and (not rows or (rock.other[2] and rock.other[1] > rock.goods[0][1] and not rock.over())):
-        rows.append(("%s %s" % ("and" if rows else "Last rock:", rock.other[0]), percent(rock.other[1]), QUIET))
+        rows.append(("%s %s" % ("and" if rows else "Rock:", rock.other[0]), percent(rock.other[1]), QUIET))
     return rows
 
 
