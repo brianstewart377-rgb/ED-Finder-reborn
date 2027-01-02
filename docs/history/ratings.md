@@ -17,16 +17,16 @@ Eight steps. Seven are done: since 4 December Find opens on the new page
 (step 6), and since 5 December Inspect and Compare show the new facts
 (step 7). Next is step 8, retiring the old scores.
 
-| Step | What                                                                       | State                                                                              |
-| ---- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 1    | Speed trial, and the ground-slot rule put right                            | Done 22 November                                                                   |
-| 2    | Body facts made without the old scorer                                     | Done 22 November                                                                   |
-| 3    | One set of rules for Find and Plan                                         | Done 23 November                                                                   |
-| 4    | Find's facts for each system, kept every night                             | Built. The first fill finished on 2 December: 41,149,591 systems                   |
-| 5    | The search on those facts: near a system, and across the whole band        | Built as the API, and measured on the Pi on 2 December (below)                     |
-| 6    | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
-| 7    | The system page and Compare use the new facts                              | Done 5 December (below)                                                            |
-| 8    | Retire the old scores, tier letters and colony types                       | **Under way** (below)                                                              |
+| Step | What | State |
+|---|---|---|
+| 1 | Speed trial, and the ground-slot rule put right | Done 22 November |
+| 2 | Body facts made without the old scorer | Done 22 November |
+| 3 | One set of rules for Find and Plan | Done 23 November |
+| 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
+| 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
+| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
+| 7 | The system page and Compare use the new facts | Done 5 December (below) |
+| 8 | Retire the old scores, tier letters and colony types | **Under way** (below) |
 
 Checked on 2 December, before step 6 was started:
 
@@ -144,7 +144,8 @@ Step 7 is built in parts:
   the port's other economies there; economies no body suits are said to be.
   "How each number is made up" opens Find's "Why here?" under it. The old
   colony-potential panel (score, tier, colony types) and the Ratings V4
-  table of economy potentials are off the page; their code goes in step 8. In "Sources & freshness" the Ratings V4 row became Find's facts: when
+  table of economy potentials are off the page; their code goes in step
+  8. In "Sources & freshness" the Ratings V4 row became Find's facts: when
   they were worked out, and the rulebook.
 - **Compare** (5 December): each system's seven economies side by side,
   what each adds up to at the body that suits it best, the best marked;
