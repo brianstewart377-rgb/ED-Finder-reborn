@@ -293,6 +293,7 @@ def test_in_the_system_the_page_sent_them_to_its_good_is_worth_a_word():
 
 @pytest.mark.parametrize("words_, goods", [
     (SENT, ["Low Temperature Diamonds", "Osmium"]), ("Keep: Platinum", ["Platinum"]),
+    ("Mine: Ring A of planet 5. Keep: Platinum, Palladium. Sell in Veyra", ["Platinum", "Palladium"]),
     ("Mine: Ring A of planet 5. Keep: Gold, Silver · my own note", ["Gold", "Silver"]), ("Mine: Ring A of planet 5 · Keep: Gold", []),
     ("Mine: Ring A of planet 5. Sell: Example Port", []), ("", []), ("Stratum Tectonicas on A 2, 172 M on average", []), ("Upkeep: Gold", []), ("Keep: , ", [])])
 def test_what_the_words_of_a_stop_say_to_keep(words_, goods):

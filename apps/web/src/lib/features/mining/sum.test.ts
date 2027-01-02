@@ -92,7 +92,7 @@ describe('how a system stands', () => {
     [0, 9_999, '2027-01-01T21:48:52Z', 'unknown'],
     [null, null, '2027-01-01T21:48:52Z', 'unknown'],
     [0, 0, '2026-12-31T06:59:00Z', 'unknown'],
-    // The week's first day: nothing against it says nothing, and an attack is one.
+    // The week's first day: nothing against it says nothing, and much against it does.
     [0, 0, '2026-12-31T07:01:00Z', 'unknown'],
     [0, 0, '2027-01-01T06:59:59Z', 'unknown'],
     [0, 0, '2027-01-01T07:00:00Z', 'quiet'],

@@ -2,8 +2,8 @@
 
 What must hold: what each good gave is what the game's own line said, or less where the total rose by less; a line
 that is not a sale's, a weekly reward say, is given to none, also in the same second; a sale that no line came for
-says so and takes no later line; what a visit gave is kept on this PC once, by whose system it was and whether that was under
-attack, and takes the place of the measured figures; and nothing of it is sent.
+says so and takes no later line; what a visit gave is kept on this PC once, by whose system it was and how hard pressed
+that was, and takes the place of the measured figures; and nothing of it is sent.
 
 The lines are real (tests/fixtures/mining), but where a test says that one is made up.
 """
@@ -272,14 +272,14 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
     assert foretold(tmp_path, one, here) == ["All 100 t: 22 M, about 8,800 merits", "By your own sales here: 1 merit for 2,500 credits."]
     assert foretold(tmp_path, one, like_it)[1] == "By your own sales in systems like this: 1 merit for 2,500 credits."
     # Nothing is known yet of a quiet one, and between the two their own stands beside the measured one.
-    assert foretold(tmp_path, one, quiet)[1].startswith("Quiet: likely pays least. 1 merit for 4,100 credits.")
+    assert foretold(tmp_path, one, quiet)[1].startswith("Well ahead this week: likely pays least. 1 merit for 4,100 credits.")
     between = system(6, "Lave", 9.0, PowerplayStateUndermining=5_000)
-    assert foretold(tmp_path, one, between)[1] == "Whether it is under attack is not known: 1 merit for 2,500 to 4,100 credits, by your own sales."
+    assert foretold(tmp_path, one, between)[1] == "Whether it is hard pressed is not known: 1 merit for 2,500 to 4,100 credits, by your own sales."
     sells(one, quiet, 500)
     sells(one, other, 1_000)
     assert foretold(tmp_path, one, quiet)[1] == "By your own sales here: 1 merit for 4,000 credits."
     assert foretold(tmp_path, one, other) == ["All 100 t: 22 M, about 11,000 merits", "By your own sales here: 1 merit for 2,000 credits."]
-    # The same system under attack another week is another case.
+    # The same system hard pressed another week is another case.
     assert foretold(tmp_path, one, system(3, "Sol", 6.0))[1] == "By your own sales in systems like this: 1 merit for 2,500 credits."
     # Kept on this PC, for the next start and for their other commander.
     again = Told(folder=tmp_path, config=one.config).say(commander(OTHER_FID), loaded(OTHER_FID), PLEDGED, here, fid=OTHER_FID)
@@ -290,9 +290,9 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
 
 
 def test_what_is_sold_on_the_weeks_first_day_is_never_kept_as_quiet(tmp_path):
-    """An attack of Wednesday evening still counts on Thursday, where both figures of the week stand at nothing again."""
+    """What was done for the system begins at nothing on Thursday: nothing against it says little then."""
     change = mining.seconds_of("2026-03-05T07:00:00Z")
-    for hours, kept, said in ((12, None, "Whether it is under attack is not known"), (25, "quiet", "Quiet: likely pays least")):
+    for hours, kept, said in ((12, None, "Whether it is hard pressed is not known"), (25, "quiet", "Well ahead this week: likely pays least")):
         config = FakeConfig()
         one = Told(folder=tmp_path, config=config)
         one.now[0] = change + hours * 3600
@@ -305,7 +305,7 @@ def test_what_is_sold_on_the_weeks_first_day_is_never_kept_as_quiet(tmp_path):
         one.say(sold(tons=20), gained(1_562 if hours == 12 else 976), LEFT)
         found = json.loads(config.saved.get(mining.SALES_SETTING, "[]"))
         assert [visit[2] for visit in found] == ([kept] if kept else []), hours
-    # An attack of that day is one.
+    # Much against it on that day says that it is hard pressed.
     one = Told()
     one.now[0] = change + 3600
     one.say(commander(MY_FID), system(), PLEDGED).mined(platinum=20).say(DOCKED, sold(tons=20), gained(1_562), LEFT)

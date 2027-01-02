@@ -6,9 +6,15 @@
 // twice the credits, twice the merits.
 
 /** How many credits give one merit, in a system that the power holds. Measured in a
- * member's own sales, 38 sales, 2026: two rates and nothing between them. That the
- * first is for a system under attack, and the other for a quiet one, is likely and
- * not proven: 4,100 is 1.6 times 2,560, as 1.30 is of 0.80 (SLIDE below). */
+ * member's own sales, 38 sales, 2026: two rates and nothing between them. The first
+ * was where much was done against the system that week, the other where little was.
+ * 4,100 is 1.6 times 2,560, as 1.30 is of 0.80 (SLIDE below), but why is not known: one
+ * system paid the best rate while nothing new was done against it for days.
+ *
+ * `attacked` and `quiet` are names in the code alone. What is done against a strong
+ * system is for the most part the game's own charge at the turn of the week, and no
+ * rival's work (411 sightings in a member's journals, 2026). So the page says "hard
+ * pressed" and "well ahead", and nowhere that anybody attacks. */
 export const CREDITS_A_MERIT = { attacked: 2_560, quiet: 4_100 } as const;
 
 /** Of a sale that strengthens a system of the power's own, this is taken off.
@@ -30,13 +36,13 @@ export const CREDITS_A_MERIT_FREE =
       50,
   ) * 50;
 
-/** When a system is called quiet or attacked, by what was done for it and against it
- * this week. OURS, a guess: Frontier goes by the last 24 hours, which nobody can see,
- * and does not say how much it takes. Nothing against it is quiet for certain. */
+/** When a system is called well ahead or hard pressed, by what was done for it and
+ * against it this week. OURS, a guess: Frontier goes by the last 24 hours, which nobody can see,
+ * and does not say how much it takes. */
 export const QUIET_BELOW = 0.1;
 export const ATTACKED_FROM = 0.5;
 /** And no fewer points than this: below it nothing was measured, and a large share of
- * next to nothing is no attack. The EDMC plugin goes by the same three. */
+ * next to nothing presses nobody. The EDMC plugin goes by the same three. */
 export const ATTACKED_AT_LEAST = 10_000;
 
 /** So many times what is sold has to be wanted for the price to hold. All players say

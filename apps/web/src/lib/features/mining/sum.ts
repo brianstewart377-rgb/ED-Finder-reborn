@@ -35,15 +35,15 @@ export const weekBegan = (now: number): number =>
 export const isLastWeeks = (seenAt: string | null, now: number): boolean =>
   seenAt === null || !(Date.parse(seenAt) >= weekBegan(now));
 
-/** Both figures begin at nothing when the week does. What was seen on its first day can
- * say an attack, and never that it is quiet: Frontier goes by the last 24 hours, most
- * of which were before. */
+/** What is done for a system begins at nothing when the week does (so it was in 42 of 43
+ * sightings of its first 12 hours). What was seen on the first day can say that it is
+ * hard pressed, and never that it is well ahead: too little of the week has gone. */
 const isFirstDays = (seenAt: string | null): boolean => {
   const then = Date.parse(seenAt ?? '');
   return then - weekBegan(then) < DAY_MS;
 };
 
-/** Whether it is under attack, by the week's figures. Between the two, or where they
+/** Whether it is hard pressed, by the week's figures. Between the two, or where they
  * are from last week, that is not known, and both ends are shown. The EDMC plugin has
  * the same rule (edfinder_mining.py, under_attack). */
 export function standsOf(

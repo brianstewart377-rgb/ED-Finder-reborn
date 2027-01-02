@@ -31,7 +31,7 @@ sales that agree on a rate are believed however far that is. Of a sale that no l
 none came; where one came that does not fit, that it is not known whether it was for the sale. What cannot be
 seen is another thing's line that fits by chance, with a sale that gave none: so the rate is the middle one of
 several visits, and one visit with a single sale that is far from what was measured is not gone by. The rate of each visit is
-kept in EDMC's settings on this PC, by whose system it was and whether that was under attack.
+kept in EDMC's settings on this PC, by whose system it was and how hard pressed that was.
 
 **While they mine**: how full the hold is and when it will be full, by the tons of the last minutes; the limpets
 left; the last rock that a prospector limpet read, by the share of the goods in the member's own list; and whether goods
@@ -70,15 +70,18 @@ MINING_MEANS = (
     "each ton was mined, the last arrival's word on who holds the system, the market's list, and your merits after each sale. Nothing of it is sent, and "
     "ED-Finder is asked nothing for it.")
 
-# Credits for one merit. Strengthening: measured in a member's own sales, 38 sales, 2026, where the system was
-# under attack and where it was quiet. A free system: worked out from those two and not measured, by Frontier's
-# own percentages: 35% off for strengthening (Update 3, 30 April 2025), and then 30% on top or 20% off by how
+# Credits for one merit. Strengthening: measured in a member's own sales, 38 sales, 2026, where much was done
+# against the system that week and where little was. Why the two differ is not known: Frontier writes that it goes by what
+# was done against the system in the last 24 hours, and one system paid the best rate while that stood still for days.
+# A free system: worked out from those two and not measured, by Frontier's own percentages: 35% off for strengthening (Update 3, 30 April 2025), and then 30% on top or 20% off by how
 # much was done against the system (Update 3.4, 3 July 2025): 2,560 x 0.65 x 1.30 and 4,100 x 0.65 x 0.80.
 # Weakening another power's system: nobody has measured it since, so there is no figure.
+# The first two are names in the code alone. What is done against a strong system is for the most part the game's own charge at
+# the turn of the week and no rival's work (411 sightings in a member's journals, 2026), so no word a member reads speaks of an attack.
 ATTACKED, CALM, FREE = "attacked", "quiet", "free"
 RATES = {ATTACKED: 2_560, CALM: 4_100, FREE: 2_150}
 # Of what was done for the system this week, by the game's own two figures on arriving: this much done against it, and
-# at least so many points, is an attack; and less than this is quiet. Anything else is not known, and both figures are
+# at least so many points, is hard pressed; and less than this is well ahead. Anything else is not known, and both figures are
 # shown. The same rule as on ED-Finder's page (standsOf in apps/web, mining/sum.ts), with the same cases in both tests: many
 # systems where nothing happens show 0 for them and 75 against. Under about 14,000 points against nothing was measured.
 ATTACKED_FROM, ATTACKED_AT_LEAST, QUIET_UNDER = 0.5, 10_000, 0.1
@@ -88,8 +91,9 @@ REACHES_NOWHERE = ("Exploited",)
 FREE_STATES = ("Unoccupied", "Contested")
 # Thursdays at 7 in the morning, UTC, the game settles the week: seconds of the first one after the 1st of January 1970, which was a Thursday.
 TURNS, A_WEEK = 7 * 3600.0, 7 * 86_400.0
-# After it both figures of the week begin at nothing. So what was seen on the first day says an attack where it is one, and
-# never that it is quiet: Frontier goes by the last 24 hours, most of which were before.
+# After it what is done for a system begins at nothing (so it was in 42 of 43 sightings of the first 12 hours), and what is
+# done against it at nothing in the weaker ones and not in stronger ones. So what was seen on the first day can say that a
+# system is hard pressed, and never that it is well ahead: too little of the week has gone.
 FIRST_DAY = 86_400.0
 # A market that wants less than so many times the tons pays less for the last of them, players say.
 WANTS_TIMES = 4
@@ -178,7 +182,7 @@ class Where(NamedTuple):
 
     def under_attack(self, now: float) -> Optional[str]:
         """ATTACKED or CALM; None for what lies between, where the game did not say, for what is of the week before, and for what
-        would be quiet but was seen on the week's first day."""
+        would be well ahead but was seen on the week's first day."""
         if self.done_for is None or self.done_against is None or not self.still(now):
             return None
         if self.done_against == 0 or self.done_against < self.done_for * QUIET_UNDER:
@@ -329,7 +333,7 @@ def pays_where(mined_in: Where, here: Where, power: str, now: float) -> str:
     return "It pays in %s%s%s." % (mined_in.name, ", %.1f ly from here" % far if far is not None else "", free)
 
 
-# A visit to a system that another power holds; and one of their own of which it is not known whether it is under attack. That one
+# A visit to a system that another power holds; and one of their own of which it is not known how hard pressed it is. That one
 # teaches nothing: it may be either.
 WEAKENED, BETWEEN = "another's", "between"
 
@@ -386,7 +390,7 @@ def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tup
         return (own, own), ("By your own sales %s: 1 merit for %s credits." % ("here" if there is not None else "in systems like this", "{:,}".format(own)),)
     if kind == BETWEEN and (ends := (own_rate(visits, ATTACKED), own_rate(visits, CALM))) != (None, None):
         low, high = sorted((ends[0] or RATES[ATTACKED], ends[1] or RATES[CALM]))
-        return (low, high), ("Whether it is under attack is not known: 1 merit for {:,} to {:,} credits, by your own sales.".format(low, high),)
+        return (low, high), ("Whether it is hard pressed is not known: 1 merit for {:,} to {:,} credits, by your own sales.".format(low, high),)
     if why == WEAKENS:
         return (0, 0), ("How many is not known: nobody has measured it for another power's system.",)
     if why == WINS:
@@ -394,8 +398,8 @@ def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tup
     state = here.under_attack(now)
     if state is None:
         return (RATES[ATTACKED], RATES[CALM]), (
-            "Whether it is under attack is not known: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
-    said = "Under attack: likely pays best." if state == ATTACKED else "Quiet: likely pays least."
+            "Whether it is hard pressed is not known: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
+    said = "Hard pressed this week: likely pays best." if state == ATTACKED else "Well ahead this week: likely pays least."
     return (RATES[state], RATES[state]), ("{} 1 merit for {:,} credits.".format(said, RATES[state]), FROM_ONE)
 
 
