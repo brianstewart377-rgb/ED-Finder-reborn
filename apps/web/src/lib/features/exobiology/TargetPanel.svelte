@@ -24,7 +24,7 @@
     onDay,
     percent,
     planetPay,
-    payFigures,
+    stopPays,
     starReason,
     whatSignalsSay,
   } from './exobiology';
@@ -74,7 +74,7 @@
   const howLong = $derived(aboutHowLong(stop.minutes).replace(/^a/u, 'A'));
   const arrival = $derived(target.distance_to_arrival_ls ?? null);
   const [first, there] = $derived(
-    payFigures({ ...stop, evidence: target.evidence }, [target]),
+    stopPays({ ...stop, evidence: target.evidence }, [target]).sums,
   );
   const figures = $derived([
     first,

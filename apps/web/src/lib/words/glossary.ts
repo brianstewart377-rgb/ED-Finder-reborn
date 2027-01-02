@@ -231,12 +231,12 @@ export const GLOSSARY = {
     'exobiology',
   ),
   'not-walked-on': entry(
-    'Not walked on',
-    'Nobody has walked there yet, so the first-time bonus is still to be had. “6 in 10”: of ten planets like this one, six have not been walked on. “Seen 2 days ago”: a player saw it so then.',
+    '5 x pay',
+    'The first-time bonus, if nobody walked there before you. Likely: of ten planets like this one, eight or more have not been walked on. Maybe: four to seven. Unlikely: fewer.',
     'exobiology',
   ),
   'walked-on': entry(
-    'Walked on',
+    '5 x pay: probably gone',
     'Somebody has walked there. The bonus may still be there, about 1 time in 4: it goes to the first who sells.',
     'exobiology',
   ),
@@ -256,7 +256,7 @@ export const GLOSSARY = {
     'exobiology',
   ),
   'if-there': entry(
-    'If all of it is there',
+    'At best',
     'What it pays if you find all the life we expect, and nobody has sold it from there before you.',
     'exobiology',
   ),

@@ -205,8 +205,10 @@
         <Term label="Their numbers are missing" help={HOW_KNOWN} />, so nobody
         can say what is in them.
         <Term label="About 1 in 12" help={WHY_THESE} /> like them has a planet where
-        Stratum can grow. After the honk, those with a
-        <Term of="star-class" label="K star" /> are worth the full scan.
+        Stratum can grow. Jump in and honk. An orange star (<Term
+          of="star-class"
+          label="K"
+        />)? Scan every planet.
       </p>
       <p>
         Copy a name and paste it into the game's galaxy map. If the map does not

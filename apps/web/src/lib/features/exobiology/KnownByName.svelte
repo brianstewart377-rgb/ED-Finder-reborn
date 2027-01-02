@@ -29,6 +29,7 @@
     asStop,
     inAll,
     NOBODY_THERE,
+    starOnCard,
     whatIsListed,
     WHY_THESE,
     type KnownSystem,
@@ -156,10 +157,14 @@
       <Term label="Somebody may still have been there" help={NOBODY_THERE} />.
       Their place is exact, so you can fly straight there.
     </p>
+    <ol class="steps">
+      <li>Jump in and honk.</li>
+      <li>Is it the star its card says? Scan every planet.</li>
+      <li>Another star? Move on.</li>
+    </ol>
     <p>
-      <Term label="About 1 in 12" help={WHY_THESE} /> with a c or a d in the name
-      has a planet where Stratum can grow. After the honk, scan it all if it has a
-      K star, and with a d for an F star too.
+      Of the best, <Term label="about 1 in 12" help={WHY_THESE} /> has a planet where
+      Stratum can grow. They are at the top.
     </p>
     {#if whatIsListed(known)}<p data-testid="exo-by-name-listed">
         {whatIsListed(known)}
@@ -177,7 +182,7 @@
       <Key onclick={putInOrder} data-testid="exo-by-name-order"
         >{order
           ? 'As they were'
-          : `First ${Math.min(IN_ORDER, left.length)} in a good order`}</Key
+          : `First ${Math.min(IN_ORDER, left.length)} with the fewest jumps`}</Key
       >
     {/if}
     {#if these.length > 0}
@@ -207,7 +212,7 @@
   </div>
   <FoundList
     bind:element={list}
-    aria-label={`Systems known by name only, ${order ? 'in a good order' : 'the best to go to first'}`}
+    aria-label={`Systems known by name only, ${order ? 'the way with the fewest jumps' : 'the best to go to first'}`}
     data-testid="exo-by-name"
   >
     {#each rows as system (system.id64)}
@@ -219,6 +224,7 @@
         >
           <SystemName {name} level={3} />
           <p>{wayTo(system)}</p>
+          {#if starOnCard(system)}<p class="star">{starOnCard(system)}</p>{/if}
           <div class="keys">
             {#if marks[id64]}
               <Key
@@ -293,6 +299,17 @@
     color: var(--text-on-plate);
     font-size: 0.85rem;
     line-height: 1.4;
+  }
+  .one .star {
+    color: var(--name);
+    font-weight: 600;
+  }
+  .steps {
+    margin: 0.2rem 0;
+    padding-left: 1.3rem;
+    font-size: 0.88rem;
+    list-style: decimal;
+    line-height: 1.6;
   }
   .one.faded {
     --name: var(--text-on-plate);

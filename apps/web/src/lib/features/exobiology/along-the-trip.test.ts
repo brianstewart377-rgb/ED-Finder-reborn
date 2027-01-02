@@ -137,14 +137,20 @@ it('leads with the next of the trip, also while they are at another of the list'
   await waitFor(() => expect(card()).toHaveTextContent(D.name));
   expect(card()).toHaveTextContent('Next target');
   expect(names()[0]).toBe(D.name);
-  // Without the trip it is where they are.
+  // Without the trip it is where they are: another is hardly better an hour.
   cleanup();
   forgetSearch();
   theRoutes.clear();
   await open();
   await waitFor(() => expect(card()).toHaveTextContent('You are here'));
   expect(card()).toHaveTextContent(B.name);
-  expect(names()[0]).toBe(A.name);
+  expect(names().slice(0, 2)).toEqual([B.name, A.name]);
+  // The list says so, as the second has the larger figure.
+  expect(
+    screen.getByRole('heading', {
+      name: 'Where you are first, then most credits an hour',
+    }),
+  ).toBeVisible();
 });
 
 it('stands in the order of the trip, with the same next one as EDMC', async () => {
@@ -198,7 +204,7 @@ it('puts the others in a good order once only the way to sell is left', async ()
   expect(names()).toEqual([A, B, C, D, E].map(({ name }) => name));
   await fireEvent.click(screen.getByTestId('exo-order'));
   expect(
-    screen.getByRole('heading', { name: 'In a good order' }),
+    screen.getByRole('heading', { name: 'The way with the fewest jumps' }),
   ).toBeVisible();
   const ways = screen
     .getAllByTestId('exo-trip')

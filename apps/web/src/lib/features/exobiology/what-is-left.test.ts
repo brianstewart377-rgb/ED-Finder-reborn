@@ -1,7 +1,7 @@
 // The list once planets are marked. The answers are the ones the site's own code
 // gives for real systems, and what is left is held to its own sums for one planet.
 import { describe, expect, it } from 'vitest';
-import type { ExobiologyTargets } from '$lib/api/client';
+import type { ExobiologyStop, ExobiologyTargets } from '$lib/api/client';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
@@ -161,5 +161,53 @@ describe('the order', () => {
     expect(order(real, marked([good], 'done'), 'elsewhere')).not.toEqual(
       ids(real),
     );
+  });
+
+  it('has the system they are in before one that is hardly better an hour, and no other', () => {
+    const at = (hour: number, place: number): ExobiologyStop => ({
+      ...real.stops[place],
+      evidence: 'known',
+      cr_per_hour: hour,
+    });
+    // The fourth is 4% worse than the third, 6% than the second.
+    const answer = {
+      ...real,
+      stops: [
+        at(150e6, 0),
+        at(106e6, 1),
+        at(104e6, 2),
+        at(100e6, 3),
+        at(50e6, 4),
+      ],
+    };
+    const [one, two, three, here, five] = ids(answer);
+    expect(order(answer, {}, here)).toEqual([one, two, here, three, five]);
+    // At the best, far behind, or nowhere on the list: as it was.
+    for (const place of [one, five, 'elsewhere'])
+      expect(order(answer, {}, place)).toEqual(ids(answer));
+    // Nor where nothing there is worth a landing.
+    const poorly = {
+      ...answer,
+      stops: answer.stops.map((stop, place) =>
+        place === 3
+          ? {
+              ...stop,
+              targets: stop.targets.map((one) => ({
+                ...one,
+                kinds: one.kinds.map((kind) => ({ ...kind, chance: 0.05 })),
+              })),
+            }
+          : stop,
+      ),
+    };
+    expect(order(poorly, {}, here)).toEqual(ids(answer));
+    // Not before one where the life is surer.
+    const unsure = {
+      ...answer,
+      stops: answer.stops.map((stop, place) =>
+        place === 3 ? { ...stop, evidence: 'possible' as const } : stop,
+      ),
+    };
+    expect(order(unsure, {}, here)).toEqual([one, two, three, five, here]);
   });
 });
