@@ -141,9 +141,12 @@
               />
             {/if}
           {/if}
-          {#if line.inARow}
+          {#if line.onTheWay}
             <span class="sentence"
-              >It takes <Term of="claims-in-a-row" label={line.inARow} />.</span
+              >It takes <Term
+                of="claims-in-a-row"
+                label={line.onTheWay}
+              />.</span
             >
           {/if}
           {#each line.behind as sentence (sentence)}

@@ -1,19 +1,27 @@
 <script lang="ts">
-  import type { EconomyFindContext, EconomySystem } from '$lib/api/client';
+  import type {
+    EconomyCardBody,
+    EconomyFindContext,
+    EconomySystem,
+  } from '$lib/api/client';
   import Badge from '$lib/components/kit/Badge.svelte';
   import { economyColour } from '$lib/features/plan/economy-presentation';
   import {
+    BODY_KIND_WORDS,
+    bodyKindWords,
     economiesLabel,
     economyLabel,
     summaryPlaces,
     upToWords,
   } from './economy-words';
-  import { alsoThere, isPure, needsCare } from './result-figures';
+  import { marketAt, otherBody, portStart } from './port-from-day-one';
+  import PortStartLine from './PortStartLine.svelte';
+  import { needsCare } from './result-figures';
   import Term from './Term.svelte';
 
   // Why a result is good, in brief: each economy in its colour and how far it
-  // can be built up ("up to"), then the body to build at, and what else its
-  // port would have. The numbers behind it are in "Why here?".
+  // can be built up ("up to"), the body to build at and what that is, and then
+  // what a port there is from day one. The numbers behind it are in "Why here?".
   let {
     system,
     context,
@@ -33,10 +41,33 @@
   const AT = ' at ';
   const SPACE = ' ';
   const COMMA = ', ';
+  const NOT_BOTH = ': not both';
   const card = $derived(system.card);
   const places = $derived(summaryPlaces(card?.picks ?? []));
-  const also = $derived(alsoThere(system, context));
+  // Of two economies at one body, each with all its ground slots.
+  const either = $derived(
+    context.economies.length === 0 &&
+      places.length === 1 &&
+      places[0].items.flatMap(({ economies }) => economies).length > 1,
+  );
+  const start = $derived(
+    context.economies.length && card?.picks.length === 1
+      ? { ...portStart(card.picks[0]), clean: false }
+      : null,
+  );
 
+  // What else is on sale there, as a mark: the economies and their numbers are in
+  // the line below.
+  const market = $derived(start && card ? marketAt(card.picks[0]) : null);
+  const MARKS = {
+    clean: { tone: 'good', short: null },
+    two: { tone: 'quiet', short: null },
+    mixed: { tone: 'plain', short: 'Mixed' },
+  } as const;
+
+  /** "icy body", "high metal content world". */
+  const kindOf = (body: EconomyCardBody): string =>
+    BODY_KIND_WORDS[body.kind] ?? bodyKindWords(body);
   /** "HD 52057 16 i" of the system HD 52057: the eye needs only "16 i". */
   function nameParts(body: string): [system: string, own: string] {
     const start = `${system.name ?? ''} `;
@@ -77,19 +108,28 @@
             class="own"
             class:star={/^[A-Z]+$/u.test(own)}>{own}</span
           >{:else}{own}{/if}</span
-      >
+      >{#if context.economies.length}{COMMA}<span class="quiet"
+          >{kindOf(place.body)}</span
+        >{/if}
     {/each}
-  {/if}{#if also}{COMMA}<span class="quiet">{also}</span>{/if}
-  {#if isPure(system, context)}{SPACE}<Badge tone="good"
-      >{#if card!.picks[0].numbers.length > 1}pure pair{:else if explain}<Term
-          of="pure"
-          label="pure"
-        />{:else}pure{/if}</Badge
+  {/if}{#if either}<span class="quiet">{NOT_BOTH}</span>{/if}
+  {#if market}{SPACE}<Badge tone={MARKS[market.kind].tone}
+      ><span data-market={market.kind}
+        >{#if explain}<Term
+            label={MARKS[market.kind].short ?? market.words}
+            help={market.help}
+          />{:else}{MARKS[market.kind].short ?? market.words}{/if}</span
+      ></Badge
     >{/if}
   {#if needsCare(system)}{SPACE}<Badge
       >{#if explain}<Term of="take-care" label="take care" />{:else}take care{/if}</Badge
     >{/if}
 </p>
+{#if start && card}<PortStartLine
+    {start}
+    {explain}
+    other={otherBody(card.picks[0], system.name ?? null, context.order)}
+  />{/if}
 
 <style>
   .economy-summary {

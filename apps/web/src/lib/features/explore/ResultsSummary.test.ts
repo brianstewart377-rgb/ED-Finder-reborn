@@ -27,7 +27,7 @@ describe('how many results are shown, and of how many', () => {
     const { rerender, container } = render(ResultsSummary, {
       page: page(153, { source: 'local-search', total_is_capped: false }),
     });
-    expect(screen.getByText('Showing 51 to 53 of 153')).toBeInTheDocument();
+    expect(screen.getByText('51 to 53 of 153')).toBeInTheDocument();
     // Said once.
     expect(container.textContent?.match(/153/gu)).toHaveLength(1);
     await rerender({
@@ -37,9 +37,7 @@ describe('how many results are shown, and of how many', () => {
     await rerender({
       page: page(1_000, { source: 'local-search', total_is_capped: true }),
     });
-    expect(
-      screen.getByText('Showing 51 to 53 of 1,000+, the first 1,000 listed'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('51 to 53 of more than 1,000')).toBeInTheDocument();
     expect(container.textContent?.toLowerCase()).not.toContain('fit');
     expect(container.textContent).not.toContain('matches for');
   });
@@ -55,7 +53,7 @@ describe('how many results are shown, and of how many', () => {
       counting: true,
     });
     // 53 is how far the page reaches, not how many matches there are.
-    expect(screen.getByText('Showing 51 to 53')).toBeInTheDocument();
+    expect(screen.getByText('51 to 53')).toBeInTheDocument();
     expect(screen.getByText('Counting the matches…')).toBeInTheDocument();
     expect(container.textContent).not.toContain('of 53');
     expect(container.textContent).not.toContain('53 matches');
@@ -72,7 +70,7 @@ describe('how many results are shown, and of how many', () => {
       page: page(153, { source: 'local-search', total_is_capped: false }),
       counting: false,
     });
-    expect(screen.getByText('Showing 51 to 53 of 153')).toBeInTheDocument();
+    expect(screen.getByText('51 to 53 of 153')).toBeInTheDocument();
   });
 
   it.each([0, 950])(

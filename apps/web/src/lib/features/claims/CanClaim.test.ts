@@ -192,7 +192,7 @@ describe('whose colony it will be', () => {
   it('names the other factions in reach, each by its nearest station', async () => {
     await open({ ...CLAIM_PLACES, more: 2 });
     const list = await screen.findByRole('list', {
-      name: 'Also in reach, the nearest of each faction',
+      name: 'Whoever runs the station will run your colony. Others in reach:',
     });
     expect(
       within(list)
@@ -215,6 +215,19 @@ describe('whose colony it will be', () => {
       'Mackenzie Shirilla Driving School, Sol 12.1 ly',
     );
     expect(screen.getByRole('button', { name: 'Copy Sol' })).toBeEnabled();
+  });
+
+  it('names three of many, and the rest on asking', async () => {
+    const many = Array.from({ length: 7 }, (_, at) => ({
+      ...OTHERS[0],
+      seller: { ...OTHERS[0].seller, station_name: `Station ${at}` },
+    }));
+    await open({ places: [HERE, ...many], more: 2 });
+    expect(await screen.findAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText('And 2 more.')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.getByText('And 2 more.')).toBeInTheDocument();
   });
 
   it('says which is run by a faction the member follows, and names that one first', async () => {
@@ -293,10 +306,12 @@ describe('whose colony it will be', () => {
     expect(box()).toHaveTextContent('The nearest place that sells claims');
     // What a row of claims is, with the glossary's words on it.
     expect(box()).toHaveTextContent(
-      'It takes at least 8 claims in a row. It takes more if there is no free system in the right place.',
+      'It takes at least 7 colonies on the way first. It takes more if there is no free system in the right place.',
     );
     await fireEvent.click(
-      screen.getByRole('button', { name: 'at least 8 claims in a row' }),
+      screen.getByRole('button', {
+        name: 'at least 7 colonies on the way first',
+      }),
     );
     expect(box()).toHaveTextContent(GLOSSARY['claims-in-a-row'].says);
     expect(whose()).toBeNull();

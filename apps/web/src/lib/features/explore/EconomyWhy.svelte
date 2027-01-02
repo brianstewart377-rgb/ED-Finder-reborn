@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { otherBody, portStart } from './port-from-day-one';
+  import PortStartLine from './PortStartLine.svelte';
   import StrengthBar from './StrengthBar.svelte';
   import type {
     EconomyCardItem,
@@ -20,7 +22,6 @@
     asTheGameShows,
     economyColour,
     economyPercent,
-    ruleSaid,
     stopsWords,
   } from '$lib/features/plan/economy-presentation';
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
@@ -44,7 +45,6 @@
     itemSum,
     landableWords,
     LEVEL_WORDS,
-    LINK_WORDS,
     mainWay,
     NUMBER_WORDS,
     orbitalWords,
@@ -54,7 +54,7 @@
     reasonWords,
     reserveRangeWords,
     sentence,
-    ruleWords,
+    sourceWords,
     signalsWords,
     signedPercent,
     SPECIALISED_PORT_WORDS,
@@ -67,10 +67,10 @@
     type WhyPoint,
   } from './economy-words';
 
-  // "Why here?": what to build and the main reason, the sum behind each "up
-  // to" in chips, and what to know and watch out for, a line each. All else
-  // (how every number is made up, in words; the body; the system's room; the
-  // rules, with the guide's pages) is in folds under it, shut to begin with.
+  // "Why here?": what to build and the main reason, what a port there is from day
+  // one, and what to know and watch out for, a line each. How the number adds up, the
+  // body and the system's room are in folds under it, shut to begin with, and where
+  // the rules are from is one sentence at the foot.
   // The numbers and their parts are the API's.
   let {
     system,
@@ -80,7 +80,8 @@
   }: {
     system: Pick<EconomySystem, 'id64' | 'level_with_previous' | 'card'> &
       Partial<Pick<EconomySystem, 'name'>>;
-    context: Pick<EconomyFindContext, 'facts' | 'rules'>;
+    context: Pick<EconomyFindContext, 'facts' | 'rules'> &
+      Partial<Pick<EconomyFindContext, 'order'>>;
     /** False on a system's own page, where there is no list to have a
      *  place in: what is said of its place is left out. */
     inList?: boolean;
@@ -98,9 +99,9 @@
   // What a body gives a port.
   const fromTheBody = BASE_WORDS.port;
 
-  /** The rules one card cites, in the rulebook's order. */
-  const rules = $derived.by((): EconomyRule[] => {
-    if (!card) return [];
+  /** Where the rules that the card rests on are from. */
+  const source = $derived.by((): string => {
+    if (!card) return '';
     const cited: string[] = [];
     const cite = (ids: readonly string[]) => {
       for (const id of ids) if (!cited.includes(id)) cited.push(id);
@@ -114,10 +115,11 @@
       if (pick.also_at_that_port.length) cite(['RB-0021']);
       if (populationWords(pick)) cite(['RB-0023']);
     }
-    return cited
-      .sort()
-      .map((id) => context.rules[id])
-      .filter((rule): rule is EconomyRule => rule !== undefined);
+    return sourceWords(
+      cited
+        .map((id) => context.rules[id])
+        .filter((rule): rule is EconomyRule => rule !== undefined),
+    );
   });
 
   // A system's own page has up to seven picks: each is then a fold of its
@@ -167,7 +169,7 @@
       if (pick.body.is_landable !== true)
         return `the port's ${port}; nothing can be built on the ground here. Facilities in orbit add to it.`;
       if (pick.body.ground_slots == null)
-        return `the port's ${port}; its ground slots could not be predicted, so none is counted.`;
+        return `the port's ${port}; we could not guess its ground slots, so none is counted.`;
       return `the port's ${port}; none of the ground slots goes to it here.`;
     }
     const share =
@@ -281,6 +283,11 @@
     {buildWords(pick)}
     {reasonWords(pick)}
   </p>
+  <PortStartLine
+    start={portStart(pick)}
+    explain={position === 0}
+    other={otherBody(pick, system.name ?? null, context.order)}
+  />
   {#if position === 0 && !portsStand}
     <p class="why-first" data-why-first-port>
       Your first port goes where the game's flag stands: see the system map. If
@@ -295,18 +302,19 @@
   {:else}
     <p class="why-room-here">{sentence(bodyRoomWords(pick.body, null))}</p>
   {/if}
-  {#each pick.numbers as numbers (numbers.economy)}
-    {@render sum(numbers, most)}
-  {/each}
-  {#if position === 0}
-    <p class="why-body" data-why-number>{NUMBER_WORDS}</p>
-  {/if}
   {@render pointList('Good to know', unsaid(goodToKnow, position), false)}
   {@render pointList('Watch out', unsaid(watchOut, position), true)}
   <details data-why-fold="numbers">
-    <summary>Other ways to build, and the full sums</summary>
+    <summary
+      >{pick.numbers.length === 1
+        ? `How the ${upToWords(pick.numbers[0].ground_part)} adds up`
+        : 'How the numbers add up'}</summary
+    >
     <div class="fold">
-      <p class="why-body">{LINK_WORDS}</p>
+      <p class="why-body" data-why-number>{NUMBER_WORDS}</p>
+      {#each pick.numbers as numbers (numbers.economy)}
+        {@render sum(numbers, most)}
+      {/each}
       {#each pick.numbers as numbers (numbers.economy)}
         {@const reserves = reserveRangeWords(numbers)}
         <div class="why-economy" data-why-economy={numbers.economy}>
@@ -512,20 +520,7 @@
         </div>
       </details>
     {/if}
-    {#if rules.length}
-      <details class="why-rules">
-        <summary>The rules behind these numbers ({rules.length})</summary>
-        <ul>
-          {#each rules as rule (rule.id)}
-            <!-- The rules name each other by these ids. -->
-            <li data-why-rule={rule.id}>
-              <strong>{rule.id} · {ruleSaid(rule).title}.</strong>
-              {ruleWords(rule)}
-            </li>
-          {/each}
-        </ul>
-      </details>
-    {/if}
+    {#if source}<p class="why-body" data-why-source>{source}</p>{/if}
   {/if}
 </div>
 
@@ -681,10 +676,5 @@
   .why-pick > .fold {
     gap: 0.7rem;
     padding-left: 0;
-  }
-  .why-rules ul {
-    display: grid;
-    gap: 0.4rem;
-    margin-top: 0.4rem;
   }
 </style>

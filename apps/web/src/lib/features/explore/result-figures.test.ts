@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { recorded } from './economy-fixtures';
 import {
-  alsoThere,
-  barsOf,
   dialsOf,
+  factsOf,
   isPure,
   leaders,
   pageFigures,
@@ -22,7 +21,7 @@ describe('the gauge of a result', () => {
   it('is how far the economy goes there', () => {
     const [first] = dialsOf(near.results[1], near.economy, page(near));
     expect(first).toMatchObject({
-      label: 'up to',
+      label: 'all 6 slots built',
       text: '860%',
       max: 10,
     });
@@ -37,7 +36,10 @@ describe('the gauge of a result', () => {
     expect(dialsOf(second, band.economy, figures)).toEqual([
       { label: 'ground slots', text: '87+', value: 87, max: 87 },
     ]);
-    expect(dialsOf(best, band.economy, figures, true)[0].text).toBe('980%');
+    expect(dialsOf(best, band.economy, figures, true)[0]).toMatchObject({
+      text: '980%',
+      label: 'with all 7 ground slots built',
+    });
   });
 
   it('is one for each of a pair, and the ground slots with none asked for', () => {
@@ -64,27 +66,32 @@ describe('the gauge of a result', () => {
     const asked = { economies: near.economy.economies };
     for (const row of high)
       expect(dialsOf(row, asked, page(near))).toEqual([
-        { label: 'up to', text: '999%', value: 9.99, max: 10 },
+        {
+          label: expect.stringMatching(/^all \d slots built$/u),
+          text: '999%',
+          value: 9.99,
+          max: 10,
+        },
       ]);
   });
 });
 
-describe('the bars of a result', () => {
-  it('are set against the most on the page, without what the gauge says', () => {
-    const [, second] = band.results;
-    expect(
-      barsOf(second, page(band), true).map((bar) => [bar.label, bar.text]),
-    ).toEqual([
-      ['From the main star', '122,844 ls'],
-      ['Landable', '31'],
-      ['Bodies', '47'],
+describe('the facts of a result', () => {
+  it('stand as figures, without what the gauge says, and a long flight says so', () => {
+    const [, second, third, fourth] = band.results;
+    expect(factsOf(second, true)).toEqual([
+      { label: 'A long flight in', text: '122,844 ls', care: true },
+      { label: 'Bodies to land on', text: '31 of 47' },
     ]);
-    const withSlots = barsOf(second, page(band), false);
-    expect(withSlots[1]).toMatchObject({ label: 'Ground slots', text: '87+' });
-    for (const bar of withSlots) {
-      expect(bar.value).toBeLessThanOrEqual(bar.max);
-      expect(bar.cool).toBe(bar.label === 'From the main star');
-    }
+    expect(factsOf(third, false)[1]).toEqual({
+      label: 'Ground slots',
+      text: '42+',
+    });
+    expect(factsOf(fourth, true)[0]).toEqual({
+      label: 'From the star',
+      text: '4,936 ls',
+      care: false,
+    });
   });
 
   it('say how many bodies are known where some are missing, and nothing where none is', () => {
@@ -92,28 +99,25 @@ describe('the bars of a result', () => {
       ({ card }) =>
         card && (card.room.bodies_total ?? 0) > card.room.bodies_known,
     )!;
-    const { bodies_known, bodies_total } = missing.card!.room;
-    expect(barsOf(missing, page(colonia), false).at(-1)).toMatchObject({
-      label: 'Bodies known',
-      text: `${bodies_known} of ${bodies_total}`,
+    const { bodies_known, landable_bodies } = missing.card!.room;
+    expect(factsOf(missing, false).at(-1)).toEqual({
+      label: 'Bodies to land on',
+      text: `${landable_bodies} of ${bodies_known} known`,
     });
     const nearest = recorded('none-near-sol');
     const unknown = nearest.results.find(
       ({ card }) => card?.room.bodies_known === 0,
     )!;
-    expect(barsOf(unknown, page(nearest), false)).toEqual([]);
+    expect(factsOf(unknown, false)).toEqual([]);
     expect(dialsOf(unknown, nearest.economy, page(nearest))).toEqual([]);
   });
 });
 
-describe('what else a port there would have', () => {
-  it('is named, and a pure one has nothing to name', () => {
+describe('a clean market', () => {
+  it('is a port with nothing else, where something was asked for', () => {
     const [best, second] = band.results;
     expect(isPure(best, band.economy)).toBe(true);
-    expect(alsoThere(best, band.economy)).toBeNull();
     expect(isPure(second, band.economy)).toBe(false);
-    expect(alsoThere(second, band.economy)).toBe('also Industrial 140%');
-    // With no economy asked for there is nothing to be pure of.
     expect(none.results.some((row) => isPure(row, none.economy))).toBe(false);
   });
 });
@@ -122,25 +126,25 @@ describe('the ones to look at first', () => {
   it('lead the rest in one thing each, and the nearest pure one is named', () => {
     expect(leaders(band.results, band.economy, null)).toEqual([
       {
-        what: 'Nearest to the main star',
+        what: 'Shortest flight in',
         name: 'Col 359 Sector LS-T e3-10',
         figure: '4,936 ls',
         id: expect.any(String),
       },
       {
-        what: 'Most ground slots',
+        what: 'Most ground to build on',
         name: 'Graea Hypue OM-H b15-19',
         figure: '87+',
         id: expect.any(String),
       },
       {
-        what: 'Most landable bodies',
+        what: 'Most bodies to land on',
         name: 'HD 52057',
         figure: '33',
         id: '168288845',
       },
       expect.objectContaining({
-        what: 'Pure, nearest to the main star',
+        what: 'Clean market, shortest flight in',
         name: 'Col 359 Sector LS-T e3-10',
         figure: '4,936 ls',
       }),

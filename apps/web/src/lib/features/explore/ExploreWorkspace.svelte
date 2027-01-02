@@ -57,6 +57,7 @@
   } from './navigation';
   import ResultCard from './ResultCard.svelte';
   import { leaders, pageFigures } from './result-figures';
+  import { MAKES } from './what-it-makes';
   import ResultsSummary from './ResultsSummary.svelte';
   import BodyFilters from './BodyFilters.svelte';
   import { starClassLabel } from './star-label';
@@ -426,7 +427,7 @@
     );
   }
 
-  /** "Show the systems with the most room": no economy, no system. */
+  /** "Not sure yet": no economy, no system. */
   function showMostRoom(): void {
     viewState.rankingNotice = '';
     void navigateWithAnchor(
@@ -596,7 +597,7 @@
   );
   const gaugeNote = $derived(
     figures?.level
-      ? `All reach ${figures.level}, so the gauges show ground slots.`
+      ? `All ${systems.length} here can reach the same, ${figures.level}. So look at the flight in, the claim and the room.`
       : null,
   );
   /** There the first system is to be on the first screen: what stands over it
@@ -990,12 +991,13 @@
                 {/each}
               </select>
               {#if radiusDisabled}
-                <small id="search-radius-disabled">Choose a system first.</small
+                <small id="search-radius-disabled"
+                  >Only with a system name above.</small
                 >
               {/if}
             </div>
             <div class="distance">
-              <Term of="near-people" label="Near people" />
+              <Term of="near-people" label="People live within" />
               <select
                 id="search-reach"
                 data-search-reach
@@ -1038,7 +1040,6 @@
         </div>
       </Panel>
       <AmongThese
-        count={systems.length}
         picks={lead}
         onpick={(id, event) => {
           const system = systems.find((one) => one.id64 === id);
@@ -1076,11 +1077,18 @@
                   commitEconomy({
                     economies: [name],
                     order: viewState.economyState.order,
-                  })}><i aria-hidden="true"></i>{economyLabel(name)}</Key
+                  })}
+                ><i aria-hidden="true"></i><span class="what"
+                  >{economyLabel(name)}<small>{MAKES[name]}</small></span
+                ></Key
               >
             {/each}
             <Key data-most-room class="room" onclick={showMostRoom}
-              >Show the systems with the most room</Key
+              ><span class="what"
+                >Not sure yet<small
+                  >Systems with the most ground to build on</small
+                ></span
+              ></Key
             >
           </div>
         </Panel>
@@ -1116,22 +1124,6 @@
               >What can be claimed was worked out {workedOut}.</span
             >
           {/if}
-          <!-- Each system says so of itself, too: here is the way on. -->
-          {#if (noneNow || noneNowMaybe) && !results.isError}
-            <span
-              data-none-now={noneNow ? '' : 'waiting'}
-              style:visibility={noneNow ? undefined : 'hidden'}
-              >{phone.current
-                ? 'None can be claimed today.'
-                : 'Nothing on this page can be claimed today.'}
-              <button
-                type="button"
-                class="as-link"
-                onclick={() => commitClaimable(true)}
-                >Only what I can claim now</button
-              ></span
-            >
-          {/if}
           <div role="status" aria-live="polite" class="ranking-status">
             {#if updatingResults}
               <p>
@@ -1147,6 +1139,25 @@
             {/if}
           </div>
         </div>
+        <!-- Each system says so of itself, too: here is the way on. -->
+        {#if (noneNow || noneNowMaybe) && !results.isError}
+          <p
+            class="none-now"
+            data-none-now={noneNow ? '' : 'waiting'}
+            style:visibility={noneNow ? undefined : 'hidden'}
+          >
+            <span
+              >{phone.current
+                ? 'None to claim today.'
+                : systems.length === 1
+                  ? 'You cannot claim this one today.'
+                  : `You can claim none of these ${systems.length} today.`}</span
+            >
+            <Key onclick={() => commitClaimable(true)}
+              >Show the ones I can claim</Key
+            >
+          </p>
+        {/if}
         {#if results.isError}
           <!-- Not worked out yet is no fault: it is said, not sounded. -->
           <Nothing
@@ -1214,7 +1225,7 @@
                 context={economyAnswer.economy}
                 page={figures}
                 number={(displayedResults?.page.offset ?? 0) + at + 1}
-                best={at === 0}
+                best={at === 0 && economyAnswer.economy.order !== 'nearest'}
                 picked={$selectedSystem.value === system.id64}
                 been={been ? beenTagInFull(been) : null}
                 claim={claims.line(system.id64)}
@@ -1488,13 +1499,31 @@
   .results-bar .as-link:not(:focus-visible) {
     box-shadow: none;
   }
-  /* Two lines at most: how many, and what to do where none can be claimed. */
   @media (max-width: 40rem) {
     .results-bar {
       min-height: 0;
     }
-    [data-none-now] {
-      flex-basis: 100%;
+  }
+  .none-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    margin: 0;
+    padding-inline: 0.35rem;
+  }
+  /* One line, and no taller than its words: the first system comes after it. */
+  @media (max-width: 40rem) {
+    .none-now {
+      flex-wrap: nowrap;
+      gap: 0.6rem;
+      font-size: 0.85rem;
+      line-height: 1.2;
+    }
+    .none-now > :global(.kit-key) {
+      min-height: 1.75rem;
+      padding: 0 0.6rem;
+      font-size: 0.78rem;
     }
   }
   .ranking-status p {
@@ -1512,10 +1541,18 @@
     font-family: var(--font-hud);
     font-size: 1.2rem;
   }
-  .first-choice > :global(.room) {
-    font-size: 1rem;
+  .first-choice .what {
+    display: grid;
+    gap: 0.15rem;
     text-align: left;
     white-space: normal;
+  }
+  .first-choice small {
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.35;
   }
   .results :global(.last-search) {
     justify-content: start;
@@ -1527,6 +1564,7 @@
     white-space: normal;
   }
   .first-choice i {
+    flex: none;
     width: 0.9rem;
     height: 0.9rem;
     border-radius: 50%;
@@ -1575,9 +1613,8 @@
       padding-inline: 0.8rem;
       font-size: 1.05rem;
     }
-    .first-choice > :global(.room) {
-      font-size: 0.85rem;
-      line-height: 1.25;
+    .first-choice small {
+      font-size: 0.75rem;
     }
   }
 </style>

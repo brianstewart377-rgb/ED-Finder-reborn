@@ -36,13 +36,12 @@
         page.truncation.total_is_capped;
       return `${here} of ${figure(page.total)}${more ? '+' : ''}`;
     }
-    const here = `Showing ${figure(first)} to ${figure(last)}`;
+    const here = `${figure(first)} to ${figure(last)}`;
     if (uncounted) return here;
-    const all = `${here} of ${figure(page.total)}`;
-    return page.truncation.source === 'local-search' &&
-      page.truncation.total_is_capped
-      ? `${all}+, the first ${figure(page.navigation_limit)} listed`
-      : all;
+    const capped =
+      page.truncation.source === 'local-search' &&
+      page.truncation.total_is_capped;
+    return `${here} of ${capped ? 'more than ' : ''}${figure(page.total)}`;
   });
 </script>
 

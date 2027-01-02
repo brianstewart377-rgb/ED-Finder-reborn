@@ -654,6 +654,7 @@ export type CardPick = {
      * Level With Previous
      */
     level_with_previous?: boolean | null;
+    system_page?: CardSystemPage | null;
 };
 
 /**
@@ -724,6 +725,31 @@ export type CardRoom = {
      * Landable Without Signals Recorded
      */
     landable_without_signals_recorded: number;
+};
+
+/**
+ * CardSystemPage
+ *
+ * The body the system's own page names first, and what it has over the
+ * search's.
+ */
+export type CardSystemPage = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Ground Slots
+     */
+    ground_slots: number;
+    /**
+     * Ground Slots At Limit
+     */
+    ground_slots_at_limit: boolean;
+    /**
+     * Why
+     */
+    why: 'clean' | 'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it';
 };
 
 /**

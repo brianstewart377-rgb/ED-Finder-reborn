@@ -70,7 +70,7 @@ describe('What Back does on a phone', () => {
     cy.get(why).should('be.visible');
     cy.go('back');
     cy.get(why).should('not.exist');
-    cy.contains('h1', 'Best for Refinery').should('be.visible');
+    cy.contains('h1', 'Refinery: highest number').should('be.visible');
 
     // Shut by its key, it leaves no step behind.
     cy.contains('button', 'Why here?').first().click();
@@ -84,7 +84,7 @@ describe('What Back does on a phone', () => {
     cy.location('pathname').should('eq', '/map');
     cy.go('back');
     cy.location('pathname').should('eq', '/find');
-    cy.contains('h1', 'Best for Refinery').should('be.visible');
+    cy.contains('h1', 'Refinery: highest number').should('be.visible');
     cy.get(why).should('not.exist');
   });
 

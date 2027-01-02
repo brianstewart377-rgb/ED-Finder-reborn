@@ -146,7 +146,8 @@ def test_what_is_asked_for_is_the_card_a_search_has(near):
             for pick in answer["asked"]["picks"]:
                 same = [alone[economy]["body"]["id"] == pick["body"]["id"] for economy in economies]
                 if order == "strongest":
-                    assert {**pick, "level_with_previous": None} == {
+                    # A search says where the page names another body; the page does not.
+                    assert {**pick, "system_page": None} == {
                         **alone[economies[0]], "level_with_previous": None}
                 apart += not all(same)
         assert found

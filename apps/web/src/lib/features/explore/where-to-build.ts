@@ -232,7 +232,7 @@ export function couldShare(
 }
 
 /** What a port there starts with beside the economy, the strongest first. */
-const beside = (body: BuildBody, economy: string) =>
+const beside = (body: Pick<BuildBody, 'starts_with'>, economy: string) =>
   body.starts_with.filter((one) => one.economy !== economy);
 
 /** An economy with no goods of its own: it is not "also sold". */
@@ -246,7 +246,7 @@ export interface Market {
 
 /** What else will be on sale at a port there, and what that does. */
 export function marketOf(
-  body: BuildBody,
+  body: Pick<BuildBody, 'starts_with'>,
   economy: EconomyName,
   upTo: number | null,
 ): Market {

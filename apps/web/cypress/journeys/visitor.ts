@@ -375,7 +375,7 @@ describe('What a visitor does', () => {
     // build, then the systems near the one chosen.
     visit('/find?page_size=10&by=economy');
     cy.wait('@economy');
-    cy.contains('h1', 'Most room to build').should('be.visible');
+    cy.contains('h1', 'Most ground to build on').should('be.visible');
     searchNearSol();
     cy.wait('@economy');
     cy.contains('h1', 'Near Sol').should('be.visible');
@@ -575,7 +575,7 @@ describe('What a visitor does', () => {
       });
       cy.wait('@economy');
       cy.contains('.results-bar', '10 of 1,000+').should('be.visible');
-      cy.contains('[data-none-now]', 'None can be claimed today.');
+      cy.contains('[data-none-now]', 'None to claim today.');
       cy.get('.kit-page-header .actions > .kit-key').should(($keys) => {
         expect($keys.length, 'keys').to.equal(3);
         const tops = [...$keys].map((key) => key.getBoundingClientRect().top);
@@ -601,7 +601,10 @@ describe('What a visitor does', () => {
       cy.contains('[data-guide-list]', 'the best 20,000 for Refinery').should(
         'be.visible',
       );
-      cy.contains('[data-guide-gauges]', 'All reach 980%').should('be.visible');
+      cy.contains(
+        '[data-guide-gauges]',
+        'All 10 here can reach the same, 980%',
+      ).should('be.visible');
       nothingScrollsSideways();
       cy.checkA11y('.inspect-popout:not([hidden])');
     });
@@ -631,7 +634,7 @@ describe('What a visitor does', () => {
       cy.document().its('fonts.status').should('equal', 'loaded');
       cy.get('[data-system-result]').then(($rows) => {
         const before = tops($rows);
-        cy.contains('[data-none-now]', 'can be claimed today').should(
+        cy.contains('[data-none-now]', 'Show the ones I can claim').should(
           'be.visible',
         );
         cy.get('[data-can-claim=waiting]').should('not.exist');
@@ -646,13 +649,13 @@ describe('What a visitor does', () => {
     visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
 
-    cy.contains('h1', 'Best for Refinery').should('be.visible');
+    cy.contains('h1', 'Refinery: highest number').should('be.visible');
     // The list is 20,000 systems deep, and the page says so: these are not
     // "the best in the galaxy".
     cy.contains(
-      'Up to 250 ly from where people live · the best 20,000 for Refinery · strongest Refinery body first',
+      'Up to 250 ly from where people live · the best 20,000 for Refinery',
     );
-    cy.contains('Showing 1 to 10 of 1,000+, the first 1,000 listed');
+    cy.contains('1 to 10 of more than 1,000');
     cy.get('[data-system-result]').should('have.length', 10);
     // Each gauge is lit as far as its figure says. (Firefox drew them full.)
     cy.get('[data-system-result] .kit-gauge .arc').should(($arcs) => {
@@ -667,7 +670,7 @@ describe('What a visitor does', () => {
     // Nothing opens by itself; the short guide is there to be asked for.
     cy.get('[role=dialog]:visible').should('not.exist');
     cy.contains('button', 'How to read a result').click();
-    cy.contains('.inspect-popout', 'In colour, the economy').should(
+    cy.contains('.inspect-popout', 'what a port there is from day one').should(
       'be.visible',
     );
     cy.contains('[role=dialog]:visible button', 'Close').click();
@@ -677,19 +680,20 @@ describe('What a visitor does', () => {
       // Why it is good: the economy, how far it goes, the body, the room.
       cy.contains(
         '[data-economy-summary]',
-        'Refinery up to 980% at HD 52057 16 i',
+        'Refinery up to 980% at HD 52057 16 i, rocky body',
       );
+      cy.contains('[data-port-start=good]', 'A Refinery port from day one');
+      cy.contains('[data-strength-legend]', '120% for each Refinery hub');
       cy.get('.kit-gauge').should('contain.text', '980%');
-      cy.contains('dl div', 'From the main star').should(
+      cy.contains('dl div', 'From the star').should('contain.text', '5,921 ls');
+      cy.contains('dl div', 'Bodies to land on').should(
         'contain.text',
-        '5,921 ls',
+        '33 of 51',
       );
-      cy.contains('dl div', 'Landable').should('contain.text', '33');
-      cy.contains('dl div', 'Bodies').should('contain.text', '51');
       // Not one to claim today, and the line says so.
       cy.get('[data-can-claim]').should(
         'have.text',
-        'Not yet: at least 9 claims in a row, nearest seller 132 ly away',
+        'Too far to claim: 8+ colonies first, nearest seller 132 ly away',
       );
       // Nothing else to press but that, the name's copy, the card, Compare,
       // and two ways on.
@@ -699,7 +703,9 @@ describe('What a visitor does', () => {
       cy.contains('a', 'Show on map');
     });
     // Every result here comes to 9.8, so the cards compare their room.
-    cy.contains('All reach 980%, so the gauges show ground slots.');
+    cy.contains(
+      'All 10 here can reach the same, 980%. So look at the flight in, the claim and the room.',
+    );
     cy.get('[data-system-result]')
       .eq(1)
       .find('.kit-gauge')
@@ -712,9 +718,9 @@ describe('What a visitor does', () => {
     // A word on the card that is explained is itself to press, and opens no
     // panel: Cypress presses nothing that something else lies over.
     cy.get(`li[data-system-result="${HD_52057}"]`)
-      .contains('button.term-word', 'pure')
+      .contains('button.term-word', 'Clean')
       .click();
-    cy.contains('[role=tooltip]', 'A port here gets this economy');
+    cy.contains('[role=tooltip]', 'A port here sells Refinery goods');
     cy.get('[role=dialog]:visible').should('not.exist');
     cy.get('body').type('{esc}');
     cy.get('[role=tooltip]').should('not.exist');
@@ -748,17 +754,19 @@ describe('What a visitor does', () => {
         '[data-why-verdict]',
         'Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves.',
       ).should('be.visible');
-      cy.contains('[data-chip=bonus]', '+40% rich reserves').should(
-        'be.visible',
-      );
       // Each number, as it is made up, is in a fold, shut to begin with.
       cy.contains('[data-way]', 'On the ground: 120%.').should(
         'not.be.visible',
       );
-      cy.contains('summary', 'Other ways to build').click();
-      cy.contains('[data-way]', 'On the ground: 120%.').should('be.visible');
+      cy.contains('summary', 'How the 980% adds up').click();
+      cy.contains('[data-chip=bonus]', '+40% rich reserves').should(
+        'be.visible',
+      );
+      cy.contains('[data-way]', 'On the ground: 120%.')
+        .scrollIntoView()
+        .should('be.visible');
       cy.contains(
-        'On the ground: 120%. That is 80% for the link, +40% for major or pristine reserves in the system. Built as: Refinery hub.',
+        'On the ground: 120%. That is 80% for the build itself, +40% for major or pristine reserves in the system. Built as: Refinery hub.',
       );
       cy.contains(
         'A port here starts with 140%. That is 100% from the body, +40% for major or pristine reserves in the system.',
@@ -766,7 +774,7 @@ describe('What a visitor does', () => {
       cy.contains("Up to 980%: the port's 140%, plus 7 × 120%");
       cy.contains('summary', 'Room in the whole system').click();
       cy.contains(
-        'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
+        'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each): our guess',
       )
         .scrollIntoView()
         .should('be.visible');
@@ -797,8 +805,8 @@ describe('What a visitor does', () => {
     searchNearSol();
     cy.wait('@economy');
 
-    cy.contains('h1', 'Refinery near Sol').should('be.visible');
-    cy.contains('Within 250 ly of Sol · strongest Refinery body first');
+    cy.contains('h1', 'Refinery near Sol: highest number').should('be.visible');
+    cy.contains('Within 250 ly of Sol');
     cy.get('[data-system-result]').should('have.length', 10);
     cy.get('[data-system-result]')
       .eq(0)
@@ -807,20 +815,22 @@ describe('What a visitor does', () => {
     cy.get('[data-system-result]')
       .eq(2)
       .should('contain.text', 'Col 285 Sector OC-V d2-86');
-    cy.contains('button', 'Strongest').should(
+    cy.contains('button', 'Highest number').should(
       'have.attr',
       'aria-pressed',
       'true',
     );
 
     // One click to the other order: the fewest economies below second place.
-    cy.contains('button', 'Purest').click();
+    cy.contains('button', 'Cleaner markets').click();
     cy.wait('@economy');
-    cy.contains(
-      'Within 250 ly of Sol · Refinery ports with the fewest third economies first',
-    );
+    cy.contains('h1', 'Refinery near Sol: cleaner markets first');
     cy.location('search').should('include', 'order=purest');
-    cy.contains('button', 'Purest').should('have.attr', 'aria-pressed', 'true');
+    cy.contains('button', 'Cleaner markets').should(
+      'have.attr',
+      'aria-pressed',
+      'true',
+    );
     cy.get('[data-system-result]')
       .eq(2)
       .should('contain.text', 'Col 285 Sector NU-C b27-10');
@@ -953,18 +963,19 @@ describe('What a visitor does', () => {
     cy.get('select[aria-label="Together with"]').select('Industrial');
     cy.wait('@economy');
 
-    cy.contains('h1', 'Industrial + Refinery near Sol').should('be.visible');
     cy.contains(
-      'Within 250 ly of Sol · best body for Industrial + Refinery first',
-    );
+      'h1',
+      'Industrial + Refinery near Sol: cleaner markets first',
+    ).should('be.visible');
+    cy.contains('Within 250 ly of Sol · one body for both');
     cy.location('search').should('include', 'economy=Industrial+Refinery');
     // A pair has one order of its own.
-    cy.contains('button', 'Purest').should('not.exist');
+    cy.contains('button', 'Cleaner markets').should('not.exist');
     // The guide says what a pair's result names.
     cy.contains('button', 'How to read a result').click();
     cy.contains(
       '.inspect-popout',
-      'Each result names the one body that suits both economies best.',
+      'Each result names one body for both economies.',
     )
       .contains('button', 'Close')
       .click();
@@ -983,6 +994,7 @@ describe('What a visitor does', () => {
     cy.get('#explore-result').within(() => {
       cy.contains('h3', 'Industrial + Refinery at body 2');
       // The body's seven ground slots are shared out between the two.
+      cy.contains('summary', 'How the numbers add up').click();
       const sum = (economy: string) =>
         cy
           .get(`[data-why-sum="${economy}"]`)

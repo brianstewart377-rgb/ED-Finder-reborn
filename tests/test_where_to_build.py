@@ -16,10 +16,11 @@ os.environ.setdefault("CORS_ORIGINS", "https://where-to-build-test.invalid")
 
 from edfinder_api.cpe.body_facts import ECONOMIES, BodyFacts, body_facts, strongest  # noqa: E402
 from edfinder_api.cpe.economy import EconomyBody, EconomySystem  # noqa: E402
+from edfinder_api.find_card import build_card  # noqa: E402
 from edfinder_api.find_inputs import PlannerInputs, facts_for, planner_inputs, with_counts  # noqa: E402
-from edfinder_api.models_find_economy import WhereToBuild  # noqa: E402
+from edfinder_api.models_find_economy import CardPick, WhereToBuild  # noqa: E402
 from edfinder_api.routers.plan_economy_facts import economy_kind  # noqa: E402
-from edfinder_api.where_to_build import is_good, ranked, where_to_build  # noqa: E402
+from edfinder_api.where_to_build import is_good, others, ranked, where_to_build  # noqa: E402
 from tests.helpers.dump_rows import FIXTURES, records, rows_of  # noqa: E402
 
 METAL = ("high_metal_content_world", "metal_rich_body")
@@ -178,6 +179,50 @@ def test_of_two_as_clean_the_one_whose_other_economy_gets_on_better_comes_first(
     inputs, ref = system("Wregoe YB-V b57-5")
     order = [body.body_ref for body in ranked(facts_for(inputs), "Refinery")]
     assert order.index(ref["A 1"]) < order.index(ref["B 6 a"])
+
+
+@pytest.mark.parametrize("order", ["strongest", "purest"])
+def test_a_search_that_names_another_body_says_which_this_page_names_and_why(order):
+    """Every real system of the fixtures: the card of a search has the body this page
+    has first, or is silent where it is its own; and what it says for it is so."""
+    seen = Counter()
+    for record in records():
+        rows = rows_of(record)
+        inputs = planner_inputs(rows)
+        facts = {body.body_ref: body for body in facts_for(inputs)}
+        answer = where_to_build(inputs)
+        bodies = {body["id"]: body for body in answer["bodies"]}
+        for economy in [one["economy"] for one in answer["economies"]]:
+            (pick,) = build_card((economy,), order, rows)["picks"]
+            CardPick.model_validate(pick)
+            page, own = first(answer, economy)["body"], pick["body"]["id"]
+            other = pick["system_page"]
+            if page == own:
+                assert other is None
+                continue
+            assert [other[key] for key in ("name", "ground_slots", "ground_slots_at_limit")] == [
+                bodies[page][key] for key in ("name", "ground_slots", "ground_slots_at_limit")]
+            new, old = facts[page], facts[own]
+            assert {
+                "clean": not others(new, economy) and bool(others(old, economy)),
+                "cleaner": 0 < len(others(new, economy)) < len(others(old, economy)),
+                "each_build": new.ground_adds.get(economy, 0) > old.ground_adds.get(economy, 0),
+                "room": new.ground_slots > old.ground_slots,
+                "better_company": others(new, economy) != others(old, economy),
+                "starts_with_it": new.starts.get(economy, 0) > old.starts.get(economy, 0),
+            }[other["why"]], (record["name"], economy, other)
+            seen[other["why"]] += 1
+    assert seen["clean"] and seen["each_build"] and seen["cleaner" if order == "strongest" else "room"]
+
+
+def test_a_search_for_two_economies_or_none_speaks_of_one_body_only():
+    record = next(one for one in records() if one["name"] == "HD 52057")
+    for economies, order in ((("Extraction", "Industrial"), "pair"), ((), "nearest")):
+        picks = build_card(economies, order, rows_of(record))["picks"]
+        assert picks and not any(pick.get("system_page") for pick in picks)
+    (pick,) = build_card(("Extraction",), "strongest", rows_of(record))["picks"]
+    assert (pick["body"]["name"], pick["system_page"]["name"]) == ("HD 52057 6", "HD 52057 7")
+    assert pick["system_page"]["why"] == "clean"
 
 
 def test_the_slots_a_member_counted_move_the_order(hd):

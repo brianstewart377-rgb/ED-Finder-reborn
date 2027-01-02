@@ -228,7 +228,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
         (pick) =>
           pick.also_at_that_port
             .map((one) => `${one.economy} ${economyPercent(one.value)}`)
-            .join(', ') || 'Nothing: pure',
+            .join(', ') || 'Nothing: a clean market',
       ),
     );
   });
@@ -312,7 +312,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
       'Refinery: 500% at body 16 i',
       'From the main star: 5,921 ls',
       'Ground slots there: 7+',
-      'Also at that port: Nothing: pure',
+      'Also at that port: Nothing: a clean market',
       'Ground slots, whole system: 81+',
     ]);
     // The others stay as they are by themselves.
@@ -419,7 +419,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     const looking: LookedFor = { ...EXTRACTION, order: 'purest' };
     // By Strongest it is 11.4 at body 6, with two more economies at the port.
     expect(hdRows(hd52057('purest'), { looking }).slice(0, 2)).toEqual([
-      'Extraction, purest: 740% at body 7',
+      'Extraction, cleaner markets: 740% at body 7',
       expect.stringMatching(/^From the main star: /u),
     ]);
     // Find puts the fewest other economies first. As if another system went as
@@ -542,16 +542,17 @@ describe("Compare with Find by economy: each system's economies side by side", (
       [lpEntry.id64]: { state: 'unknown' },
       [lhsEntry.id64]: { state: 'unavailable' },
     });
-    for (const label of [
-      'Agriculture',
-      'Bodies known',
+    // That we have none is said once, in the first row that would show one.
+    const rows = [
+      'Strongest economy',
       'Ground slots, whole system',
-    ])
-      expect(shown(entries, options, label)).toEqual([
-        'Loading…',
-        'No facts kept',
-        'Unknown',
-      ]);
+      'Agriculture',
+    ];
+    expect(rows.map((label) => shown(entries, options, label))).toEqual([
+      ['Loading…', 'We have no economy figures for this one', 'Unknown'],
+      ['Loading…', '', 'Unknown'],
+      ['Loading…', '', 'Unknown'],
+    ]);
     expect(
       buildCompareRows(entries, options)
         .find((row) => row.label === 'Agriculture')
@@ -836,12 +837,12 @@ describe('the slots the member counted in the game', () => {
     const [ground, orbital] = rows(1, 2);
     expect(ground).toEqual([
       `${room.ground_slots}. You counted 12 at 1 body`,
-      'No facts kept',
+      '',
     ]);
     expect(orbital[0]).toMatch(/^\d+ to \d+\. You counted 28 at 2 bodies$/u);
     expect(rows(room.landable_bodies, room.bodies_known)).toEqual([
-      ['12, you counted', 'No facts kept'],
-      ['28, you counted', 'No facts kept'],
+      ['12, you counted', ''],
+      ['28, you counted', ''],
     ]);
   });
 });

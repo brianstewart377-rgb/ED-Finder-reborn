@@ -6,15 +6,7 @@
   import { allCounted, countedSlots } from '$lib/features/plan/counted-slots';
   import { colonyProjects } from '$lib/persistence/stores';
   import FigureRow from './FigureRow.svelte';
-  import LongFlight from '$lib/features/haul/LongFlight.svelte';
-  import {
-    ARRIVAL,
-    arrivalOf,
-    barsOf,
-    dialsOf,
-    pageFigures,
-    SLOTS,
-  } from './result-figures';
+  import { dialsOf, factsOf, pageFigures, SLOTS } from './result-figures';
   import StarBall from './StarBall.svelte';
 
   let {
@@ -32,13 +24,11 @@
       ? counted.ground.slots
       : null,
   );
-  function own<One extends { label: string; text: string; value: number }>(
-    one: One,
-  ): One {
+  function own<One extends { label: string; text: string }>(one: One): One {
     return mine !== null && /^ground slots$/iu.test(one.label)
       ? {
           ...one,
-          value: mine,
+          ...('value' in one ? { value: mine } : {}),
           text: String(mine),
           label: `${one.label}, you counted`,
         }
@@ -54,13 +44,13 @@
   <div class="figures">
     <!-- What the dial shows is not said twice. -->
     <FigureRow
-      figures={barsOf(system, alone, bySlots)
+      figures={factsOf(system, bySlots)
         .map(own)
         .map((one) =>
-          one.label === ARRIVAL ? { ...one, means: 'ls' as const } : one,
+          // Of the flight in, and of nothing else.
+          one.care === undefined ? one : { ...one, means: 'ls' as const },
         )}
     />
-    <LongFlight ls={arrivalOf(system)} />
   </div>
   {#each dials as one (one.label)}
     <Gauge

@@ -1,4 +1,3 @@
-import { ruleSaid } from '$lib/features/plan/economy-presentation';
 import {
   cleanup,
   fireEvent,
@@ -264,7 +263,7 @@ describe("Inspect's economies", () => {
         'by=economy&economy=Extraction&order=purest',
         { economies: ['Extraction'], order: 'purest' },
         hd52057('purest'),
-        'You looked for the purest: Extraction up to 740% at HD 52057 7.',
+        'You looked for cleaner markets: Extraction up to 740% at HD 52057 7.',
       ],
     ] as const) {
       cleanup();
@@ -345,9 +344,11 @@ describe("Inspect's economies", () => {
     const why = document.querySelector('[data-economy-why]') as HTMLElement;
     expect(why).toBeVisible();
     expect(why).not.toHaveTextContent(/in (this|the) list/u);
-    // Its rules, from the answer.
-    for (const rule of Object.values(sol().context.rules))
-      expect(why).toHaveTextContent(ruleSaid(rule).title);
+    // Where its rules are from, and none of their names.
+    expect(why).toHaveTextContent(
+      /The rules are from players' Colonisation Mega Guide, pages \d/u,
+    );
+    expect(why).not.toHaveTextContent(/RB-\d/u);
   });
 
   it('says in a few words what to take care of, with the rest behind them', async () => {

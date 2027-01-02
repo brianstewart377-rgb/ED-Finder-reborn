@@ -209,7 +209,7 @@ describe('design-kit action opt-in', () => {
       z: 30,
     };
     mockedPage.url = new URL(
-      `http://localhost/find?by=economy&near=${anchor.id64}`,
+      `http://localhost/find?by=economy&economy=Refinery&near=${anchor.id64}`,
     );
     mockedPage.state = { anchor };
     vi.mocked(api.getAuthSession).mockResolvedValue({
@@ -218,9 +218,9 @@ describe('design-kit action opt-in', () => {
     });
     await auth.bootstrap();
     vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [anchor] });
-    // What the live site answered for the systems nearest Sol
+    // What the live site answered for Refinery near Sol
     // (./features/explore/economy-fixtures).
-    const answer = recorded('none-near-sol');
+    const answer = recorded('refinery-near-sol');
     const first = answer.results[0];
     vi.mocked(api.findByEconomy).mockResolvedValue(answer);
     vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({

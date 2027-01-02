@@ -1,18 +1,17 @@
 /**
- * What a result of Find shows as figures: the gauge, the bars under it, and
+ * What a result of Find shows as figures: the gauge, the facts under it, and
  * the ones to look at first among those on the page. Every number is the
  * API's; here they are only set against each other.
  */
 import { figure } from '$lib/words/figures';
 import type {
+  EconomyCardNumbers,
   EconomyCardPick,
   EconomyFindContext,
   EconomySystem,
 } from '$lib/api/client';
-import {
-  asTheGameShows,
-  economyPercent,
-} from '$lib/features/plan/economy-presentation';
+import { isLongFlight } from '$lib/features/haul/haul';
+import { asTheGameShows } from '$lib/features/plan/economy-presentation';
 import { bodiesMissing, economyLabel, upToWords } from './economy-words';
 
 /** "81+": where a body may have more slots than the rule can predict. */
@@ -49,9 +48,6 @@ export interface PageFigures {
   /** Every result reaches this score: a gauge of it would tell nothing. */
   readonly level: string | null;
   readonly slots: number;
-  readonly arrival: number;
-  readonly landable: number;
-  readonly bodies: number;
 }
 
 /** What the results on the page are set against: the most of each. */
@@ -66,14 +62,10 @@ export function pageFigures(
     asked === 1 && scores.length > 1 && words.size === 1
       ? upToWords(scores[0])
       : null;
-  const rooms = systems.map((system) => system.card?.room);
   return {
     bySlots: asked === 0 || level !== null,
     level,
     slots: most(systems.map(slotsOf)),
-    arrival: most(systems.map((system) => arrivalOf(system) ?? 0)),
-    landable: most(rooms.map((room) => room?.landable_bodies ?? 0)),
-    bodies: most(rooms.map((room) => room?.bodies_known ?? 0)),
   };
 }
 
@@ -104,6 +96,17 @@ function slotsDial(system: EconomySystem, page: PageFigures): Dial[] {
   ];
 }
 
+/** What the number on a gauge takes: "with all 7 ground slots built". */
+const builtWords = (
+  { ground_adds, ground_slots_used: slots }: EconomyCardNumbers,
+  whole: boolean,
+): string =>
+  ground_adds == null || slots === 0
+    ? 'from the start'
+    : slots === 1
+      ? `${whole ? 'with its 1 ground slot' : '1 slot'} built`
+      : `${whole ? `with all ${slots} ground slots` : `all ${slots} slots`} built`;
+
 /**
  * A result's gauge: how far the economy can be built up there, one for each of
  * a pair. With no economy asked for, or where every result comes to the same
@@ -119,81 +122,46 @@ export function dialsOf(
   const asked = context.economies.length;
   if (asked === 0 || (page.bySlots && !best)) return slotsDial(system, page);
   return (first(system)?.numbers ?? []).map((numbers) => ({
-    label: asked > 1 ? economyLabel(numbers.economy) : 'up to',
+    label:
+      asked > 1 ? economyLabel(numbers.economy) : builtWords(numbers, best),
     text: upToWords(numbers.ground_part),
     value: asTheGameShows(numbers.ground_part),
     max: FULL,
   }));
 }
 
-export interface Bar extends Dial {
-  /** Better small, such as a distance. */
-  readonly cool: boolean;
+export interface Fact {
+  readonly label: string;
+  readonly text: string;
+  /** Of the flight in from the star: whether it is a long one. */
+  readonly care?: boolean;
 }
 
-export const ARRIVAL = 'From the main star';
+export const ARRIVAL = 'From the star';
+export const LONG_FLIGHT = 'A long flight in';
+export const LANDABLE = 'Bodies to land on';
 
-/** The lines to compare by, without what the gauge already says. */
-export function barsOf(
-  system: EconomySystem,
-  page: PageFigures,
-  gaugeHasSlots: boolean,
-): Bar[] {
+/** What to compare by beside the gauge, without what that already says. They stand
+ * as figures: a bar of them was full for the most, good or bad. */
+export function factsOf(system: EconomySystem, gaugeHasSlots: boolean): Fact[] {
   const room = system.card?.room;
   if (!room) return [];
-  const bars: Bar[] = [];
+  const facts: Fact[] = [];
   const arrival = arrivalOf(system);
   if (arrival !== null)
-    bars.push({
-      label: ARRIVAL,
+    facts.push({
+      label: isLongFlight(arrival) ? LONG_FLIGHT : ARRIVAL,
       text: farText(arrival) ?? '',
-      value: arrival,
-      max: page.arrival,
-      cool: true,
+      care: isLongFlight(arrival),
     });
-  if (room.bodies_known === 0) return bars;
+  if (room.bodies_known === 0) return facts;
   if (!gaugeHasSlots)
-    bars.push({
-      label: 'Ground slots',
-      text: slotsText(room),
-      value: room.ground_slots,
-      max: page.slots,
-      cool: false,
-    });
-  bars.push(
-    {
-      label: 'Landable',
-      text: figure(room.landable_bodies),
-      value: room.landable_bodies,
-      max: page.landable,
-      cool: false,
-    },
-    {
-      label: bodiesMissing(room) ? 'Bodies known' : 'Bodies',
-      text: bodiesMissing(room)
-        ? `${figure(room.bodies_known)} of ${figure(room.bodies_total ?? 0)}`
-        : figure(room.bodies_known),
-      value: room.bodies_known,
-      max: page.bodies,
-      cool: false,
-    },
-  );
-  return bars;
-}
-
-/** What else the port there would start with, for an economy asked for. */
-export function alsoThere(
-  system: EconomySystem,
-  context: Pick<EconomyFindContext, 'economies'>,
-): string | null {
-  const others = first(system)?.also_at_that_port ?? [];
-  if (context.economies.length === 0 || others.length === 0) return null;
-  return `also ${others
-    .map(
-      (other) =>
-        `${economyLabel(other.economy)} ${economyPercent(other.value)}`,
-    )
-    .join(', ')}`;
+    facts.push({ label: 'Ground slots', text: slotsText(room) });
+  facts.push({
+    label: LANDABLE,
+    text: `${figure(room.landable_bodies)} of ${figure(room.bodies_known)}${bodiesMissing(room) ? ' known' : ''}`,
+  });
+  return facts;
 }
 
 /** A port there with no other economy, where one economy or a pair is asked. */
@@ -265,19 +233,19 @@ export function leaders(
       'least',
     );
   lead(
-    'Nearest to the main star',
+    'Shortest flight in',
     arrivalOf,
     (value) => farText(value) ?? '',
     'least',
   );
   lead(
-    'Most ground slots',
+    'Most ground to build on',
     (system) => system.card?.room.ground_slots ?? null,
     (_, system) => slotsText(system.card!.room),
     'most',
   );
   lead(
-    'Most landable bodies',
+    'Most bodies to land on',
     (system) => system.card?.room.landable_bodies ?? null,
     (landable) => figure(landable),
     'most',
@@ -288,7 +256,7 @@ export function leaders(
     const far = (system: EconomySystem) => arrivalOf(system) ?? Infinity;
     const top = pure.reduce((a, b) => (far(b) < far(a) ? b : a));
     found.push({
-      what: `${context.economies.length > 1 ? 'Pure pair' : 'Pure'}, nearest to the main star`,
+      what: `Clean market, shortest flight in`,
       name: nameOf(top),
       figure: farText(arrivalOf(top)) ?? upToWords(upToOf(top) ?? 0),
       id: top.id64,

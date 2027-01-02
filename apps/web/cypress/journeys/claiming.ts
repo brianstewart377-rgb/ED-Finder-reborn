@@ -84,14 +84,14 @@ describe('What a member is told about claiming a system', () => {
       // refuses, by what players report.
       cy.get(`[data-system-result] [data-can-claim=not-yet]`)
         .first()
-        .should('have.text', 'The game may refuse it: Other signals here');
+        .should('have.text', 'The game may not let you claim it');
       // DG Canum Venaticorum has an old INRA base and Charick Drift a
       // generation ship: nobody has a colony in such a system. A card further
       // down has room for the short line; why is one press away.
       for (const placed of [DG_CVN, CHARICK_DRIFT])
         cy.get(
           `li[data-system-result="${placed}"] [data-can-claim=not-yet]`,
-        ).should('have.text', 'The game will most likely refuse it');
+        ).should('have.text', 'The game will most likely not let you claim it');
       cy.get(`li[data-system-result="${LP_634_1}"]`)
         .contains('button', 'You can claim it now')
         .click();
@@ -104,6 +104,8 @@ describe('What a member is told about claiming a system', () => {
         .and('contain.text', 'Check it in the game');
       // The other factions in reach are there to choose from, and the box with
       // all of them stays inside the window.
+      cy.get('[data-claim-others] [role=listitem]').should('have.length', 3);
+      cy.contains('[data-can-claim-more] button', 'Show all 20').click();
       cy.get('[data-claim-others] [role=listitem]').should('have.length', 20);
       // The one of the faction they follow is named first.
       cy.get('[data-claim-others] [role=listitem]')

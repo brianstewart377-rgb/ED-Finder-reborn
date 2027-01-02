@@ -458,6 +458,8 @@ def pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> di
         "unknowns": _unknowns(economies, inputs, body.body_ref),
         # Only with no economy asked for (``build_card``).
         "level_with_previous": None,
+        # Only of a search for one economy (``build_card``).
+        "system_page": None,
     }
 
 
@@ -548,6 +550,27 @@ def every_economy(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts
     return _with_level(_ranked_economies(facts))
 
 
+def _system_page(economies: Sequence[str], inputs: PlannerInputs, facts: Sequence[BodyFacts],
+                 body: BodyFacts) -> dict[str, Any] | None:
+    """The body the system's own page names first for the economy, where it is
+    another one than the search's, and why: the search's orders are stored and
+    compare otherwise (``where_to_build``)."""
+    # where_to_build takes this module's own parts.
+    from edfinder_api.where_to_build import ranked, why_first
+
+    if len(economies) != 1:
+        return None
+    first = next(iter(ranked(facts, economies[0])), body)
+    if first.body_ref == body.body_ref:
+        return None
+    return {
+        "name": inputs.rows[first.body_ref]["name"],
+        "ground_slots": first.ground_slots,
+        "ground_slots_at_limit": _at_limit(inputs, first.body_ref),
+        "why": why_first(first, body, economies[0]),
+    }
+
+
 def build_card(
     economies: Sequence[str],
     order: str,
@@ -586,7 +609,8 @@ def build_card(
     if economies:
         found, number = _best(order, economies, facts)
         if found is not None:
-            picks.append(pick(economies, inputs, found))
+            picks.append({**pick(economies, inputs, found),
+                          "system_page": _system_page(economies, inputs, facts, found)})
     else:
         shown, level = strongest_economies(facts)
         for (economy, found), is_level in zip(shown, level, strict=True):
