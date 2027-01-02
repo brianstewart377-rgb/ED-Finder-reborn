@@ -1,3 +1,4 @@
+import { STRONGER } from './stronger-here';
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import BuildOrder from './BuildOrder.svelte';
@@ -134,40 +135,45 @@ describe('compact planner layout', () => {
     }
   }, 15_000);
 
-  it('retains full feature names and slot names alongside short visible markers', () => {
+  it('has a sign for what a body is, with its name and what it is good for in the tip', () => {
     const fixture = compactPlanFixture(2, 4);
     const { container } = renderSystem(fixture);
     const row = container.querySelector('[data-plan-body="2"]')!;
-    for (const label of [
-      'Landable',
-      'Rings',
-      'Geological 2',
-      'Biological 1',
-      'Volcanism: Major Silicate Vapour Geysers',
-      'Atmosphere: Hot thick Argon-rich',
-      'Terraformable: Candidate for terraforming',
+    // A sign for each, and no letter: what it is, and what it is good for, is in
+    // its tip. Of the signals there is a number too.
+    for (const [label, beside] of [
+      ['Landable', ''],
+      ['Rings', ''],
+      [`Geological signals: 2. ${STRONGER.geologicals}`, '2'],
+      [`Biological signals: 1. ${STRONGER.organics}`, '1'],
+      [`Volcanism: Major Silicate Vapour Geysers. ${STRONGER.volcanism}`, ''],
+      ['Atmosphere: Hot thick Argon-rich', ''],
+      [
+        `Terraformable: Candidate for terraforming. ${STRONGER.terraformable}`,
+        '',
+      ],
     ]) {
       const marker = within(row as HTMLElement).getByTitle(label);
       expect(marker).toHaveAttribute('aria-label', label);
       expect(marker).toHaveAccessibleName(label);
       expect(marker).toHaveClass('body-feature');
-      if (label === 'Landable' || label === 'Rings') {
-        // Drawn marks: L is the large pad elsewhere, and a ring from a font
-        // looks like an "i" in some browsers.
-        expect(marker.textContent!.trim()).toBe('');
-        expect(marker.querySelector('svg')).toHaveAttribute(
-          'aria-hidden',
-          'true',
-        );
-        continue;
-      }
-      expect(marker.textContent!.trim()).not.toBe('');
-      expect(marker.textContent!.length).toBeLessThan(label.length);
+      expect(marker.textContent!.trim()).toBe(beside);
+      expect(marker.querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
     }
+    // No two of them are drawn alike.
+    const drawn = [...row.querySelectorAll('.body-feature svg')].map(
+      (sign) => sign.innerHTML,
+    );
+    expect(new Set(drawn).size).toBe(7);
     for (const label of ['Metal Rich', 'Rocky', 'Pristine']) {
       for (const marker of screen.getAllByTitle(label)) {
         expect(marker).toHaveAttribute('aria-label', label);
         expect(marker).toHaveAccessibleName(label);
+        // Of a belt the word itself stands there.
+        expect(marker.textContent!.trim()).toBe(label.toLowerCase());
       }
     }
     expect(

@@ -147,7 +147,8 @@
   const onlyPlanned = $derived(
     who ? listed.filter(({ id64 }) => !whose.has(id64)).length : 0,
   );
-  // A system that is planned and that no claim or site of theirs is known in:
+  // A system that is planned and that no claim or site of theirs is known in, nor
+  // a finished build in the plan, which makes it a colony already:
   // whether they can claim it now is what comes next there. Not while they may
   // claim nothing, with a first port to finish.
   const may = $derived(
@@ -156,7 +157,8 @@
   const noClaim = $derived(
     may?.who
       ? listed.filter(
-          ({ id64, counts }) => counts.planned > 0 && !whose.has(id64),
+          ({ id64, counts }) =>
+            counts.planned > 0 && counts.complete === 0 && !whose.has(id64),
         )
       : [],
   );

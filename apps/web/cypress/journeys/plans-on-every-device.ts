@@ -139,7 +139,7 @@ describe("What a member's plans do on every device", () => {
         'contain.text',
         'Keep 1 plan on your account?',
       );
-      cy.get('[data-plan-kept]').should('contain.text', 'Kept in this browser');
+      cy.get('[data-plan-kept]').should('contain.text', 'Only on this device');
       nothingScrollsSideways();
       cy.injectAxe();
       cy.checkA11y('[data-plan-question]');
