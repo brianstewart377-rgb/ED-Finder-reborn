@@ -340,7 +340,7 @@ export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
     };
   return {
     say,
-    why: `The free system may give more merits${money}: ${moreMerits(atLeast) ? `at least ${moreMerits(atLeast)}` : 'how many is not measured'}. ${PLAYERS_REPORT} ${fromAQuarter} that is sure.`,
+    why: `The free system may give more merits${money}: ${moreMerits(atLeast) ? `at least ${moreMerits(atLeast)}` : 'how many is not measured'}, and by what players report ${moreMerits(reported / best) || 'a few more'}. ${fromAQuarter} that is sure.`,
   };
 }
 

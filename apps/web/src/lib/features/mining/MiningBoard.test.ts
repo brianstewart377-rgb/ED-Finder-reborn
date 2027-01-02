@@ -265,6 +265,18 @@ describe('the answer', () => {
       'Merits for a full hold about 8,100 to 13,000',
     );
     expect(await best()).toHaveTextContent('Past its level: may pay less');
+    // From 3 times its level on the rank makes the difference, and before that none.
+    expect(await best()).toHaveTextContent('yours is not known here');
+    cleanup();
+    rememberLook(null);
+    const { held, ...rest } = await asked.mock.results[0].value;
+    asked.mockResolvedValue({
+      ...rest,
+      held: held.map((place: object) => ({ ...place, control_progress: 1.5 })),
+    });
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent('Past its level: may pay less');
+    expect(await best()).not.toHaveTextContent('yours is not known');
   });
   it('calls one place best, and no other by anything', async () => {
     // LHS 2661 had more done against it than for it, and others nothing at all.
@@ -740,9 +752,7 @@ describe('help my power', () => {
       within(await best()).getByText(/^31,406 points in reserve/u),
     ).toBeVisible();
     // What it pays is said all the same.
-    await waitFor(async () =>
-      expect(within(await best()).getAllByText('7,900')).toHaveLength(2),
-    );
+    expect(within(await best()).getByText('7,900')).toBeInTheDocument();
     // One line is the store of points, with this week's work in it, and one that work: the
     // two do not speak against each other, and neither says what it pays.
     expect(await best()).toHaveTextContent(
@@ -753,7 +763,7 @@ describe('help my power', () => {
     );
     expect(screen.queryByTestId('ours-or-free')).toBeNull();
     expect(screen.getAllByTestId('next-mine')[0]).toHaveTextContent(
-      /CN Bootis.*Nobody has touched it this week\..*A full hold: about 1,900 to 3,000 merits\./u,
+      /CN Bootis.*Nobody has touched it this week\..*A full hold: about 3,000 merits\./u,
     );
     await press('Take a free one');
     expect(await best()).toHaveAccessibleName(

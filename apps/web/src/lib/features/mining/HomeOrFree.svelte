@@ -8,7 +8,7 @@
   import { resolve } from '$app/paths';
   import { MORE_CREDITS } from './rates';
   import Sure from './Sure.svelte';
-  import { creditsAMerit, isFloor } from './sum';
+  import { creditsAMerit } from './sum';
   import {
     AT_LEAST,
     bigMerits,
@@ -76,11 +76,12 @@
       </p>
       <p>{millions(free.load.credits)} credits.</p>
       <p>
-        {#if ownFree}{ownFree}{:else if isFloor(free.rates)}<Sure
-            after="Nobody has measured it"
-            how="guess"
-            words={AT_LEAST}
-          />. {PLAYERS_REPORT}{/if}
+        {#if ownFree}{ownFree}{:else}{#if free.load.holds}The least it should <Sure
+              after="be"
+              how="guess"
+              words={AT_LEAST}
+            />: nobody has measured it.{:else}Nobody has measured it.{/if}
+          {PLAYERS_REPORT}{/if}
       </p>
     </section>
   </div>

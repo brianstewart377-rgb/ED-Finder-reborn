@@ -121,6 +121,13 @@
       : `The credits at the prices last seen, and one merit for ${figure(cheap)}${known ? '' : ` to ${figure(dear)}`} credits. ${WHY_LESS}`,
   );
   const less = $derived(theirs ? '' : mayPayLess(trip));
+  /** Between the two, and where its level is not known, it is the same at every rank. */
+  const rankMatters = $derived(
+    rankNotKnown &&
+      !theirs &&
+      !own &&
+      (trip.stands === 'near' || trip.stands === 'far'),
+  );
   /** The other powers that work on a free system, the furthest first. */
   const others = $derived(
     (free?.others ?? [])
@@ -328,7 +335,7 @@
       {:else if less}
         {@render line(false, less, 'guess', WHY_LESS)}
       {/if}
-      {#if rankNotKnown && !free && !theirs && !own}<li class="plain">
+      {#if rankMatters}<li class="plain">
           {@render said(RANK_NOT_KNOWN, 'seen', WHY_LESS)}
         </li>{/if}
       {@render line(

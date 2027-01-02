@@ -349,9 +349,11 @@ describe('ours or a free one', () => {
       ).why;
     // Twice as many as at home for so many credits would be 15,600.
     expect(why(11_000, 20_000_000)).toMatch(
-      /^The free system may give more merits, .*: at least 10% more merits\. Players report about twice as many .* It goes first here only from a quarter more that is sure\.$/u,
+      /^The free system may give more merits, .*: at least 10% more merits, and by what players report 56% more merits\. It goes first here only from a quarter more that is sure\.$/u,
     );
-    expect(why(9_000, 20_000_000)).toContain(': how many is not measured.');
+    expect(why(9_000, 20_000_000)).toContain(
+      ': how many is not measured, and by what',
+    );
     expect(why(4_200, 9_400_000)).toMatch(
       /^The free system gives no more merits even by what players report/u,
     );
