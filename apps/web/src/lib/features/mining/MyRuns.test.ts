@@ -141,7 +141,7 @@ describe('My runs', () => {
     expect(lines()[1]).toMatch(/Ross 1047.*a free system/su);
     expect(lines()[2]).toMatch(/Test Commander Two · 102 t.*at least 943/su);
     expect(before).toHaveTextContent(
-      'Sold at Crackrock Cavern. Whether it was hard pressed is not known.',
+      'Sold at Crackrock Cavern. How much was done against it then is not known.',
     );
     expect(before).toHaveTextContent('In all: 5 runs, 49,430 merits.');
     await fireEvent.click(

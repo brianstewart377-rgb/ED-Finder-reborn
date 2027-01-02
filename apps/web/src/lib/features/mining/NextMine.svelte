@@ -40,7 +40,7 @@
     if (trip.free || trip.stands === 'free')
       return `Sold in ${trip.free?.system.name}, which is free.`;
     if (trip.stands === 'unknown')
-      return 'Whether it is hard pressed is not known.';
+      return 'How much was done against it this week is not known.';
     if (first.merits[0] !== first.merits[1]) return `${howItStands(trip)}.`;
     const how = inShort(trip);
     const more = trip.merits[0] - first.merits[0];
@@ -70,8 +70,11 @@
         {#if help.way !== null}<p class="big">
             <strong>{figure(help.way)}%</strong> of the way
           </p>
+        {:else if help.week && help.week.done + help.week.against === 0}<p>
+            Nobody has touched it this week.
+          </p>
         {:else if help.week}<p class="big">
-            <strong>{figure(help.week.done)}</strong> for,
+            <strong>{figure(help.week.done)}</strong> points for it,
             <strong class:bad={help.week.against > help.week.done}
               >{figure(help.week.against)}</strong
             > against

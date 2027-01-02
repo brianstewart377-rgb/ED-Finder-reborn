@@ -412,7 +412,7 @@ describe('how a system stands', () => {
       'Ours, well ahead',
     ]);
     expect(at('unknown')).toEqual([
-      'Whether it is hard pressed is not known: both ends are shown',
+      'The more was done against it this week, the more it pays: here that is not known',
       'Ours',
     ]);
   });

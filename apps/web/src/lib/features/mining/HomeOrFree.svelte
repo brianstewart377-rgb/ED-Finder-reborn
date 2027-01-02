@@ -53,19 +53,19 @@
       <p>
         {millions(ours.load.credits)} credits{#if perk}, and your rank with {power}
           adds up to <Sure
-            after={`${figure(perk)}%.`}
+            after={`${figure(perk)}%`}
             how="guess"
             words="Inara's guide says so, for mined goods sold in this power's own systems. Whether it brings merits too is not known."
-          />{:else}.{/if}
+          />{/if}.
       </p>
       {#if own}<p>{own}</p>{:else}<p>
           One merit for {figure(CREDITS_A_MERIT.attacked)} credits where it is hard
           pressed,
           {figure(CREDITS_A_MERIT.quiet)} where it is well <Sure
-            after="ahead."
+            after="ahead"
             how="seen"
             words="Measured in a member's own sales, 38 sales, 2026."
-          />
+          />.
         </p>{/if}
     </section>
     <section class:on={first.free !== null}>
@@ -80,10 +80,10 @@
       {#if ownFree}<p>{ownFree}</p>{:else}<p>
           One merit for about {figure(CREDITS_A_MERIT_FREE)}
           <Sure
-            after="credits."
+            after="credits"
             how="guess"
             words={`Worked out from Frontier's percentages: ${NO_SALE}.`}
-          />
+          />.
         </p>{/if}
     </section>
   </div>

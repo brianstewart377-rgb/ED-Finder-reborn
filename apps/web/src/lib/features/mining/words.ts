@@ -145,12 +145,24 @@ const whyUnsure = ({ old, load, reachOpen }: Trip): string =>
 const HOW_IT_STANDS: Readonly<Record<Exclude<Stands, 'free'>, string>> = {
   attacked: 'Hard pressed this week: likely pays best',
   quiet: 'Well ahead this week: likely pays least',
-  unknown: 'Whether it is hard pressed is not known: both ends are shown',
+  unknown:
+    'The more was done against it this week, the more it pays: here that is not known',
 };
 
 /** Nothing was done there this week, for it or against it: that is no lead. */
 const nothingDone = ({ stands, mine }: Trip): boolean =>
   stands === 'quiet' && !mine.reinforcement;
+
+/** "about 8,100", "about 8,100, up to 13,000" where it hangs on what was done against
+ * the system, and "up to 8,100" where the port wants too little. */
+export function fullHold([low, high]: Trip['merits'], holds: boolean): string {
+  if (!holds) return `up to ${figure(high)}`;
+  return `about ${figure(low)}${high > low ? `, up to ${figure(high)}` : ''}`;
+}
+
+/** What a line says is a guess where its own words do not say so already. */
+export const saysGuess = (text: string): boolean =>
+  /\b(likely|may|not known)\b/u.test(text);
 
 /** How one of ours stands this week, in a line. */
 export const howItStands = (trip: Trip): string =>
