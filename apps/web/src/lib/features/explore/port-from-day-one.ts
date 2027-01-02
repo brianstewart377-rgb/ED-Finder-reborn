@@ -73,7 +73,7 @@ export function otherBody(
   const other = pick.system_page;
   if (!other) return null;
   const body = `body ${system ? shortBodyName(other.name, system) : other.name}`;
-  const builds = `${other.ground_slots}${other.ground_slots_at_limit ? ' or more' : ''}`;
+  const builds = `${other.ground_slots}${other.ground_slots_at_limit ? '+' : ''}`;
   const withRoom = other.ground_slots ? `, with room for ${builds}` : '';
   return {
     cleaner: `A cleaner market at ${body}${withRoom}.`,

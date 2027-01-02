@@ -95,7 +95,7 @@ describe("the body the system's own page names first", () => {
 
   it('is said with why it is another one, and how many builds it has room for', () => {
     expect(said('cleaner')).toBe(
-      'A cleaner market at body 16 i, with room for 7 or more.',
+      'A cleaner market at body 16 i, with room for 7+.',
     );
     expect(said('each_build', 5, false)).toBe(
       'Each build adds more at body 16 i, with room for 5.',
@@ -104,7 +104,7 @@ describe("the body the system's own page names first", () => {
       'More room at body 16 i: for 5 builds.',
     );
     expect(said('better_company')).toBe(
-      'Less gets in the way at body 16 i, with room for 7 or more.',
+      'Less gets in the way at body 16 i, with room for 7+.',
     );
     expect(said('starts_with_it')).toBe(
       'A port at body 16 i starts with more Refinery.',
