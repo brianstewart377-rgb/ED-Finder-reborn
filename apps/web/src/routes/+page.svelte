@@ -40,7 +40,7 @@
   <title>ED-Finder: find your next frontier</title>
   <meta
     name="description"
-    content="Discover promising Elite Dangerous systems. Compare colony potential and plan what comes next."
+    content="Elite Dangerous: find a system to colonise, plan it, and see what to haul. Find the planets with the best paid life."
   />
 </svelte:head>
 
@@ -68,8 +68,8 @@
       <div class="hero-copy">
         <h1 id="home-heading">Find your next <br />frontier.</h1>
         <p class="lede">
-          Discover promising systems. Compare colony potential. Plan what comes
-          next.
+          Find a system to colonise, plan it, and see what to haul. Find the
+          planets with the best paid life.
         </p>
         <p class="hero-note">You can look around without signing in.</p>
       </div>

@@ -174,7 +174,7 @@
         help="A sample you took is known here only from your journals. One you lost by dying before you sold it counts as not taken. Systems where people live or build are left out: the first-time bonus is gone there, or may be."
       />, up to {upTo ?? onDay(answer.read_to)}.
       {#if onbring}<BringButton
-          words="Bring it up to date"
+          words="Send the missing flights"
           onpress={onbring}
         />{:else}<a href={resolve('/account')}>Upload newer ones</a>{/if}
     </p>

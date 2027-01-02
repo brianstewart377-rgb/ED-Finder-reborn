@@ -48,7 +48,6 @@
   const names = $derived(buildNames(build));
   const done = $derived(percentDone(build.progress));
   const needed = $derived(mostNeeded(build));
-  const most = $derived(needed.goods[0]?.tonnes ?? 0);
   const buys = $derived(
     needed.what === 'Still to buy' && needed.goods.length > 0,
   );
@@ -91,12 +90,14 @@
     ? {
         // Said once: how much of it there is stands beside it.
         title: next?.aboard ? 'To load' : needed.what,
+        bar: 'Bar: delivered so far',
         testid: 'now-goods',
         rows: needed.goods.map(({ good, tonnes: amount }) => ({
           id: good.symbol,
           text: good.name ?? good.symbol,
           figure: tonnes(amount),
-          share: most > 0 ? amount / most : 0,
+          // As the bars in Haul's table: how much of it is there.
+          share: good.required > 0 ? good.provided / good.required : 0,
         })),
         ...(needed.more > 0
           ? {
@@ -180,9 +181,9 @@
   />
   {#if trips}
     <BigNumber
-      label="Trips left"
+      label={step.carrier ? 'Trips, carrier to site' : 'Trips to the site'}
       value={trips.trips}
-      note={`${trips.whose ? `${trips.whose}, ` : ''}hold ${tonnes(trips.hold)}`}
+      note={`in ${trips.whose ? `${trips.whose}’s` : 'your'} ${tonnes(trips.hold)} ship`}
     />
   {/if}
 {/snippet}

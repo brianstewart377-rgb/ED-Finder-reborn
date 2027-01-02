@@ -1325,7 +1325,9 @@ describe('the Haul page', () => {
     );
     await waitFor(() => expect(heading).toHaveTextContent('Ticked builds'));
     expect(within(heading).queryByTestId('copy-text')).toBeNull();
-    expect(screen.getByTestId('haul-about')).toHaveTextContent('Added up');
+    expect(screen.getByTestId('haul-about')).toHaveTextContent(
+      '2 builds together',
+    );
   });
 
   it('says that one trip finishes the build, in place of the trips, and Where to buy is no longer the main key', async () => {
@@ -2186,7 +2188,9 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       const line = screen.getByTestId('haul-plugin-line');
-      expect(line).toHaveTextContent('Plugin: 3 hours ago. Is EDMC running?');
+      expect(line).toHaveTextContent(
+        'Plugin: last heard 3 hours ago. Playing? Start EDMC.',
+      );
       expect(line).toHaveClass('haul-plugin-quiet');
     });
 
@@ -2243,7 +2247,7 @@ describe('the Haul page', () => {
       const line = screen.getByTestId('haul-plugin-line');
       await waitFor(() =>
         expect(line).toHaveTextContent(
-          /^Plugin: no key of yours has been used yet\. Is EDMC running\?$/u,
+          /^Plugin: no key of yours has been used yet\. Playing\? Start EDMC\.$/u,
         ),
       );
       expect(line).toHaveClass('haul-plugin-quiet');
@@ -2375,7 +2379,7 @@ describe('the Haul page', () => {
         vi.mocked(api.getHaulCarriers).mock.calls.length,
       ).toBeLessThanOrEqual(12);
       expect(screen.getByTestId('haul-plugin-line')).toHaveTextContent(
-        'Plugin: 1 hour ago. Is EDMC running?',
+        'Plugin: last heard 1 hour ago. Playing? Start EDMC.',
       );
     });
 
@@ -2485,6 +2489,13 @@ describe('the Haul page', () => {
       expect(within(rows[1]).getAllByTestId('haul-carrier-cell')).toHaveLength(
         2,
       );
+      // What a carrier has none of is an empty cell, not a figure to read.
+      const held = within(table)
+        .getAllByTestId('haul-carrier-cell')
+        .map((cell) => cell.textContent?.trim());
+      expect(held).not.toContain('0 t');
+      expect(held).toContain('');
+      expect(held.some((text) => /^[1-9][\d,]* t$/u.test(text!))).toBe(true);
     });
 
     it('says how much room each carrier has left under its heading, when Haul knows it', async () => {
@@ -2591,7 +2602,7 @@ describe('the Haul page', () => {
               .getAllByRole('columnheader')
               .map((head) => head.textContent?.trim()),
           ).toEqual([
-            'Good',
+            'Good (bar: delivered so far)',
             'Still to deliver',
             'On carriers',
             'Still to buy',

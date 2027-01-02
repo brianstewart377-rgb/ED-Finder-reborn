@@ -168,7 +168,6 @@
       null,
     ),
   );
-  const best = $derived(Math.max(...planets.map((one) => one.worth_cr), 1));
   /** What the lines above it do not say: how many more, and what all of it pays. */
   const together = $derived(
     [
@@ -262,7 +261,6 @@
           id: one.id,
           text: `Planet ${one.name}`,
           figure: millions(one.worth_cr, 0),
-          share: one.worth_cr / best,
           note: one.check.replace(/^./u, (first) => first.toUpperCase()),
         })),
         ...(together ? { more: together } : {}),
