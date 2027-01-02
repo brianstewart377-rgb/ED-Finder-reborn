@@ -159,7 +159,7 @@
     system.notInPlan.filter((market) => !leftOut.includes(market)).length,
   );
   /** Points come by building on: that is no fault in the plan. */
-  const { waiting, short, rest } = $derived(apartFromPoints(attention));
+  const { waiting, how, rest } = $derived(apartFromPoints(attention));
   const needing = $derived(attentionCount(rest) + outside);
   /** What is said of it, in lines. */
   const lines = $derived([
@@ -388,10 +388,10 @@
                 ? '1 planned build waits'
                 : `${waiting} planned builds wait`} for points</Badge
             >
-          {:else if !needing && !short.length}
+          {:else if !needing && !how.length}
             <Badge tone="good">Nothing needs attention</Badge>
           {/if}
-          {#each short as line (line)}<p>{line}</p>{/each}
+          {#each how as line (line)}<p>{line}</p>{/each}
         </div>
         <!-- The two that do something in the game. The other three are in Plan:
              nobody has shown what they change. -->

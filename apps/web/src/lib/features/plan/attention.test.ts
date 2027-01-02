@@ -4,6 +4,7 @@ import realPlan from './__fixtures__/plan-propose-real.json';
 import realCheck from './__fixtures__/plan-stats-real.json';
 import changedPlans from './__fixtures__/plan-attention-real.json';
 import {
+  apartFromPoints,
   ATTENTION_REASONS,
   attentionCount,
   attentionItems,
@@ -119,6 +120,27 @@ describe('what needs attention', () => {
       'The whole plan is 3 Tier 3 points short. Add 3 more Tier 2 builds to earn them; a large settlement counts as 2.',
       [],
     ]);
+  });
+
+  it('says for each tier how to get the points, also where none is below zero', () => {
+    const now = items(realModel(), check(realCheck.evaluation), 'now');
+    // Four of the six wait for what Tier 1 builds bring: Tier 2 builds would not
+    // help them.
+    const waits = [
+      '4 for Tier 2 points: finish more Tier 1 builds',
+      '2 for Tier 3 points: finish more Tier 2 builds',
+    ];
+    expect(apartFromPoints(now)).toMatchObject({ waiting: 6, how: waits });
+    expect(now.map(({ key }) => key)).toContain('short-t3');
+    const none = now.filter(({ key }) => !key.startsWith('short-'));
+    expect(apartFromPoints(none)).toMatchObject({ waiting: 6, how: waits });
+    // Short of points, and no build waits for them.
+    const short = now.filter(({ key }) => key === 'short-t3');
+    expect(apartFromPoints(short)).toEqual({
+      waiting: 0,
+      how: [short[0].message],
+      rest: [],
+    });
   });
 
   it('writes one point as one point', () => {

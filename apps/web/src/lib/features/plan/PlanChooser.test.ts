@@ -743,9 +743,15 @@ describe('choosing the system to plan', () => {
     // What Plan's own list has, in a few words.
     const attention = card.querySelector('[data-card-attention]')!;
     // Waiting for points is no fault of the plan: not in red, and how to get them.
-    expect(attention).toHaveTextContent(
-      /^6 planned builds wait for points 12 Tier 3 points short\. Finish 12 more Tier 2 builds to earn them; a large settlement counts as 2\.$/u,
+    expect(attention.querySelector('.kit-badge')).toHaveTextContent(
+      '6 planned builds wait for points',
     );
+    expect(
+      [...attention.querySelectorAll('p')].map((line) => line.textContent),
+    ).toEqual([
+      '4 for Tier 2 points: finish more Tier 1 builds',
+      '2 for Tier 3 points: finish more Tier 2 builds',
+    ]);
     expect(attention.querySelector('.kit-badge.bad')).toBeNull();
     expect(api.evaluateV3Plan).toHaveBeenCalledOnce();
     expect(vi.mocked(api.evaluateV3Plan).mock.calls[0][0]).toEqual(

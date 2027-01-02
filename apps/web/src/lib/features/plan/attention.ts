@@ -96,19 +96,36 @@ function shortWords(
 export function apartFromPoints(items: readonly AttentionItem[]): {
   /** How many planned builds wait for points. */
   waiting: number;
-  /** How many points are missing, and what brings them. */
-  short: string[];
+  /** How to get them, a line for each tier: how many wait for it and what brings
+   * it, or how many points are missing where no build waits. */
+  how: string[];
   rest: AttentionItem[];
 } {
   const waits = (item: AttentionItem) =>
     item.key.startsWith('blocked-INSUFFICIENT_');
   const isShort = (item: AttentionItem) => item.key.startsWith(SHORT);
+  const how = (['t2', 't3'] as const).flatMap((tier): string[] => {
+    const wait = items.find(
+      ({ key }) => key === `blocked-INSUFFICIENT_${tier.toUpperCase()}`,
+    );
+    if (wait)
+      return [`${attentionCount([wait])} for ${POINTS_COME_FROM[tier]}`];
+    const short = items.find(({ key }) => key === `${SHORT}${tier}`);
+    return short ? [short.message] : [];
+  });
   return {
     waiting: attentionCount(items.filter(waits)),
-    short: items.filter(isShort).map(({ message }) => message),
+    how,
     rest: items.filter((item) => !waits(item) && !isShort(item)),
   };
 }
+
+/** What brings the points of a tier: a Tier 3 port is paid with what Tier 2
+ * builds bring, and those with what Tier 1 builds bring. */
+const POINTS_COME_FROM = {
+  t2: 'Tier 2 points: finish more Tier 1 builds',
+  t3: 'Tier 3 points: finish more Tier 2 builds',
+} as const;
 
 /** What a step is waiting to be told before it can be checked. */
 const MISSING_INFORMATION: readonly (readonly [Reason, string])[] = [

@@ -833,6 +833,10 @@
   font-weight: 650;
   white-space: nowrap;
 }
+/* Words, and no sign: on two lines in the signs' narrow column. */
+.plan-key dt.key-in-words {
+  white-space: normal;
+}
 .plan-key dd,
 .plan-key p {
   margin: 0;

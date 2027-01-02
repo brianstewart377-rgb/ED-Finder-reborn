@@ -94,7 +94,7 @@
       <dd>You leave free slots here empty</dd>
     </div>
     <div>
-      <dt>0 of about 2</dt>
+      <dt class="key-in-words">0 of about 2</dt>
       <dd>
         Surface slots that are our guess from the body. Choose it to enter the
         number Architect Mode shows instead.
