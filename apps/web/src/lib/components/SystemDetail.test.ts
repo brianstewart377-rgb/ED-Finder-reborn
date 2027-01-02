@@ -193,7 +193,9 @@ describe('shared system detail', () => {
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
     expect(within(overview).getByText('Planets and moons')).toBeVisible();
     expect(
-      await within(overview).findByRole('table', { name: 'Economies' }),
+      await within(overview).findByRole('table', {
+        name: 'Where to build what',
+      }),
     ).toBeVisible();
     expect(
       within(overview).getByRole('button', { name: 'How old is this?' }),
@@ -371,7 +373,7 @@ describe('shared system detail', () => {
   it('retains body selection and sources state without refetching on tab switches', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    await screen.findByRole('table', { name: 'Economies' });
+    await screen.findByRole('table', { name: 'Where to build what' });
     const sources = await openSources();
     expect(sources).toHaveFocus();
     const bodies = await openTab('Bodies');
@@ -434,7 +436,7 @@ describe('shared system detail', () => {
       const { container } = render(SystemDetailTestHost, {
         props: { id64: parseId64('10477373803') },
       });
-      await screen.findByRole('table', { name: 'Economies' });
+      await screen.findByRole('table', { name: 'Where to build what' });
       await openTab(name);
       const result = await axe.run(container, {
         rules: {
@@ -546,7 +548,7 @@ describe('shared system detail', () => {
       ],
     });
     render(SystemDetailTestHost, { props: { id64: detail.id64 } });
-    await screen.findByRole('table', { name: 'Economies' });
+    await screen.findByRole('table', { name: 'Where to build what' });
     const dialog = await openSources();
 
     expect(
@@ -732,7 +734,9 @@ describe('shared system detail', () => {
     );
     expect(facts).toHaveTextContent('nobody lives within 500 ly');
     expect(within(facts).queryByRole('button')).toBeNull();
-    expect(screen.queryByRole('table', { name: 'Economies' })).toBeNull();
+    expect(
+      screen.queryByRole('table', { name: 'Where to build what' }),
+    ).toBeNull();
     expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
   });
 
@@ -775,7 +779,7 @@ describe('shared system detail', () => {
     expect(mockedGetEconomies).toHaveBeenCalledTimes(callsBeforeRetry + 1);
     expect(mockedGetSystem).toHaveBeenCalledTimes(1);
     expect(
-      await screen.findByRole('table', { name: 'Economies' }),
+      await screen.findByRole('table', { name: 'Where to build what' }),
     ).toBeInTheDocument();
   });
 
@@ -811,7 +815,7 @@ describe('shared system detail', () => {
   it('has no axe violations with How old is this? open', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    await screen.findByRole('table', { name: 'Economies' });
+    await screen.findByRole('table', { name: 'Where to build what' });
     const dialog = await openSources();
     const result = await axe.run(dialog, {
       rules: { 'color-contrast': { enabled: false } },
@@ -855,7 +859,7 @@ describe('shared system detail', () => {
       stations: [],
     });
     const view = render(SystemDetailTestHost, { props: { id64: first } });
-    await screen.findByRole('table', { name: 'Economies' });
+    await screen.findByRole('table', { name: 'Where to build what' });
     const original = await openSources();
     expect(
       sourceRow(original, 'find-facts').querySelector('time'),

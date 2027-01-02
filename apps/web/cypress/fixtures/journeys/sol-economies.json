@@ -253,8 +253,14 @@
             "economy": "Industrial",
             "place": "third_or_lower",
             "marks": [
-              { "against": "HighTech", "colour": "red" },
-              { "against": "Extraction", "colour": "red" }
+              {
+                "against": "HighTech",
+                "colour": "red"
+              },
+              {
+                "against": "Extraction",
+                "colour": "red"
+              }
             ]
           }
         ],
@@ -389,8 +395,14 @@
             "economy": "Industrial",
             "place": "third_or_lower",
             "marks": [
-              { "against": "Tourism", "colour": "red" },
-              { "against": "Extraction", "colour": "red" }
+              {
+                "against": "Tourism",
+                "colour": "red"
+              },
+              {
+                "against": "Extraction",
+                "colour": "red"
+              }
             ]
           }
         ],
@@ -605,8 +617,14 @@
             "economy": "Industrial",
             "place": "third_or_lower",
             "marks": [
-              { "against": "Military", "colour": "red" },
-              { "against": "Extraction", "colour": "red" }
+              {
+                "against": "Military",
+                "colour": "red"
+              },
+              {
+                "against": "Extraction",
+                "colour": "red"
+              }
             ]
           }
         ],
@@ -699,8 +717,14 @@
             "economy": "Industrial",
             "place": "third_or_lower",
             "marks": [
-              { "against": "Refinery", "colour": "red" },
-              { "against": "Extraction", "colour": "red" }
+              {
+                "against": "Refinery",
+                "colour": "red"
+              },
+              {
+                "against": "Extraction",
+                "colour": "red"
+              }
             ]
           }
         ],
@@ -815,8 +839,14 @@
             "economy": "Industrial",
             "place": "third_or_lower",
             "marks": [
-              { "against": "Agriculture", "colour": "red" },
-              { "against": "Extraction", "colour": "red" }
+              {
+                "against": "Agriculture",
+                "colour": "red"
+              },
+              {
+                "against": "Extraction",
+                "colour": "red"
+              }
             ]
           }
         ],
@@ -834,11 +864,2905 @@
       "landable_bodies": 28,
       "ground_slots": 41,
       "ground_slots_at_limit": false,
-      "orbital_slots": { "low": 46, "high": 62 },
+      "orbital_slots": {
+        "low": 46,
+        "high": 62
+      },
       "orbital_min_bodies": 7,
       "landable_without_signals_recorded": 0
     },
     "in_step": true
+  },
+  "where_to_build": {
+    "bodies": [
+      {
+        "id": "10477373803",
+        "name": "Sol",
+        "kind": "other_star",
+        "body_class": "G (White-Yellow) Star",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.0
+          },
+          {
+            "economy": "Military",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "36028807496337771",
+        "name": "Mercury",
+        "kind": "metal_rich_body",
+        "body_class": "Metal-rich body",
+        "is_moon": false,
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "72057604515301739",
+        "name": "Venus",
+        "kind": "high_metal_content_world",
+        "body_class": "High metal content world",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.4
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "108086401534265707",
+        "name": "Earth",
+        "kind": "earth_like_world",
+        "body_class": "Earth-like world",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Agriculture",
+            "value": 1.8
+          },
+          {
+            "economy": "HighTech",
+            "value": 1.4
+          },
+          {
+            "economy": "Tourism",
+            "value": 1.4
+          },
+          {
+            "economy": "Military",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "144115198553229675",
+        "name": "Moon",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": true,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "180143995572193643",
+        "name": "Mars",
+        "kind": "earth_like_world",
+        "body_class": "Earth-like world",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Agriculture",
+            "value": 1.8
+          },
+          {
+            "economy": "HighTech",
+            "value": 1.4
+          },
+          {
+            "economy": "Tourism",
+            "value": 1.4
+          },
+          {
+            "economy": "Military",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "252201589610121579",
+        "name": "Jupiter",
+        "kind": "gas_giant",
+        "body_class": "Class I gas giant",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.0
+          },
+          {
+            "economy": "HighTech",
+            "value": 1.0
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "324259183648049515",
+        "name": "Io",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": true,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "360287980667013483",
+        "name": "Europa",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 3,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.4
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "396316777685977451",
+        "name": "Ganymede",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": true,
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "432345574704941419",
+        "name": "Callisto",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": true,
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "468374371723905387",
+        "name": "Saturn",
+        "kind": "gas_giant",
+        "body_class": "Class I gas giant",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.0
+          },
+          {
+            "economy": "HighTech",
+            "value": 1.0
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "540431965761833323",
+        "name": "Enceladus",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.4
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "576460762780797291",
+        "name": "Tethys",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.4
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "612489559799761259",
+        "name": "Dione",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.4
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "648518356818725227",
+        "name": "Rhea",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "684547153837689195",
+        "name": "Titan",
+        "kind": "rocky_ice_body",
+        "body_class": "Rocky Ice world",
+        "is_moon": true,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          },
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "720575950856653163",
+        "name": "Iapetus",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "792633544894581099",
+        "name": "Uranus",
+        "kind": "gas_giant",
+        "body_class": "Class I gas giant",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.0
+          },
+          {
+            "economy": "HighTech",
+            "value": 1.0
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "864691138932509035",
+        "name": "Ariel",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "900719935951473003",
+        "name": "Umbriel",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "936748732970436971",
+        "name": "Titania",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "972777529989400939",
+        "name": "Oberon",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1008806327008364907",
+        "name": "Neptune",
+        "kind": "gas_giant",
+        "body_class": "Class I gas giant",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.0
+          },
+          {
+            "economy": "HighTech",
+            "value": 1.0
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1080863921046292843",
+        "name": "Triton",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1152921515084220779",
+        "name": "Pluto",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1188950312103184747",
+        "name": "Charon",
+        "kind": "rocky_body",
+        "body_class": "Rocky body",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1224979109122148715",
+        "name": "90482 Orcus",
+        "kind": "rocky_ice_body",
+        "body_class": "Rocky Ice world",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          },
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1261007906141112683",
+        "name": "Vanth",
+        "kind": "rocky_ice_body",
+        "body_class": "Rocky Ice world",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          },
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1297036703160076651",
+        "name": "(307261) 2002 MS4",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1333065500179040619",
+        "name": "Salacia",
+        "kind": "rocky_ice_body",
+        "body_class": "Rocky Ice world",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          },
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1369094297198004587",
+        "name": "Actaea",
+        "kind": "rocky_ice_body",
+        "body_class": "Rocky Ice world",
+        "is_moon": true,
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.4
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          },
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1405123094216968555",
+        "name": "Haumea",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1441151891235932523",
+        "name": "Hi'iaka",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": true,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1477180688254896491",
+        "name": "Quaoar",
+        "kind": "rocky_ice_body",
+        "body_class": "Rocky Ice world",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          },
+          {
+            "economy": "Refinery",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1513209485273860459",
+        "name": "Makemake",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1549238282292824427",
+        "name": "(225088) 2007 OR10",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1585267079311788395",
+        "name": "Eris",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1621295876330752363",
+        "name": "Sedna",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 1,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "1657324673349716331",
+        "name": "Persephone",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 5,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Extraction",
+            "value": 1.4
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      }
+    ],
+    "economies": [
+      {
+        "economy": "Extraction",
+        "places": [
+          {
+            "body": "36028807496337771",
+            "good": true,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "396316777685977451",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "432345574704941419",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1657324673349716331",
+            "good": true,
+            "up_to": 7.4,
+            "helped_by": ["on_or_orbiting_body_with_volcanism"],
+            "warnings": []
+          },
+          {
+            "body": "360287980667013483",
+            "good": true,
+            "up_to": 5.0,
+            "helped_by": ["on_or_orbiting_body_with_volcanism"],
+            "warnings": []
+          },
+          {
+            "body": "540431965761833323",
+            "good": true,
+            "up_to": 3.8,
+            "helped_by": ["on_or_orbiting_body_with_volcanism"],
+            "warnings": []
+          },
+          {
+            "body": "576460762780797291",
+            "good": true,
+            "up_to": 3.8,
+            "helped_by": ["on_or_orbiting_body_with_volcanism"],
+            "warnings": []
+          },
+          {
+            "body": "612489559799761259",
+            "good": true,
+            "up_to": 3.8,
+            "helped_by": ["on_or_orbiting_body_with_volcanism"],
+            "warnings": []
+          },
+          {
+            "body": "1369094297198004587",
+            "good": false,
+            "up_to": 3.8,
+            "helped_by": ["on_or_orbiting_body_with_volcanism"],
+            "warnings": []
+          },
+          {
+            "body": "720575950856653163",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "864691138932509035",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "972777529989400939",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1188950312103184747",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["orbit_drift_pair"]
+          },
+          {
+            "body": "648518356818725227",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "900719935951473003",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "936748732970436971",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1080863921046292843",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1297036703160076651",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1405123094216968555",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1441151891235932523",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1513209485273860459",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1549238282292824427",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1585267079311788395",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1621295876330752363",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1224979109122148715",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1261007906141112683",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1333065500179040619",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1477180688254896491",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "extraction_facility"
+      },
+      {
+        "economy": "Refinery",
+        "places": [
+          {
+            "body": "396316777685977451",
+            "good": true,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "432345574704941419",
+            "good": true,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "36028807496337771",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1369094297198004587",
+            "good": false,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1657324673349716331",
+            "good": false,
+            "up_to": 4.0,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "360287980667013483",
+            "good": false,
+            "up_to": 2.4,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "540431965761833323",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "576460762780797291",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "612489559799761259",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "720575950856653163",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "864691138932509035",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "972777529989400939",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1188950312103184747",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": ["orbit_drift_pair"]
+          },
+          {
+            "body": "1224979109122148715",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1261007906141112683",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1333065500179040619",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1477180688254896491",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "648518356818725227",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "900719935951473003",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "936748732970436971",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1080863921046292843",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1297036703160076651",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1405123094216968555",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1441151891235932523",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1513209485273860459",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1549238282292824427",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1585267079311788395",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1621295876330752363",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "refinery"
+      },
+      {
+        "economy": "Industrial",
+        "places": [
+          {
+            "body": "1657324673349716331",
+            "good": true,
+            "up_to": 5.0,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "360287980667013483",
+            "good": true,
+            "up_to": 3.4,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "540431965761833323",
+            "good": true,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "576460762780797291",
+            "good": true,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "612489559799761259",
+            "good": true,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "36028807496337771",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "396316777685977451",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "432345574704941419",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1369094297198004587",
+            "good": false,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "648518356818725227",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "900719935951473003",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "936748732970436971",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1080863921046292843",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1297036703160076651",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1405123094216968555",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1441151891235932523",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1513209485273860459",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1549238282292824427",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1585267079311788395",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1621295876330752363",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1224979109122148715",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1261007906141112683",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1333065500179040619",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1477180688254896491",
+            "good": false,
+            "up_to": 1.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "720575950856653163",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "864691138932509035",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "972777529989400939",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1188950312103184747",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["orbit_drift_pair"]
+          }
+        ],
+        "in_orbit": null,
+        "facility": "industrial_facility"
+      },
+      {
+        "economy": "Military",
+        "places": [
+          {
+            "body": "36028807496337771",
+            "good": true,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "396316777685977451",
+            "good": true,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "432345574704941419",
+            "good": true,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1657324673349716331",
+            "good": false,
+            "up_to": 4.0,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "360287980667013483",
+            "good": false,
+            "up_to": 2.4,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "540431965761833323",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "576460762780797291",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "612489559799761259",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1369094297198004587",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "648518356818725227",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "720575950856653163",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "864691138932509035",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "900719935951473003",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "936748732970436971",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "972777529989400939",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1080863921046292843",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1188950312103184747",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["orbit_drift_pair"]
+          },
+          {
+            "body": "1297036703160076651",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1405123094216968555",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1441151891235932523",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1513209485273860459",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1549238282292824427",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1585267079311788395",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1621295876330752363",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1224979109122148715",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1261007906141112683",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1333065500179040619",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1477180688254896491",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": "10477373803",
+        "facility": "military_installation"
+      },
+      {
+        "economy": "HighTech",
+        "places": [
+          {
+            "body": "1657324673349716331",
+            "good": true,
+            "up_to": 6.0,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "360287980667013483",
+            "good": true,
+            "up_to": 3.6,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "540431965761833323",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "576460762780797291",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "612489559799761259",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "1369094297198004587",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "36028807496337771",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "396316777685977451",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "432345574704941419",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "648518356818725227",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "720575950856653163",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "864691138932509035",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "900719935951473003",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "936748732970436971",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "972777529989400939",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1080863921046292843",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1188950312103184747",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["orbit_drift_pair"]
+          },
+          {
+            "body": "1297036703160076651",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1405123094216968555",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1441151891235932523",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1513209485273860459",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1549238282292824427",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1585267079311788395",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1621295876330752363",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1224979109122148715",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1261007906141112683",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1333065500179040619",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1477180688254896491",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "hightech_research"
+      },
+      {
+        "economy": "Tourism",
+        "places": [
+          {
+            "body": "1657324673349716331",
+            "good": true,
+            "up_to": 6.0,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "360287980667013483",
+            "good": true,
+            "up_to": 3.6,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "540431965761833323",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "576460762780797291",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "612489559799761259",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "1369094297198004587",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["on_or_orbiting_body_with_geologicals"],
+            "warnings": []
+          },
+          {
+            "body": "36028807496337771",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "396316777685977451",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "432345574704941419",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "720575950856653163",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "864691138932509035",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "972777529989400939",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1188950312103184747",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["orbit_drift_pair"]
+          },
+          {
+            "body": "648518356818725227",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "900719935951473003",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "936748732970436971",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1080863921046292843",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1297036703160076651",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1405123094216968555",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1441151891235932523",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1513209485273860459",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1549238282292824427",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1585267079311788395",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1621295876330752363",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1224979109122148715",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1261007906141112683",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1333065500179040619",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          },
+          {
+            "body": "1477180688254896491",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "surface_hub_exploration"
+      },
+      {
+        "economy": "Agriculture",
+        "places": [
+          {
+            "body": "36028807496337771",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "396316777685977451",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "432345574704941419",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1657324673349716331",
+            "good": false,
+            "up_to": 2.0,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "360287980667013483",
+            "good": false,
+            "up_to": 1.2,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "540431965761833323",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "576460762780797291",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "612489559799761259",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1369094297198004587",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "720575950856653163",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "864691138932509035",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "972777529989400939",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1188950312103184747",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["orbit_drift_pair", "planetary_farm_port_bug"]
+          },
+          {
+            "body": "648518356818725227",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "900719935951473003",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "936748732970436971",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1080863921046292843",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1297036703160076651",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1405123094216968555",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1441151891235932523",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1513209485273860459",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1549238282292824427",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1585267079311788395",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1621295876330752363",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1224979109122148715",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1261007906141112683",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1333065500179040619",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          },
+          {
+            "body": "1477180688254896491",
+            "good": false,
+            "up_to": 0.4,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          }
+        ],
+        "in_orbit": null,
+        "facility": "surface_settlement_agriculture_t2_l"
+      }
+    ],
+    "picks": [
+      {
+        "economies": ["Extraction"],
+        "body": {
+          "id": "36028807496337771",
+          "name": "Mercury",
+          "kind": "metal_rich_body",
+          "body_class": "Metal-rich body",
+          "is_main_star": null,
+          "is_landable": true,
+          "landable_by_todays_rules": false,
+          "source_updated_at": "2026-09-08T18:44:29+00:00",
+          "radius_km": 2439.7,
+          "gravity_g": 0.375546038543897,
+          "distance_from_arrival_ls": 184.947743,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Extraction",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "where": "orbital",
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": false,
+                "facility_ids": ["orbital_installation_mining_outpost"]
+              },
+              {
+                "where": "surface",
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": true,
+                "facility_ids": [
+                  "extraction_facility",
+                  "surface_settlement_extraction_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 1.0,
+            "port_start": {
+              "value": 1.0,
+              "base": 1.0,
+              "modifiers": [],
+              "floored": false,
+              "rule_ids": [
+                "RB-0010",
+                "RB-0012",
+                "RB-0027",
+                "RB-0028",
+                "RB-0018",
+                "RB-0019"
+              ]
+            },
+            "ground_adds": 0.8,
+            "ground_part": 2.6,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": null
+      },
+      {
+        "economies": ["Refinery"],
+        "body": {
+          "id": "396316777685977451",
+          "name": "Ganymede",
+          "kind": "rocky_body",
+          "body_class": "Rocky body",
+          "is_main_star": null,
+          "is_landable": true,
+          "landable_by_todays_rules": false,
+          "source_updated_at": "2026-09-08T13:14:07+00:00",
+          "radius_km": 2634.1,
+          "gravity_g": 0.145347608850821,
+          "distance_from_arrival_ls": 2617.509325,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Refinery",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "where": "surface",
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": true,
+                "facility_ids": ["refinery"]
+              },
+              {
+                "where": "nested",
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0020",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "best": false,
+                "facility_ids": []
+              }
+            ],
+            "port_starts_with": 1.0,
+            "port_start": {
+              "value": 1.0,
+              "base": 1.0,
+              "modifiers": [],
+              "floored": false,
+              "rule_ids": [
+                "RB-0010",
+                "RB-0012",
+                "RB-0027",
+                "RB-0028",
+                "RB-0018",
+                "RB-0019"
+              ]
+            },
+            "ground_adds": 0.8,
+            "ground_part": 2.6,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": null
+      },
+      {
+        "economies": ["Industrial"],
+        "body": {
+          "id": "1657324673349716331",
+          "name": "Persephone",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "landable_by_todays_rules": false,
+          "source_updated_at": "2026-09-08T13:14:07+00:00",
+          "radius_km": 14427.148,
+          "gravity_g": 1.95253665748955,
+          "distance_from_arrival_ls": 484218.179675,
+          "ground_slots": 5,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Industrial",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "where": "surface",
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": true,
+                "facility_ids": [
+                  "industrial_facility",
+                  "surface_settlement_industrial_t2_l"
+                ]
+              },
+              {
+                "where": "nested",
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0020",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "best": false,
+                "facility_ids": []
+              }
+            ],
+            "port_starts_with": 1.0,
+            "port_start": {
+              "value": 1.0,
+              "base": 1.0,
+              "modifiers": [],
+              "floored": false,
+              "rule_ids": [
+                "RB-0010",
+                "RB-0011",
+                "RB-0012",
+                "RB-0027",
+                "RB-0028",
+                "RB-0018",
+                "RB-0019"
+              ]
+            },
+            "ground_adds": 0.8,
+            "ground_part": 5.0,
+            "ground_slots_used": 5,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "economy": "Extraction",
+            "value": 1.4,
+            "base": 1.0,
+            "modifiers": [
+              {
+                "condition": "on_or_orbiting_body_with_volcanism",
+                "delta": 0.4,
+                "pages": [56]
+              }
+            ],
+            "floored": false,
+            "rule_ids": [
+              "RB-0011",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019",
+              "RB-0013"
+            ],
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": null
+      },
+      {
+        "economies": ["Military"],
+        "body": {
+          "id": "36028807496337771",
+          "name": "Mercury",
+          "kind": "metal_rich_body",
+          "body_class": "Metal-rich body",
+          "is_main_star": null,
+          "is_landable": true,
+          "landable_by_todays_rules": false,
+          "source_updated_at": "2026-09-08T18:44:29+00:00",
+          "radius_km": 2439.7,
+          "gravity_g": 0.375546038543897,
+          "distance_from_arrival_ls": 184.947743,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Military",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "where": "orbital",
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_military",
+                  "orbital_installation_security_station"
+                ]
+              },
+              {
+                "where": "surface",
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": true,
+                "facility_ids": [
+                  "military_installation",
+                  "surface_settlement_military_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 0.8,
+            "ground_part": 1.6,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "economy": "Extraction",
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": null
+      },
+      {
+        "economies": ["HighTech"],
+        "body": {
+          "id": "1657324673349716331",
+          "name": "Persephone",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "landable_by_todays_rules": false,
+          "source_updated_at": "2026-09-08T13:14:07+00:00",
+          "radius_km": 14427.148,
+          "gravity_g": 1.95253665748955,
+          "distance_from_arrival_ls": 484218.179675,
+          "ground_slots": 5,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "HighTech",
+            "each_facility_adds": 1.2,
+            "ways": [
+              {
+                "where": "orbital",
+                "value": 1.2,
+                "base": 0.8,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_geologicals",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0027"
+                ],
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_medical",
+                  "orbital_installation_research_station"
+                ]
+              },
+              {
+                "where": "surface",
+                "value": 1.2,
+                "base": 0.8,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_geologicals",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0027"
+                ],
+                "best": true,
+                "facility_ids": [
+                  "hightech_research",
+                  "surface_hub_scientific",
+                  "surface_settlement_research_bio_t1_m",
+                  "surface_settlement_research_bio_t1_s",
+                  "surface_settlement_research_bio_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 1.2,
+            "ground_part": 6.0,
+            "ground_slots_used": 5,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "economy": "Extraction",
+            "value": 1.4,
+            "base": 1.0,
+            "modifiers": [
+              {
+                "condition": "on_or_orbiting_body_with_volcanism",
+                "delta": 0.4,
+                "pages": [56]
+              }
+            ],
+            "floored": false,
+            "rule_ids": [
+              "RB-0011",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019",
+              "RB-0013"
+            ],
+            "place": "second",
+            "marks": []
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0011",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "place": "third_or_lower",
+            "marks": [
+              {
+                "against": "HighTech",
+                "colour": "red"
+              },
+              {
+                "against": "Extraction",
+                "colour": "red"
+              }
+            ]
+          }
+        ],
+        "third_economies": 1,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": null
+      },
+      {
+        "economies": ["Tourism"],
+        "body": {
+          "id": "1657324673349716331",
+          "name": "Persephone",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "landable_by_todays_rules": false,
+          "source_updated_at": "2026-09-08T13:14:07+00:00",
+          "radius_km": 14427.148,
+          "gravity_g": 1.95253665748955,
+          "distance_from_arrival_ls": 484218.179675,
+          "ground_slots": 5,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Tourism",
+            "each_facility_adds": 1.2,
+            "ways": [
+              {
+                "where": "orbital",
+                "value": 1.2,
+                "base": 0.8,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_geologicals",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0027"
+                ],
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_space_bar",
+                  "tourism_installation"
+                ]
+              },
+              {
+                "where": "surface",
+                "value": 1.2,
+                "base": 0.8,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_geologicals",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0027"
+                ],
+                "best": true,
+                "facility_ids": [
+                  "surface_hub_exploration",
+                  "surface_settlement_tourism_t1_m",
+                  "surface_settlement_tourism_t1_s",
+                  "surface_settlement_tourism_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 1.2,
+            "ground_part": 6.0,
+            "ground_slots_used": 5,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "economy": "Extraction",
+            "value": 1.4,
+            "base": 1.0,
+            "modifiers": [
+              {
+                "condition": "on_or_orbiting_body_with_volcanism",
+                "delta": 0.4,
+                "pages": [56]
+              }
+            ],
+            "floored": false,
+            "rule_ids": [
+              "RB-0011",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019",
+              "RB-0013"
+            ],
+            "place": "second",
+            "marks": []
+          },
+          {
+            "economy": "Industrial",
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0011",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "place": "third_or_lower",
+            "marks": [
+              {
+                "against": "Tourism",
+                "colour": "red"
+              },
+              {
+                "against": "Extraction",
+                "colour": "red"
+              }
+            ]
+          }
+        ],
+        "third_economies": 1,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": null
+      },
+      {
+        "economies": ["Agriculture"],
+        "body": {
+          "id": "36028807496337771",
+          "name": "Mercury",
+          "kind": "metal_rich_body",
+          "body_class": "Metal-rich body",
+          "is_main_star": null,
+          "is_landable": true,
+          "landable_by_todays_rules": false,
+          "source_updated_at": "2026-09-08T18:44:29+00:00",
+          "radius_km": 2439.7,
+          "gravity_g": 0.375546038543897,
+          "distance_from_arrival_ls": 184.947743,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Agriculture",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "where": "orbital",
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": false,
+                "facility_ids": ["orbital_installation_space_farm"]
+              },
+              {
+                "where": "surface",
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "best": true,
+                "facility_ids": ["surface_settlement_agriculture_t2_l"]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 0.8,
+            "ground_part": 1.6,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "economy": "Extraction",
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": ["planetary_farm_port_bug"],
+        "unknowns": [],
+        "level_with_previous": null
+      }
+    ]
   },
   "facts": {
     "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",

@@ -1,23 +1,20 @@
 <script lang="ts">
-  import type { EconomyCardPick } from '$lib/api/client';
+  import type { BuildBody, EconomyName } from '$lib/api/client';
   import { page } from '$app/state';
   import type { Id64 } from '$lib/domain/id64';
+  import { alreadyFor, plannedFor } from '$lib/features/explore/already-for';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import {
-    HELP,
-    alternativesWords,
     bodyKindWords,
     economyLabel,
-    nothingElseWords,
-    otherBrief,
+    inWords,
     reserveRows,
     roomLines,
     summaryWords,
     unknownNames,
     unknownLines,
-    upToWords,
     warningWords,
-    worstColour,
+    HELP,
   } from '$lib/features/explore/economy-words';
   import EconomyWhy from '$lib/features/explore/EconomyWhy.svelte';
   import {
@@ -31,31 +28,45 @@
   } from '$lib/features/explore/system-economies.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import {
+    cleanerWords,
+    couldShare,
+    inOrbitWords,
+    marketOf,
+    bodyTitle,
+    careWords,
+    strengthOf,
+    STRENGTH_HELP,
+    roomOf,
+    rowsOf,
+    takenNow,
+    whyWords,
+    type Row,
+    type Taken,
+  } from '$lib/features/explore/where-to-build';
+  import {
     countedSlots,
     countedSystemWords,
   } from '$lib/features/plan/counted-slots';
-  import {
-    asTheGameShows,
-    economyColour,
-    economyPercent,
-  } from '$lib/features/plan/economy-presentation';
+  import { economyColour } from '$lib/features/plan/economy-presentation';
+  import { shortBodyName } from '$lib/features/plan/locations';
   import { colonyProjects } from '$lib/persistence/stores';
-  import BodyName from './BodyName.svelte';
+  import { chooseBodies, takenBodies } from '$lib/persistence/taken-bodies';
+  import Key from './kit/Key.svelte';
   import type { FactsSourceState } from './source-freshness';
 
-  // Inspect's Overview leads with what each of the seven economies can do in
-  // the system: the body that suits it best, the game's two numbers for it,
-  // what "up to" adds up to, and the port's other economies there; strongest
-  // first, as Find's Strongest order ranks them ("Ratings rebuild — design",
-  // step 7). Every number is the API's, worked out by the planner's own
-  // code; "How each number is made up" names the rule behind it.
+  // "Where to build what": for each of the seven economies the body to build it
+  // on, with what its market will be like. The member takes a body for an
+  // economy, and the other rows name their best of what is left. The order of
+  // the bodies is the API's (where_to_build.py): a market as clean as can be
+  // first, and then room. The biggest number any body could reach, by which
+  // Find's Strongest list goes, stands beside it, smaller.
   let {
     id64,
     headingId,
     name = '',
     active = true,
-    lived = false,
     portsStand = false,
+    standing = [],
     onSourceChange,
   }: {
     id64: Id64;
@@ -63,10 +74,10 @@
     /** The system's: its bodies are "body 1 a". */
     name?: string;
     active?: boolean;
-    /** People live there: it is what could be, and not what is. */
-    lived?: boolean;
     /** Its first port has long been built. */
     portsStand?: boolean;
+    /** The bodies its ports stand at, and what each is for. */
+    standing?: readonly Taken[];
     /** Where the answer came from, for the page's sources pop-out. */
     onSourceChange?: (source: FactsSourceState) => void;
   } = $props();
@@ -77,35 +88,103 @@
 
   const answer = $derived(economies.data);
   const card = $derived(answer?.card);
-  const picks = $derived(card?.picks ?? []);
+  const where = $derived(answer?.where);
   const counted = $derived(
     countedSlots($colonyProjects.value.state.projects, id64),
   );
   const mine = $derived(countedSystemWords(counted));
   // Opened from a search for a pair, or for Purest: what Find says of it for
-  // that is no row of the table, where each economy is at its strongest.
+  // that is no row of the table.
   const looking = $derived(lookedFor(page.url.searchParams.get('from')));
   const found = $derived(
     answer && needsItsCard(looking) ? picksFor(answer, looking) : null,
   );
+
+  const shortOf = (body: Pick<BuildBody, 'name'>): string =>
+    name ? shortBodyName(body.name, name) : body.name;
+
+  // -- what is taken ---------------------------------------------------------
+  takenBodies.hydrate();
+  const has = $derived(
+    alreadyFor(
+      standing,
+      plannedFor($colonyProjects.value.state.projects, id64),
+    ),
+  );
+  const chosen = $derived($takenBodies.value[id64] ?? {});
+  const taken = $derived(takenNow(has, chosen));
+  // What they came here for chooses its body first, as Find names it.
+  const wanted = $derived(
+    looking.economies.length === 1 ? looking.economies[0] : undefined,
+  );
+  const rows = $derived(where ? rowsOf(where, taken, wanted) : []);
+  function take(economy: EconomyName, body: string): void {
+    chooseBodies(id64, { ...chosen, [economy]: body });
+  }
+  function letGo(economy: EconomyName): void {
+    const rest = Object.fromEntries(
+      Object.entries(chosen).filter(([one]) => one !== economy),
+    );
+    // What their plan or a port gives it stays let go; else it is forgotten.
+    chooseBodies(
+      id64,
+      has.some((one) => one.economy === economy)
+        ? { ...rest, [economy]: '' }
+        : rest,
+    );
+  }
+  const TAKEN_WORDS = { plan: 'In your plan', port: 'Its port stands' };
+
+  const titleOf = (body: BuildBody): string => bodyTitle(body, name);
+  const bodyOf = (id: string) => where!.bodies.find((one) => one.id === id)!;
+
+  /** Every other body for an economy, the best first: the free ones, and then
+   * those that are taken for another. */
+  function othersOf(row: Row): { free: Option[]; gone: Option[] } {
+    const options = row.of.places
+      .filter((place) => place.body !== row.body?.id)
+      .map((place): Option => {
+        const body = bodyOf(place.body);
+        const market = marketOf(body, row.economy, place.up_to);
+        const by = taken.find((one) => one.body === body.id);
+        return {
+          id: body.id,
+          by,
+          words: `${shortOf(body)}: ${by ? `yours for ${economyLabel(by.economy)}` : market.words.charAt(0).toLowerCase() + market.words.slice(1)}, ${roomOf(body)}`,
+        };
+      });
+    return {
+      free: options.filter((one) => !one.by),
+      gone: options.filter((one) => one.by),
+    };
+  }
+  interface Option {
+    id: string;
+    words: string;
+    by: Taken | undefined;
+  }
+
   // Economies no body here suits, in the game's order, after the others.
   const unsuited = $derived(
     ECONOMY_NAMES.filter(
-      (economy) => !picks.some((pick) => pick.economies[0] === economy),
+      (economy) => !rows.some((row) => row.economy === economy),
     ),
   );
-  const alternatives = $derived(alternativesWords(picks));
   const unknown = $derived(
-    unknownLines(unknownNames(picks), reserveRows(picks)),
-  );
-  /** What to take care of with the best one stands above the table; with
-   * another one, in its row. */
-  const warningsOf = (pick: EconomyCardPick | undefined): string[] => [
-    ...new Set(
-      (pick?.warnings ?? []).map((warning) => warningWords(warning, pick!)),
+    unknownLines(
+      unknownNames(where?.picks ?? []),
+      reserveRows(where?.picks ?? []),
     ),
-  ];
-  const warnings = $derived(warningsOf(picks[0]));
+  );
+  /** How the numbers of the rows are made up: of those at their first body. */
+  const explained = $derived(
+    (where?.picks ?? []).filter((pick) =>
+      rows.some(
+        (row) =>
+          row.economy === pick.economies[0] && row.body?.id === pick.body.id,
+      ),
+    ),
+  );
 
   $effect(() => {
     onSourceChange?.({
@@ -121,13 +200,6 @@
       retry: () => void economies.refetch(),
     });
   });
-
-  /** Beside an economy that stands level with the one above it. */
-  function levelWords(pick: EconomyCardPick, position: number): string {
-    return position > 0 && pick.level_with_previous
-      ? `level with ${economyLabel(picks[position - 1].economies[0])}`
-      : '';
-  }
 </script>
 
 {#snippet economyName(economy: string)}
@@ -136,30 +208,12 @@
   >
 {/snippet}
 
-{#snippet alsoThere(pick: EconomyCardPick)}
-  {#if pick.also_at_that_port.length === 0}
-    {nothingElseWords(pick)}
-  {:else}
-    {#each pick.also_at_that_port as other, index (other.economy)}
-      {@const colour = other.place === 'second' ? null : worstColour(other)}
-      <span class="other" data-compatibility={colour ?? undefined}
-        >{otherBrief(other)}</span
-      >{index < pick.also_at_that_port.length - 1 ? ', ' : ''}
-    {/each}
-  {/if}
-{/snippet}
-
 <section
   class="kit-panel system-economies"
   aria-labelledby={`${headingId}-economies`}
   aria-busy={economies.isPending && active}
 >
-  <h2 id={`${headingId}-economies`}>
-    {#if picks.length && lived}<Term
-        label="What each economy could reach"
-        help="As if nothing stood there yet."
-      />{:else}Economies{/if}
-  </h2>
+  <h2 id={`${headingId}-economies`}>Where to build what</h2>
   {#if economies.isPending}
     <p class="state-copy" role="status">Reading its economies…</p>
   {:else if economies.isError}
@@ -183,10 +237,6 @@
       None of its bodies are known yet, so there is nothing to work out.
     </p>
   {:else if card}
-    <!-- What to take care of comes before the numbers it is about. -->
-    {#each warnings as warning (warning)}
-      <p class="note take-care" data-economies-warning>{warning}</p>
-    {/each}
     {#if !card.in_step}
       <p class="note take-care" data-economies-out-of-step>
         These numbers are from the newest data. Find's lists catch up {answer
@@ -203,108 +253,175 @@
         <strong>{summaryWords(found, name) || 'no body here suits it'}</strong>.
       </p>
     {/if}
-    <div class="table-wrap">
-      <table class="economies" aria-labelledby={`${headingId}-economies`}>
-        <thead>
-          <tr>
-            <th scope="col">Economy</th>
-            <th scope="col"
-              ><Term
-                of="up-to"
-                label="Up to"
-                help={alternatives ?? undefined}
-              /></th
-            >
-            <th scope="col">Best body</th>
-            <th scope="col" class="wide"
-              ><Term
-                label="Each facility adds"
-                help={HELP.each_facility_adds}
-              /></th
-            >
-            <th scope="col" class="wide"
-              ><Term
-                label="Port starts with"
-                help={HELP.port_starts_with}
-              /></th
-            >
-            <th scope="col" class="wide">Also at that port</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each picks as pick, position (pick.economies[0])}
-            {@const numbers = pick.numbers[0]}
-            {@const level = levelWords(pick, position)}
-            <tr data-economy-row={pick.economies[0]}>
-              <th scope="row">
-                {@render economyName(pick.economies[0])}
-                {#if level}<span class="level">{level}</span>{/if}
-                {#if position > 0 && pick.warnings.length > 0}<span
-                    class="level"
-                    data-economies-warning
-                    ><Term
-                      label="take care"
-                      help={warningsOf(pick).join(' ')}
-                    /></span
+    {#if rows.length}
+      <div class="lead">
+        <p>
+          Each economy on a body of its own, the one that suits it best. Press
+          Use on those you want, and the others are worked out again without
+          them.
+        </p>
+        {#if Object.keys(chosen).length}
+          <Key onclick={() => chooseBodies(id64, {})} data-economies-again
+            >Start again</Key
+          >
+        {/if}
+      </div>
+    {/if}
+    <table class="economies" aria-labelledby={`${headingId}-economies`}>
+      <thead>
+        <tr>
+          <th scope="col">Economy</th>
+          <th scope="col">Build it on</th>
+          <th scope="col"
+            ><Term
+              label="Its market"
+              help="What a port there sells. A planet gives every port at it some economies of its own, wanted or not. The fewer there are beside the one you want, the cleaner the market."
+            /></th
+          >
+          <th scope="col"
+            ><Term label="Strength if filled" help={STRENGTH_HELP} /></th
+          >
+          <th scope="col"><span class="whole">Use it</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each rows as row (row.economy)}
+          {@const { economy, body } = row}
+          {@const label = economyLabel(economy)}
+          {@const strength = strengthOf(row, (id) => titleOf(bodyOf(id)))}
+          {@const others = othersOf(row)}
+          <tr
+            data-economy-row={economy}
+            data-taken={row.taken ? '' : undefined}
+          >
+            <th scope="row">
+              {@render economyName(economy)}
+              {#if row.taken}<span class="small" data-taken-from
+                  >{row.taken.from
+                    ? TAKEN_WORDS[row.taken.from]
+                    : 'You chose this'}</span
+                >{/if}
+            </th>
+            {#if body}
+              {@const market = marketOf(
+                body,
+                economy,
+                row.place?.up_to ?? null,
+              )}
+              {@const cleaner = cleanerWords(economy, market)}
+              <td class="where">
+                {#if !row.taken && !row.place?.good}<span
+                    class="small"
+                    data-least-bad>Nothing good left. The least bad:</span
                   >{/if}
-              </th>
-              <td
-                class="number up-to"
-                style:--share={asTheGameShows(numbers.ground_part) / 10}
-                >{upToWords(numbers.ground_part)}</td
-              >
-              <td>
-                <span class="body-name"
-                  ><BodyName name={pick.body.name} system={name} /></span
+                <strong class="body-name">{titleOf(body)}</strong>
+                <span class="body-kind">{bodyKindWords(body)}</span>
+                <span class="small"
+                  ><span data-why>{whyWords(row)}</span
+                  >{#each row.place?.warnings ?? [] as warning (warning)}.
+                    <span data-economies-warning
+                      ><Term
+                        label={careWords(warning)}
+                        help={warningWords(warning, { body })}
+                      /></span
+                    >{/each}</span
                 >
-                <span class="body-kind">{bodyKindWords(pick.body)}</span>
+                {#if row.alsoGoodFor.length && !row.shares.length}<span
+                    class="small"
+                    data-also-good
+                    >Also good for {inWords(
+                      row.alsoGoodFor.map(economyLabel),
+                      'and',
+                    )}</span
+                  >{/if}
+                {#if row.shares.length}<span class="small" data-shares
+                    >Shared with {inWords(row.shares.map(economyLabel), 'and')}:
+                    one mixed market</span
+                  >{/if}
+                {#if row.alsoAt.length}<span class="small"
+                    >And at {inWords(row.alsoAt.map(shortOf), 'and')}</span
+                  >{/if}
+                {#if !row.taken && row.of.in_orbit}<span
+                    class="small"
+                    data-in-orbit
+                    >{inOrbitWords(
+                      economy,
+                      titleOf(bodyOf(row.of.in_orbit)),
+                    )}</span
+                  >{/if}
               </td>
-              <td class="number wide"
-                >{economyPercent(numbers.each_facility_adds)}</td
-              >
-              <td class="number wide"
-                >{economyPercent(numbers.port_starts_with)}</td
-              >
-              <td class="also wide">{@render alsoThere(pick)}</td>
-            </tr>
-            <!-- Narrow: the last three columns, under their row. -->
-            <tr class="rest" data-economy-rest={pick.economies[0]}>
-              <td colspan="3">
-                <details>
-                  <summary>More about {economyLabel(pick.economies[0])}</summary
-                  >
-                  <p>
-                    <Term
-                      label="Each facility adds"
-                      help={HELP.each_facility_adds}
-                    />
-                    <strong>{economyPercent(numbers.each_facility_adds)}</strong
-                    >
-                  </p>
-                  <p>
-                    <Term
-                      label="Port starts with"
-                      help={HELP.port_starts_with}
-                    />
-                    <strong>{economyPercent(numbers.port_starts_with)}</strong>
-                  </p>
-                  <p>
-                    {#if pick.also_at_that_port.length > 0}Also at that port:
-                    {/if}{@render alsoThere(pick)}
-                  </p>
-                </details>
+              <td class="market" data-market={market.kind}>
+                <Term label={market.words} help={market.help} />
+                {#if cleaner}<span class="small">{cleaner}</span>{/if}
               </td>
-            </tr>
-          {/each}
-          {#each unsuited as economy (economy)}
-            <tr data-economy-row={economy} data-economy-unsuited>
-              <th scope="row">{@render economyName(economy)}</th>
-              <td colspan="5" class="unsuited">No body here suits it.</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+              <td class="strength">
+                {#if strength}
+                  <span class="bar" style:--share={strength.share}></span>
+                  <Term label={strength.word} help={strength.help} />
+                {/if}
+              </td>
+            {:else}
+              {@const share = couldShare(row, rows)}
+              <td colspan="3" class="unsuited" data-no-body>
+                No body is left for it.
+                {#if share}It could share {titleOf(bodyOf(share.body))} with {inWords(
+                    share.with.map(economyLabel),
+                    'and',
+                  )}.{/if}
+              </td>
+            {/if}
+            <td class="keys">
+              {#if row.taken}
+                <Key
+                  onclick={() => letGo(economy)}
+                  aria-label={`Stop using ${body ? shortOf(body) : 'it'} for ${label}`}
+                  >Stop using</Key
+                >
+              {:else if body}
+                <Key
+                  onclick={() => take(economy, body.id)}
+                  aria-label={`Use ${shortOf(body)} for ${label}`}
+                  >Use {shortOf(body)}</Key
+                >
+              {/if}
+              {#if others.free.length + others.gone.length}
+                <select
+                  aria-label={`Another body for ${label}`}
+                  value=""
+                  onchange={(event) => {
+                    const { value } = event.currentTarget;
+                    event.currentTarget.value = '';
+                    if (value) take(economy, value);
+                  }}
+                >
+                  <option value="">Another body</option>
+                  {#each others.free as one (one.id)}<option value={one.id}
+                      >{one.words}</option
+                    >{/each}
+                  {#if others.gone.length}<optgroup label="Share one of yours">
+                      {#each others.gone as one (one.id)}<option value={one.id}
+                          >{one.words}</option
+                        >{/each}
+                    </optgroup>{/if}
+                </select>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+        {#each unsuited as economy (economy)}
+          <tr data-economy-row={economy} data-economy-unsuited>
+            <th scope="row">{@render economyName(economy)}</th>
+            <td colspan="4" class="unsuited">No body here suits it.</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if new Set(taken.map((one) => one.body)).size > 1}
+      <p class="note" data-economies-weak>
+        Each build also gives the ports at your other bodies 5% of its own
+        economy. That takes nothing from the two strongest there.
+      </p>
+    {/if}
     <!-- One thing a line: what is not known and what that does to the
          numbers, then the room on the ground, the room in orbit, and what to
          do about each. -->
@@ -314,23 +431,25 @@
       </ul>
     {/if}
     <div class="room" data-economies-room>
-      <p><Term label="Room" help={HELP.room} />:</p>
-      <ul class="lines">
-        {#each roomLines(card.room) as line (line)}<li>{line}</li>{/each}
-        {#if mine}
-          <li>
-            {mine}.{counted?.ground.bodies
-              ? ' The numbers above go by your count.'
-              : ''}
-          </li>
-        {/if}
-      </ul>
+      <p>
+        <Term label="Room in the whole system" help={HELP.room} />: {roomLines(
+          card.room,
+        ).join(' ')}
+        {#if mine}{mine}.{counted?.ground.bodies
+            ? ' All of this goes by your count.'
+            : ''}{/if}
+      </p>
     </div>
-    {#if picks.length}
+    {#if explained.length}
       <details class="how" data-economies-how>
         <summary>How each number is made up</summary>
         <EconomyWhy
-          system={{ id64, name, level_with_previous: null, card }}
+          system={{
+            id64,
+            name,
+            level_with_previous: null,
+            card: { ...card, picks: explained },
+          }}
           context={answer!.context}
           inList={false}
           {portsStand}
@@ -356,13 +475,25 @@
   .system-economies p {
     margin: 0;
   }
+  .lead {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .lead p {
+    max-width: 62ch;
+    line-height: 1.45;
+  }
   .note,
   .room,
-  .also,
   .unsuited,
+  .small,
+  .body-kind,
   .how summary {
     color: var(--text-muted);
-    font-size: 0.8rem;
+    font-size: 0.82rem;
+    font-weight: 400;
     line-height: 1.4;
   }
   .room p,
@@ -375,20 +506,17 @@
     padding-left: 1.1rem;
     list-style: disc;
   }
-  .table-wrap {
-    overflow-x: auto;
-  }
   .economies {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
   }
   .economies th,
   .economies td {
-    padding: 0.4rem 0.9rem 0.4rem 0;
+    padding: 0.55rem 0.9rem 0.55rem 0;
     border-bottom: 1px solid var(--line);
     text-align: left;
-    vertical-align: middle;
+    vertical-align: top;
   }
   .economies thead th {
     color: var(--text-muted);
@@ -396,120 +524,160 @@
     font-weight: 500;
     white-space: nowrap;
   }
-  .economies tbody th {
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .economies .number {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .economies tbody tr:not(.rest):hover {
+  .economies tbody tr:hover {
     background: var(--neon-soft);
+  }
+  /* A body that is taken: its row is lit at the side. */
+  .economies tr[data-taken] {
+    background: var(--neon-soft);
+    box-shadow: inset 0.2rem 0 0 var(--accent);
+  }
+  .economies tr[data-taken] th {
+    padding-left: 0.7rem;
   }
   .economy {
     font-family: var(--font-hud);
     font-size: 1.1rem;
     font-weight: 700;
+    white-space: nowrap;
   }
-  /* The number people come for, and a bar to compare it by. */
-  .up-to {
-    position: relative;
-    min-width: 13rem;
-    color: var(--number);
+  .body-name {
+    color: var(--name);
     font-family: var(--font-hud);
-    font-size: 1.45rem;
+    font-size: 1.15rem;
     font-weight: 700;
-    line-height: 1;
+    line-height: 1.15;
   }
-  .up-to::after {
+  .small {
+    display: block;
+  }
+  .body-kind {
+    margin-left: 0.35rem;
+  }
+  .market {
+    position: relative;
+  }
+  .economies .market {
+    padding-left: 1.1rem;
+  }
+  .market::before {
     content: '';
     position: absolute;
-    top: calc(50% - 0.28rem);
-    right: 1.6rem;
-    /* Clear of "999%", in both looks. */
-    left: 4.75rem;
+    left: 0;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-top: 0.4rem;
+    border-radius: 50%;
+    background: var(--text-dim);
+  }
+  .market[data-market='clean']::before {
+    background: var(--ok);
+  }
+  .market[data-market='mixed']::before {
+    background: var(--warn);
+  }
+  .strength {
+    white-space: nowrap;
+  }
+  .bar {
+    display: inline-block;
+    width: 5.5rem;
     height: 0.56rem;
+    margin-right: 0.5rem;
     border-radius: var(--bar-radius);
     background:
       var(--bar-face) 0 / calc(var(--share, 0) * 100%) 100% no-repeat,
       var(--bar-rest);
     mask-image: var(--bar-cut);
   }
-  .body-name {
-    display: block;
-    color: var(--text);
+  .keys {
+    width: 15.5rem;
     white-space: nowrap;
   }
-  .level,
-  .body-kind {
-    display: block;
-    color: var(--text-muted);
+  .keys :global(.kit-key) {
+    min-width: 6.6rem;
+  }
+  .keys select {
+    width: 7.8rem;
+    min-height: 2.25rem;
+    margin-left: 0.3rem;
     font-size: 0.78rem;
-    font-weight: 400;
   }
-  .economies .rest {
-    display: none;
+  .whole {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .rest p,
-  .rest summary {
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    line-height: 1.5;
-  }
-  .rest summary {
-    cursor: pointer;
-  }
-  .rest strong {
-    color: var(--text);
-  }
-  /* Too narrow for six columns: "Up to" and the body stay, and the rest of
-     each row is in a fold under it. */
-  @container (max-width: 50rem) {
-    .economies .wide {
-      display: none;
+  /* Too narrow for five columns: each economy is a card, its name and its
+     keys at the top. */
+  @container (max-width: 44rem) {
+    .economies,
+    .economies tbody {
+      display: block;
     }
-    .economies .rest {
-      display: table-row;
+    .economies thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
-    .economies [data-economy-row]:not([data-economy-unsuited]) > * {
-      padding-bottom: 0;
-      border-bottom: 0;
+    .economies tbody tr {
+      display: grid;
+      grid-template:
+        'name up' auto 'where where' auto 'market market' auto 'keys keys' auto /
+        minmax(0, 1fr) auto;
+      gap: 0.3rem 0.8rem;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--line);
     }
-    .body-name {
-      white-space: normal;
+    .economies tr[data-taken] {
+      padding-left: 0.7rem;
     }
-    .up-to {
-      min-width: 0;
+    .economies tbody :is(th, td),
+    .economies tr[data-taken] th {
+      padding: 0;
+      border: 0;
     }
-    .up-to::after {
-      display: none;
+    .economies tbody .market {
+      padding-left: 1rem;
     }
-  }
-  /* The guide's four colours for an economy in third place or lower, as on
-     Find's results. The words beside the dot say the same, so the colour is
-     never alone. */
-  .other[data-compatibility]::before {
-    content: '';
-    display: inline-block;
-    width: 0.55rem;
-    height: 0.55rem;
-    margin-right: 0.3rem;
-    border-radius: 50%;
-    background: var(--text-dim);
-  }
-  .other[data-compatibility='green']::before {
-    background: var(--ok);
-  }
-  .other[data-compatibility='yellow']::before {
-    background: var(--warn);
-  }
-  .other[data-compatibility='orange']::before {
-    background: var(--warn);
-    box-shadow: 0 0 0 1px var(--danger);
-  }
-  .other[data-compatibility='red']::before {
-    background: var(--danger);
+    .economies tbody th {
+      grid-area: name;
+    }
+    .where,
+    .unsuited {
+      grid-area: where;
+    }
+    .market {
+      grid-area: market;
+    }
+    .strength {
+      grid-area: up;
+    }
+    .bar {
+      width: 4rem;
+    }
+    .keys {
+      display: grid;
+      grid-area: keys;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      width: auto;
+      margin-top: 0.2rem;
+    }
+    .keys :global(.kit-key),
+    .keys select {
+      width: 100%;
+      min-height: 2.5rem;
+      margin: 0;
+    }
+    .lead {
+      flex-wrap: wrap;
+    }
   }
   .system-economies .take-care {
     padding: 0.5rem 0.8rem;

@@ -4,6 +4,9 @@
 // GET /api/find/economy/system/{id64}, for Inspect and Compare. Offered to the
 // app through ./client, like everything in this folder.
 import type {
+  BuildBody,
+  BuildEconomy,
+  BuildPlace,
   CardBody,
   CardItem,
   CardNumbers,
@@ -17,6 +20,7 @@ import type {
   EconomySearchRow,
   EconomySystemResponse,
   RuleExplanation,
+  WhereToBuild,
 } from './generated/types.gen';
 import {
   findByEconomyApiFindEconomyPost,
@@ -49,8 +53,12 @@ export type {
   CardPick as EconomyCardPick,
   CardRoom as EconomyCardRoom,
   CardWay as EconomyCardWay,
+  BuildBody,
+  BuildEconomy,
+  BuildPlace,
   EconomyCard,
   RuleExplanation as EconomyRule,
+  WhereToBuild,
 };
 
 /** What put a system below the one before it, where the rules call them equal. */
@@ -226,6 +234,9 @@ export type SystemEconomies = Readonly<{
   /** Find's own card of the system for the economies and the order asked for:
    *  what a search for them shows. None where they were not asked for. */
   asked: EconomyCard | null;
+  /** Where to build each economy: another order than the card's, which goes by
+   *  the biggest number. */
+  where: WhereToBuild;
   context: Pick<
     EconomyFindContext,
     'economies' | 'facts' | 'rules' | 'guide_pages'
@@ -239,6 +250,7 @@ export function normalizeSystemEconomies(
     id64: losslessId64(data.id64),
     card: data.card,
     asked: data.asked ?? null,
+    where: data.where_to_build,
     context: {
       economies: [],
       facts: data.facts,

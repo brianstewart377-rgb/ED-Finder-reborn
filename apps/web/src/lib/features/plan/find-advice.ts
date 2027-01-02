@@ -14,6 +14,7 @@ import {
   mainWay,
   noSlotWords,
 } from '$lib/features/explore/economy-words';
+import type { Row } from '$lib/features/explore/where-to-build';
 import { FACILITY_NAMES } from '$lib/words/facilities';
 import type { PlannerLocation } from './locations';
 import { locationSlots, type PlannerModel } from './model';
@@ -55,6 +56,24 @@ export function planHereQuery(system: {
       return [numbers.economy, way?.facility_ids[0] ?? '', count].join('*');
     });
     params.set(PARAM, [pick.body.id, ...builds].join('.'));
+  }
+  return params.toString();
+}
+
+/** The same from a row of the System page's "Where to build what". */
+export function planRowQuery(
+  id64: string,
+  row: Pick<Row, 'economy' | 'body' | 'of'> | undefined,
+): string {
+  const params = new URLSearchParams({ system: id64 });
+  if (row?.body) {
+    const { ground_slots, id } = row.body;
+    params.set(
+      PARAM,
+      ground_slots
+        ? `${id}.${row.economy}*${row.of.facility ?? ''}*${ground_slots}`
+        : `${id}.${row.economy}`,
+    );
   }
   return params.toString();
 }

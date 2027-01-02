@@ -215,7 +215,9 @@ function sorted(value: unknown): unknown {
  * One system's economies as the live site answered on 5 December 2026,
  * recorded under cypress/fixtures/journeys (`sol-economies.json`,
  * `lp-634-1/economies.json` and the like), read the way the page's own API
- * helper reads it.
+ * helper reads it. `where_to_build` is newer: it was worked out on 2 January 2027 by
+ * the API's own code from the same bodies. Of LHS 1047 and Witch's Reach there is no
+ * record of every body, so theirs has the bodies the recorded card names.
  */
 export const recordedSystemEconomies = (file: string): SystemEconomies =>
   normalizeSystemEconomies(
@@ -228,7 +230,7 @@ export const recordedSystemEconomies = (file: string): SystemEconomies =>
 interface HdAnswer extends EconomySystemResponse {
   by_question: Record<
     'pair' | 'purest' | 'counted' | 'counted_pair',
-    Partial<Pick<EconomySystemResponse, 'card' | 'asked'>>
+    Partial<Pick<EconomySystemResponse, 'card' | 'asked' | 'where_to_build'>>
   >;
 }
 /** HD 52057's body 16 i, where Find sends a member for Refinery. */
@@ -251,6 +253,9 @@ export function hd52057(
   return normalizeSystemEconomies({
     ...answer,
     card: card ?? answer.card,
+    where_to_build:
+      (question?.startsWith('counted') && counted.where_to_build) ||
+      answer.where_to_build,
     asked,
   });
 }
