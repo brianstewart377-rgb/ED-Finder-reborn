@@ -591,11 +591,11 @@ thing's merits that fit by chance, just after a sale that gave none.
 **About how many.** Merits follow the credits of the sale, whatever the good. In your own power's system 1 merit for 2,560 credits is the
 usual. Once a member was paid clearly less, 1 merit for 4,100 credits: in a Stronghold far past its level, and at rank 89 and more. Which
 of the two it was nobody knows. All of it was measured in one member's own sales (43 sales, 2026 and 2027). So it
-goes by your rank in the power and by how far the system is towards the next level, where 100% is all of the way, as the game said when you arrived:
+goes by your rank in the power and by how full the system's level is, where 100% is all that the level holds, as the game said when you arrived:
 
 - below 100%, and your rank below 85: 2,560;
 - 300% and more, and your rank 85 or more: 4,100;
-- anything else, or where the game did not say how far it is: both ends, "may pay less".
+- anything else, or where the game did not say how full it is: both ends, "may pay less".
 
 What was done for and against the system that week says nothing of it: one with nothing done against it paid the best rate. ED-Finder's
 Mining page goes by the same rule. For a free system nobody has measured it. By Frontier's own percentages it is **at least** 1
@@ -974,8 +974,8 @@ From then on each sale of something you mined goes to your ED-Finder account, if
 - the system you mined it in, or why that is not known: it was on a carrier, in another ship of yours, or came from several places;
 - the merits it gave;
 - your power, and your rank in it;
-- how the system stood when you arrived, by the game's own line: who holds it, how strongly, how far it is to its next level,
-  and what was done for it and against it that week. Your own rate goes by how far it is.
+- how the system stood when you arrived, by the game's own line: who holds it, how strongly, how full its level is,
+  and what was done for it and against it that week. Your own rate goes by how full it is.
 
 They go about a quarter of a minute after your last sale, or as you leave the station. What you sell while EDMC is closed goes
 when you next start EDMC, up to 14 days later. What you sold before you ticked the box goes only if you press **Send past

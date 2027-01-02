@@ -422,11 +422,11 @@ def test_the_box_the_guide_and_the_page_name_all_that_is_sent():
     part = guide[guide.index("## Send your mining sales"):guide.index("## Your carrier's bank")]
     for words in (plugin.SEND_MINED_MEANS, part):
         for said in ("when you arrived in the system", "docked and", "the good, the tons and the credits", "the station and its system", "the system you mined it in", "why that is not known",
-                     "the merits it gave", "your rank in it", "how the system stood when you arrived", "who holds it, how strongly, how far it is to its next level", "done for it and against it", "Only you can see",
+                     "the merits it gave", "your rank in it", "how the system stood when you arrived", "who holds it, how strongly, how full its level is", "done for it and against it", "Only you can see",
                      "up to 14 days later", "before you ticked", "Send past journals", "untick", "until you delete it on the Mining page", "Your credits, your merits in all"):
             assert said in words, said
     assert (plugin.SEND_MINED, plugin.SEND_MINED_MEANS) in plugin.in_full() and "**%s**" % plugin.SEND_MINED in part
     page = (PLUGIN.parents[2] / "web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
     assert "name: '%s'" % plugin.SEND_MINED in page
     assert "when you arrived in the system, docked and sold, the good, the tons and the credits" in page
-    assert "who holds it, how strongly, how far it is to its next level, and what was done for it and against it that week" in page
+    assert "who holds it, how strongly, how full its level is, and what was done for it and against it that week" in page
