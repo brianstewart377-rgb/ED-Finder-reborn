@@ -626,6 +626,740 @@
     },
     "in_step": true
   },
+  "where_to_build": {
+    "bodies": [
+      {
+        "id": "72063725204411098",
+        "name": "LP 634-1 1 a",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "ground_slots": 2,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false,
+        "has_geology": false,
+        "has_volcanism": false,
+        "has_rings": false,
+        "terraformable": false
+      }
+    ],
+    "economies": [
+      {
+        "economy": "Industrial",
+        "places": [
+          {
+            "body": "72063725204411098",
+            "good": true,
+            "up_to": 2.6,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "industrial_facility"
+      },
+      {
+        "economy": "Tourism",
+        "places": [
+          {
+            "body": "72063725204411098",
+            "good": true,
+            "up_to": 2.4,
+            "helped_by": ["system_with_white_dwarf"],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "surface_hub_exploration"
+      },
+      {
+        "economy": "Extraction",
+        "places": [
+          {
+            "body": "72063725204411098",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "extraction_facility"
+      },
+      {
+        "economy": "HighTech",
+        "places": [
+          {
+            "body": "72063725204411098",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "hightech_research"
+      },
+      {
+        "economy": "Military",
+        "places": [
+          {
+            "body": "72063725204411098",
+            "good": true,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "military_installation"
+      },
+      {
+        "economy": "Refinery",
+        "places": [
+          {
+            "body": "72063725204411098",
+            "good": false,
+            "up_to": 1.6,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "refinery"
+      },
+      {
+        "economy": "Agriculture",
+        "places": [
+          {
+            "body": "72063725204411098",
+            "good": false,
+            "up_to": 0.8,
+            "helped_by": [],
+            "warnings": ["planetary_farm_port_bug"]
+          }
+        ],
+        "in_orbit": null,
+        "facility": "surface_settlement_agriculture_t2_l"
+      }
+    ],
+    "picks": [
+      {
+        "economies": ["Industrial"],
+        "body": {
+          "id": "72063725204411098",
+          "name": "LP 634-1 1 a",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "radius_km": 3279.6735,
+          "gravity_g": 0.19890017334557,
+          "distance_from_arrival_ls": 907.379655,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Industrial",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "surface",
+                "best": true,
+                "facility_ids": [
+                  "industrial_facility",
+                  "surface_settlement_industrial_t2_l"
+                ]
+              },
+              {
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0020",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "where": "nested",
+                "best": false,
+                "facility_ids": []
+              }
+            ],
+            "port_starts_with": 1.0,
+            "port_start": {
+              "value": 1.0,
+              "base": 1.0,
+              "modifiers": [],
+              "floored": false,
+              "rule_ids": [
+                "RB-0010",
+                "RB-0012",
+                "RB-0027",
+                "RB-0028",
+                "RB-0018",
+                "RB-0019"
+              ]
+            },
+            "ground_adds": 0.8,
+            "ground_part": 2.6,
+            "ground_slots_used": 2,
+            "if_reserve": {
+              "low": {
+                "each_facility_adds": 0.4,
+                "port_starts_with": 0.6,
+                "ground_part": 1.4
+              },
+              "high": {
+                "each_facility_adds": 1.2,
+                "port_starts_with": 1.4,
+                "ground_part": 3.8
+              }
+            }
+          }
+        ],
+        "also_at_that_port": [],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": ["reserve"],
+        "level_with_previous": false
+      },
+      {
+        "economies": ["Tourism"],
+        "body": {
+          "id": "72063725204411098",
+          "name": "LP 634-1 1 a",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "radius_km": 3279.6735,
+          "gravity_g": 0.19890017334557,
+          "distance_from_arrival_ls": 907.379655,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Tourism",
+            "each_facility_adds": 1.2,
+            "ways": [
+              {
+                "value": 1.2,
+                "base": 0.8,
+                "modifiers": [
+                  {
+                    "condition": "system_with_white_dwarf",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_space_bar",
+                  "tourism_installation"
+                ]
+              },
+              {
+                "value": 1.2,
+                "base": 0.8,
+                "modifiers": [
+                  {
+                    "condition": "system_with_white_dwarf",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "surface",
+                "best": true,
+                "facility_ids": [
+                  "surface_hub_exploration",
+                  "surface_settlement_tourism_t1_m",
+                  "surface_settlement_tourism_t1_s",
+                  "surface_settlement_tourism_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 1.2,
+            "ground_part": 2.4,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Industrial",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": false
+      },
+      {
+        "economies": ["Extraction"],
+        "body": {
+          "id": "72063725204411098",
+          "name": "LP 634-1 1 a",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "radius_km": 3279.6735,
+          "gravity_g": 0.19890017334557,
+          "distance_from_arrival_ls": 907.379655,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Extraction",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": false,
+                "facility_ids": ["orbital_installation_mining_outpost"]
+              },
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "surface",
+                "best": true,
+                "facility_ids": [
+                  "extraction_facility",
+                  "surface_settlement_extraction_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 0.8,
+            "ground_part": 1.6,
+            "ground_slots_used": 2,
+            "if_reserve": {
+              "low": {
+                "each_facility_adds": 0.4,
+                "port_starts_with": 0.0,
+                "ground_part": 0.8
+              },
+              "high": {
+                "each_facility_adds": 1.2,
+                "port_starts_with": 0.0,
+                "ground_part": 2.4
+              }
+            }
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Industrial",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": ["reserve", "volcanism"],
+        "level_with_previous": false
+      },
+      {
+        "economies": ["HighTech"],
+        "body": {
+          "id": "72063725204411098",
+          "name": "LP 634-1 1 a",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "radius_km": 3279.6735,
+          "gravity_g": 0.19890017334557,
+          "distance_from_arrival_ls": 907.379655,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "HighTech",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_medical",
+                  "orbital_installation_research_station"
+                ]
+              },
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "surface",
+                "best": true,
+                "facility_ids": [
+                  "hightech_research",
+                  "surface_hub_scientific",
+                  "surface_settlement_research_bio_t1_m",
+                  "surface_settlement_research_bio_t1_s",
+                  "surface_settlement_research_bio_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 0.8,
+            "ground_part": 1.6,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Industrial",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": true
+      },
+      {
+        "economies": ["Military"],
+        "body": {
+          "id": "72063725204411098",
+          "name": "LP 634-1 1 a",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "radius_km": 3279.6735,
+          "gravity_g": 0.19890017334557,
+          "distance_from_arrival_ls": 907.379655,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Military",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_military",
+                  "orbital_installation_security_station"
+                ]
+              },
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "surface",
+                "best": true,
+                "facility_ids": [
+                  "military_installation",
+                  "surface_settlement_military_t2_l"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 0.8,
+            "ground_part": 1.6,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Industrial",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": true
+      },
+      {
+        "economies": ["Refinery"],
+        "body": {
+          "id": "72063725204411098",
+          "name": "LP 634-1 1 a",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "radius_km": 3279.6735,
+          "gravity_g": 0.19890017334557,
+          "distance_from_arrival_ls": 907.379655,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Refinery",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "surface",
+                "best": true,
+                "facility_ids": ["refinery"]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 0.8,
+            "ground_part": 1.6,
+            "ground_slots_used": 2,
+            "if_reserve": {
+              "low": {
+                "each_facility_adds": 0.4,
+                "port_starts_with": 0.0,
+                "ground_part": 0.8
+              },
+              "high": {
+                "each_facility_adds": 1.2,
+                "port_starts_with": 0.0,
+                "ground_part": 2.4
+              }
+            }
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Industrial",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": ["reserve"],
+        "level_with_previous": true
+      },
+      {
+        "economies": ["Agriculture"],
+        "body": {
+          "id": "72063725204411098",
+          "name": "LP 634-1 1 a",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": true,
+          "radius_km": 3279.6735,
+          "gravity_g": 0.19890017334557,
+          "distance_from_arrival_ls": 907.379655,
+          "ground_slots": 2,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": true
+        },
+        "numbers": [
+          {
+            "economy": "Agriculture",
+            "each_facility_adds": 0.4,
+            "ways": [
+              {
+                "value": 0.1,
+                "base": 0.4,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_icy_body",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": true,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": false,
+                "facility_ids": ["orbital_installation_space_farm"]
+              },
+              {
+                "value": 0.4,
+                "base": 0.8,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_icy_body",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "surface",
+                "best": true,
+                "facility_ids": ["surface_settlement_agriculture_t2_l"]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": 0.4,
+            "ground_part": 0.8,
+            "ground_slots_used": 2,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Industrial",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": ["planetary_farm_port_bug"],
+        "unknowns": [],
+        "level_with_previous": false
+      }
+    ]
+  },
   "facts": {
     "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
     "fill_id": 2,

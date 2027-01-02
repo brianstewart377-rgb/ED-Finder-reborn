@@ -440,7 +440,7 @@ export function signalsWords(
 /** The guide's bugs that bear on a pick, said gently. */
 export function warningWords(
   warning: EconomyCardPick['warnings'][number],
-  pick: Pick<EconomyCardPick, 'body'>,
+  pick: { body: Pick<EconomyCardBody, 'name' | 'kind'> },
 ): string {
   const known: string = warning;
   if (warning === 'orbit_drift_star')

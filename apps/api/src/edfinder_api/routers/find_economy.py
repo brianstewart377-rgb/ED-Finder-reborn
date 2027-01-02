@@ -162,7 +162,7 @@ async def find_economy_system(
     # 422 before any database access.
     named, order = _asked(economies, order)
     # Kept for an hour, as a search's answer is.
-    cache_key = f"find-economy-system:{CACHE_VERSION}:{_find.VERSION}:{id64}"
+    cache_key = f"find-economy-system:{CACHE_VERSION}:where-1:{_find.VERSION}:{id64}"
     if named:
         cache_key += f":{'+'.join(named)}:{order}"
     cached = await cache_get(cache_key, redis)

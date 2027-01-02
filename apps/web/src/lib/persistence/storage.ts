@@ -43,6 +43,7 @@ export const PERSISTENCE_KEYS = {
   screenOn: 'ed-finder:screen-on:v1',
   broughtOver: 'ed-finder:brought-over:v1',
   savedFree: 'ed-finder:saved-free:v1',
+  takenBodies: 'ed-finder:taken-bodies:v1',
   commanderShown: 'ed-finder:commander-shown:v1',
   oldJournalsNote: 'ed-finder:old-journals-note:v1',
   claimMarks: 'ed-finder:claim-marks:v1',
@@ -94,6 +95,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.screenOn,
   PERSISTENCE_KEYS.broughtOver,
   PERSISTENCE_KEYS.savedFree,
+  PERSISTENCE_KEYS.takenBodies,
   PERSISTENCE_KEYS.commanderShown,
   PERSISTENCE_KEYS.oldJournalsNote,
   PERSISTENCE_KEYS.claimMarks,
@@ -1086,6 +1088,31 @@ export const broughtOverCodec = jsonCodec<Id64[]>((value) =>
           return [];
         }
       })
+    : null,
+);
+/** By a system's number: the body taken for each economy, '' for none. */
+export const takenBodiesCodec = jsonCodec<
+  Record<string, Record<string, string>>
+>((value) =>
+  isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).flatMap(([id64, chosen]) =>
+          isRecord(chosen)
+            ? [
+                [
+                  id64,
+                  Object.fromEntries(
+                    Object.entries(chosen).filter(
+                      (one): one is [string, string] =>
+                        typeof one[1] === 'string' &&
+                        /^\d{0,20}$/u.test(one[1]),
+                    ),
+                  ),
+                ],
+              ]
+            : [],
+        ),
+      )
     : null,
 );
 /** A day, "2026-12-20", for each system's number. */

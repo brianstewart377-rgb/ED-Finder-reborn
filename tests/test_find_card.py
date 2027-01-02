@@ -297,7 +297,7 @@ def test_earths_farms_push_its_other_economies_down(near):
     # Sol has two: Earth, and Mars as the game has it.
     (earth,) = [body for body in facts_for(inputs) if inputs.rows[body.body_ref]["name"] == "Earth"]
     assert earth.kind == "earth_like_world"
-    pick = find_card._pick(("Military",), inputs, earth)
+    pick = find_card.pick(("Military",), inputs, earth)
     assert pick["body"]["name"] == "Earth" and pick["body"]["is_landable"] is False
     assert [(other["economy"], other["value"], other["place"]) for other in pick["also_at_that_port"]] == [
         ("Agriculture", 1.8, "second"), ("HighTech", 1.4, "third_or_lower"),
@@ -371,7 +371,7 @@ def test_a_pairs_range_keeps_the_ground_slots_as_the_card_shares_them():
                       geological_signals=0, biological_signals=2)
     inputs = made_up([star, icy], slots={"icy": 2}, can_land={"icy"})
     (body,) = body_facts(inputs.bodies, inputs.system, inputs.slots, landable(inputs), only={"icy"})
-    pick = find_card._pick(("Agriculture", "Refinery"), inputs, body)
+    pick = find_card.pick(("Agriculture", "Refinery"), inputs, body)
     farms, refinery = pick["numbers"]
     assert (farms["port_starts_with"], farms["ground_adds"], farms["ground_slots_used"], farms["ground_part"]) == (
         1.0, 0.8, 1, 1.8)
@@ -610,7 +610,7 @@ def test_a_port_at_a_dead_star_carries_the_guides_warning(near):
         inputs = inputs_of(near, system_id64)
         for body in facts_for(inputs):
             if body.kind in ("white_dwarf", "neutron_star", "black_hole"):
-                found = find_card._pick(("Tourism",), inputs, body)
+                found = find_card.pick(("Tourism",), inputs, body)
                 break
         if found:
             break

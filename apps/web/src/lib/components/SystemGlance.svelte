@@ -5,6 +5,7 @@
   // people live already, or the member has a colony, it says what stands there
   // instead.
   import type { SystemDetail as SystemDetailData } from '$lib/api/client';
+  import { Sprout } from '@lucide/svelte';
   import { starsAndPlanets } from '$lib/domain/stars-and-planets';
   import { economyLabel, upToWords } from '$lib/features/explore/economy-words';
   import { createSystemEconomies } from '$lib/features/explore/system-economies.svelte';
@@ -21,11 +22,19 @@
   import YouCounted from '$lib/features/plan/YouCounted.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
   import { stellarPresentationSubtype } from '$lib/spatial/system-scene';
-  import { aboutOf, lookOf, rgb1, spokenOf } from '$lib/system-map/draw';
+  import { lookOf, rgb1 } from '$lib/system-map/draw';
   import { drawnRadius } from '$lib/system-map/layout';
   import type { MapNode, MapTree } from '$lib/system-map/tree';
   import BodyName from './BodyName.svelte';
   import Badge from './kit/Badge.svelte';
+  import {
+    inGameOrder,
+    kindOf,
+    roomWords,
+    standing,
+    worldOf,
+    worldWords,
+  } from './glance-worlds';
   import Gauge from './kit/Gauge.svelte';
   import type { Lived } from './system-lived';
 
@@ -62,8 +71,16 @@
   // SystemEconomies asks; this only watches the same answer.
   const economies = createSystemEconomies(() => detail.id64, { watch: true });
   const card = $derived(economies.data?.card ?? null);
-  const best = $derived(card?.picks[0] ?? null);
-  const upTo = $derived(best?.numbers[0]?.ground_part ?? null);
+  const where = $derived(economies.data?.where ?? null);
+  /** What the system is best for, and at which body: the first row of the table. */
+  const best = $derived.by(() => {
+    const [first] = where?.economies ?? [];
+    const [place] = first?.places ?? [];
+    const body = where?.bodies.find((one) => one.id === place?.body);
+    return first && place && body
+      ? { economy: first.economy, body, upTo: place.up_to }
+      : null;
+  });
   /** Between words, for who hears them. */
   const SPACE = ' ';
   /** A gauge runs to 1,000%: the game shows no more than 999%. */
@@ -91,34 +108,40 @@
     ),
   );
 
-  /** The bodies that stand by themselves: a pair's two, not the pair. */
-  function standing(nodes: readonly MapNode[]): MapNode[] {
-    return nodes.flatMap((node) =>
-      node.type === 'barycentre'
-        ? standing([...node.members, ...node.children])
-        : [node],
-    );
-  }
-  const moonsOf = (node: MapNode): number =>
-    standing(node.children).reduce((sum, moon) => sum + 1 + moonsOf(moon), 0);
-  // The first star is the large one above; any other heads a row of its own.
+  // The first star is the large one above; any other heads a row of its own. In
+  // the game's order, by number, as on its own map.
   const rows = $derived(
     (tree?.heads ?? []).map((head, at) => ({
       head,
-      standing: [
+      worlds: [
         ...new Map(
           [
             ...(at === 0 && head.type === 'star' ? [] : standing([head])),
-            ...standing(head.children),
+            ...inGameOrder(standing(head.children)),
           ].map((node) => [node.id, node]),
         ).values(),
-      ],
+      ].map((node) =>
+        worldOf(
+          // A star at the head of its row has its planets beside it, not under it.
+          node.id === head.id ? { ...node, children: [] } : node,
+          detail.bodies,
+          where?.bodies ?? null,
+        ),
+      ),
     })),
   );
   const size = (node: MapNode): number =>
     node.type === 'star'
-      ? 60
+      ? 48
       : Math.min(60, Math.round(17 + drawnRadius(node) * 1.6));
+  /** A moon: as small as it can be and still show what it is. */
+  const moonSize = (node: MapNode): number =>
+    Math.round(6 + Math.min(12, drawnRadius(node)) * 0.7);
+  const worlds = $derived(rows.flatMap((row) => row.worlds));
+  const some = $derived({
+    moons: worlds.some((one) => one.moons.length > 0),
+    life: worlds.some((one) => one.life || one.moons.some((moon) => moon.life)),
+  });
   const ringed = (node: MapNode): boolean => node.rings.length > 0;
 </script>
 
@@ -174,12 +197,12 @@
         <p class="best">
           <span
             class="economy"
-            style:--economy-colour={economyColour(best.economies[0])}
-            >{economyLabel(best.economies[0])}</span
+            style:--economy-colour={economyColour(best.economy)}
+            >{economyLabel(best.economy)}</span
           >
           at <BodyName name={best.body.name} system={detail.name} />
-          {#if best.also_at_that_port.length === 0}<Badge tone="good"
-              ><Term of="pure" label="pure" /></Badge
+          {#if best.body.starts_with.every((one) => one.economy === best.economy)}<Badge
+              tone="good"><Term of="pure" label="clean" /></Badge
             >{/if}
         </p>
       {:else if card}
@@ -293,43 +316,76 @@
           label={`of ${built.all} in your plan built`}
         />
       {/if}
-    {:else if best && upTo !== null}
+    {:else if best}
       <Gauge
-        value={asTheGameShows(upTo)}
+        value={asTheGameShows(best.upTo)}
         max={FULL}
-        text={upToWords(upTo)}
-        label={`${economyLabel(best.economies[0])}, up to`}
+        text={upToWords(best.upTo)}
+        label={`${economyLabel(best.economy)}, up to`}
         means="up-to"
       />
     {/if}
   </div>
 
-  {#each rows.filter((row) => row.standing.length) as row (row.head.id)}
+  {#each rows.filter((row) => row.worlds.length) as row (row.head.id)}
     <ol class="bodies" aria-label={`Bodies from ${row.head.name} outwards`}>
-      {#each row.standing as node (node.id)}
-        {@const count = node.type === 'star' ? 0 : moonsOf(node)}
-        {@const moons = count
-          ? `${count} ${count === 1 ? 'moon' : 'moons'}`
-          : ''}
+      {#each row.worlds as world (world.node.id)}
+        {@const { node, moons } = world}
+        {@const words = worldWords(world)}
         <li>
           <!-- svelte-ignore a11y_role_supports_aria_props_implicit (aria-description is for every role: Svelte's list is older) -->
           <button
             type="button"
-            title={spokenOf(node)}
-            aria-label={[node.short, moons, aboutOf(node)]
-              .filter(Boolean)
-              .join(', ')}
+            title={`${node.short}: ${words}.`}
+            aria-label={[
+              node.short,
+              kindOf(node),
+              roomWords(world),
+              words,
+            ].join(', ')}
             aria-description="Show it on the Bodies tab"
             onclick={() => onbody(node.id)}
           >
             <span class="stand">{@render ball(node, size(node))}</span>
-            <span class="short">{node.short}</span>
-            <small>{moons}</small>
+            <span class="short"
+              >{node.short}{#if world.life || moons.some((moon) => moon.life)}<Sprout
+                  aria-hidden="true"
+                  size={14}
+                />{/if}</span
+            >
+            <small>{kindOf(node)}</small>
+            <small class:room={roomWords(world) !== 'orbit only'}
+              >{roomWords(world)}</small
+            >
+            {#if moons.length}<span class="moons" data-moons={moons.length}
+                >{#each moons as moon (moon.node.id)}<span
+                    class="moon"
+                    class:land={moon.landable}
+                    >{@render ball(moon.node, moonSize(moon.node))}</span
+                  >{/each}</span
+              >{/if}
           </button>
         </li>
       {/each}
     </ol>
   {/each}
+  {#if worlds.length}
+    <p class="legend">
+      In the game's order, out from the star.
+      {#if room?.ground_slots}<span
+          ><b>7 builds</b>: so many fit on its ground{some.moons
+            ? ', its moons counted in'
+            : ''}.</span
+        >{/if}
+      {#if some.moons}<span
+          ><i class="dot land"></i>a moon to land on,
+          <i class="dot"></i>one that is not.</span
+        >{/if}
+      {#if some.life}<span
+          ><Sprout aria-hidden="true" size={14} />life there.</span
+        >{/if}
+    </p>
+  {/if}
 </section>
 
 <style>
@@ -548,8 +604,8 @@
   .bodies {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.25rem;
+    align-items: flex-start;
+    gap: 0.5rem 0.15rem;
     margin: 0;
     padding: 0.6rem 0 0;
     border-top: 1px solid var(--line);
@@ -558,7 +614,7 @@
   .bodies button {
     display: grid;
     justify-items: center;
-    min-width: 4.1rem;
+    min-width: 4.35rem;
     padding: 0.4rem 0.2rem 0.3rem;
     border: 1px solid transparent;
     border-radius: var(--radius);
@@ -587,10 +643,73 @@
     font-family: var(--font-hud);
     font-weight: 700;
   }
+  .short {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+  }
+  .short :global(svg),
+  .legend :global(svg) {
+    color: var(--ok);
+  }
   .bodies small {
-    min-height: 1.1em;
     color: var(--text-muted);
     font-size: 0.75rem;
+    line-height: 1.3;
+  }
+  .bodies .room {
+    color: var(--number);
+    font-weight: 600;
+  }
+  /* Its moons under it, as the game hangs them: three in a row. */
+  .moons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    max-width: 3.9rem;
+    margin-top: 0.35rem;
+  }
+  .moon {
+    display: grid;
+    place-items: center;
+    padding: 2px;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    opacity: 0.6;
+  }
+  .moon.land {
+    border-color: var(--number);
+    opacity: 1;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+  }
+  .legend :global(svg),
+  .dot {
+    display: inline-block;
+    margin-right: 0.25rem;
+    vertical-align: -0.1rem;
+  }
+  .legend b {
+    color: var(--number);
+  }
+  .dot {
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: var(--text-dim);
+    background-clip: content-box;
+    padding: 2px;
+  }
+  .dot.land {
+    border-color: var(--number);
   }
   @container (max-width: 48rem) {
     .decide {
