@@ -427,7 +427,7 @@ describe('Find by economy on the Explore page', () => {
     );
     await waitFor(() =>
       expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-        'Industrial up to 500% · Refinery up to 620% at Col 285 Sector GD-F b26-1 2, rocky ice body Also Industrial',
+        'Industrial up to 500% · Refinery up to 620% at Col 285 Sector GD-F b26-1 2, rocky ice body',
       ),
     );
     const panel = await openPanel(rows()[0]);
