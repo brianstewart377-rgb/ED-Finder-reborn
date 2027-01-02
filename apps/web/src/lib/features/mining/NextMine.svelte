@@ -96,7 +96,9 @@
           {big[0]}<strong>{big[1]}</strong>{big[2]}
         </p>
         {#if against}<p>{against}</p>{/if}
-        {#if isFloor(trip.rates)}<p>Not measured. {PLAYERS_REPORT}</p>{/if}{/if}
+        {#if isFloor(trip.rates)}<p>
+            {trip.load.holds ? 'Not measured. ' : ''}{PLAYERS_REPORT}
+          </p>{/if}{/if}
       <p>
         {trip.load.goods.map(({ name }) => name).join(', ')}{trip.load.core
           ? ', core'

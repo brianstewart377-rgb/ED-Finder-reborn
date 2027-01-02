@@ -188,6 +188,8 @@ describe('My runs', () => {
       /In a system of your power\s*2,5203 runs: 2,480 to 2,550/u,
     );
     expect(own).not.toHaveTextContent(/rank 85|far past/u);
+    // A free system has its own line, and not a second one by its name.
+    expect(own).not.toHaveTextContent('Ross 1047');
     expect(own).toHaveTextContent(
       /In another power's system\s*not from you yetnobody has a figure/u,
     );

@@ -289,12 +289,15 @@ describe('the answer', () => {
     );
   });
   it('does not read as if a free one had been measured', async () => {
-    keep({ '': SHIP });
-    // A price of today, and a port that wants enough.
+    // With tons an hour of their own: a least is no figure to reckon on with.
+    keep({ '': { ...SHIP, rate: '55' } });
+    // Two of them, each with a price of today and a port that wants enough.
+    const [one] = laser.free;
+    const system = { ...one.system, id64: '1', name: 'Another' };
     asked.mockResolvedValue({
       ...laser,
       held: [],
-      free: laser.free.map((one) => ({
+      free: [one, { ...one, system }].map((one) => ({
         ...one,
         mines: one.mines.map((mine) => ({
           ...mine,
@@ -314,6 +317,49 @@ describe('the answer', () => {
     );
     expect(await best()).not.toHaveTextContent(/an hour|worked out|rank/u);
     expect(await best()).toHaveTextContent('Credits a ton');
+    expect(screen.getByTestId('next-mine')).toHaveTextContent(
+      /at least [\d,]+ merits Sold in .*, which is free\. Not measured\. Players report about twice/u,
+    );
+  });
+  it('counts nothing against what nobody has measured', async () => {
+    keep({ '': SHIP });
+    render(MiningBoard);
+    await best();
+    const tiles = () =>
+      screen.getAllByTestId('next-mine').map((one) => one.textContent);
+    expect(tiles()[0]).toContain('fewer than the first');
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Show the free one' }),
+    );
+    expect(tiles().join()).not.toContain('than the first');
+  });
+  it('goes by the rank of the commander it is for, if that is known', async () => {
+    keep({ F1000001: SHIP, F1000002: SHIP });
+    lastSeen.mockResolvedValue(two(TAU, TAU, 'One'));
+    const rank = (journal_fid: string, rank: number) => ({
+      power: SHIP.power,
+      journal_fid,
+      rank,
+      at: '2027-01-01T18:05:00Z',
+    });
+    myRates.mockResolvedValue({
+      ready: true,
+      rates: [],
+      here: [],
+      ranks: [rank('F1000001', 12), rank('F1000002', 97)],
+    });
+    const { unmount } = render(MiningBoard);
+    // Of a low rank that is known there is nothing to say.
+    expect(await best()).toHaveTextContent('Merits, full hold 13,000');
+    expect(await best()).not.toHaveTextContent(/your rank|yours is|At rank/u);
+    unmount();
+    rememberLook(null);
+    lastSeen.mockResolvedValue(two(TAU, TAU, 'Two'));
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent('about 8,100 to 13,000');
+    expect(await best()).toHaveTextContent(
+      'At rank 85 and more it may pay less',
+    );
   });
   it('is one figure for a core too', async () => {
     keep({ '': SHIP }, { how: 'core' });
