@@ -394,9 +394,8 @@ describe('What a visitor does', () => {
     cy.get('[data-away-from=Sol]').should('contain.text', '37.9 ly');
     cy.contains('DA6 VII');
 
-    // Overview: the seven economies, strongest first, all at its icy moon:
-    // Industrial up to 2.6, then Tourism 2.4; Agriculture last, with the
-    // game's farm bug named.
+    // Overview: where to build what. One moon has ground: Industrial suits it, as
+    // a port there starts as that, and the others could only share it.
     cy.contains('[role=tab]', 'Overview').should(
       'have.attr',
       'aria-selected',
@@ -412,36 +411,30 @@ describe('What a visitor does', () => {
             (cell) => cell.textContent?.replace(/\s+/gu, ' ').trim() ?? '',
           ),
         );
-      expect(rows.map((row) => row[0])).to.deep.equal([
+      expect(rows).to.have.length(7);
+      expect(rows[0]!.slice(0, 4)).to.deep.equal([
         'Industrial',
-        'Tourism',
-        'Extraction',
-        'High Tech level with Extraction',
-        'Military level with High Tech',
-        'Refinery level with Military',
-        'Agriculture take care',
+        'Moon 1 a Icy body A port here starts as Industrial, room for 2 Also good for Tourism',
+        'Clean',
+        'Weak',
       ]);
-      expect(rows[0]).to.deep.equal([
-        'Industrial',
-        '260%',
-        // The whole name for a screen reader, the short one for the eye.
-        'LP 634-1 1 a body 1 a Icy body',
-        '80%',
-        '100%',
-        'Nothing else at that port: a pure market.',
-      ]);
-      expect([rows[1]![1], ...rows[1]!.slice(3, 5)]).to.deep.equal([
-        '240%',
-        '120%',
-        '0%',
-      ]);
+      for (const row of rows.slice(1))
+        expect(row[1]).to.equal(
+          'No body is left for it. It could share Moon 1 a with Industrial.',
+        );
     });
-    // What to take care of with the last of them is in its row.
-    cy.contains('[data-economy-row=Agriculture] button', 'take care').click();
-    cy.contains("Take care: on a planet's surface, an Agriculture port").should(
-      'be.visible',
+    // Used for something else, it is no longer Industrial's; and back again.
+    cy.get('[aria-label="Another body for Tourism"]').select(1);
+    cy.get('[data-economy-row=Tourism]')
+      .should('contain.text', 'You chose this')
+      .and('contain.text', 'Moon 1 a');
+    cy.get('[data-economy-row=Industrial]').should(
+      'contain.text',
+      'It could share Moon 1 a with Tourism.',
     );
-    cy.contains('[data-economies-room]', 'Room:');
+    cy.contains('.system-economies button', 'Start again').click();
+    cy.get('[data-economy-row=Industrial]').should('contain.text', 'Clean');
+    cy.contains('[data-economies-room]', 'Room in the whole system');
     // The old scores are off the page.
     cy.contains('Tier B').should('not.exist');
     cy.get('section.colony-potential').should('not.exist');
@@ -508,18 +501,21 @@ describe('What a visitor does', () => {
         'the name is on the first screen',
       ).to.be.lessThan(500);
     });
+    // Each economy is a card there: all of it in the width, its keys under it.
     cy.get('[data-economy-row=Industrial] > *:visible').should(($cells) => {
-      expect([...$cells].map((cell) => cell.textContent?.trim())[1]).to.equal(
-        '260%',
+      expect($cells, 'parts of a card').to.have.length(5);
+      const [name, where, , , keys] = [...$cells].map((cell) =>
+        cell.getBoundingClientRect(),
       );
-      expect($cells, 'columns on a phone').to.have.length(3);
-      expect(
-        $cells[2].getBoundingClientRect().right,
-        'the last column',
-      ).to.be.at.most(390);
+      expect(where!.top, 'the body, under the name').to.be.at.least(
+        name!.bottom,
+      );
+      expect(keys!.top, 'the keys, last').to.be.at.least(where!.bottom);
+      expect(keys!.right, 'inside the page').to.be.at.most(390);
     });
-    cy.contains('summary', 'More about Industrial').click();
-    cy.contains('[data-economy-rest=Industrial]', 'Port starts with 100%');
+    // What is behind a word opens by a tap.
+    cy.contains('[data-economy-row=Industrial] button', 'Weak').click();
+    cy.contains('[role=tooltip]', '260% with every ground slot filled');
     cy.injectAxe();
     cy.checkA11y();
     cy.viewport(1440, 900);

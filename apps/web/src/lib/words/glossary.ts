@@ -379,6 +379,12 @@ export const GLOSSARY = {
   ),
 
   // -- On many pages -------------------------------------------------------------
+  million: entry(
+    'M',
+    'Million credits. 120 M is 120,000,000 credits.',
+    'everywhere',
+    'exobiology',
+  ),
   ls: entry(
     'ls',
     'Light seconds from the star where you arrive. Over 10,000 is a long flight, about 5 minutes more than a near one.',

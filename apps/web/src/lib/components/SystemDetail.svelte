@@ -52,6 +52,7 @@
   import { createSystemLife } from '$lib/features/exobiology/system-life.svelte';
   import SystemLife from '$lib/features/exobiology/SystemLife.svelte';
   import { createOnPhone } from '$lib/components/kit/on-phone.svelte';
+  import { portsFor } from '$lib/features/explore/already-for';
   import PassOn from '$lib/features/explore/PassOn.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { windowRem } from '$lib/look/window-width';
@@ -905,8 +906,8 @@
       </div>
       <SystemEconomies
         name={detail.data.name}
-        lived={lived !== null}
         portsStand={(lived?.finished ?? 0) > 0}
+        standing={portsFor(seen?.ports ?? [], mapTree)}
         active={tab === 'overview'}
         {id64}
         {headingId}

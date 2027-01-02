@@ -175,7 +175,9 @@
             />
           {:else}
             <Term
-              label="Added up"
+              label={countedAll === 1
+                ? '1 build'
+                : `${countedAll} builds together`}
               help="What is on your carrier is counted once."
             />
             {#if estimated.length > 0}{estimated.length === 1

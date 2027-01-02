@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Bring it up to date": what this very member has to do, and no more, so
+  // "Send the missing flights": what this very member has to do, and no more, so
   // that the site has their newest journals, or the part that is missing.
   import { resolve } from '$app/paths';
   import Key from '$lib/components/kit/Key.svelte';
@@ -56,7 +56,7 @@
 
 <SidePanel
   id="bring-up-to-date"
-  heading={missing ? 'Fill in what is missing' : 'Bring it up to date'}
+  heading={missing ? 'Fill in what is missing' : 'Send the missing flights'}
   {open}
   onclose={shut}
 >

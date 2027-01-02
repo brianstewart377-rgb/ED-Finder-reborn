@@ -1,7 +1,4 @@
-import {
-  economyPercent,
-  ruleSaid,
-} from '$lib/features/plan/economy-presentation';
+import { economyPercent } from '$lib/features/plan/economy-presentation';
 import { cleanup, render } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';

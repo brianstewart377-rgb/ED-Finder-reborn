@@ -4,9 +4,20 @@
   import type { Id64 } from '$lib/domain/id64';
   import SystemEconomies from './SystemEconomies.svelte';
 
-  let { id64 }: { id64: Id64 } = $props();
+  import type { Taken } from '$lib/features/explore/where-to-build';
+
+  let {
+    id64,
+    name = '',
+    standing = [],
+  }: { id64: Id64; name?: string; standing?: readonly Taken[] } = $props();
 </script>
 
 <QueryClientProvider client={queryClient}
-  ><SystemEconomies {id64} headingId="test" /></QueryClientProvider
+  ><SystemEconomies
+    {id64}
+    {name}
+    {standing}
+    headingId="test"
+  /></QueryClientProvider
 >

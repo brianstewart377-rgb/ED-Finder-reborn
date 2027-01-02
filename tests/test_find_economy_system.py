@@ -29,6 +29,7 @@ from edfinder_api import find_card, find_economy  # noqa: E402
 from edfinder_api import models_find_economy as models  # noqa: E402
 from edfinder_api.cpe.body_facts import ECONOMIES, best_for_pair, purest, strongest, strongest_key  # noqa: E402
 from edfinder_api.find_inputs import facts_for, with_counts  # noqa: E402
+from edfinder_api.where_to_build import where_to_build  # noqa: E402
 from spansh_delta import speed_trial  # noqa: E402
 from tests.test_economy_facts import body_facts_of  # noqa: E402
 from tests.test_find_card import card_of, inputs_of  # noqa: E402
@@ -105,8 +106,22 @@ def test_every_system_find_keeps_facts_for_has_its_page(near):
         assert card["room"] == shown["room"]
         assert card["picks"][:len(shown["picks"])] == shown["picks"]
         assert card["in_step"] is True
-        assert set(answer["rules"]) == find_card.rule_ids_of(card)
+        assert set(answer["rules"]) == find_card.rule_ids_of(card) | find_card.rule_ids_of(answer["where_to_build"])
         assert answer["guide_pages"] == {name: list(pages) for name, pages in find_card.GUIDE_PAGES.items()}
+
+
+def test_the_page_has_where_to_build_each_economy_too(near):
+    """The order of its own (tests/test_where_to_build.py) comes with the answer,
+    from the same rows and by the same counts as the card."""
+    answer = system(near, SOL)
+    assert answer["where_to_build"] == where_to_build(inputs_of(near, SOL))
+    ganymede = next(body["id"] for body in answer["where_to_build"]["bodies"] if body["name"] == "Ganymede")
+    counted = system(near, SOL, (), None, {ganymede: 0})
+    assert counted["where_to_build"] == where_to_build(with_counts(inputs_of(near, SOL), {ganymede: 0}))
+    (refinery, without) = (next(one for one in each["where_to_build"]["economies"] if one["economy"] == "Refinery")
+                           for each in (answer, counted))
+    assert refinery["places"][0]["body"] == ganymede
+    assert ganymede not in [place["body"] for place in without["places"]]
 
 
 def test_what_is_asked_for_is_the_card_a_search_has(near):
@@ -124,7 +139,8 @@ def test_what_is_asked_for_is_the_card_a_search_has(near):
             assert answer["asked"] == card_of(near, id64, economies, order, bodies_total=bodies[id64])
             assert answer["asked"] == found.get(id64, answer["asked"])
             assert set(answer["rules"]) == (
-                find_card.rule_ids_of(answer["card"]) | find_card.rule_ids_of(answer["asked"]))
+                find_card.rule_ids_of(answer["card"]) | find_card.rule_ids_of(answer["where_to_build"])
+                | find_card.rule_ids_of(answer["asked"]))
             # One of the seven, by itself, is the best body for that alone.
             alone = {pick["economies"][0]: pick for pick in answer["card"]["picks"]}
             for pick in answer["asked"]["picks"]:
@@ -252,7 +268,7 @@ def test_the_route_answers_one_system_and_keeps_the_answer_an_hour(near, monkeyp
     real = system(near, SOL)
     status, body, asked, kept = get(monkeypatch, f"/api/find/economy/system/{SOL}", real)
     assert (status, body, asked) == (200, json.loads(json.dumps(real)), [(SOL, (), None)])
-    key = f"find-economy-system:v3:{find_economy.VERSION}:{SOL}"
+    key = f"find-economy-system:v3:where-1:{find_economy.VERSION}:{SOL}"
     assert kept == [("get", key), ("set", key, settings.ttl_search)]
     # A kept answer is given without asking the database.
     status, body, asked, kept = get(monkeypatch, f"/api/find/economy/system/{SOL}", None, cached=real)
@@ -274,7 +290,7 @@ def test_the_route_takes_the_economies_and_the_order_of_a_search(near, monkeypat
         status, body, asked, kept = get(monkeypatch, f"{path}?{asked_for}", real)
         assert (status, body, asked) == (200, json.loads(json.dumps(real)), [(SOL, ("Industrial", "Refinery"), "pair")])
         assert [entry[1] for entry in kept] == [
-            f"find-economy-system:v3:{find_economy.VERSION}:{SOL}:Industrial+Refinery:pair"] * 2
+            f"find-economy-system:v3:where-1:{find_economy.VERSION}:{SOL}:Industrial+Refinery:pair"] * 2
     _, _, asked, kept = get(monkeypatch, f"{path}?economies=Tourism&order=purest", real)
     assert asked == [(SOL, ("Tourism",), "purest")] and kept[0][1].endswith(":Tourism:purest")
     # What no search could be is refused before the database, both ways.

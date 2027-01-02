@@ -203,6 +203,18 @@ describe('the front page of a member', () => {
         .getAllByRole('listitem')
         .map((good) => good.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual(['Steel 4,262 t', 'Titanium 4,150 t', 'CMM Composite 3,868 t']);
+    // The orange bar says what it says on Haul: how much is there already, and
+    // not that steel is the most of the three.
+    expect(build).toHaveTextContent('Still to buy Bar: delivered so far');
+    const bars = [
+      ...screen.getByTestId('now-goods').querySelectorAll<HTMLElement>('li'),
+    ].map((row) => Number(row.style.getPropertyValue('--v')));
+    const shares = ['Steel', 'Titanium', 'CMM Composite'].map((name) => {
+      const good = SITE.needs.goods.find((one) => one.name === name)!;
+      return good.provided / good.required;
+    });
+    expect(bars).toEqual(shares);
+    expect(Math.max(...bars)).toBeLessThan(1);
     expect(
       within(build).getByRole('link', { name: 'Where to buy' }),
     ).toHaveAttribute(
@@ -257,7 +269,7 @@ describe('the front page of a member', () => {
       );
       expect(within(build).getByText('To load')).toBeVisible();
       expect(build).toHaveTextContent('Still to deliver');
-      expect(build).not.toHaveTextContent('Trips left');
+      expect(build).not.toHaveTextContent('Trips');
       expect(build).not.toHaveTextContent('Where to buy');
     });
 
@@ -311,7 +323,9 @@ describe('the front page of a member', () => {
       });
       render(HomeNow);
       const build = await screen.findByTestId('now-build');
-      expect(build).toHaveTextContent('Trips left');
+      expect(build).toHaveTextContent(
+        /Trips to the site.*in your 1,232 t ship/u,
+      );
       expect(within(build).queryByTestId('now-trip')).toBeNull();
     });
   });
@@ -352,8 +366,10 @@ describe('the front page of a member', () => {
         ['Where to buy', false, `${at}&buy=${SITE.market_id}`],
         ['Haul, and 1 more build', false, `${at}&ticked=all`],
       ]);
-      // The ship's trips from the carrier are still counted.
-      expect(build).toHaveTextContent('Trips left');
+      // The ship's trips are another thing than the carrier's one load.
+      expect(build).toHaveTextContent(
+        /Trips, carrier to site\s*(\d+)\s*\1\s*in your 784 t ship/u,
+      );
       expect((await axe.run(build)).violations).toEqual([]);
     });
 
@@ -391,14 +407,16 @@ describe('the front page of a member', () => {
     });
     render(HomeNow);
     const tile = await screen.findByTestId('now-unsold');
-    expect(tile).toHaveTextContent('120 M');
+    expect(tile).toHaveTextContent('120 million credits');
     const asked = () => vi.mocked(api.getExobiologyMySamples).mock.calls.length;
     // An hour of flying: the scans come in every two minutes.
     for (let minute = 0; minute < 60; minute += 2) {
       fakeChanges.tell('flown', 'place', 'pcs');
       await vi.advanceTimersByTimeAsync(2 * 60_000);
     }
-    expect(screen.getByTestId('now-unsold')).toHaveTextContent('120 M');
+    expect(screen.getByTestId('now-unsold')).toHaveTextContent(
+      '120 million credits',
+    );
     expect(screen.queryByTestId('now-failed')).toBeNull();
     // All of the member's scans are read for it.
     expect(asked()).toBeLessThanOrEqual(7);
@@ -484,11 +502,11 @@ describe('the front page of a member', () => {
     );
     const unsold = await screen.findByTestId('now-unsold');
     // Of two commanders whose journals end apart.
-    expect(unsold).toHaveTextContent('On board, as far as is known');
+    expect(unsold).toHaveTextContent('Not sold, as far as we know');
     expect(unsold).toHaveTextContent(
-      'Second Pilot’s journals end on 30 November, 12:30.',
+      'We have no flights of Second Pilot since 30 November, 12:30. Sold or lost since? Send the missing flights',
     );
-    expect(unsold).toHaveTextContent('120 M');
+    expect(unsold).toHaveTextContent('120 million credits');
     expect(unsold).toHaveTextContent('117 M in samples, 3.0 M in scans');
     expect(within(unsold).getByRole('link')).toHaveAttribute(
       'href',
@@ -670,7 +688,7 @@ describe('the front page of a member', () => {
     });
     render(HomeNow);
     const unsold = await screen.findByTestId('now-unsold');
-    expect(unsold).toHaveTextContent('On board on 21 December, 20:00');
+    expect(unsold).toHaveTextContent('Still not sold on 21 December, 20:00');
     expect(unsold).toHaveTextContent(
       '13 older samples may be sold or lost: part of your journals is missing.',
     );
@@ -735,7 +753,7 @@ describe('the front page of a member', () => {
       true,
     );
     await fireEvent.click(within(tile).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(tile).toHaveTextContent('108 M'));
+    await waitFor(() => expect(tile).toHaveTextContent('108 million credits'));
     expect(tile).not.toHaveTextContent('You said');
     // With no place to sell it at, the key stands on the tile by itself.
     cleanup();
@@ -774,6 +792,10 @@ describe('the front page of a member', () => {
     render(HomeNow);
     const claims = await screen.findByTestId('now-claims');
     expect(claims).toHaveTextContent(SHIP.system_name!);
+    // What happens if it is not.
+    expect(claims).toHaveTextContent(
+      'Finish the first port, or lose the claim',
+    );
     expect(claims).toHaveTextContent('By about 29 December');
     expect(claims).toHaveTextContent('14');
     expect(screen.queryByTestId('first-port-clock')).toBeNull();
@@ -1357,12 +1379,18 @@ describe('the front page of a member', () => {
       expect(
         within(screen.getByTestId('now-planets')).getAllByRole('listitem'),
       ).toHaveLength(Math.min(3, planets.length));
+      // Money is no share of something done: no orange bar.
+      expect(
+        screen.getByTestId('now-planets').querySelector('li i'),
+      ).toBeNull();
       const chances = planets.flatMap(({ finds }) => finds[0].chance ?? []);
       expect(card).toHaveTextContent(
         `${Math.round(Math.max(...chances) * 100)}%`,
       );
       // What is on board is this one's, and is said once.
-      await waitFor(() => expect(card).toHaveTextContent('108 M'));
+      await waitFor(() =>
+        expect(card).toHaveTextContent('108 million credits'),
+      );
       expect(screen.queryByTestId('now-target')).toBeNull();
       expect(screen.queryByTestId('now-build')).toBeNull();
       const tile = screen.getByTestId('now-build-tile');

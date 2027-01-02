@@ -446,11 +446,573 @@
       "landable_bodies": 0,
       "ground_slots": 0,
       "ground_slots_at_limit": false,
-      "orbital_slots": { "low": 14, "high": 21 },
+      "orbital_slots": {
+        "low": 14,
+        "high": 21
+      },
       "orbital_min_bodies": 7,
       "landable_without_signals_recorded": 0
     },
     "in_step": true
+  },
+  "where_to_build": {
+    "bodies": [
+      {
+        "id": "13865093965225",
+        "name": "LHS 1047",
+        "kind": "other_star",
+        "body_class": "M (Red dwarf) Star",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Military",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      },
+      {
+        "id": "36042662112929193",
+        "name": "LHS 1047 1",
+        "kind": "icy_body",
+        "body_class": "Icy body",
+        "is_moon": false,
+        "ground_slots": 0,
+        "ground_slots_at_limit": false,
+        "starts_with": [
+          {
+            "economy": "Industrial",
+            "value": 1.0
+          }
+        ],
+        "has_life": false
+      }
+    ],
+    "economies": [
+      {
+        "economy": "Military",
+        "places": [
+          {
+            "body": "13865093965225",
+            "good": false,
+            "up_to": 1.0,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": "13865093965225",
+        "facility": "military_installation"
+      },
+      {
+        "economy": "Industrial",
+        "places": [
+          {
+            "body": "36042662112929193",
+            "good": false,
+            "up_to": 1.0,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "industrial_facility"
+      },
+      {
+        "economy": "Extraction",
+        "places": [
+          {
+            "body": "36042662112929193",
+            "good": false,
+            "up_to": 0.0,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "extraction_facility"
+      },
+      {
+        "economy": "HighTech",
+        "places": [
+          {
+            "body": "13865093965225",
+            "good": false,
+            "up_to": 0.0,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "hightech_research"
+      },
+      {
+        "economy": "Tourism",
+        "places": [
+          {
+            "body": "13865093965225",
+            "good": false,
+            "up_to": 0.0,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "surface_hub_exploration"
+      },
+      {
+        "economy": "Agriculture",
+        "places": [
+          {
+            "body": "13865093965225",
+            "good": false,
+            "up_to": 0.0,
+            "helped_by": [],
+            "warnings": []
+          }
+        ],
+        "in_orbit": null,
+        "facility": "surface_settlement_agriculture_t2_l"
+      }
+    ],
+    "picks": [
+      {
+        "economies": ["Military"],
+        "body": {
+          "id": "13865093965225",
+          "name": "LHS 1047",
+          "kind": "other_star",
+          "body_class": "M (Red dwarf) Star",
+          "is_main_star": true,
+          "is_landable": null,
+          "radius_km": 268148.49539266736,
+          "gravity_g": null,
+          "distance_from_arrival_ls": 0.0,
+          "ground_slots": null,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": false
+        },
+        "numbers": [
+          {
+            "economy": "Military",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_military",
+                  "orbital_installation_security_station"
+                ]
+              }
+            ],
+            "port_starts_with": 1.0,
+            "port_start": {
+              "value": 1.0,
+              "base": 1.0,
+              "modifiers": [],
+              "floored": false,
+              "rule_ids": [
+                "RB-0010",
+                "RB-0012",
+                "RB-0027",
+                "RB-0028",
+                "RB-0018",
+                "RB-0019"
+              ]
+            },
+            "ground_adds": null,
+            "ground_part": 1.0,
+            "ground_slots_used": 0,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": false
+      },
+      {
+        "economies": ["Industrial"],
+        "body": {
+          "id": "36042662112929193",
+          "name": "LHS 1047 1",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": false,
+          "radius_km": 10449.955,
+          "gravity_g": 1.03158060568981,
+          "distance_from_arrival_ls": 241.012521,
+          "ground_slots": null,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": false
+        },
+        "numbers": [
+          {
+            "economy": "Industrial",
+            "each_facility_adds": 0.4,
+            "ways": [
+              {
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0020",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "where": "nested",
+                "best": true,
+                "facility_ids": []
+              }
+            ],
+            "port_starts_with": 1.0,
+            "port_start": {
+              "value": 1.0,
+              "base": 1.0,
+              "modifiers": [],
+              "floored": false,
+              "rule_ids": [
+                "RB-0010",
+                "RB-0012",
+                "RB-0027",
+                "RB-0028",
+                "RB-0018",
+                "RB-0019"
+              ]
+            },
+            "ground_adds": null,
+            "ground_part": 1.0,
+            "ground_slots_used": 0,
+            "if_reserve": {
+              "low": {
+                "each_facility_adds": 0.1,
+                "port_starts_with": 0.6,
+                "ground_part": 0.6
+              },
+              "high": {
+                "each_facility_adds": 0.8,
+                "port_starts_with": 1.4,
+                "ground_part": 1.4
+              }
+            }
+          }
+        ],
+        "also_at_that_port": [],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": ["reserve"],
+        "level_with_previous": false
+      },
+      {
+        "economies": ["Extraction"],
+        "body": {
+          "id": "36042662112929193",
+          "name": "LHS 1047 1",
+          "kind": "icy_body",
+          "body_class": "Icy body",
+          "is_main_star": null,
+          "is_landable": false,
+          "radius_km": 10449.955,
+          "gravity_g": 1.03158060568981,
+          "distance_from_arrival_ls": 241.012521,
+          "ground_slots": null,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": false
+        },
+        "numbers": [
+          {
+            "economy": "Extraction",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.4,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0015",
+                  "RB-0017",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": ["orbital_installation_mining_outpost"]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": null,
+            "ground_part": 0.0,
+            "ground_slots_used": 0,
+            "if_reserve": {
+              "low": {
+                "each_facility_adds": 0.4,
+                "port_starts_with": 0.0,
+                "ground_part": 0.0
+              },
+              "high": {
+                "each_facility_adds": 1.2,
+                "port_starts_with": 0.0,
+                "ground_part": 0.0
+              }
+            }
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Industrial",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": ["reserve"],
+        "level_with_previous": false
+      },
+      {
+        "economies": ["HighTech"],
+        "body": {
+          "id": "13865093965225",
+          "name": "LHS 1047",
+          "kind": "other_star",
+          "body_class": "M (Red dwarf) Star",
+          "is_main_star": true,
+          "is_landable": null,
+          "radius_km": 268148.49539266736,
+          "gravity_g": null,
+          "distance_from_arrival_ls": 0.0,
+          "ground_slots": null,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": false
+        },
+        "numbers": [
+          {
+            "economy": "HighTech",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_medical",
+                  "orbital_installation_research_station"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": null,
+            "ground_part": 0.0,
+            "ground_slots_used": 0,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Military",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": true
+      },
+      {
+        "economies": ["Tourism"],
+        "body": {
+          "id": "13865093965225",
+          "name": "LHS 1047",
+          "kind": "other_star",
+          "body_class": "M (Red dwarf) Star",
+          "is_main_star": true,
+          "is_landable": null,
+          "radius_km": 268148.49539266736,
+          "gravity_g": null,
+          "distance_from_arrival_ls": 0.0,
+          "ground_slots": null,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": false
+        },
+        "numbers": [
+          {
+            "economy": "Tourism",
+            "each_facility_adds": 0.8,
+            "ways": [
+              {
+                "value": 0.8,
+                "base": 0.8,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": [
+                  "orbital_installation_space_bar",
+                  "tourism_installation"
+                ]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": null,
+            "ground_part": 0.0,
+            "ground_slots_used": 0,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Military",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": true
+      },
+      {
+        "economies": ["Agriculture"],
+        "body": {
+          "id": "13865093965225",
+          "name": "LHS 1047",
+          "kind": "other_star",
+          "body_class": "M (Red dwarf) Star",
+          "is_main_star": true,
+          "is_landable": null,
+          "radius_km": 268148.49539266736,
+          "gravity_g": null,
+          "distance_from_arrival_ls": 0.0,
+          "ground_slots": null,
+          "ground_slots_at_limit": false,
+          "has_rings": false,
+          "signals_recorded": false
+        },
+        "numbers": [
+          {
+            "economy": "Agriculture",
+            "each_facility_adds": 0.4,
+            "ways": [
+              {
+                "value": 0.4,
+                "base": 0.4,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                "where": "orbital",
+                "best": true,
+                "facility_ids": ["orbital_installation_space_farm"]
+              }
+            ],
+            "port_starts_with": 0.0,
+            "port_start": null,
+            "ground_adds": null,
+            "ground_part": 0.0,
+            "ground_slots_used": 0,
+            "if_reserve": null
+          }
+        ],
+        "also_at_that_port": [
+          {
+            "value": 1.0,
+            "base": 1.0,
+            "modifiers": [],
+            "floored": false,
+            "rule_ids": [
+              "RB-0010",
+              "RB-0012",
+              "RB-0027",
+              "RB-0028",
+              "RB-0018",
+              "RB-0019"
+            ],
+            "economy": "Military",
+            "place": "second",
+            "marks": []
+          }
+        ],
+        "third_economies": 0,
+        "population": [],
+        "warnings": [],
+        "unknowns": [],
+        "level_with_previous": false
+      }
+    ]
   },
   "facts": {
     "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",

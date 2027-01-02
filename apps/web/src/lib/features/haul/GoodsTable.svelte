@@ -68,6 +68,8 @@
   let heldPressed = $state<boolean | null>(null);
   const heldOpen = $derived(heldPressed ?? toBuy.length === 0);
   let deliveredOpen = $state(false);
+  /** Nothing of it there: an empty cell, so that what is there stands out. */
+  const aboard = (amount: number): string => (amount > 0 ? tonnes(amount) : '');
   const goodsText = (count: number): string =>
     count === 1 ? '1 good' : `${count} goods`;
   // How much of the table there is room for. The width is 0 until it is on the
@@ -154,20 +156,20 @@
         >{#if (good.carrier ?? 0) > 0}<Term
             label={tonnes(good.carrier ?? 0)}
             help={eachHolds(good, splitCarriers)}
-          />{:else}{tonnes(0)}{/if}</td
+          />{/if}</td
       >{:else if carrierColumn && splitCarriers.length > 0}
       {#each splitCarriers as one, index (one.carrier_id)}
         <td
           class="haul-cell-carrier"
           class:haul-cell-none={onCarrier(good, one) === 0}
           data-label={carrierLabel(one, index)}
-          data-testid="haul-carrier-cell">{tonnes(onCarrier(good, one))}</td
+          data-testid="haul-carrier-cell">{aboard(onCarrier(good, one))}</td
         >
       {/each}
     {:else if carrierColumn}<td
         class="haul-cell-carrier"
         class:haul-cell-none={(good.carrier ?? 0) === 0}
-        data-label="On your carrier">{tonnes(good.carrier ?? 0)}</td
+        data-label="On your carrier">{aboard(good.carrier ?? 0)}</td
       >{/if}
     {#if carrierColumn}<td
         class="haul-cell-buy"
@@ -206,7 +208,9 @@
   >
     <thead>
       <tr>
-        <th scope="col" class="haul-head-plain">Good</th>
+        <th scope="col" class="haul-head-plain"
+          >Good <span class="haul-bar-means">(bar: delivered so far)</span></th
+        >
         <th scope="col" class="haul-head-plain">Still to deliver</th>
         {#if carrierColumn && shape === 'merged'}<th
             scope="col"
@@ -509,7 +513,8 @@
      name (the cell's data-label), with "Still to buy" second instead of last.
      A carrier with none of the good is left out of its card, so most cards are
      two lines. The table's own headings are put away, except the carriers',
-     which say whose each is and its room, and the last one: a good that no
+     which say whose each is and its room, the first, which says what the bars
+     are, and the last one: a good that no
      carrier holds is one line, with what is to buy of it under that heading.
      Its two figures would be the same one twice. */
   @media (max-width: 40rem) {
@@ -541,11 +546,13 @@
     .haul-table thead th.haul-head-plain {
       display: none;
     }
-    .haul-table thead th.haul-head-plain:last-child {
+    .haul-table thead th.haul-head-plain:is(:first-child, :last-child) {
       display: block;
       flex: 1 0 100%;
       padding: 0;
       border: 0;
+    }
+    .haul-table thead th.haul-head-plain:last-child {
       text-align: right;
     }
     .haul-table tbody tr,

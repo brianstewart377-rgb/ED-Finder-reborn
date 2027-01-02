@@ -126,14 +126,17 @@ describe('What a member meets first', () => {
           cy.contains('h2', build.site_name).should('be.visible');
           cy.contains('24%').should('be.visible');
           cy.get('[data-testid=now-goods] li').should('have.length', 3);
-          cy.contains('Trips left').should('exist');
+          cy.contains('Trips, carrier to site').should('exist');
         });
         cy.get('[data-testid=now-claims]').should('contain.text', '5');
         cy.get('[data-testid=now-carriers]').should(
           'contain.text',
           'Leaves for Shinrarta Dezhra in 15 min',
         );
-        cy.get('[data-testid=now-unsold]').should('contain.text', '120 M');
+        cy.get('[data-testid=now-unsold]').should(
+          'contain.text',
+          '120 million credits',
+        );
         // Their own port is one press from being next in EDMC; the press
         // stays on the page.
         cy.contains(
@@ -418,7 +421,7 @@ describe('What a member meets first', () => {
           );
           cy.contains('Next target: ').should('be.visible');
           cy.contains('69%').should('be.visible');
-          cy.contains('On board').should('exist');
+          cy.contains('Not sold yet').should('exist');
           cy.contains('Sold today').should('exist');
           cy.contains('12 jumps, 500 ly').should('exist');
           // Not the one to where the samples can be sold, folded away beside it.

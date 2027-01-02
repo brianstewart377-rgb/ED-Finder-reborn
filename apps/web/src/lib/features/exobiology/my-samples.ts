@@ -57,6 +57,21 @@ export function credits(amount: number): string {
   return millions(amount, amount < 99_950_000 ? 1 : 0);
 }
 
+/** The same where it stands first on a page, written out: 120186433 is "120" and
+ * "million credits". */
+export function inFull(amount: number): { figure: string; unit: string } {
+  const [figure, millions] = credits(amount).split(' ');
+  return { figure, unit: millions ? 'million credits' : 'credits' };
+}
+
+/** "Not sold yet", "not sold, as far as we know", or "still not sold on 21 December,
+ * 20:00": without "still" that would be a day on which nothing was sold. `old` is
+ * what as-of.ts says of a figure that is not today's. */
+export const notSold = (old: string | null): string =>
+  old === null
+    ? 'not sold yet'
+    : `${/^ on /u.test(old) ? 'still ' : ''}not sold${old}`;
+
 /** How fresh it is, and what that means. `now`: the time, where the figures are
  * today's. */
 export function freshLine(

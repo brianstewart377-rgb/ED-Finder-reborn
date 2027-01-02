@@ -25,7 +25,7 @@
         pc.commanders?.some((each) => each.sends_no_exploration),
       )
         ? 'Turn it on'
-        : 'Bring it up to date'}
+        : 'Send the missing flights'}
       onpress={() => onbring(one.whose)}
     />
   </p>

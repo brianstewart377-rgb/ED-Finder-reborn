@@ -487,7 +487,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.viewport(1568, 900);
     aMemberFindsTargets();
     cy.get('[data-testid=exo-at-risk]')
-      .should('contain.text', '120 M on board, as far as is known')
+      .should('contain.text', '120 million credits not sold, as far as we know')
       .and('contain.text', 'Sold or lost since?')
       .and('contain.text', 'Nearest place to sell: 3,118.5 ly.')
       .contains('button', 'See My samples')
@@ -513,12 +513,12 @@ describe('What a member does on the Exobiology page', () => {
     );
     cy.get('[data-testid=exo-lose]').should(
       'contain.text',
-      'As far as is known',
+      'As far as we know',
     );
     // What this very member has to do. Two commanders: the one who carries the
     // most of it.
     cy.get('[data-testid=exo-lose]')
-      .contains('button', 'Bring it up to date')
+      .contains('button', 'Send the missing flights')
       .click();
     cy.get('#bring-up-to-date')
       .should('be.visible')
