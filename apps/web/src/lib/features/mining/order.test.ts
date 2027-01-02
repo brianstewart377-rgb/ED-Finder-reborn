@@ -32,6 +32,7 @@ import {
   wayToMine,
   whichOne,
   whyNothing,
+  ofTrip,
   saysGuess,
 } from './words';
 
@@ -438,6 +439,14 @@ describe('how a system stands', () => {
       'Nothing against it this week: likely pays least',
     );
     expect(howItStands(quiet)).toBe('Well ahead this week: likely pays least');
+  });
+  it('has the most alone after "up to", where the port wants too little', () => {
+    const { load } = named('Belobog');
+    const merits = [8_100, 13_000] as const;
+    expect(ofTrip({ merits, load: { ...load, holds: true } })).toBe(
+      '8,100 to 13,000',
+    );
+    expect(ofTrip({ merits, load: { ...load, holds: false } })).toBe('13,000');
   });
   it('is marked as a guess only where its words do not say so', () => {
     expect(saysGuess('Hard pressed this week: likely pays best')).toBe(true);
