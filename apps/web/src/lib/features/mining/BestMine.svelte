@@ -327,7 +327,7 @@
       {:else if stands !== 'free' && !theirs}
         {@render line(
           stands === 'attacked',
-          howItStands(trip),
+          howItStands(trip, help !== undefined),
           'guess',
           `Frontier writes that it goes by what was done against the system in the last 24 hours. Measured in one member's sales. In a strong system much of it is likely the game's own charge, and no rival's work. Here only the week is known: ${theWeek}.`,
         )}

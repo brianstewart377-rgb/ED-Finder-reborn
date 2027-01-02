@@ -9,13 +9,7 @@
   import { CREDITS_A_MERIT, CREDITS_A_MERIT_FREE, MORE_CREDITS } from './rates';
   import Sure from './Sure.svelte';
   import { isOwn } from './sum';
-  import {
-    meritWords,
-    NO_SALE,
-    ownWords,
-    standsShort,
-    whichOne,
-  } from './words';
+  import { NO_SALE, ofTrip, ownWords, standsShort, whichOne } from './words';
 
   let {
     ours,
@@ -45,9 +39,7 @@
     <section class:on={!first.free}>
       <h3>{standsShort(ours)}: {ours.mine.system.name}</h3>
       <p class="big">
-        {ours.load.holds ? '' : 'up to '}<strong
-          >{meritWords(ours.merits)}</strong
-        >
+        {ours.load.holds ? '' : 'up to '}<strong>{ofTrip(ours)}</strong>
         <Sure after="merits" how="worked" />
       </p>
       <p>
@@ -71,9 +63,7 @@
     <section class:on={first.free !== null}>
       <h3>Free: {free.free?.system.name}</h3>
       <p class="big">
-        {free.load.holds ? '' : 'up to '}<strong
-          >{meritWords(free.merits)}</strong
-        >
+        {free.load.holds ? '' : 'up to '}<strong>{ofTrip(free)}</strong>
         <Sure after="merits" how={isOwn(free.rates) ? 'worked' : 'guess'} />
       </p>
       <p>{millions(free.load.credits)} credits.</p>

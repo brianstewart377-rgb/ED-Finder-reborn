@@ -32,6 +32,7 @@ import {
   wayToMine,
   whichOne,
   whyNothing,
+  saysGuess,
 } from './words';
 
 const laser = laserAnswer as MiningPlaces;
@@ -412,9 +413,36 @@ describe('how a system stands', () => {
       'Ours, well ahead',
     ]);
     expect(at('unknown')).toEqual([
-      'The more was done against it this week, the more it pays: here that is not known',
+      'Whether it is hard pressed is not known: it may pay anything from least to best',
       'Ours',
     ]);
+  });
+  it('is no word of what was done where the page has those figures', () => {
+    // Belobog has 153 points against it and 78 for it: they are known, and lie between
+    // the two. What is not known is which it is.
+    const belobog = named('Belobog');
+    expect(belobog.mine).toMatchObject({ undermining: 153, reinforcement: 78 });
+    expect(belobog.stands).toBe('unknown');
+    expect(howItStands(belobog)).toMatch(
+      /^Whether it is hard pressed is not known/u,
+    );
+    expect(howItStands(belobog)).not.toMatch(/done/u);
+  });
+  it('is not called well ahead beside what it needs, where nothing is against it', () => {
+    const one = named('Belobog');
+    const quiet = like(one, {
+      stands: 'quiet',
+      mine: { ...one.mine, reinforcement: 6, undermining: 0 },
+    });
+    expect(howItStands(quiet, true)).toBe(
+      'Nothing against it this week: likely pays least',
+    );
+    expect(howItStands(quiet)).toBe('Well ahead this week: likely pays least');
+  });
+  it('is marked as a guess only where its words do not say so', () => {
+    expect(saysGuess('Hard pressed this week: likely pays best')).toBe(true);
+    expect(saysGuess('Edmund Mahon may pay more for mining')).toBe(true);
+    expect(saysGuess('Your hold adds about 2,400 points')).toBe(false);
   });
   it('is said in the words of the EDMC plugin', () => {
     const plugin = readFileSync(

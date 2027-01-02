@@ -7,7 +7,14 @@
   import type { HelpTile } from './help-words';
   import { jumpsTo, type Trip } from './order';
   import RingedPlanet from './RingedPlanet.svelte';
-  import { howItStands, inShort, lsWords, meritWords, padWords } from './words';
+  import {
+    fullHold,
+    howItStands,
+    inShort,
+    lsWords,
+    ofTrip,
+    padWords,
+  } from './words';
 
   let {
     trip,
@@ -40,7 +47,7 @@
     if (trip.free || trip.stands === 'free')
       return `Sold in ${trip.free?.system.name}, which is free.`;
     if (trip.stands === 'unknown')
-      return 'How much was done against it this week is not known.';
+      return 'Whether it is hard pressed is not known.';
     if (first.merits[0] !== first.merits[1]) return `${howItStands(trip)}.`;
     const how = inShort(trip);
     const more = trip.merits[0] - first.merits[0];
@@ -84,13 +91,10 @@
             Sold in {trip.free.system.name}, which is free.
           </p>{/if}
         {#if help.merits}<p>
-            A full hold: {trip.load.holds ? 'about' : 'up to'}
-            {meritWords(trip.merits)} merits.
+            A full hold: {fullHold(trip.merits, trip.load.holds)} merits.
           </p>{/if}
       {:else}<p class="big">
-          {trip.load.holds ? '' : 'up to '}<strong
-            >{meritWords(trip.merits)}</strong
-          > merits
+          {trip.load.holds ? '' : 'up to '}<strong>{ofTrip(trip)}</strong> merits
         </p>
         <p>{against}</p>{/if}
       <p>

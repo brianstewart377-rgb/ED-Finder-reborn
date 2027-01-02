@@ -216,20 +216,20 @@ describe('the answer', () => {
     render(MiningBoard);
     const card = within(await best());
     expect(screen.getByTestId('best-mine')).toHaveTextContent(
-      'Merits for a full hold about 8,100, up to 13,000',
+      'Merits for a full hold about 8,100 to 13,000',
     );
     expect(card.getByText('Ring A of planet 6')).toBeVisible();
     expect(card.getByText('al-Haytham City')).toBeVisible();
     expect(card.getByText(/^1 jump · 14\.5 ly/u)).toBeVisible();
     expect(
-      card.getByText(
-        /^The more was done against it this week, the more it pays/u,
-      ),
+      card.getByText(/^Whether it is hard pressed is not known: it may pay/u),
     ).toBeVisible();
     // Only a guess is marked, and in words: no discs with a key at the foot.
     const whole = screen.getByTestId('best-mine');
     expect(whole).toHaveTextContent('In the hold (our guess)');
     expect(whole).not.toHaveTextContent('seen in the game');
+    // What says so itself is not marked a second time.
+    expect(whole.querySelector('.why')).not.toHaveTextContent('our guess');
     // A tick says that something is right: not beside what is only said of a power.
     expect(
       card
@@ -540,7 +540,7 @@ describe('their own rates', () => {
       myRates.mockRejectedValue(new ApiError(status, '/my-rates', {}));
       render(MiningBoard);
       expect(await best()).not.toHaveTextContent('your own sales');
-      expect(await best()).toHaveTextContent('about 8,100, up to 13,000');
+      expect(await best()).toHaveTextContent('about 8,100 to 13,000');
     },
   );
 });
@@ -850,7 +850,7 @@ describe('a page that is open over Thursday’s change', () => {
       'from last week now',
     );
     // One figure until then, and both ends from then on.
-    expect(await best()).toHaveTextContent('about 24,100, up to 38,600');
+    expect(await best()).toHaveTextContent('about 24,100 to 38,600');
     expect(asked).toHaveBeenCalledTimes(1);
   });
   it('tells of no Thursday that is over', async () => {

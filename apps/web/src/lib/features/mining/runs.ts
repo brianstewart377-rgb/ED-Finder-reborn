@@ -84,4 +84,4 @@ export function stoodShort({ stood, holder }: MiningRun): string {
 export const stoodWords = (run: MiningRun): string =>
   stoodShort(run)
     ? `${run.system.name ?? 'The system'} was ${stoodShort(run)}.`
-    : 'How much was done against it then is not known.';
+    : 'Whether it was hard pressed is not known.';

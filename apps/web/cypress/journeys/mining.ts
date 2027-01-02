@@ -113,7 +113,7 @@ describe('Mining for merits', () => {
       cy.contains('h2', 'Belobog');
       cy.contains('Ring A of planet 6');
       cy.contains('al-Haytham City');
-      cy.contains('about 8,100, up to 13,000');
+      cy.contains('about 8,100 to 13,000');
     });
     cy.get('[data-testid="ours-or-free"]').within(() => {
       cy.contains('Sell in ours.');
