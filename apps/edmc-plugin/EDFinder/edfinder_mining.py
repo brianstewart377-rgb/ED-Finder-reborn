@@ -380,8 +380,8 @@ def usual_rate(visits: "list[Visit]", kind: str) -> "tuple[int, bool]":
 def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tuple[tuple[int, int], tuple[str, ...]]":
     """Credits for one merit, the fewest and the most, and the words for where that is from. (0, 0): no figure."""
     kind = kind_of(why, here, now)
-    there = own_rate([one for one in visits if one.system == here.number], kind) if kind != BETWEEN else None
-    own = there if there is not None or kind == BETWEEN else own_rate(visits, kind)
+    there = own_rate([one for one in visits if one.system == here.number], kind)
+    own = there if there is not None else own_rate(visits, kind)
     if own is not None:
         return (own, own), ("By your own sales %s: 1 merit for %s credits." % ("here" if there is not None else "in systems like this", "{:,}".format(own)),)
     if kind == BETWEEN and (ends := (own_rate(visits, ATTACKED), own_rate(visits, CALM))) != (None, None):

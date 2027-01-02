@@ -274,6 +274,8 @@ def test_in_the_system_the_page_sent_them_to_its_good_is_worth_a_word():
     # Less than that is grey, and the second good of its list is no reason for a note. Platinum is still theirs.
     one.say(rock(LowTemperatureDiamond=24.0), rock(Osmium=60.0), rock(Platinum=30.0))
     assert [note.title for note in one.notes[1:]] == ["Platinum 30%"] and one.notes[1].words == "Above your 25%"
+    # Both at once are both named.
+    assert one.say(rock(LowTemperatureDiamond=40.0, Platinum=30.0)).notes[-1].title == "LowTemperatureDiamond 40%, Platinum 30%"
     # Their own figure for it comes first, and with "none" there is no note.
     for typed, notes in (("Low Temperature Diamonds 40", []), ("Low Temperature Diamonds 30", ["Above your 30%"]), ("none", [])):
         own = limits(typed)

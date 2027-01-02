@@ -155,7 +155,9 @@ def test_a_line_that_is_one_sales_leaves_nothing_open_for_the_other():
 
 
 def test_two_sales_that_are_not_clear_name_all_that_came():
-    one = started().mined(platinum=20).say(DOCKED, sold(), gained(100), sold(), gained(110))
+    one = started().mined(platinum=20).say(DOCKED, sold(), gained(100))
+    one.now[0] += 8
+    one.say(sold(), gained(110))
     one.now[0] += 10
     assert "210 merits came at that moment" in one.lines()[0] and [row[2] for row in rows(one)] == ["not clear", "not clear"]
 

@@ -1024,10 +1024,10 @@ class Route:
             return stop is not None and (stop.trip or not self.exploring)
 
     def words_in(self, system: int) -> str:
-        """The words of the next stop of a trip where it is in the system with this number, in which they are: for who mines there."""
+        """The words of the next stop where it is in the system with this number: for who mines there. A stop to buy at has none."""
         with self.lock:
             stop = self._stop()
-            return stop.words if stop is not None and stop.trip and stop.id64 == system else ""
+            return stop.words if stop is not None and stop.id64 == system else ""
 
     def on_trip(self) -> bool:
         """Whether a system of a trip is next."""

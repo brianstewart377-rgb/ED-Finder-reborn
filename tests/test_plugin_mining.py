@@ -441,6 +441,7 @@ def figures(folder, wants, mined, **power):
     """What is said of a hold where the market wants so many tons of each good."""
     market(folder, *({**next(sale for sale in SALES if sale["Type"] == good), "wants": tons} for good, tons in wants.items()))
     said = with_the_market(folder, mined, **power).one.told()
+    assert (said.total is None) is (len(said.basis) == 1), "with nothing counted nothing is said of a rate"
     return [("%s %s" % row[:2], row.figure, row.wants, row.little) for row in said.rows], said.total, said.basis[0]
 
 
