@@ -642,6 +642,14 @@ describe('the Hauling view', () => {
 });
 
 describe('the same builds and the same figure as Haul', () => {
+  const ELSEWHERE = '1109989017963';
+  /** Haul opens on the system of the build that was read last, and shows that one's
+   * tick boxes alone. So it is said here which that is: with the time asked for once
+   * for each build, a millisecond in between was enough for it to be the other one. */
+  const READ: Record<string, string> = {
+    '77': later(-60),
+    [ELSEWHERE]: later(-90),
+  };
   const site = (
     market_id: number,
     system_id64: string,
@@ -649,7 +657,7 @@ describe('the same builds and the same figure as Haul', () => {
     symbol: string,
   ): api.HaulBuild => ({
     market_id,
-    read_at: later(-60),
+    read_at: READ[system_id64],
     system_id64,
     system_name: `Test System ${system_id64}`,
     site_name: `Test Site ${market_id}`,
@@ -666,7 +674,6 @@ describe('the same builds and the same figure as Haul', () => {
       to_buy_t: left - 100,
     },
   });
-  const ELSEWHERE = '1109989017963';
   /** In each of two systems one that is ticked and one that is not, and the ones that
    * are not are far the largest. */
   const builds = [
