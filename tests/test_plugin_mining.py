@@ -641,11 +641,11 @@ def test_the_older_overlay_has_the_same_in_plain_lines(over_it, monkeypatch):
     assert much and lines == over_it.mining.lines()
 
 
-@pytest.mark.parametrize("figures", [(30_000, 30_000), (30_000, 5_000)])
-def test_nothing_runs_out_of_the_panel_and_no_word_is_cut(tmp_path, figures):
+@pytest.mark.parametrize("progress, rank", [(0.4, 12), (2.0, 12), (3.5, 104), (None, 12), (0.4, 104)])
+def test_nothing_runs_out_of_the_panel_and_no_word_is_cut(tmp_path, progress, rank):
     market(tmp_path, *({**sale, "SellPrice": 999_999, "wants": 10} for sale in SALES))
     long = {"lowtemperaturediamond": 199, "methanolmonohydratecrystals": 120, **{sale["Type"]: 100 for sale in SALES if sale["Type"] != "lowtemperaturediamond"}}
-    one = started(folder=tmp_path).say(system(PowerplayStateReinforcement=figures[0], PowerplayStateUndermining=figures[1], ControllingPower=US))
+    one = started(folder=tmp_path).say({**PLEDGED, "Rank": rank}, system(PowerplayStateControlProgress=progress, ControllingPower=US))
     for good, tons in long.items():
         one.one.each[MY_FID].goods[good] = {"lowtemperaturediamond": "Low Temperature Diamonds", "methanolmonohydratecrystals": "Methanol Monohydrate Crystals"}.get(good, good.capitalize())
         one.one.each[MY_FID]._lot(good).add(1, tons)
