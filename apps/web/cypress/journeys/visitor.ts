@@ -1141,7 +1141,7 @@ describe('What a visitor does', () => {
       'Whole plan built',
     );
     cy.get('[data-plan-summary]').within(() => {
-      cy.get('[data-summary-view]').should('have.text', 'When all is built');
+      cy.get('[data-summary-view]').should('have.text', 'Whole plan built');
       cy.contains("Add a Primary Port to see this plan's construction points.");
     });
     // Every body of the system, with its slot counts and marks.

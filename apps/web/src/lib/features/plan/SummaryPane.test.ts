@@ -160,7 +160,7 @@ it('says beside its heading which figures it shows, and leaves the choice to the
   const { rerender } = withRealCheck(realEvaluation(), 'after_plan');
   const heading = screen.getByRole('heading', { name: 'Summary' });
   const label = heading.parentElement!.querySelector('[data-summary-view]');
-  expect(label).toHaveTextContent('When all is built');
+  expect(label).toHaveTextContent('Whole plan built');
   // Built so far / Whole plan built is chosen in the page's command bar, not here.
   expect(screen.queryByRole('group', { name: 'Builds counted' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Built so far' })).toBeNull();
