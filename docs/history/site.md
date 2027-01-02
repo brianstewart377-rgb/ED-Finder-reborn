@@ -110,6 +110,10 @@ first in the Summary, the key and every other panel slide in from the side
   and Hauling get their keys when they are built. The star under a sign has the
   colour of its class only where the samples' answer gives the main star; a target's
   answer names the star its life goes by, which can be another.
+  The other three views came the same day, and with them the main star of a target.
+  Timed in a browser on the site on the Pi that evening, with a member's real
+  journals: a year of Exploring 0.4 seconds, 30 days and the rare stars 0.1 each, My
+  samples for the map 1.1, life flown past 1.9. So nothing was made quicker.
 - **Where to buy, and Bookmarks, on the map** (22 December). Haul's "Show on
   map" puts its stops there, numbered, with the shopping list beside them;
   nothing is asked of the site for it. The Layers panel is three groups that
