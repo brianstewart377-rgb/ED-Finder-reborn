@@ -13,6 +13,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import {
     wayWords,
+    AT_BEST,
     IF_ALL_THERE,
     listed,
     millions,
@@ -178,7 +179,7 @@
         ? [`${millions(worth, 0)} together`]
         : []),
       ...(target?.known && withBonus > 0
-        ? [`${millions(withBonus, 0)} ${IF_ALL_THERE}`]
+        ? [`${millions(withBonus, 0)} ${AT_BEST}`]
         : []),
     ].join(', '),
   );
@@ -240,7 +241,7 @@
     value={chance ?? 0}
     max={1}
     text={percent(chance ?? 0)}
-    label={planets.length > 1 ? 'best chance' : 'chance'}
+    label="chance"
     tone={(chance ?? 0) >= LIKELY ? 'good' : 'plain'}
   />
 {/snippet}

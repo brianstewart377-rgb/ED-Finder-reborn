@@ -257,7 +257,7 @@ describe('the panel', () => {
     );
     expect(screen.queryByTestId('system-life-more')).toBeNull();
     expect(rows[1]).toHaveTextContent('likely Bacterium Aurasus and 2 more');
-    expect(rows[0]).toHaveTextContent('Not walked on: 1 in 10');
+    expect(rows[0]).toHaveTextContent('5 x pay: unlikely');
     await fireEvent.click(within(rows[1]).getByRole('button', { name: 'A 7' }));
     expect(onbody).toHaveBeenCalledExactlyOnceWith(THREE.body_id);
     expect(screen.queryByTestId('system-life-open')).toBeNull();
@@ -345,7 +345,7 @@ describe('the panel', () => {
     expect(await panel()).toHaveTextContent(
       'People live here, so the first-time bonus is gone.',
     );
-    expect(await panel()).not.toHaveTextContent('Not walked on');
+    expect(await panel()).not.toHaveTextContent('5 x pay');
     expect(await panel()).not.toHaveTextContent('with the bonus');
   });
 

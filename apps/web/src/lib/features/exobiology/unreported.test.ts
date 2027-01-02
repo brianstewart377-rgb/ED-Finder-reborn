@@ -249,7 +249,7 @@ it('lists them from where they are, a part of space at a time, when it is opened
     'You may be the first in one of them. Go there for that, or when one lies on your way. The list on Targets earns more.',
   );
   expect(text('exo-unreported-total')).toContain(
-    'About 1 in 12 like them has a planet where Stratum can grow. After the honk, those with a K star are worth the full scan.',
+    'About 1 in 12 like them has a planet where Stratum can grow. Jump in and honk. An orange star (K)? Scan every planet.',
   );
   // Nobody can know that nobody was there.
   expect(document.body.textContent).not.toMatch(/nobody has been/iu);

@@ -298,7 +298,7 @@ export const MAP_LAYERS = [
     count: ({ targets }) => number(targets?.targets.length),
     says: ({ targets }) =>
       targets
-        ? `${targets.lookingFor} near ${targets.start.name}, ${targets.ordered ? 'in a good order' : 'best first'}`
+        ? `${targets.lookingFor} near ${targets.start.name}, ${targets.ordered ? 'the way with the fewest jumps' : 'best first'}`
         : '',
     list: ({ targets }) => (targets ? targetsPlaces(targets) : []),
     notes: {

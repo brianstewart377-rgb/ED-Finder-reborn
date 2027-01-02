@@ -51,6 +51,7 @@ import {
   leading,
   leadingStops,
   payInWords,
+  paysOf,
   percent,
   planetPay,
   sameForAll,
@@ -537,28 +538,43 @@ describe('the list', () => {
     expect(
       within(first).getByRole('button', { name: `Copy ${FIRST.system.name}` }),
     ).toBeVisible();
-    // The trip's worth together, and each planet's own.
+    // Large is what the list is sorted by, and then two sums and the time. Each
+    // planet's own sums are in its panel, and not six of them on a card.
+    expect(
+      screen.getByRole('heading', { name: 'Most credits an hour first' }),
+    ).toBeVisible();
     expect(rowsShown()[0]).toHaveTextContent('3 planets on one trip');
-    expect(rowsShown()[0]).toHaveTextContent('103 M on average');
-    // The same sum above it, in fewer words: its chance is beside it.
+    expect(rowsShown()[0]).toHaveTextContent(
+      '171 M an hour 103 M on average, 285 M at best, in about 35 minutes',
+    );
+    const large = screen
+      .getAllByTestId('exo-stop')
+      .map((row) =>
+        Number.parseInt(row.querySelector('.worth strong')!.textContent!),
+      );
+    expect(large).toEqual(large.toSorted((one, other) => other - one));
+    expect(new Set(large).size).toBeGreaterThan(3);
+    // The same above it.
     expect(
       [...screen.getByTestId('exo-next').querySelectorAll('dl > div')].map(
         (one) => one.textContent!.replace(/\s+/gu, ' ').trim(),
       ),
-    ).toEqual([
-      'on average 103 M',
-      'all of it, with the bonus 285 M',
-      'an hour 171 M',
-    ]);
-    expect(rowsShown()[0]).toHaveTextContent('171 M an hour');
+    ).toEqual(['an hour 171 M', 'on average 103 M', 'at best 285 M']);
+    expect(screen.getByTestId('exo-next')).toHaveTextContent(
+      /2 jumps · .+ ly · about 35 minutes in all/u,
+    );
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
     expect(planets).toHaveLength(3);
     expect(planets[0]).toHaveTextContent('Planet A 4');
     expect(planets[0]).toHaveTextContent('69%');
     // How sure it is that nobody has walked there.
-    expect(planets[0]).toHaveTextContent('Not walked on: 9 in 10');
-    expect(planets[0]).toHaveTextContent('19 M, or 95 M with the bonus');
+    expect(planets[0]).toHaveTextContent('5 x pay: likely');
+    expect(planets[0].querySelector('.bonus')).toHaveAttribute(
+      'title',
+      expect.stringContaining('had been walked on'),
+    );
+    expect(planets[0]).not.toHaveTextContent('with the bonus');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
     expect(planets[0]).toHaveTextContent('check you can land');
@@ -566,7 +582,7 @@ describe('the list', () => {
     const alone = screen.getAllByTestId('exo-stop')[2];
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
     expect(alone).toHaveTextContent('Planet B 6');
-    expect(alone).toHaveTextContent('80 M on average, 157 M an hour');
+    expect(alone).toHaveTextContent('157 M an hour 80 M on average, ');
     cleanup();
     asked.mockResolvedValue(many);
     await openAndSearch();
@@ -761,7 +777,10 @@ describe('all the high-value species', () => {
     const card = screen
       .getAllByTestId('exo-stop')
       .find((row) => row.dataset.stop === one.system.id64)!;
-    expect(card).toHaveTextContent(planetPay(one.targets[0]));
+    const { most_with_bonus_cr } = paysOf(one.targets[0]);
+    expect(card).toHaveTextContent(
+      `${Math.round(most_with_bonus_cr / 1e6)} M at best`,
+    );
   });
 
   it('names each kind of life on a planet with its own chance', async () => {
@@ -773,8 +792,9 @@ describe('all the high-value species', () => {
     expect(planet).toHaveTextContent(
       'Fumerola Extremus 99%, Osseus Discus 45%',
     );
-    // Four signals: all the life there, as EDMC says it.
-    expect(planet).toHaveTextContent(
+    // Four signals: all the life there, as EDMC says it, in the planet's panel.
+    await fireEvent.click(within(planet).getByTestId('exo-open'));
+    expect(screen.getByTestId('exo-panel')).toHaveTextContent(
       '23 to 33 M, or 117 to 165 M with the bonus',
     );
   });
@@ -783,10 +803,9 @@ describe('all the high-value species', () => {
     await searchForAll(withOneThatCanGrow);
     const row = rowsShown().at(-1)!;
     expect(row).toHaveTextContent('2 planets on one trip');
-    expect(row).toHaveTextContent(
-      /\d+ M with the bonus if all of it is there/u,
-    );
+    expect(row).toHaveTextContent(/\d+ M at best/u);
     expect(row).not.toHaveTextContent('an hour');
+    expect(row).not.toHaveTextContent('minutes');
     const [planet] = planetsOf(CAN_GROW).getAllByTestId('exo-planet');
     expect(planet).toHaveTextContent('Fumerola Extremus');
     expect(planet).toHaveTextContent(/Can grow · \d+ life signals/u);
@@ -884,7 +903,7 @@ describe('all the high-value species', () => {
     await searchForAll();
     await fireEvent.click(screen.getByRole('button', { name: 'Chance' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'The big figure is for the one named first.',
+      'The dial is for the surest planet there',
     );
   });
 });
@@ -1184,7 +1203,7 @@ describe('one target', () => {
       /^2 more planets in this system, on the same trip\. About 5 hours on average, the way there included: roughly [\d.]+ M an hour\.$/u,
     );
     expect(row('First-time bonus')).toMatch(
-      /^Not walked on: \d in 10\. An estimate: ED-Finder has no record of who has walked here\.$/u,
+      /^5 x pay: (likely|maybe|unlikely)\. An estimate: ED-Finder has no record of who has walked here\.$/u,
     );
     expect(row('Worth')).toMatch(
       /^[\d.]+ M, or [\d.]+ M with the bonus\. About [\d.]+ M on average\.$/u,
@@ -1320,32 +1339,32 @@ describe('the words', () => {
       bonus: { chance: 0.25, basis: 'walked_on' },
     });
     expect(bonusBadge(walked, NOW)).toEqual({
-      text: 'Walked on',
+      text: '5 x pay: probably gone',
       tone: 'poor',
     });
     expect(bonusReason(walked)).toBe(
       'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there: about 1 time in 4.',
     );
     expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
-      text: 'Not walked on, seen 2 days ago',
+      text: '5 x pay: nobody had walked here 2 days ago',
       tone: 'good',
     });
     // Last night is not today, the next morning.
     const evening = new Date(2026, 11, 26, 21, 30).toISOString();
     expect(
       bonusBadge(free(evening, 0.999), new Date(2026, 11, 27, 9)).text,
-    ).toBe('Not walked on, seen yesterday');
+    ).toBe('5 x pay: nobody had walked here yesterday');
     expect(bonusReason(free(seen_at, 0.999))).toContain(
       'Nobody had walked here on 20 December 2026. That counts for a little less each day',
     );
     expect(bonusBadge(free('2026-03-01T10:00:00Z', 0.86), NOW)).toEqual({
-      text: 'Not walked on, seen in March 2026',
+      text: '5 x pay: nobody had walked here in March 2026',
       tone: 'fair',
     });
     // Someone mapped it since: no longer said, but reckoned.
     const since = free(seen_at, 0.692, true);
     expect(bonusBadge(since, NOW)).toEqual({
-      text: 'Not walked on: 6 in 10',
+      text: '5 x pay: maybe',
       tone: 'fair',
     });
     expect(bonusReason(since)).toContain('logged life here since');
@@ -1427,15 +1446,19 @@ describe('the words', () => {
       'fair',
       'poor',
     ]);
-    // It tells the planets of a list apart.
-    expect(
-      new Set(PLANETS.map((one) => bonusBadge(one, NOW).text)).size,
-    ).toBeGreaterThan(4);
+    // In a word or two; how many of ten is in the tip.
+    const words = (walked: number) => bonusBadge(share(walked), NOW).text;
+    expect([0.2, 0.3, 0.6, 0.7].map(words)).toEqual([
+      '5 x pay: likely',
+      '5 x pay: maybe',
+      '5 x pay: maybe',
+      '5 x pay: unlikely',
+    ]);
   });
 
   it('says it once where it is the same for all of them', async () => {
     const [stop] = real.stops;
-    expect(sameForAll(stop.targets, NOW)).toBe('Not walked on: 9 in 10');
+    expect(sameForAll(stop.targets, NOW)).toBe('5 x pay: likely');
     expect(sameForAll(stop.targets.slice(0, 2), NOW)).toBeNull();
     expect(sameForAll(PLANETS, NOW)).toBeNull();
     const walked = as({ walked: { state: 'yes', seen_at } });
@@ -1443,9 +1466,9 @@ describe('the words', () => {
     asked.mockResolvedValue({ ...real, stops: [stop], total_stops: 1 });
     await openAndSearch();
     expect(screen.getByTestId('exo-same-bonus')).toHaveTextContent(
-      'Not walked on: 9 in 10, each of these',
+      '5 x pay: likely, for each of these',
     );
-    expect(rowsShown()[0]).not.toHaveTextContent('Not walked on');
+    expect(rowsShown()[0]).not.toHaveTextContent('5 x pay');
   });
 
   it('says where to look for Fumerola: at the vents, if the planet has any', async () => {
@@ -1489,18 +1512,16 @@ describe('the words', () => {
     expect(screen.queryByTestId('exo-vents')).toBeNull();
   });
 
-  it('says what "Walked on" means only where the site keeps a record of it', async () => {
+  it('says what "probably gone" means only where the site keeps a record of it', async () => {
     for (const walks_recorded of [false, true]) {
       asked.mockResolvedValue({ ...real, walks_recorded });
       await openAndSearch();
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Not walked on' }),
-      );
+      await fireEvent.click(screen.getByRole('button', { name: '5 x pay' }));
       expect(screen.getByRole('tooltip')).toHaveTextContent(
-        'of ten planets like this one, six have not been walked on',
+        'Likely: of ten planets like this one, eight or more have not been walked on.',
       );
       expect(
-        screen.queryAllByRole('button', { name: 'Walked on' }),
+        screen.queryAllByRole('button', { name: '5 x pay: probably gone' }),
       ).toHaveLength(walks_recorded ? 1 : 0);
       cleanup();
     }
@@ -2075,7 +2096,7 @@ describe('the list in a good order', () => {
     const before = names();
     expect(before).toEqual(real.stops.map((stop) => stop.system.name));
     await fireEvent.click(
-      screen.getByRole('button', { name: 'First 10 in a good order' }),
+      screen.getByRole('button', { name: 'First 10 with the fewest jumps' }),
     );
     expect(names().slice(0, 10)).toEqual(wanted.systems.map(nameOf));
     // The others stay where they were.
@@ -2094,7 +2115,7 @@ describe('the list in a good order', () => {
       nameOf(wanted.systems[0]),
     );
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Best first again' }),
+      screen.getByRole('button', { name: 'Back to the best first' }),
     );
     expect(names()).toEqual(before);
     expect(screen.getByTestId('exo-order-said')).toBeEmptyDOMElement();

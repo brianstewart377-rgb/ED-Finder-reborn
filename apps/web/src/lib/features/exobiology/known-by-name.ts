@@ -14,7 +14,7 @@ export const NOBODY_THERE =
   'A name and a place come in when somebody plots a route past a system, so nobody has to have stopped there. But one who flies without EDMC or another program that sends what it sees leaves no trace. Only the game can tell you that you are the first.';
 /** Counted for this; the figures are in unreported.py. */
 export const WHY_THESE =
-  'Of systems with planets on record, one that Targets would list was in 119 of 1,446 with a c in the name, 106 of 1,389 with a d and 95 of 1,958 with a b. With a c and a K star it was 96 of 1,072, and with a d and an F or K star 67 of 602.';
+  'It goes by the letter in the name: c first, then d, then b, and of each the nearest first. Of systems with planets on record, one that Targets would list was in 119 of 1,446 with a c in the name, 106 of 1,389 with a d and 95 of 1,958 with a b. With a c and a K star it was 96 of 1,072, and with a d and an F or K star 67 of 602.';
 
 const many = ({ total, more }: ByName): string =>
   `${more ? 'More than ' : ''}${counted(total, 'system')}`;
@@ -28,9 +28,7 @@ export function whatIsListed(known: ByName): string | null {
   const { total, systems, locked } = known;
   const parts = [
     ...(systems.length < total
-      ? [
-          `The best ${systems.length} are listed: those with a c in the name first, then d, then b, the nearest first`,
-        ]
+      ? [`The best ${systems.length} are listed`]
       : []),
     ...(locked
       ? [
@@ -40,6 +38,16 @@ export function whatIsListed(known: ByName): string | null {
   ];
   return parts.length ? `${parts.join('. ')}.` : null;
 }
+
+/** What to look for there, by the letter in its name: the counts are in
+ * `WHY_THESE`. */
+const ON_CARD: Readonly<Record<string, string>> = {
+  c: 'Look for an orange star (K)',
+  d: 'Look for an orange (K) or yellow-white (F) star',
+  b: 'A long shot: about 1 in 20, any star',
+};
+export const starOnCard = ({ letter }: KnownSystem): string | null =>
+  (letter && ON_CARD[letter]) || null;
 
 const STARS: Readonly<Record<string, string>> = {
   c: 'a K star',

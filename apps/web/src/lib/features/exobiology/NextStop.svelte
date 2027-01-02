@@ -21,18 +21,17 @@
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
   import NextOnPhone from './NextOnPhone.svelte';
+  import { aboutHowLong } from './selling';
   import { LIFE_ID } from './system-life';
   import CodexMark from './CodexMark.svelte';
   import type { Whose } from './codex-mark';
   import {
     farOut,
-    IF_ALL_THERE,
-    millions,
+    AT_BEST,
     nextHeading,
     nextKeyWords,
-    payFigures,
-    perHour,
     shortBody,
+    stopPays,
     whatToDo,
   } from './exobiology';
 
@@ -103,31 +102,29 @@
     stop !== null && (here || copiedId === stop.system.id64),
   );
 
-  const figures = $derived(
-    stop === null
-      ? []
-      : [
-          // How likely it is to be there stands beside them, on the gauge; and on a
-          // phone they have one row, so that the large key is on the first screen.
-          ...payFigures(stop, planets).map(({ text, label }) => ({
-            text,
-            ...(label === IF_ALL_THERE
-              ? {
-                  label: 'all of it, with the bonus',
-                  means: 'if-there' as const,
-                }
-              : { label }),
-          })),
-          ...(perHour(stop, planets)
-            ? [
-                {
-                  label: 'an hour',
-                  text: millions(stop.cr_per_hour, 0),
-                  means: 'an-hour' as const,
-                },
-              ]
-            : []),
-        ],
+  const pays = $derived(stop && stopPays(stop, planets));
+  // First what the list goes by. How likely it is to be there stands beside them,
+  // on the gauge; and on a phone they have one row, so that the large key is on the
+  // first screen: so how long it takes stands with the way.
+  const figures = $derived([
+    ...(pays?.hour
+      ? [{ text: pays.hour, label: 'an hour', means: 'an-hour' as const }]
+      : []),
+    ...(pays?.sums ?? []).map(({ text, label }) => ({
+      text,
+      label,
+      means:
+        label === AT_BEST ? ('if-there' as const) : ('on-average' as const),
+    })),
+  ]);
+  const wayAndTime = $derived(
+    [
+      here ? '' : way,
+      pays?.minutes ? `${aboutHowLong(pays.minutes)} in all` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+      .replace(/^a/u, 'A'),
   );
 
   async function copy(which: ExobiologyStop): Promise<string> {
@@ -219,7 +216,7 @@
       best
     >
       {#snippet above()}<p class="next">{nextHeading(here)}</p>{/snippet}
-      {#snippet under()}{here ? '' : way}
+      {#snippet under()}{wayAndTime}
         <NoteMark {note} />{/snippet}
       {#snippet dial()}<ChanceDial {planets} />{/snippet}
       <ul class="check">

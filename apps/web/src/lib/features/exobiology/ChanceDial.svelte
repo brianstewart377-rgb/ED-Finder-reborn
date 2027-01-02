@@ -27,7 +27,7 @@
       value={best.chance}
       max={1}
       text={best.text}
-      label={planets.length > 1 ? 'best chance' : 'chance'}
+      label="chance"
       tone={likely ? 'good' : 'plain'}
     />
   </div>

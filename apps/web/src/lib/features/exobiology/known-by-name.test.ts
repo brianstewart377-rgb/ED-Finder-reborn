@@ -29,7 +29,7 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-unreporte
 import ExobiologyViews from './ExobiologyViewsTestHost.svelte';
 import { rangeOf } from './exobiology';
 import { inGoodOrder } from './good-order';
-import { asStop, inAll, whatIsListed } from './known-by-name';
+import { asStop, inAll, starOnCard, whatIsListed } from './known-by-name';
 import { forgetSearch } from './last-search';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
@@ -136,9 +136,25 @@ it('lists them with how far each is, the best first, and says what that means', 
   expect(total).toContain('No star and no planet of them is on record.');
   expect(total).toContain('Somebody may still have been there');
   expect(document.body.textContent).not.toMatch(/nobody has been/iu);
-  expect(text('exo-by-name-listed')).toBe(
-    'The best 50 are listed: those with a c in the name first, then d, then b, the nearest first.',
+  expect(text('exo-by-name-listed')).toBe('The best 50 are listed.');
+  // What to do there, step by step; the star is on each card. No letters to puzzle
+  // over: those are in the tip.
+  expect(
+    within(screen.getByTestId('exo-by-name-total'))
+      .getAllByRole('listitem')
+      .map((step) => step.textContent),
+  ).toEqual([
+    'Jump in and honk.',
+    'Is it the star its card says? Scan every planet.',
+    'Another star? Move on.',
+  ]);
+  expect(total).not.toMatch(/\ba [cd]\b/u);
+  expect(FIRST.letter).toBe('c');
+  expect(rows()[0]).toHaveTextContent('Look for an orange star (K)');
+  expect(starOnCard({ ...FIRST, letter: 'd' })).toBe(
+    'Look for an orange (K) or yellow-white (F) star',
   );
+  expect(starOnCard({ ...FIRST, letter: null })).toBeNull();
   expect(names()).toEqual(KNOWN.systems.slice(0, 15).map(({ name }) => name));
   expect(rows()[0]).toHaveTextContent(
     `1 jump · ${Math.round(FIRST.distance_ly * 10) / 10} ly`,
@@ -170,7 +186,7 @@ it('can be used by everybody', async () => {
 it('makes the evening’s trip of them in one press, in EDMC with what to look at', async () => {
   await open();
   await fireEvent.click(
-    screen.getByRole('button', { name: 'First 10 in a good order' }),
+    screen.getByRole('button', { name: 'First 10 with the fewest jumps' }),
   );
   // Down the page in the order they are flown in.
   const search = { places: real.places!, start: real.start, jump_range_ly: 30 };
@@ -312,7 +328,7 @@ it('words how many there are, and what is left out', () => {
     '1 more needs a permit and is left out.',
   );
   expect(whatIsListed({ ...KNOWN, locked: 12 })).toMatch(
-    /nearest first\. 12 more need a permit and are left out\.$/u,
+    /^The best 50 are listed\. 12 more need a permit and are left out\.$/u,
   );
   const words = (letter: string | null) => asStop({ ...FIRST, letter }).words;
   expect(words('d')).toBe(
