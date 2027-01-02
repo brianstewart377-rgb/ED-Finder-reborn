@@ -488,10 +488,6 @@ class BuildBody(BaseModel):
     # What a colony port there starts with, the strongest first.
     starts_with:   list[BuildStart]
     has_life:      bool
-    has_geology:   bool
-    has_volcanism: bool
-    has_rings:     bool
-    terraformable: bool
 
 
 class BuildPlace(BaseModel):

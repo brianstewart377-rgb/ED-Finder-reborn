@@ -501,18 +501,21 @@ describe('What a visitor does', () => {
         'the name is on the first screen',
       ).to.be.lessThan(500);
     });
+    // Each economy is a card there: all of it in the width, its keys under it.
     cy.get('[data-economy-row=Industrial] > *:visible').should(($cells) => {
-      expect([...$cells].map((cell) => cell.textContent?.trim())[1]).to.equal(
-        '260%',
+      expect($cells, 'parts of a card').to.have.length(5);
+      const [name, where, , , keys] = [...$cells].map((cell) =>
+        cell.getBoundingClientRect(),
       );
-      expect($cells, 'columns on a phone').to.have.length(3);
-      expect(
-        $cells[2].getBoundingClientRect().right,
-        'the last column',
-      ).to.be.at.most(390);
+      expect(where!.top, 'the body, under the name').to.be.at.least(
+        name!.bottom,
+      );
+      expect(keys!.top, 'the keys, last').to.be.at.least(where!.bottom);
+      expect(keys!.right, 'inside the page').to.be.at.most(390);
     });
-    cy.contains('summary', 'More about Industrial').click();
-    cy.contains('[data-economy-rest=Industrial]', 'Port starts with 100%');
+    // What is behind a word opens by a tap.
+    cy.contains('[data-economy-row=Industrial] button', 'Weak').click();
+    cy.contains('[role=tooltip]', '260% with every ground slot filled');
     cy.injectAxe();
     cy.checkA11y();
     cy.viewport(1440, 900);

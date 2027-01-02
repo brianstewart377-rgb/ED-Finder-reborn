@@ -642,11 +642,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       }
     ],
     "economies": [

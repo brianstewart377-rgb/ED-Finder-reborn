@@ -1170,11 +1170,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "36028797187252813",
@@ -1202,11 +1198,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "108086391225180749",
@@ -1234,11 +1226,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "252201579301036621",
@@ -1266,11 +1254,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "360287970357928525",
@@ -1286,11 +1270,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "432345564395856461",
@@ -1314,11 +1294,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "540431955452748365",
@@ -1334,11 +1310,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "576460752471712333",
@@ -1354,11 +1326,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "612489549490676301",
@@ -1374,11 +1342,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "648518346509640269",
@@ -1394,11 +1358,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "720575940547568205",
@@ -1422,11 +1382,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "828662331604460109",
@@ -1454,11 +1410,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "900719925642388045",
@@ -1474,11 +1426,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "972777519680315981",
@@ -1494,11 +1442,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1369094286888919629",
@@ -1522,11 +1466,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1477180677945811533",
@@ -1542,11 +1482,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1513209474964775501",
@@ -1574,11 +1510,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "1657324663040631373",
@@ -1594,11 +1526,7 @@
             "value": 1.8
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1693353460059595341",
@@ -1614,11 +1542,7 @@
             "value": 1.8
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1765411054097523277",
@@ -1638,11 +1562,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1873497445154415181",
@@ -1674,11 +1594,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "1909526242173379149",
@@ -1694,11 +1610,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1945555039192343117",
@@ -1714,11 +1626,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "1981583836211307085",
@@ -1734,11 +1642,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2017612633230271053",
@@ -1754,11 +1658,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2053641430249235021",
@@ -1774,11 +1674,7 @@
             "value": 1.8
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2089670227268198989",
@@ -1798,11 +1694,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2161727821306126925",
@@ -1818,11 +1710,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2197756618325090893",
@@ -1838,11 +1726,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2233785415344054861",
@@ -1858,11 +1742,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2305843009381982797",
@@ -1894,11 +1774,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "2341871806400946765",
@@ -1930,11 +1806,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "2377900603419910733",
@@ -1950,11 +1822,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2413929400438874701",
@@ -1978,11 +1846,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "2449958197457838669",
@@ -2014,11 +1878,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "2485986994476802637",
@@ -2038,11 +1898,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2846274964666442317",
@@ -2058,11 +1914,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2882303761685406285",
@@ -2086,11 +1938,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2918332558704370253",
@@ -2114,11 +1962,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "2954361355723334221",
@@ -2134,11 +1978,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "3134505340818154061",
@@ -2158,11 +1998,7 @@
             "value": 1.0
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "3206562934856081997",
@@ -2194,11 +2030,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "3278620528894009933",
@@ -2230,11 +2062,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "3314649325912973901",
@@ -2266,11 +2094,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": true,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "3350678122931937869",
@@ -2294,11 +2118,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": true
       },
       {
         "id": "3422735716969865805",
@@ -2314,11 +2134,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "3458764513988829773",
@@ -2334,11 +2150,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": true,
-        "has_rings": false,
-        "terraformable": false
+        "has_life": false
       },
       {
         "id": "3530822108026757709",
@@ -2354,11 +2166,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": true
+        "has_life": false
       },
       {
         "id": "3566850905045721677",
@@ -2374,11 +2182,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": true
+        "has_life": false
       },
       {
         "id": "3602879702064685645",
@@ -2394,11 +2198,7 @@
             "value": 1.4
           }
         ],
-        "has_life": false,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": false,
-        "terraformable": true
+        "has_life": false
       },
       {
         "id": "3674937296102613581",
@@ -2426,11 +2226,7 @@
             "value": 1.0
           }
         ],
-        "has_life": true,
-        "has_geology": false,
-        "has_volcanism": false,
-        "has_rings": true,
-        "terraformable": false
+        "has_life": true
       }
     ],
     "economies": [
@@ -7424,11 +7220,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "36028797187252813",
@@ -7456,11 +7248,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "108086391225180749",
@@ -7488,11 +7276,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "252201579301036621",
@@ -7520,11 +7304,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "360287970357928525",
@@ -7540,11 +7320,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "432345564395856461",
@@ -7568,11 +7344,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "540431955452748365",
@@ -7588,11 +7360,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "576460752471712333",
@@ -7608,11 +7376,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "612489549490676301",
@@ -7628,11 +7392,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "648518346509640269",
@@ -7648,11 +7408,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "720575940547568205",
@@ -7676,11 +7432,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "828662331604460109",
@@ -7708,11 +7460,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "900719925642388045",
@@ -7728,11 +7476,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "972777519680315981",
@@ -7748,11 +7492,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1369094286888919629",
@@ -7776,11 +7516,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1477180677945811533",
@@ -7796,11 +7532,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1513209474964775501",
@@ -7828,11 +7560,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "1657324663040631373",
@@ -7848,11 +7576,7 @@
                 "value": 1.8
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1693353460059595341",
@@ -7868,11 +7592,7 @@
                 "value": 1.8
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1765411054097523277",
@@ -7892,11 +7612,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1873497445154415181",
@@ -7928,11 +7644,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "1909526242173379149",
@@ -7948,11 +7660,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1945555039192343117",
@@ -7968,11 +7676,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "1981583836211307085",
@@ -7988,11 +7692,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2017612633230271053",
@@ -8008,11 +7708,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2053641430249235021",
@@ -8028,11 +7724,7 @@
                 "value": 1.8
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2089670227268198989",
@@ -8052,11 +7744,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2161727821306126925",
@@ -8072,11 +7760,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2197756618325090893",
@@ -8092,11 +7776,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2233785415344054861",
@@ -8112,11 +7792,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2305843009381982797",
@@ -8148,11 +7824,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "2341871806400946765",
@@ -8184,11 +7856,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "2377900603419910733",
@@ -8204,11 +7872,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2413929400438874701",
@@ -8232,11 +7896,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "2449958197457838669",
@@ -8268,11 +7928,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "2485986994476802637",
@@ -8292,11 +7948,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2846274964666442317",
@@ -8312,11 +7964,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2882303761685406285",
@@ -8340,11 +7988,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2918332558704370253",
@@ -8368,11 +8012,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "2954361355723334221",
@@ -8388,11 +8028,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "3134505340818154061",
@@ -8412,11 +8048,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "3206562934856081997",
@@ -8448,11 +8080,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "3278620528894009933",
@@ -8484,11 +8112,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "3314649325912973901",
@@ -8520,11 +8144,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": true,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "3350678122931937869",
@@ -8548,11 +8168,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": true
           },
           {
             "id": "3422735716969865805",
@@ -8568,11 +8184,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "3458764513988829773",
@@ -8588,11 +8200,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": true,
-            "has_rings": false,
-            "terraformable": false
+            "has_life": false
           },
           {
             "id": "3530822108026757709",
@@ -8608,11 +8216,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": true
+            "has_life": false
           },
           {
             "id": "3566850905045721677",
@@ -8628,11 +8232,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": true
+            "has_life": false
           },
           {
             "id": "3602879702064685645",
@@ -8648,11 +8248,7 @@
                 "value": 1.4
               }
             ],
-            "has_life": false,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": false,
-            "terraformable": true
+            "has_life": false
           },
           {
             "id": "3674937296102613581",
@@ -8680,11 +8276,7 @@
                 "value": 1.0
               }
             ],
-            "has_life": true,
-            "has_geology": false,
-            "has_volcanism": false,
-            "has_rings": true,
-            "terraformable": false
+            "has_life": true
           }
         ],
         "economies": [

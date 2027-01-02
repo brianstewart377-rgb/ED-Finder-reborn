@@ -112,10 +112,6 @@ def _body(body: BodyFacts, inputs: PlannerInputs) -> dict[str, Any]:
         "starts_with": [{"economy": name, "value": value} for name, value in sorted(
             body.starts.items(), key=lambda one: (-one[1], one[0]))],
         "has_life": bool(galaxy.biological_signals),
-        "has_geology": bool(galaxy.geological_signals),
-        "has_volcanism": galaxy.volcanism is True,
-        "has_rings": body.ringed,
-        "terraformable": galaxy.terraformable is True,
     }
 
 

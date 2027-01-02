@@ -289,22 +289,6 @@ export type BuildBody = {
      * Has Life
      */
     has_life: boolean;
-    /**
-     * Has Geology
-     */
-    has_geology: boolean;
-    /**
-     * Has Volcanism
-     */
-    has_volcanism: boolean;
-    /**
-     * Has Rings
-     */
-    has_rings: boolean;
-    /**
-     * Terraformable
-     */
-    terraformable: boolean;
 };
 
 /**
