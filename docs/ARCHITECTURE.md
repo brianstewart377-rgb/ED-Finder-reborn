@@ -163,7 +163,7 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   Use the generated API client in `apps/web/src/lib/api/`.
 - `apps/api`: Python 3.14, FastAPI, asyncpg. Parameterised SQL only.
 - `apps/importer`: the nightly work (the galaxy update, Find's rows, facts and
-  lists, Haul's markets, the histories). It ships inside the API image.
+  lists, Haul's markets, what stations pay for mined goods, the histories). It ships inside the API image.
 - `apps/eddn_v3`: the listener to the live feed. An image and a container of its
   own; it writes to its own part of the database and to nothing else.
 - `apps/edmc-plugin`: ED-Finder's plugin for EDMC, which members install on
