@@ -96,7 +96,7 @@ first in the Summary, the key and every other panel slide in from the side
   before it sends them. A plan changed in two places is never written over: the
   other one becomes a named copy. Signed out, plans stay in the browser.
 - **The map for one thing at a time: Exobiology** (1 January 2027, the owner chose
-  it from pictures). Keys over the map's panel: Exobiology, All layers, Flight log.
+  it from pictures). Keys over the map's panel, at first three: Exobiology, All layers, Flight log.
   All layers is the map as it was. The Exobiology view has signs of its own, told
   apart by shape first and colour second: the ten next targets with the numbers of
   the Exobiology page, life flown past, samples on board, lost and sold, a circle
@@ -107,10 +107,10 @@ first in the Summary, the key and every other panel slide in from the side
   ask where a system is on the screen, so that is worked out from its view. Limits:
   10 targets, the 50 best paid and the 50 nearest flown past, 100 systems on board
   and 100 lost, 200 sold, and the key says when there are more. Exploring, Colonies
-  and Hauling get their keys when they are built. The star under a sign has the
-  colour of its class only where the samples' answer gives the main star; a target's
-  answer names the star its life goes by, which can be another.
-  The other three views came the same day, and with them the main star of a target.
+  and Hauling came the same day, each with a key of its own. The star under a sign
+  has the colour of the main star's class: at first only under samples, and from
+  #881 on under a target and life flown past too, whose answers named only the star
+  the life goes by.
   Timed in a browser on the site on the Pi that evening, with a member's real
   journals: a year of Exploring 0.4 seconds, 30 days and the rare stars 0.1 each, My
   samples for the map 1.1, life flown past 1.9. So nothing was made quicker.
