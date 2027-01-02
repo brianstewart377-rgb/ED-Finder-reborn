@@ -1141,7 +1141,7 @@ describe('What a visitor does', () => {
       'Whole plan built',
     );
     cy.get('[data-plan-summary]').within(() => {
-      cy.get('[data-summary-view]').should('have.text', 'Whole plan built');
+      cy.get('[data-summary-view]').should('have.text', 'When all is built');
       cy.contains("Add a Primary Port to see this plan's construction points.");
     });
     // Every body of the system, with its slot counts and marks.
@@ -1393,7 +1393,7 @@ describe('What a visitor does', () => {
       cy.reload();
       cy.get(`${moon} [data-slot-kind=surface]`)
         .should('have.attr', 'aria-label')
-        .and('contain', '0 of about 1 surface slots used on')
+        .and('contain', '0/1 surface slots used on')
         .and('contain', 'all left empty');
     });
 

@@ -160,7 +160,7 @@ it('says beside its heading which figures it shows, and leaves the choice to the
   const { rerender } = withRealCheck(realEvaluation(), 'after_plan');
   const heading = screen.getByRole('heading', { name: 'Summary' });
   const label = heading.parentElement!.querySelector('[data-summary-view]');
-  expect(label).toHaveTextContent('Whole plan built');
+  expect(label).toHaveTextContent('When all is built');
   // Built so far / Whole plan built is chosen in the page's command bar, not here.
   expect(screen.queryByRole('group', { name: 'Builds counted' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Built so far' })).toBeNull();
@@ -683,25 +683,14 @@ describe('the points, the port costs and the counts', () => {
             .querySelector(`[data-summary-tier="${tier}"]`)!
             .querySelector('small')!.textContent,
       );
-    // And what the points are of: +6 here beside "12 short" on the system's card
-    // read as one of the two being wrong.
-    expect(notes()).toEqual([
-      'When all is built. Next port 5',
-      'When all is built. Next port 12',
-    ]);
+    expect(notes()).toEqual(['Next port 5', 'Next port 12']);
     await rerender({ view: 'now' });
-    expect(notes()).toEqual([
-      'Built so far. Next port 3',
-      'Built so far. Next port 6',
-    ]);
+    expect(notes()).toEqual(['Next port 3', 'Next port 6']);
     // An older release of the site does not send today's price.
     await rerender({
       evaluation: { ...evaluation, next_port_cost_now: undefined },
     });
-    expect(notes()).toEqual([
-      'Built so far. Next port 5',
-      'Built so far. Next port 12',
-    ]);
+    expect(notes()).toEqual(['Next port 5', 'Next port 12']);
   });
 
   it('says under each tier what its next port costs, and counts the steps by how they stand', () => {
@@ -713,10 +702,7 @@ describe('the points, the port costs and the counts', () => {
             .querySelector(`[data-summary-tier="${tier}"]`)!
             .querySelector('small')!.textContent,
       ),
-    ).toEqual([
-      'When all is built. Next port 7',
-      'When all is built. Next port 18',
-    ]);
+    ).toEqual(['Next port 7', 'Next port 18']);
     expect(
       container
         .querySelector('.summary-results')

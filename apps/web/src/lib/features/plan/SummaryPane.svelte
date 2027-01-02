@@ -280,7 +280,9 @@
       {value}
       format={signedPoints}
       towards={next}
-      note={`${view === 'now' ? 'Built so far' : 'When all is built'}${value < 0 ? `: ${-value} short` : ''}. Next port ${next}`}
+      note={value < 0
+        ? `${-value} short. Next port ${next}`
+        : `Next port ${next}`}
     />
     {#if then}<SnapshotChange
         change={figureChange(value, then.evaluation[view][`t${tier}`])}
@@ -302,7 +304,7 @@
       {#if !inPanel}<h2 id="plan-summary-title" tabindex="-1">Summary</h2>{/if}
       <!-- Which figures: the choice is in the command bar at the top. -->
       <span class="summary-view" data-summary-view
-        >{view === 'now' ? 'Built so far' : 'Whole plan built'}</span
+        >{view === 'now' ? 'Built so far' : 'When all is built'}</span
       >
     </div>
     {#if model.sites.length || snapshots.system}<SnapshotBar
