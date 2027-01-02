@@ -76,7 +76,7 @@ def why_first(first: BodyFacts, body: BodyFacts, economy: str) -> str:
     reader, so what they would notice first comes first, and not in the order of
     ``order_key``."""
     if len(others(first, economy)) < len(others(body, economy)):
-        return "cleaner"
+        return "cleaner" if others(first, economy) else "clean"
     if first.ground_adds.get(economy, 0.0) > body.ground_adds.get(economy, 0.0):
         return "each_build"
     if first.ground_slots > body.ground_slots:

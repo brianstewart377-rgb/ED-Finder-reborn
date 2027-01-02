@@ -1,6 +1,7 @@
 // What a port is from day one, over real answers of the live site (./economy-fixtures).
 // That the sum is the planner's own: tests/test_find_port_start.py.
 import { describe, expect, it } from 'vitest';
+import type { EconomyCardPick } from '$lib/api/client';
 import { recorded } from './economy-fixtures';
 import { buildsToLead, nth, otherBody, portStart } from './port-from-day-one';
 
@@ -75,8 +76,7 @@ describe('a port from day one', () => {
 describe("the body the system's own page names first", () => {
   const pick = pickOf(band, 'HD 52057');
   const said = (
-    why:
-      'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it',
+    why: NonNullable<EconomyCardPick['system_page']>['why'],
     ground_slots = 7,
     ground_slots_at_limit = true,
   ) =>
@@ -94,8 +94,11 @@ describe("the body the system's own page names first", () => {
     );
 
   it('is said with why it is another one, and how many builds it has room for', () => {
+    expect(said('clean')).toBe(
+      'No other economy at body 16 i, with room for 7+.',
+    );
     expect(said('cleaner')).toBe(
-      'A cleaner market at body 16 i, with room for 7+.',
+      'Fewer other economies at body 16 i, with room for 7+.',
     );
     expect(said('each_build', 5, false)).toBe(
       'Each build adds more at body 16 i, with room for 5.',
@@ -112,7 +115,7 @@ describe("the body the system's own page names first", () => {
   });
 
   it('has no room to speak of where all there is goes in orbit', () => {
-    expect(said('cleaner', 0, false)).toBe('A cleaner market at body 16 i.');
+    expect(said('clean', 0, false)).toBe('No other economy at body 16 i.');
   });
 
   it('is not said where it is the same one', () => {

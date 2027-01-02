@@ -249,7 +249,7 @@
       <p data-economies-looked-for>
         {looking.economies.length > 1
           ? 'You looked for both at one body'
-          : 'You looked for the purest'}:
+          : 'You looked for the cleanest market'}:
         <strong>{summaryWords(found, name) || 'no body here suits it'}</strong>.
       </p>
     {/if}

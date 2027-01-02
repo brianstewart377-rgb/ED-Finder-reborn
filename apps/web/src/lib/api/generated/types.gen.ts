@@ -749,7 +749,7 @@ export type CardSystemPage = {
     /**
      * Why
      */
-    why: 'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it';
+    why: 'clean' | 'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it';
 };
 
 /**

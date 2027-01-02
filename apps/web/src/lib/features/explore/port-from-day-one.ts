@@ -76,7 +76,8 @@ export function otherBody(
   const builds = `${other.ground_slots}${other.ground_slots_at_limit ? '+' : ''}`;
   const withRoom = other.ground_slots ? `, with room for ${builds}` : '';
   return {
-    cleaner: `A cleaner market at ${body}${withRoom}.`,
+    clean: `No other economy at ${body}${withRoom}.`,
+    cleaner: `Fewer other economies at ${body}${withRoom}.`,
     each_build: `Each build adds more at ${body}${withRoom}.`,
     room: `More room at ${body}: for ${builds} builds.`,
     better_company: `Less gets in the way at ${body}${withRoom}.`,

@@ -214,7 +214,7 @@ describe('whether a system can be claimed, in words', () => {
       return [line.whole, sellerWords(line.seller!, NOW).where];
     };
     expect(at(15.0008, 2)).toEqual([
-      'Too far to claim: 1+ colonies first, nearest seller just over 15 ly away',
+      'Too far to claim: 1 colony or more first, nearest seller just over 15 ly away',
       'just over 15 ly away',
     ]);
     expect(at(30.04, 3)[1]).toBe('just over 30 ly away');

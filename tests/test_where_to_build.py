@@ -204,14 +204,15 @@ def test_a_search_that_names_another_body_says_which_this_page_names_and_why(ord
                 bodies[page][key] for key in ("name", "ground_slots", "ground_slots_at_limit")]
             new, old = facts[page], facts[own]
             assert {
-                "cleaner": len(others(new, economy)) < len(others(old, economy)),
+                "clean": not others(new, economy) and bool(others(old, economy)),
+                "cleaner": 0 < len(others(new, economy)) < len(others(old, economy)),
                 "each_build": new.ground_adds.get(economy, 0) > old.ground_adds.get(economy, 0),
                 "room": new.ground_slots > old.ground_slots,
                 "better_company": others(new, economy) != others(old, economy),
                 "starts_with_it": new.starts.get(economy, 0) > old.starts.get(economy, 0),
             }[other["why"]], (record["name"], economy, other)
             seen[other["why"]] += 1
-    assert seen["cleaner"] and seen["each_build"] and (order == "strongest" or seen["room"])
+    assert seen["clean"] and seen["each_build"] and seen["cleaner" if order == "strongest" else "room"]
 
 
 def test_a_search_for_two_economies_or_none_speaks_of_one_body_only():
@@ -221,6 +222,7 @@ def test_a_search_for_two_economies_or_none_speaks_of_one_body_only():
         assert picks and not any(pick.get("system_page") for pick in picks)
     (pick,) = build_card(("Extraction",), "strongest", rows_of(record))["picks"]
     assert (pick["body"]["name"], pick["system_page"]["name"]) == ("HD 52057 6", "HD 52057 7")
+    assert pick["system_page"]["why"] == "clean"
 
 
 def test_the_slots_a_member_counted_move_the_order(hd):

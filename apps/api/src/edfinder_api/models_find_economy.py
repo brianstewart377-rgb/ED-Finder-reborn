@@ -247,7 +247,8 @@ class CardSystemPage(BaseModel):
     name:         str
     ground_slots: int
     ground_slots_at_limit: bool
-    why: Literal['cleaner', 'each_build', 'room', 'better_company', 'starts_with_it']
+    # "clean": no other economy at all; "cleaner": fewer of them.
+    why: Literal['clean', 'cleaner', 'each_build', 'room', 'better_company', 'starts_with_it']
 
 
 class CardPick(BaseModel):

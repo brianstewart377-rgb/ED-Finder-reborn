@@ -194,7 +194,7 @@ export const GLOSSARY = {
   ),
   'show-first': entry(
     'Highest number, Cleanest market',
-    'Highest number: where the economy can get strongest, whatever else the port sells. Cleanest market: where the fewest other economies come with it.',
+    'Highest number: where the economy can get strongest, whatever else the port sells. Cleanest market: first where at most one other economy comes with it, which does no harm.',
     'find',
   ),
   'orbital-slots': entry(

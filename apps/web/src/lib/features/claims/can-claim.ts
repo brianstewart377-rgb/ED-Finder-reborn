@@ -64,6 +64,10 @@ export function dayOf(
 export const lightYearsAway = (ly: number): string =>
   `${figureTo(ly, ly < 100 ? 1 : 0)} ly`;
 
+/** How many colonies stand between: at least so many, one claim from the next. */
+const coloniesFirst = (count: number): string =>
+  count === 1 ? '1 colony or more first' : `${figure(count)}+ colonies first`;
+
 /** The same beside how many claims it takes, one for each 15 ly: "just over 15
  * ly" for 15.0008, which is out of one claim's reach and would read "15.0 ly". */
 function lightYearsToClaim(ly: number, reach = CLAIM_REACH_LY): string {
@@ -171,9 +175,9 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
   if (claims != null)
     return {
       tone: 'not-yet',
-      words: `Too far to claim: ${figure(claims - 1)}+ colonies first`,
+      words: `Too far to claim: ${coloniesFirst(claims - 1)}`,
       onTheWay: onTheWay(claims),
-      whole: `Too far to claim: ${figure(claims - 1)}+ colonies first, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsToClaim(seller?.distance_ly ?? inhabited ?? 0, reach)} away`,
+      whole: `Too far to claim: ${coloniesFirst(claims - 1)}, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsToClaim(seller?.distance_ly ?? inhabited ?? 0, reach)} away`,
       behind: [
         'It takes more if there is no free system in the right place.',
         ...(seller
