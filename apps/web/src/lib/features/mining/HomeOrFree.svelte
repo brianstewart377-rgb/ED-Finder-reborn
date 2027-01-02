@@ -33,7 +33,7 @@
 <Panel title="In ours, or in a free system?" data-testid="ours-or-free">
   <div class="sides">
     <section class:on={!first.free}>
-      <h3>{standsShort(ours.stands)}: {ours.mine.system.name}</h3>
+      <h3>{standsShort(ours)}: {ours.mine.system.name}</h3>
       <p class="big">
         {ours.load.holds ? '' : 'up to '}<strong
           >{meritWords(ours.merits)}</strong
@@ -49,9 +49,10 @@
           />{:else}.{/if}
       </p>
       <p>
-        One merit for {figure(CREDITS_A_MERIT.attacked)} credits under attack,
-        {figure(CREDITS_A_MERIT.quiet)} when <Sure
-          after="quiet."
+        One merit for {figure(CREDITS_A_MERIT.attacked)} credits where it is hard
+        pressed,
+        {figure(CREDITS_A_MERIT.quiet)} where it is well <Sure
+          after="ahead."
           how="seen"
           words="Measured in a member's own sales, 38 sales, 2026."
         />

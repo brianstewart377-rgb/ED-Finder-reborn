@@ -6,7 +6,7 @@
   import { counted, figure } from '$lib/words/figures';
   import { jumpsTo, type Trip } from './order';
   import RingedPlanet from './RingedPlanet.svelte';
-  import { HOW_IT_STANDS, lsWords, meritWords, padWords } from './words';
+  import { howItStands, inShort, lsWords, meritWords, padWords } from './words';
 
   let {
     trip,
@@ -36,10 +36,9 @@
     if (trip.free || trip.stands === 'free')
       return `Sold in ${trip.free?.system.name}, which is free.`;
     if (trip.stands === 'unknown')
-      return 'Whether it is under attack is not known.';
-    if (first.merits[0] !== first.merits[1])
-      return `${HOW_IT_STANDS[trip.stands]}.`;
-    const how = trip.stands === 'quiet' ? 'Quiet' : 'Under attack';
+      return 'Whether it is hard pressed is not known.';
+    if (first.merits[0] !== first.merits[1]) return `${howItStands(trip)}.`;
+    const how = inShort(trip);
     const more = trip.merits[0] - first.merits[0];
     return more === 0
       ? `${how}, and as many as the first.`

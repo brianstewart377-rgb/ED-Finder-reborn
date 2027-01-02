@@ -222,7 +222,7 @@ describe('the answer', () => {
       }),
     ).toMatchObject({ violations: [] });
   });
-  it('is one figure where the week says that it is under attack', async () => {
+  it('is one figure where the week says that it is hard pressed', async () => {
     keep({ '': SHIP }, { how: 'core' });
     render(MiningBoard);
     const card = within(await best());

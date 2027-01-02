@@ -17,6 +17,7 @@ import {
 import {
   asStops,
   demandWords,
+  howItStands,
   leftOut,
   meritWords,
   powerSeen,
@@ -24,6 +25,7 @@ import {
   ranOut,
   ringName,
   spotWords,
+  standsShort,
   twoHolds,
   wayToMine,
   whichOne,
@@ -299,9 +301,9 @@ describe('ours or a free one', () => {
       /^Sell in ours\. The free system promises 10% more merits/u,
     );
     expect(say([8_000, 13_000], 14_000)).toMatch(
-      /^Sell in ours\. If ours is quiet, the free system promises 75% more merits.* If it is under attack, only 8% more merits\./u,
+      /^Sell in ours\. If ours is well ahead, the free system promises 75% more merits.* If it is hard pressed, only 8% more merits\./u,
     );
-    expect(say([8_000, 13_000], 12_000)).toMatch(/under attack, no more\./u);
+    expect(say([8_000, 13_000], 12_000)).toMatch(/hard pressed, no more\./u);
     expect(say([10_000, 10_000], 9_000)).toBe(
       'Sell in ours. The free system promises no more merits, and 23.8 M fewer credits.',
     );
@@ -350,6 +352,41 @@ describe('for who mines by all of them', () => {
   });
 });
 
+describe('how a system stands', () => {
+  const at = (
+    stands: Trip['stands'],
+    reinforcement: number | null = 5_000,
+    undermining: number | null = 0,
+  ): string[] => {
+    const one = named('Belobog');
+    const trip = like(one, {
+      stands,
+      mine: { ...one.mine, reinforcement, undermining },
+    });
+    return [howItStands(trip), standsShort(trip)];
+  };
+  it('is said as how the week went, and never as an attack', () => {
+    expect(at('attacked', 20_000, 20_000)).toEqual([
+      'Hard pressed this week: likely pays best',
+      'Ours, hard pressed',
+    ]);
+    expect(at('quiet')).toEqual([
+      'Well ahead this week: likely pays least',
+      'Ours, well ahead',
+    ]);
+    expect(at('unknown')).toEqual([
+      'Whether it is hard pressed is not known: both ends are shown',
+      'Ours',
+    ]);
+  });
+  it('is no lead where nothing was done at all', () => {
+    expect(at('quiet', 0)).toEqual([
+      'Nothing done for it or against it this week: likely pays least',
+      'Ours, nothing done there',
+    ]);
+  });
+});
+
 describe('what is different', () => {
   const { first, next } = listed(trips);
   const of = (trip: Trip, here: string | null = null) =>
@@ -359,7 +396,7 @@ describe('what is different', () => {
       'Nearest: you are in it',
     );
     expect(of(named('LHS 350'))).toBe('Nearest');
-    expect(of(named('LHS 2661'))).toBe('Under attack');
+    expect(of(named('LHS 2661'))).toBe('Hard pressed');
     expect(of(named('59 Virginis'))).toBe('Nearer, and pays less');
     expect(of(named('Meliae'))).toBe('Pays less');
     expect(of(named('Ross 1047'))).toBe('Least sure: an old price');

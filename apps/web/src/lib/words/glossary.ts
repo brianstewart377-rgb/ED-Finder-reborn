@@ -351,9 +351,9 @@ export const GLOSSARY = {
     'How much is left in the rocks of a ring: pristine is the most, then major, common, low and depleted. With less in the rocks, the hold likely takes longer to fill.',
     'mining',
   ),
-  'under-attack': entry(
-    'Under attack, quiet',
-    'How much other powers did against the system this week, set against what was done for it. From half and 10,000 points we call it under attack, below a tenth quiet. Where the line is, is our guess.',
+  'hard-pressed': entry(
+    'Hard pressed, well ahead',
+    'How much was done against the system this week, set against what was done for it. From half and 10,000 points: hard pressed. Below a tenth: well ahead. The lines are our guess. It need not be a rival’s work.',
     'mining',
   ),
 

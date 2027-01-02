@@ -258,7 +258,7 @@ export function difference(
   if (trip.free && !first.free) return 'A free system to win';
   if (nearest) return 'Nearest';
   if (trip.stands === 'attacked' && first.stands !== 'attacked')
-    return 'Under attack';
+    return 'Hard pressed';
   if (middle(trip.merits) >= middle(first.merits) * 0.95)
     return 'About as good';
   if (trip.stands === 'unknown' && trip.merits[1] >= first.merits[0])

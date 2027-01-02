@@ -75,8 +75,8 @@ describe('the glossary', () => {
     expect(says('fortified')).toContain(`within ${REACH_LY.Fortified} ly`);
     expect(Object.keys(REACH_LY)).not.toContain('Exploited');
     expect([ATTACKED_FROM, QUIET_BELOW]).toEqual([0.5, 0.1]);
-    expect(says('under-attack')).toContain(
-      `From half and ${figure(ATTACKED_AT_LEAST)} points we call it under attack, below a tenth quiet`,
+    expect(says('hard-pressed')).toContain(
+      `From half and ${figure(ATTACKED_AT_LEAST)} points: hard pressed. Below a tenth: well ahead.`,
     );
 
     expect(life.bonus.multiplier).toBe(5);

@@ -22,7 +22,7 @@
     demandWords,
     holdsWords,
     isPoor,
-    HOW_IT_STANDS,
+    howItStands,
     lsWords,
     meritWords,
     NO_SALE,
@@ -286,9 +286,9 @@
       {:else if stands !== 'free'}
         {@render line(
           stands === 'attacked',
-          HOW_IT_STANDS[stands],
+          howItStands(trip),
           'guess',
-          `Frontier pays up to 30% more where a system was attacked in the last 24 hours, and 20% less where nobody did that. Here only the week is known: ${theWeek}.`,
+          `Frontier writes that it goes by what was done against the system in the last 24 hours. Measured in one member's sales. In a strong system much of it is likely the game's own charge, and no rival's work. Here only the week is known: ${theWeek}.`,
         )}
       {/if}
       {@render line(
@@ -610,6 +610,14 @@
     gap: 0.5rem;
     align-items: center;
   }
+  /* What the two stops are, under their key: no wider than it need be. */
+  .acts:has(> :global(.go)) {
+    align-items: flex-start;
+  }
+  .acts > :global(.go) {
+    max-width: 17rem;
+    margin-block: 0;
+  }
   .not-known {
     display: flex;
     flex-wrap: wrap;
@@ -687,6 +695,12 @@
       padding-inline: 0.5rem;
     }
     .acts > :global(.next-in-edmc) {
+      padding-inline: 0;
+    }
+    .acts > :global(.go) {
+      flex: 1 1 100%;
+      justify-items: stretch;
+      max-width: none;
       padding-inline: 0;
     }
     .acts > :global(.next-in-edmc > .kit-key) {

@@ -99,7 +99,7 @@ describe('Mining for merits', () => {
     cy.get('[data-testid="best-mine"]').within(() => {
       cy.contains('h2', 'LHS 2661');
       cy.contains('38,600');
-      cy.contains('Under attack: likely pays');
+      cy.contains('Hard pressed this week: likely pays');
     });
     nothingScrollsSideways();
     // Words on metal and on screens, in both looks.
@@ -113,9 +113,9 @@ describe('Mining for merits', () => {
     cy.reload();
     cy.get('[data-testid="best-mine"]').contains('h2', 'LHS 2661');
     // The seven keys, the look and two names: in one row or in two, and nothing in the
-    // header lies over its neighbour.
+    // header lies over its neighbour. The scroll bar takes its part of the width.
     for (const look of ['hud', 'steel'])
-      for (const width of [1_079, 1_085, 1_095, 1_101, 1_240]) {
+      for (const width of [1_085, 1_101, 1_114, 1_129, 1_240]) {
         cy.viewport(width, 800);
         cy.document().then((page) => {
           page.documentElement.dataset.look = look;
@@ -127,12 +127,19 @@ describe('Mining for merits', () => {
           expect(parts.length).to.be.greaterThan(3);
           for (const [at, one] of parts.entries())
             for (const other of parts.slice(at + 1)) {
-              const [a, b] = [one, other].map((part) =>
-                part.getBoundingClientRect(),
+              // What is in a part can stand out of it.
+              const [all, others] = [one, other].map((part) =>
+                [part, ...part.querySelectorAll('*')]
+                  .map((each) => each.getBoundingClientRect())
+                  .filter((at) => at.width > 1 && at.height > 1),
               );
-              const over =
-                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
-                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+              const over = all.some((a) =>
+                others.some(
+                  (b) =>
+                    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1,
+                ),
+              );
               expect(
                 over,
                 `${width} wide, ${look}: "${one.textContent?.trim()}" over "${other.textContent?.trim()}"`,

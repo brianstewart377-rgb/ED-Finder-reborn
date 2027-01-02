@@ -139,22 +139,41 @@ const whyUnsure = ({ old, load, reachOpen }: Trip): string =>
         ? 'its price is older than a week'
         : 'it is left out of the list';
 
-export const HOW_IT_STANDS: Readonly<Record<Exclude<Stands, 'free'>, string>> =
-  {
-    attacked: 'Under attack: likely pays best',
-    quiet: 'Quiet: likely pays least',
-    unknown: 'Whether it is under attack is not known: both ends are shown',
-  };
+const HOW_IT_STANDS: Readonly<Record<Exclude<Stands, 'free'>, string>> = {
+  attacked: 'Hard pressed this week: likely pays best',
+  quiet: 'Well ahead this week: likely pays least',
+  unknown: 'Whether it is hard pressed is not known: both ends are shown',
+};
 
-/** In a few words, beside another one: "Ours, under attack". */
-export const standsShort = (stands: Stands): string =>
-  stands === 'attacked'
-    ? 'Ours, under attack'
-    : stands === 'quiet'
-      ? 'Ours, quiet'
-      : stands === 'unknown'
-        ? 'Ours'
-        : 'Free';
+/** Nothing was done there this week, for it or against it: that is no lead. */
+const nothingDone = ({ stands, mine }: Trip): boolean =>
+  stands === 'quiet' && !mine.reinforcement;
+
+/** How one of ours stands this week, in a line. */
+export const howItStands = (trip: Trip): string =>
+  trip.stands === 'free'
+    ? ''
+    : nothingDone(trip)
+      ? 'Nothing done for it or against it this week: likely pays least'
+      : HOW_IT_STANDS[trip.stands];
+
+/** In two or three words, before a figure. */
+export const inShort = (trip: Trip): string =>
+  trip.stands === 'attacked'
+    ? 'Hard pressed'
+    : nothingDone(trip)
+      ? 'Nothing done for it or against it'
+      : 'Well ahead';
+
+/** In a few words, beside another one: "Ours, hard pressed". */
+export const standsShort = (trip: Trip): string =>
+  trip.stands === 'free'
+    ? 'Free'
+    : trip.stands === 'unknown'
+      ? 'Ours'
+      : nothingDone(trip)
+        ? 'Ours, nothing done there'
+        : `Ours, ${inShort(trip).toLowerCase()}`;
 
 /** What the port does with what they bring. */
 export function demandWords({ load, port }: Trip): {
@@ -248,7 +267,7 @@ export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
   if (ours.stands === 'unknown' && moreMerits(atLeast))
     return {
       say: 'Sell in ours.',
-      why: `If ours is quiet, the free system promises ${moreMerits(atLeast)}${money}. If it is under attack, ${moreMerits(atBest) ? `only ${moreMerits(atBest)}` : 'no more'}. Nobody knows which, and what a free system pays is worked out: ${NO_SALE}.`,
+      why: `If ours is well ahead, the free system promises ${moreMerits(atLeast)}${money}. If it is hard pressed, ${moreMerits(atBest) ? `only ${moreMerits(atBest)}` : 'no more'}. Nobody knows which, and what a free system pays is worked out: ${NO_SALE}.`,
     };
   return {
     say: 'Sell in ours.',
