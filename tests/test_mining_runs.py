@@ -329,8 +329,10 @@ def test_nobody_gets_another_members_and_only_a_linked_commanders_are_taken(site
         # Another member's newer run does not stand in the place of theirs.
         assert len((await at.ask(RUNS, most=1))["runs"]) == 1 and mine["older"] is theirs["older"] is None
         # The rate of each is that of their own one run.
-        for who, runs in (("mine", mine), ("theirs", theirs)):
-            assert [(one["credits_a_merit"], one["runs"]) for one in (await at.ask(RATES, who=who))["rates"]] == [(runs["runs"][0]["credits_a_merit"], 1)]
+        for who, runs, fid in (("mine", mine, MY_FID), ("theirs", theirs, THEIR_FID)):
+            rates = await at.ask(RATES, who=who)
+            assert [(one["credits_a_merit"], one["runs"]) for one in rates["rates"]] == [(runs["runs"][0]["credits_a_merit"], 1)]
+            assert [one["journal_fid"] for one in rates["ranks"]] == [fid]
         refused = [(await at.send(the_run(), fid=THEIR_FID)).status_code, (await at.send(the_run(), fid="F1")).status_code,
                    (await at.send(the_run(), key="edfp_nobodys")).status_code]
         nobody = [(await at.client.request(how, address)).status_code for how, address in (("GET", RUNS), ("GET", RATES), ("DELETE", RUNS))]
