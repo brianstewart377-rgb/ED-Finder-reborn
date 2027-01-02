@@ -811,6 +811,31 @@ describe('Find by economy on the Explore page', () => {
       expect(findStart().claimable).toBe(true);
     });
 
+    it('asks once, and not again and again, for the most ground while nobody knows', async () => {
+      vi.mocked(api.findByEconomy).mockImplementation(async (request) => {
+        if (request.claimable)
+          throw new api.ApiError(503, '/api/find/economy', {
+            detail: 'What can be claimed now is not worked out yet.',
+          });
+        return answerTo({ ...request, size: 10 });
+      });
+      // This search has the address that Find is opened with.
+      open('by=economy');
+      await fireEvent.click(
+        await screen.findByRole('button', { name: /^Not sure yet/u }),
+      );
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-claims-not-known]'),
+        ).not.toBeNull(),
+      );
+      expect(address()).toBe('?by=economy');
+      expect(asked().map(({ claimable }) => claimable ?? false)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
     it('shows every system, and why, while nobody knows which can be claimed', async () => {
       vi.mocked(api.findByEconomy).mockImplementation(async (request) => {
         if (request.claimable)
