@@ -7,22 +7,22 @@ import type {
   MiningRing,
   MiningWay,
 } from '$lib/api/client';
-import { NO_RATES, type OwnRate, type OwnRates, type RateOf } from './my-rates';
+import { NO_RATES, type OwnRate, type OwnRates } from './my-rates';
 import {
-  ATTACKED_AT_LEAST,
-  ATTACKED_FROM,
   BESIDE_THE_MAIN,
   CORE,
   CREDITS_A_MERIT,
-  CREDITS_A_MERIT_FREE,
+  FAR_PAST,
+  freeAtLeast,
   GOODS_WITHOUT_A_HOTSPOT,
   LASER,
+  PAST_ITS_LEVEL,
   PRICE_HOLDS_AT,
-  QUIET_BELOW,
 } from './rates';
 
-/** How it goes for a system this week: `free` is one that nobody holds. */
-export type Stands = 'attacked' | 'quiet' | 'unknown' | 'free';
+/** How strongly a system is held, as far as the rate goes by it: `near` its level, `past`
+ * it or `far` past it. `free` is one that nobody holds. */
+export type Stands = 'near' | 'past' | 'far' | 'unknown' | 'free';
 
 const DAY_MS = 24 * 3_600_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -36,38 +36,23 @@ export const weekBegan = (now: number): number =>
 export const isLastWeeks = (seenAt: string | null, now: number): boolean =>
   seenAt === null || !(Date.parse(seenAt) >= weekBegan(now));
 
-/** What is done for a system begins at nothing when the week does (so it was in 42 of 43
- * sightings of its first 12 hours). What is done against it does not, in the
- * stronger ones. So of what was seen on the first day the share of the two says nothing,
- * either way, and no sale of a first day is known. */
-const isFirstDays = (seenAt: string | null): boolean => {
-  const then = Date.parse(seenAt ?? '');
-  return then - weekBegan(then) < DAY_MS;
-};
+/** THE RULE of what a system's progress can be. Below 0 is real: it is short of its
+ * level. The game writes that as a huge number, its points taken from 2 to the power of
+ * 32, and Spansh's file has it as a number below 0: seven systems of the whole galaxy on
+ * 2 January 2027, all Exploited, each a clean figure of six decimals once 12,271.335 is
+ * put back. What is a whole level below, or the huge number itself, says nothing. Above 1
+ * there is no end to speak of: Strongholds of 3 to 5 are real. */
+const LEAST_PROGRESS = -1;
+const MOST_PROGRESS = 100;
+export const isProgress = (progress: number | null): progress is number =>
+  progress !== null && progress >= LEAST_PROGRESS && progress <= MOST_PROGRESS;
 
-/** Whether it is hard pressed, by the week's figures. Between the two, or where they
- * are from last week, that is not known, and both ends are shown. The EDMC plugin has
- * the same rule (edfinder_mining.py, under_attack). */
-export function standsOf(
-  of: Readonly<{
-    reinforcement: number | null;
-    undermining: number | null;
-    power_seen_at: string | null;
-  }>,
-  now: number,
-): Exclude<Stands, 'free'> {
-  const { reinforcement: gained, undermining: lost } = of;
-  if (
-    gained === null ||
-    lost === null ||
-    isLastWeeks(of.power_seen_at, now) ||
-    isFirstDays(of.power_seen_at)
-  )
-    return 'unknown';
-  if (lost === 0 || lost < gained * QUIET_BELOW) return 'quiet';
-  return lost >= ATTACKED_AT_LEAST && lost >= gained * ATTACKED_FROM
-    ? 'attacked'
-    : 'unknown';
+export function standsOf({
+  control_progress,
+}: Readonly<{ control_progress: number | null }>): Exclude<Stands, 'free'> {
+  if (!isProgress(control_progress)) return 'unknown';
+  if (control_progress < PAST_ITS_LEVEL) return 'near';
+  return control_progress < FAR_PAST ? 'past' : 'far';
 }
 
 export interface InTheHold {
@@ -182,35 +167,70 @@ export function loadsOf(
   return found;
 }
 
-/** From the least to the most: the same where it is known how the system stands. */
+/** From the least to the most: the same where there is one rate. */
 export type Merits = readonly [number, number];
 
 /** How many credits give one merit, and whose sales say so. */
 export interface Rate {
-  of: RateOf;
+  /** `floor`: not measured, and at least so many merits. */
+  of: 'usual' | 'less' | 'floor';
   credits: number;
   /** The member's own; null where it is the page's figure. */
   own: OwnRate | null;
 }
-const OURS = { ...CREDITS_A_MERIT, free: CREDITS_A_MERIT_FREE } as const;
+const { usual, less } = CREDITS_A_MERIT;
+const USUAL: Rate = { of: 'usual', credits: usual, own: null };
+const LESS: Rate = { of: 'less', credits: less, own: null };
+const asRate = (own: OwnRate): readonly Rate[] => [
+  { of: 'usual', credits: own.credits, own },
+];
 
-/** What a sale in that system goes by: one rate, or both where it is not known how the
- * system stands. */
+/** THE TABLE of what a sale goes by: one rate, or both where nobody has sold so. The
+ * usual was paid near the level at a rank of up to 69, and less far past it at a rank from
+ * 89: each of the two alone is not known. A rank that is not known counts as a low one,
+ * and the page says so. The member's own sales go before all of it. The EDMC plugin has
+ * the same table (edfinder_mining.py), and both tests the same 35 cases. */
 export function ratesFor(
   stands: Stands,
   system = '',
   own: OwnRates = NO_RATES,
 ): readonly Rate[] {
-  const each =
-    stands === 'unknown' ? (['quiet', 'attacked'] as const) : [stands];
-  return each.map((of) => {
-    const theirs = own(of, system);
-    return { of, credits: theirs?.credits ?? OURS[of], own: theirs };
-  });
+  const { high } = own;
+  if (stands === 'free') {
+    const sold = own.here('free', system) ?? own.elsewhere('free');
+    const least = freeAtLeast(high ? less : usual);
+    return sold ? asRate(sold) : [{ of: 'floor', credits: least, own: null }];
+  }
+  const alike =
+    stands === 'near'
+      ? high
+        ? 'high-rank'
+        : 'usual'
+      : stands === 'far' && high
+        ? 'far-past'
+        : null;
+  const sold = own.here('own', system) ?? (alike && own.elsewhere(alike));
+  if (sold) return asRate(sold);
+  if (alike === 'usual') return [USUAL];
+  return alike === 'far-past' ? [LESS] : [LESS, USUAL];
 }
-/** They have sold so themselves: it is measured, each end of it. */
-export const isOwn = (rates: readonly Rate[]): boolean =>
-  rates.every(({ own }) => own !== null);
+/** In another power's system: nobody has a figure but who has sold in one. */
+export function ratesForAnothers(
+  system: string,
+  own: OwnRates,
+): readonly Rate[] {
+  const sold = own.here('anothers', system) ?? own.elsewhere('anothers');
+  // Without one it is only to weigh one good against another, and never shown.
+  return sold ? asRate(sold) : [USUAL];
+}
+/** They have sold so themselves. */
+export const isOwn = ([rate]: readonly Rate[]): boolean => rate.own !== null;
+/** It pays the usual, as far as anybody knows. */
+export const isUsual = (rates: readonly Rate[]): boolean =>
+  rates.length === 1 && rates[0].of === 'usual' && !isOwn(rates);
+/** Not measured: what it gives is at least that, and no more is known. */
+export const isFloor = ([rate]: readonly Rate[]): boolean =>
+  rate.of === 'floor';
 
 /** Credits for one merit, the dearest first. */
 export const creditsAMerit = (
@@ -226,5 +246,9 @@ export const toHundreds = (merits: number): number =>
 
 export const meritsFor = (credits: number, rates: readonly Rate[]): Merits => {
   const [dear, cheap] = creditsAMerit(rates);
+  if (isFloor(rates)) {
+    const least = Math.floor(credits / dear / 100) * 100;
+    return [least, least];
+  }
   return [toHundreds(credits / dear), toHundreds(credits / cheap)];
 };

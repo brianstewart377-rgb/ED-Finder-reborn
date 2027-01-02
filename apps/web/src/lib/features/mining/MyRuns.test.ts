@@ -84,7 +84,7 @@ describe('My runs', () => {
     expect(last).toHaveTextContent('16,632');
     expect(last).toHaveTextContent('192 t for 42.1 M credits');
     expect(last).toHaveTextContent(
-      /LHS 2661 was hard pressed then\.\s*One merit for 2,480 credits\./u,
+      /LHS 2661 was a Stronghold then, and had 72% of what its level holds\.\s*One merit for 2,480 credits\./u,
     );
     const rows = within(last)
       .getAllByRole('row')
@@ -96,6 +96,28 @@ describe('My runs', () => {
       'Samarium12 t0.3 M126',
       'Painitehad been on a carrier8 t0.8 Mnone',
     ]);
+  });
+  it('says at least, where of some of it the merits are not known', async () => {
+    const [first] = runs.runs;
+    const [, ...rest] = first.sales;
+    theRuns.mockResolvedValue({
+      ...runs,
+      all: { ...runs.all, merits_not_known: 0 },
+      runs: [
+        {
+          ...first,
+          merits: 1_870,
+          sales: [{ ...first.sales[0], merits: null }, ...rest],
+        },
+        ...runs.runs.slice(1),
+      ],
+    });
+    show();
+    expect(await screen.findByTestId('last-run')).toHaveTextContent(
+      /Merits, at least\s*1,870/u,
+    );
+    // And of all of them only where it is so.
+    expect(document.body).toHaveTextContent('In all: 5 runs, 54,228 merits.');
   });
   it('says not known, and no figure, where no merits are known of any of it', async () => {
     const sales = (merits: number | null) =>
@@ -136,14 +158,15 @@ describe('My runs', () => {
         .map((one) => one.querySelector('summary')!.textContent);
     expect(lines()).toHaveLength(3);
     expect(lines()[0]).toMatch(
-      /Meliae\s*30 December 2026 · Test Commander Two · well ahead then · 180 t\s*8,741/u,
+      /Meliae\s*30 December 2026 · Test Commander Two · 180 t\s*13,539/u,
     );
     expect(lines()[1]).toMatch(/Ross 1047.*a free system/su);
     expect(lines()[2]).toMatch(/Test Commander Two · 102 t.*at least 943/su);
     expect(before).toHaveTextContent(
-      'Sold at Crackrock Cavern. Whether it was hard pressed is not known.',
+      'Sold at Crackrock Cavern. LHS 2661 was a Stronghold then. How strongly it was held is not known.',
     );
-    expect(before).toHaveTextContent('In all: 5 runs, 49,430 merits.');
+    // Of one sale it is not known what it gave.
+    expect(before).toHaveTextContent('In all: 5 runs, at least 54,228 merits.');
     await fireEvent.click(
       within(before).getByRole('button', { name: 'Show older ones' }),
     );
@@ -158,12 +181,15 @@ describe('My runs', () => {
     const own = await screen.findByTestId('own-rates');
     await waitFor(() =>
       expect(own).toHaveTextContent(
-        /Ours, hard pressed\s*2,4802 runs: 2,480 to 2,520/u,
+        /In LHS 2661\s*2,5013 runs: 2,480 to 2,520/u,
       ),
     );
-    expect(own).toHaveTextContent(/Ours, well ahead\s*3,9501 run/u);
     expect(own).toHaveTextContent(
-      /Another power's\s*not from you yetnobody has a figure/u,
+      /In a system of your power\s*2,5203 runs: 2,480 to 2,550/u,
+    );
+    expect(own).not.toHaveTextContent(/rank 85|far past/u);
+    expect(own).toHaveTextContent(
+      /In another power's system\s*not from you yetnobody has a figure/u,
     );
     expect(own).not.toHaveTextContent('Edmund Mahon');
   });
@@ -180,7 +206,7 @@ describe('My runs', () => {
       await screen.findByRole('heading', { name: 'Yuri Grom' }),
     ).toBeVisible();
     expect(screen.getByTestId('own-rates')).toHaveTextContent('1,700');
-    expect(screen.getByTestId('own-rates')).toHaveTextContent('2,480');
+    expect(screen.getByTestId('own-rates')).toHaveTextContent('2,520');
   });
   it('names nobody where there is one commander', async () => {
     theRuns.mockResolvedValue({

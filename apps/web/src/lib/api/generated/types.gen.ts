@@ -6611,6 +6611,28 @@ export type MiningPort = {
 };
 
 /**
+ * MiningRank
+ */
+export type MiningRank = {
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
+    /**
+     * Rank
+     */
+    rank: number;
+    /**
+     * At
+     */
+    at: string;
+};
+
+/**
  * MiningRate
  */
 export type MiningRate = {
@@ -6621,7 +6643,7 @@ export type MiningRate = {
     /**
      * Stood
      */
-    stood: 'hard-pressed' | 'well-ahead' | 'free' | 'anothers';
+    stood: 'usual' | 'high-rank' | 'far-past' | 'free' | 'anothers';
     /**
      * Credits A Merit
      */
@@ -6649,13 +6671,17 @@ export type MiningRate = {
  */
 export type MiningRateHere = {
     /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
      * Power
      */
     power: string;
     /**
      * Stood
      */
-    stood: 'hard-pressed' | 'well-ahead' | 'free' | 'anothers';
+    stood: 'own' | 'free' | 'anothers';
     /**
      * Credits A Merit
      */
@@ -6676,10 +6702,6 @@ export type MiningRateHere = {
      * Newest At
      */
     newest_at: string;
-    /**
-     * System Id64
-     */
-    system_id64: string;
 };
 
 /**
@@ -6754,7 +6776,7 @@ export type MiningRun = {
     /**
      * Stood
      */
-    stood: 'hard-pressed' | 'well-ahead' | 'not-known' | 'free' | 'anothers';
+    stood: 'own' | 'free' | 'anothers';
     /**
      * Holder
      */
@@ -6771,6 +6793,10 @@ export type MiningRun = {
      * Done Against
      */
     done_against: number | null;
+    /**
+     * Progress
+     */
+    progress: number | null;
     /**
      * Tons
      */
@@ -6927,6 +6953,10 @@ export type MiningTotals = {
      * Merits
      */
     merits: number;
+    /**
+     * Merits Not Known
+     */
+    merits_not_known?: number;
 };
 
 /**
@@ -6975,6 +7005,10 @@ export type MyMiningRates = {
      * Here
      */
     here: Array<MiningRateHere>;
+    /**
+     * Ranks
+     */
+    ranks: Array<MiningRank>;
 };
 
 /**

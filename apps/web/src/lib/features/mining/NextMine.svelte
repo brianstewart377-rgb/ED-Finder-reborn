@@ -7,7 +7,15 @@
   import type { HelpTile } from './help-words';
   import { jumpsTo, type Trip } from './order';
   import RingedPlanet from './RingedPlanet.svelte';
-  import { howItStands, inShort, lsWords, meritWords, padWords } from './words';
+  import { isFloor } from './sum';
+  import {
+    bigMerits,
+    holdWords,
+    lsWords,
+    mayPayLess,
+    padWords,
+    PLAYERS_REPORT,
+  } from './words';
 
   let {
     trip,
@@ -36,17 +44,17 @@
 
   const system = $derived(trip.mine.system);
   const main = $derived(trip.load.goods[0]);
+  const big = $derived(bigMerits(trip));
   const against = $derived.by((): string => {
-    if (trip.free || trip.stands === 'free')
-      return `Sold in ${trip.free?.system.name}, which is free.`;
-    if (trip.stands === 'unknown')
-      return 'Whether it is hard pressed is not known.';
-    if (first.merits[0] !== first.merits[1]) return `${howItStands(trip)}.`;
-    const how = inShort(trip);
+    if (trip.free) return `Sold in ${trip.free.system.name}, which is free.`;
+    const less = mayPayLess(trip);
+    if (less) return `${less}.`;
+    // Beside two ends, or what nobody has measured, there is nothing to count by.
+    if (first.merits[0] !== first.merits[1] || isFloor(first.rates)) return '';
     const more = trip.merits[0] - first.merits[0];
     return more === 0
-      ? `${how}, and as many as the first.`
-      : `${how}: ${figure(Math.abs(more))} ${more < 0 ? 'fewer' : 'more'} than the first.`;
+      ? 'As many as the first.'
+      : `${figure(Math.abs(more))} ${more < 0 ? 'fewer' : 'more'} than the first.`;
   });
 </script>
 
@@ -70,8 +78,11 @@
         {#if help.way !== null}<p class="big">
             <strong>{figure(help.way)}%</strong> of the way
           </p>
+        {:else if help.week && help.week.done + help.week.against === 0}<p>
+            Nobody has touched it this week.
+          </p>
         {:else if help.week}<p class="big">
-            <strong>{figure(help.week.done)}</strong> for,
+            <strong>{figure(help.week.done)}</strong> points for it,
             <strong class:bad={help.week.against > help.week.done}
               >{figure(help.week.against)}</strong
             > against
@@ -80,16 +91,12 @@
         {#if trip.free}<p>
             Sold in {trip.free.system.name}, which is free.
           </p>{/if}
-        {#if help.merits}<p>
-            A full hold: {trip.load.holds ? 'about' : 'up to'}
-            {meritWords(trip.merits)} merits.
-          </p>{/if}
+        {#if help.merits}<p>{holdWords(trip)}</p>{/if}
       {:else}<p class="big">
-          {trip.load.holds ? '' : 'up to '}<strong
-            >{meritWords(trip.merits)}</strong
-          > merits
+          {big[0]}<strong>{big[1]}</strong>{big[2]}
         </p>
-        <p>{against}</p>{/if}
+        {#if against}<p>{against}</p>{/if}
+        {#if isFloor(trip.rates)}<p>Not measured. {PLAYERS_REPORT}</p>{/if}{/if}
       <p>
         {trip.load.goods.map(({ name }) => name).join(', ')}{trip.load.core
           ? ', core'

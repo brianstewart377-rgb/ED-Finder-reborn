@@ -1,7 +1,7 @@
 """A member's own mining runs and their own rates, for the Mining page (edfinder_api/mining_sales.py):
 
 - ``GET /api/v1/mining/my-runs``: what each run was sold for and gave, the newest first;
-- ``GET /api/v1/mining/my-rates``: their credits for one merit, by how the system stood;
+- ``GET /api/v1/mining/my-rates``: their credits for one merit, in each system and in all that are alike;
 - ``DELETE /api/v1/mining/my-runs``: delete all of it.
 
 For the member who is signed in, and of theirs alone.
@@ -67,12 +67,14 @@ class MiningRun(_Model):
     station: str
     power: str
     rank: int | None
-    # How the system stood when they arrived, and the figures it goes by.
+    # Whose system it was when they arrived: of the power they were pledged to, nobody's, or another power's. And the game's own figures.
     stood: mining_sales.Stood
     holder: str | None
     state: str | None
     done_for: int | None
     done_against: int | None
+    # From its level to the next, 1 for all of it; below 0 it was short of its level. None: not known.
+    progress: float | None
     tons: int
     credits: int
     # Of the sales of which it is known.
@@ -88,6 +90,8 @@ class MiningTotals(_Model):
     tons: int
     credits: int
     merits: int
+    # Of so many sales it is not known what they gave: ``merits`` is then the least.
+    merits_not_known: int = 0
 
 
 class MyMiningRuns(_Model):
@@ -103,7 +107,9 @@ class MyMiningRuns(_Model):
 class MiningRate(_Model):
     # The power they were pledged to: a rate learnt under one says nothing of another.
     power: str
-    stood: Literal["hard-pressed", "well-ahead", "free", "anothers"]
+    # Of a system of their own power: near its level, the same by a member of rank 85 and more, or far past it by such a member. Runs
+    # that fit none of these are in ``here`` alone.
+    stood: mining_sales.Alike
     # The middle one of the newest runs, and the least and the most of them.
     credits_a_merit: int = Field(ge=0)
     least: int = Field(ge=0)
@@ -112,16 +118,32 @@ class MiningRate(_Model):
     newest_at: datetime
 
 
-class MiningRateHere(MiningRate):
+class MiningRateHere(_Model):
     system_id64: str
+    power: str
+    stood: mining_sales.Stood
+    credits_a_merit: int = Field(ge=0)
+    least: int = Field(ge=0)
+    most: int = Field(ge=0)
+    runs: int = Field(ge=1)
+    newest_at: datetime
+
+
+class MiningRank(_Model):
+    power: str
+    journal_fid: str
+    rank: int = Field(ge=0)
+    at: datetime
 
 
 class MyMiningRates(_Model):
     ready: bool
-    # By the power and how the system stood. One that is not here they have no sure sale of.
+    # By the power and which systems are alike. One that is not here they have no sure sale of.
     rates: list[MiningRate]
     # The same in each system they sold in, the newest first: it goes before the one above there.
     here: list[MiningRateHere]
+    # The newest rank that their sales say, of each commander in each power.
+    ranks: list[MiningRank]
 
 
 async def _member(request: Request) -> uuid.UUID:
@@ -141,7 +163,7 @@ def _run(sales: list[mining_sales.Text], names: dict[int, str]) -> MiningRun:
         market_id=str(first["market_id"]), station=first["station_name"], power=first["power"],
         rank=max((sale["power_rank"] for sale in sales if sale["power_rank"] is not None), default=None),
         stood=mining_sales.stood(first), holder=first["holder"], state=first["power_state"], done_for=first["done_for"],
-        done_against=first["done_against"], tons=sum(sale["tons"] for sale in sales), credits=sum(sale["credits"] for sale in sales),
+        done_against=first["done_against"], progress=first["progress"], tons=sum(sale["tons"] for sale in sales), credits=sum(sale["credits"] for sale in sales),
         merits=merits, credits_a_merit=round(sum(sale["credits"] for sale in paid) / merits) if merits else None,
         sales=[MiningSale(
             at=sale["sold_at"], good=sale["good"], name=sale["good_name"] or sale["good"].capitalize(), tons=sale["tons"], credits=sale["credits"],
@@ -188,7 +210,7 @@ async def get_my_mining_runs(
 @limiter.limit("60/minute")
 async def get_my_mining_rates(request: Request, response: Response,
                               pool: asyncpg.Pool = Depends(get_readonly_pool)) -> MyMiningRates:
-    """The member's own credits for one merit, by how the system stood, from their own sales."""
+    """The member's own credits for one merit, in each system and in all that are alike, from their own sales."""
     account = await _member(request)
     response.headers.update(PRIVATE)
 
@@ -197,10 +219,11 @@ async def get_my_mining_rates(request: Request, response: Response,
                 "newest_at": rate.newest_at}
 
     async def ask(conn: asyncpg.Connection) -> MyMiningRates:
-        rates, here = await mining_sales.my_rates(conn, account)
-        return MyMiningRates(ready=True, rates=[MiningRate(**said(one)) for one in rates],
-                             here=[MiningRateHere(**said(one.rate), system_id64=str(one.system)) for one in here])
-    return await _in_time(pool, ask, MyMiningRates(ready=False, rates=[], here=[]))
+        found = await mining_sales.my_rates(conn, account)
+        return MyMiningRates(ready=True, rates=[MiningRate(**said(one)) for one in found.rates],
+                             here=[MiningRateHere(**said(one.rate), system_id64=str(one.system)) for one in found.here],
+                             ranks=[MiningRank(**dict(one)) for one in found.ranks])
+    return await _in_time(pool, ask, MyMiningRates(ready=False, rates=[], here=[], ranks=[]))
 
 
 @router.delete("/my-runs", status_code=204, operation_id="deleteMyMiningRuns")

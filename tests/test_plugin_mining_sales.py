@@ -2,8 +2,8 @@
 
 What must hold: what each good gave is what the game's own line said, or less where the total rose by less; a line
 that is not a sale's, a weekly reward say, is given to none, also in the same second; a sale that no line came for
-says so and takes no later line; what a visit gave is kept on this PC once, by whose system it was and how hard pressed
-that was, and takes the place of the measured figures; and nothing of it is sent.
+says so and takes no later line; what a visit gave is kept on this PC once, by the system and by what it can say of others,
+and takes the place of the measured figures; and nothing of it is sent.
 
 The lines are real (tests/fixtures/mining), but where a test says that one is made up.
 """
@@ -75,7 +75,7 @@ def test_each_good_of_the_real_run_has_what_the_game_gave_for_it():
     one.one.look()
     one.one.look()
     assert [(note.title, note.words, note.colour) for note in one.notes] == [("+10,754 merits", "247 t, 28 M credits", panels.GREEN)]
-    assert json.loads(one.config.saved[mining.SALES_SETTING]) == [[mining.seconds_of(SALES[0]["timestamp"]), 1, "attacked", 27_715_095, 10_754, 7]]
+    assert json.loads(one.config.saved[mining.SALES_SETTING]) == [[mining.seconds_of(SALES[0]["timestamp"]), 1, "usual", 27_715_095, 10_754, 7]]
 
 
 def test_while_there_is_more_to_sell_that_leads():
@@ -199,7 +199,7 @@ def test_the_note_is_for_the_one_edmc_follows_and_for_what_is_new():
 
 
 def test_what_is_usual_is_what_their_own_sales_gave():
-    config = FakeConfig(**{mining.SALES_SETTING: "[[1.0, 9, \"attacked\", 8000000, 10000, 3]]"})
+    config = FakeConfig(**{mining.SALES_SETTING: "[[1.0, 9, \"usual\", 8000000, 10000, 3]]"})
     one = started(config=config).mined(platinum=20).say(DOCKED, sold(), gained(400))
     assert rows(one)[0][2] in ("waiting", "none came"), "5,000 credits for one is six times what they ever had"
     one.say(sold(), gained(2_400))
@@ -253,7 +253,7 @@ def sells(one, place, merits, tons=10, price=200_000):
     return one.say(place).mined(platinum=tons).say(DOCKED, sold("platinum", tons, price), gained(merits), LEFT)
 
 
-QUIET = {"PowerplayStateUndermining": 0}
+PAST, FAR = {"PowerplayStateControlProgress": 2.0}, {"PowerplayStateControlProgress": 3.5}
 
 
 def foretold(folder, one, place, tons=100):
@@ -267,20 +267,20 @@ def foretold(folder, one, place, tons=100):
 
 def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
     one = started(folder=tmp_path)
-    here, like_it, quiet, other = system(), system(2, "Achenar", 5.0), system(3, "Sol", 6.0, **QUIET), system(4, "Wolf 359", 7.0, ControllingPower=THEM)
+    here, like_it, past, other = system(), system(2, "Achenar", 5.0, PowerplayState="Exploited"), system(3, "Sol", 6.0, **PAST), system(4, "Wolf 359", 7.0, ControllingPower=THEM)
     sells(one, here, 800)
     assert foretold(tmp_path, one, here) == ["All 100 t: 22 M, about 8,800 merits", "By your own sales here: 1 merit for 2,500 credits."]
     assert foretold(tmp_path, one, like_it)[1] == "By your own sales in systems like this: 1 merit for 2,500 credits."
-    # Nothing is known yet of a quiet one, and between the two their own stands beside the measured one.
-    assert foretold(tmp_path, one, quiet)[1].startswith("Well ahead this week: likely pays least. 1 merit for 4,100 credits.")
-    between = system(6, "Lave", 9.0, PowerplayStateUndermining=5_000)
-    assert foretold(tmp_path, one, between)[1] == "1 merit for 2,500 credits if hard pressed this week, 4,100 if well ahead. By your own sales."
-    sells(one, quiet, 500)
+    # Of one that is past its level that says nothing, and what such a one gave says it of that one alone.
+    for place in (past, system(6, "Lave", 9.0, PowerplayStateControlProgress=None)):
+        assert foretold(tmp_path, one, place)[1].endswith("may pay less. 1 merit for 2,560 to 4,100 credits. Measured in one member's sales.")
+    sells(one, past, 500)
     sells(one, other, 1_000)
-    assert foretold(tmp_path, one, quiet)[1] == "By your own sales here: 1 merit for 4,000 credits."
+    assert foretold(tmp_path, one, past)[1] == "By your own sales here: 1 merit for 4,000 credits."
+    assert foretold(tmp_path, one, system(7, "Ross 128", 9.0, **PAST))[1].startswith(mining.PAST)
     assert foretold(tmp_path, one, other) == ["All 100 t: 22 M, about 11,000 merits", "By your own sales here: 1 merit for 2,000 credits."]
-    # The same system hard pressed another week is another case.
-    assert foretold(tmp_path, one, system(3, "Sol", 6.0))[1] == "By your own sales in systems like this: 1 merit for 2,500 credits."
+    # The same system another week, near its level: still their own sales there, before those anywhere else.
+    assert foretold(tmp_path, one, system(3, "Sol", 6.0))[1] == "By your own sales here: 1 merit for 4,000 credits."
     # Kept on this PC, for the next start and for their other commander.
     again = Told(folder=tmp_path, config=one.config).say(commander(OTHER_FID), loaded(OTHER_FID), PLEDGED, here, fid=OTHER_FID)
     again.one.fid = OTHER_FID
@@ -289,52 +289,94 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
     assert again.lines()[-1] == "By your own sales here: 1 merit for 2,500 credits."
 
 
-def test_what_is_sold_on_the_weeks_first_day_is_kept_as_neither(tmp_path):
-    """What was done for the system begins at nothing on Thursday: the share of what is for and against it says nothing then."""
-    change = mining.seconds_of("2026-03-05T07:00:00Z")
-    for hours, kept, said in ((12, None, "if hard pressed this week, 4,100 if well ahead"), (25, "quiet", "Nothing done for it or against it this week: likely pays least")):
-        config = FakeConfig()
-        one = Told(folder=tmp_path, config=config)
-        one.now[0] = change + hours * 3600
-        new_week = system(PowerplayStateReinforcement=0, PowerplayStateUndermining=0)
-        one.say(commander(MY_FID), loaded(MY_FID), new_week, PLEDGED).mined(platinum=20).say(DOCKED)
-        market(tmp_path)
-        one.say(OPENED)
-        one.one.look()
-        assert said in one.lines()[-1]
-        one.say(sold(tons=20), gained(1_562 if hours == 12 else 976), LEFT)
-        found = json.loads(config.saved.get(mining.SALES_SETTING, "[]"))
-        assert [visit[2] for visit in found] == ([kept] if kept else []), hours
-    # Nor as hard pressed: against a strong system something stands from the first hour on.
-    for hours, kept in ((1, []), (25, ["attacked"])):
-        one = Told()
-        one.now[0] = change + hours * 3600
-        one.say(commander(MY_FID), system(), PLEDGED).mined(platinum=20).say(DOCKED, sold(tons=20), gained(1_562), LEFT)
-        assert [visit[2] for visit in json.loads(one.config.saved.get(mining.SALES_SETTING, "[]"))] == kept
+def test_a_high_rank_is_kept_apart_and_so_is_what_is_far_past_its_level(tmp_path):
+    def at_rank(rank, config=None):
+        return started(folder=tmp_path, config=config).say({**PLEDGED, "Rank": rank})
+    high = at_rank(85)
+    sells(high, system(), 500)
+    assert foretold(tmp_path, high, system(2, "Achenar", 5.0))[1] == "By your own sales in systems like this: 1 merit for 4,000 credits."
+    sells(high, system(3, "Sol", 6.0, **FAR), 480)
+    assert foretold(tmp_path, high, system(4, "Lave", 7.0, **FAR))[1] == "By your own sales in systems like this: 1 merit for 4,167 credits."
+    assert [visit[2] for visit in json.loads(high.config.saved[mining.SALES_SETTING])] == ["high-rank", "far-past"]
+    # For a lower rank neither says anything of another system; in the same one it does.
+    low = at_rank(84, high.config)
+    assert foretold(tmp_path, low, system(2, "Achenar", 5.0))[1].startswith("1 merit for 2,560 credits is the usual.")
+    assert foretold(tmp_path, low, system(4, "Lave", 7.0, **FAR))[1].startswith(mining.PAST)
+    assert foretold(tmp_path, low, system())[1] == "By your own sales here: 1 merit for 4,000 credits."
 
 
-def test_where_it_is_not_known_how_a_system_stands_nothing_is_learnt_and_a_sale_at_either_rate_is_known():
-    between = system(PowerplayStateUndermining=75, PowerplayStateReinforcement=0)
+def test_what_the_old_rule_kept_counts_for_its_own_system(tmp_path):
+    """Up to version 0.26.0 a visit was kept as "attacked" or "quiet", by what was done for and against the system."""
+    kept = [[1.0, 1, "attacked", 8_000_000, 3_200, 3], [2.0, 2, "quiet", 8_000_000, 3_100, 3], [3.0, 3, "free", 8_000_000, 4_000, 3]]
+    one = started(folder=tmp_path, config=FakeConfig(**{mining.SALES_SETTING: json.dumps(kept)}))
+    assert foretold(tmp_path, one, system())[1] == "By your own sales here: 1 merit for 2,500 credits."
+    assert foretold(tmp_path, one, system(2, "Achenar", 5.0))[1] == "By your own sales here: 1 merit for 2,581 credits."
+    assert foretold(tmp_path, one, system(4, "Lave", 7.0))[1].startswith("1 merit for 2,560 credits is the usual.")
+    # With a new visit beside them they are still there, each for its own.
+    sells(one, system(4, "Lave", 7.0), 780)
+    assert [visit[1:3] for visit in json.loads(one.config.saved[mining.SALES_SETTING])] == [[1, "this-one"], [2, "this-one"], [3, "free"], [4, "usual"]]
+
+
+def test_where_it_may_be_either_a_sale_at_either_rate_is_known():
     for merits, said in ((1_562, "1,562"), (976, "976"), (200, "")):
-        one = started().say(between).mined(platinum=20).say(DOCKED, sold(tons=20), gained(merits))
+        one = started().say(system(**PAST)).mined(platinum=20).say(DOCKED, sold(tons=20), gained(merits))
         assert rows(one)[0][1] == said
-        one.say(LEFT)
-        assert mining.SALES_SETTING not in one.config.saved
-    assert mining.usual_rate([], mining.BETWEEN) == (3_240, True)
+    here = mining.where_of(system(**PAST))
+    assert mining.usual_rate([], mining.STRENGTHENS, here, 20) == (3_240, True) and mining.usual_rate([], mining.WINS, here, 20) == (2_200, False)
+
+
+# Two runs of a member's: what was sold, for how many credits, and the merits. Not the lines themselves: their seconds are made up.
+FIVE = ((("osmium", 64, 13_204_608, 5_082), ("platinum", 199, 49_748_209, 17_107), ("painite", 27, 3_115_935, 1_218)),
+        (("osmium", 53, 10_935_066, 4_276), ("platinum", 165, 41_248_515, 15_738)))
+
+
+@pytest.mark.parametrize("run, progress, done_for, rank", [(FIVE[0], 0.20, 70_000, 21), (FIVE[1], 0.25, 87_000, 24)])
+def test_the_five_sales_that_disproved_the_first_rule(tmp_path, run, progress, done_for, rank):
+    """In an Exploited system with nothing done against it, which the first rule called well ahead and the dear one: it paid the best
+    rate. Of the largest sale a part brought nothing: that line is still that sale's."""
+    here = system(PowerplayState="Exploited", PowerplayStateControlProgress=progress, PowerplayStateReinforcement=done_for, PowerplayStateUndermining=0)
+    one = started(folder=tmp_path).say({**PLEDGED, "Rank": rank}, here).mined(**{good: tons for good, tons, _, _ in run})
+    market(tmp_path, *({"Type": good, "SellPrice": round(credits_ / tons)} for good, tons, credits_, _ in run))
+    one.say(DOCKED, OPENED)
+    one.one.look()
+    assert one.lines()[2].startswith("1 merit for 2,560 credits is the usual.")
+    for good, tons, credits_, merits in run:
+        one.say({**sold(good, tons), "SellPrice": round(credits_ / tons), "TotalSale": credits_}, gained(merits))
+    assert [row[1] for row in rows(one)] == ["{:,}".format(merits) for *_, merits in run]
+    one.say(LEFT)
+    (visit,) = json.loads(one.config.saved[mining.SALES_SETTING])
+    assert visit[1:] == [1, "usual", sum(sale[2] for sale in run), sum(sale[3] for sale in run), len(run)]
+    assert all(2_550 < credits_ / merits < 2_630 for good, _, credits_, merits in (*FIVE[0], *FIVE[1]) if (good, merits) != ("platinum", 17_107))
+
+
+def test_a_line_that_is_less_is_a_sales_only_beside_one_that_says_the_rate():
+    """Made up. 781 is what 2 million give."""
+    def told(*merits, alone=False):
+        one = started().mined(platinum=10, gold=10).say(DOCKED)
+        if not alone:
+            one.say(sold("gold"), gained(781))
+        when = one.now[0] + 10 - mining.seconds_of(DOCKED["timestamp"])
+        played(one, [at(when, sold()), *(at(when + 1, gained(one_)) for one_ in merits)])
+        one.now[0] += 20
+        return rows(one)[-1]
+    assert told(640)[1] == "640" and told(620)[2] == "not clear" and told(640, 650)[2] == "not clear" and told(840)[2] == "not clear"
 
 
 def test_the_middle_one_of_the_newest_visits_counts_and_one_odd_visit_changes_little():
-    def visits(*merits, sales=3, kind="attacked"):
+    def visits(*merits, sales=3, kind="usual"):
         return [mining.Visit(float(n), 1, kind, 2_000_000, one, sales) for n, one in enumerate(merits)]
-    assert mining.own_rate(visits(100, 800, 790, 400, 810, 805), "attacked") == 2_500 and mining.own_rate(visits(800), "quiet") is None
+    assert mining.own_rate(visits(100, 800, 790, 400, 810, 805), "usual") == 2_500 and mining.own_rate(visits(800), "high-rank") is None
     # The same for one system: five right ones and then a reward that fitted by chance.
     here = mining.where_of(ARRIVED)
-    assert mining.rates_here(mining.STRENGTHENS, here, visits(781, 781, 781, 781, 781, 1_200), here.seen)[0] == (2_561, 2_561)
+    assert mining.rates_here(mining.STRENGTHENS, here, visits(781, 781, 781, 781, 781, 1_200), 12)[0] == (2_561, 2_561)
     # Of two the one nearer to the usual, whichever came last.
-    assert mining.own_rate(visits(781, 1_200), "attacked") == mining.own_rate(visits(1_200, 781), "attacked") == 2_561
+    assert mining.own_rate(visits(781, 1_200), "usual") == mining.own_rate(visits(1_200, 781), "usual") == 2_561
     # A single sale with no other visit beside it is not gone by where it is far from what was measured; two are.
-    assert mining.own_rate(visits(1_200, sales=1), "attacked") is None and mining.own_rate(visits(700, sales=1), "attacked") == 2_857
-    assert mining.own_rate(visits(1_200, 1_200, sales=1), "attacked") == 1_667 == mining.own_rate(visits(1_200), "attacked")
+    assert mining.own_rate(visits(1_200, sales=1), "usual") is None and mining.own_rate(visits(700, sales=1), "usual") == 2_857
+    assert mining.own_rate(visits(1_200, 1_200, sales=1), "usual") == 1_667 == mining.own_rate(visits(1_200), "usual")
+    # Where it may be either, up to the dear one is not far; and of two there the one nearer to the best rate.
+    assert mining.own_rate(visits(480, sales=1), "usual") is None and mining.own_rate(visits(480, sales=1), "usual", 1) == 4_167 == mining.own_rate(visits(480, sales=1, kind="high-rank"), "high-rank")
+    assert mining.own_rate(visits(380, sales=1), "usual", 1) is None and mining.own_rate(visits(480, 781), "usual", 1) == 2_561
     # Where nobody measured anything it is all there is.
     assert mining.own_rate(visits(1_200, sales=1, kind="free"), "free") == 1_667
 
@@ -346,7 +388,8 @@ def test_a_sale_in_a_free_system_is_kept_as_one(tmp_path):
     market(tmp_path)
     one.say(system(6, "Lave", 9.0, **FREE), DOCKED, OPENED)
     one.one.look()
-    assert one.lines()[-1] == "By your own sales in systems like this: 1 merit for 2,000 credits."
+    # Measured now, and no more the least it can be.
+    assert one.lines()[1:] == ["All 5 t: 1.1 M, about 550 merits", "By your own sales in systems like this: 1 merit for 2,000 credits."]
 
 
 def test_little_or_mixed_teaches_nothing_and_the_newest_forty_are_kept():
@@ -376,7 +419,7 @@ def test_the_old_journals_teach_it_from_the_first_day_and_once(tmp_path):
         one = Told(folder=tmp_path, config=config)
         one.now[0] += 2 * 86_400
         follower(tmp_path, one, one.now)[0].look()
-        assert [visit[1:] for visit in json.loads(config.saved[mining.SALES_SETTING])] == [[1, "attacked", 27_715_095, 10_754, 7]] and not one.notes
+        assert [visit[1:] for visit in json.loads(config.saved[mining.SALES_SETTING])] == [[1, "usual", 27_715_095, 10_754, 7]] and not one.notes
 
 
 # -- the evening, and what it looks like ----------------------------------------------------------------------------

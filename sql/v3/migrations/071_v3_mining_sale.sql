@@ -55,12 +55,14 @@ CREATE TABLE IF NOT EXISTS v3_private.mining_sale (
     -- The power they were pledged to, and their rank in it if the game had said it.
     power text NOT NULL CHECK (char_length(power) BETWEEN 1 AND 60),
     power_rank integer CHECK (power_rank >= 0),
-    -- How the system stood when they last arrived, by the game: who held it, its state, and
-    -- what was done for it and against it that week. What the merits of a sale go by.
+    -- How the system stood when they last arrived, by the game: who held it, its state,
+    -- what was done for it and against it that week, and how far it was from its level to
+    -- the next (1: all of it, below 0: short of its level). NULL where that is not known.
     holder text CHECK (char_length(holder) BETWEEN 1 AND 60),
     power_state text CHECK (char_length(power_state) BETWEEN 1 AND 30),
     done_for bigint CHECK (done_for >= 0),
     done_against bigint CHECK (done_against >= 0),
+    progress double precision CHECK (progress BETWEEN -1 AND 100),
     seen_at timestamptz,
     received_at timestamptz NOT NULL DEFAULT transaction_timestamp(),
     PRIMARY KEY (owner_account_id, journal_fid, sold_at, good, nth),

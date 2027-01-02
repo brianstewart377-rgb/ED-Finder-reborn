@@ -16,23 +16,27 @@
   import { atCarrier, aTon, jumpsTo, type Trip } from './order';
   import { LASER_TONS_AN_HOUR, MAY_FAVOUR_MINING } from './rates';
   import RingedPlanet from './RingedPlanet.svelte';
-  import { creditsAMerit, isLastWeeks, isOwn, toHundreds } from './sum';
+  import { creditsAMerit, isFloor, isLastWeeks, toHundreds } from './sum';
   import Sure, { type HowSure } from './Sure.svelte';
   import {
     asStops,
+    AT_LEAST,
     demandWords,
+    fullHold,
     holdsWords,
     isPoor,
-    howItStands,
     lsWords,
-    meritWords,
-    NO_SALE,
+    mayPayLess,
     ownWords,
+    PLAYERS_REPORT,
+    RANK_NOT_KNOWN,
+    WHY_LESS,
     padWords,
     powerSeen,
     reachWords,
     ringFacts,
     ringName,
+    saysGuess,
     spotWords,
     wayToMine,
   } from './words';
@@ -46,6 +50,7 @@
     rate,
     power,
     commander,
+    rankNotKnown,
     now,
     help,
     onback,
@@ -61,6 +66,8 @@
     rate: number | null;
     power: string;
     commander: string | null;
+    /** Their rank in the power may change what it pays, and it is not known. */
+    rankNotKnown: boolean;
     now: number;
     /** Where it is for the power: why it helps, and what stands in the place of the
      * merits where nobody has measured them. */
@@ -73,9 +80,11 @@
   const SKY = `url('${asset('/assets/home-hero-black-hole-960.webp')}')`;
   const COPIED_MS = 1600;
   const system = $derived(trip.mine.system);
-  const { free, port, ring, load, stands, rates, merits } = $derived(trip);
+  const { free, port, ring, load, rates, merits } = $derived(trip);
   const known = $derived(merits[0] === merits[1]);
   const noFigure = $derived(help?.noFigure ?? null);
+  /** A free system, where they have sold in none: there is only a least. */
+  const notMeasured = $derived(isFloor(rates));
   /** Whose it is, where it is another power's. */
   const theirs = $derived(trip.mine.power !== power ? trip.mine.power : null);
   const stops = $derived(asStops(trip));
@@ -84,7 +93,6 @@
       ? 'You are here'
       : `${counted(jumpsTo(trip.mine.distance_ly, rangeLy), 'jump')} · ${figure(trip.mine.distance_ly, 1)} ly`,
   );
-  const top = $derived(Math.max(...load.goods.map(({ price }) => price)));
   const demand = $derived(demandWords(trip));
   // Of core mining, a poor ring, and away from a hotspot, nobody has a figure for the tons an hour,
   // and none is made up.
@@ -97,33 +105,29 @@
             : LASER_TONS_AN_HOUR)),
   );
   const hourly = $derived(
-    perHour === null
+    perHour === null || notMeasured
       ? null
       : ([
           toHundreds((merits[0] / hold) * perHour),
           toHundreds((merits[1] / hold) * perHour),
         ] as const),
   );
-  const [dear, cheap] = $derived(creditsAMerit(rates));
   /** What is said of the member's own sales, where it goes by them. */
   const own = $derived(noFigure ? '' : ownWords(rates));
-  /** A free system's figure is a guess until they have sold in one. */
-  const guessed = $derived(free !== null && !isOwn(rates));
+  const [dear, cheap] = $derived(creditsAMerit(rates));
   const howWorkedOut = $derived(
     own
-      ? `The credits at the prices last seen, ${isOwn(rates) ? 'by what your own sales gave' : 'one end by what your own sales gave, the other by our figure'}.${theirs && !rates[0].own?.here ? ` ${MAY_PAY_LESS}` : ''}`
-      : free
-        ? `The credits at the prices last seen, and one merit for about ${figure(cheap)} credits: Frontier takes 35% off where a system is yours and nothing off here. It is worked out: ${NO_SALE}.`
-        : known
-          ? `The credits at the prices last seen, and one merit for ${figure(cheap)} credits, as measured in a member's own sales.`
-          : `The credits at the prices last seen, and one merit for ${figure(cheap)} to ${figure(dear)} credits: the two rates measured in a member's own sales.`,
+      ? `The credits at the prices last seen, by what your own sales gave.${theirs && !rates[0].own?.here ? ` ${MAY_PAY_LESS}` : ''}`
+      : `The credits at the prices last seen, and one merit for ${figure(cheap)}${known ? '' : ` to ${figure(dear)}`} credits. ${WHY_LESS}`,
   );
-  const theWeek = $derived.by((): string => {
-    const { undermining, reinforcement, power_seen_at } = trip.mine;
-    if (undermining === null || reinforcement === null)
-      return 'no figures here';
-    return `${figure(undermining)} against it and ${figure(reinforcement)} for it${isLastWeeks(power_seen_at, now) ? ', from before this week' : ''}`;
-  });
+  const less = $derived(theirs ? '' : mayPayLess(trip));
+  /** Between the two, and where its level is not known, it is the same at every rank. */
+  const rankMatters = $derived(
+    rankNotKnown &&
+      !theirs &&
+      !own &&
+      (trip.stands === 'near' || trip.stands === 'far'),
+  );
   /** The other powers that work on a free system, the furthest first. */
   const others = $derived(
     (free?.others ?? [])
@@ -148,17 +152,23 @@
 </script>
 
 {#snippet line(good: boolean, text: string, how: HowSure, words?: string)}
-  {@const at = text.lastIndexOf(' ')}
   <li class={good ? 'good' : 'care'}>
     {#if good}<Check size={16} aria-hidden="true" />{:else}<TriangleAlert
         size={16}
         aria-hidden="true"
       />{/if}
-    <span
-      >{text.slice(0, at)}
-      <Sure after={text.slice(at + 1)} {how} {words} /></span
-    >
+    {@render said(text, how, words)}
   </li>
+{/snippet}
+<!-- Why it is that sure is in the tip, also for the keyboard (kit/Hints.svelte).
+     Of a guess that says so. -->
+{#snippet said(text: string, how: HowSure, words?: string)}
+  {#if how === 'guess' && !saysGuess(text)}<span
+      >{text} <Sure {how} {words} /></span
+    >{:else if words}<!-- svelte-ignore a11y_no_noninteractive_tabindex --><span
+      tabindex="0"
+      title={words}>{text}</span
+    >{:else}<span>{text}</span>{/if}
 {/snippet}
 
 <article
@@ -212,7 +222,6 @@
       <thead>
         <tr>
           <th scope="col">Good</th>
-          <td aria-hidden="true"></td>
           <th scope="col"
             >{aTon(1, rates) === null || noFigure
               ? 'Credits a ton'
@@ -231,9 +240,6 @@
         {#each load.goods as good (good.good)}
           <tr>
             <th scope="row">{good.name}</th>
-            <td class="bar" aria-hidden="true"
-              ><i style:--v={good.price / top}><b></b></i></td
-            >
             <td class="fig"
               >{figure(
                 (noFigure ? null : aTon(good.price, rates)) ?? good.price,
@@ -264,11 +270,18 @@
           {figure(hold)} t for {millions(load.credits)} credits.</small
         >
       </div>
-    {:else if known && !guessed}
-      <div class="sum">
-        <span class="how-sure"
-          ><Sure how="worked" words={howWorkedOut} /> worked out</span
+    {:else if notMeasured}
+      <div class="sum unknown cut-key" data-testid="mining-not-measured">
+        <span>Merits for a full hold{demand.good ? ': not measured' : ''}</span>
+        <strong>{fullHold(merits, demand.good, true)}</strong>
+        <small
+          >{figure(hold)} t for {millions(load.credits)} credits. {PLAYERS_REPORT}
+          <Sure how="guess" words={AT_LEAST} /></small
         >
+      </div>
+    {:else if known}
+      <div class="sum">
+        <span class="how-sure"><Sure how="worked" words={howWorkedOut} /></span>
         <BigNumber
           label="Merits, full hold"
           value={merits[0]}
@@ -279,27 +292,23 @@
     {:else}
       <div class="sum unknown cut-key">
         <span>Merits for a full hold</span>
-        <strong
-          ><i>{demand.good ? 'about' : 'up to'}</i>
-          {meritWords(merits)}</strong
-        >
+        <strong>{fullHold(merits, demand.good)}</strong>
         <small
-          ><Sure how={guessed ? 'guess' : 'worked'} words={howWorkedOut} />
-          {guessed ? 'Worked out, not measured: ' : ''}{figure(hold)} t for {millions(
-            load.credits,
-          )} credits</small
+          >{figure(hold)} t for {millions(load.credits)} credits,
+          <Sure how="worked" words={howWorkedOut} /></small
         >
       </div>
     {/if}
     {#if own}<p class="own" data-testid="mining-own-rate">{own}</p>{/if}
     {#if hourly && perHour !== null}
       <p class="hour">
-        <Sure
-          how="guess"
-          words={rate
-            ? 'With the tons an hour that you typed.'
-            : 'Nobody has a figure for the tons a laser miner fills in an hour. You can type your own.'}
-        /> about {meritWords(hourly)} an hour, at {figure(perHour)} t an hour
+        {fullHold([hourly[0], hourly[1]], demand.good)} an hour, at {figure(
+          perHour,
+        )} t an hour{rate ? ', as you typed' : ''}
+        {#if !rate}<Sure
+            how="guess"
+            words="Nobody has a figure for the tons a laser miner fills in an hour. You can type your own."
+          />{/if}
       </p>
     {/if}
     <ul class="why">
@@ -323,14 +332,12 @@
           'worked',
           'That it has to be a Fortified system within 20 ly or a Stronghold within 30, all players say. Frontier has not written it down.',
         )}
-      {:else if stands !== 'free' && !theirs}
-        {@render line(
-          stands === 'attacked',
-          howItStands(trip),
-          'guess',
-          `Frontier writes that it goes by what was done against the system in the last 24 hours. Measured in one member's sales. In a strong system much of it is likely the game's own charge, and no rival's work. Here only the week is known: ${theWeek}.`,
-        )}
+      {:else if less}
+        {@render line(false, less, 'guess', WHY_LESS)}
       {/if}
+      {#if rankMatters}<li class="plain">
+          {@render said(RANK_NOT_KNOWN, 'seen', WHY_LESS)}
+        </li>{/if}
       {@render line(
         demand.good,
         demand.text,
@@ -356,12 +363,14 @@
         powerSeen(seenAt, now, free?.system.name),
         'seen',
       )}
-      {#if MAY_FAVOUR_MINING.includes(power) && !noFigure && !own}{@render line(
-          true,
-          `${power} may pay more for mining: not counted here`,
-          'guess',
-          'Lists that players keep name mining as one of the kinds of work this power favours. That would be about half as many merits again.',
-        )}{/if}
+      {#if MAY_FAVOUR_MINING.includes(power) && !noFigure && !own}<!-- Nothing is right or wrong about it: no tick. -->
+        <li class="plain">
+          {@render said(
+            `${power} may pay more for mining: not counted here`,
+            'guess',
+            'Lists that players keep name mining as one of the kinds of work this power favours. That would be about half as many merits again.',
+          )}
+        </li>{/if}
     </ul>
   </div>
 
@@ -395,15 +404,10 @@
       >Not this one</Key
     >
   </div>
-  <p class="not-known">
-    <span class="key"><Sure how="seen" /> seen in the game</span>
-    <span class="key"><Sure how="worked" /> worked out</span>
-    <span class="key"><Sure how="guess" /> a guess</span>
-    {#if load.hotspots && !load.core}<span class="rest"
-        >We have no list of resource extraction sites. One near the hotspot's
-        centre fills the hold faster, players say.</span
-      >{/if}
-  </p>
+  {#if load.hotspots && !load.core}<p class="not-known">
+      We have no list of resource extraction sites. One near the hotspot's
+      centre fills the hold faster, players say.
+    </p>{/if}
 </article>
 
 <style>
@@ -549,20 +553,6 @@
     font-weight: 650;
     text-align: left;
   }
-  .bar i {
-    display: block;
-    height: 0.5rem;
-    overflow: hidden;
-    border-radius: var(--bar-radius);
-    background: var(--bar-rest);
-    mask-image: var(--bar-cut);
-  }
-  .bar b {
-    display: block;
-    width: calc(var(--v) * 100%);
-    height: 100%;
-    background: var(--bar-face);
-  }
   .fig {
     width: 7rem;
     color: var(--neon);
@@ -621,10 +611,6 @@
     font-size: 1.75rem;
     line-height: 1.1;
   }
-  .unknown i {
-    font-size: 1.05rem;
-    font-style: normal;
-  }
   .unknown small {
     color: var(--text);
     font-size: 0.85rem;
@@ -647,6 +633,9 @@
     flex: none;
     margin-top: 0.12rem;
     color: var(--ok);
+  }
+  .why .plain {
+    color: var(--text-muted);
   }
   .why .care :global(svg.lucide) {
     color: var(--warn);
@@ -675,9 +664,6 @@
     border-top: 1px solid var(--line);
     color: var(--text-muted);
     font-size: 0.8rem;
-  }
-  .rest {
-    margin-left: auto;
   }
   @container found (max-width: 52rem) {
     .best-mine {
@@ -731,10 +717,6 @@
       --big-number-size: 2.7rem;
       gap: 0.7rem;
     }
-    .bar,
-    thead td {
-      display: none;
-    }
     .acts > :global(.main) {
       flex: 1 1 100%;
     }
@@ -753,9 +735,6 @@
     }
     .acts > :global(.next-in-edmc > .kit-key) {
       flex: 1 1 auto;
-    }
-    .rest {
-      margin-left: 0;
     }
     tbody th {
       width: 5.6rem;

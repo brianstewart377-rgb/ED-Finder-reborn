@@ -1,6 +1,7 @@
 // What My runs says of a run: its goods, how the system stood, and what is not known.
 import type { MiningRun, MiningSale } from '$lib/api/client';
 import { figure } from '$lib/words/figures';
+import { isProgress } from './sum';
 
 export interface SoldGood {
   key: string;
@@ -65,23 +66,21 @@ export function runMerits(run: MiningRun): string {
   return run.merits ? `at least ${figure(run.merits)}` : 'not known';
 }
 
-/** How the system stood when they docked there, in short. Empty where that is not known. */
+/** Whose the system was, in short, where it was not their own power's. */
 export function stoodShort({ stood, holder }: MiningRun): string {
-  switch (stood) {
-    case 'hard-pressed':
-      return 'hard pressed then';
-    case 'well-ahead':
-      return 'well ahead then';
-    case 'free':
-      return 'a free system then';
-    case 'anothers':
-      return holder ? `${holder}'s then` : "another power's then";
-    default:
-      return '';
-  }
+  if (stood === 'free') return 'a free system then';
+  if (stood === 'anothers')
+    return holder ? `${holder}'s then` : "another power's then";
+  return '';
 }
-/** And in a sentence: "LHS 2661 was hard pressed then." */
-export const stoodWords = (run: MiningRun): string =>
-  stoodShort(run)
-    ? `${run.system.name ?? 'The system'} was ${stoodShort(run)}.`
-    : 'Whether it was hard pressed is not known.';
+/** How the system stood when they docked there, in a sentence: "LHS 2661 was a Stronghold
+ * then, 72% of the way through its level." */
+export function stoodWords(run: MiningRun): string {
+  const name = run.system.name ?? 'The system';
+  const short = stoodShort(run);
+  if (short) return `${name} was ${short}.`;
+  const what = `${name} was ${!run.state ? "your power's" : run.state === 'Stronghold' ? 'a Stronghold' : run.state === 'Exploited' ? 'Exploited' : run.state} then`;
+  return isProgress(run.progress)
+    ? `${what}, and had ${figure(Math.max(0, run.progress) * 100, 0)}% of what its level holds.`
+    : `${what}. How strongly it was held is not known.`;
+}

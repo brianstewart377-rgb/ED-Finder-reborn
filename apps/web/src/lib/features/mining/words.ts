@@ -15,12 +15,32 @@ import {
   type Listed,
   type Trip,
 } from './order';
-import { PRICE_HOLDS_AT, REACH_LY } from './rates';
-import { isLastWeeks, isOwn, type Merits, type Rate, type Stands } from './sum';
+import {
+  CREDITS_A_MERIT,
+  HIGH_RANK,
+  PLAYERS_REPORT_TIMES,
+  PRICE_HOLDS_AT,
+  REACH_LY,
+} from './rates';
+import {
+  isFloor,
+  isLastWeeks,
+  isOwn,
+  isUsual,
+  type Merits,
+  type Rate,
+} from './sum';
 
 /** "20,100", or "12,200 to 19,900". */
 export const meritWords = ([low, high]: Merits): string =>
   low === high ? figure(low) : `${figure(low)} to ${figure(high)}`;
+
+/** The same after "up to", where the port wants too little: the most alone. */
+export const ofTrip = ({
+  merits,
+  load,
+}: Pick<Trip, 'merits' | 'load'>): string =>
+  load.holds ? meritWords(merits) : figure(merits[1]);
 
 export const WAYS: Readonly<Record<MiningWay, string>> = {
   laser: 'Laser',
@@ -71,12 +91,12 @@ export function spotWords({ ring, load }: Trip): string {
 }
 
 /** "laser", "laser, or core", "core, or laser for osmium: 9,100 merits". */
-export function wayToMine({ load, orElse }: Trip): string {
+export function wayToMine({ load, orElse, rates }: Trip): string {
   const way = load.core ? 'core' : 'laser';
   if (!orElse) return way;
   return orElse.load.core
     ? `${way}, or core`
-    : `${way}, or laser for ${orElse.load.goods[0].name.toLowerCase()}: ${orElse.load.holds ? '' : 'up to '}${meritWords(orElse.merits)} merits`;
+    : `${way}, or laser for ${orElse.load.goods[0].name.toLowerCase()}: ${bigMerits({ ...orElse, rates }).join('')}`;
 }
 
 const PADS = { S: 'Small pad', M: 'Medium pad', L: 'Large pad' } as const;
@@ -142,41 +162,64 @@ const whyUnsure = ({ old, load, reachOpen }: Trip): string =>
         ? 'its price is older than a week'
         : 'it is left out of the list';
 
-const HOW_IT_STANDS: Readonly<Record<Exclude<Stands, 'free'>, string>> = {
-  attacked: 'Hard pressed this week: likely pays best',
-  quiet: 'Well ahead this week: likely pays least',
-  unknown: 'Whether it is hard pressed is not known: both ends are shown',
-};
+/** "about 8,100", "about 8,100 to 13,000" where it may pay less, and "up to 8,100", the
+ * most of it, where the port wants too little. Of what nobody has measured (`floor`) the
+ * least, and nothing where the price drops: then no end of it is known. */
+export function fullHold(
+  [low, high]: Trip['merits'],
+  holds: boolean,
+  floor = false,
+): string {
+  if (floor) return holds ? `at least ${figure(low)}` : 'not measured';
+  return holds ? `about ${meritWords([low, high])}` : `up to ${figure(high)}`;
+}
+const holdOf = ({ merits, load, rates }: Trip): string =>
+  fullHold(merits, load.holds, isFloor(rates));
 
-/** Nothing was done there this week, for it or against it: that is no lead. */
-const nothingDone = ({ stands, mine }: Trip): boolean =>
-  stands === 'quiet' && !mine.reinforcement;
+/** In a sentence, where there is no large figure. */
+export const holdWords = (trip: Trip): string =>
+  isFloor(trip.rates) && !trip.load.holds
+    ? 'What a full hold gives is not measured.'
+    : `A full hold: ${holdOf(trip)} merits.`;
+/** The same round a figure in large letters: before it, itself, and after it. */
+export function bigMerits(
+  trip: Pick<Trip, 'merits' | 'load' | 'rates'>,
+): readonly [string, string, string] {
+  const { holds } = trip.load;
+  if (isFloor(trip.rates))
+    return holds
+      ? ['at least ', figure(trip.merits[0]), ' merits']
+      : ['', 'merits not measured', ''];
+  return [holds ? '' : 'up to ', ofTrip(trip), ' merits'];
+}
 
-/** How one of ours stands this week, in a line. */
-export const howItStands = (trip: Trip): string =>
-  trip.stands === 'free'
-    ? ''
-    : nothingDone(trip)
-      ? 'Nothing done for it or against it this week: likely pays least'
-      : HOW_IT_STANDS[trip.stands];
+/** What a line says is a guess where its own words do not say so already. */
+export const saysGuess = (text: string): boolean =>
+  /\b(likely|may|not known)\b/u.test(text);
 
-/** In two or three words, before a figure. */
-export const inShort = (trip: Trip): string =>
-  trip.stands === 'attacked'
-    ? 'Hard pressed'
-    : nothingDone(trip)
-      ? 'Nothing done for it or against it'
-      : 'Well ahead';
+/** Why one of the power's own may pay less than the usual, in the words of the EDMC plugin.
+ * Empty where it pays that, or where their own sales say what it pays. */
+export function mayPayLess({ stands, rates }: Trip): string {
+  if (stands === 'free' || isOwn(rates) || isUsual(rates)) return '';
+  if (stands === 'unknown')
+    return 'How strongly it is held is not known: may pay less';
+  if (stands === 'near') return `At rank ${HIGH_RANK} and more it may pay less`;
+  return rates.length === 1
+    ? `Far past its level, and your rank is ${HIGH_RANK} or more: paid less in the one we know`
+    : 'Past its level: may pay less';
+}
+export const WHY_LESS = `Measured in one member's sales. Five systems near their level paid 1 merit for ${figure(CREDITS_A_MERIT.usual)} credits, at ranks up to 69. One far past it paid 1 for ${figure(CREDITS_A_MERIT.less)}, at ranks from 89. Which of the two it is, the level or the rank, is not known.`;
+export const RANK_NOT_KNOWN = `Counted for a rank below ${HIGH_RANK}: yours is not known here`;
 
-/** In a few words, beside another one: "Ours, hard pressed". */
-export const standsShort = (trip: Trip): string =>
-  trip.stands === 'free'
+/** In a few words, beside another one: "Ours, far past its level". */
+export const standsShort = ({ stands }: Trip): string =>
+  stands === 'free'
     ? 'Free'
-    : trip.stands === 'unknown'
-      ? 'Ours'
-      : nothingDone(trip)
-        ? 'Ours, nothing done there'
-        : `Ours, ${inShort(trip).toLowerCase()}`;
+    : stands === 'past'
+      ? 'Ours, past its level'
+      : stands === 'far'
+        ? 'Ours, far past its level'
+        : 'Ours';
 
 /** What the port does with what they bring. */
 export function demandWords({ load, port }: Trip): {
@@ -240,68 +283,64 @@ const moreMerits = (times: number): string =>
       ? `${figure((times - 1) * 100, 0)}% more merits`
       : '';
 
-/** What the plugin does not send is not known here: the page cannot say that there was
- * none. */
-export const NO_SALE = 'no sale that this page knows of has shown it yet';
+/** What is known of a free system, where they have sold in none themselves. What the plugin
+ * does not send is not known here: the page cannot say that they have not. */
+export const NOT_MEASURED =
+  'Nobody we know of has measured what a sale in a free system gives.';
+export const PLAYERS_REPORT = `Players report about ${PLAYERS_REPORT_TIMES === 2 ? 'twice' : `${PLAYERS_REPORT_TIMES} times`} as many merits as at home for the same credits.`;
+export const AT_LEAST = `Frontier takes 35% off a sale at home and puts at most 30% on again, and does neither in a free system. So it should be at least that many. ${NOT_MEASURED}`;
 
-const IT_IS = {
-  attacked: 'it is hard pressed',
-  quiet: 'it is well ahead',
-  free: 'it is free',
-  anothers: 'it is of another power',
-} as const;
 /** Whose sales a figure goes by, where they are the member's own: "One merit for 2,400
  * credits: from your own sales, 4 runs." Empty where they have none of that kind. */
-export function ownWords(rates: readonly Rate[]): string {
-  const [one, other] = rates.filter((rate) => rate.own);
-  const ours = rates.find((rate) => !rate.own);
-  if (!one?.own) return '';
-  if (other)
-    return `One merit for ${figure(one.credits)} credits if ${IT_IS[one.of]}, or ${figure(other.credits)} if ${IT_IS[other.of]}: from your own sales.`;
-  const { runs, here } = one.own;
-  const from = `from your own sales${here ? ' here' : ''}, ${counted(runs, 'run')}`;
-  return ours
-    ? `One merit for ${figure(one.credits)} credits if ${IT_IS[one.of]}: ${from}. If ${IT_IS[ours.of]}, ${figure(ours.credits)}: our figure.`
-    : `One merit for ${figure(one.credits)} credits: ${from}.`;
+export function ownWords([{ credits, own }]: readonly Rate[]): string {
+  return own
+    ? `One merit for ${figure(credits)} credits: from your own sales${own.here ? ' here' : ''}, ${counted(own.runs, 'run')}.`
+    : '';
 }
 
 /** Which of the two to sell in, and why. */
 export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
-  const freeFirst = freeGoesFirst(ours, free);
   // What they have sold in free ones says so, and no percentages of Frontier's.
   const own = isOwn(free.rates);
-  const promises = own ? 'pays' : 'promises';
+  const gives = own ? 'gives' : 'should give';
   const credits = free.load.credits - ours.load.credits;
   const money =
     Math.abs(credits) < 1_000_000
       ? ''
       : `, and ${millions(Math.abs(credits))} ${credits < 0 ? 'fewer' : 'more'} credits`;
   // A hold of a ton or two can come to no merits at all.
-  const times = (one: number, other: number): number =>
-    one / Math.max(100, other);
-  const atBest = times(free.merits[0], ours.merits[1]);
-  const atLeast = times(free.merits[1], ours.merits[0]);
-  if (freeFirst)
+  const best = Math.max(100, ours.merits[1]);
+  const atLeast = free.merits[0] / best;
+  const reported =
+    (free.load.credits / CREDITS_A_MERIT.usual) * PLAYERS_REPORT_TIMES;
+  if (freeGoesFirst(ours, free))
     return {
       say: 'Sell in the free one.',
-      why: `It ${promises} at least ${moreMerits(atBest)}${money}. ${own ? 'That is from your own sales in free ones.' : `That is worked out: ${NO_SALE}.`}`,
+      why: `It ${gives} at least ${moreMerits(atLeast)}${money}. ${own ? 'That is from your own sales in free ones.' : `That is not measured. ${PLAYERS_REPORT}`}`,
     };
+  const say = 'Sell in ours.';
   // By the merits alone it would go first.
-  if (atBest >= FREE_FIRST_FROM)
+  if (atLeast >= FREE_FIRST_FROM)
     return {
-      say: 'Sell in ours.',
-      why: `The free system ${promises} at least ${moreMerits(atBest)}${money}, but ${whyUnsure(free)}.`,
+      say,
+      why: `The free system ${gives} at least ${moreMerits(atLeast)}${money}, but ${whyUnsure(free)}.`,
     };
-  if (ours.stands === 'unknown' && moreMerits(atLeast))
+  const fromAQuarter = 'It goes first here only from a quarter more';
+  if (own)
     return {
-      say: 'Sell in ours.',
-      why: `If ours is well ahead, the free system ${promises} ${moreMerits(atLeast)}${money}. If it is hard pressed, ${moreMerits(atBest) ? `only ${moreMerits(atBest)}` : 'no more'}. Nobody knows which${own ? '' : `, and what a free system pays is worked out: ${NO_SALE}`}.`,
+      say,
+      why: moreMerits(atLeast)
+        ? `The free system gives ${moreMerits(atLeast)}${money}. ${fromAQuarter}.`
+        : `The free system gives no more merits${money}.`,
+    };
+  if (reported <= best)
+    return {
+      say,
+      why: `The free system gives no more merits even by what players report${money}.`,
     };
   return {
-    say: 'Sell in ours.',
-    why: moreMerits(atBest)
-      ? `The free system ${promises} ${moreMerits(atBest)}${money}. It goes first here only from a quarter more${own ? '' : `: its figure is worked out, and ${NO_SALE}`}.`
-      : `The free system ${promises} no more merits${money}.`,
+    say,
+    why: `The free system may give more merits${money}: ${moreMerits(atLeast) ? `at least ${moreMerits(atLeast)}` : 'how many is not measured'}, and by what players report ${moreMerits(reported / best) || 'a few more'}. ${fromAQuarter} that is sure.`,
   };
 }
 

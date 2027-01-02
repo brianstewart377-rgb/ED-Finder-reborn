@@ -8,13 +8,14 @@ rows they are, so nobody can read another member's, and nothing is counted from 
 one that comes twice, from two PCs with the same journals or again after days, is one row. Where the two differ, as each PC
 knows only what it has seen, the row keeps what is known: where it was mined over "not known", and merits over none.
 
-**A run** is what one commander sold in one docking. **How the system stood** is worked out here from what the game said on
-arriving, by the same rule as in the plugin (edfinder_mining.py, ``Where.under_attack``) and on the page (sum.ts, ``standsOf``):
-it is not kept as a word, so that a rule that changes changes the older runs as well.
+**A run** is what one commander sold in one docking.
 
-**The member's own rates**, credits for one merit, are apart by that. Only sales count that are sure: all of it mined in one
-system that is known, with merits, and sold where the players' rule says that it gives some. Of each kind the middle one of the
-newest five runs, as in the plugin (``own_rate``); tests/test_mining_runs.py holds the two together.
+**The member's own rates**, credits for one merit: one for each system they sold in, and one for all that are alike. Which those are
+is worked out here from what the game said on arriving and the member's rank, by the same rule as in the plugin (edfinder_mining.py,
+``kind_of``) and on the page (sum.ts). It is not kept as a word, so that a rule that changes changes the older runs as well: the first
+one went by what was done for and against the system, and a member's sales disproved it within two days. Only sales count that are
+sure: all of it mined in one system that is known, with merits, and sold where the players' rule says that it gives some. Of each kind
+the middle one of the newest five runs, as in the plugin (``own_rate``); tests/test_mining_runs.py holds the two together.
 
 Until migration 071 has been applied the table is missing; ``ready`` says so.
 """
@@ -22,8 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-import math
+from datetime import datetime
 from typing import Any, Final, Literal, Optional
 import uuid
 
@@ -40,18 +40,21 @@ RUNS_MOST: Final = 50
 READ_SECONDS: Final = 5
 
 # The same figures as in the plugin, which says where they are from.
-WEEK, TURN = timedelta(days=7), datetime(2026, 12, 31, 7, tzinfo=timezone.utc)
-FIRST_DAY: Final = timedelta(days=1)
-PRESSED_FROM, PRESSED_AT_LEAST, AHEAD_UNDER = 0.5, 10_000, 0.1
+PAST_FROM, FAR_PAST_FROM, HIGH_RANK = 1.0, 3.0, 85
 TELLS_FROM, RUNS_COUNTED, ALONE_WITHIN = 200_000, 5, 1.25
 FREE_STATES: Final = ("Unoccupied", "Contested")
 
-# How a system stood. "anothers": another power held it.
-Stood = Literal["hard-pressed", "well-ahead", "not-known", "free", "anothers"]
-PRESSED, AHEAD, NOT_KNOWN, FREE, ANOTHERS = "hard-pressed", "well-ahead", "not-known", "free", "anothers"
-# What one member's sales gave where it was measured, and for a free system what follows from it.
-USUAL: Final[Mapping[str, int]] = {PRESSED: 2_560, AHEAD: 4_100, FREE: 2_150}
-MEASURED: Final = (PRESSED, AHEAD)
+# Whose system it was: that of the power they were pledged to, nobody's, or another power's.
+Stood = Literal["own", "free", "anothers"]
+OWN, FREE, ANOTHERS = "own", "free", "anothers"
+# What a run says of other systems. Of their own power's: one near its level, the same by a member of a high rank, and one far past it
+# by such a member.
+Alike = Literal["usual", "high-rank", "far-past", "free", "anothers"]
+USUAL, HIGH, FAR = "usual", "high-rank", "far-past"
+# What one member's sales gave, the fewest and the most: where there is nothing it was never measured.
+SEEN: Final[Mapping[str, tuple[int, int]]] = {USUAL: (2_560, 2_560), HIGH: (2_560, 4_100), FAR: (4_100, 4_100), OWN: (2_560, 4_100)}
+# Nobody's sale in a free system is known: by Frontier's percentages it takes no more than this. Only to choose between two of their own.
+FREE_RATE: Final = 2_200
 
 Text = Mapping[str, Any]
 
@@ -79,6 +82,8 @@ class Sale(BaseModel):
     state: Optional[str] = Field(default=None, min_length=1, max_length=30)
     done_for: Optional[int] = Field(default=None, ge=0, le=readings.BIGINT_MAX)
     done_against: Optional[int] = Field(default=None, ge=0, le=readings.BIGINT_MAX)
+    # How far the system was from its level to the next: 1 is all of it, and below 0 it was short of its level.
+    progress: Optional[float] = Field(default=None, ge=-1, le=100, allow_inf_nan=False)
     seen_at: Optional[str] = None
 
     @field_validator("station", "power", "holder", "state")
@@ -91,9 +96,9 @@ class Sale(BaseModel):
 
 
 COLUMNS: Final = ("sold_at", "good", "nth", "tons", "credits", "system_id64", "market_id", "station_name", "docked_at", "came_from",
-                  "mined_in", "merits", "power", "power_rank", "holder", "power_state", "done_for", "done_against", "seen_at")
+                  "mined_in", "merits", "power", "power_rank", "holder", "power_state", "done_for", "done_against", "progress", "seen_at")
 _TYPES: Final = ("timestamptz", "text", "smallint", "integer", "bigint", "bigint", "bigint", "text", "timestamptz", "text",
-                 "bigint", "integer", "text", "integer", "text", "text", "bigint", "bigint", "timestamptz")
+                 "bigint", "integer", "text", "integer", "text", "text", "bigint", "bigint", "double precision", "timestamptz")
 
 
 def row_of(said: Any) -> tuple[Any, ...]:
@@ -113,7 +118,7 @@ def row_of(said: Any) -> tuple[Any, ...]:
     if docked_at > sold_at or sold_at.year < 2014 or docked_at.year < 2014:
         raise ValueError("its times cannot be right")
     return (sold_at, sale.good, sale.nth, sale.tons, sale.credits, sale.system, sale.market, sale.station, docked_at, sale.came_from,
-            sale.mined_in, sale.merits, sale.power, sale.rank, sale.holder, sale.state, sale.done_for, sale.done_against, seen_at)
+            sale.mined_in, sale.merits, sale.power, sale.rank, sale.holder, sale.state, sale.done_for, sale.done_against, sale.progress, seen_at)
 
 
 # Where one is there already: what is known stands over what is not, and merits over none. Nothing is written where nothing is new.
@@ -170,28 +175,21 @@ async def forget(conn: Any, account_id: uuid.UUID) -> int:
 # -- a run, and what it says of the rate ---------------------------------------------------------
 
 
-def turn_before(at: datetime) -> datetime:
-    """The Thursday at 7 in the morning, UTC, at which the week of ``at`` began."""
-    return TURN + math.floor((at - TURN) / WEEK) * WEEK
-
-
 def stood(sale: Text) -> Stood:
-    """How the system stood when it was sold (of a run its first sale says), by what the game said on arriving."""
-    holder, state = sale["holder"], sale["power_state"]
-    if holder is None or state in FREE_STATES:
+    """Whose system it was when it was sold (of a run its first sale says), by what the game said on arriving."""
+    if sale["holder"] is None or sale["power_state"] in FREE_STATES:
         return FREE
-    if holder != sale["power"]:
-        return ANOTHERS
-    seen, gained, lost = sale["seen_at"], sale["done_for"], sale["done_against"]
-    if seen is None or gained is None or lost is None:
-        return NOT_KNOWN
-    began = turn_before(seen)
-    # Of the week before, or of this one's first day: then the two figures say nothing.
-    if began != turn_before(sale["sold_at"]) or seen - began < FIRST_DAY:
-        return NOT_KNOWN
-    if lost == 0 or lost < gained * AHEAD_UNDER:
-        return AHEAD
-    return PRESSED if lost >= max(PRESSED_AT_LEAST, gained * PRESSED_FROM) else NOT_KNOWN
+    return OWN if sale["holder"] == sale["power"] else ANOTHERS
+
+
+def alike(sale: Text) -> Optional[Alike]:
+    """Of which other systems it says what a sale gives. None: of that one alone."""
+    whose, progress, high = stood(sale), sale["progress"], (sale["power_rank"] or 0) >= HIGH_RANK
+    if whose != OWN:
+        return whose
+    if progress is not None and progress < PAST_FROM:
+        return HIGH if high else USUAL
+    return FAR if high and progress is not None and progress >= FAR_PAST_FROM else None
 
 
 def sure(sale: Text, how: Stood) -> bool:
@@ -206,6 +204,7 @@ class Taught:
     system: int
     power: str
     stood: Stood
+    alike: Optional[Alike]
     credits: int
     merits: int
     sales: int
@@ -221,9 +220,9 @@ def taught(sales: Sequence[Text]) -> Optional[Taught]:
     how = stood(sales[0])
     clean = [sale for sale in sales if sure(sale, how)]
     credits_, merits = sum(sale["credits"] for sale in clean), sum(sale["merits"] for sale in clean)
-    if how == NOT_KNOWN or credits_ < TELLS_FROM:
+    if credits_ < TELLS_FROM:
         return None
-    return Taught(sales[0]["docked_at"], sales[0]["system_id64"], sales[0]["power"], how, credits_, merits, len(clean))
+    return Taught(sales[0]["docked_at"], sales[0]["system_id64"], sales[0]["power"], how, alike(sales[0]), credits_, merits, len(clean))
 
 
 def _apart(one: float, other: float) -> float:
@@ -234,7 +233,7 @@ def _apart(one: float, other: float) -> float:
 class Rate:
     # Under which power it was learnt: what a power favours is its own.
     power: str
-    stood: Stood
+    stood: Stood | Alike
     credits_a_merit: int
     # Of the runs that were counted.
     least: int
@@ -243,23 +242,26 @@ class Rate:
     newest_at: datetime
 
 
-def rate_of(runs: Iterable[Taught], power: str, how: Stood) -> Optional[Rate]:
-    """The middle one of the newest runs of that kind for that power; of two in the middle the one nearer to the usual. A single sale with no
+def rate_of(runs: Iterable[Taught], power: str, how: Stood | Alike) -> Optional[Rate]:
+    """The middle one of the newest of these runs, all of one kind; of two in the middle the one nearer to the usual. A single sale with no
     other run beside it is not gone by where it is far from what was measured: another thing's merits can have come with it."""
-    newest = sorted((one for one in runs if (one.power, one.stood) == (power, how)), key=lambda one: one.at)[-RUNS_COUNTED:]
-    if not newest or (len(newest) == 1 and newest[0].sales < 2 and how in MEASURED and _apart(newest[0].rate, USUAL[how]) > ALONE_WITHIN):
+    newest = sorted(runs, key=lambda one: one.at)[-RUNS_COUNTED:]
+    if not newest:
         return None
-    rates = sorted(one.rate for one in newest)
-    middle = min(rates[(len(rates) - 1) // 2:len(rates) // 2 + 1], key=lambda rate: _apart(rate, USUAL.get(how, USUAL[FREE])))
+    rates, (low, high) = sorted(one.rate for one in newest), SEEN.get(how, (FREE_RATE, FREE_RATE))
+    if len(newest) == 1 and newest[0].sales < 2 and how in SEEN and max(low / rates[0], rates[0] / high) > ALONE_WITHIN:
+        return None
+    middle = min(rates[(len(rates) - 1) // 2:len(rates) // 2 + 1], key=lambda rate: _apart(rate, low))
     return Rate(power, how, middle, rates[0], rates[-1], len(rates), newest[-1].at)
 
 
-KINDS: Final[tuple[Stood, ...]] = (PRESSED, AHEAD, FREE, ANOTHERS)
-
-
-def rates_of(runs: Sequence[Taught]) -> list[Rate]:
-    return [found for power in sorted({one.power for one in runs}) for how in KINDS
-            if (found := rate_of(runs, power, how)) is not None]
+def rates_of(runs: Iterable[Taught]) -> list[Rate]:
+    """For all systems that are alike, by the power."""
+    kinds: dict[tuple[str, Alike], list[Taught]] = {}
+    for one in runs:
+        if one.alike is not None:
+            kinds.setdefault((one.power, one.alike), []).append(one)
+    return [found for (power, how), these in sorted(kinds.items()) if (found := rate_of(these, power, how)) is not None]
 
 
 # -- what is asked -------------------------------------------------------------------------------
@@ -286,14 +288,20 @@ SELECT sale.journal_fid, {", ".join("sale." + column for column in COLUMNS)}, go
 OLDER_SQL: Final = "SELECT EXISTS (SELECT 1 FROM v3_private.mining_sale WHERE owner_account_id = $1 AND docked_at < $2)"
 # What the rates need of every sale there is: at most KEPT_MOST rows.
 TAUGHT_SQL: Final = """
-SELECT journal_fid, market_id, docked_at, sold_at, system_id64, credits, merits, mined_in, power, holder, power_state, done_for, done_against, seen_at
+SELECT journal_fid, market_id, docked_at, sold_at, system_id64, credits, merits, mined_in, power, holder, power_state, power_rank, progress
   FROM v3_private.mining_sale
  WHERE owner_account_id = $1 AND merits > 0 AND mined_in IS NOT NULL
  ORDER BY docked_at, journal_fid, market_id, sold_at
 """
+RANKS_SQL: Final = """
+SELECT DISTINCT ON (power, journal_fid) power, journal_fid, power_rank AS rank, sold_at AS at
+  FROM v3_private.mining_sale WHERE owner_account_id = $1 AND power_rank IS NOT NULL
+ ORDER BY power, journal_fid, sold_at DESC, power_rank DESC
+"""
 ALL_SQL: Final = """
 SELECT count(*) AS sales, count(DISTINCT (docked_at, journal_fid, market_id)) AS runs, coalesce(sum(tons), 0)::bigint AS tons,
-       coalesce(sum(credits), 0)::bigint AS credits, coalesce(sum(merits), 0)::bigint AS merits
+       coalesce(sum(credits), 0)::bigint AS credits, coalesce(sum(merits), 0)::bigint AS merits,
+       count(*) FILTER (WHERE merits IS NULL) AS merits_not_known
   FROM v3_private.mining_sale WHERE owner_account_id = $1
 """
 NAMES_SQL: Final = "SELECT id64, name FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
@@ -331,10 +339,23 @@ class Here:
     rate: Rate
 
 
-async def my_rates(conn: asyncpg.Connection, account_id: uuid.UUID) -> tuple[list[Rate], list[Here]]:
-    """By the power and how the system stood, and the same for each system they sold in, the newest first."""
+@dataclass(frozen=True)
+class Rates:
+    rates: list[Rate]
+    here: list[Here]
+    # The newest rank that is known of each commander in each power.
+    ranks: list[Text]
+
+
+def here_of(runs: Iterable[Taught]) -> list[Here]:
+    """For each system they sold in, the newest first."""
+    places: dict[tuple[int, str, Stood], list[Taught]] = {}
+    for one in runs:
+        places.setdefault((one.system, one.power, one.stood), []).append(one)
+    here = [Here(system, rate) for (system, power, whose), these in places.items() if (rate := rate_of(these, power, whose)) is not None]
+    return sorted(here, key=lambda one: (one.rate.newest_at, one.system), reverse=True)
+
+
+async def my_rates(conn: asyncpg.Connection, account_id: uuid.UUID) -> Rates:
     runs = [one for one in map(taught, in_runs(await conn.fetch(TAUGHT_SQL, account_id))) if one is not None]
-    here = [Here(system, rate) for system in {one.system for one in runs} for rate in rates_of([one for one in runs if one.system == system])]
-    return rates_of(runs), sorted(here, key=lambda one: (one.rate.newest_at, one.system), reverse=True)
-
-
+    return Rates(rates_of(runs), here_of(runs), await conn.fetch(RANKS_SQL, account_id))

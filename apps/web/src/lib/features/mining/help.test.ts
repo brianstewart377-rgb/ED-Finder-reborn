@@ -15,7 +15,7 @@ import {
   kindWords,
 } from './help-words';
 import { everyTrip, type Trip } from './order';
-import { CREDITS_A_MERIT, SLIDE, STRENGTHENING } from './rates';
+import { MERITS_A_POINT, STRENGTHENING } from './rates';
 
 const laser = laserAnswer as MiningPlaces;
 const weaken = weakenAnswer as MiningPlaces;
@@ -50,7 +50,7 @@ function held(
   const one = named('Belobog');
   return {
     ...one,
-    load: { ...one.load, credits: worth * 8_600 },
+    load: { ...one.load, credits: worth * 6_656 },
     mine: {
       ...one.mine,
       state: state as Trip['mine']['state'],
@@ -72,7 +72,7 @@ function free(progress: number | null, others: Record<string, number> = {}) {
     ...one,
     old: false,
     reachOpen: false,
-    load: { ...one.load, holds: true, credits: 8_600_000 },
+    load: { ...one.load, holds: true, credits: 6_656_000 },
     free: {
       ...one.free!,
       power_seen_at: '2027-01-01T22:00:00Z',
@@ -88,13 +88,9 @@ const race = (trip: Trip) => needOf(trip, 'take', NOW);
 
 describe('the points of a hold', () => {
   it('are the same wherever it is sold: what is taken off is the member’s', () => {
-    expect(pointsOf(8_600_000)).toBe(1_000);
-    // Players counted 2.6 merits a point where 35% was off, and 4.2 with 5% on.
-    for (const how of ['attacked', 'quiet'] as const) {
-      const merits = 8_600_000 / CREDITS_A_MERIT[how];
-      const cut = (1 + STRENGTHENING) * (1 + SLIDE[how]);
-      expect(merits / cut / 1_000).toBeCloseTo(4, 0);
-    }
+    expect(pointsOf(6_656_000)).toBe(1_000);
+    // Players counted 2.6 merits a point where 35% was off, and 4.2 with 5% on: the same.
+    expect(MERITS_A_POINT / (1 + STRENGTHENING)).toBeCloseTo(4.2 / 1.05, 5);
   });
   it('are counted in full holds, and never less than one', () => {
     const one = held('Fortified', 0.5);
@@ -153,7 +149,7 @@ describe('one of ours', () => {
     expect(short.mine.control_progress).toBeCloseTo(-0.0069, 4);
     expect(kindOf(short)).toBe('falling');
     expect(firstLabel(short, 'hold', NOW)).toBe(
-      'First for your power: short of keeping its level, and likely pays best',
+      'First for your power: short of keeping its level',
     );
     expect(said(short)).toEqual([
       '2,419 points short of keeping its level: likely free again on Thursday if nothing is done for it',
@@ -220,11 +216,21 @@ describe('one of ours', () => {
       'Bolg',
       'LHS 2661',
     ]);
+    // Nobody works against it: no word of danger, and what a hold does for it.
+    expect(hold[0].mine.undermining).toBe(0);
     expect(firstLabel(hold[0], 'hold', NOW)).toBe(
-      'First for your power: keeps its level by little',
+      'Nothing against it this week, but little in reserve',
+    );
+    expect(said(hold[0])[1]).toMatch(/^Your hold adds about [\d,]+ points$/u);
+    const pressed = {
+      ...hold[0],
+      mine: { ...hold[0].mine, undermining: 900 },
+    };
+    expect(firstLabel(pressed, 'hold', NOW)).toBe(
+      'First for your power: little in reserve',
     );
     expect(firstLabel(named('LHS 2661'), 'hold', NOW)).toBe(
-      'First for your power: less was done for it than against it, and likely pays best',
+      'First for your power: less was done for it than against it',
     );
     expect(firstLabel(named('Meliae'), 'hold', NOW)).toBe(
       'None of these is in need: a Stronghold, well held',
@@ -232,9 +238,9 @@ describe('one of ours', () => {
   });
   it('says what was done, and never by whom', () => {
     expect(said(named('LHS 2661'))).toEqual([
-      '721,253 points keep it Stronghold: without them it is only Fortified',
+      "721,253 points in reserve, this week's work in it: without them it is only Fortified",
       'This week 27,385 points for it and 119,532 against',
-      '38 full holds of yours make up for that',
+      '29 full holds of yours make up for that',
     ]);
     const why = helpLines(named('LHS 2661'), 'hold', NOW)[1].words;
     expect(why).toContain('the game’s own charge');
@@ -247,7 +253,7 @@ describe('one of ours', () => {
     expect(said(held('Exploited', -0.01))).toEqual([
       '3,500 points short of keeping its level: likely free again on Thursday if nothing is done for it',
       '4 full holds to keep it, if no more is done against it',
-      'This week 0 points for it and 0 against',
+      'Nobody has touched it this week',
     ]);
     expect(said(held('Fortified', 0.995)).at(-1)).toBe(
       '4 full holds to Stronghold: then it reaches 30 ly',
@@ -270,9 +276,11 @@ describe('one of ours', () => {
     );
     expect(short(held('Fortified', 0.995))).toBe('4 full holds to Stronghold.');
     expect(short(named('LHS 2661'))).toBe(
-      '38 full holds of yours make up for that.',
+      '29 full holds of yours make up for that.',
     );
-    expect(short(held('Stronghold', 0.02))).toMatch(/^20,000 points keep it/u);
+    expect(short(held('Stronghold', 0.02))).toMatch(
+      /^20,000 points in reserve/u,
+    );
     expect(short(held('Fortified', null))).toContain('not known');
   });
 });
@@ -341,7 +349,7 @@ describe('a free one', () => {
     expect(said(take[0], 'take')).toEqual([
       "14,389 of 120,000 points: 12% of the way, before this week's change",
       'Jerome Archer had 9,019',
-      '97 full holds to win it, if nothing was done since',
+      '75 full holds to win it, if nothing was done since',
     ]);
     expect(firstLabel(take[0], 'take', NOW)).toBe(
       'Nearest of those we lead in: Ross 1047',

@@ -4,7 +4,7 @@ edfinder_api/mining_sales.py and migration 071.
 What must hold: a sale is kept once, however often and from however many PCs it comes, and then as what is known of it; only a
 linked commander's, with a live key; one that cannot be kept costs the others nothing; nobody gets another member's, and
 nothing is added up over members; of each member the newest so many stay; the member can delete all of theirs, and they go with the
-account; without the table the plugin is told to wait and the page that it is not ready; how a system stood and the member's own
+account; without the table the plugin is told to wait and the page that it is not ready; what a run says of other systems and the member's own
 rates are by the plugin's own rule, and a sale that is not sure teaches none.
 
 What is sold are the sales of a real run (tests/fixtures/mining), as the plugin itself makes them; what is changed in one is said
@@ -76,7 +76,7 @@ def a_run(days: float = 0.0, *, sales: int = 1, rate: int = 2_560, **changed) ->
     ({"system": 2**63}, "system: "), ({"station": ""}, "station: "), ({"station": "a\0b"}, "station: "), ({"merits": -1}, "merits: "),
     ({"came_from": "stolen"}, "came_from: "), ({"mined_in": None}, "does not go with"), ({"came_from": "carrier"}, "does not go with"),
     ({"docked_at": "2026-03-15T12:00:00Z"}, "times cannot be right"), ({"at": "1999-03-05T12:00:00Z", "docked_at": "1999-03-05T12:00:00Z"}, "times cannot be right"),
-    ({"at": stamp(datetime.now(timezone.utc) + timedelta(days=3))}, "ahead of the site's clock"), ({"balance": 7}, "balance: "), ({"power": None}, "power: ")], ids=str)
+    ({"at": stamp(datetime.now(timezone.utc) + timedelta(days=3))}, "ahead of the site's clock"), ({"balance": 7}, "balance: "), ({"progress": 101}, "progress: "), ({"progress": -1.5}, "progress: "), ({"progress": float("nan")}, "progress: "), ({"power": None}, "power: ")], ids=str)
 def test_what_cannot_be_kept_says_why(change, why):
     with pytest.raises(ValueError, match=re.escape(why)):
         mining_sales.row_of({**the_run()[0], **change})
@@ -93,48 +93,60 @@ def as_row(sale: dict) -> dict:
     return dict(zip(mining_sales.COLUMNS, mining_sales.row_of(sale), strict=True))
 
 
-@pytest.mark.parametrize("done_for, against", [(30_000, 30_000), (30_000, 2_000), (30_000, 9_000), (30_000, 0), (0, 0), (100_000, 49_999), (15_000, 9_999),
-                                               (None, 5), (5, None), (30_000, 15_000), (100_000, 10_000), (100_001, 10_000)])
-@pytest.mark.parametrize("seen", [timedelta(hours=1), timedelta(hours=36), timedelta(days=5), timedelta(days=6), timedelta(days=7), None])
-@pytest.mark.parametrize("holder, state", [("Example Power", "Stronghold"), ("Other Power 1", "Fortified"), (None, "Unoccupied"), ("Example Power", "Contested")])
-def test_how_a_system_stood_is_by_the_plugins_own_rule(done_for, against, seen, holder, state):
-    """On arriving just before the docking, and up to a week before: on the week's first day, and in the week before."""
-    words = {"attacked": "hard-pressed", "quiet": "well-ahead", "between": "not-known", "free": "free", "another's": "anothers"}
-    sold_at = NOON + timedelta(seconds=90)
-    sale = {**a_run()[0], "holder": holder, "state": state, "done_for": done_for, "done_against": against, "at": stamp(sold_at),
-            "seen_at": None if seen is None else stamp(NOON - seen)}
-    here = mining.Where(1, "Example System", None, holder, state, True, done_for, against, 0.0 if seen is None else (NOON - seen).timestamp())
+PROGRESS, RANKS = (-0.5, 0.2, 0.99, 1.0, 2.99, 3.0, 3.7, None), (20, 84, 85, 104, None)
+
+
+@pytest.mark.parametrize("progress", PROGRESS)
+@pytest.mark.parametrize("rank", RANKS)
+@pytest.mark.parametrize("holder, state", [("Example Power", "Stronghold"), ("Example Power", "Exploited"), ("Other Power 1", "Fortified"), (None, "Unoccupied"), ("Example Power", "Contested")])
+def test_what_a_run_says_of_other_systems_is_by_the_plugins_own_rule(progress, rank, holder, state):
+    """Whatever was done for and against the system: that says nothing."""
+    words = {"this-one": None, "another's": "anothers"}
+    here = mining.Where(1, "Example System", None, holder, state, True, progress=progress)
     why = mining.WINS if here.free() else mining.STRENGTHENS if holder == "Example Power" else mining.WEAKENS
-    assert mining_sales.stood(as_row(sale)) == words[mining.kind_of(why, here, sold_at.timestamp())]
+    kind = mining.kind_of(why, here, rank)
+    for done_for, against in ((30_000, 30_000), (70_000, 0), (None, None)):
+        row = as_row({**a_run()[0], "holder": holder, "state": state, "progress": progress, "rank": rank, "done_for": done_for, "done_against": against})
+        assert mining_sales.alike(row) == words.get(kind, kind)
+        assert mining_sales.stood(row) == {mining.WINS: "free", mining.STRENGTHENS: "own", mining.WEAKENS: "anothers"}[why]
+        # What was measured for such a system is what the plugin says of one.
+        if why == mining.STRENGTHENS:
+            assert mining_sales.SEEN[mining_sales.alike(row) or "own"] == mining.measured_here(progress, rank)
 
 
 def test_the_figures_of_the_rule_are_the_plugins_own():
-    assert (mining_sales.PRESSED_FROM, mining_sales.PRESSED_AT_LEAST, mining_sales.AHEAD_UNDER) == (mining.ATTACKED_FROM, mining.ATTACKED_AT_LEAST, mining.QUIET_UNDER)
+    assert (mining_sales.PAST_FROM, mining_sales.FAR_PAST_FROM, mining_sales.HIGH_RANK) == (mining.PAST_FROM, mining.FAR_PAST_FROM, mining.HIGH_RANK)
     assert (mining_sales.TELLS_FROM, mining_sales.RUNS_COUNTED, mining_sales.ALONE_WITHIN) == (mining.TELLS_FROM, mining.VISITS_COUNTED, mining.ALONE_WITHIN)
-    assert mining_sales.USUAL == {"hard-pressed": mining.RATES[mining.ATTACKED], "well-ahead": mining.RATES[mining.CALM], "free": mining.RATES[mining.FREE]}
-    assert mining_sales.FREE_STATES == mining.FREE_STATES and mining_sales.FIRST_DAY.total_seconds() == mining.FIRST_DAY
-    assert (mining_sales.TURN.timestamp() - mining.TURNS) % mining.A_WEEK == 0 and mining_sales.WEEK.total_seconds() == mining.A_WEEK
+    assert {**mining_sales.SEEN, "this-one": mining_sales.SEEN["own"]} == {**mining.SEEN, "own": mining.SEEN[mining.THIS_ONE]}
+    assert mining_sales.FREE_RATE == mining.RATES[mining.FREE] and mining_sales.FREE_STATES == mining.FREE_STATES
 
 
-@pytest.mark.parametrize("rates", [[2_560], [3_300], [2_000, 2_600], [2_560, 9_000], [2_500, 2_600, 9_000], [1, 2, 3, 4, 5, 6, 7], [7, 6, 5, 4, 3, 2, 1], [2_560] * 9 + [5_000] * 3, []], ids=str)
-@pytest.mark.parametrize("kind, word", [("attacked", "hard-pressed"), ("quiet", "well-ahead"), ("free", "free"), ("another's", "anothers")])
+@pytest.mark.parametrize("rates", [[2_560], [3_300], [4_100], [6_000], [2_000, 2_600], [2_560, 9_000], [4_000, 2_600], [2_500, 2_600, 9_000], [1, 2, 3, 4, 5, 6, 7], [7, 6, 5, 4, 3, 2, 1],
+                                   [2_560] * 9 + [5_000] * 3, []], ids=str)
+@pytest.mark.parametrize("kind, word", [("usual", "usual"), ("high-rank", "high-rank"), ("far-past", "far-past"), ("this-one", "own"), ("free", "free"), ("another's", "anothers")])
 @pytest.mark.parametrize("sales", [1, 2])
 def test_a_members_own_rate_is_the_one_the_plugin_goes_by(rates, kind, word, sales):
-    runs = [mining_sales.Taught(NOON + timedelta(days=number), 1, "Example Power", word, rate * 1_000, 1_000, sales) for number, rate in enumerate(rates)]
+    def run(day, rate, **more):
+        return mining_sales.Taught(**{"at": NOON + timedelta(days=day), "system": 1, "power": "Example Power", "stood": word if word in ("free", "anothers") else "own",
+                                      "alike": None if word == "own" else word, "credits": rate * 1_000, "merits": 1_000, "sales": sales, **more})
+    runs = [run(number, rate) for number, rate in enumerate(rates)]
     visits = [mining.Visit(float(number), 1, kind, rate * 1_000, 1_000, sales) for number, rate in enumerate(rates)]
-    found = mining_sales.rate_of([*runs, mining_sales.Taught(NOON, 1, "Example Power", "anothers" if word == "free" else "free", 5, 5, 2),
-                                  *(mining_sales.Taught(NOON + timedelta(days=99), 1, "Other Power 1", word, 5, 5, 2) for _ in range(5))], "Example Power", word)
-    assert (found.credits_a_merit if found else None) == mining.own_rate(visits, kind)
-    if found:
+    # Newer ones that are not of it: of another power, and of another kind in another system.
+    others = [*(run(99, 5, power="Other Power 1", sales=2) for _ in range(5)), run(99, 5, system=2, stood="anothers" if word == "free" else "free", alike="anothers" if word == "free" else "free")]
+    place = next((one.rate for one in mining_sales.here_of([*runs, *others]) if (one.system, one.rate.power) == (1, "Example Power")), None)
+    assert (place.credits_a_merit if place else None) == mining.own_rate(visits, kind, 1)
+    found = next((one for one in mining_sales.rates_of([*runs, *others]) if (one.power, one.stood) == ("Example Power", word)), None)
+    assert (found.credits_a_merit if found else None) == (None if word == "own" else mining.own_rate(visits, kind))
+    for one in filter(None, (place, found)):
         counted = rates[-mining.VISITS_COUNTED:]
-        assert (found.least, found.most, found.runs) == (min(counted), max(counted), len(counted))
+        assert (one.least, one.most, one.runs) == (min(counted), max(counted), len(counted))
 
 
 @pytest.mark.parametrize("changed, counts", [
     ({}, True), ({"merits": 0}, False), ({"merits": None}, False), ({"came_from": "mixed", "mined_in": None}, False),
     # Mined elsewhere, a held system gives none by the rule; and a free one only for what was mined elsewhere.
     ({"mined_in": 2}, False), ({"holder": None, "state": "Unoccupied", "mined_in": 2}, True), ({"holder": None, "state": "Unoccupied"}, False),
-    ({"holder": "Other Power 1"}, True), ({"credits": 199_999, "merits": 78}, False), ({"done_against": 5_000}, False)], ids=str)
+    ({"holder": "Other Power 1"}, True), ({"credits": 199_999, "merits": 78}, False), ({"progress": None}, True), ({"progress": 2.0}, True)], ids=str)
 def test_only_a_sale_that_is_sure_teaches_a_rate(changed, counts):
     assert (mining_sales.taught([as_row(a_run(**changed)[0])]) is not None) is counts
 
@@ -238,19 +250,20 @@ def test_the_real_run_comes_back_as_it_was_sold(site):
         return await at.ask(RUNS), await at.ask(RATES)
     runs, rates = site(scenario)
     credits_, merits, tons = (sum(each) for each in ([one["TotalSale"] for one in SALES], GAVE, [one["Count"] for one in SALES]))
-    assert runs["ready"] and runs["older"] is None and runs["all"] == {"runs": 1, "sales": 7, "tons": tons, "credits": credits_, "merits": merits}
+    assert runs["ready"] and runs["older"] is None and runs["all"] == {"runs": 1, "sales": 7, "tons": tons, "credits": credits_, "merits": merits, "merits_not_known": 0}
     run, = runs["runs"]
     sales = run.pop("sales")
     del run["commander"]
     assert run == {"docked_at": "2026-03-02T13:37:42Z", "journal_fid": MY_FID, "system": {"id64": str(SOL), "name": "Sol"}, "market_id": "1", "station": "Example Port",
-                   "power": "Example Power", "rank": 12, "stood": "hard-pressed", "holder": "Example Power", "state": "Stronghold", "done_for": 30_000,
-                   "done_against": 30_000, "tons": tons, "credits": credits_, "merits": merits, "credits_a_merit": round(credits_ / merits)}
+                   "power": "Example Power", "rank": 12, "stood": "own", "holder": "Example Power", "state": "Stronghold", "done_for": 30_000,
+                   "done_against": 30_000, "progress": 0.4, "tons": tons, "credits": credits_, "merits": merits, "credits_a_merit": round(credits_ / merits)}
     assert [(one["at"], one["good"], one["tons"], one["credits"], one["price"], one["merits"], one["came_from"], one["mined_in"]) for one in sales] == [
         (line["timestamp"], line["Type"], line["Count"], line["TotalSale"], line["SellPrice"], gave, "mined", {"id64": str(SOL), "name": "Sol"})
         for line, gave in zip(SALES, GAVE, strict=True)]
-    rate = {"power": "Example Power", "stood": "hard-pressed", "credits_a_merit": round(credits_ / merits), "least": round(credits_ / merits), "most": round(credits_ / merits),
+    rate = {"power": "Example Power", "stood": "usual", "credits_a_merit": round(credits_ / merits), "least": round(credits_ / merits), "most": round(credits_ / merits),
             "runs": 1, "newest_at": "2026-03-02T13:37:42Z"}
-    assert rates == {"ready": True, "rates": [rate], "here": [{**rate, "system_id64": str(SOL)}]}
+    assert rates == {"ready": True, "rates": [rate], "here": [{**rate, "stood": "own", "system_id64": str(SOL)}],
+                     "ranks": [{"power": "Example Power", "journal_fid": MY_FID, "rank": 12, "at": SALES[-1]["timestamp"]}]}
 
 
 @pytest.mark.db
@@ -267,10 +280,13 @@ def test_it_is_kept_once_from_two_pcs_and_late_and_as_what_is_known_of_it(site):
             first = run["sales"][0]
             told.append((kept, len(run["sales"]), first["came_from"], first["mined_in"] and first["mined_in"]["id64"], first["merits"], run["rank"]))
         await sent(**blind, merits=None)
+        # Of none of the seven it is known what they gave, which is not that they gave none.
+        assert ((await at.ask(RUNS))["all"]["merits_not_known"], (await at.ask(RUNS))["all"]["merits"]) == (7, 0)
         before = changes.count(MINE, changes.MINED)
         await sent(**blind, merits=None)
         assert changes.count(MINE, changes.MINED) == before, "nothing was new"
         await sent(**blind, merits=0)
+        assert (await at.ask(RUNS))["all"]["merits_not_known"] == 0
         await sent(**blind, merits=None)
         await sent(merits=5)
         await sent(**blind, merits=0)
@@ -313,8 +329,10 @@ def test_nobody_gets_another_members_and_only_a_linked_commanders_are_taken(site
         # Another member's newer run does not stand in the place of theirs.
         assert len((await at.ask(RUNS, most=1))["runs"]) == 1 and mine["older"] is theirs["older"] is None
         # The rate of each is that of their own one run.
-        for who, runs in (("mine", mine), ("theirs", theirs)):
-            assert [(one["credits_a_merit"], one["runs"]) for one in (await at.ask(RATES, who=who))["rates"]] == [(runs["runs"][0]["credits_a_merit"], 1)]
+        for who, runs, fid in (("mine", mine, MY_FID), ("theirs", theirs, THEIR_FID)):
+            rates = await at.ask(RATES, who=who)
+            assert [(one["credits_a_merit"], one["runs"]) for one in rates["rates"]] == [(runs["runs"][0]["credits_a_merit"], 1)]
+            assert [one["journal_fid"] for one in rates["ranks"]] == [fid]
         refused = [(await at.send(the_run(), fid=THEIR_FID)).status_code, (await at.send(the_run(), fid="F1")).status_code,
                    (await at.send(the_run(), key="edfp_nobodys")).status_code]
         nobody = [(await at.client.request(how, address)).status_code for how, address in (("GET", RUNS), ("GET", RATES), ("DELETE", RUNS))]
@@ -354,31 +372,32 @@ def test_the_runs_come_in_parts_and_two_commanders_docked_at_one_moment_stay_tog
 
 
 @pytest.mark.db
-def test_the_rates_are_by_how_the_system_stood_and_for_each_system(site):
-    pressed, ahead = {}, {"done_against": 100}
+def test_the_rates_are_for_each_system_and_for_all_that_are_alike(site):
+    there = {"system": 2, "mined_in": 2}
     free, other = {"holder": None, "state": "Unoccupied", "system": 2}, {"holder": "Other Power 1", "system": 3, "mined_in": 3}
 
     async def scenario(at):
-        for number, (day, rate, kind) in enumerate(((0, 2_600, pressed), (1, 2_500, pressed), (-1, 9_000, pressed), (0, 4_000, ahead), (1, 4_300, {**ahead, "system": 2, "mined_in": 2}),
-                                (0, 1_500, free), (0, 1_700, {"power": "Other Power 1", "holder": "Other Power 1"}), (0, 2_000, other), (-2, 9_999, {"done_against": 5_000}))):
+        for number, (day, rate, kind) in enumerate((
+                (0, 2_600, {}), (1, 2_500, {"done_against": 0}), (-1, 9_000, {}), (0, 4_000, {**there, "rank": 85}), (1, 4_300, {**there, "rank": 85, "progress": 3.5}),
+                # These two say nothing of any other system.
+                (1, 3_900, {**there, "progress": 2.0}), (2, 3_800, {**there, "progress": None}),
+                (0, 1_500, free), (0, 1_700, {"power": "Other Power 1", "holder": "Other Power 1", "rank": None}), (0, 2_000, other))):
             # No two at one moment: those would be one run.
             await at.kept(a_run(day + number / 100, sales=2, rate=rate, **kind))
-        # Arrived on the week's first day, Thursday at 7 until Friday at 7: it is not known how it stood, and teaches nothing.
-        thursday = datetime(2026, 3, 5, 7, tzinfo=timezone.utc)
-        for seen in (thursday, thursday + timedelta(hours=23), thursday - timedelta(hours=1)):
-            await at.kept(a_run(1.9, sales=2, rate=77, seen_at=stamp(seen), docked_at=stamp(thursday + timedelta(hours=24 + seen.hour)), at=stamp(thursday + timedelta(hours=49 + seen.hour))))
         return await at.ask(RATES)
     told = site(scenario)
     # What was learnt while pledged to another power stands by itself.
-    for part in ("rates", "here"):
-        assert [(one["stood"], one["credits_a_merit"]) for one in told[part] if one["power"] == "Other Power 1"] == [("hard-pressed", 1_700)]
+    for part, stood in (("rates", "usual"), ("here", "own")):
+        assert [(one["stood"], one["credits_a_merit"]) for one in told[part] if one["power"] == "Other Power 1"] == [(stood, 1_700)]
         told[part] = [one for one in told[part] if one["power"] == "Example Power"]
     assert {one["stood"]: (one["credits_a_merit"], one["runs"]) for one in told["rates"]} == {
-        "hard-pressed": (2_600, 3), "well-ahead": (4_000, 2), "free": (1_500, 1), "anothers": (2_000, 1)}
-    assert {(one["system_id64"], one["stood"]): one["credits_a_merit"] for one in told["here"]} == {
-        ("1", "hard-pressed"): 2_600, ("1", "well-ahead"): 4_000, ("2", "well-ahead"): 4_300, ("2", "free"): 1_500, ("3", "anothers"): 2_000}
+        "usual": (2_600, 3), "high-rank": (4_000, 1), "far-past": (4_300, 1), "free": (1_500, 1), "anothers": (2_000, 1)}
+    assert {(one["system_id64"], one["stood"]): (one["credits_a_merit"], one["runs"]) for one in told["here"]} == {
+        ("1", "own"): (2_600, 3), ("2", "own"): (3_900, 4), ("2", "free"): (1_500, 1), ("3", "anothers"): (2_000, 1)}
     newest = [one["newest_at"] for one in told["here"]]
     assert newest == sorted(newest, reverse=True)
+    # The newest rank of each power; of the other one none was said.
+    assert [(one["power"], one["journal_fid"], one["rank"]) for one in told["ranks"]] == [("Example Power", MY_FID, 12)]
 
 
 @pytest.mark.db
@@ -406,7 +425,7 @@ def test_without_the_table_the_plugin_waits_and_the_page_is_told_and_then_it_wor
             deleted = await at.client.delete(RUNS, headers={"X-Test-Account": "mine"})
             runs, rates = await at.ask(RUNS), await at.ask(RATES)
             return (await at.send(the_run())).status_code, runs["ready"], runs["runs"], runs["older"], rates, deleted.status_code
-        assert site(before) == (503, False, [], None, {"ready": False, "rates": [], "here": []}, 204)
+        assert site(before) == (503, False, [], None, {"ready": False, "rates": [], "here": [], "ranks": []}, 204)
     finally:
         events_database.execute(text)
         events_database.execute(text)

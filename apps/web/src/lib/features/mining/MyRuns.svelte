@@ -34,8 +34,8 @@
   import { counted, figure, millions } from '$lib/words/figures';
   import { dayInYear } from '$lib/words/on-day';
   import { thisMinute } from '$lib/words/this-minute';
-  import { STOOD, type RateOf } from './my-rates';
-  import { CREDITS_A_MERIT, CREDITS_A_MERIT_FREE } from './rates';
+  import type { Elsewhere } from './my-rates';
+  import { CREDITS_A_MERIT, HIGH_RANK } from './rates';
   import {
     goodsOf,
     mayBeMore,
@@ -89,30 +89,48 @@
       (runs.error instanceof ApiError && runs.error.status === 404),
   );
 
-  const KINDS: readonly { of: RateOf; what: string; ours: string }[] = [
+  /** What the page goes by where they have no rate of their own of a kind. */
+  const KINDS: readonly { of: Elsewhere; what: string; ours?: string }[] = [
     {
-      of: 'attacked',
-      what: 'Ours, hard pressed',
-      ours: `our figure: ${figure(CREDITS_A_MERIT.attacked)}`,
+      of: 'usual',
+      what: 'In a system of your power',
+      ours: `our figure: ${figure(CREDITS_A_MERIT.usual)}`,
     },
+    // Shown only where they have one: few sell there, and few are of that rank.
+    { of: 'high-rank', what: `The same, at rank ${HIGH_RANK} and more` },
+    { of: 'far-past', what: 'In one far past its level' },
+    { of: 'free', what: 'In a free system', ours: 'not measured' },
     {
-      of: 'quiet',
-      what: 'Ours, well ahead',
-      ours: `our figure: ${figure(CREDITS_A_MERIT.quiet)}`,
+      of: 'anothers',
+      what: "In another power's system",
+      ours: 'nobody has a figure',
     },
-    {
-      of: 'free',
-      what: 'A free system',
-      ours: `our guess: ${figure(CREDITS_A_MERIT_FREE)}`,
-    },
-    { of: 'anothers', what: "Another power's", ours: 'nobody has a figure' },
   ];
   const own = $derived(rates.data?.rates ?? []);
   /** What one power favours says nothing of another: each has its own. */
-  const powers = $derived([...new Set(own.map(({ power }) => power))]);
-  const rateOf = (power: string | undefined, of: RateOf) =>
-    own.find((one) => one.power === power && one.stood === STOOD[of]);
-  const fromRuns = ({ runs, least, most }: MiningRate): string =>
+  const powers = $derived([
+    ...new Set([...own, ...(rates.data?.here ?? [])].map(({ power }) => power)),
+  ]);
+  const rateOf = (power: string | undefined, of: Elsewhere) =>
+    own.find((one) => one.power === power && one.stood === of);
+  /** In their power's own systems that they sold in, the newest first. The names are in the
+   * runs. */
+  const inSystems = $derived.by(() => {
+    const names = new Map(
+      each.map(({ system }) => [system.id64, system.name] as const),
+    );
+    return (rates.data?.here ?? [])
+      .flatMap((rate) => {
+        const name = names.get(rate.system_id64);
+        return name && rate.stood === 'own' ? [{ ...rate, name }] : [];
+      })
+      .slice(0, 5);
+  });
+  const fromRuns = ({
+    runs,
+    least,
+    most,
+  }: Pick<MiningRate, 'runs' | 'least' | 'most'>): string =>
     `${counted(runs, 'run')}${least === most ? '' : `: ${figure(least)} to ${figure(most)}`}`;
 
   let deleting = $state(false);
@@ -285,23 +303,33 @@
           {:else}
             <p class="under">
               In credits, the middle one of your newest five runs. Where to mine
-              goes by these, and first by what you sold in the system itself.
+              goes first by what you got in the system itself, and else by what
+              you got in others like it.
             </p>
             {#each powers.length ? powers : [undefined] as power (power)}
               {#if powers.length > 1}<h3>{power}</h3>{/if}
               <dl>
-                {#each KINDS as { of, what, ours } (of)}
-                  {@const rate = rateOf(power, of)}
+                {#each inSystems.filter((one) => one.power === power) as one (one.system_id64)}
                   <div>
-                    <dt>{what}</dt>
+                    <dt>In {one.name}</dt>
                     <dd>
-                      {#if rate}<b>{figure(rate.credits_a_merit)}</b><small
-                          >{fromRuns(rate)}</small
-                        >{:else}<span class="none">not from you yet</span><small
-                          >{ours}</small
-                        >{/if}
+                      <b>{figure(one.credits_a_merit)}</b><small
+                        >{fromRuns(one)}</small
+                      >
                     </dd>
                   </div>
+                {/each}
+                {#each KINDS as { of, what, ours } (of)}
+                  {@const rate = rateOf(power, of)}
+                  {#if rate || ours}<div>
+                      <dt>{what}</dt>
+                      <dd>
+                        {#if rate}<b>{figure(rate.credits_a_merit)}</b><small
+                            >{fromRuns(rate)}</small
+                          >{:else}<span class="none">not from you yet</span
+                          ><small>{ours}</small>{/if}
+                      </dd>
+                    </div>{/if}
                 {/each}
               </dl>
             {/each}
@@ -347,7 +375,9 @@
               </div>{/if}
             <p class="all">
               In all: {counted(answer.all.runs, 'run')},
-              <b>{figure(answer.all.merits)}</b> merits.
+              {answer.all.merits_not_known ? 'at least ' : ''}<b
+                >{figure(answer.all.merits)}</b
+              > merits.
             </p>
           {:else}<p class="under">This is your first one here.</p>{/if}
         </Panel>

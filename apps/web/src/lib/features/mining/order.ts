@@ -10,10 +10,12 @@ import type {
 } from '$lib/api/client';
 import { NO_RATES, type OwnRates } from './my-rates';
 import {
+  isFloor,
   isLastWeeks,
   loadsOf,
   meritsFor,
   ratesFor,
+  ratesForAnothers,
   standsOf,
   type Load,
   type Merits,
@@ -57,8 +59,8 @@ export const OLD_AFTER_DAYS = 7;
 /** Further from the star than this is an evening's flight of its own. */
 export const FAR_LS = 100_000;
 /** A free system goes first only where it promises so many times what the power's own
- * gives: its figure is worked out, and the other is measured. By the member's own sales in
- * free ones it is the same: one run is one run. */
+ * gives. Until they have sold in one that is weighed with the least that a free one can give,
+ * as nobody has measured it; by their own sales it is the same: one run is one run. */
 export const FREE_FIRST_FROM = 1.25;
 
 const middle = ([low, high]: Merits): number => (low + high) / 2;
@@ -74,16 +76,12 @@ function tripsOf(
   power: string,
   own: OwnRates,
 ): Trip[] {
-  const stands = free ? 'free' : standsOf(mine, now);
+  const stands = free ? 'free' : standsOf(mine);
   const sold = (free ?? mine).system.id64;
-  const anothers =
-    !free && mine.power !== power ? own('anothers', sold) : undefined;
-  const rates: readonly Rate[] =
-    anothers === undefined
-      ? ratesFor(stands, sold, own)
-      : anothers === null
-        ? ratesFor(stands)
-        : [{ of: 'anothers', credits: anothers.credits, own: anothers }];
+  const rates =
+    !free && mine.power !== power
+      ? ratesForAnothers(sold, own)
+      : ratesFor(stands, sold, own);
   return mine.rings.flatMap((ring) =>
     ports.flatMap((port) =>
       loadsOf(ring, port, hold, how).map((load): Trip => ({
@@ -288,11 +286,9 @@ export function difference(
     return dearer ? 'Better price, but wants little' : 'Wants little';
   if (trip.free && !first.free) return 'A free system to win';
   if (nearest) return 'Nearest';
-  if (trip.stands === 'attacked' && first.stands !== 'attacked')
-    return 'Hard pressed';
   if (middle(trip.merits) >= middle(first.merits) * 0.95)
     return 'About as good';
-  if (trip.stands === 'unknown' && trip.merits[1] >= first.merits[0])
+  if (trip.merits[0] < trip.merits[1] && trip.merits[1] >= first.merits[0])
     return 'May pay as much';
   return trip.mine.distance_ly < first.mine.distance_ly
     ? 'Nearer, and pays less'
@@ -308,6 +304,4 @@ export const aTon = (
   price: number,
   [rate, ...more]: readonly Rate[],
 ): number | null =>
-  more.length || (rate.of === 'free' && !rate.own)
-    ? null
-    : price / rate.credits;
+  more.length || isFloor([rate]) ? null : price / rate.credits;

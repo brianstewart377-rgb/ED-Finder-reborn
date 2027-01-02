@@ -113,7 +113,7 @@ describe('Mining for merits', () => {
       cy.contains('h2', 'Belobog');
       cy.contains('Ring A of planet 6');
       cy.contains('al-Haytham City');
-      cy.contains('about 8,100 to 13,000');
+      cy.contains('13,000');
     });
     cy.get('[data-testid="ours-or-free"]').within(() => {
       cy.contains('Sell in ours.');
@@ -132,7 +132,7 @@ describe('Mining for merits', () => {
     cy.get('[data-testid="best-mine"]').within(() => {
       cy.contains('h2', 'LHS 2661');
       cy.contains('38,600');
-      cy.contains('Hard pressed this week: likely pays');
+      cy.contains('Counted for a rank below 85');
     });
     nothingScrollsSideways();
     // Words on metal and on screens, in both looks.
@@ -222,7 +222,9 @@ describe('Mining for merits', () => {
       });
       const best = '[data-testid="best-mine"]';
       cy.contains('button', 'Help my power').focus().click();
-      cy.get(best).contains('First for your power: keeps its level by little');
+      cy.get(best).contains(
+        'Nothing against it this week, but little in reserve',
+      );
       cy.get(best).contains('h2', '59 Virginis');
       cy.injectAxe();
       cy.checkA11y();

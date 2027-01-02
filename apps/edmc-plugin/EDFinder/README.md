@@ -59,7 +59,8 @@ main window says so, and nothing is sent.
 New in version 0.27.0: a new box, **Send my mining sales to ED-Finder**. It is empty until you tick it, and with it empty
 nothing more is sent than before. With it ticked, what you sell of what you mined goes to your ED-Finder account, for your own
 runs and your own rate on the Mining page (**Send your mining sales**, below). The words about the figures in the settings are
-shorter, and each box for a figure shows the one that counts.
+shorter, and each box for a figure shows the one that counts. About how many merits a hold gives goes by another rule: 1 for 2,560 credits is the usual
+(**Mining for merits**, below).
 
 New in version 0.26.0: nothing more is sent. If you are pledged to a power and mine, the plugin shows how your
 hold fills, which rocks are worth it by your own limits, and says as you dock whether your hold gives merits there, why not and where it would, and about how many, and after a sale what
@@ -583,25 +584,31 @@ where an enemy Stronghold Carrier is, they say that there are none.
 **After a sale** it says what each good gave, how many merits a ton, and how many credits one merit took, and a short
 note at the top says the sum: **+10,754 merits**. While you have more to sell, that leads, with **Sold so far** below it. **none came** stands
 beside a sale that the game gave no merits for. **This evening** adds up your runs on this PC, from the second on. **not clear**
-stands beside a sale where merits came at that moment that do not fit it, a weekly reward say. What the plugin cannot see is another
+stands beside a sale where merits came at that moment that do not fit it, a weekly reward say. Of a large sale a part can bring
+nothing, nobody knows why: beside other sales a line that is up to a fifth less is still that sale's. What the plugin cannot see is another
 thing's merits that fit by chance, just after a sale that gave none.
 
-**About how many.** Merits follow the credits of the sale, whatever the good. Your own power's system gives 1 merit for 2,560 credits
-while it is hard pressed, and 1 merit for 4,100 credits while it is well ahead. Both were measured in a member's own sales (38 sales, 2026).
-**Hard pressed** means that at least half as much was done against the system this week as for it, and at least 10,000 points; **well
-ahead**, less than a tenth. Where nothing was done for it or against it, it says **Nothing done for it or against it this
-week**, which pays like well ahead. None of it means that somebody attacks: what stands against a strong system is likely for a large part the game's own charge
-at the turn of the week. Why the one pays more is not known. Frontier writes that it goes by what was done against the system in the last 24 hours. Under about 14,000 points nothing was measured. Anything else is not known, and then it
-shows both ends. What is done for a system begins at nothing when the week changes, on Thursdays at 7:00 UTC: what was seen in the 24 hours
-after that says neither, and both ends are shown. ED-Finder's Mining page goes by the same rule. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
-measured. For another power's system nobody has measured it, so there is no figure. If the market wants less of your
+**About how many.** Merits follow the credits of the sale, whatever the good. In your own power's system 1 merit for 2,560 credits is the
+usual. Once a member was paid clearly less, 1 merit for 4,100 credits: in a Stronghold far past its level, and at rank 89 and more. Which
+of the two it was nobody knows. All of it was measured in one member's own sales (43 sales, 2026 and 2027). So it
+goes by your rank in the power and by how full the system's level is, where 100% is all that the level holds, as the game said when you arrived:
+
+- below 100%, and your rank below 85: 2,560;
+- 300% and more, and your rank 85 or more: 4,100;
+- anything else, or where the game did not say how full it is: both ends, "may pay less".
+
+What was done for and against the system that week says nothing of it: one with nothing done against it paid the best rate. ED-Finder's
+Mining page goes by the same rule. For a free system nobody has measured it. By Frontier's own percentages it is **at least** 1
+merit for 2,200 credits (3,500 from rank 85 on), and players report about twice as many as at home. For another power's system there is no
+figure. If the market wants less of your
 most valuable good than you bring, only what it wants is counted: **at most 8,500 merits**, and it names the good. Less than four times
 what you bring, and the price drops as you sell, players say: then too it says **at most**.
 
-**Your own sales** take the place of those figures from the first one on: then it says **By your own sales here**, or **in systems like this**:
-yours hard pressed, yours well ahead, a free one, another power's. It goes by the middle one of your newest five visits, so that one
-odd visit changes little. A visit to a system of yours of which it is not known whether it is hard pressed teaches it nothing. At its first start the plugin reads them from the journals of the last 14 days.
-What your newest 40 visits gave is kept in EDMC's settings on this PC: the time, the system's number, which of the four it was, the
+**Your own sales** take the place of those figures from the first one on: then it says **By your own sales here**, for the system you are
+in, or else **in systems like this**: one below 100%, the same from rank 85 on, one at 300% and more from rank 85 on, a free one, another power's. It goes by the
+middle one of your newest five visits, so that one odd visit changes little. A visit to any other system of yours counts for that system alone, and so do those that the plugin kept
+up to version 0.26.0. At its first start it reads them from the journals of the last 14 days.
+What your newest 40 visits gave is kept in EDMC's settings on this PC: the time, the system's number, which of these it was, the
 credits, the merits and the number of sales.
 
 **How it knows where you mined.** The game writes that nowhere. It writes one line for each ton your refinery makes, and the plugin
@@ -967,8 +974,8 @@ From then on each sale of something you mined goes to your ED-Finder account, if
 - the system you mined it in, or why that is not known: it was on a carrier, in another ship of yours, or came from several places;
 - the merits it gave;
 - your power, and your rank in it;
-- how the system stood when you arrived, by the game's own line: who holds it, how strongly, and what was done for it and against it
-  that week. Your own rate goes by that.
+- how the system stood when you arrived, by the game's own line: who holds it, how strongly, how full its level is,
+  and what was done for it and against it that week. Your own rate goes by how full it is.
 
 They go about a quarter of a minute after your last sale, or as you leave the station. What you sell while EDMC is closed goes
 when you next start EDMC, up to 14 days later. What you sold before you ticked the box goes only if you press **Send past

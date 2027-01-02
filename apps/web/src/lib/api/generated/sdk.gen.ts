@@ -559,7 +559,7 @@ export const getMyMiningRuns = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Get My Mining Rates
  *
- * The member's own credits for one merit, by how the system stood, from their own sales.
+ * The member's own credits for one merit, in each system and in all that are alike, from their own sales.
  */
 export const getMyMiningRates = <ThrowOnError extends boolean = false>(options?: Options<GetMyMiningRatesData, ThrowOnError>): RequestResult<GetMyMiningRatesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetMyMiningRatesResponses, unknown, ThrowOnError>({ url: '/api/v1/mining/my-rates', ...options });
 

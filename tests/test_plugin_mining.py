@@ -4,7 +4,7 @@ before a sale.
 What must hold: "no merits" is said only where the players' rule says no of tons whose system this PC's journals name,
 with "players say" beside it; goods of no known place, off a carrier or out of another ship are never given a plain no or a plain
 yes; nothing is said to who is not pledged, did not mine, sits in a taxi or stands at a building site; what was mined before EDMC
-was started counts, and once; the figures are the two that were measured and the one worked out from them, and with no
+was started counts, and once; the figures are the two that were measured and the least that a free system can give, and with no
 figure there is none; and nothing of all this is sent.
 
 The lines are real (tests/fixtures/mining). Of the system's line the power's fields are changed here to make the other
@@ -377,68 +377,60 @@ def with_the_market(folder, tons, **power):
 
 
 def test_the_figure_for_the_real_run_is_what_the_real_run_gave(tmp_path):
-    """Hard pressed: what was done against the system is as much as what was done for it."""
     market(tmp_path)
     one = with_the_market(tmp_path, {sale["Type"]: sale["Count"] for sale in SALES})
     gave = sum(line["MeritsGained"] for line in RUN if line["event"] == "PowerplayMerits")
     assert gave == 10_754 and sum(sale["TotalSale"] for sale in SALES) == 27_715_095
-    assert one.lines()[1:] == ["All 247 t: 28 M, about 10,800 merits", "Hard pressed this week: likely pays best. 1 merit for 2,560 credits. Measured in one member's sales."]
+    assert one.lines()[1:] == ["All 247 t: 28 M, about 10,800 merits", "1 merit for 2,560 credits is the usual. Measured in one member's sales."]
     rows = {"%s %s" % row[:2]: (row.figure, row.wants) for row in one.one.told().rows}
     assert rows == {"Osmium 50 t": ("3,500", "10,000 t"), "Platinum 25 t": ("2,200", "10,000 t"), "Lowtemperaturediamond 13 t": ("1,400", "10,000 t"),
                     "Gold 59 t": ("1,300", "10,000 t"), "Palladium 47 t": ("1,100", "10,000 t"), "Tritium 36 t": ("860", "10,000 t"), "Painite 17 t": ("450", "10,000 t")}
     assert next(iter(rows)).startswith("Osmium"), "what gives most is first"
 
 
-# The cases of the page's own test (apps/web, mining/sum.test.ts, "how a system stands"), one for one: the two say the same of a system.
-@pytest.mark.parametrize("done_for, against, seen, stands", [
-    (0, 0, "2027-01-01T21:48:52Z", "quiet"),
-    (20_000, 1_999, "2027-01-01T21:48:52Z", "quiet"),
-    (20_000, 2_000, "2027-01-01T21:48:52Z", None),
-    (27_385, 119_532, "2027-01-01T21:48:52Z", "attacked"),
-    (20_000, 10_000, "2027-01-01T21:48:52Z", "attacked"),
-    (20_001, 10_000, "2027-01-01T21:48:52Z", None),
-    (0, 9_999, "2027-01-01T21:48:52Z", None),
-    (None, None, "2027-01-01T21:48:52Z", None),
-    (0, 0, "2026-12-31T06:59:00Z", None),
-    # The week's first day says nothing, either way.
-    (0, 0, "2026-12-31T07:01:00Z", None),
-    (0, 0, "2027-01-01T06:59:59Z", None),
-    (0, 0, "2027-01-01T07:00:00Z", "quiet"),
-    (20_000, 1_999, "2026-12-31T19:00:00Z", None),
-    (20_000, 10_000, "2026-12-31T19:00:00Z", None),
-    (0, 21_541, "2027-01-01T06:59:59Z", None),
-    (0, 21_541, "2027-01-01T07:00:00Z", "attacked"),
-])
-def test_how_a_system_stands_by_the_same_rule_as_on_the_page(done_for, against, seen, stands):
-    here = mining.where_of({**ARRIVED, "timestamp": seen, "PowerplayStateReinforcement": done_for, "PowerplayStateUndermining": against})
-    assert here.under_attack(mining.seconds_of("2027-01-01T22:30:00Z")) == stands
+# THE TABLE, the same 35 cases as in the page's own test (apps/web, mining/sum.test.ts): how far the system is past its level, and the
+# credits for one merit at ranks 20, 84, 85, 104 and where the rank is not known.
+ONE, DEAR, EITHER = (2_560, 2_560), (4_100, 4_100), (2_560, 4_100)
+TABLE = {0.2: (ONE, ONE, EITHER, EITHER, ONE), 0.99: (ONE, ONE, EITHER, EITHER, ONE), 1.0: (EITHER,) * 5, 2.99: (EITHER,) * 5,
+         3.0: (EITHER, EITHER, DEAR, DEAR, EITHER), 3.7: (EITHER, EITHER, DEAR, DEAR, EITHER), None: (EITHER,) * 5}
+CELLS = [(progress, rank, rates) for progress, row in TABLE.items() for rank, rates in zip((20, 84, 85, 104, None), row, strict=True)]
 
 
-@pytest.mark.parametrize("done_for, against, total, basis", [
-    (30_000, 15_000, "All 50 t: 9.1 M, about 3,500 merits", "Hard pressed this week: likely pays best. 1 merit for 2,560 credits."),
-    (30_000, 2_999, "All 50 t: 9.1 M, about 2,200 merits", "Well ahead this week: likely pays least. 1 merit for 4,100 credits."),
-    (30_000, 0, "All 50 t: 9.1 M, about 2,200 merits", "Well ahead this week: likely pays least. 1 merit for 4,100 credits."),
-    # Nothing was done for it either: it is ahead of nobody.
-    (0, 0, "All 50 t: 9.1 M, about 2,200 merits", "Nothing done for it or against it this week: likely pays least. 1 merit for 4,100 credits."),
-    (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
-    (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
-    (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
-    (0, 10_000, "All 50 t: 9.1 M, about 3,500 merits", "Hard pressed this week: likely pays best. 1 merit for 2,560 credits."),
-    (30_000, 14_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
-    (None, None, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
-])
-def test_what_is_shown_of_each(tmp_path, done_for, against, total, basis):
+@pytest.mark.parametrize("progress, rank, rates", CELLS)
+@pytest.mark.parametrize("state", ["Stronghold", "Exploited"])
+@pytest.mark.parametrize("against", [0, 30_000, None])
+def test_the_rate_of_their_own_powers_system_is_by_the_table(tmp_path, progress, rank, rates, state, against):
     market(tmp_path)
-    one = with_the_market(tmp_path, {"osmium": 50}, PowerplayStateReinforcement=done_for, PowerplayStateUndermining=against)
-    assert one.lines()[1] == total and one.lines()[2].startswith(basis)
+    one = started(folder=tmp_path).say({**PLEDGED, "Rank": rank}, system(
+        PowerplayState=state, PowerplayStateControlProgress=progress, PowerplayStateUndermining=against)).mined(osmium=50).say(DOCKED, OPENED)
+    one.one.look()
+    assert mining.rates_here(mining.STRENGTHENS, one.one.each[MY_FID].here, [], rank)[0] == rates
+    words = (mining.FAR_PAST + ". 1 merit for 4,100 credits." if rates == DEAR else "1 merit for 2,560 credits is the usual." if rates == ONE else
+             (mining.HOW_FAR_NOT_KNOWN if progress is None else mining.PAST if progress >= 1 else mining.AT_HIGH_RANK) + ". 1 merit for 2,560 to 4,100 credits.")
+    total = {ONE: "about 3,500", DEAR: "about 2,200", EITHER: "2,200 to 3,500"}[rates]
+    assert one.lines()[1:] == ["All 50 t: 9.1 M, %s merits" % total, words + " Measured in one member's sales."]
 
 
-def test_a_free_systems_figure_is_worked_out_and_says_so(tmp_path):
+@pytest.mark.parametrize("said, progress", [(-0.01, -0.01), (-1, -1.0), (-1.01, None), (4_294.967, None), (100, 100.0), (100.1, None), (True, None), ("0.2", None), (0, 0.0)])
+def test_how_far_a_system_is_past_its_level_is_what_can_be(said, progress):
+    """Below 0 it is short of its level, which is near it; a count gone wrong is not known."""
+    here = mining.where_of({**ARRIVED, "PowerplayStateControlProgress": said})
+    assert here.progress == progress and mining.measured_here(progress, 20) == (EITHER if progress is None or progress >= 1 else ONE)
+
+
+def test_a_free_systems_figure_is_the_least_it_can_be_and_says_so(tmp_path):
     market(tmp_path)
-    assert [round(rate * 0.65 * times) for rate, times in ((2_560, 1.30), (4_100, 0.80))] == [2_163, 2_132] and mining.RATES[mining.FREE] == 2_150
+    assert [round(rate * 0.65 * 1.30) for rate in (2_560, 4_100)] == [2_163, 3_464] and (mining.RATES[mining.FREE], mining.RATES[mining.FREE_DEAR]) == (2_200, 3_500)
+    for rank, total, rate in ((84, "4,100", "2,200"), (85, "2,600", "3,500"), (None, "4,100", "2,200")):
+        one = started(folder=tmp_path).say({**PLEDGED, "Rank": rank}).mined(osmium=50).say(system(2, "Achenar", 9.0, **FREE), DOCKED, OPENED)
+        one.one.look()
+        assert one.lines()[1:] == ["All 50 t: 9.1 M, at least %s merits" % total,
+                                   "A free system: at least 1 merit for %s credits. Not measured. Players report about twice as many as at home." % rate]
+    # Where the market wants too little of it that is no more the least.
+    market(tmp_path, {**next(sale for sale in SALES if sale["Type"] == "osmium"), "wants": 100})
     one = started(folder=tmp_path).mined(osmium=50).say(system(2, "Achenar", 9.0, **FREE), DOCKED, OPENED)
     one.one.look()
-    assert one.lines()[1:] == ["All 50 t: 9.1 M, about 4,200 merits", "A free system: 1 merit for about 2,150 credits. Worked out, not measured."]
+    assert one.lines()[1] == "All 50 t: 9.1 M, about 4,100 merits"
 
 
 def figures(folder, wants, mined, **power):
@@ -452,7 +444,7 @@ def figures(folder, wants, mined, **power):
 def test_no_more_tons_count_than_the_market_wants_as_on_the_page(tmp_path):
     # Four times what they bring: the price holds.
     assert figures(tmp_path, {"osmium": 200}, {"osmium": 50}) == (
-        [("Osmium 50 t", "3,500", "200 t", False)], ("All 50 t: 9.1 M", "about 3,500 merits"), "Hard pressed this week: likely pays best. 1 merit for 2,560 credits.")
+        [("Osmium 50 t", "3,500", "200 t", False)], ("All 50 t: 9.1 M", "about 3,500 merits"), "1 merit for 2,560 credits is the usual.")
     # Less: at most.
     assert figures(tmp_path, {"osmium": 199}, {"osmium": 50}) == (
         [("Osmium 50 t", "3,500", "199 t", True)], ("All 50 t: 9.1 M", "at most 3,500 merits"),
@@ -460,16 +452,16 @@ def test_no_more_tons_count_than_the_market_wants_as_on_the_page(tmp_path):
     # Less than they bring: no more than that is counted. 181,493 a ton.
     assert figures(tmp_path, {"osmium": 20}, {"osmium": 50}) == (
         [("Osmium 50 t", "1,400", "20 t", True)], ("20 of 50 t: 3.6 M", "at most 1,400 merits"), "It wants only 20 of your 50 t of osmium: the rest is not counted.")
-    # Both ends of it, where it is not known how the system stands.
-    assert figures(tmp_path, {"osmium": 20}, {"osmium": 50}, PowerplayStateUndermining=5_000)[1] == ("20 of 50 t: 3.6 M", "at most 890 to 1,400 merits")
+    # Both ends of it, where it is not known which of the two it pays.
+    assert figures(tmp_path, {"osmium": 20}, {"osmium": 50}, PowerplayStateControlProgress=2)[1] == ("20 of 50 t: 3.6 M", "at most 890 to 1,400 merits")
 
 
 def test_where_only_a_small_part_is_short_it_says_what_the_page_says(tmp_path):
     """The good that gives the most has its price, so it is "about"; the small one is red in its row, and no line warns of the whole."""
     rows, total, basis = figures(tmp_path, {"osmium": 200, "gold": 40}, {"osmium": 50, "gold": 12})
-    assert rows[1] == ("Gold 12 t", "260", "40 t", False) and total == ("All 62 t: 9.7 M", "about 3,800 merits") and basis.startswith("Hard pressed this week")
+    assert rows[1] == ("Gold 12 t", "260", "40 t", False) and total == ("All 62 t: 9.7 M", "about 3,800 merits") and basis == "1 merit for 2,560 credits is the usual."
     rows, total, basis = figures(tmp_path, {"osmium": 200, "gold": 5}, {"osmium": 50, "gold": 12})
-    assert rows[1] == ("Gold 12 t", "110", "5 t", True) and total == ("55 of 62 t: 9.4 M", "about 3,700 merits") and basis.startswith("Hard pressed this week")
+    assert rows[1] == ("Gold 12 t", "110", "5 t", True) and total == ("55 of 62 t: 9.4 M", "about 3,700 merits") and basis == "1 merit for 2,560 credits is the usual."
 
 
 def test_what_it_does_not_buy_and_what_it_sells_itself_is_not_counted(tmp_path):
@@ -649,11 +641,11 @@ def test_the_older_overlay_has_the_same_in_plain_lines(over_it, monkeypatch):
     assert much and lines == over_it.mining.lines()
 
 
-@pytest.mark.parametrize("figures", [(30_000, 30_000), (30_000, 5_000)])
-def test_nothing_runs_out_of_the_panel_and_no_word_is_cut(tmp_path, figures):
+@pytest.mark.parametrize("progress, rank", [(0.4, 12), (2.0, 12), (3.5, 104), (None, 12), (0.4, 104)])
+def test_nothing_runs_out_of_the_panel_and_no_word_is_cut(tmp_path, progress, rank):
     market(tmp_path, *({**sale, "SellPrice": 999_999, "wants": 10} for sale in SALES))
     long = {"lowtemperaturediamond": 199, "methanolmonohydratecrystals": 120, **{sale["Type"]: 100 for sale in SALES if sale["Type"] != "lowtemperaturediamond"}}
-    one = started(folder=tmp_path).say(system(PowerplayStateReinforcement=figures[0], PowerplayStateUndermining=figures[1], ControllingPower=US))
+    one = started(folder=tmp_path).say({**PLEDGED, "Rank": rank}, system(PowerplayStateControlProgress=progress, ControllingPower=US))
     for good, tons in long.items():
         one.one.each[MY_FID].goods[good] = {"lowtemperaturediamond": "Low Temperature Diamonds", "methanolmonohydratecrystals": "Methanol Monohydrate Crystals"}.get(good, good.capitalize())
         one.one.each[MY_FID]._lot(good).add(1, tons)
@@ -688,20 +680,20 @@ def test_the_guide_and_the_settings_tell_of_it_and_of_no_members_own_places():
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
     part = guide[guide.index("### Mining for merits"):guide.index("### Before your SRV runs out of fuel")]
     for said in ("**No merits for this hold**", "**Merits: yes**", "**Merits: not known**", "players say", "Nothing is sent for it", "1 merit for 2,560 credits",
-                 "4,100", "2,150", "within 20 ly", "30 ly", "14 days", "starts ticked"):
+                 "4,100", "2,200", "rank 85", "within 20 ly", "30 ly", "14 days", "starts ticked"):
         assert said in part, said
     assert "This box sends nothing" in mining.MINING_MEANS
     # None of what it reads is among what is sent with the builds or the exploration.
     assert not {"MiningRefined", "ProspectedAsteroid", "Powerplay", "PowerplayMerits", "MarketSell"} & (plugin.KINDS | set(plugin.EXPLORED) | plugin.CARRIER_WHERE)
 
 
-def test_no_word_a_member_reads_says_that_anybody_attacks(tmp_path):
-    """What is done against a strong system is likely for a large part the game's own charge at the turn of the week."""
+def test_no_word_a_member_reads_goes_by_what_is_done_for_or_against_a_system(tmp_path):
+    """The best rate was paid where nothing was done against it and much for it. What stands there is likely for a large part the game's own charge."""
     market(tmp_path)
     for against in (30_000, 5_000, 0):
         said = " ".join(with_the_market(tmp_path, {"osmium": 50}, PowerplayStateUndermining=against).lines())
-        assert "attack" not in said.lower() and "quiet" not in said.lower(), said
+        assert not any(word in said.lower() for word in ("attack", "quiet", "pressed", "ahead", "this week")), said
     assert "attack" not in (mining.MINING_BOX + mining.MINING_MEANS + mining.ROCKS_WORDS).lower()
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
     part = guide[guide.index("### Mining for merits"):guide.index("### Before your SRV runs out of fuel")]
-    assert "None of it means that somebody attacks" in part and "likely for a large part the game's own charge" in part and part.lower().count("attack") == 1 and "quiet" not in part
+    assert not any(word in part.lower() for word in ("attack", "quiet", "hard pressed", "well ahead")) and "What was done for and against the system that week says nothing of it" in part
