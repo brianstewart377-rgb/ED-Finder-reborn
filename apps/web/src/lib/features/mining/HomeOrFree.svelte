@@ -7,7 +7,7 @@
   import type { Trip } from './order';
   import { CREDITS_A_MERIT, CREDITS_A_MERIT_FREE, MORE_CREDITS } from './rates';
   import Sure from './Sure.svelte';
-  import { meritWords, standsShort, whichOne } from './words';
+  import { meritWords, NO_SALE, standsShort, whichOne } from './words';
 
   let {
     ours,
@@ -33,7 +33,7 @@
 <Panel title="In ours, or in a free system?" data-testid="ours-or-free">
   <div class="sides">
     <section class:on={!first.free}>
-      <h3>{standsShort(ours.stands)}: {ours.mine.system.name}</h3>
+      <h3>{standsShort(ours)}: {ours.mine.system.name}</h3>
       <p class="big">
         {ours.load.holds ? '' : 'up to '}<strong
           >{meritWords(ours.merits)}</strong
@@ -49,9 +49,10 @@
           />{:else}.{/if}
       </p>
       <p>
-        One merit for {figure(CREDITS_A_MERIT.attacked)} credits under attack,
-        {figure(CREDITS_A_MERIT.quiet)} when <Sure
-          after="quiet."
+        One merit for {figure(CREDITS_A_MERIT.attacked)} credits where it is hard
+        pressed,
+        {figure(CREDITS_A_MERIT.quiet)} where it is well <Sure
+          after="ahead."
           how="seen"
           words="Measured in a member's own sales, 38 sales, 2026."
         />
@@ -71,7 +72,7 @@
         <Sure
           after="credits."
           how="guess"
-          words="Worked out from Frontier's percentages. No sale has shown it yet."
+          words={`Worked out from Frontier's percentages: ${NO_SALE}.`}
         />
       </p>
     </section>
@@ -82,6 +83,10 @@
       >{other.free ? 'Show the free one' : 'Show ours'}</Key
     >
   </div>
+  <p class="own">
+    EDMC shows what your own sales gave, from plugin 0.26.0 on. This page does
+    not know them.
+  </p>
 </Panel>
 
 <style>
@@ -118,6 +123,11 @@
     font-family: var(--font-hud);
     font-size: 1.6rem;
     line-height: 1.15;
+  }
+  .own {
+    margin-top: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.82rem;
   }
   .so {
     display: flex;

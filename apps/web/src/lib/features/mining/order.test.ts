@@ -1,6 +1,8 @@
 // What goes first on the Mining page and what is said of the others, over real
 // systems: what a power holds within 25 ly of Tau Bootis, as Spansh had it on
 // 1 January 2027.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MiningPlaces } from '$lib/api/client';
 import coreAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-core.json';
@@ -15,15 +17,19 @@ import {
   type Trip,
 } from './order';
 import {
-  asNextStop,
+  asStops,
   demandWords,
+  howItStands,
   leftOut,
+  meritWords,
   powerSeen,
   reachWords,
   ranOut,
   ringName,
   spotWords,
+  standsShort,
   twoHolds,
+  wayToMine,
   whichOne,
   whyNothing,
 } from './words';
@@ -291,18 +297,107 @@ describe('ours or a free one', () => {
       return `${say} ${why}`;
     };
     expect(say([10_000, 10_000], 20_000)).toMatch(
-      /^Sell in the free one\. It promises at least 2 times as many merits, and 23\.8 M fewer credits\. .*no sale has shown it yet/u,
+      /^Sell in the free one\. It promises at least 2 times as many merits, and 23\.8 M fewer credits\. .*no sale that this page knows of has shown it yet/u,
     );
     expect(say([10_000, 10_000], 11_000)).toMatch(
       /^Sell in ours\. The free system promises 10% more merits/u,
     );
     expect(say([8_000, 13_000], 14_000)).toMatch(
-      /^Sell in ours\. If ours is quiet, the free system promises 75% more merits.* If it is under attack, only 8% more merits\./u,
+      /^Sell in ours\. If ours is well ahead, the free system promises 75% more merits.* If it is hard pressed, only 8% more merits\./u,
     );
-    expect(say([8_000, 13_000], 12_000)).toMatch(/under attack, no more\./u);
+    expect(say([8_000, 13_000], 12_000)).toMatch(/hard pressed, no more\./u);
     expect(say([10_000, 10_000], 9_000)).toBe(
       'Sell in ours. The free system promises no more merits, and 23.8 M fewer credits.',
     );
+  });
+});
+
+describe('for who mines by all of them', () => {
+  /** One system with only that ring of it. */
+  const only = (system: string, type: string, how: 'laser' | 'core' | 'all') =>
+    everyTrip(
+      {
+        ...laser,
+        free: [],
+        held: laser.held
+          .filter((one) => one.system.name === system)
+          .map((one) => ({
+            ...one,
+            rings: one.rings.filter((ring) => ring.type === type),
+          })),
+      },
+      HOLD,
+      how,
+      NOW,
+    )[0];
+  it('lasers stand first where they do for the same good as a core', () => {
+    const [byLaser, byCore, byAll] = (['laser', 'core', 'all'] as const).map(
+      (how) => only('LHS 2764a', 'Metallic', how),
+    );
+    expect(byCore.load.goods[0].good).toBe('platinum');
+    expect(byCore.merits[1]).toBeGreaterThan(byLaser.merits[1]);
+    expect({ ...byAll, orElse: null }).toEqual(byLaser);
+    expect(wayToMine(byAll)).toBe('laser, or core');
+    // For who mines one way the other is not said.
+    expect([wayToMine(byLaser), wayToMine(byCore)]).toEqual(['laser', 'core']);
+  });
+  it('a core of something else stays, and what lasers would give is beside it', () => {
+    const byLaser = only('Belobog', 'Metallic', 'laser');
+    const byAll = only('Belobog', 'Metallic', 'all');
+    expect({ ...byAll, orElse: null }).toEqual(
+      only('Belobog', 'Metallic', 'core'),
+    );
+    expect(byAll.merits[1]).toBeGreaterThan(byLaser.merits[1]);
+    expect(wayToMine(byAll)).toBe(
+      `core, or laser for ${byLaser.load.goods[0].name.toLowerCase()}: ${meritWords(byLaser.merits)} merits`,
+    );
+  });
+});
+
+describe('how a system stands', () => {
+  const at = (
+    stands: Trip['stands'],
+    reinforcement: number | null = 5_000,
+    undermining: number | null = 0,
+  ): string[] => {
+    const one = named('Belobog');
+    const trip = like(one, {
+      stands,
+      mine: { ...one.mine, reinforcement, undermining },
+    });
+    return [howItStands(trip), standsShort(trip)];
+  };
+  it('is said as how the week went, and never as an attack', () => {
+    expect(at('attacked', 20_000, 20_000)).toEqual([
+      'Hard pressed this week: likely pays best',
+      'Ours, hard pressed',
+    ]);
+    expect(at('quiet')).toEqual([
+      'Well ahead this week: likely pays least',
+      'Ours, well ahead',
+    ]);
+    expect(at('unknown')).toEqual([
+      'Whether it is hard pressed is not known: both ends are shown',
+      'Ours',
+    ]);
+  });
+  it('is said in the words of the EDMC plugin', () => {
+    const plugin = readFileSync(
+      resolve(process.cwd(), '../edmc-plugin/EDFinder/edfinder_mining.py'),
+      'utf8',
+    );
+    for (const [said] of [
+      at('attacked', 20_000, 20_000),
+      at('quiet'),
+      at('quiet', 0),
+    ])
+      expect(plugin).toContain(`"${said}."`);
+  });
+  it('is no lead where nothing was done at all', () => {
+    expect(at('quiet', 0)).toEqual([
+      'Nothing done for it or against it this week: likely pays least',
+      'Ours, nothing done there',
+    ]);
   });
 });
 
@@ -315,7 +410,7 @@ describe('what is different', () => {
       'Nearest: you are in it',
     );
     expect(of(named('LHS 350'))).toBe('Nearest');
-    expect(of(named('LHS 2661'))).toBe('Under attack');
+    expect(of(named('LHS 2661'))).toBe('Hard pressed');
     expect(of(named('59 Virginis'))).toBe('Nearer, and pays less');
     expect(of(named('Meliae'))).toBe('Pays less');
     expect(of(named('Ross 1047'))).toBe('Least sure: an old price');
@@ -438,11 +533,55 @@ describe('the words', () => {
       ).map(([count]) => count),
     ).toEqual([1, laser.counts.with_buyer, 0]);
   });
-  it('tell EDMC what to do there', () => {
-    expect(asNextStop(named('Belobog'))).toBe(
-      'Mine: Ring A of planet 6. Sell: al-Haytham City',
+  it('tell EDMC what to do there, and what to keep', () => {
+    const [belobog, ross] = [named('Belobog'), named('Ross 1047')];
+    const goods = ({ load }: Trip) =>
+      load.goods.map(({ name }) => name).join(', ');
+    expect(goods(belobog)).toBe('Low Temperature Diamonds');
+    expect(asStops(belobog)).toEqual([
+      {
+        system_id64: belobog.id,
+        system: 'Belobog',
+        words:
+          'Mine: Ring A of planet 6. Keep: Low Temperature Diamonds. Sell: al-Haytham City',
+      },
+    ]);
+    // A free one: where to sell is a stop of its own, or EDMC has nothing after the mine.
+    const [mine, sell, ...rest] = asStops(ross);
+    expect(rest).toEqual([]);
+    expect(mine.system).toBe(ross.mine.system.name);
+    expect(mine.words).toBe(
+      `Mine: ${ringName(ross.ring, mine.system)}. Keep: ${goods(ross)}. Sell in Ross 1047`,
     );
-    expect(asNextStop(named('Ross 1047'))).toMatch(/in Ross 1047$/u);
+    expect(sell).toEqual({
+      system_id64: ross.free!.system.id64,
+      system: 'Ross 1047',
+      words: `Sell at ${ross.port.name}`,
+    });
+  });
+  it('leave a good out where the words grow too long, and cut none short', () => {
+    const [main] = named('Belobog').load.goods;
+    const four = ['Platinum', 'Osmium', 'Palladium', 'Gold'];
+    const said = (port: string) =>
+      asStops(
+        like(named('Belobog'), {
+          port: { ...named('Belobog').port, name: port },
+          load: {
+            ...named('Belobog').load,
+            goods: four.map((name) => ({ ...main, name })),
+          },
+        }),
+      )[0].words!;
+    expect(said('A'.repeat(40))).toContain(
+      '. Keep: Platinum, Osmium, Palladium, Gold. Sell: A',
+    );
+    const long = said('A'.repeat(140));
+    expect(long.length).toBeLessThanOrEqual(200);
+    expect(`${long}, Palladium`.length).toBeGreaterThan(200);
+    expect(long).toContain('. Keep: Platinum, Osmium. Sell: A');
+    const none = said('A'.repeat(165));
+    expect(none).toBe(`Mine: Ring A of planet 6. Sell: ${'A'.repeat(165)}`);
+    expect(said('A'.repeat(300))).toHaveLength(200);
   });
   it('count jumps as whole ones', () => {
     expect([jumpsTo(24.8, 24.8), jumpsTo(24.9, 24.8)]).toEqual([1, 2]);

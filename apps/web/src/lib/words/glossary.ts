@@ -16,6 +16,7 @@ export const WORD_PAGES = {
   plan: 'Build: Plan',
   haul: 'Build: Haul',
   exobiology: 'Exobiology',
+  mining: 'Mining',
   factions: 'Factions',
 } as const;
 export type WordPage = keyof typeof WORD_PAGES;
@@ -324,6 +325,38 @@ export const GLOSSARY = {
     'plan',
   ),
 
+  // -- Mining --------------------------------------------------------------------
+  stronghold: entry(
+    'Stronghold',
+    'The firmest hold a power has on a system. What you mine there also counts in a free system within 30 ly, players say.',
+    'mining',
+  ),
+  fortified: entry(
+    'Fortified',
+    'A power holds the system, firmer than Exploited and less than a Stronghold. What you mine there also counts in a free system within 20 ly, players say.',
+    'mining',
+  ),
+  exploited: entry(
+    'Exploited',
+    'A power’s weakest hold on a system. What you mine there gives merits in that system only, players say, and not in a free one.',
+    'mining',
+  ),
+  hotspot: entry(
+    'Hotspot',
+    'A part of a ring with more of one mineral than the rest. The game shows it once you have mapped the ring with probes.',
+    'mining',
+  ),
+  'ring-reserve': entry(
+    'Pristine, major, low',
+    'How much is left in the rocks of a ring: pristine is the most, then major, common, low and depleted. With less in the rocks, the hold likely takes longer to fill.',
+    'mining',
+  ),
+  'hard-pressed': entry(
+    'Hard pressed, well ahead',
+    'How much was done against the system this week, set against what was done for it. From half and 10,000 points: hard pressed. Below a tenth: well ahead. The lines are our guess. It need not be a rival’s work.',
+    'mining',
+  ),
+
   // -- Factions ------------------------------------------------------------------
   influence: entry(
     'Influence',
@@ -384,6 +417,7 @@ export function wordPageOf(pathname: string): WordPage | null {
   if (under('/build/haul')) return 'haul';
   if (under('/build')) return 'plan';
   if (under('/exobiology')) return 'exobiology';
+  if (under('/mining')) return 'mining';
   if (under('/system/factions')) return 'factions';
   if (under('/find') || under('/system')) return 'find';
   return null;

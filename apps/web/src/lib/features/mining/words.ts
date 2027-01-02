@@ -1,5 +1,10 @@
 // What the Mining page says of a trip, in words.
-import type { MiningPlaces, MiningRing, MiningWay } from '$lib/api/client';
+import type {
+  MiningPlaces,
+  MiningRing,
+  MiningWay,
+  RouteStop,
+} from '$lib/api/client';
 import { ApiError } from '@ed-finder/api-client/core';
 import { inItsWords } from '$lib/api/in-its-words';
 import { ago } from '$lib/words/ago';
@@ -64,8 +69,14 @@ export function spotWords({ ring, load }: Trip): string {
     : 'Not mapped: there may be hotspots';
 }
 
-export const wayToMine = ({ load }: Trip): string =>
-  load.core ? 'core' : 'laser';
+/** "laser", "laser, or core", "core, or laser for osmium: 9,100 merits". */
+export function wayToMine({ load, orElse }: Trip): string {
+  const way = load.core ? 'core' : 'laser';
+  if (!orElse) return way;
+  return orElse.load.core
+    ? `${way}, or core`
+    : `${way}, or laser for ${orElse.load.goods[0].name.toLowerCase()}: ${orElse.load.holds ? '' : 'up to '}${meritWords(orElse.merits)} merits`;
+}
 
 const PADS = { S: 'Small pad', M: 'Medium pad', L: 'Large pad' } as const;
 export const padWords = ({ pad }: Trip['port']): string =>
@@ -128,22 +139,41 @@ const whyUnsure = ({ old, load, reachOpen }: Trip): string =>
         ? 'its price is older than a week'
         : 'it is left out of the list';
 
-export const HOW_IT_STANDS: Readonly<Record<Exclude<Stands, 'free'>, string>> =
-  {
-    attacked: 'Under attack: likely pays best',
-    quiet: 'Quiet: likely pays least',
-    unknown: 'Whether it is under attack is not known: both ends are shown',
-  };
+const HOW_IT_STANDS: Readonly<Record<Exclude<Stands, 'free'>, string>> = {
+  attacked: 'Hard pressed this week: likely pays best',
+  quiet: 'Well ahead this week: likely pays least',
+  unknown: 'Whether it is hard pressed is not known: both ends are shown',
+};
 
-/** In a few words, beside another one: "Ours, under attack". */
-export const standsShort = (stands: Stands): string =>
-  stands === 'attacked'
-    ? 'Ours, under attack'
-    : stands === 'quiet'
-      ? 'Ours, quiet'
-      : stands === 'unknown'
-        ? 'Ours'
-        : 'Free';
+/** Nothing was done there this week, for it or against it: that is no lead. */
+const nothingDone = ({ stands, mine }: Trip): boolean =>
+  stands === 'quiet' && !mine.reinforcement;
+
+/** How one of ours stands this week, in a line. */
+export const howItStands = (trip: Trip): string =>
+  trip.stands === 'free'
+    ? ''
+    : nothingDone(trip)
+      ? 'Nothing done for it or against it this week: likely pays least'
+      : HOW_IT_STANDS[trip.stands];
+
+/** In two or three words, before a figure. */
+export const inShort = (trip: Trip): string =>
+  trip.stands === 'attacked'
+    ? 'Hard pressed'
+    : nothingDone(trip)
+      ? 'Nothing done for it or against it'
+      : 'Well ahead';
+
+/** In a few words, beside another one: "Ours, hard pressed". */
+export const standsShort = (trip: Trip): string =>
+  trip.stands === 'free'
+    ? 'Free'
+    : trip.stands === 'unknown'
+      ? 'Ours'
+      : nothingDone(trip)
+        ? 'Ours, nothing done there'
+        : `Ours, ${inShort(trip).toLowerCase()}`;
 
 /** What the port does with what they bring. */
 export function demandWords({ load, port }: Trip): {
@@ -166,14 +196,37 @@ export function demandWords({ load, port }: Trip): {
   };
 }
 
-/** What stands beside it in EDMC, as the next stop. */
-export const asNextStop = (trip: Trip): string => {
-  const { name } = trip.mine.system;
-  const { port, free } = trip;
-  return `Mine: ${ringName(trip.ring, name)}. Sell: ${port.name}${free ? ` in ${free.system.name}` : ''}`.slice(
-    0,
-    200,
-  );
+/** The most letters the site keeps with a stop. */
+const WORDS_MAX = 200;
+/** What stands beside the system to mine in, in EDMC: "Mine: Ring A of planet 6. Keep:
+ * Platinum, Osmium. Sell: al-Haytham City". The plugin reads the goods out of it, each by
+ * the name the site has for it, so a good is left out and never cut short. Of a free one the
+ * port stands at the second stop: here it would push the system out of the panel over the
+ * game, which has three rows for this. */
+function toMine({ mine, ring, port, free, load }: Trip): string {
+  const words = (goods: readonly string[]): string =>
+    `Mine: ${ringName(ring, mine.system.name)}. ${goods.length ? `Keep: ${goods.join(', ')}. ` : ''}${free ? `Sell in ${free.system.name}` : `Sell: ${port.name}`}`;
+  const goods = load.goods.map(({ name }) => name);
+  while (goods.length && words(goods).length > WORDS_MAX) goods.pop();
+  return words(goods).slice(0, WORDS_MAX);
+}
+/** The trip in EDMC: where to mine, and for a free one where to sell as well. The first
+ * is done as they come into another system, and then EDMC has the second. */
+export const asStops = (trip: Trip): RouteStop[] => {
+  const { mine, free, port } = trip;
+  const { id64, name } = mine.system;
+  return [
+    { system_id64: id64, system: name, words: toMine(trip) },
+    ...(free
+      ? [
+          {
+            system_id64: free.system.id64,
+            system: free.system.name,
+            words: `Sell at ${port.name}`.slice(0, WORDS_MAX),
+          },
+        ]
+      : []),
+  ];
 };
 
 /** "10% more merits", "2.1 times as many merits"; empty for less than 1% more. */
@@ -183,6 +236,9 @@ const moreMerits = (times: number): string =>
     : times >= 1.01
       ? `${figure((times - 1) * 100, 0)}% more merits`
       : '';
+
+/** Their own sales stay in the plugin: the page cannot say that there was none. */
+export const NO_SALE = 'no sale that this page knows of has shown it yet';
 
 /** Which of the two to sell in, and why. */
 export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
@@ -200,7 +256,7 @@ export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
   if (freeFirst)
     return {
       say: 'Sell in the free one.',
-      why: `It promises at least ${moreMerits(atBest)}${money}. That is worked out: no sale has shown it yet.`,
+      why: `It promises at least ${moreMerits(atBest)}${money}. That is worked out: ${NO_SALE}.`,
     };
   // By the merits alone it would go first.
   if (atBest >= FREE_FIRST_FROM)
@@ -211,12 +267,12 @@ export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
   if (ours.stands === 'unknown' && moreMerits(atLeast))
     return {
       say: 'Sell in ours.',
-      why: `If ours is quiet, the free system promises ${moreMerits(atLeast)}${money}. If it is under attack, ${moreMerits(atBest) ? `only ${moreMerits(atBest)}` : 'no more'}. Nobody knows which, and no sale has shown yet what a free system pays.`,
+      why: `If ours is well ahead, the free system promises ${moreMerits(atLeast)}${money}. If it is hard pressed, ${moreMerits(atBest) ? `only ${moreMerits(atBest)}` : 'no more'}. Nobody knows which, and what a free system pays is worked out: ${NO_SALE}.`,
     };
   return {
     say: 'Sell in ours.',
     why: moreMerits(atBest)
-      ? `The free system promises ${moreMerits(atBest)}${money}. It goes first here only from a quarter more: its figure is worked out, and no sale has shown it yet.`
+      ? `The free system promises ${moreMerits(atBest)}${money}. It goes first here only from a quarter more: its figure is worked out, and ${NO_SALE}.`
       : `The free system promises no more merits${money}.`,
   };
 }

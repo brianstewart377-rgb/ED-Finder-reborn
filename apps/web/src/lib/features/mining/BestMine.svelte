@@ -9,6 +9,7 @@
   import SystemName from '$lib/components/kit/SystemName.svelte';
   import { mapHref } from '$lib/features/map/map-href';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
+  import StopsInEdmc from '$lib/features/route/StopsInEdmc.svelte';
   import { ago } from '$lib/words/ago';
   import { counted, figure, millions } from '$lib/words/figures';
   import { aTon, jumpsTo, type Trip } from './order';
@@ -17,13 +18,14 @@
   import { creditsAMerit, isLastWeeks, toHundreds } from './sum';
   import Sure, { type HowSure } from './Sure.svelte';
   import {
-    asNextStop,
+    asStops,
     demandWords,
     holdsWords,
     isPoor,
-    HOW_IT_STANDS,
+    howItStands,
     lsWords,
     meritWords,
+    NO_SALE,
     padWords,
     powerSeen,
     reachWords,
@@ -67,6 +69,7 @@
   const system = $derived(trip.mine.system);
   const { free, port, ring, load, stands, merits } = $derived(trip);
   const known = $derived(merits[0] === merits[1]);
+  const stops = $derived(asStops(trip));
   const far = $derived(
     system.id64 === here
       ? 'You are here'
@@ -91,7 +94,7 @@
   const [dear, cheap] = $derived(creditsAMerit(stands));
   const howWorkedOut = $derived(
     free
-      ? `The credits at the prices last seen, and one merit for about ${figure(cheap)} credits: Frontier takes 35% off where a system is yours and nothing off here. No sale has shown it yet.`
+      ? `The credits at the prices last seen, and one merit for about ${figure(cheap)} credits: Frontier takes 35% off where a system is yours and nothing off here. It is worked out: ${NO_SALE}.`
       : known
         ? `The credits at the prices last seen, and one merit for ${figure(cheap)} credits, as measured in a member's own sales.`
         : `The credits at the prices last seen, and one merit for ${figure(cheap)} to ${figure(dear)} credits: the two rates measured in a member's own sales.`,
@@ -167,7 +170,9 @@
       <span class="n" aria-hidden="true">2</span>
       <div>
         <h3>Sell there</h3>
-        <strong>{free ? free.system.name : port.name}</strong>
+        {#if free}<SystemName name={free.system.name} level={4} />{:else}<strong
+            >{port.name}</strong
+          >{/if}
         <p>
           {free
             ? `${figure(trip.mine.to_ly ?? 0, 1)} ly on, at ${port.name}`
@@ -219,6 +224,10 @@
         {/each}
       </tbody>
     </table>
+    <p class="aboard">
+      <b>Not onto a carrier:</b> players say that goods which were on one give no
+      merits. It is good for fuel and repairs near the ring.
+    </p>
   </div>
 
   <div class="pays">
@@ -243,7 +252,7 @@
         >
         <small
           ><Sure how={free ? 'guess' : 'worked'} words={howWorkedOut} />
-          {free ? 'Not measured: ' : ''}{figure(hold)} t for {millions(
+          {free ? 'Worked out, not measured: ' : ''}{figure(hold)} t for {millions(
             load.credits,
           )} credits</small
         >
@@ -277,9 +286,9 @@
       {:else if stands !== 'free'}
         {@render line(
           stands === 'attacked',
-          HOW_IT_STANDS[stands],
+          howItStands(trip),
           'guess',
-          `Frontier pays up to 30% more where a system was attacked in the last 24 hours, and 20% less where nobody did that. Here only the week is known: ${theWeek}.`,
+          `Frontier writes that it goes by what was done against the system in the last 24 hours. Measured in one member's sales. In a strong system much of it is likely the game's own charge, and no rival's work. Here only the week is known: ${theWeek}.`,
         )}
       {/if}
       {@render line(
@@ -324,15 +333,13 @@
             : "Copy the system's name"}</span
       ></Key
     >
-    <NextInEdmc
-      stop={{
-        system_id64: system.id64,
-        system: system.name,
-        words: asNextStop(trip),
-      }}
-      {commander}
-      brief
-    />
+    {#if free}<StopsInEdmc
+        {stops}
+        words="Both stops in EDMC"
+        about={`${system.name}, then ${free.system.name}`}
+        what="the mine, then the port"
+        {commander}
+      />{:else}<NextInEdmc stop={stops[0]} {commander} brief />{/if}
     <Key href={mapHref(system.id64)} aria-label={`Show on map: ${system.name}`}
       >{#snippet icon()}<MapIcon size={15} aria-hidden="true" />{/snippet}Show
       on map</Key
@@ -466,6 +473,11 @@
   .goods {
     grid-column: 1 / 3;
   }
+  .aboard {
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -598,6 +610,14 @@
     gap: 0.5rem;
     align-items: center;
   }
+  /* What the two stops are, under their key: no wider than it need be. */
+  .acts:has(> :global(.go)) {
+    align-items: flex-start;
+  }
+  .acts > :global(.go) {
+    max-width: 17rem;
+    margin-block: 0;
+  }
   .not-known {
     display: flex;
     flex-wrap: wrap;
@@ -675,6 +695,12 @@
       padding-inline: 0.5rem;
     }
     .acts > :global(.next-in-edmc) {
+      padding-inline: 0;
+    }
+    .acts > :global(.go) {
+      flex: 1 1 100%;
+      justify-items: stretch;
+      max-width: none;
       padding-inline: 0;
     }
     .acts > :global(.next-in-edmc > .kit-key) {
