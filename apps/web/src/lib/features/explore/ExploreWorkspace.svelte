@@ -98,6 +98,7 @@
   import AmongThese from './AmongThese.svelte';
   import FoundList from './FoundList.svelte';
   import { findHome } from './find-link';
+  import { chooseStart, findStart } from './find-start';
   import { keepLastSearch, lastSearch } from './last-search';
   import { searchedFor } from './searched-for';
   import SearchStage from './SearchStage.svelte';
@@ -491,15 +492,27 @@
 
   /** "Only what I can claim now", on or off. */
   function commitClaimable(claimable: boolean): void {
+    claimsNotKnown = false;
     if (claimable === viewState.claimable) return;
     viewState.rankingNotice = '';
     void commitSearchInputs({ claimable });
   }
+  /** Which can be claimed could not be said: every system is shown instead. */
+  let claimsNotKnown = $state(false);
+  $effect(() => {
+    if (!claimableNotReady || results.isFetching) return;
+    untrack(() => {
+      claimsNotKnown = true;
+      void commitSearchInputs({ claimable: false }, true);
+    });
+  });
 
   // Each of these applies to the search, so any change starts the results
   // again from the first page.
   async function commitSearchInputs(
     change: Partial<Omit<ExploreSearchState, 'near'>>,
+    /** In the place of this step: Back does not come to it again. */
+    instead = false,
   ): Promise<void> {
     viewState.focusedAnchorRevision = viewState.anchorSelectionRevision;
     const next = { ...viewState.searchInputs, ...change };
@@ -533,7 +546,10 @@
       exact: true,
       refetchType: 'none',
     });
-    await navigateWithAnchor(destination);
+    await navigateWithAnchor(
+      destination,
+      instead ? { replaceState: true } : {},
+    );
   }
 
   function removeBodyFilter(key: BodyFilterKey): void {
@@ -562,7 +578,12 @@
   const claims = createCanClaim(() => systems.map((one) => one.id64));
   // Nothing on this page can be claimed today: the switch is offered beside it.
   const noneNow = $derived.by(() => {
-    if (viewState.claimable || !currentResponse || !systems.length)
+    if (
+      viewState.claimable ||
+      claimsNotKnown ||
+      !currentResponse ||
+      !systems.length
+    )
       return false;
     const lines = systems.map((one) => claims.ofIt(one.id64));
     return (
@@ -574,6 +595,7 @@
   // has: its room is kept, so that the list does not sink when the answer comes.
   const noneNowMaybe = $derived(
     !viewState.claimable &&
+      !claimsNotKnown &&
       !anchor &&
       currentResponse &&
       systems.some((one) => claims.ofIt(one.id64) === null),
@@ -629,8 +651,7 @@
         })
       : null,
   );
-  // The last search that found something is offered on the empty page, and "Only
-  // what I can claim now" is as it was in it.
+  // The last search that found something is offered on the empty page.
   const account = $derived($auth.user?.account_id ?? '');
   const last = $derived(
     viewState.hasResultsIntent ? null : lastSearch(account),
@@ -648,11 +669,14 @@
         claimable: viewState.claimable,
       });
   });
-  let tickKept = false;
+  // Opened with no search, it starts with what every search starts with.
   $effect(() => {
-    if (tickKept || !last) return;
-    tickKept = true;
-    if (!last.claimable || page.url.search !== findHome().slice('/find'.length))
+    if (
+      !viewState.rankingUrlReady ||
+      viewState.hasResultsIntent ||
+      page.url.search !== findHome().slice('/find'.length) ||
+      !findStart().claimable
+    )
       return;
     void navigateWithAnchor(
       exploreDestination(
@@ -962,7 +986,9 @@
           <EconomyPicker
             chosen={viewState.economyState}
             near={anchor !== null}
+            startOrder={findStart().order}
             onchange={commitEconomy}
+            onorder={(order) => chooseStart({ order })}
           />
           <div class="distances">
             <div class="distance">
@@ -1019,8 +1045,11 @@
                 data-claimable-switch
                 checked={viewState.claimable}
                 aria-describedby="search-claimable-note"
-                onchange={(event) =>
-                  commitClaimable(event.currentTarget.checked)}
+                onchange={(event) => {
+                  const claimable = event.currentTarget.checked;
+                  chooseStart({ claimable });
+                  commitClaimable(claimable);
+                }}
               />
               Only what I can claim now
             </label>
@@ -1076,7 +1105,7 @@
                 onclick={() =>
                   commitEconomy({
                     economies: [name],
-                    order: viewState.economyState.order,
+                    order: findStart().order,
                   })}
                 ><i aria-hidden="true"></i><span class="what"
                   >{economyLabel(name)}<small>{MAKES[name]}</small></span
@@ -1158,11 +1187,16 @@
             >
           </p>
         {/if}
-        {#if results.isError}
-          <!-- Not worked out yet is no fault: it is said, not sounded. -->
+        {#if claimsNotKnown && systems.length > 0}
+          <p class="none-now" role="status" data-claims-not-known>
+            Which ones can be claimed is not known just now, so these are all of
+            them.
+          </p>
+        {/if}
+        {#if results.isError && !claimableNotReady}
           <Nothing
-            trouble={!claimableNotReady}
-            role={claimableNotReady ? 'status' : 'alert'}
+            trouble
+            role="alert"
             title={economyNotReady
               ? 'Find cannot answer just now'
               : 'Find did not answer'}
@@ -1170,16 +1204,7 @@
             {economyNotReady ??
               'The results could not be loaded. Try again shortly.'}
             {#snippet keys()}
-              <Key
-                kind={claimableNotReady ? 'quiet' : 'main'}
-                onclick={() => results.refetch()}>Try again</Key
-              >
-              {#if economyNotReady && viewState.claimable}
-                <Key
-                  kind={claimableNotReady ? 'main' : 'quiet'}
-                  onclick={() => commitClaimable(false)}>See every system</Key
-                >
-              {/if}
+              <Key kind="main" onclick={() => results.refetch()}>Try again</Key>
             {/snippet}
           </Nothing>
         {:else if currentResponse && !results.isFetching && results.data?.page.total === 0}
@@ -1191,13 +1216,10 @@
               >
             {/if}
             {#if viewState.claimable}
-              {#if anchor && effectiveRadius < ECONOMY_SEARCH_RADIUS_CAP_LY}
-                <Key onclick={() => commitRadius(ECONOMY_SEARCH_RADIUS_CAP_LY)}
-                  >Look up to {ECONOMY_SEARCH_RADIUS_CAP_LY} ly away</Key
-                >
-              {/if}
-              <Key onclick={() => commitClaimable(false)}
-                >See what can be claimed later</Key
+              <Key
+                kind={filtered ? 'quiet' : 'main'}
+                onclick={() => commitClaimable(false)}
+                >Show those further away</Key
               >
             {/if}
           {/snippet}

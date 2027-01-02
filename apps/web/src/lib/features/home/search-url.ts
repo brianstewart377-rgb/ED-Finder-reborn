@@ -4,6 +4,7 @@ import {
   isEconomyName,
   serializeEconomySearchParams,
 } from '$lib/features/explore/economy-state';
+import { findStart } from '$lib/features/explore/find-start';
 import { serializeExploreSearchParams } from '$lib/features/explore/search-state';
 
 /**
@@ -25,12 +26,13 @@ export function buildHomeSearchUrl(
   } catch {
     return null;
   }
-  const search = serializeExploreSearchParams({ near });
+  const { order, claimable } = findStart();
+  const search = serializeExploreSearchParams({ near, claimable });
   // As choosing a system in Explore does: the system searched near is
   // selected too, so the map shows it.
   search.set('selected', near);
   const params = serializeEconomySearchParams(
-    { on: true, economies: isEconomyName(economy) ? [economy] : [] },
+    { on: true, economies: isEconomyName(economy) ? [economy] : [], order },
     search,
   );
   return `/find?${params.toString()}`;

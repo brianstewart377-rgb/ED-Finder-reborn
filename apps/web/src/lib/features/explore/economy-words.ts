@@ -41,7 +41,6 @@ import {
   PORTS,
 } from '$lib/features/plan/population-figures';
 import { bodiesKnownText } from './bodies-known';
-import { ECONOMY_SEARCH_RADIUS_CAP_LY } from './economy-state';
 
 export const economyLabel = ratingEconomyLabel;
 
@@ -695,17 +694,7 @@ export function emptyWords(asked: {
       asked.filtered ? 'passes your body filters' : null,
       'can be claimed now',
     ].filter((each) => each !== null);
-    const further = asked.near
-      ? asked.near.radius < ECONOMY_SEARCH_RADIUS_CAP_LY
-        ? 'Look further away'
-        : 'Search near another system'
-      : asked.filtered
-        ? 'Ask less of the bodies'
-        : null;
-    const advice = further
-      ? `${further}, or see what can be claimed later.`
-      : 'See what can be claimed later.';
-    return `${where} ${inWords(all, 'and')}. ${advice}`;
+    return `${where} ${inWords(all, 'and')}.`;
   }
   return `${where} ${found}. Find lists only systems that are free to claim and within ${figure(asked.reach)} ly of where people live.`;
 }

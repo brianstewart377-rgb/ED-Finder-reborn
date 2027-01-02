@@ -21,16 +21,22 @@
   let {
     chosen,
     near,
+    startOrder = DEFAULT_ECONOMY_ORDER,
     onchange,
+    onorder,
     rankingTools,
   }: {
     chosen: EconomyFindState;
     /** Whether a system is searched near: with no economy, that is the order. */
     near: boolean;
+    /** Of an economy that is chosen where there was none, or a pair. */
+    startOrder?: EconomyOrder;
     onchange: (next: {
       economies: readonly EconomyName[];
       order: EconomyOrder;
     }) => void;
+    /** They pressed another order themselves. */
+    onorder?: (order: EconomyOrder) => void;
     rankingTools?: Snippet;
   } = $props();
 
@@ -66,7 +72,12 @@
     onchange({
       economies,
       // An order is for one economy; a pair and no economy have one each.
-      order: economies.length === 1 ? chosen.order : DEFAULT_ECONOMY_ORDER,
+      order:
+        economies.length !== 1
+          ? DEFAULT_ECONOMY_ORDER
+          : chosen.economies.length === 1
+            ? chosen.order
+            : startOrder,
     });
   }
 </script>
@@ -121,7 +132,10 @@
         label="Which systems first"
         options={ORDERS}
         value={chosen.order}
-        onchange={(order) => onchange({ economies: chosen.economies, order })}
+        onchange={(order) => {
+          onorder?.(order);
+          onchange({ economies: chosen.economies, order });
+        }}
       />
     </div>
   {/if}

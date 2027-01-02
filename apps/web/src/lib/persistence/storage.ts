@@ -54,6 +54,7 @@ export const PERSISTENCE_KEYS = {
   newsMarks: 'ed-finder:news-marks:v1',
   claimsMarked: 'ed-finder:claims-marked:v1',
   lastSearch: 'ed-finder:find-last:v1',
+  findStart: 'ed-finder:find-start:v1',
   invite: 'ed-finder:invite:v1',
   goOn: 'ed-finder:go-on:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
@@ -105,6 +106,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.newsMarks,
   PERSISTENCE_KEYS.claimsMarked,
   PERSISTENCE_KEYS.lastSearch,
+  PERSISTENCE_KEYS.findStart,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [

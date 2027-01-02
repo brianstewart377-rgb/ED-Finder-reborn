@@ -55,6 +55,8 @@ export const ECONOMY_NAMES = [
 /** For one economy: its strongest body first, or its purest market first. */
 export const ECONOMY_ORDERS = ['strongest', 'purest'] as const;
 export type EconomyOrder = (typeof ECONOMY_ORDERS)[number];
+/** What an address without an order means: not what a search starts with
+ * (find-start.ts). */
 export const DEFAULT_ECONOMY_ORDER: EconomyOrder = 'strongest';
 /** The API looks no further than this from a system. */
 export const ECONOMY_SEARCH_RADIUS_CAP_LY = 250;
