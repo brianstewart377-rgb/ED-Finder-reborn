@@ -281,7 +281,9 @@
         <span>Merits for a full hold</span>
         <strong>{fullHold(merits, demand.good)}</strong>
         <small
-          >{figure(hold)} t for {millions(load.credits)} credits
+          >{figure(hold)} t for {millions(load.credits)} credits{guessed
+            ? ''
+            : ','}
           <Sure
             how={guessed ? 'guess' : 'worked'}
             words={howWorkedOut}
