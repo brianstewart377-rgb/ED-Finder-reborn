@@ -967,8 +967,8 @@ From then on each sale of something you mined goes to your ED-Finder account, if
 - the system you mined it in, or why that is not known: it was on a carrier, in another ship of yours, or came from several places;
 - the merits it gave;
 - your power, and your rank in it;
-- how the system stood when you arrived, by the game's own line: who holds it, how strongly, and what was done for it and against it
-  that week. Your own rate goes by that.
+- how the system stood when you arrived, by the game's own line: who holds it, how strongly, how far it is to its next level,
+  and what was done for it and against it that week. Your own rate goes by how far it is.
 
 They go about a quarter of a minute after your last sale, or as you leave the station. What you sell while EDMC is closed goes
 when you next start EDMC, up to 14 days later. What you sold before you ticked the box goes only if you press **Send past

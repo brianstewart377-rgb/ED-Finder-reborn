@@ -503,7 +503,7 @@
       "schema": "v3_private",
       "relation": "mining_sale",
       "relation_fq": "v3_private.mining_sale",
-      "logical_domain": "What a member sold of what they mined while pledged to a power, line by line: the good, the tons, the credits, the station and its system, when they docked and sold, the system it was mined in or why that is not known, the merits it gave, their power and rank, and how the system stood that week by the game's own line. Sent by the EDMC plugin only while the member has chosen to",
+      "logical_domain": "What a member sold of what they mined while pledged to a power, line by line: the good, the tons, the credits, the station and its system, when they docked and sold, the system it was mined in or why that is not known, the merits it gave, their power and rank, and how the system stood by the game's own line: who held it, how strongly, how far it was to its next level, and what was done for it and against it that week. Sent by the EDMC plugin only while the member has chosen to",
       "personal_data_disposition": "PERSONAL_DATA",
       "ownership_resolution": "Direct through owner_account_id; journal_fid names the commander.",
       "export_behavior": "Include every sale with all that is kept of it.",
