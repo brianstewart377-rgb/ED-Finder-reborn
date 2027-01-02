@@ -16,18 +16,21 @@
   import { atCarrier, aTon, jumpsTo, type Trip } from './order';
   import { LASER_TONS_AN_HOUR, MAY_FAVOUR_MINING } from './rates';
   import RingedPlanet from './RingedPlanet.svelte';
-  import { creditsAMerit, isLastWeeks, isOwn, toHundreds } from './sum';
+  import { creditsAMerit, isFloor, isLastWeeks, toHundreds } from './sum';
   import Sure, { type HowSure } from './Sure.svelte';
   import {
     asStops,
+    AT_LEAST,
     demandWords,
     fullHold,
     holdsWords,
     isPoor,
-    howItStands,
     lsWords,
-    NO_SALE,
+    mayPayLess,
     ownWords,
+    PLAYERS_REPORT,
+    RANK_NOT_KNOWN,
+    WHY_LESS,
     padWords,
     powerSeen,
     reachWords,
@@ -47,6 +50,7 @@
     rate,
     power,
     commander,
+    rankNotKnown,
     now,
     help,
     onback,
@@ -62,6 +66,8 @@
     rate: number | null;
     power: string;
     commander: string | null;
+    /** Their rank in the power may change what it pays, and it is not known. */
+    rankNotKnown: boolean;
     now: number;
     /** Where it is for the power: why it helps, and what stands in the place of the
      * merits where nobody has measured them. */
@@ -74,9 +80,11 @@
   const SKY = `url('${asset('/assets/home-hero-black-hole-960.webp')}')`;
   const COPIED_MS = 1600;
   const system = $derived(trip.mine.system);
-  const { free, port, ring, load, stands, rates, merits } = $derived(trip);
+  const { free, port, ring, load, rates, merits } = $derived(trip);
   const known = $derived(merits[0] === merits[1]);
   const noFigure = $derived(help?.noFigure ?? null);
+  /** A free system, where they have sold in none: there is only a least. */
+  const notMeasured = $derived(isFloor(rates));
   /** Whose it is, where it is another power's. */
   const theirs = $derived(trip.mine.power !== power ? trip.mine.power : null);
   const stops = $derived(asStops(trip));
@@ -97,33 +105,22 @@
             : LASER_TONS_AN_HOUR)),
   );
   const hourly = $derived(
-    perHour === null
+    perHour === null || notMeasured
       ? null
       : ([
           toHundreds((merits[0] / hold) * perHour),
           toHundreds((merits[1] / hold) * perHour),
         ] as const),
   );
-  const [dear, cheap] = $derived(creditsAMerit(rates));
   /** What is said of the member's own sales, where it goes by them. */
   const own = $derived(noFigure ? '' : ownWords(rates));
-  /** A free system's figure is a guess until they have sold in one. */
-  const guessed = $derived(free !== null && !isOwn(rates));
+  const [dear, cheap] = $derived(creditsAMerit(rates));
   const howWorkedOut = $derived(
     own
-      ? `The credits at the prices last seen, ${isOwn(rates) ? 'by what your own sales gave' : 'one end by what your own sales gave, the other by our figure'}.${theirs && !rates[0].own?.here ? ` ${MAY_PAY_LESS}` : ''}`
-      : free
-        ? `The credits at the prices last seen, and one merit for about ${figure(cheap)} credits: Frontier takes 35% off where a system is yours and nothing off here. It is worked out: ${NO_SALE}.`
-        : known
-          ? `The credits at the prices last seen, and one merit for ${figure(cheap)} credits, as measured in a member's own sales.`
-          : `The credits at the prices last seen, and one merit for ${figure(cheap)} to ${figure(dear)} credits: the two rates measured in a member's own sales.`,
+      ? `The credits at the prices last seen, by what your own sales gave.${theirs && !rates[0].own?.here ? ` ${MAY_PAY_LESS}` : ''}`
+      : `The credits at the prices last seen, and one merit for ${figure(cheap)}${known ? '' : ` to ${figure(dear)}`} credits. ${WHY_LESS}`,
   );
-  const theWeek = $derived.by((): string => {
-    const { undermining, reinforcement, power_seen_at } = trip.mine;
-    if (undermining === null || reinforcement === null)
-      return 'no figures here';
-    return `${figure(undermining)} against it and ${figure(reinforcement)} for it${isLastWeeks(power_seen_at, now) ? ', from before this week' : ''}`;
-  });
+  const less = $derived(theirs ? '' : mayPayLess(trip));
   /** The other powers that work on a free system, the furthest first. */
   const others = $derived(
     (free?.others ?? [])
@@ -266,7 +263,16 @@
           {figure(hold)} t for {millions(load.credits)} credits.</small
         >
       </div>
-    {:else if known && !guessed}
+    {:else if notMeasured}
+      <div class="sum unknown cut-key" data-testid="mining-not-measured">
+        <span>Merits for a full hold{demand.good ? ': not measured' : ''}</span>
+        <strong>{fullHold(merits, demand.good, true)}</strong>
+        <small
+          >{figure(hold)} t for {millions(load.credits)} credits. {PLAYERS_REPORT}
+          <Sure how="guess" words={AT_LEAST} /></small
+        >
+      </div>
+    {:else if known}
       <div class="sum">
         <span class="how-sure"><Sure how="worked" words={howWorkedOut} /></span>
         <BigNumber
@@ -281,13 +287,8 @@
         <span>Merits for a full hold</span>
         <strong>{fullHold(merits, demand.good)}</strong>
         <small
-          >{figure(hold)} t for {millions(load.credits)} credits{guessed
-            ? ''
-            : ','}
-          <Sure
-            how={guessed ? 'guess' : 'worked'}
-            words={howWorkedOut}
-          /></small
+          >{figure(hold)} t for {millions(load.credits)} credits,
+          <Sure how="worked" words={howWorkedOut} /></small
         >
       </div>
     {/if}
@@ -324,14 +325,12 @@
           'worked',
           'That it has to be a Fortified system within 20 ly or a Stronghold within 30, all players say. Frontier has not written it down.',
         )}
-      {:else if stands !== 'free' && !theirs}
-        {@render line(
-          stands === 'attacked',
-          howItStands(trip, help !== undefined),
-          'guess',
-          `Frontier writes that it goes by what was done against the system in the last 24 hours. Measured in one member's sales. In a strong system much of it is likely the game's own charge, and no rival's work. Here only the week is known: ${theWeek}.`,
-        )}
+      {:else if less}
+        {@render line(false, less, 'guess', WHY_LESS)}
       {/if}
+      {#if rankNotKnown && !free && !theirs && !own}<li class="plain">
+          {@render said(RANK_NOT_KNOWN, 'seen', WHY_LESS)}
+        </li>{/if}
       {@render line(
         demand.good,
         demand.text,

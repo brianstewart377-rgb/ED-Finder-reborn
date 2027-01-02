@@ -7,13 +7,14 @@
   import type { HelpTile } from './help-words';
   import { jumpsTo, type Trip } from './order';
   import RingedPlanet from './RingedPlanet.svelte';
+  import { isFloor } from './sum';
   import {
-    fullHold,
-    howItStands,
-    inShort,
+    bigMerits,
+    holdOf,
     lsWords,
-    ofTrip,
+    mayPayLess,
     padWords,
+    PLAYERS_REPORT,
   } from './words';
 
   let {
@@ -43,17 +44,17 @@
 
   const system = $derived(trip.mine.system);
   const main = $derived(trip.load.goods[0]);
+  const big = $derived(bigMerits(trip));
   const against = $derived.by((): string => {
-    if (trip.free || trip.stands === 'free')
-      return `Sold in ${trip.free?.system.name}, which is free.`;
-    if (trip.stands === 'unknown')
-      return 'Whether it is hard pressed is not known.';
-    if (first.merits[0] !== first.merits[1]) return `${howItStands(trip)}.`;
-    const how = inShort(trip);
+    if (trip.free) return `Sold in ${trip.free.system.name}, which is free.`;
+    const less = mayPayLess(trip);
+    if (less) return `${less}.`;
+    // Beside two ends, or what nobody has measured, there is nothing to count by.
+    if (first.merits[0] !== first.merits[1] || isFloor(first.rates)) return '';
     const more = trip.merits[0] - first.merits[0];
     return more === 0
-      ? `${how}, and as many as the first.`
-      : `${how}: ${figure(Math.abs(more))} ${more < 0 ? 'fewer' : 'more'} than the first.`;
+      ? 'As many as the first.'
+      : `${figure(Math.abs(more))} ${more < 0 ? 'fewer' : 'more'} than the first.`;
   });
 </script>
 
@@ -91,12 +92,15 @@
             Sold in {trip.free.system.name}, which is free.
           </p>{/if}
         {#if help.merits}<p>
-            A full hold: {fullHold(trip.merits, trip.load.holds)} merits.
+            {isFloor(trip.rates) && !trip.load.holds
+              ? 'What a full hold gives is not measured.'
+              : `A full hold: ${holdOf(trip)} merits.`}
           </p>{/if}
       {:else}<p class="big">
-          {trip.load.holds ? '' : 'up to '}<strong>{ofTrip(trip)}</strong> merits
+          {big[0]}<strong>{big[1]}</strong>{big[2]}
         </p>
-        <p>{against}</p>{/if}
+        {#if against}<p>{against}</p>{/if}
+        {#if isFloor(trip.rates)}<p>Not measured. {PLAYERS_REPORT}</p>{/if}{/if}
       <p>
         {trip.load.goods.map(({ name }) => name).join(', ')}{trip.load.core
           ? ', core'

@@ -6,10 +6,18 @@
   import { figure, millions } from '$lib/words/figures';
   import type { Trip } from './order';
   import { resolve } from '$app/paths';
-  import { CREDITS_A_MERIT, CREDITS_A_MERIT_FREE, MORE_CREDITS } from './rates';
+  import { MORE_CREDITS } from './rates';
   import Sure from './Sure.svelte';
-  import { isOwn } from './sum';
-  import { NO_SALE, ofTrip, ownWords, standsShort, whichOne } from './words';
+  import { creditsAMerit, isFloor } from './sum';
+  import {
+    AT_LEAST,
+    bigMerits,
+    ownWords,
+    PLAYERS_REPORT,
+    standsShort,
+    WHY_LESS,
+    whichOne,
+  } from './words';
 
   let {
     ours,
@@ -30,17 +38,21 @@
   const verdict = $derived(whichOne(ours, free));
   const own = $derived(ownWords(ours.rates));
   const ownFree = $derived(ownWords(free.rates));
+  const [dear, cheap] = $derived(creditsAMerit(ours.rates));
   const perk = $derived(MORE_CREDITS[power]);
   const other = $derived(first.free ? ours : free);
 </script>
 
+{#snippet big(trip: Trip)}
+  {@const [before, figures, after] = bigMerits(trip)}
+  {before}<strong>{figures}</strong>{after}
+{/snippet}
 <Panel title="In ours, or in a free system?" data-testid="ours-or-free">
   <div class="sides">
     <section class:on={!first.free}>
       <h3>{standsShort(ours)}: {ours.mine.system.name}</h3>
       <p class="big">
-        {ours.load.holds ? '' : 'up to '}<strong>{ofTrip(ours)}</strong>
-        <Sure after="merits" how="worked" />
+        {@render big(ours)}
       </p>
       <p>
         {millions(ours.load.credits)} credits{#if perk}, and your rank with {power}
@@ -50,31 +62,22 @@
             words="Inara's guide says so, for mined goods sold in this power's own systems. Whether it brings merits too is not known."
           />{/if}.
       </p>
-      {#if own}<p>{own}</p>{:else}<p>
-          One merit for {figure(CREDITS_A_MERIT.attacked)} credits where it is hard
-          pressed,
-          {figure(CREDITS_A_MERIT.quiet)} where it is well <Sure
-            after="ahead"
-            how="seen"
-            words="Measured in a member's own sales, 38 sales, 2026."
-          />.
-        </p>{/if}
+<p>
+        {#if own}{own}{:else}One merit for {figure(cheap)}{dear === cheap
+            ? ''
+            : ` to ${figure(dear)}`}
+          <Sure after="credits" how="seen" words={WHY_LESS} />.{/if}
+      </p>
     </section>
     <section class:on={first.free !== null}>
       <h3>Free: {free.free?.system.name}</h3>
       <p class="big">
-        {free.load.holds ? '' : 'up to '}<strong>{ofTrip(free)}</strong>
-        <Sure after="merits" how={isOwn(free.rates) ? 'worked' : 'guess'} />
+        {@render big(free)}
       </p>
       <p>{millions(free.load.credits)} credits.</p>
-      {#if ownFree}<p>{ownFree}</p>{:else}<p>
-          One merit for about {figure(CREDITS_A_MERIT_FREE)}
-          <Sure
-            after="credits"
-            how="guess"
-            words={`Worked out from Frontier's percentages: ${NO_SALE}.`}
-          />.
-        </p>{/if}
+<p>
+        {#if ownFree}{ownFree}{:else if isFloor(free.rates)}<Sure after="Nobody has measured it" how="guess" words={AT_LEAST} />. {PLAYERS_REPORT}{/if}
+      </p>
     </section>
   </div>
   <div class="so">

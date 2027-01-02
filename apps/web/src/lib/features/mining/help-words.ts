@@ -73,12 +73,11 @@ export function firstLabel(trip: Trip, goal: HelpGoal, now: number): string {
   // Nobody works against it: it is the first of these, and in no danger by that.
   if (kind === 'thin' && trip.mine.undermining === 0)
     return 'Nothing against it this week, but little in reserve';
-  const what = `${NEEDY.includes(kind) ? 'First for your power' : 'None of these is in need'}: ${lower(words)}`;
-  return trip.stands === 'attacked' ? `${what}, and likely pays best` : what;
+  return `${NEEDY.includes(kind) ? 'First for your power' : 'None of these is in need'}: ${lower(words)}`;
 }
 
 const A_POINT =
-  'Players counted about 4 merits for one point, before what Frontier takes off. What is taken off is yours, and not your power’s.';
+  'Players counted 2.6 merits for one point at home, in June 2025. The same credits move any system about as far.';
 const holds = (points: number, trip: Trip): string =>
   counted(holdsFor(points, trip), 'full hold');
 const BELOW = {
@@ -97,7 +96,7 @@ const weekWords = (done: number, against: number): string =>
 const levelWords = (points: number, state: keyof typeof BELOW): string =>
   points < 0
     ? `${figure(-points)} points short of keeping its level: likely ${BELOW[state]} on Thursday if nothing is done for it`
-    : `${figure(points)} points in reserve: without them it is ${BELOW[state]}`;
+    : `${figure(points)} points in reserve, this week's work in it: without them it is ${BELOW[state]}`;
 
 function ofHeld(trip: Trip, need: Need, theirs: boolean): Line[] {
   const { points, loss, short, kind, stale } = need;
