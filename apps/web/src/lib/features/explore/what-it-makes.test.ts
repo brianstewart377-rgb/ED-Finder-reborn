@@ -55,14 +55,13 @@ const NAMED: Record<string, string> = {
 };
 
 it('names only what those ports sell', () => {
-  for (const economy of [
-    'Agriculture',
-    'HighTech',
-    'Industrial',
-    'Refinery',
-  ] as const)
-    for (const good of MAKES[economy].split(':')[0].split(', '))
+  for (const economy of ECONOMY_NAMES) {
+    const words = MAKES[economy];
+    // Of Military and of those with next to nothing, in words of their own.
+    if (/^(Weapons and armour|Almost nothing)/u.test(words)) continue;
+    for (const good of words.split(':')[0].split(', '))
       expect(sells(economy), `${economy}: ${good}`).toContain(NAMED[good]);
+  }
   expect(sells('Military')).toEqual(
     expect.arrayContaining(['nonlethalweapons', 'reactivearmour']),
   );
