@@ -459,9 +459,9 @@ describe('with two commanders', () => {
       whose: 'Test Pilot',
       apart: true,
     });
-    expect(onBoard(mostly, NOW)).toBe(', as far as is known');
+    expect(onBoard(mostly, NOW)).toBe(', as far as we know');
     expect(whoseEnd(mostly, NOW)).toBe(
-      'Test Pilot’s journals end on 22 December, 15:03.',
+      'Nothing heard of Test Pilot since 22 December, 15:03.',
     );
     // Both have a part worth a word: the largest first.
     const both = together(
@@ -469,7 +469,7 @@ describe('with two commanders', () => {
       { read_to: '2026-12-20T17:17:00Z', total_cr: 60_000_000 },
     );
     expect(whoseEnd(both, NOW)).toBe(
-      'Second Pilot’s journals end on 20 December, 17:17 and Test Pilot’s on 22 December, 15:03.',
+      'Nothing heard of Second Pilot since 20 December, 17:17 and of Test Pilot since 22 December, 15:03.',
     );
     expect(both.whose).toBe('Second Pilot');
     // Nor do a few old scans make today's figure an old one.
@@ -502,7 +502,7 @@ describe('with two commanders', () => {
         ),
         NOW,
       ),
-    ).toBe('Second Pilot’s journals end on 20 December, 17:17.');
+    ).toBe('Nothing heard of Second Pilot since 20 December, 17:17.');
   });
 
   it('does not name one whose journals are of today', () => {

@@ -227,7 +227,7 @@ describe('above the target list', () => {
     render(ExobiologyViews);
     await waitFor(() =>
       expect(text('exo-at-risk')).toContain(
-        '108 M on board Nearest place to sell: 3,118.5 ly.',
+        '108 million credits not sold yet Nearest place to sell: 3,118.5 ly.',
       ),
     );
     await fireEvent.click(
@@ -276,11 +276,11 @@ describe('above the target list', () => {
     render(ExobiologyViews);
     await waitFor(() =>
       expect(text('exo-at-risk')).toMatch(
-        /^120 M on board, as far as is known Second Pilot’s journals end on 30 November, 12:30\. Sold or lost since\? Bring it up to date Nearest place to sell/u,
+        /^120 million credits not sold, as far as we know Nothing heard of Second Pilot since 30 November, 12:30\. Sold or lost since\? Send the missing flights Nearest place to sell/u,
       ),
     );
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Bring it up to date' }),
+      screen.getByRole('button', { name: 'Send the missing flights' }),
     );
     expect(document.querySelector('#bring-up-to-date')).toBeVisible();
   });
@@ -291,7 +291,7 @@ describe('above the target list', () => {
     ).toBeNull();
     expect(atRiskLine(null, where)).toBeNull();
     expect(atRiskLine(TOGETHER, null)).toEqual({
-      sum: '120 M on board',
+      sum: '120 million credits not sold yet',
       nearest: null,
     });
   });
@@ -300,7 +300,9 @@ describe('above the target list', () => {
     const scans = { ...TOGETHER.scans!, complete: false };
     const some = { ...TOGETHER, scans };
     expect(carries(some)).toBe('at least 120 M');
-    expect(atRiskLine(some, null)!.sum).toBe('At least 120 M on board');
+    expect(atRiskLine(some, null)!.sum).toBe(
+      'At least 120 million credits not sold yet',
+    );
   });
 
   it('goes by the greater part of it, and makes up no distance', () => {

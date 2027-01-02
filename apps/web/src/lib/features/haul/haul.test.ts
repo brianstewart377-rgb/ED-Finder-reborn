@@ -847,7 +847,7 @@ describe('what the page says about the plugin', () => {
       get: true,
     });
     expect(pluginLine(null, now, 'some')).toEqual({
-      text: 'no key of yours has been used yet. Is EDMC running?',
+      text: 'no key of yours has been used yet. Playing? Start EDMC.',
       quiet: true,
     });
     // Whether there is a key is not known yet: nothing is asked.
@@ -876,7 +876,7 @@ describe('what the page says about the plugin', () => {
   it('turns amber from 30 minutes, and does not blame the member', () => {
     const quiet = pluginLine(ago(30), now);
     expect(quiet.quiet).toBe(true);
-    expect(quiet.text).toBe('30 minutes ago. Is EDMC running?');
+    expect(quiet.text).toBe('last heard 30 minutes ago. Playing? Start EDMC.');
     expect(pluginLine(ago(60), now).text).toContain('1 hour ago');
     expect(pluginLine(ago(5 * 60), now).text).toContain('5 hours ago');
     expect(pluginLine(ago(2 * 24 * 60), now).text).toContain('2 days ago');
@@ -930,7 +930,7 @@ describe('what the page says of the trips left', () => {
   it('says how to see them while no hold is known', () => {
     const line = tripsLeft(7_841, null, null, null, [], now);
     expect(line.each).toEqual([
-      'fly a cargo ship with EDMC running to see them',
+      'not known yet. Fly your cargo ship once with EDMC running',
     ]);
   });
 

@@ -7,7 +7,7 @@
   import { knowing, onBoard, type AsOf } from '$lib/features/exobiology/as-of';
   import {
     olderInShort,
-    credits,
+    inFull,
     moreThanTheSum,
   } from '$lib/features/exobiology/my-samples';
   import { NOT_CHECKED_SHORT } from '$lib/features/exobiology/lost';
@@ -57,9 +57,10 @@
   );
   const title = $derived(
     `${
-      nothing ? 'Nothing on board' : `On board${old ?? ''}`
+      nothing ? 'Nothing on board' : `Not sold${old ?? ' yet'}`
     }${name ? `: ${name}` : ''}`,
   );
+  const sum = $derived(inFull(holding.total_cr));
   const mine = resolve('/exobiology?view=mine' as '/exobiology');
 </script>
 
@@ -67,9 +68,9 @@
   {#if !nothing}
     <p class="sum">
       <strong class:old={old !== null}
-        >{moreThanTheSum(holding) ? 'at least ' : ''}{credits(
-          holding.total_cr,
-        )}</strong
+        >{moreThanTheSum(holding) ? 'at least ' : ''}{sum.figure}<span
+          class="unit">{' '}{sum.unit}</span
+        ></strong
       >
       {#if old === null}
         <Term
@@ -122,6 +123,9 @@
     font-size: 2.6rem;
     line-height: 1;
     text-shadow: var(--number-glow);
+  }
+  .unit {
+    font-size: 1.15rem;
   }
   .old {
     color: var(--text-on-plate);

@@ -27,7 +27,7 @@
 </script>
 
 <p class="sold-since" data-testid="sold-since">
-  <!-- One line. Whose journals they are is in what the button opens. -->
+  <!-- One line. What to do is in what the button opens. -->
   {silent.length > 0 ? '' : (whoseEnd(asOf, now) ?? '')}
   {#if silent.length > 0}
     {silentLine(silent, $auth.user?.commander_names)}
@@ -39,7 +39,7 @@
     {nothing ? 'Played since?' : 'Sold or lost since?'}
   {/if}
   <BringButton
-    words={notSent ? 'Turn it on' : 'Bring it up to date'}
+    words={notSent ? 'Turn it on' : 'Send the missing flights'}
     onpress={onbring}
   />
 </p>

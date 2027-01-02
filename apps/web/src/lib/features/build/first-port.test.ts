@@ -80,7 +80,9 @@ describe('the clock of a claim', () => {
     expect(said(now)).toBe('14 January: 23 days left');
     const own = clockOf(CLAIM, get(claimMarks).value, now)!;
     expect(dayText(own.day)).toBe('2027-01-14');
-    expect(whoseCount(own)).toBe('The day you set from the game.');
+    expect(whoseCount(own)).toBe(
+      'If the first port is not finished by then, you lose the claim. It is the day you set from the game.',
+    );
     markClaim(CLAIM, { due: undefined });
     expect(said(now)).toBe('about 17 January: 26 days left');
     expect(get(claimMarks).value).toEqual({});

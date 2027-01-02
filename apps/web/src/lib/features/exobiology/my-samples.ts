@@ -57,6 +57,13 @@ export function credits(amount: number): string {
   return millions(amount, amount < 99_950_000 ? 1 : 0);
 }
 
+/** The same where it stands first on a page, written out: 120186433 is "120" and
+ * "million credits". */
+export function inFull(amount: number): { figure: string; unit: string } {
+  const [figure, millions] = credits(amount).split(' ');
+  return { figure, unit: millions ? 'million credits' : 'credits' };
+}
+
 /** How fresh it is, and what that means. `now`: the time, where the figures are
  * today's. */
 export function freshLine(

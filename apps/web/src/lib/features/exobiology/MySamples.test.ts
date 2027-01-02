@@ -510,21 +510,21 @@ describe('a figure that is not today’s', () => {
     within(screen.getByTestId('exo-lose')).getByTestId('sold-since');
   const bring = () =>
     fireEvent.click(
-      within(since()).getByRole('button', { name: 'Bring it up to date' }),
+      within(since()).getByRole('button', { name: 'Send the missing flights' }),
     );
 
   it('gives no one moment for two commanders whose journals end apart, and says whose cargo is of when', async () => {
     await openAndRead();
     // Most of it was sampled in December: it was not there on 30 November.
     expect(said('exo-samples')).toContain('21 December 2026');
-    expect(headings()[0]).toContain('As far as is known');
+    expect(headings()[0]).toContain('As far as we know');
     expect(said('exo-lose')).not.toContain('If you die now');
     expect(since()).toHaveTextContent(
-      'Second Pilot’s journals end on 30 November, 12:30. Sold or lost since? Bring it up to date',
+      'Nothing heard of Second Pilot since 30 November, 12:30. Sold or lost since? Send the missing flights',
     );
     expect(
       screen.getByRole('heading', {
-        name: 'Samples on board, as far as is known',
+        name: 'Samples on board, as far as we know',
       }),
     ).toBeVisible();
     expect(said('exo-lose')).not.toContain('On 2');
@@ -733,7 +733,7 @@ describe('a figure that is not today’s', () => {
     await waitFor(() =>
       expect(panel()).toHaveTextContent('Nothing newer has come yet.'),
     );
-    expect(line()).toHaveTextContent('may be sold. Bring it up to date');
+    expect(line()).toHaveTextContent('may be sold. Send the missing flights');
     then({
       sends_no_exploration: false,
       silent_until: null,
@@ -785,7 +785,7 @@ describe('a figure that is not today’s', () => {
     });
     await openAndRead();
     expect(since()).toHaveTextContent(
-      /^Sold or lost since\? Bring it up to date$/u,
+      /^Sold or lost since\? Send the missing flights$/u,
     );
     await bring();
     expect(panel()).not.toHaveTextContent('does not send');
@@ -821,7 +821,7 @@ describe('a figure that is not today’s', () => {
     expect(headings()[0]?.trim()).toBe(
       'Nothing on board on 21 December, 20:00',
     );
-    expect(since()).toHaveTextContent('Played since? Bring it up to date');
+    expect(since()).toHaveTextContent('Played since? Send the missing flights');
   });
 
   it('turns into one while the page is open', async () => {
@@ -1024,7 +1024,7 @@ describe('nothing on board any more', () => {
       box().getByRole('heading', { level: 3, name: 'Nothing on board' }),
     ).toBeVisible();
     expect(box().getByTestId('sold-since')).toHaveTextContent(
-      /^Played since\? Bring it up to date$/u,
+      /^Played since\? Send the missing flights$/u,
     );
     cleanup();
     asked.mockResolvedValue({
@@ -1079,14 +1079,14 @@ describe('a part of the journals that is missing', () => {
     ).toBeVisible();
     expect(said('exo-lose')).not.toContain('since');
     expect(said('exo-older')).toBe(
-      '3 older samples, 152 M, were not in your sale of 21 December, 11:02. They may be sold or lost on another PC. Bring it up to date',
+      '3 older samples, 152 M, were not in your sale of 21 December, 11:02. They may be sold or lost on another PC. Send the missing flights',
     );
     expect(screen.getByTestId('exo-older-samples')).toHaveTextContent(
       'Not in your last sale: sold or lost, perhaps',
     );
     // No part of these journals is missing, so it asks for the other PC's.
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Bring it up to date' }),
+      screen.getByRole('button', { name: 'Send the missing flights' }),
     );
     const panel = document.querySelector('#bring-up-to-date')!;
     expect(panel).toBeVisible();
@@ -1112,7 +1112,7 @@ describe('a part of the journals that is missing', () => {
     );
     await openAndRead();
     expect(said('exo-older')).toBe(
-      'You sold 2 of these 5 samples elsewhere before 21 December, 11:02. Which ones is not known, so none is in the sum. Bring it up to date',
+      'You sold 2 of these 5 samples elsewhere before 21 December, 11:02. Which ones is not known, so none is in the sum. Send the missing flights',
     );
     expect(screen.getByTestId('exo-older-samples')).toHaveTextContent(
       'Some of these were sold elsewhere: which is not known',
@@ -1133,7 +1133,7 @@ describe('a part of the journals that is missing', () => {
     );
     await openAndRead();
     expect(said('exo-elsewhere')).toBe(
-      'You sold 9 samples for 412 M elsewhere before 21 December, 11:02. The 6 samples you had here are off the board. Bring it up to date',
+      'You sold 9 samples for 412 M elsewhere before 21 December, 11:02. The 6 samples you had here are off the board. Send the missing flights',
     );
   });
 

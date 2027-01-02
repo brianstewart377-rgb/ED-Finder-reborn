@@ -15,7 +15,7 @@ import { ago } from '$lib/words/ago';
 import { figure } from '$lib/words/figures';
 import { onDay } from './exobiology';
 import { leg } from './good-order';
-import { credits, moreThanTheSum } from './my-samples';
+import { inFull, moreThanTheSum } from './my-samples';
 
 /** So much is worth a word where the member looks for more: about what one
  * planet with Stratum Tectonicas pays without the first-time bonus. */
@@ -197,13 +197,14 @@ export function measuredFrom(
 export function atRiskLine(
   holding: ExobiologyHolding | null,
   where: ExobiologyWhereToSell | null,
-  /** After "on board", for a figure that is not today's (as-of.ts). */
+  /** After "not sold", for a figure that is not today's (as-of.ts). */
   old: string | null = null,
   /** How far they jump, where that is known. */
   rangeLy: number | null = null,
 ): { sum: string; nearest: string | null } | null {
   if (!holding || holding.total_cr < MUCH_AT_RISK) return null;
-  const sum = `${moreThanTheSum(holding) ? 'At least ' : ''}${credits(holding.total_cr)} on board${old ?? ''}`;
+  const { figure, unit } = inFull(holding.total_cr);
+  const sum = `${moreThanTheSum(holding) ? 'At least ' : ''}${figure} ${unit} not sold${old ?? ' yet'}`;
   if (!where?.last_seen.system) return { sum, nearest: null };
   const mostly =
     holding.samples_cr * 2 >= holding.total_cr ? where.samples : where.scans;
