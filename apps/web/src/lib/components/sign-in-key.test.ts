@@ -55,6 +55,7 @@ describe('the sign-in key in a card', () => {
       'HaulingViewPanel.svelte',
       'MiningBoard.svelte',
       'MyFactions.svelte',
+      'MyRuns.svelte',
       'PlanChooser.svelte',
       'YourYear.svelte',
     ]);

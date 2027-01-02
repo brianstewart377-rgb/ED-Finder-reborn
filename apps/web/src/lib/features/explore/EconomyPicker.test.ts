@@ -120,7 +120,7 @@ describe('the economy picker', () => {
       name: 'Highest number',
     });
     const purest = within(group).getByRole('button', {
-      name: 'Cleanest market',
+      name: 'Cleaner markets',
     });
     expect(strongest).toHaveAttribute('aria-pressed', 'true');
     expect(purest).toHaveAttribute('aria-pressed', 'false');

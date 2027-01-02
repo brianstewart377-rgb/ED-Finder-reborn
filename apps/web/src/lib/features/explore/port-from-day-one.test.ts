@@ -1,8 +1,15 @@
 // What a port is from day one, over real answers of the live site (./economy-fixtures).
 // That the sum is the planner's own: tests/test_find_port_start.py.
 import { describe, expect, it } from 'vitest';
+import type { EconomyCardPick } from '$lib/api/client';
 import { recorded } from './economy-fixtures';
-import { buildsToLead, nth, otherBody, portStart } from './port-from-day-one';
+import {
+  buildsToLead,
+  marketAt,
+  nth,
+  otherBody,
+  portStart,
+} from './port-from-day-one';
 
 const pickOf = (answer: ReturnType<typeof recorded>, name: string) =>
   answer.results.find((row) => row.name === name)!.card!.picks[0];
@@ -75,49 +82,84 @@ describe('a port from day one', () => {
 describe("the body the system's own page names first", () => {
   const pick = pickOf(band, 'HD 52057');
   const said = (
-    why:
-      'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it',
-    ground_slots = 7,
-    ground_slots_at_limit = true,
+    why: NonNullable<EconomyCardPick['system_page']>['why'],
+    order = 'strongest',
+    room: [number, boolean] = [7, true],
   ) =>
     otherBody(
       {
         ...pick,
         system_page: {
           name: 'HD 52057 16 i',
-          ground_slots,
-          ground_slots_at_limit,
+          ground_slots: room[0],
+          ground_slots_at_limit: room[1],
           why,
         },
       },
       'HD 52057',
+      order,
     );
 
   it('is said with why it is another one, and how many builds it has room for', () => {
+    expect(said('clean')).toBe(
+      'Or build at body 16 i: no other economy, room for 7+.',
+    );
     expect(said('cleaner')).toBe(
-      'A cleaner market at body 16 i, with room for 7+.',
+      'Or build at body 16 i: fewer other economies, room for 7+.',
     );
-    expect(said('each_build', 5, false)).toBe(
-      'Each build adds more at body 16 i, with room for 5.',
+    expect(said('each_build', 'strongest', [5, false])).toBe(
+      'Or build at body 16 i: each build adds more, room for 5.',
     );
-    expect(said('room', 5, false)).toBe(
-      'More room at body 16 i: for 5 builds.',
+    expect(said('room', 'strongest', [5, false])).toBe(
+      'Or build at body 16 i: more room, 5 builds.',
     );
     expect(said('better_company')).toBe(
-      'Less gets in the way at body 16 i, with room for 7+.',
+      'Or build at body 16 i: less gets in the way, room for 7+.',
     );
     expect(said('starts_with_it')).toBe(
-      'A port at body 16 i starts with more Refinery.',
+      'Or build at body 16 i: starts with more Refinery, room for 7+.',
+    );
+  });
+
+  it('is the better one where the cleaner markets were asked for', () => {
+    expect(said('clean', 'purest')).toBe(
+      'Better to build at body 16 i: no other economy, room for 7+.',
     );
   });
 
   it('has no room to speak of where all there is goes in orbit', () => {
-    expect(said('cleaner', 0, false)).toBe('A cleaner market at body 16 i.');
+    expect(said('clean', 'strongest', [0, false])).toBe(
+      'Or build at body 16 i: no other economy.',
+    );
   });
 
   it('is not said where it is the same one', () => {
     expect(otherBody({ ...pick, system_page: null }, 'HD 52057')).toBeNull();
     expect(otherBody(pick, 'HD 52057')).toBeNull();
+  });
+});
+
+describe('what else is on sale there, as a mark', () => {
+  const marks = (answer: ReturnType<typeof recorded>) =>
+    Object.fromEntries(
+      answer.results.map(({ name, card }) => [
+        name,
+        marketAt(card!.picks[0])?.words,
+      ]),
+    );
+
+  it('has the words of the System page', () => {
+    expect(marks(band)['HD 52057']).toBe('Clean');
+    expect(marks(band)['Graea Hypue OM-H b15-19']).toBe('Also Industrial');
+    expect(marks(near)['Col 285 Sector QA-J b11-2']).toBe(
+      'Mixed: also Extraction and Industrial',
+    );
+    // Terraforming sells nothing.
+    expect(marks(farms)['Pegasi Sector YJ-A c17']).toBe('Also Extraction');
+  });
+
+  it('is only for one economy', () => {
+    expect(marketAt(pair.results[0].card!.picks[0])).toBeNull();
   });
 });
 

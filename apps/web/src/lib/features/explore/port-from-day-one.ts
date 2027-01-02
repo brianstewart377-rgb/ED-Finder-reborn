@@ -16,6 +16,7 @@ import { economyPercent } from '$lib/features/plan/economy-presentation';
 import { inARow } from '$lib/words/in-a-row';
 import { shortBodyName } from '$lib/features/plan/locations';
 import { economyLabel } from './economy-words';
+import { marketOf, type Market } from './where-to-build';
 
 type Numbers = Pick<
   EconomyCardNumbers,
@@ -63,25 +64,52 @@ export interface PortStart {
   readonly clean?: boolean;
 }
 
-/** What the body has that the system's own page names first, where it is another one:
+/** What else a port there sells, in the words of the system's own page: only for a
+ * search for one economy, as a pair has its other economies in the line below. */
+export function marketAt(
+  pick: Pick<EconomyCardPick, 'numbers' | 'also_at_that_port'>,
+): Market | null {
+  const [own, second] = pick.numbers;
+  if (!own || second) return null;
+  return marketOf(
+    {
+      starts_with: [
+        { economy: own.economy, value: own.port_starts_with },
+        ...pick.also_at_that_port,
+      ].filter(({ value }) => value > 0),
+    },
+    own.economy,
+    own.ground_part,
+  );
+}
+
+/** The body that the system's own page names first, where it is another one, and why:
  * a search goes by how its orders are stored, and two pages never name two bodies
- * without saying why. */
+ * without saying why. Where the cleaner markets were asked for it is the better one;
+ * where the highest number was, it is another way to go. */
 export function otherBody(
   pick: Pick<EconomyCardPick, 'numbers' | 'system_page'>,
   system: string | null,
+  order?: string,
 ): string | null {
   const other = pick.system_page;
   if (!other) return null;
-  const body = `body ${system ? shortBodyName(other.name, system) : other.name}`;
-  const builds = `${other.ground_slots}${other.ground_slots_at_limit ? '+' : ''}`;
-  const withRoom = other.ground_slots ? `, with room for ${builds}` : '';
-  return {
-    cleaner: `A cleaner market at ${body}${withRoom}.`,
-    each_build: `Each build adds more at ${body}${withRoom}.`,
-    room: `More room at ${body}: for ${builds} builds.`,
-    better_company: `Less gets in the way at ${body}${withRoom}.`,
-    starts_with_it: `A port at ${body} starts with more ${economyLabel(pick.numbers[0].economy)}.`,
+  const room = `${other.ground_slots}${other.ground_slots_at_limit ? '+' : ''}`;
+  const why = {
+    clean: 'no other economy',
+    cleaner: 'fewer other economies',
+    each_build: 'each build adds more',
+    room: 'more room',
+    better_company: 'less gets in the way',
+    starts_with_it: `starts with more ${economyLabel(pick.numbers[0].economy)}`,
   }[other.why];
+  return `${order === 'purest' ? 'Better to build' : 'Or build'} at body ${
+    system ? shortBodyName(other.name, system) : other.name
+  }: ${why}${
+    other.ground_slots
+      ? `, ${other.why === 'room' ? '' : 'room for '}${room}${other.why === 'room' ? ' builds' : ''}`
+      : ''
+  }.`;
 }
 
 /** The line on a result: null where no economy was asked for. */

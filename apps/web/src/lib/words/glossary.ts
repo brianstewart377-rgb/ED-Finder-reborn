@@ -84,7 +84,7 @@ export const GLOSSARY = {
     'plan',
   ),
   'economy-percent': entry(
-    '140%, 175% in all',
+    '140%',
     'How strong an economy is in a port. Mostly it starts at 100%, and builds add to it. It is not a share, so the economies of one port can add up to more than 100%.',
     'plan',
   ),
@@ -151,7 +151,7 @@ export const GLOSSARY = {
     'plan',
   ),
   experimental: entry(
-    'Experimental',
+    'Our guess',
     'The first build counts for more here and later ones for less, by Frontier’s figures. That the first in your order is the one meant is our guess.',
     'plan',
   ),
@@ -193,8 +193,8 @@ export const GLOSSARY = {
     'find',
   ),
   'show-first': entry(
-    'Highest number, Cleanest market',
-    'Highest number: where the economy can get strongest, whatever else the port sells. Cleanest market: where the fewest other economies come with it.',
+    'Highest number, Cleaner markets',
+    'Highest number: where the economy can get strongest, whatever else the port sells. Cleaner markets: first where at most one other economy comes with it, which does no harm.',
     'find',
   ),
   'orbital-slots': entry(

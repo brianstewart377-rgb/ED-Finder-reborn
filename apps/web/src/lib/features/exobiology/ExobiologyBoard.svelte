@@ -469,6 +469,7 @@
   /** The one they are in leads, though another is a little better an hour. */
   const hereFirst = $derived(
     waiting[0]?.stop.system.id64 === isAt &&
+      waiting[0].stop.evidence === waiting[1]?.stop.evidence &&
       (waiting[1]?.stop.cr_per_hour ?? 0) > waiting[0].stop.cr_per_hour,
   );
   const lead = $derived(leadingStops(waiting));

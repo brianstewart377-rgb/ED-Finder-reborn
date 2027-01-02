@@ -1,6 +1,6 @@
 <script lang="ts">
   // Where the plans on this page are kept, and whether the last change is
-  // there yet: "Kept on your account", or "Kept in this browser".
+  // there yet: "Kept on your account", or "Only on this device".
   import Badge from '$lib/components/kit/Badge.svelte';
   import { auth } from '$lib/auth/auth';
   import Term from '$lib/features/explore/Term.svelte';
@@ -16,7 +16,7 @@
 <span class="plan-kept" data-plan-kept>
   {#if !planAccount.onAccount}
     <Term
-      label="Kept in this browser"
+      label="Only on this device"
       help={`Not in your other browsers or on your phone, and gone when this browser's data is cleared. ${
         $auth.authenticated
           ? 'Export plan, in More, makes a file to keep.'

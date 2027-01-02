@@ -16,7 +16,7 @@
 
   // Find by economy: which economy to find systems for, a second one to pair
   // it with, and (for one economy) whether the highest number or the
-  // cleanest market comes first. Two native dropdowns side by side, like the colony
+  // cleaner markets come first. Two native dropdowns side by side, like the colony
   // type picker this stands in for.
   let {
     chosen,
@@ -56,7 +56,7 @@
   );
   const ORDER_LABELS: Readonly<Record<EconomyOrder, string>> = {
     strongest: 'Highest number',
-    purest: 'Cleanest market',
+    purest: 'Cleaner markets',
   };
   const ORDERS = ECONOMY_ORDERS.map((order) => ({
     value: order,

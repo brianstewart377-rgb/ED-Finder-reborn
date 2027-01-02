@@ -749,7 +749,7 @@ export type CardSystemPage = {
     /**
      * Why
      */
-    why: 'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it';
+    why: 'clean' | 'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it';
 };
 
 /**
@@ -6359,6 +6359,20 @@ export type MembersAnswer = {
 };
 
 /**
+ * MinedIn
+ */
+export type MinedIn = {
+    /**
+     * Id64
+     */
+    id64: string;
+    /**
+     * Name
+     */
+    name: string | null;
+};
+
+/**
  * MiningCounts
  *
  * Each is a part of the one before. Of what was looked at: where ``more`` is true there can be more.
@@ -6623,6 +6637,78 @@ export type MiningPort = {
 };
 
 /**
+ * MiningRate
+ */
+export type MiningRate = {
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Stood
+     */
+    stood: 'hard-pressed' | 'well-ahead' | 'free' | 'anothers';
+    /**
+     * Credits A Merit
+     */
+    credits_a_merit: number;
+    /**
+     * Least
+     */
+    least: number;
+    /**
+     * Most
+     */
+    most: number;
+    /**
+     * Runs
+     */
+    runs: number;
+    /**
+     * Newest At
+     */
+    newest_at: string;
+};
+
+/**
+ * MiningRateHere
+ */
+export type MiningRateHere = {
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Stood
+     */
+    stood: 'hard-pressed' | 'well-ahead' | 'free' | 'anothers';
+    /**
+     * Credits A Merit
+     */
+    credits_a_merit: number;
+    /**
+     * Least
+     */
+    least: number;
+    /**
+     * Most
+     */
+    most: number;
+    /**
+     * Runs
+     */
+    runs: number;
+    /**
+     * Newest At
+     */
+    newest_at: string;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+};
+
+/**
  * MiningRing
  */
 export type MiningRing = {
@@ -6654,6 +6740,122 @@ export type MiningRing = {
      * Hotspots
      */
     hotspots: Array<MiningHotspot>;
+};
+
+/**
+ * MiningRun
+ *
+ * What one commander sold in one docking.
+ */
+export type MiningRun = {
+    /**
+     * Docked At
+     */
+    docked_at: string;
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
+    /**
+     * Commander
+     */
+    commander: string | null;
+    system: MinedIn;
+    /**
+     * Market Id
+     */
+    market_id: string;
+    /**
+     * Station
+     */
+    station: string;
+    /**
+     * Power
+     */
+    power: string;
+    /**
+     * Rank
+     */
+    rank: number | null;
+    /**
+     * Stood
+     */
+    stood: 'hard-pressed' | 'well-ahead' | 'not-known' | 'free' | 'anothers';
+    /**
+     * Holder
+     */
+    holder: string | null;
+    /**
+     * State
+     */
+    state: string | null;
+    /**
+     * Done For
+     */
+    done_for: number | null;
+    /**
+     * Done Against
+     */
+    done_against: number | null;
+    /**
+     * Tons
+     */
+    tons: number;
+    /**
+     * Credits
+     */
+    credits: number;
+    /**
+     * Merits
+     */
+    merits: number;
+    /**
+     * Credits A Merit
+     */
+    credits_a_merit: number | null;
+    /**
+     * Sales
+     */
+    sales: Array<MiningSale>;
+};
+
+/**
+ * MiningSale
+ */
+export type MiningSale = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Good
+     */
+    good: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tons
+     */
+    tons: number;
+    /**
+     * Credits
+     */
+    credits: number;
+    /**
+     * Price
+     */
+    price: number;
+    /**
+     * Came From
+     */
+    came_from: 'mined' | 'mixed' | 'carrier' | 'other-ship' | 'not-known';
+    mined_in: MinedIn | null;
+    /**
+     * Merits
+     */
+    merits: number | null;
 };
 
 /**
@@ -6728,6 +6930,32 @@ export type MiningSystem = {
 };
 
 /**
+ * MiningTotals
+ */
+export type MiningTotals = {
+    /**
+     * Runs
+     */
+    runs: number;
+    /**
+     * Sales
+     */
+    sales: number;
+    /**
+     * Tons
+     */
+    tons: number;
+    /**
+     * Credits
+     */
+    credits: number;
+    /**
+     * Merits
+     */
+    merits: number;
+};
+
+/**
  * MyFactions
  */
 export type MyFactions = {
@@ -6755,6 +6983,43 @@ export type MyFactions = {
      * My Commanders
      */
     my_commanders: Array<HaulCommander>;
+};
+
+/**
+ * MyMiningRates
+ */
+export type MyMiningRates = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Rates
+     */
+    rates: Array<MiningRate>;
+    /**
+     * Here
+     */
+    here: Array<MiningRateHere>;
+};
+
+/**
+ * MyMiningRuns
+ */
+export type MyMiningRuns = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    all: MiningTotals;
+    /**
+     * Runs
+     */
+    runs: Array<MiningRun>;
+    /**
+     * Older
+     */
+    older: string | null;
 };
 
 /**
@@ -9533,6 +9798,48 @@ export type PluginMarked = {
      * Planets
      */
     planets: Array<number>;
+};
+
+/**
+ * PluginMiningReceipt
+ */
+export type PluginMiningReceipt = {
+    /**
+     * Received
+     */
+    received: number;
+    /**
+     * Kept
+     */
+    kept: number;
+    /**
+     * Refused
+     */
+    refused: number;
+    /**
+     * Reasons
+     */
+    reasons: Array<string>;
+};
+
+/**
+ * PluginMiningSales
+ */
+export type PluginMiningSales = {
+    /**
+     * Fid
+     */
+    fid: string;
+    /**
+     * Plugin Version
+     */
+    plugin_version: string;
+    /**
+     * Sales
+     */
+    sales: Array<{
+        [key: string]: unknown;
+    }>;
 };
 
 /**
@@ -13668,6 +13975,72 @@ export type GetMiningPlacesResponses = {
 
 export type GetMiningPlacesResponse = GetMiningPlacesResponses[keyof GetMiningPlacesResponses];
 
+export type DeleteMyMiningRunsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mining/my-runs';
+};
+
+export type DeleteMyMiningRunsResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteMyMiningRunsResponse = DeleteMyMiningRunsResponses[keyof DeleteMyMiningRunsResponses];
+
+export type GetMyMiningRunsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Before
+         */
+        before?: string | null;
+        /**
+         * Most
+         */
+        most?: number;
+    };
+    url: '/api/v1/mining/my-runs';
+};
+
+export type GetMyMiningRunsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMyMiningRunsError = GetMyMiningRunsErrors[keyof GetMyMiningRunsErrors];
+
+export type GetMyMiningRunsResponses = {
+    /**
+     * Successful Response
+     */
+    200: MyMiningRuns;
+};
+
+export type GetMyMiningRunsResponse = GetMyMiningRunsResponses[keyof GetMyMiningRunsResponses];
+
+export type GetMyMiningRatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mining/my-rates';
+};
+
+export type GetMyMiningRatesResponses = {
+    /**
+     * Successful Response
+     */
+    200: MyMiningRates;
+};
+
+export type GetMyMiningRatesResponse = GetMyMiningRatesResponses[keyof GetMyMiningRatesResponses];
+
 export type GetRareStarsData = {
     body?: never;
     path?: never;
@@ -13839,6 +14212,37 @@ export type SendPluginEventsResponses = {
 };
 
 export type SendPluginEventsResponse = SendPluginEventsResponses[keyof SendPluginEventsResponses];
+
+export type SendPluginMiningData = {
+    body: PluginMiningSales;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/mining';
+};
+
+export type SendPluginMiningErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendPluginMiningError = SendPluginMiningErrors[keyof SendPluginMiningErrors];
+
+export type SendPluginMiningResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginMiningReceipt;
+};
+
+export type SendPluginMiningResponse = SendPluginMiningResponses[keyof SendPluginMiningResponses];
 
 export type SendPluginPositionData = {
     body: PluginPosition;

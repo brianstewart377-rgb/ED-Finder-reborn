@@ -471,7 +471,7 @@ function economyRows(
     const byItsCard = needsItsCard(looking) && isAsked(economy);
     const row = numeric(
       byItsCard && !pair
-        ? `${economyLabel(economy)}, cleanest market`
+        ? `${economyLabel(economy)}, cleaner markets`
         : economyLabel(economy),
       (entry) => upTo(entry, economy),
       (value, entry) => {

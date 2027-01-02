@@ -35,7 +35,7 @@ from pydantic import BaseModel, ConfigDict
 from edfinder_api import playing
 
 PLACE, FLOWN, SOLD, HAUL, CARRIERS = "place", "flown", "sold", "haul", "carriers"
-STOPS, MARKS, PLANS, NOTES, PCS = "stops", "marks", "plans", "notes", "pcs"
+STOPS, MARKS, PLANS, NOTES, PCS, MINED = "stops", "marks", "plans", "notes", "pcs", "mined"
 
 KINDS: Final[dict[str, str]] = {
     PLACE: "where each of their commanders is and when they were seen there last",
@@ -49,6 +49,7 @@ KINDS: Final[dict[str, str]] = {
     PLANS: "their plans, the copies and the stars",
     NOTES: "what they write down: saved systems and notes, the trips they plan and the trips they name",
     PCS: "their plugin keys, and that the plugin on one of their PCs has been heard",
+    MINED: "what they sold of what they mined, and what it gave in merits",
 }
 # The commanders on the account are others now.
 EVERY_KIND: Final = tuple(KINDS)

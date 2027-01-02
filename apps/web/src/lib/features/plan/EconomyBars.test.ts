@@ -139,9 +139,8 @@ describe('port economy bars', () => {
         name: 'Whole plan built: Extraction 150%. Open economy rules.',
       }),
     ).toHaveStyle('width: 66.66666666666666%');
-    // What they add up to, beside each bar's name.
-    expect(screen.getByText('225% in all')).toBeVisible();
-    expect(screen.getByText('150% in all')).toBeVisible();
+    // What they add up to is no figure that a player needs.
+    expect(screen.queryByText(/in all/u)).toBeNull();
   });
 
   it('highlights appeared, disappeared and strictly greater than 5 percentage point changes', async () => {
@@ -535,7 +534,7 @@ describe('the words, on a real plan', () => {
     });
   }
 
-  it('names each economy in words, says how much it moves in a few, and says what they add up to', () => {
+  it('names each economy in words, and says how much it moves in a few', () => {
     const { container } = showReal();
     // The Coriolis, step 4.
     const port = container.querySelector<HTMLElement>(
@@ -562,8 +561,7 @@ describe('the words, on a real plan', () => {
         name: /^Whole plan built: High Tech 40%/,
       }),
     ).toBeInTheDocument();
-    const note = after.querySelector('[data-economy-total-note]')!;
-    expect(note).toHaveTextContent(/^520% in all$/);
+    expect(after).not.toHaveTextContent('in all');
   });
 
   it('explains the bars once, in a pop-out, however many ports there are', async () => {

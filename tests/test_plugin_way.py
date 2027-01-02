@@ -325,7 +325,7 @@ def test_settings_say_it_when_the_overlay_has_it_switched_off_and_only_to_who_ha
     (tmp_path / "overlay_groupings.user.json").write_text('{"_plugin_group_state": {"enabled": {"Second panel": false}}}', encoding="utf-8")
     assert two.here.state().startswith('EDMCModernOverlay has "Second panel" switched off')
     two.second.choose(False)
-    assert two.here.state().startswith("Sent to the overlay at ")
+    assert two.here.state().startswith("Drawn at ")
 
 
 def test_when_it_cannot_be_worked_out_the_first_is_drawn_and_settings_say_why(two, monkeypatch, caplog):

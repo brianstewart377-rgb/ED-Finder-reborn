@@ -14,7 +14,7 @@
     summaryPlaces,
     upToWords,
   } from './economy-words';
-  import { otherBody, portStart } from './port-from-day-one';
+  import { marketAt, otherBody, portStart } from './port-from-day-one';
   import PortStartLine from './PortStartLine.svelte';
   import { needsCare } from './result-figures';
   import Term from './Term.svelte';
@@ -52,9 +52,18 @@
   );
   const start = $derived(
     context.economies.length && card?.picks.length === 1
-      ? portStart(card.picks[0])
+      ? { ...portStart(card.picks[0]), clean: false }
       : null,
   );
+
+  // What else is on sale there, as a mark: the economies and their numbers are in
+  // the line below.
+  const market = $derived(start && card ? marketAt(card.picks[0]) : null);
+  const MARKS = {
+    clean: { tone: 'good', short: null },
+    two: { tone: 'quiet', short: null },
+    mixed: { tone: 'plain', short: 'Mixed' },
+  } as const;
 
   /** "icy body", "high metal content world". */
   const kindOf = (body: EconomyCardBody): string =>
@@ -104,6 +113,14 @@
         >{/if}
     {/each}
   {/if}{#if either}<span class="quiet">{NOT_BOTH}</span>{/if}
+  {#if market}{SPACE}<Badge tone={MARKS[market.kind].tone}
+      ><span data-market={market.kind}
+        >{#if explain}<Term
+            label={MARKS[market.kind].short ?? market.words}
+            help={market.help}
+          />{:else}{MARKS[market.kind].short ?? market.words}{/if}</span
+      ></Badge
+    >{/if}
   {#if needsCare(system)}{SPACE}<Badge
       >{#if explain}<Term of="take-care" label="take care" />{:else}take care{/if}</Badge
     >{/if}
@@ -111,7 +128,7 @@
 {#if start && card}<PortStartLine
     {start}
     {explain}
-    other={otherBody(card.picks[0], system.name ?? null)}
+    other={otherBody(card.picks[0], system.name ?? null, context.order)}
   />{/if}
 
 <style>

@@ -291,10 +291,10 @@ describe('Find by economy on the Explore page', () => {
     // Each result says why it is good in one line.
     const first = rows()[0];
     expect(said(first.querySelector('[data-economy-summary]'))).toBe(
-      'Refinery up to 980% at HD 52057 16 i, rocky body',
+      'Refinery up to 980% at HD 52057 16 i, rocky body Clean',
     );
     expect(said(first.querySelector('[data-port-start=good]'))).toBe(
-      'A Refinery port from day one, a clean market',
+      'A Refinery port from day one',
     );
     expect(first).toHaveTextContent('B (Blue-White) Star');
     for (const row of rows())
@@ -322,7 +322,7 @@ describe('Find by economy on the Explore page', () => {
       'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 ly',
     );
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-      'Refinery up to 980% at Col 285 Sector GD-F b26-1 2, rocky ice body',
+      'Refinery up to 980% at Col 285 Sector GD-F b26-1 2, rocky ice body Also Industrial',
     );
     // The fifth has no Refinery at all to begin with.
     expect(said(rows()[4].querySelector('[data-port-start=care]'))).toBe(
@@ -330,7 +330,7 @@ describe('Find by economy on the Explore page', () => {
     );
 
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Cleanest market' }),
+      screen.getByRole('button', { name: 'Cleaner markets' }),
     );
     await waitFor(() =>
       expect(address()).toBe(
@@ -339,7 +339,7 @@ describe('Find by economy on the Explore page', () => {
     );
     expect(
       await screen.findByRole('heading', {
-        name: 'Refinery near Sol: cleanest market',
+        name: 'Refinery near Sol: cleaner markets first',
       }),
     ).toBeInTheDocument();
     await waitFor(() =>
@@ -349,7 +349,7 @@ describe('Find by economy on the Explore page', () => {
       ]),
     );
     expect(
-      screen.getByRole('button', { name: 'Cleanest market' }),
+      screen.getByRole('button', { name: 'Cleaner markets' }),
     ).toHaveAttribute('aria-pressed', 'true');
     // The system searched near came with the visit: it is never looked up.
     expect(api.getSystemPlace).not.toHaveBeenCalled();
@@ -410,7 +410,7 @@ describe('Find by economy on the Explore page', () => {
     );
     expect(
       await screen.findByRole('heading', {
-        name: 'Industrial + Refinery near Sol: cleanest market',
+        name: 'Industrial + Refinery near Sol: cleaner markets first',
       }),
     ).toBeInTheDocument();
     await waitFor(() =>
@@ -421,7 +421,7 @@ describe('Find by economy on the Explore page', () => {
     ).toBeInTheDocument();
     // A pair has one order of its own: no Strongest or Purest.
     expect(
-      screen.queryByRole('button', { name: 'Cleanest market' }),
+      screen.queryByRole('button', { name: 'Cleaner markets' }),
     ).toBeNull();
     expect(await guideIntro()).toContain(
       'Each result names one body for both economies. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given.',

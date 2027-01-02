@@ -281,7 +281,7 @@ def test_read_two_rows_at_a_time_it_is_the_same_file(members, monkeypatch):
 
 def test_the_long_parts_are_read_by_the_members_own_index(members):
     after = {"journal": (datetime(2026, 1, 1, tzinfo=timezone.utc), uuid.UUID(int=0)),
-             "builds": (1, datetime(2026, 1, 1, tzinfo=timezone.utc)), "marks": ("a", "a"), "journal_files": (b"\0" * 32,)}
+             "builds": (1, datetime(2026, 1, 1, tzinfo=timezone.utc)), "marks": ("a", "a"), "mining_sales": ("F1", datetime(2026, 1, 1, tzinfo=timezone.utc), "a", 1), "journal_files": (b"\0" * 32,)}
     by_name = {part.name: part for part in my_data.PARTS}
     with psycopg.connect(members.conninfo, autocommit=True) as connection:
         connection.execute("SET enable_seqscan = off; SET enable_bitmapscan = off; SET enable_sort = off; SET plan_cache_mode = force_generic_plan")

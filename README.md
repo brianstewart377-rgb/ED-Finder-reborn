@@ -549,6 +549,12 @@ merits itself (`apps/web/src/lib/features/mining/sum.ts`; the figures it goes by
 with its source, are in `rates.ts` beside it), and where a hold helps the power most
 (`help.ts`).
 
+Since migration `071` a member's own sales of what they mined are kept too, where they have ticked the
+plugin's box for it (`v3_private.mining_sale`, `apps/api/src/edfinder_api/mining_sales.py`): private, the newest
+10,000 of each member, until they delete them. The member's runs and their own rate, credits for one merit, are
+read from those when they are asked for. The Mining page shows them under "My runs" and works out what a hold pays by
+that rate in place of its own (`my-rates.ts`). Until `071` is applied the plugin is told to wait.
+
 Since migration `062` it does the same for who runs a system, its factions and
 its population (`v3_observe.system_seen`), but only for the systems on members' own
 lists. That a system is there tells that somebody has it, so the site gives the

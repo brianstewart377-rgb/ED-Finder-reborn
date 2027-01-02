@@ -66,6 +66,9 @@ COPY_SETTING = "edfinder_copy_next"
 SMALL_SETTING = "edfinder_plugin_small_under"
 # And what a planet's map must pay to be named as worth it, in millions, in the same way.
 MAP_SETTING = "edfinder_plugin_map_from"
+# Whether the member has ticked "Send my mining sales to ED-Finder": YES, or anything else (nothing, to start with)
+# for no. And since when, with up to when ED-Finder has taken them, by the commander (MinedChoice).
+MINED_SETTING, MINED_TAKEN_SETTING = "edfinder_plugin_send_mined", "edfinder_plugin_mined_taken"
 YES = "yes"
 
 # What goes with none of the boxes ticked. The guide says the same, line by line.
@@ -155,6 +158,16 @@ LEFT_OUT = (
     "whoever runs your ED-Finder.")
 # Said once each time EDMC runs, and in the settings.
 NEWER_LINE = "A newer plugin is out: %s"
+SEND_MINED = "Send my mining sales to ED-Finder"
+SEND_MINED_MEANS = (
+    "Sends each sale of something you mined, for every commander you play on this PC, while you are pledged to a power: when you arrived "
+    "in the system, docked and sold, the good, the tons and the credits, the station and its system, the system you mined it in or why that is not known, the "
+    "merits it gave, your power and your rank in it, and how the system stood when you arrived, by the game's own line: who holds it, how "
+    "strongly, and what was done for it and against it that week. ED-Finder's Mining page shows your runs from it and your own rate. Only you can see "
+    "it. What you sell while EDMC is closed is sent when you next start EDMC, up to 14 days later. To send what is from before you ticked this, press Save and "
+    "then \"Send past journals\". To stop, untick this and press Save: nothing more is sent, and what was sent stays until you delete it on "
+    "the Mining page. Your credits, your merits in all, and whatever else you buy or sell are not sent.")
+SEND_MINED_SHORT = "Sends each sale: tons, credits, where sold and mined, merits, power and rank, how the system stood."
 SHOW_TARGET = "Show my next exobiology target"
 SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you for the life you choose beside it, from ED-Finder's own list. Needs "
@@ -177,7 +190,7 @@ COPY_NEXT_SHORT = (
     "When nothing is left where you are, when you send a stop, and when the galaxy map opens: your next stop, or else your next target.")
 DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
 DRAW_WAY_SHORT = (
-    "Needs EDMCModernOverlay, and the box above or the tracker's ticked. Gone on foot, in the SRV, and with a game panel or map open.")
+    "Needs EDMCModernOverlay, and the box above or the tracker's ticked. It hides on foot, in the SRV, and while a panel or map is open.")
 WHAT_IS_SENT = "What is sent, in full"
 ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
 SAVE = "Save"
@@ -233,7 +246,8 @@ class CopyChoice:
 # In millions, with the first-time bonus: what a member found worth the walk on a planet with
 # several kinds, and the most that can be typed.
 SMALL_USUAL, SMALL_MAX = 40, 500
-SMALL_UNDER = "Planets: call a kind of life small under, M with the bonus (empty: %d, 0: none)" % SMALL_USUAL
+# In the tab the box stands where the {} is, with the usual figure in it.
+SMALL_UNDER = "Grey out life that pays less than {} million (bonus counted). 0: never"
 
 
 class SmallChoice:
@@ -259,7 +273,7 @@ class SmallChoice:
 # What is worth mapping from here on, in millions: an Earth-like, and a terraformable water world. At 1 the
 # ammonia worlds and every other terraformable planet are named too.
 MAP_USUAL, MAP_MAX = 2, 50
-MAP_FROM = "Planets: say that a map is worth it from, M (empty: %d, 0: never)" % MAP_USUAL
+MAP_FROM = "Tell me to map a planet from {} million. 0: never"
 
 
 class MapChoice:
@@ -403,6 +417,50 @@ class ExploreChoice:
         self.config().set(NOT_SENT_SETTING, TOLD)
 
 
+class MinedChoice:
+    """The member's choice to send their sales of what they mined, as EDMC keeps it on this PC, for every commander
+    played on it. Off until the box is ticked. What was sold before that is not sent by itself."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(MINED_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        config = self.config()
+        if on and not self.on():
+            config.set(MINED_TAKEN_SETTING, json.dumps({"since": utc(time.time()), "taken": {}}))
+        elif not on:
+            config.set(MINED_TAKEN_SETTING, "")
+        config.set(MINED_SETTING, YES if on else "")
+
+    def _kept(self) -> "tuple[str, dict]":
+        try:
+            kept = json.loads(self.config().get_str(MINED_TAKEN_SETTING) or "")
+            since, taken = kept["since"], kept["taken"]
+            if isinstance(since, str) and isinstance(taken, dict):
+                return since, taken
+        except (ValueError, KeyError, TypeError):
+            pass
+        # It cannot be read: nothing from before this moment is sent for it.
+        since = utc(time.time())
+        self.config().set(MINED_TAKEN_SETTING, json.dumps({"since": since, "taken": {}}))
+        return since, {}
+
+    def over(self, fid: str, at: str) -> bool:
+        """Whether a sale of that moment goes by itself no more: it is from before the tick, or ED-Finder has had it. What it had
+        is never sent again by itself, or a run that the member deleted there would come back at the next start of EDMC."""
+        since, taken = self._kept()
+        return at < since or at <= str(taken.get(fid, ""))
+
+    def taken(self, fid: str, until: str) -> None:
+        """ED-Finder has had all of this commander's up to that second, and those of that second."""
+        since, taken = self._kept()
+        if until > str(taken.get(fid, "")):
+            self.config().set(MINED_TAKEN_SETTING, json.dumps({"since": since, "taken": {**taken, fid: until}}))
+
+
 class Unread:
     """What the member must not miss: it stays in EDMC's window until they press Save beside
     it, also when EDMC is closed in between. The newest of each kind."""
@@ -515,5 +573,5 @@ class TargetChoice:
 def in_full() -> "list[tuple[str, str]]":
     """All that is sent and shown, by the words of each box."""
     return [("Always", ALWAYS_SENT), (TELL_PLACE, TELL_PLACE_MEANS), (TELL_CARRIER, TELL_CARRIER_MEANS),
-            (SEND_EXPLORATION, SEND_EXPLORATION_MEANS), (SHOW_TARGET, SHOW_TARGET_MEANS), (COPY_NEXT, COPY_NEXT_MEANS),
+            (SEND_EXPLORATION, SEND_EXPLORATION_MEANS), (SEND_MINED, SEND_MINED_MEANS), (SHOW_TARGET, SHOW_TARGET_MEANS), (COPY_NEXT, COPY_NEXT_MEANS),
             (DRAW_HERE, DRAW_HERE_MEANS), (DRAW_WAY, DRAW_WAY_MEANS)]

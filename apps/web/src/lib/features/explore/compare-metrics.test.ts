@@ -419,7 +419,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     const looking: LookedFor = { ...EXTRACTION, order: 'purest' };
     // By Strongest it is 11.4 at body 6, with two more economies at the port.
     expect(hdRows(hd52057('purest'), { looking }).slice(0, 2)).toEqual([
-      'Extraction, cleanest market: 740% at body 7',
+      'Extraction, cleaner markets: 740% at body 7',
       expect.stringMatching(/^From the main star: /u),
     ]);
     // Find puts the fewest other economies first. As if another system went as

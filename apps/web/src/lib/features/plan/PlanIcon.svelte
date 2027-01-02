@@ -11,7 +11,12 @@
       | 'orbital'
       | 'surface'
       | 'landable'
-      | 'rings';
+      | 'rings'
+      | 'volcanism'
+      | 'geology'
+      | 'life'
+      | 'atmosphere'
+      | 'terraforming';
   } = $props();
 </script>
 
@@ -62,6 +67,25 @@
     <!-- Down onto the ground: a ship can land there. Not an "L", which is
          the large landing pad in the facility picker. -->
     <path d="M8 2.5v7M5 6.5l3 3 3-3M3 13h10" />
+  {:else if kind === 'volcanism'}
+    <!-- A volcano with its plume. -->
+    <path d="M2 13.5 6 7.5h4l4 6ZM8 5V2M5.2 4.6 4 2.6M10.8 4.6 12 2.6" />
+  {:else if kind === 'geology'}
+    <!-- A rock. -->
+    <path d="M2.5 12.5 4 7l4.5-3L13 7l.8 5.5ZM4 7l4 2 5-2M8 9l-.5 3.5" />
+  {:else if kind === 'life'}
+    <!-- A leaf. -->
+    <path d="M3 13.5C2.5 6.5 6.5 3 13.5 2.5c.3 7-3.2 10.5-9 9.5M3 13.5 9 7" />
+  {:else if kind === 'atmosphere'}
+    <!-- A cloud. -->
+    <path
+      d="M4.7 12.5h6.7a2.7 2.7 0 0 0 .3-5.4 3.9 3.9 0 0 0-7.5.7 2.4 2.4 0 0 0 .5 4.7Z"
+    />
+  {:else if kind === 'terraforming'}
+    <!-- A plant coming up. -->
+    <path
+      d="M8 14V8M8 8.5C8 6 6 4.5 2.8 4.5 2.8 7.3 5 8.5 8 8.5ZM8 7c0-2.5 1.8-4.2 5.2-4.2C13.2 5.8 11.2 7 8 7Z"
+    />
   {/if}
 </svg>
 

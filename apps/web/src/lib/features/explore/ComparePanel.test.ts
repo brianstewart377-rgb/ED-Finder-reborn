@@ -622,13 +622,13 @@ describe('comparison panel', () => {
       props: { asked: { economies: ['Extraction'], order: 'purest' } },
     });
     await waitFor(() =>
-      expect(metricRow(/^Extraction, cleanest market$/)).toHaveTextContent(
+      expect(metricRow(/^Extraction, cleaner markets$/)).toHaveTextContent(
         '740% at body 7',
       ),
     );
     expect(lastAsked()).toEqual({ economies: ['Extraction'], order: 'purest' });
     const chosen = screen.getByRole('combobox', { name: 'Compare for' });
-    expect(chosen).toHaveDisplayValue('Extraction, cleanest market');
+    expect(chosen).toHaveDisplayValue('Extraction, cleaner markets');
     await fireEvent.change(chosen, { target: { value: 'Extraction' } });
     await waitFor(() =>
       expect(metricRow(/^Extraction$/)).toHaveTextContent('999% at body 6'),

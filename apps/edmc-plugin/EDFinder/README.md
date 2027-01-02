@@ -56,6 +56,11 @@ key and what you have ticked are in EDMC's settings and not in that folder, so t
 stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
 main window says so, and nothing is sent.
 
+New in version 0.27.0: a new box, **Send my mining sales to ED-Finder**. It is empty until you tick it, and with it empty
+nothing more is sent than before. With it ticked, what you sell of what you mined goes to your ED-Finder account, for your own
+runs and your own rate on the Mining page (**Send your mining sales**, below). The words about the figures in the settings are
+shorter, and each box for a figure shows the one that counts.
+
 New in version 0.26.0: nothing more is sent. If you are pledged to a power and mine, the plugin shows how your
 hold fills, which rocks are worth it by your own limits, and says as you dock whether your hold gives merits there, why not and where it would, and about how many, and after a sale what
 it gave (**Mining for merits**, below). Its box in the **ED-Finder** tab starts ticked.
@@ -155,7 +160,7 @@ The older overlay has no dark ground for its lines, so there they are harder to 
 bright planet.
 
 **If a panel is not there.** Open **File**, **Settings**, **ED-Finder** in EDMC (version 0.25.1 on): the
-line under **How solid the panel is** says what stands in the way, or when a panel was last sent to the
+line under **Panel background** says what stands in the way, or when a panel was last sent to the
 overlay. The same is written to EDMC's log, in one line that begins with `ED-Finder:`.
 
 - **EDMCModernOverlay has "Here" and "Note" switched off.** The overlay can switch every plugin's
@@ -164,7 +169,7 @@ overlay. The same is written to EDMC's log, in one line that begins with `ED-Fin
   there lists what is on and off: ours are **Tracker**, **Here**, **Second panel**, **Note** and **Warning**.)
 - **EDMC does not see the game running.** Nothing is drawn until it does; the example is sent all the same.
 - **The overlay did not take the panel: ...** What was sent, and what the overlay answered.
-- **Sent to the overlay at 20:41: 80 pieces.** The plugin has done its part. If you see nothing, the
+- **Drawn at 20:41.** The plugin has done its part. If you see nothing, the
   overlay does not draw: type `!ovr test` in the game's chat, which shows the overlay's own picture.
   If that is not there either, the fault is not ours: see EDMCModernOverlay's own settings and guide.
   It draws over a game that runs in a window or in borderless mode.
@@ -304,7 +309,7 @@ had logged there before you has none, and says **no bonus**.
 **small** stands beside a kind that is not worth the walk next to better ones: one that pays less
 than 40 M with the bonus, at the most it can be. On a planet with several kinds the few well paid ones bring
 most of the money in a small part of the time. To change the 40, type your own figure in **File → Settings →
-ED-Finder**, at **Planets: call a kind of life small under**; 0 marks none. It goes by the figure with the bonus
+ED-Finder**, at **Grey out life that pays less than**; 0 marks none. It goes by the figure with the bonus
 also where there is no bonus to be had. What the planet pays is still all of its life. The figure is kept
 on this PC and nothing is sent for it. Over the game a small kind is as quiet as one that is done, with
 **small** before its figure; the older EDMCOverlay's line says `small: Bacterium` with no figure.
@@ -323,8 +328,7 @@ Earth-like worlds, and is silent under 2 million: that leaves the Earth-like wor
 can be terraformed. With several it is `Worth mapping: A 3 and B 2`, or `Worth mapping: A 3 and 2 more planets`,
 the best first. Left out are planets over 10,000 ls from the star, those somebody has mapped (yours on this PC
 too, before you have sold them), and those with life still to sample, which have their own line.
-To change the 2, type your own figure in **File → Settings → ED-Finder**, at **Planets: say that a map is worth it
-from**. At 1 it names ammonia worlds and the other planets that can be terraformed too, which is much more
+To change the 2, type your own figure in **File → Settings → ED-Finder**, at **Tell me to map a planet from**. At 1 it names ammonia worlds and the other planets that can be terraformed too, which is much more
 often; 0 is never. It is kept on this PC, and nothing is sent for it.
 
 Where the game said that nobody had walked on a planet and you then did, it says **You walked here
@@ -450,11 +454,11 @@ ticked already if you have the tracker's lines drawn over the game, and otherwis
   EDMCModernOverlay it is a panel, in the same place as the tracker's; **Where on the screen**
   beside the box moves it, and **Show an example for 30 seconds** there lets you see where it is.
   The example depends on nothing but the overlay: it comes whatever system you are in, and at once.
-  If it does not, the line under **How solid the panel is** says why (see "If a panel is not there" above).
+  If it does not, the line under **Panel background** says why (see "If a panel is not there" above).
   The panel lets half of the game show through, so that the game's own keys behind it can still be seen,
   and is darker just behind its words, so that those can be read over a bright planet.
-  **How solid the panel is** below the box changes that: 0 is dark behind the words only, 100 hides the game
-  behind it, empty is 50. The figure is kept on this PC and nothing is sent for it.
+  **Panel background** below the box changes that: 0 is see-through, dark behind the words only, 100 hides the game
+  behind it. 50 stands there to begin with. The figure is kept on this PC and nothing is sent for it.
   While there is something to do in the system this has the screen, and the tracker's waits: there
   is only ever one of the two. With stops to buy at it is the other way round: the next stop stays,
   with the best planet of the system in one line below it, until you explore: until you use the full
@@ -489,7 +493,7 @@ second one, on the left, says **where next, and what you carry**. It is off unti
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
 2. Tick **Second panel on the left: where next, and what I carry** and press **Save**. **Draw what to do here
    over the game** must be ticked too, or the tracker's **Draw it over the game**: with neither nothing is drawn,
-   and the line under **How solid the panel is** says so.
+   and the line under **Panel background** says so.
 3. Press **Where on the screen**, then **Show an example for 30 seconds**: both panels are there, with made-up
    names and figures. **Second panel: up a bit**, **Second panel: down a bit** and the two after them move the
    second one. It is always on the side that the first one has not.
@@ -547,8 +551,8 @@ rock or ton and goes as you leave the ring, or after ten minutes without either.
 quarter of an hour, and are said once there are five minutes to count. A short note says **Your hold is full**.
 
 A rock that has enough of a good you look for has a short note too: **Platinum 34%**, "Above your 25%". You type
-what that is in the **ED-Finder** tab, beside **Rocks worth mining**: "Platinum 25, Osmium 30, core", say. With
-the box empty it is "Platinum 25, core": **core** is any rock to crack open. With **none** there is no note. If you are at a
+what that is in the **ED-Finder** tab, at **Tell me about a rock with**: "Platinum 25, Osmium 30, core", say. To
+begin with "Platinum 25, core" stands there: **core** is any rock to crack open. With **none** there is no note. If you are at a
 stop that ED-Finder's **Mining** page sent you to, and the stop says what to keep there, the first good of that list counts as well, from 25% unless
 you typed a figure for it. Every other rock is only in the panel, in grey: with your good's share, and what else is in it
 that miners keep.
@@ -605,7 +609,7 @@ counts those by the system you were in. When EDMC starts it reads the journals o
 mined longer ago is not known, nor what you mined on another PC, unless it is the very same tons of the same good that this PC
 last saw in your hold. At each start of the game its own list of your hold is held beside the count.
 
-Nothing of it is sent, and ED-Finder is asked nothing for it. Its box, **Mining for merits**, is in the **ED-Finder** tab. It starts ticked, as it
+Nothing is sent for it, and ED-Finder is asked nothing. Its box, **Mining for merits**, is in the **ED-Finder** tab. It starts ticked, as it
 says nothing to who is not pledged or has not mined. It is silent at building sites too, where you deliver.
 
 ### Before your SRV runs out of fuel
@@ -618,7 +622,7 @@ plainest kind takes 1 sulphur and 1 phosphorus). From version 0.25.3 the plugin 
 time, in EDMC's main window and at the top of the screen over the game.
 
 New in version 0.25.4: a full Scorpion counts as a full tank (it reads 0.45 tonnes, and the
-plugin took half a tonne before); with the two boxes empty it is low at a reading of 0.22 and
+plugin took half a tonne before); with the two figures as they come it is low at a reading of 0.22 and
 nearly gone at 0.05; how long the fuel lasts is measured over the last three minutes, and says
 "up to" until it has been; and the red blocks with a timer no longer say what the tank reads.
 
@@ -699,8 +703,8 @@ or after three minutes with no reading at all, what was measured before stands u
 have been measured anew.
 
 In EDMC's settings, **ED-Finder** tab: untick **Warn me when my SRV's fuel is low, and when its
-shields drop** to have none of it. Under it are the two shares: **Low under** (empty: 49) and
-**Nearly gone under** (empty: 11), each of a hundred of a full tank. Left empty they are exactly
+shields drop** to have none of it. Under it are the two shares, **Warn me at** 49 % fuel **and in red at** 11 %,
+each of a hundred of a full tank. Left as they stand they are exactly
 0.22 and 0.05 tonnes on a Scorpion, and the same shares of another SRV's tank. Over the game it needs
 an overlay, and no other box: it is drawn with **Draw what to do here over the game** unticked
 too, and then nothing else is drawn with it. It goes by the game's Status.json and journal on this
@@ -952,6 +956,28 @@ That goes from the moment you ticked the box; for what is from before that there
 **Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
 journal file ED-Finder has taken, so a line is not sent again and again.
 
+## Send your mining sales
+
+Tick **Send my mining sales to ED-Finder** in the **ED-Finder** tab and press **Save**. It starts empty, and each PC has its own.
+From then on each sale of something you mined goes to your ED-Finder account, if you are pledged to a power:
+
+- when you arrived in the system, when you docked and when you sold;
+- the good, the tons and the credits;
+- the station and its system;
+- the system you mined it in, or why that is not known: it was on a carrier, in another ship of yours, or came from several places;
+- the merits it gave;
+- your power, and your rank in it;
+- how the system stood when you arrived, by the game's own line: who holds it, how strongly, and what was done for it and against it
+  that week. Your own rate goes by that.
+
+They go about a quarter of a minute after your last sale, or as you leave the station. What you sell while EDMC is closed goes
+when you next start EDMC, up to 14 days later. What you sold before you ticked the box goes only if you press **Send past
+journals** after it. The same sale from two PCs is kept once.
+
+Only you can see them, signed in to ED-Finder. To stop, untick the box and press **Save**: nothing more is sent, and what was
+sent stays until you delete it on the Mining page. Your credits, your merits in all, and whatever else you buy or sell are not
+sent. The box works without **Mining for merits** ticked too: that one is only for what is shown on this PC.
+
 ## Your carrier's bank
 
 A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
@@ -1031,9 +1057,11 @@ to sell them. With a box empty: the question whether another PC of yours sends t
 If you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 
+With **Send my mining sales to ED-Finder** ticked: each sale of something you mined, as said above.
+
 **Never sent:** your credits and loans, your carrier's bank balance, prices and
 crew, your ship and what is fitted to it, your cargo, what you buy or sell and
-for how much, what you deliver, and your name.
+for how much (but for what you mined, with the box for that ticked), what you deliver, and your name.
 
 Before version 0.8.1 the plugin sent some of these lines whole, the carrier's
 status with its bank balance among them, and some that ED-Finder never used:
@@ -1043,7 +1071,7 @@ says, and kept nothing else of them. There is nothing to clean up.
 A docking names the system because Haul needs it to know which site you are at.
 At your own fleet carrier it tells ED-Finder where the carrier is too. Which
 system you are in otherwise, where your carrier is when you are not docked at
-it, and your exploration, are sent only if you switch them on, as above.
+it, your exploration, and your mining sales are sent only if you switch them on, as above.
 
 Nothing is sent from the game's beta or alpha. The plugin knows one by what its
 journal says: the game's version in the journal's first line, or in the line the

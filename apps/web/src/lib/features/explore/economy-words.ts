@@ -546,7 +546,7 @@ export function economyHeading(asked: Asked, nearName: string | null): string {
   return `${named}${nearName ? ` near ${nearName}` : ''}: ${
     asked.economies.length === 1 && asked.order !== 'purest'
       ? 'highest number'
-      : 'cleanest market'
+      : 'cleaner markets first'
   }`;
 }
 
@@ -794,7 +794,7 @@ export function summaryWords(
  * the picker's words. (tests/test_find_card.py checks that none is missing.)
  */
 export const PICKER_HELP = {
-  pair: 'Find looks for one body that suits both, with the cleanest market.',
+  pair: 'Find looks for one body that suits both, with no third economy where there is such a body.',
   nearest:
     'What the port is to sell. With any economy, Find lists the nearest systems.',
   ground_slots:

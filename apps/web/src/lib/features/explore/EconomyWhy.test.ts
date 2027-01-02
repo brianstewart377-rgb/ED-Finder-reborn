@@ -658,7 +658,7 @@ describe('"Why here?" checked by hand', () => {
       name: 'HD 52057 7',
       ground_slots: 5,
       ground_slots_at_limit: false,
-      why: 'cleaner' as const,
+      why: 'clean' as const,
     };
     for (const system_page of [other, null]) {
       const props = {
@@ -676,7 +676,9 @@ describe('"Why here?" checked by hand', () => {
         expect(
           [...container.querySelectorAll('[data-other-body]')].map(said),
         ).toEqual(
-          system_page ? ['A cleaner market at body 7, with room for 5.'] : [],
+          system_page
+            ? ['Or build at body 7: no other economy, room for 5.']
+            : [],
         );
         cleanup();
       }

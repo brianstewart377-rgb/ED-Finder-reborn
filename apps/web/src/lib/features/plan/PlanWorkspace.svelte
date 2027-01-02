@@ -2015,7 +2015,11 @@
             </p>{/if}
           <p class="plan-title-line">
             <PlanKept />
-            <PlanClaim id64={systemId} name={systemName} />
+            <!-- With a finished build in it, it is a colony already. -->
+            {#if !model.sites.some(({ status }) => status === 'complete')}<PlanClaim
+                id64={systemId}
+                name={systemName}
+              />{/if}
             <NoteMark note={myNotes.of(systemId)} />
             <a class="plan-change-system" href={resolve('/build')}
               >Choose another system</a

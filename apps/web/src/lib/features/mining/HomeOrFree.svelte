@@ -5,9 +5,17 @@
   import Panel from '$lib/components/kit/Panel.svelte';
   import { figure, millions } from '$lib/words/figures';
   import type { Trip } from './order';
+  import { resolve } from '$app/paths';
   import { CREDITS_A_MERIT, CREDITS_A_MERIT_FREE, MORE_CREDITS } from './rates';
   import Sure from './Sure.svelte';
-  import { meritWords, NO_SALE, standsShort, whichOne } from './words';
+  import { isOwn } from './sum';
+  import {
+    meritWords,
+    NO_SALE,
+    ownWords,
+    standsShort,
+    whichOne,
+  } from './words';
 
   let {
     ours,
@@ -26,6 +34,8 @@
   } = $props();
 
   const verdict = $derived(whichOne(ours, free));
+  const own = $derived(ownWords(ours.rates));
+  const ownFree = $derived(ownWords(free.rates));
   const perk = $derived(MORE_CREDITS[power]);
   const other = $derived(first.free ? ours : free);
 </script>
@@ -48,15 +58,15 @@
             words="Inara's guide says so, for mined goods sold in this power's own systems. Whether it brings merits too is not known."
           />{:else}.{/if}
       </p>
-      <p>
-        One merit for {figure(CREDITS_A_MERIT.attacked)} credits where it is hard
-        pressed,
-        {figure(CREDITS_A_MERIT.quiet)} where it is well <Sure
-          after="ahead."
-          how="seen"
-          words="Measured in a member's own sales, 38 sales, 2026."
-        />
-      </p>
+      {#if own}<p>{own}</p>{:else}<p>
+          One merit for {figure(CREDITS_A_MERIT.attacked)} credits where it is hard
+          pressed,
+          {figure(CREDITS_A_MERIT.quiet)} where it is well <Sure
+            after="ahead."
+            how="seen"
+            words="Measured in a member's own sales, 38 sales, 2026."
+          />
+        </p>{/if}
     </section>
     <section class:on={first.free !== null}>
       <h3>Free: {free.free?.system.name}</h3>
@@ -64,17 +74,17 @@
         {free.load.holds ? '' : 'up to '}<strong
           >{meritWords(free.merits)}</strong
         >
-        <Sure after="merits" how="guess" />
+        <Sure after="merits" how={isOwn(free.rates) ? 'worked' : 'guess'} />
       </p>
       <p>{millions(free.load.credits)} credits.</p>
-      <p>
-        One merit for about {figure(CREDITS_A_MERIT_FREE)}
-        <Sure
-          after="credits."
-          how="guess"
-          words={`Worked out from Frontier's percentages: ${NO_SALE}.`}
-        />
-      </p>
+      {#if ownFree}<p>{ownFree}</p>{:else}<p>
+          One merit for about {figure(CREDITS_A_MERIT_FREE)}
+          <Sure
+            after="credits."
+            how="guess"
+            words={`Worked out from Frontier's percentages: ${NO_SALE}.`}
+          />
+        </p>{/if}
     </section>
   </div>
   <div class="so">
@@ -83,10 +93,12 @@
       >{other.free ? 'Show the free one' : 'Show ours'}</Key
     >
   </div>
-  <p class="own">
-    EDMC shows what your own sales gave, from plugin 0.26.0 on. This page does
-    not know them.
-  </p>
+  {#if !own && !ownFree}<p class="own">
+      These are our figures, not yours.
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with the view behind it -->
+      <a href={`${resolve('/mining')}?view=runs`}>My runs</a> says how this page can
+      go by what your own sales gave.
+    </p>{/if}
 </Panel>
 
 <style>
@@ -123,6 +135,11 @@
     font-family: var(--font-hud);
     font-size: 1.6rem;
     line-height: 1.15;
+  }
+  a {
+    color: var(--neon-hi);
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
   }
   .own {
     margin-top: 0.5rem;

@@ -157,11 +157,11 @@ describe('one of ours', () => {
     );
     expect(said(short)).toEqual([
       '2,419 points short of keeping its level: likely free again on Thursday if nothing is done for it',
-      '2 full holds to keep it',
+      '2 full holds to keep it, if no more is done against it',
       'This week 0 points for it and 65,673 against',
     ]);
     expect(helpShort(short, 'hold', NOW)).toBe(
-      '2 full holds to keep it Exploited.',
+      '2 full holds to keep it Exploited, if no more is done against it.',
     );
   });
   it('says nothing of a Thursday that is over', () => {
@@ -246,7 +246,7 @@ describe('one of ours', () => {
   it('says what it takes to keep it, or to lift it', () => {
     expect(said(held('Exploited', -0.01))).toEqual([
       '3,500 points short of keeping its level: likely free again on Thursday if nothing is done for it',
-      '4 full holds to keep it',
+      '4 full holds to keep it, if no more is done against it',
       'This week 0 points for it and 0 against',
     ]);
     expect(said(held('Fortified', 0.995)).at(-1)).toBe(
@@ -266,7 +266,7 @@ describe('one of ours', () => {
   it('has one line for a small tile', () => {
     const short = (trip: Trip) => helpShort(trip, 'hold', NOW);
     expect(short(held('Exploited', -0.01))).toBe(
-      '4 full holds to keep it Exploited.',
+      '4 full holds to keep it Exploited, if no more is done against it.',
     );
     expect(short(held('Fortified', 0.995))).toBe('4 full holds to Stronghold.');
     expect(short(named('LHS 2661'))).toBe(

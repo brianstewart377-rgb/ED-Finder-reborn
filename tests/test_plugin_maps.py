@@ -206,8 +206,8 @@ def test_its_box_is_kept_by_ok_and_the_guide_tells_of_it(monkeypatch):
     page.prefs_changed("Test Pilot", False)
     assert config.saved[plugin.MAP_SETTING] == "1" and shown == [1e6], "and the planets are shown with it at once"
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
-    assert plugin.MAP_FROM == "Planets: say that a map is worth it from, M (empty: 2, 0: never)"
-    assert "**Planets: say that a map is worth it from**" in guide and "silent under 2 million" in guide
+    assert plugin.MAP_FROM == "Tell me to map a planet from {} million. 0: never"
+    assert "**Tell me to map a planet from**" in guide and "silent under 2 million" in guide
 
 
 def test_the_licence_of_its_figures_comes_with_it():

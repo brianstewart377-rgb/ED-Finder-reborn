@@ -1,0 +1,65 @@
+{
+  "ready": true,
+  "all": {
+    "runs": 5,
+    "sales": 13,
+    "tons": 718,
+    "credits": 155691480,
+    "merits": 49430
+  },
+  "runs": [
+    {
+      "docked_at": "2026-12-22T17:55:00Z",
+      "journal_fid": "F1000001",
+      "commander": "Test Commander One",
+      "system": {
+        "id64": "2965431650667",
+        "name": "LHS 2661"
+      },
+      "market_id": "4308478723",
+      "station": "The Silver Lining",
+      "power": "Edmund Mahon",
+      "rank": 12,
+      "stood": "hard-pressed",
+      "holder": "Edmund Mahon",
+      "state": "Stronghold",
+      "done_for": 21000,
+      "done_against": 88000,
+      "tons": 180,
+      "credits": 42034380,
+      "merits": 16681,
+      "credits_a_merit": 2520,
+      "sales": [
+        {
+          "at": "2026-12-22T17:55:10Z",
+          "good": "platinum",
+          "name": "Platinum",
+          "tons": 140,
+          "credits": 34169940,
+          "price": 244071,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "2965431650667",
+            "name": "LHS 2661"
+          },
+          "merits": 13560
+        },
+        {
+          "at": "2026-12-22T17:55:16Z",
+          "good": "osmium",
+          "name": "Osmium",
+          "tons": 40,
+          "credits": 7864440,
+          "price": 196611,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "2965431650667",
+            "name": "LHS 2661"
+          },
+          "merits": 3121
+        }
+      ]
+    }
+  ],
+  "older": null
+}

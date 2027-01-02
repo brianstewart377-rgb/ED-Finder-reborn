@@ -53,3 +53,39 @@ export function statScale(
     ),
   );
 }
+
+/** From here on a system can have a shipyard, as players' guides have it (the
+ * glossary's Tech level). */
+export const SHIPYARD_FROM = 35;
+
+/** The two stats that do something in the game, in words, for a system's card.
+ * In whole figures: nobody has shown that a part of one does anything. */
+export function statsInWords(stats: PlanStats): {
+  key: keyof PlanStats;
+  means: WordId;
+  figure: string;
+  says: string;
+}[] {
+  const security = Math.round(stats.security);
+  const tech = Math.round(stats.tech_level);
+  return [
+    {
+      key: 'security',
+      means: STAT_MEANS.security,
+      figure: signedStat(security),
+      says:
+        security < 0
+          ? 'below zero. A security station raises it'
+          : 'not below zero',
+    },
+    {
+      key: 'tech_level',
+      means: STAT_MEANS.tech_level,
+      figure: signedStat(tech).replace('+', ''),
+      says:
+        tech >= SHIPYARD_FROM
+          ? `enough for a shipyard (players say about ${SHIPYARD_FROM})`
+          : `a shipyard needs more (players say about ${SHIPYARD_FROM})`,
+    },
+  ];
+}
