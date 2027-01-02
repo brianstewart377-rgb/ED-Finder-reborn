@@ -39,11 +39,14 @@
     dial?: Snippet;
     list?: Readonly<{
       title: string;
+      /** What the bars say, where the rows have them. */
+      bar?: string;
       rows: readonly Readonly<{
         id: string;
         text: string;
         figure?: string;
-        /** How much of the bar is lit, from 0 to 1; none: no bar. */
+        /** How much of it is done, from 0 to 1: an orange bar says nothing else
+         * (docs/look.md). None: no bar. */
         share?: number;
         /** A line under it. */
         note?: string;
@@ -77,7 +80,10 @@
   {#if step}<div class="step">{@render step()}</div>{/if}
   {#if list}
     <div class="needs">
-      <h3>{list.title}</h3>
+      <h3>
+        {list.title}
+        {#if list.bar}<small>{list.bar}</small>{/if}
+      </h3>
       <ol data-testid={list.testid}>
         {#each list.rows as { id, text, figure, share, note } (id)}
           <li style:--v={share}>
@@ -178,6 +184,13 @@
     margin: 0 0 0.35rem;
     color: var(--heading);
     font-size: 1.05rem;
+  }
+  h3 small {
+    margin-left: 0.5rem;
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    font-weight: 400;
   }
   ol {
     display: grid;

@@ -67,7 +67,9 @@
 {/snippet}
 
 <NowTile
-  title="First port due"
+  title={first.clock.daysLeft < 0
+    ? 'The first port was due'
+    : 'Finish the first port, or lose the claim'}
   href={resolve('/build')}
   {dial}
   class={isLate(first.clock) ? 'claim-late' : undefined}

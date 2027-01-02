@@ -263,7 +263,7 @@
           <p class="words" data-testid="exo-elsewhere">
             {goneElsewhereLine(one, now)}
             <BringButton
-              words="Bring it up to date"
+              words="Send the missing flights"
               onpress={() => onbring(fidOf(one))}
             />
           </p>
@@ -279,7 +279,7 @@
             {:else}
               <!-- No part of the journals here is missing: another PC's are. -->
               <BringButton
-                words="Bring it up to date"
+                words="Send the missing flights"
                 onpress={() => onbring(fidOf(one))}
               />
             {/if}

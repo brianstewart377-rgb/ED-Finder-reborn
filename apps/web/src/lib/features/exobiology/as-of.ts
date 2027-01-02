@@ -285,16 +285,16 @@ export function sampledUpTo(
   return { at: first.read_to, whose: apart ? (first.commander ?? null) : null };
 }
 
-/** What stands after "on board": the moment it was so, or that it is of no one
+/** What stands after "not sold": the moment it was so, or that it is of no one
  * moment. Null while it is today's. */
 export function onBoard(asOf: AsOf | null, now: Date): string | null {
   if (!asOf?.at || asOf.now) return null;
   return asOf.apart
-    ? ', as far as is known'
+    ? ', as far as we know'
     : ` on ${atTime(asOf.said ?? asOf.at, now)}`;
 }
 
-/** The same where "On board" stands above it: "On 21 December, 20:00". */
+/** The same as the start of a line: "On 21 December, 20:00". */
 export const asItWas = (old: string): string =>
   old.replace(/^,? (.)/u, (_, first: string) => first.toUpperCase());
 
@@ -305,7 +305,7 @@ export function whoseEnd(asOf: AsOf | null, now: Date): string | null {
   if (!asOf.apart && asOf.ends.length > 1) return null;
   const each = asOf.ends.map(
     ({ whose, at }, place) =>
-      `${whose}’s ${place === 0 ? 'journals end ' : ''}on ${atTime(at, now)}`,
+      `${place === 0 ? 'We have no flights of' : 'of'} ${whose} since ${atTime(at, now)}`,
   );
   return `${inARow(each)}.`;
 }

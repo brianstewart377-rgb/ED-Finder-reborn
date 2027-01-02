@@ -396,7 +396,26 @@ def _body(inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
     }
 
 
-def _pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
+def warnings_of(economies: Sequence[str], body: BodyFacts, inputs: PlannerInputs) -> list[str]:
+    """The guide's bugs that bear on building for these economies at a body."""
+    galaxy_body = next(item for item in inputs.bodies if item.body_ref == body.body_ref)
+    warnings = []
+    # The guide's bug list (p. 93): orbital sites can move out of reach
+    # around non-main-sequence stars, and around binary bodies close to each
+    # other. It also names large stars and closely orbiting moons, which
+    # nothing here can tell.
+    if body.kind in _DRIFTING_KINDS:
+        warnings.append("orbit_drift_star")
+    if galaxy_body.in_binary_pair:
+        warnings.append("orbit_drift_pair")
+    # The bug is in farm ports on a planet's surface, not in farms: named
+    # where such a port could be built, that is, where the body has ground.
+    if "Agriculture" in economies and "Agriculture" in body.ground_adds:
+        warnings.append("planetary_farm_port_bug")
+    return warnings
+
+
+def pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
     """One body, for one economy or for a pair."""
     reasons = body_reasons(inputs.bodies, inputs.system, inputs.slots, landable(inputs), body.body_ref)
     parts, shares = _ground_parts(body, economies)
@@ -424,20 +443,6 @@ def _pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> d
             "ground_slots_used": slots_used[economy],
             "if_reserve": if_reserve.get(economy),
         })
-    galaxy_body = next(item for item in inputs.bodies if item.body_ref == body.body_ref)
-    warnings = []
-    # The guide's bug list (p. 93): orbital sites can move out of reach
-    # around non-main-sequence stars, and around binary bodies close to each
-    # other. It also names large stars and closely orbiting moons, which
-    # nothing here can tell.
-    if body.kind in _DRIFTING_KINDS:
-        warnings.append("orbit_drift_star")
-    if galaxy_body.in_binary_pair:
-        warnings.append("orbit_drift_pair")
-    # The bug is in farm ports on a planet's surface, not in farms: named
-    # where such a port could be built, that is, where the body has ground.
-    if "Agriculture" in economies and GROUND in {where for where, _ in reasons.adds["Agriculture"]}:
-        warnings.append("planetary_farm_port_bug")
     return {
         "economies": list(economies),
         "body": _body(inputs, body),
@@ -449,7 +454,7 @@ def _pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> d
         # figures itself (docs/development/population.md). The field stays for
         # a page opened before that.
         "population": [],
-        "warnings": warnings,
+        "warnings": warnings_of(economies, body, inputs),
         "unknowns": _unknowns(economies, inputs, body.body_ref),
         # Only with no economy asked for (``build_card``).
         "level_with_previous": None,
@@ -543,6 +548,27 @@ def every_economy(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts
     return _with_level(_ranked_economies(facts))
 
 
+def _system_page(economies: Sequence[str], inputs: PlannerInputs, facts: Sequence[BodyFacts],
+                 body: BodyFacts) -> dict[str, Any] | None:
+    """The body the system's own page names first for the economy, where it is
+    another one than the search's, and why: the search's orders are stored and
+    compare otherwise (``where_to_build``)."""
+    # where_to_build takes this module's own parts.
+    from edfinder_api.where_to_build import ranked, why_first
+
+    if len(economies) != 1:
+        return None
+    first = next(iter(ranked(facts, economies[0])), body)
+    if first.body_ref == body.body_ref:
+        return None
+    return {
+        "name": inputs.rows[first.body_ref]["name"],
+        "ground_slots": first.ground_slots,
+        "ground_slots_at_limit": _at_limit(inputs, first.body_ref),
+        "why": why_first(first, body, economies[0]),
+    }
+
+
 def build_card(
     economies: Sequence[str],
     order: str,
@@ -581,11 +607,12 @@ def build_card(
     if economies:
         found, number = _best(order, economies, facts)
         if found is not None:
-            picks.append(_pick(economies, inputs, found))
+            picks.append({**pick(economies, inputs, found),
+                          "system_page": _system_page(economies, inputs, facts, found)})
     else:
         shown, level = strongest_economies(facts)
         for (economy, found), is_level in zip(shown, level, strict=True):
-            picks.append({**_pick((economy,), inputs, found), "level_with_previous": is_level})
+            picks.append({**pick((economy,), inputs, found), "level_with_previous": is_level})
         number = None if inputs is None else ground
     in_step = ((stored_bodies_known is None or stored_bodies_known == known)
                and (stored_ground_slots is None or stored_ground_slots == ground)
@@ -626,7 +653,7 @@ def system_card(
         inputs = with_counts(inputs, counts)
     facts = facts_for(inputs) if inputs is not None else []
     shown, level = every_economy(facts)
-    picks = [{**_pick((economy,), inputs, found), "level_with_previous": is_level}
+    picks = [{**pick((economy,), inputs, found), "level_with_previous": is_level}
              for (economy, found), is_level in zip(shown, level, strict=True)]
     return {
         "picks": picks,

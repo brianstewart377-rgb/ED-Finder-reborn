@@ -290,7 +290,7 @@ describe('What a member sees in a window between a phone and a desk', () => {
       }),
     );
     open('/');
-    cy.contains('[data-testid=now-build]', 'TESTCOMMANDERSEVENTEEN, hold');
+    cy.contains('[data-testid=now-build]', 'in TESTCOMMANDERSEVENTEEN’s');
     everythingHasItsPlace('Home, on a phone');
   });
 

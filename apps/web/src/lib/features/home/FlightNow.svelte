@@ -13,6 +13,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import {
     wayWords,
+    AT_BEST,
     IF_ALL_THERE,
     listed,
     millions,
@@ -168,7 +169,6 @@
       null,
     ),
   );
-  const best = $derived(Math.max(...planets.map((one) => one.worth_cr), 1));
   /** What the lines above it do not say: how many more, and what all of it pays. */
   const together = $derived(
     [
@@ -179,7 +179,7 @@
         ? [`${millions(worth, 0)} together`]
         : []),
       ...(target?.known && withBonus > 0
-        ? [`${millions(withBonus, 0)} ${IF_ALL_THERE}`]
+        ? [`${millions(withBonus, 0)} ${AT_BEST}`]
         : []),
     ].join(', '),
   );
@@ -241,7 +241,7 @@
     value={chance ?? 0}
     max={1}
     text={percent(chance ?? 0)}
-    label={planets.length > 1 ? 'best chance' : 'chance'}
+    label="chance"
     tone={(chance ?? 0) >= LIKELY ? 'good' : 'plain'}
   />
 {/snippet}
@@ -262,7 +262,6 @@
           id: one.id,
           text: `Planet ${one.name}`,
           figure: millions(one.worth_cr, 0),
-          share: one.worth_cr / best,
           note: one.check.replace(/^./u, (first) => first.toUpperCase()),
         })),
         ...(together ? { more: together } : {}),

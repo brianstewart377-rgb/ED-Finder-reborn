@@ -227,6 +227,9 @@ class CardBody(BaseModel):
     signals_recorded: bool
 
 
+BuildWarning = Literal['orbit_drift_star', 'orbit_drift_pair', 'planetary_farm_port_bug']
+
+
 class CardPopulation(BaseModel):
     """What a port of this kind at this kind of body grows to. None is sent
     since rulebook release edfinder.3: the page has the figures itself."""
@@ -234,6 +237,17 @@ class CardPopulation(BaseModel):
 
     port:   str
     people: int
+
+
+class CardSystemPage(BaseModel):
+    """The body the system's own page names first, and what it has over the
+    search's."""
+    model_config = ConfigDict(extra='forbid')
+
+    name:         str
+    ground_slots: int
+    ground_slots_at_limit: bool
+    why: Literal['cleaner', 'each_build', 'room', 'better_company', 'starts_with_it']
 
 
 class CardPick(BaseModel):
@@ -250,13 +264,16 @@ class CardPick(BaseModel):
     # The guide's bugs that bear on the pick: orbital sites that can move out
     # of reach (at a white dwarf, neutron star or black hole; at one of a
     # pair of bodies); farm ports on the surface that produce nothing.
-    warnings:          list[Literal['orbit_drift_star', 'orbit_drift_pair', 'planetary_farm_port_bug']]
+    warnings:          list[BuildWarning]
     # What is not known that these numbers depend on; counted as absent.
     # "signals": none are recorded for the body (see its signals_recorded).
     unknowns:          list[Literal['reserve', 'signals', 'volcanism', 'tidal_lock']]
     # With no economy asked for: this economy stands level with the one
     # shown before it.
     level_with_previous: Optional[bool] = None
+    # Of a search for one economy: where the system's own page names another
+    # body for it.
+    system_page: Optional[CardSystemPage] = None
 
 
 class CardOrbitalSlots(BaseModel):
@@ -462,6 +479,69 @@ class EconomySystemRequest(BaseModel):
     ] = Field(max_length=1000)
 
 
+class BuildStart(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    economy: str
+    value:   float
+
+
+class BuildBody(BaseModel):
+    """A body of the system, as far as choosing where to build goes."""
+    model_config = ConfigDict(extra='forbid')
+
+    id:         str
+    name:       str
+    kind:       BodyKind
+    body_class: Optional[str] = None
+    is_moon:    bool
+    # Predicted, or the member's own count where the question has one; 0 where
+    # nothing can stand on the ground.
+    ground_slots:          int
+    ground_slots_at_limit: bool
+    # What a colony port there starts with, the strongest first.
+    starts_with:   list[BuildStart]
+    has_life:      bool
+
+
+class BuildPlace(BaseModel):
+    """One body for one economy."""
+    model_config = ConfigDict(extra='forbid')
+
+    body: str
+    # The guide would send a player here; where it would not, the body is only
+    # the best there is.
+    good:  bool
+    up_to: float
+    # The rulebook's conditions that add to each build there, but for reserves.
+    helped_by: list[str]
+    warnings:  list[BuildWarning]
+
+
+class BuildEconomy(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    economy: EconomyName
+    # Every body with ground to build it on, the one to take first
+    # (``where_to_build.py``); where there is no ground, those with an orbit.
+    places:   list[BuildPlace]
+    # The guide's own first choice with nothing on the ground: a star for
+    # Military, an ammonia world for High Tech.
+    in_orbit: Optional[str] = None
+    # What goes on each of the ground slots, in the planner's catalogue.
+    facility: Optional[str] = None
+
+
+class WhereToBuild(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    bodies:    list[BuildBody]
+    # What the system is best for first.
+    economies: list[BuildEconomy]
+    # The first place of each in full, for how its numbers are made up.
+    picks:     list[CardPick]
+
+
 class EconomySystemResponse(BaseModel):
     """One system, for its own page (Inspect) and for Compare: every economy
     a body of it suits, strongest first, each with its best body and its
@@ -473,6 +553,9 @@ class EconomySystemResponse(BaseModel):
     # Its picks have level_with_previous set; in_step compares the galaxy
     # tables, read now, with the system's row of Find's facts.
     card: EconomyCard
+    # Where to build each economy: another order than the card's, which goes by
+    # the biggest number.
+    where_to_build: WhereToBuild
     # Find's own card of the system for the economies and the order asked for:
     # what a search for them shows. None where nothing was asked for.
     asked:    Optional[EconomyCard] = None

@@ -517,7 +517,8 @@ it('leaves nothing owed where the page is left before the answer', async () => {
   expect(signal?.aborted).toBe(true);
   vi.mocked(api.getExobiologyTargets).mockResolvedValue(answer);
   render(HomeNow);
-  await names(START.system.name);
+  // Where they are: another is hardly better an hour.
+  await names(NEAR.system.name);
   expect(asked()).toHaveLength(2);
 });
 

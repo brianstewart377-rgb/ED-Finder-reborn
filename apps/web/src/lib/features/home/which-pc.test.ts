@@ -144,7 +144,7 @@ describe('On board, on the front page', () => {
         /^You played on the laptop until 20 December, 19:58, and it sent no exploration\. What you sampled before that may be sold\. Turn it on$/u,
       ),
     );
-    expect(tile).toHaveTextContent('108 M');
+    expect(tile).toHaveTextContent('108 million credits');
     expect(tile).toHaveTextContent('lost if you die');
     await fireEvent.click(
       within(tile).getByRole('button', { name: 'Turn it on' }),

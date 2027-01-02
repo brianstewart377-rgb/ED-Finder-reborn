@@ -1,13 +1,11 @@
-import {
-  economyPercent,
-  ruleSaid,
-} from '$lib/features/plan/economy-presentation';
+import { economyPercent } from '$lib/features/plan/economy-presentation';
 import { cleanup, render } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EconomyFindContext, EconomySystem } from '$lib/api/client';
 import { plannerToRecord } from '$lib/features/plan/model';
 import { colonyProjects } from '$lib/persistence/stores';
+import EconomySummary from './EconomySummary.svelte';
 import EconomyWhy from './EconomyWhy.svelte';
 import {
   RECORDED_NAMES,
@@ -649,6 +647,40 @@ describe('"Why here?" checked by hand', () => {
     expect(said(why.querySelector('[data-why-source]'))).toMatch(
       /^The rules are from players' Colonisation Mega Guide, pages [\d, toand]+\.$/u,
     );
+  });
+
+  it('names the body that the page of the system has first, here and on the card', () => {
+    const { results, economy } = recorded('refinery-band');
+    const row = results.find(({ name }) => name === 'HD 52057')!;
+    const [pick] = row.card!.picks;
+    // What the planner answers there for Extraction (tests/test_where_to_build.py).
+    const other = {
+      name: 'HD 52057 7',
+      ground_slots: 5,
+      ground_slots_at_limit: false,
+      why: 'cleaner' as const,
+    };
+    for (const system_page of [other, null]) {
+      const props = {
+        system: {
+          ...row,
+          card: { ...row.card!, picks: [{ ...pick, system_page }] },
+        },
+        context: economy,
+      };
+      for (const show of [
+        () => render(EconomySummary, { props }),
+        () => render(EconomyWhy, { props }),
+      ]) {
+        const { container } = show();
+        expect(
+          [...container.querySelectorAll('[data-other-body]')].map(said),
+        ).toEqual(
+          system_page ? ['A cleaner market at body 7, with room for 5.'] : [],
+        );
+        cleanup();
+      }
+    }
   });
 
   it('Refinery at a glance: all that is said on opening', () => {

@@ -96,7 +96,16 @@ from edfinder_api.cpe.body_facts import ECONOMIES, PAIRS
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.fake_systems import not_fake_sql
 from edfinder_api.find_count import _bounded_v3_total, count_within, total_from_short_page
-from edfinder_api.find_inputs import BODIES_SQL, RINGS_SQL, SIGNALS_SQL, SystemRows, gather
+from edfinder_api.find_inputs import (
+    BODIES_SQL,
+    RINGS_SQL,
+    SIGNALS_SQL,
+    SystemRows,
+    gather,
+    known_bodies,
+    planner_inputs,
+    with_counts,
+)
 from edfinder_api.find_numbers import list_no as list_number
 from edfinder_api.find_numbers import (
     CLAIMABLE_LISTS_FROM,
@@ -120,6 +129,7 @@ from edfinder_api.find_limits import (
 )
 from edfinder_api.reach_rule import DEFAULT_REACH_LY, checked_reach, in_reach_sql
 from edfinder_api.v3_schema import current_generation_schema
+from edfinder_api.where_to_build import where_to_build
 
 FACTS = "v3_state.economy_facts"
 FILLS = "v3_state.economy_facts_fill"
@@ -823,15 +833,20 @@ NOT_IN_FACTS = ("Find keeps its facts only for systems within 500 ly of an inhab
 
 def _system_cards(id64: int, row: asyncpg.Record, galaxy: dict[int, SystemRows],
                   totals: dict[int, int | None], economies: tuple[str, ...], order: str | None,
-                  counts: Mapping[str, int] | None) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """The seven economies, and Find's own card for what was asked: by
-    ``find_card.build_card``, which every card of a search comes from."""
+                  counts: Mapping[str, int] | None,
+                  ) -> tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
+    """The seven economies; Find's own card for what was asked, by
+    ``find_card.build_card``, which every card of a search comes from; and where
+    to build each economy (``where_to_build.py``)."""
     rows = galaxy[id64]
     known = {"stored_bodies_known": int(row["bodies_known"]), "stored_ground_slots": int(row["ground_slots"]),
              "bodies_total": totals.get(id64), "counts": counts}
     asked = (find_card.build_card(economies, order or ORDER_NEAREST, rows, **known)
              if economies or counts is not None else None)
-    return find_card.system_card(rows, **known), asked
+    inputs = planner_inputs(rows) if known_bodies(rows) else None
+    if inputs is not None and counts:
+        inputs = with_counts(inputs, counts)
+    return find_card.system_card(rows, **known), asked, where_to_build(inputs)
 
 
 async def system_answer(id64: int, pool: asyncpg.Pool, economies: tuple[str, ...] = (), order: str | None = None,
@@ -863,17 +878,18 @@ async def system_answer(id64: int, pool: asyncpg.Pool, economies: tuple[str, ...
             galaxy, totals = await galaxy_rows(connection, [id64])
     # The connection is back in the pool before the card is worked out.
     try:
-        card, asked = await run_cpu_bound(_system_cards, id64, row, galaxy, totals, economies, order, counts)
+        card, asked, places = await run_cpu_bound(_system_cards, id64, row, galaxy, totals, economies, order, counts)
     except CpuWorkBusy as error:
         raise HTTPException(503, "Server busy, try again shortly", headers={"Retry-After": "2"}) from error
     return {
         "id64": id64,
         "id": str(id64),
         "card": card,
+        "where_to_build": places,
         "asked": asked,
         "facts": state,
         "query_ms": round((time.time() - started) * 1000),
         "rules": {rule_id: find_card.explain(rule_id) for rule_id in sorted(
-            find_card.rule_ids_of(card) | (find_card.rule_ids_of(asked) if asked else set()))},
+            find_card.rule_ids_of(card) | find_card.rule_ids_of(places) | (find_card.rule_ids_of(asked) if asked else set()))},
         "guide_pages": {name: list(pages) for name, pages in find_card.GUIDE_PAGES.items()},
     }

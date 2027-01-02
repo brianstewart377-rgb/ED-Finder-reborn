@@ -6,7 +6,7 @@
   import Key from '$lib/components/kit/Key.svelte';
   import {
     wayWords,
-    IF_ALL_THERE,
+    AT_BEST,
     millions,
   } from '$lib/features/exobiology/exobiology';
   import { leg } from '$lib/features/exobiology/good-order';
@@ -62,9 +62,9 @@
       )}{/snippet}
     {#snippet dial()}{#if worth > 0}<p class="worth">
           <strong>{millions(worth, 0)}</strong>
-          <span>{stop.known ? 'on average' : IF_ALL_THERE}</span>
+          <span>{stop.known ? 'on average' : AT_BEST}</span>
           {#if stop.known && withBonus > 0}<small
-              >{millions(withBonus, 0)} {IF_ALL_THERE}</small
+              >{millions(withBonus, 0)} {AT_BEST}</small
             >{/if}
         </p>{/if}{/snippet}
     <ul>

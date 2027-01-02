@@ -294,3 +294,35 @@ be done; the table it needs has to have its design agreed first.
   longer copied from old records: the rulebook release `edfinder.4`, whose
   evidence is in
   [`rulebook-landable-and-locks.md`](../development/rulebook-landable-and-locks.md).
+
+## The System page has an order of its own (2 January 2027)
+
+Until then its table named the body that Find's Strongest order puts first: what a
+port starts with, plus a facility on every ground slot. In most systems one body
+with many slots won all seven rows, also where a port there starts with four
+economies at once. It answered "how high could the number go", and a player asks
+"where should I build it".
+
+`apps/api/src/edfinder_api/where_to_build.py` puts the bodies of one system in the
+order of the Mega Guide's table (p. 51, 52): room for two builds; then, for
+Extraction, Industrial, Military and Refinery, the fewest other economies, and for
+Agriculture, High Tech and Tourism the body that helps each build most; then room.
+It is worked out for the one system that is asked about, from the same rows as
+before, and nothing of it is stored: Find's facts, lists and orders are as they were.
+
+Held against the guide's table on real systems (`tests/test_where_to_build.py`), how
+often the body named is of the best class the system has:
+
+| Systems                                       | This order | Strongest |
+| --------------------------------------------- | ---------- | --------- |
+| 431 with ground slots counted in the game     | 88 in 100  | 71 in 100 |
+| 24 with every body, ring and signal on record | 81 in 100  | 68 in 100 |
+
+Where it still differs: Military, for which the guide wants the star itself, whose
+slots in orbit are on no record (the row says so); and High Tech, for which the
+guide likes an icy body with geology better than another with as much to help it.
+Tourism is not in the guide's table.
+
+The page then gives each economy a body of its own (`rowsOf` in
+`explore/where-to-build.ts`): first those that a body suits, so that as little as can
+be is lost in all, and only then those that take a body for its room.

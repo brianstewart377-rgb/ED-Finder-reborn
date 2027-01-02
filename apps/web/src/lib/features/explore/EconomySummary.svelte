@@ -14,7 +14,7 @@
     summaryPlaces,
     upToWords,
   } from './economy-words';
-  import { portStart } from './port-from-day-one';
+  import { otherBody, portStart } from './port-from-day-one';
   import PortStartLine from './PortStartLine.svelte';
   import { needsCare } from './result-figures';
   import Term from './Term.svelte';
@@ -108,7 +108,11 @@
       >{#if explain}<Term of="take-care" label="take care" />{:else}take care{/if}</Badge
     >{/if}
 </p>
-{#if start}<PortStartLine {start} {explain} />{/if}
+{#if start && card}<PortStartLine
+    {start}
+    {explain}
+    other={otherBody(card.picks[0], system.name ?? null)}
+  />{/if}
 
 <style>
   .economy-summary {

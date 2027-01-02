@@ -209,7 +209,7 @@ export function pluginLine(
       return { text: 'no key on this account.', quiet: false, get: true };
     return keys === 'some'
       ? {
-          text: 'no key of yours has been used yet. Is EDMC running?',
+          text: 'no key of yours has been used yet. Playing? Start EDMC.',
           quiet: true,
         }
       : { text: 'not heard from yet.', quiet: false };
@@ -217,7 +217,7 @@ export function pluginLine(
   const ago = heardAgo(date, now);
   const quiet = minutesSince(date, now) >= PLUGIN_QUIET_AFTER_MINUTES;
   return {
-    text: quiet ? `${ago}. Is EDMC running?` : ago,
+    text: quiet ? `last heard ${ago}. Playing? Start EDMC.` : ago,
     quiet,
   };
 }
@@ -392,7 +392,7 @@ export function tripsLeft(
         : `In your newest cargo ship${seen(seenAt)}.${WHICH_SHIP}`,
     };
   return {
-    each: ['fly a cargo ship with EDMC running to see them'],
+    each: ['not known yet. Fly your cargo ship once with EDMC running'],
     either: false,
     together: null,
     notKnown: [],

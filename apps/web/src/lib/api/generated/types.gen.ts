@@ -248,6 +248,114 @@ export type BodyV1 = {
 };
 
 /**
+ * BuildBody
+ *
+ * A body of the system, as far as choosing where to build goes.
+ */
+export type BuildBody = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Kind
+     */
+    kind: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'water_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body';
+    /**
+     * Body Class
+     */
+    body_class?: string | null;
+    /**
+     * Is Moon
+     */
+    is_moon: boolean;
+    /**
+     * Ground Slots
+     */
+    ground_slots: number;
+    /**
+     * Ground Slots At Limit
+     */
+    ground_slots_at_limit: boolean;
+    /**
+     * Starts With
+     */
+    starts_with: Array<BuildStart>;
+    /**
+     * Has Life
+     */
+    has_life: boolean;
+};
+
+/**
+ * BuildEconomy
+ */
+export type BuildEconomy = {
+    /**
+     * Economy
+     */
+    economy: 'Agriculture' | 'Refinery' | 'Industrial' | 'HighTech' | 'Military' | 'Tourism' | 'Extraction';
+    /**
+     * Places
+     */
+    places: Array<BuildPlace>;
+    /**
+     * In Orbit
+     */
+    in_orbit?: string | null;
+    /**
+     * Facility
+     */
+    facility?: string | null;
+};
+
+/**
+ * BuildPlace
+ *
+ * One body for one economy.
+ */
+export type BuildPlace = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Good
+     */
+    good: boolean;
+    /**
+     * Up To
+     */
+    up_to: number;
+    /**
+     * Helped By
+     */
+    helped_by: Array<string>;
+    /**
+     * Warnings
+     */
+    warnings: Array<'orbit_drift_star' | 'orbit_drift_pair' | 'planetary_farm_port_bug'>;
+};
+
+/**
+ * BuildStart
+ */
+export type BuildStart = {
+    /**
+     * Economy
+     */
+    economy: string;
+    /**
+     * Value
+     */
+    value: number;
+};
+
+/**
  * CanClaimAnswer
  */
 export type CanClaimAnswer = {
@@ -546,6 +654,7 @@ export type CardPick = {
      * Level With Previous
      */
     level_with_previous?: boolean | null;
+    system_page?: CardSystemPage | null;
 };
 
 /**
@@ -616,6 +725,31 @@ export type CardRoom = {
      * Landable Without Signals Recorded
      */
     landable_without_signals_recorded: number;
+};
+
+/**
+ * CardSystemPage
+ *
+ * The body the system's own page names first, and what it has over the
+ * search's.
+ */
+export type CardSystemPage = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Ground Slots
+     */
+    ground_slots: number;
+    /**
+     * Ground Slots At Limit
+     */
+    ground_slots_at_limit: boolean;
+    /**
+     * Why
+     */
+    why: 'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it';
 };
 
 /**
@@ -2046,6 +2180,7 @@ export type EconomySystemResponse = {
      */
     id: string;
     card: EconomyCard;
+    where_to_build: WhereToBuild;
     asked?: EconomyCard | null;
     facts: EconomyFactsState;
     /**
@@ -11603,6 +11738,24 @@ export type VerifiedCommanderResponse = {
      * Verified At
      */
     verified_at: string;
+};
+
+/**
+ * WhereToBuild
+ */
+export type WhereToBuild = {
+    /**
+     * Bodies
+     */
+    bodies: Array<BuildBody>;
+    /**
+     * Economies
+     */
+    economies: Array<BuildEconomy>;
+    /**
+     * Picks
+     */
+    picks: Array<CardPick>;
 };
 
 /**

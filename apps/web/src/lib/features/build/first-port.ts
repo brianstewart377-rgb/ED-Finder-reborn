@@ -75,10 +75,10 @@ export const isLate = ({ daysLeft }: Clock): boolean => daysLeft <= LAST_WEEK;
 
 export const whoseCount = ({ own, daysLeft }: Clock): string =>
   own
-    ? 'The day you set from the game.'
+    ? 'If the first port is not finished by then, you lose the claim. It is the day you set from the game.'
     : daysLeft < 0
       ? 'Four weeks after the claim, as players count it. ED-Finder has not seen the port finished. Dock there once, or look in the game.'
-      : 'Players count four weeks from the claim. Frontier gives no figure, so the game’s own panel has the last word: set the day it shows.';
+      : 'If the first port is not finished by then, you lose the claim. Players count four weeks from the claim. Frontier gives no figure, so the game’s own panel has the last word: set the day it shows.';
 
 /** The clocks to show, the one that runs out first in front. */
 export function clocksOf(

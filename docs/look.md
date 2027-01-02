@@ -37,6 +37,10 @@ lettering and the logo. It never moves anything.
    what it adds comes after them: "Put back Test Site", "0/1 orbital slots used
    on 3 a". Someone who speaks to their computer says what they see. The
    journeys check it.
+7. **An orange bar is how much is done**: delivered, built. Figures that are only
+   compared stand beside each other without one, or with a legend that says what
+   the bar is. One full bar cannot mean "all there" on Haul and "nothing yet" on
+   Now.
 
 ## Which token
 

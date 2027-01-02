@@ -89,7 +89,7 @@ describe('the words', () => {
     expect(tone(NEAR)).toBe(true);
     expect(tone(SOL)).toBe(false);
     // Guardian ruins: the game may refuse the claim, also where one had ended.
-    expect(claimLine(RUINS, 0).words).toBe('The game may refuse it');
+    expect(claimLine(RUINS, 0).words).toBe('The game may not let you claim it');
     expect(tone(RUINS)).toBe(false);
     expect(tone({ ...RUINS, status: 'claim_ended_unknown' })).toBe(false);
     expect(tone({ ...NEAR, status: 'claim_ended_unknown' })).toBe(true);

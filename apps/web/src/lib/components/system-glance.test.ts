@@ -95,13 +95,10 @@ describe('the top of a system’s Overview', () => {
     render(SystemDetailTestHost, { props: { id64 } });
     const top = await glance();
     await vi.waitFor(() =>
-      expect(top).toHaveTextContent(
-        // The whole name is for a screen reader, the short one for the eye.
-        'Industrial at LP 634-1 1 a body 1 a pure',
-      ),
+      expect(top).toHaveTextContent('Industrial at Moon 1 a clean'),
     );
     expect(within(top).getByRole('figure')).toHaveTextContent(
-      '260% Industrial, up to',
+      '260% Industrial if filled',
     );
     expect(top).toHaveTextContent('5 bodies 1 landable 2 ground slots');
     // It watches the answer the table asks for, and asks nothing itself.
@@ -114,12 +111,21 @@ describe('the top of a system’s Overview', () => {
       name: 'Bodies from LP 634-1 outwards',
     });
     const planets = within(row).getAllByRole('button');
+    // How much fits there comes with the answer about its economies.
+    await vi.waitFor(() => expect(planets[0]).toHaveTextContent('2 builds'));
     expect(
       planets.map((one) => one.textContent?.replace(/\s+/gu, ' ').trim()),
-    ).toEqual(['1 1 moon', '2', '3']);
-    // What is under each begins what is said of it.
-    expect(planets[0]).toHaveAccessibleName(/^1, 1 moon, [A-Z]/u);
-    expect(planets[1]).toHaveAccessibleName(/^2, [A-Z]/u);
+    ).toEqual(['1 Icy 2 builds', '2 Icy orbit only', '3 Icy orbit only']);
+    // What is under each begins what is said of it, and its one moon is drawn.
+    expect(planets[0]).toHaveAccessibleName(
+      '1, Icy, 2 builds, Icy body. 1 moon, to land on. Room for 2 ground builds on 1 a',
+    );
+    expect(planets[1]).toHaveAccessibleName(
+      '2, Icy, orbit only, Icy body. No ground to build on: orbit only',
+    );
+    expect(
+      planets.map((one) => one.querySelectorAll('.moon.land').length),
+    ).toEqual([1, 0, 0]);
     expect(planets[1]).toHaveAccessibleDescription('Show it on the Bodies tab');
     await fireEvent.click(planets[1]);
     expect(screen.getByRole('tab', { name: 'Bodies' })).toHaveAttribute(
@@ -141,7 +147,7 @@ describe('the top of a system’s Overview', () => {
     const top = await glance();
     await screen.findByText(/Find keeps its facts only for systems/u);
     expect(top).toHaveTextContent('5 bodies 1 landable');
-    expect(top).not.toHaveTextContent(/ground slots|up to|pure/u);
+    expect(top).not.toHaveTextContent(/ground slots|if filled|clean/u);
     expect(within(top).queryByRole('figure')).toBeNull();
   });
 
@@ -242,7 +248,7 @@ describe('the top of a system’s Overview', () => {
       await vi.waitFor(() =>
         expect(top).toHaveTextContent('300 million people'),
       );
-      expect(top).not.toHaveTextContent('up to');
+      expect(top).not.toHaveTextContent('if filled');
       expect(top).toHaveTextContent('5 stations 4 being built');
       expect(top).toHaveTextContent('45 of 55 building goods sold here');
       await vi.waitFor(() =>
@@ -266,7 +272,7 @@ describe('the top of a system’s Overview', () => {
       // No plan, no dial. What it could become is still there, named so.
       expect(within(top).queryByRole('figure')).toBeNull();
       expect(
-        screen.getByRole('table', { name: /What each economy could reach/u }),
+        screen.getByRole('table', { name: 'Where to build what' }),
       ).toBeVisible();
       // The people are said once, and the new ports are counted too.
       const about = screen.getByRole('region', { name: 'About the system' });
@@ -357,7 +363,7 @@ describe('the top of a system’s Overview', () => {
       });
       render(SystemDetailTestHost, { props: { id64 } });
       await vi.waitFor(async () =>
-        expect(await glance()).toHaveTextContent('Industrial at LP 634-1 1 a'),
+        expect(await glance()).toHaveTextContent('Industrial at Moon 1 a'),
       );
       // Nobody can live where there is no station and no claim: nothing asked.
       expect(getSystemPorts).not.toHaveBeenCalled();

@@ -16,6 +16,11 @@
     },
     "in_step": true
   },
+  "where_to_build": {
+    "bodies": [],
+    "economies": [],
+    "picks": []
+  },
   "facts": {
     "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
     "fill_id": 2,
