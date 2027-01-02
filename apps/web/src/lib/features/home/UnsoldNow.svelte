@@ -68,9 +68,8 @@
   {#if !nothing}
     <p class="sum">
       <strong class:old={old !== null}
-        >{moreThanTheSum(holding) ? 'at least ' : ''}{sum.figure}<span
-          class="unit">{' '}{sum.unit}</span
-        ></strong
+        >{moreThanTheSum(holding) ? 'at least ' : ''}{sum.figure}
+        <span class="unit">{sum.unit}</span></strong
       >
       {#if old === null}
         <Term
