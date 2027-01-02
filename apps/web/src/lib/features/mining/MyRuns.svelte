@@ -74,6 +74,9 @@
   );
   const each = $derived(runs.data?.pages.flatMap((page) => page.runs) ?? []);
   const last = $derived(each.at(0));
+  const soldFor = $derived(
+    last ? `${figure(last.tons)} t for ${millions(last.credits)} credits` : '',
+  );
   /** Whose it was is said only where there is more than one of them. */
   const several = $derived(
     new Set(each.map(({ journal_fid }) => journal_fid)).size > 1,
@@ -148,12 +151,10 @@
 
 {#snippet goods(run: MiningRun)}
   {@const sold = goodsOf(run)}
-  {@const most = Math.max(1, ...sold.map(({ merits }) => merits ?? 0))}
   <table>
     <thead>
       <tr>
         <th scope="col">Good</th>
-        <td aria-hidden="true"></td>
         <th scope="col">Tons</th>
         <th scope="col">Credits</th>
         <th scope="col">Merits</th>
@@ -164,9 +165,6 @@
         <tr>
           <th scope="row"
             >{good.name}{#if good.from}<small>{good.from}</small>{/if}</th
-          >
-          <td class="bar" aria-hidden="true"
-            ><i style:--v={(good.merits ?? 0) / most}><b></b></i></td
           >
           <td>{figure(good.tons)} t</td>
           <td>{millions(good.credits)}</td>
@@ -257,12 +255,17 @@
         </p>
         <div class="last">
           <div>
-            <BigNumber
-              label={mayBeMore(last) ? 'Merits, at least' : 'Merits'}
-              value={last.merits}
-              format={(merits) => figure(merits)}
-              note={`${figure(last.tons)} t for ${millions(last.credits)} credits`}
-            />
+            {#if mayBeMore(last) && !last.merits}<div class="not-known cut-key">
+                <span>Merits</span>
+                <strong>{runMerits(last)}</strong>
+                <small>{soldFor}</small>
+              </div>
+            {:else}<BigNumber
+                label={mayBeMore(last) ? 'Merits, at least' : 'Merits'}
+                value={last.merits}
+                format={(merits) => figure(merits)}
+                note={soldFor}
+              />{/if}
             <p class="stood">{stoodWords(last)}</p>
             {#if last.credits_a_merit}<p class="stood">
                 One merit for <b>{figure(last.credits_a_merit)}</b> credits.
@@ -282,7 +285,7 @@
           {:else}
             <p class="under">
               In credits, the middle one of your newest five runs. Where to mine
-              goes by these.
+              goes by these, and first by what you sold in the system itself.
             </p>
             {#each powers.length ? powers : [undefined] as power (power)}
               {#if powers.length > 1}<h3>{power}</h3>{/if}
@@ -409,6 +412,24 @@
     gap: 1rem 1.6rem;
     align-items: start;
   }
+  .not-known {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.5rem 0.7rem 0.65rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--well-face);
+  }
+  .not-known span {
+    color: var(--heading);
+    font-family: var(--font-hud);
+    font-weight: 700;
+  }
+  .not-known strong {
+    font-family: var(--font-hud);
+    font-size: 1.75rem;
+    line-height: 1.1;
+  }
   .stood {
     margin-top: 0.4rem;
     font-size: 0.88rem;
@@ -420,6 +441,7 @@
   }
   table {
     width: 100%;
+    max-width: 46rem;
     border-collapse: collapse;
     font-size: 0.9rem;
   }
@@ -450,24 +472,6 @@
     width: 5rem;
     font-variant-numeric: tabular-nums;
     text-align: right;
-  }
-  .bar,
-  thead td {
-    width: auto;
-  }
-  i {
-    display: block;
-    height: 0.5rem;
-    overflow: hidden;
-    border-radius: var(--bar-radius);
-    background: var(--bar-rest);
-    mask-image: var(--bar-cut);
-  }
-  i b {
-    display: block;
-    width: calc(var(--v) * 100%);
-    height: 100%;
-    background: var(--bar-face);
   }
   .fig {
     color: var(--neon);
@@ -578,10 +582,6 @@
     }
   }
   @media (max-width: 40rem) {
-    .bar,
-    thead td {
-      display: none;
-    }
     th:first-child {
       width: auto;
     }

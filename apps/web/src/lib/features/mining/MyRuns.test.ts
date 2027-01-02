@@ -97,6 +97,36 @@ describe('My runs', () => {
       'Painitehad been on a carrier8 t0.8 Mnone',
     ]);
   });
+  it('says not known, and no figure, where no merits are known of any of it', async () => {
+    const sales = (merits: number | null) =>
+      runs.runs[0].sales.map((sale) => ({ ...sale, merits }));
+    const with_ = (merits: number | null): MyMiningRuns => ({
+      ...runs,
+      runs: [
+        {
+          ...runs.runs[0],
+          merits: 0,
+          credits_a_merit: null,
+          sales: sales(merits),
+        },
+      ],
+      older: null,
+    });
+    theRuns.mockResolvedValue(with_(null));
+    const { unmount } = show();
+    const last = await screen.findByTestId('last-run');
+    expect(last).toHaveTextContent(
+      /Merits not known 192 t for 42\.1 M credits/u,
+    );
+    expect(last).not.toHaveTextContent('at least');
+    unmount();
+    // None came, and that is known.
+    theRuns.mockResolvedValue(with_(0));
+    show();
+    expect(await screen.findByTestId('last-run')).toHaveTextContent(
+      /Merits 0 0 192 t/u,
+    );
+  });
   it('has the ones before, of both commanders, and the older ones on asking', async () => {
     show();
     const before = await screen.findByTestId('runs-before');
