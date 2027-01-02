@@ -1,0 +1,260 @@
+{
+  "ready": true,
+  "all": {
+    "runs": 5,
+    "sales": 13,
+    "tons": 718,
+    "credits": 155691480,
+    "merits": 49430
+  },
+  "runs": [
+    {
+      "docked_at": "2027-01-01T18:05:00Z",
+      "journal_fid": "F1000001",
+      "commander": "Test Commander One",
+      "system": {
+        "id64": "2965431650667",
+        "name": "LHS 2661"
+      },
+      "market_id": "4308478723",
+      "station": "The Silver Lining",
+      "power": "Edmund Mahon",
+      "rank": 12,
+      "stood": "hard-pressed",
+      "holder": "Edmund Mahon",
+      "state": "Stronghold",
+      "done_for": 27385,
+      "done_against": 119532,
+      "tons": 192,
+      "credits": 42051024,
+      "merits": 16632,
+      "credits_a_merit": 2480,
+      "sales": [
+        {
+          "at": "2027-01-01T18:05:10Z",
+          "good": "platinum",
+          "name": "Platinum",
+          "tons": 150,
+          "credits": 36610650,
+          "price": 244071,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "2965431650667",
+            "name": "LHS 2661"
+          },
+          "merits": 14762
+        },
+        {
+          "at": "2027-01-01T18:05:16Z",
+          "good": "osmium",
+          "name": "Osmium",
+          "tons": 22,
+          "credits": 4325442,
+          "price": 196611,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "2965431650667",
+            "name": "LHS 2661"
+          },
+          "merits": 1744
+        },
+        {
+          "at": "2027-01-01T18:05:22Z",
+          "good": "samarium",
+          "name": "Samarium",
+          "tons": 12,
+          "credits": 312972,
+          "price": 26081,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "2965431650667",
+            "name": "LHS 2661"
+          },
+          "merits": 126
+        },
+        {
+          "at": "2027-01-01T18:05:28Z",
+          "good": "painite",
+          "name": "Painite",
+          "tons": 8,
+          "credits": 801960,
+          "price": 100245,
+          "came_from": "carrier",
+          "mined_in": null,
+          "merits": 0
+        }
+      ]
+    },
+    {
+      "docked_at": "2026-12-30T20:41:00Z",
+      "journal_fid": "F1000002",
+      "commander": "Test Commander Two",
+      "system": {
+        "id64": "16063848981929",
+        "name": "Meliae"
+      },
+      "market_id": "3228972032",
+      "station": "Whitson Hub",
+      "power": "Edmund Mahon",
+      "rank": 12,
+      "stood": "well-ahead",
+      "holder": "Edmund Mahon",
+      "state": "Stronghold",
+      "done_for": 5100,
+      "done_against": 0,
+      "tons": 180,
+      "credits": 34526390,
+      "merits": 8741,
+      "credits_a_merit": 3950,
+      "sales": [
+        {
+          "at": "2026-12-30T20:41:10Z",
+          "good": "platinum",
+          "name": "Platinum",
+          "tons": 120,
+          "credits": 26577240,
+          "price": 221477,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "16063848981929",
+            "name": "Meliae"
+          },
+          "merits": 6728
+        },
+        {
+          "at": "2026-12-30T20:41:16Z",
+          "good": "osmium",
+          "name": "Osmium",
+          "tons": 30,
+          "credits": 6208950,
+          "price": 206965,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "16063848981929",
+            "name": "Meliae"
+          },
+          "merits": 1572
+        },
+        {
+          "at": "2026-12-30T20:41:22Z",
+          "good": "palladium",
+          "name": "Palladium",
+          "tons": 20,
+          "credits": 1181260,
+          "price": 59063,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "16063848981929",
+            "name": "Meliae"
+          },
+          "merits": 299
+        },
+        {
+          "at": "2026-12-30T20:41:28Z",
+          "good": "gold",
+          "name": "Gold",
+          "tons": 10,
+          "credits": 558940,
+          "price": 55894,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "16063848981929",
+            "name": "Meliae"
+          },
+          "merits": 142
+        }
+      ]
+    },
+    {
+      "docked_at": "2026-12-29T19:12:00Z",
+      "journal_fid": "F1000001",
+      "commander": "Test Commander One",
+      "system": {
+        "id64": "7268024395185",
+        "name": "Ross 1047"
+      },
+      "market_id": "3535514112",
+      "station": "Cortes Base",
+      "power": "Edmund Mahon",
+      "rank": 12,
+      "stood": "free",
+      "holder": null,
+      "state": "Unoccupied",
+      "done_for": null,
+      "done_against": null,
+      "tons": 64,
+      "credits": 12866944,
+      "merits": 6433,
+      "credits_a_merit": 2000,
+      "sales": [
+        {
+          "at": "2026-12-29T19:12:10Z",
+          "good": "monazite",
+          "name": "Monazite",
+          "tons": 64,
+          "credits": 12866944,
+          "price": 201046,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "13865094161833",
+            "name": "LHS 350"
+          },
+          "merits": 6433
+        }
+      ]
+    },
+    {
+      "docked_at": "2026-12-27T21:30:00Z",
+      "journal_fid": "F1000002",
+      "commander": "Test Commander Two",
+      "system": {
+        "id64": "2965431650667",
+        "name": "LHS 2661"
+      },
+      "market_id": "4213682435",
+      "station": "Crackrock Cavern",
+      "power": "Edmund Mahon",
+      "rank": 12,
+      "stood": "not-known",
+      "holder": "Edmund Mahon",
+      "state": "Stronghold",
+      "done_for": null,
+      "done_against": null,
+      "tons": 102,
+      "credits": 24212742,
+      "merits": 943,
+      "credits_a_merit": 2501,
+      "sales": [
+        {
+          "at": "2026-12-27T21:30:10Z",
+          "good": "platinum",
+          "name": "Platinum",
+          "tons": 90,
+          "credits": 21854430,
+          "price": 242827,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "2965431650667",
+            "name": "LHS 2661"
+          },
+          "merits": null
+        },
+        {
+          "at": "2026-12-27T21:30:16Z",
+          "good": "osmium",
+          "name": "Osmium",
+          "tons": 12,
+          "credits": 2358312,
+          "price": 196526,
+          "came_from": "mined",
+          "mined_in": {
+            "id64": "2965431650667",
+            "name": "LHS 2661"
+          },
+          "merits": 943
+        }
+      ]
+    }
+  ],
+  "older": "2026-12-27T21:30:00Z"
+}

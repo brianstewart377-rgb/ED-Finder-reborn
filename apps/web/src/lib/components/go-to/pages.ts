@@ -57,6 +57,12 @@ export const PAGES: readonly SitePage[] = [
     for: 'member',
   },
   {
+    name: 'My runs',
+    href: '/mining?view=runs',
+    also: 'mining merits sales rate',
+    for: 'member',
+  },
+  {
     name: 'Exobiology',
     // Its own address says nothing when another of its views is open.
     href: '/exobiology?view=targets',

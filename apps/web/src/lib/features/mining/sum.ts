@@ -1,12 +1,13 @@
 // THE SUM: what a full hold pays in merits. It is the credits of the whole hold,
 // divided by the credits for one merit. Here and nowhere else; the figures it goes by
-// are in rates.ts.
+// are in rates.ts, and where the member's own sales say, theirs (my-rates.ts).
 import type {
   MiningGood,
   MiningPort,
   MiningRing,
   MiningWay,
 } from '$lib/api/client';
+import { NO_RATES, type OwnRate, type OwnRates, type RateOf } from './my-rates';
 import {
   ATTACKED_AT_LEAST,
   ATTACKED_FROM,
@@ -184,19 +185,46 @@ export function loadsOf(
 /** From the least to the most: the same where it is known how the system stands. */
 export type Merits = readonly [number, number];
 
+/** How many credits give one merit, and whose sales say so. */
+export interface Rate {
+  of: RateOf;
+  credits: number;
+  /** The member's own; null where it is the page's figure. */
+  own: OwnRate | null;
+}
+const OURS = { ...CREDITS_A_MERIT, free: CREDITS_A_MERIT_FREE } as const;
+
+/** What a sale in that system goes by: one rate, or both where it is not known how the
+ * system stands. */
+export function ratesFor(
+  stands: Stands,
+  system = '',
+  own: OwnRates = NO_RATES,
+): readonly Rate[] {
+  const each =
+    stands === 'unknown' ? (['quiet', 'attacked'] as const) : [stands];
+  return each.map((of) => {
+    const theirs = own(of, system);
+    return { of, credits: theirs?.credits ?? OURS[of], own: theirs };
+  });
+}
+/** They have sold so themselves: it is measured, each end of it. */
+export const isOwn = (rates: readonly Rate[]): boolean =>
+  rates.every(({ own }) => own !== null);
+
 /** Credits for one merit, the dearest first. */
-export const creditsAMerit = (stands: Stands): readonly [number, number] => {
-  const { attacked, quiet } = CREDITS_A_MERIT;
-  if (stands === 'free') return [CREDITS_A_MERIT_FREE, CREDITS_A_MERIT_FREE];
-  if (stands === 'unknown') return [quiet, attacked];
-  return [CREDITS_A_MERIT[stands], CREDITS_A_MERIT[stands]];
+export const creditsAMerit = (
+  rates: readonly Rate[],
+): readonly [number, number] => {
+  const each = rates.map(({ credits }) => credits);
+  return [Math.max(...each), Math.min(...each)];
 };
 
 /** Nobody knows it better than to the nearest hundred. */
 export const toHundreds = (merits: number): number =>
   Math.round(merits / 100) * 100;
 
-export const meritsFor = (credits: number, stands: Stands): Merits => {
-  const [dear, cheap] = creditsAMerit(stands);
+export const meritsFor = (credits: number, rates: readonly Rate[]): Merits => {
+  const [dear, cheap] = creditsAMerit(rates);
   return [toHundreds(credits / dear), toHundreds(credits / cheap)];
 };

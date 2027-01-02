@@ -12,11 +12,12 @@ import { counted, figure, LANGUAGE, millions } from '$lib/words/figures';
 import {
   FREE_FIRST_FROM,
   freeGoesFirst,
+  OWN_FREE_FIRST_FROM,
   type Listed,
   type Trip,
 } from './order';
 import { PRICE_HOLDS_AT, REACH_LY } from './rates';
-import { isLastWeeks, type Merits, type Stands } from './sum';
+import { isLastWeeks, isOwn, type Merits, type Rate, type Stands } from './sum';
 
 /** "20,100", or "12,200 to 19,900". */
 export const meritWords = ([low, high]: Merits): string =>
@@ -240,12 +241,37 @@ const moreMerits = (times: number): string =>
       ? `${figure((times - 1) * 100, 0)}% more merits`
       : '';
 
-/** Their own sales stay in the plugin: the page cannot say that there was none. */
+/** What the plugin does not send is not known here: the page cannot say that there was
+ * none. */
 export const NO_SALE = 'no sale that this page knows of has shown it yet';
+
+const IT_IS = {
+  attacked: 'it is hard pressed',
+  quiet: 'it is well ahead',
+  free: 'it is free',
+  anothers: 'it is of another power',
+} as const;
+/** Whose sales a figure goes by, where they are the member's own: "One merit for 2,400
+ * credits: from your own sales, 4 runs." Empty where they have none of that kind. */
+export function ownWords(rates: readonly Rate[]): string {
+  const [one, other] = rates.filter((rate) => rate.own);
+  const ours = rates.find((rate) => !rate.own);
+  if (!one?.own) return '';
+  if (other)
+    return `One merit for ${figure(one.credits)} credits if ${IT_IS[one.of]}, or ${figure(other.credits)} if ${IT_IS[other.of]}: from your own sales.`;
+  const { runs, here } = one.own;
+  const from = `from your own sales${here ? ' here' : ''}, ${counted(runs, 'run')}`;
+  return ours
+    ? `One merit for ${figure(one.credits)} credits if ${IT_IS[one.of]}: ${from}. If ${IT_IS[ours.of]}, ${figure(ours.credits)}: our figure.`
+    : `One merit for ${figure(one.credits)} credits: ${from}.`;
+}
 
 /** Which of the two to sell in, and why. */
 export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
   const freeFirst = freeGoesFirst(ours, free);
+  // What they have sold in free ones says so, and no percentages of Frontier's.
+  const own = isOwn(free.rates);
+  const promises = own ? 'pays' : 'promises';
   const credits = free.load.credits - ours.load.credits;
   const money =
     Math.abs(credits) < 1_000_000
@@ -259,24 +285,24 @@ export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
   if (freeFirst)
     return {
       say: 'Sell in the free one.',
-      why: `It promises at least ${moreMerits(atBest)}${money}. That is worked out: ${NO_SALE}.`,
+      why: `It ${promises} at least ${moreMerits(atBest)}${money}. ${own ? 'That is from your own sales in free ones.' : `That is worked out: ${NO_SALE}.`}`,
     };
   // By the merits alone it would go first.
-  if (atBest >= FREE_FIRST_FROM)
+  if (atBest >= (own ? OWN_FREE_FIRST_FROM : FREE_FIRST_FROM))
     return {
       say: 'Sell in ours.',
-      why: `The free system promises at least ${moreMerits(atBest)}${money}, but ${whyUnsure(free)}.`,
+      why: `The free system ${promises} at least ${moreMerits(atBest)}${money}, but ${whyUnsure(free)}.`,
     };
   if (ours.stands === 'unknown' && moreMerits(atLeast))
     return {
       say: 'Sell in ours.',
-      why: `If ours is well ahead, the free system promises ${moreMerits(atLeast)}${money}. If it is hard pressed, ${moreMerits(atBest) ? `only ${moreMerits(atBest)}` : 'no more'}. Nobody knows which, and what a free system pays is worked out: ${NO_SALE}.`,
+      why: `If ours is well ahead, the free system ${promises} ${moreMerits(atLeast)}${money}. If it is hard pressed, ${moreMerits(atBest) ? `only ${moreMerits(atBest)}` : 'no more'}. Nobody knows which${own ? '' : `, and what a free system pays is worked out: ${NO_SALE}`}.`,
     };
   return {
     say: 'Sell in ours.',
     why: moreMerits(atBest)
       ? `The free system promises ${moreMerits(atBest)}${money}. It goes first here only from a quarter more: its figure is worked out, and ${NO_SALE}.`
-      : `The free system promises no more merits${money}.`,
+      : `The free system ${promises} no more merits${money}.`,
   };
 }
 

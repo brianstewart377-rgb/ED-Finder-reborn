@@ -191,6 +191,11 @@ export const needOf = (trip: Trip, goal: HelpGoal, now: number): Need =>
       ? ofFree(trip, now)
       : ofTheirs(trip, now);
 
+/** Of another power's system: what it pays is known only where they have sold in one
+ * themselves, and not where that power's Stronghold Carrier was seen. */
+export const weakeningPays = ({ rates, mine }: Trip): boolean =>
+  rates[0].of === 'anothers' && !mine.carrier_seen_at;
+
 const PLACES: Readonly<Record<HelpGoal, readonly Kind[]>> = {
   hold: NEEDS,
   take: RACES,
@@ -226,8 +231,11 @@ export function helpOrder(
             // Players say that goods give no merits where that power's Stronghold
             // Carrier is.
             out: trip.mine.carrier_seen_at ? 'carrier' : trip.out,
-            // What the other way pays is not known either.
-            orElse: trip.orElse?.load.core ? trip.orElse : null,
+            // Without a sale of theirs there, what the other way pays is not known either.
+            orElse:
+              weakeningPays(trip) || trip.orElse?.load.core
+                ? trip.orElse
+                : null,
           },
     )
     .map((trip) => ({ trip, need: needOf(trip, goal, now) }))
