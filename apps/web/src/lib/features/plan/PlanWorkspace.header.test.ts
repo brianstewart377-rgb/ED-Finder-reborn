@@ -764,6 +764,7 @@ it(
     signIn(true);
     const header = () => document.querySelector<HTMLElement>('.plan-header')!;
     // 20 of its builds are finished: it is a colony, and nothing is asked.
+    vi.mocked(api.getCanClaim).mockClear();
     const standing = await openPage();
     expect(header().querySelector('[data-can-claim]')).toBeNull();
     expect(api.getCanClaim).not.toHaveBeenCalled();
