@@ -246,15 +246,23 @@ describe('the answer', () => {
   });
   it('says what players know of a hotspot, for lasers at one alone', async () => {
     const said = /no list of resource extraction sites/u;
-    keep({ '': SHIP });
-    const { unmount } = render(MiningBoard);
-    expect(await best()).toHaveTextContent(said);
-    unmount();
-    rememberLook(null);
-    keep({ '': SHIP }, { how: 'core' });
-    asked.mockResolvedValue(core);
-    render(MiningBoard);
-    expect(await best()).not.toHaveTextContent(said);
+    const shows = async (answer: MiningPlaces, how = 'laser') => {
+      rememberLook(null);
+      keep({ '': SHIP }, { how });
+      asked.mockResolvedValue(answer);
+      const { unmount } = render(MiningBoard);
+      const shown = said.test((await best()).textContent!);
+      unmount();
+      return shown;
+    };
+    expect(await shows(laser)).toBe(true);
+    expect(await shows(core, 'core')).toBe(false);
+    // The same rings, as if nobody had found a hotspot in them.
+    const held = laser.held.map((place) => ({
+      ...place,
+      rings: place.rings.map((ring) => ({ ...ring, hotspots: [] })),
+    }));
+    expect(await shows({ ...laser, held, free: [] })).toBe(false);
   });
   it('guesses no tons an hour for a ring with little left', async () => {
     keep({ '': SHIP });
