@@ -1065,7 +1065,7 @@
         </form>
       </Panel>
       {#if answer && !loading}
-        <AmongThese count={waiting.length} picks={lead} onpick={lookAt} />
+        <AmongThese picks={lead} onpick={lookAt} />
       {/if}
     {/snippet}
 

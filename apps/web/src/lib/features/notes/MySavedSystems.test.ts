@@ -297,7 +297,7 @@ describe('the member’s own list', () => {
     const first = render(SavedSystemsTestHost);
     await ready();
     expect(await claimOn(LP)).toHaveTextContent(
-      'Not yet: at least 8 claims in a row',
+      'Too far to claim: 7+ colonies first',
     );
     // Nothing says that Sol was ever free, so nothing says "since".
     expect(await claimOn(SOL)).toHaveTextContent('Somebody lives here');

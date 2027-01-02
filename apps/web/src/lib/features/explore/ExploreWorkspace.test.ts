@@ -262,7 +262,7 @@ async function expectPage(index: number): Promise<void> {
     within(list).getByRole('heading', { name: rankedRows[index].name! }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(`Showing ${index + 1} to ${index + 1} of 3`),
+    screen.getByText(`${index + 1} to ${index + 1} of 3`),
   ).toBeInTheDocument();
 }
 
@@ -451,7 +451,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
         economies: [],
       });
       expect(
-        screen.getByRole('heading', { name: 'Most room to build' }),
+        screen.getByRole('heading', { name: 'Most ground to build on' }),
       ).toBeInTheDocument();
       expect(screen.queryByText(emptyResultsPrompt)).not.toBeInTheDocument();
     },
@@ -478,7 +478,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       vi.mocked(api.findByEconomy).mock.calls.map(([request]) => request.from),
     ).toEqual([9, 0]);
     expect(
-      screen.getByRole('heading', { name: 'Most room to build' }),
+      screen.getByRole('heading', { name: 'Most ground to build on' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(emptyResultsPrompt)).not.toBeInTheDocument();
   });
@@ -582,7 +582,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       },
     );
     renderEnabled('page_size=1');
-    await screen.findByText('Showing 1 to 1');
+    await screen.findByText('1 to 1');
     expect(screen.getByText('Counting the matches…')).toBeInTheDocument();
     expect(
       within(screen.getByRole('list', { name: 'System results' })).getByText(
@@ -600,7 +600,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     });
 
     answerCount(finderPage(0, 1));
-    await screen.findByText('Showing 1 to 1 of 3');
+    await screen.findByText('1 to 1 of 3');
     expect(screen.queryByText('Counting the matches…')).toBeNull();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     expect(countsAskedFor()).toHaveLength(1);
@@ -617,7 +617,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       },
     );
     renderEnabled('page_size=2');
-    await screen.findByText('Showing 1 to 2');
+    await screen.findByText('1 to 2');
     await screen.findByText(
       /^At least 2\s+matches; they could not be counted in\s+time\.$/u,
     );
@@ -631,7 +631,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       async (request, _signal, _anchor, pageSize) =>
         finderPage(request.from ?? 0, pageSize ?? request.size ?? 50),
     );
-    await screen.findByText('Showing 3 to 3 of 3');
+    await screen.findByText('3 to 3 of 3');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
@@ -658,7 +658,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
   it('asks for no count on its own where the page came with one', async () => {
     renderEnabled('page_size=1');
-    await screen.findByText('Showing 1 to 1 of 3');
+    await screen.findByText('1 to 1 of 3');
     await new Promise((done) => setTimeout(done, 20));
     expect(countsAskedFor()).toHaveLength(0);
   });
@@ -738,7 +738,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       screen.getByRole('navigation', { name: 'Result pages' }),
     ).toContainElement(pageSize);
     await fireEvent.change(pageSize, { target: { value: '2' } });
-    await screen.findByText('Showing 1 to 2 of 3');
+    await screen.findByText('1 to 2 of 3');
     expect(mockedPage.url.searchParams.has('offset')).toBe(false);
     expect(api.findByEconomy).toHaveBeenLastCalledWith(
       expect.objectContaining({ size: 2, from: 0 }),
@@ -807,7 +807,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     expect(screen.getByRole('heading', { name: FIRST })).toBeInTheDocument();
     expect(mockedGoto).not.toHaveBeenCalled();
     finish({ ...finderPage(9, 1, 10), results: [rankedRows[2]] });
-    await screen.findByText('Showing 10 to 10 of 10');
+    await screen.findByText('10 to 10 of 10');
     expect(mockedGoto).not.toHaveBeenCalled();
   });
 
@@ -1251,7 +1251,9 @@ describe('Explore shareable body search', () => {
     ).toHaveAccessibleDescription(scope);
     const radius = screen.getByRole('combobox', { name: 'Within' });
     expect(radius).toBeDisabled();
-    expect(radius).toHaveAccessibleDescription('Choose a system first.');
+    expect(radius).toHaveAccessibleDescription(
+      'Only with a system name above.',
+    );
   });
 
   it('commits one radius search, resets pagination and restores its URL on reload', async () => {
@@ -1315,7 +1317,7 @@ describe('Explore shareable body search', () => {
     expect(reach).toBeEnabled();
     expect(reach).toHaveValue('250');
     await fireEvent.mouseEnter(
-      screen.getByRole('button', { name: 'Near people' }),
+      screen.getByRole('button', { name: 'People live within' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       GLOSSARY['near-people'].says,

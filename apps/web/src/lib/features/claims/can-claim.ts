@@ -29,9 +29,9 @@ export interface ClaimLine {
   words: string;
   /** The same with the place in it, where there is room for a sentence. */
   whole: string;
-  /** "at least 9 claims in a row", where one does not reach: said with what
-   *  that means before the rest that is behind it. */
-  inARow?: string;
+  /** "at least 8 colonies on the way first", where one claim does not reach: said
+   *  with what that means before the rest that is behind it. */
+  onTheWay?: string;
   /** Why not, where that is theirs and not the system's: said before the rest
    *  that is behind it. */
   why?: string;
@@ -73,8 +73,9 @@ function lightYearsToClaim(ly: number, reach = CLAIM_REACH_LY): string {
     : lightYearsAway(ly);
 }
 
-const several = (claims: number): string =>
-  `at least ${figure(claims)} claims in a row`;
+/** The last of the claims is the system itself. */
+const onTheWay = (claims: number): string =>
+  `at least ${claims === 2 ? '1 colony' : `${figure(claims - 1)} colonies`} on the way first`;
 
 const CHECK = 'Check it in the game before you fly.';
 
@@ -119,8 +120,8 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
       const stands = PLACED[state.placed_site];
       return {
         tone: 'not-yet',
-        words: 'The game will most likely refuse it',
-        whole: `The game will most likely refuse it: ${stands}`,
+        words: 'The game will most likely not let you claim it',
+        whole: `The game will most likely not let you claim it: ${stands}`,
         behind: [
           `${stands.charAt(0).toUpperCase()}${stands.slice(1)}. The game put it there, and nobody has a colony in any system known to have such a site.`,
           CHECK,
@@ -133,8 +134,8 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
     if (state.special_signals.length)
       return {
         tone: 'not-yet',
-        words: 'The game may refuse it',
-        whole: `The game may refuse it: ${inARow(state.special_signals)} signals here`,
+        words: 'The game may not let you claim it',
+        whole: 'The game may not let you claim it: something is there already',
         behind: [
           `It has ${inARow(state.special_signals)} signals. Players report that the game refuses a claim on such systems.`,
           CHECK,
@@ -170,9 +171,9 @@ function open(state: SystemClaimState, may: MayClaim): ClaimLine {
   if (claims != null)
     return {
       tone: 'not-yet',
-      words: `Not yet: ${several(claims)}`,
-      inARow: several(claims),
-      whole: `Not yet: ${several(claims)}, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsToClaim(seller?.distance_ly ?? inhabited ?? 0, reach)} away`,
+      words: `Too far to claim: ${figure(claims - 1)}+ colonies first`,
+      onTheWay: onTheWay(claims),
+      whole: `Too far to claim: ${figure(claims - 1)}+ colonies first, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsToClaim(seller?.distance_ly ?? inhabited ?? 0, reach)} away`,
       behind: [
         'It takes more if there is no free system in the right place.',
         ...(seller

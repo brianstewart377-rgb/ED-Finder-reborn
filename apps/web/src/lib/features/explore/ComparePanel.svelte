@@ -342,7 +342,7 @@
           {#if needsItsCard(asked)}<option value={AS_ASKED}
               >{economiesLabel(asked.economies)}{asked.economies.length > 1
                 ? ''
-                : ', purest'}</option
+                : ', cleanest market'}</option
             >{/if}
           {#each ECONOMY_NAMES as name (name)}
             <option value={name}>{economyLabel(name)}</option>

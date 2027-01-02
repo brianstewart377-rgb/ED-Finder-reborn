@@ -438,7 +438,7 @@ export function coloniesView(given: ColoniesGiven): ColoniesView {
   const opened = (place: Place): number =>
     all.filter(
       ({ system }) =>
-        ofIt(system.id64)?.inARow !== undefined &&
+        ofIt(system.id64)?.onTheWay !== undefined &&
         apart(system, place) <= CLAIM_REACH_LY,
     ).length;
   for (const one of ownPlaced) {

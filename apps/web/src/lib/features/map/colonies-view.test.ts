@@ -180,8 +180,8 @@ describe('where a claim could go', () => {
     ]);
     expect(view.marks.marks.map(({ more }) => more)).toEqual([
       '9 builds planned',
-      'saved · The game may refuse it',
-      'Not yet: at least 8 claims in a row',
+      'saved · The game may not let you claim it',
+      'Too far to claim: 7+ colonies first',
       'Somebody lives here',
     ]);
     expect(view.today).toBe(1);

@@ -11,6 +11,8 @@
       text: string;
       /** The glossary's entry that says what the name means. */
       means?: WordId;
+      /** To think of first. */
+      care?: boolean;
     }>;
   } = $props();
 </script>
@@ -25,7 +27,7 @@
               label={figure.label}
             />{:else}{figure.label}{/if}
         </dt>
-        <dd>{figure.text}</dd>
+        <dd class:care={figure.care}>{figure.text}</dd>
       </div>
     {/each}
   </dl>
@@ -70,5 +72,8 @@
     .figures {
       column-gap: 0.6rem;
     }
+  }
+  .care {
+    color: var(--warn);
   }
 </style>

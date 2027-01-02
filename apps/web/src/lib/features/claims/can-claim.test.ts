@@ -30,8 +30,8 @@ describe('whether a system can be claimed, in words', () => {
     const line = said(FAR);
     expect(line).toMatchObject({
       tone: 'not-yet',
-      words: 'Not yet: at least 8 claims in a row',
-      whole: 'Not yet: at least 8 claims in a row, nearest seller 114 ly away',
+      words: 'Too far to claim: 7+ colonies first',
+      whole: 'Too far to claim: 7+ colonies first, nearest seller 114 ly away',
     });
     expect(line.seller?.system_name).toBe('Deriv-Dar');
   });
@@ -39,8 +39,10 @@ describe('whether a system can be claimed, in words', () => {
   it('does not say yes where players report that the game refuses', () => {
     const line = said(RUINS);
     expect(line.tone).toBe('not-yet');
-    expect(line.words).toBe('The game may refuse it');
-    expect(line.whole).toBe('The game may refuse it: Guardian signals here');
+    expect(line.words).toBe('The game may not let you claim it');
+    expect(line.whole).toBe(
+      'The game may not let you claim it: something is there already',
+    );
     expect(line.behind[0]).toMatch(/^It has Guardian signals\. Players/u);
     expect(line.mayBeRefused).toBe(true);
   });
@@ -95,7 +97,7 @@ describe('whether a system can be claimed, in words', () => {
     );
     // Seen since, the site names them among what stops a claim.
     expect(said({ ...NEAR, special_signals: ['Thargoid'] }).whole).toBe(
-      'The game may refuse it: Thargoid signals here',
+      'The game may not let you claim it: something is there already',
     );
   });
 
@@ -109,8 +111,9 @@ describe('whether a system can be claimed, in words', () => {
     });
     expect(base).toMatchObject({
       tone: 'not-yet',
-      words: 'The game will most likely refuse it',
-      whole: 'The game will most likely refuse it: an old base stands here',
+      words: 'The game will most likely not let you claim it',
+      whole:
+        'The game will most likely not let you claim it: an old base stands here',
       mayBeRefused: true,
       inReach: NEAR.system_id64,
     });
@@ -119,14 +122,14 @@ describe('whether a system can be claimed, in words', () => {
       'Check it in the game before you fly.',
     ]);
     expect(said({ ...NEAR, placed_site: 'generation_ship' }).whole).toBe(
-      'The game will most likely refuse it: a generation ship is here',
+      'The game will most likely not let you claim it: a generation ship is here',
     );
     expect(said({ ...NEAR, placed_site: 'abandoned_settlement' }).whole).toBe(
-      'The game will most likely refuse it: an abandoned settlement stands here',
+      'The game will most likely not let you claim it: an abandoned settlement stands here',
     );
     // Out of a claim's reach, that is what is said first.
     expect(said({ ...FAR, placed_site: 'inra_base' }).words).toMatch(
-      /^Not yet/u,
+      /^Too far to claim/u,
     );
   });
 
@@ -192,7 +195,7 @@ describe('whether a system can be claimed, in words', () => {
   it('counts from the nearest people where nobody is known to sell', () => {
     const line = said({ ...FAR, seller: null, claims: 3 });
     expect(line.whole).toBe(
-      'Not yet: at least 3 claims in a row, nearest people 37.9 ly away',
+      'Too far to claim: 2+ colonies first, nearest people 37.9 ly away',
     );
     expect(line.behind[1]).toBe(
       'Nobody near it is known to sell claims. The nearest inhabited system is 37.9 ly away.',
@@ -211,7 +214,7 @@ describe('whether a system can be claimed, in words', () => {
       return [line.whole, sellerWords(line.seller!, NOW).where];
     };
     expect(at(15.0008, 2)).toEqual([
-      'Not yet: at least 2 claims in a row, nearest seller just over 15 ly away',
+      'Too far to claim: 1+ colonies first, nearest seller just over 15 ly away',
       'just over 15 ly away',
     ]);
     expect(at(30.04, 3)[1]).toBe('just over 30 ly away');

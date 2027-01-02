@@ -172,25 +172,29 @@ export const GLOSSARY = {
     'How strong an economy gets with every ground slot of that body. A pair shares them. Where you counted them, your count is used. In per cent, as in the game, which stops at 999%. Builds in orbit add more.',
     'find',
   ),
-  pure: entry('Pure', 'A port here gets this economy and no other.', 'find'),
+  pure: entry(
+    'Clean market',
+    'A port here gets this economy and no other.',
+    'find',
+  ),
   'take-care': entry(
     'Take care',
     'There is something to know first: a fault in the game, or a place in this list that is out of date. “Why here?” says which.',
     'find',
   ),
   'near-people': entry(
-    'Near people',
+    'People live within',
     'How far a system may be from the nearest one where people live. The nearer it is, the fewer claims you need to get there.',
     'find',
   ),
   'claims-in-a-row': entry(
-    'Claims in a row',
-    'It is too far for one claim, which reaches 15 ly. You would claim that many systems, one after the other, and finish the first port in each.',
+    'Colonies on the way first',
+    'It is too far for one claim, which reaches 15 ly. You would first claim that many systems on the way, one after the other, and finish the first port in each.',
     'find',
   ),
   'show-first': entry(
-    'Strongest, Purest',
-    'Strongest: where the economy can be built up furthest. Purest: where the fewest other economies get in its way.',
+    'Highest number, Cleanest market',
+    'Highest number: where the economy can get strongest, whatever else the port sells. Cleanest market: where the fewest other economies come with it.',
     'find',
   ),
   'orbital-slots': entry(

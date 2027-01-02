@@ -15,8 +15,8 @@
   import Term from './Term.svelte';
 
   // Find by economy: which economy to find systems for, a second one to pair
-  // it with, and (for one economy) whether its strongest body or its purest
-  // market comes first. Two native dropdowns side by side, like the colony
+  // it with, and (for one economy) whether the highest number or the
+  // cleanest market comes first. Two native dropdowns side by side, like the colony
   // type picker this stands in for.
   let {
     chosen,
@@ -49,8 +49,8 @@
     chosen.economies.find((name) => name !== first) ?? null,
   );
   const ORDER_LABELS: Readonly<Record<EconomyOrder, string>> = {
-    strongest: 'Strongest',
-    purest: 'Purest',
+    strongest: 'Highest number',
+    purest: 'Cleanest market',
   };
   const ORDERS = ECONOMY_ORDERS.map((order) => ({
     value: order,
@@ -162,6 +162,12 @@
     grid-auto-columns: 1fr;
     width: 100%;
     font-size: 0.92rem;
+  }
+  /* Two words on each, in the widest letters of the two looks. */
+  .economy-order :global(.kit-switch-row > button) {
+    min-width: 0;
+    padding-inline: 0.2em;
+    font-size: 0.85rem;
   }
   .ranking-tools {
     min-width: 0;

@@ -4,12 +4,9 @@
   import Panel from '$lib/components/kit/Panel.svelte';
 
   let {
-    count,
     picks,
     onpick,
   }: {
-    /** How many are being compared. */
-    count: number;
     picks: ReadonlyArray<{
       what: string;
       name: string;
@@ -22,7 +19,7 @@
 
 {#if picks.length > 0}
   <div class="among" data-testid="among-these">
-    <Panel title={`Among these ${count}`} level={2}>
+    <Panel title="Look at these first" level={2}>
       <ul>
         {#each picks as pick (pick.what + pick.id)}
           <li>

@@ -1,7 +1,4 @@
-import {
-  economyPercent,
-  ruleSaid,
-} from '$lib/features/plan/economy-presentation';
+import { economyPercent } from '$lib/features/plan/economy-presentation';
 import {
   cleanup,
   fireEvent,
@@ -315,9 +312,11 @@ describe("Inspect's economies", () => {
     const why = document.querySelector('[data-economy-why]') as HTMLElement;
     expect(why).toBeVisible();
     expect(why).not.toHaveTextContent(/in (this|the) list/u);
-    // Its rules, from the answer.
-    for (const rule of Object.values(sol().context.rules))
-      expect(why).toHaveTextContent(ruleSaid(rule).title);
+    // Where its rules are from, and none of their names.
+    expect(why).toHaveTextContent(
+      /The rules are from players' Colonisation Mega Guide, pages \d/u,
+    );
+    expect(why).not.toHaveTextContent(/RB-\d/u);
   });
 
   it('names the guide’s bug in the row it is about, and above the table for the best one', async () => {

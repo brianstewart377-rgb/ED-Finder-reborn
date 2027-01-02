@@ -16,6 +16,7 @@
     name,
     star,
     best = false,
+    level = best ? 2 : 3,
     picked = false,
     faded = false,
     number,
@@ -30,6 +31,8 @@
     /** The galaxy data's words for its star, or its letter. */
     star: string | null | undefined;
     best?: boolean;
+    /** Of its heading: 2 where no large one stands over the cards. */
+    level?: 2 | 3;
     /** The one that is open beside the list. */
     picked?: boolean;
     /** Done with, and only shown because it was asked for. */
@@ -65,7 +68,7 @@
   {/if}
   <div class="about">
     {@render above?.()}
-    <SystemName {name} level={best ? 2 : 3} />
+    <SystemName {name} {level} />
     <div class="under">{@render under?.()}</div>
   </div>
   <div class="dial">{@render dial?.()}</div>

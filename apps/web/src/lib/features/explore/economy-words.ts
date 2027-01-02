@@ -32,7 +32,6 @@ import { ratingEconomyLabel } from '$lib/components/system-detail-format';
 import {
   asTheGameShows,
   economyPercent,
-  ruleSaid,
 } from '$lib/features/plan/economy-presentation';
 import { shortBodyName } from '$lib/features/plan/locations';
 import {
@@ -67,15 +66,6 @@ export const upToWords = (strength: number): string =>
 /** A bonus or a penalty: "+40%", "−40%". It is added, not multiplied by. */
 export const signedPercent = (delta: number): string =>
   `${delta < 0 ? '−' : '+'}${economyPercent(Math.abs(delta))}`;
-
-/**
- * "p. 56" or "p. 88, 93"; nothing for no pages. The guide's pages are named
- * in one place only, the rules behind the numbers at the foot of "Why
- * here?": in every sentence they were more than most players want to read.
- */
-export const pagesWords = (
-  pages: readonly number[] | null | undefined,
-): string => (pages?.length ? `p. ${pages.join(', ')}` : '');
 
 // -- bodies ---------------------------------------------------------------------------
 
@@ -125,7 +115,8 @@ const groundBuilds = (count: number, orMore: boolean): string =>
   `${figure(count)}${orMore ? ' or more' : ''} ground ${count === 1 && !orMore ? 'build' : 'builds'}`;
 
 /**
- * "Sol 3 has room for 5 ground builds (predicted)", or why there are none to
+ * "Sol 3 has room for 5 ground builds: our guess, count
+ * them in the game", or why there are none to
  * count. The body is always named: a number of slots alone was read as the
  * whole system's, and the system's as one body's.
  */
@@ -142,8 +133,8 @@ export function groundSlotsWords(
     return `not known whether ${name} can be landed on`;
   }
   if (body.ground_slots == null)
-    return `room for ground builds at ${name} not predicted`;
-  return `${name} has room for ${groundBuilds(body.ground_slots, body.ground_slots_at_limit)} (predicted)`;
+    return `not known how much room for ground builds ${name} has: count it in the game`;
+  return `${name} has room for ${groundBuilds(body.ground_slots, body.ground_slots_at_limit)}: our guess, count them in the game`;
 }
 
 /** "1,234 ls from the main star"; nothing where it is not on record. */
@@ -194,7 +185,7 @@ export function modifierWords(
 }
 
 /**
- * How a number is made up: "80% for the link, +40% for major or pristine
+ * How a number is made up: "80% for the build itself, +40% for major or pristine
  * reserves in the system (p. 56)". `base` says what the first part is.
  * Where the sum fell below the least a link can be, it says so.
  */
@@ -206,17 +197,13 @@ export function itemSum(item: EconomyCardItem, base: string): string {
   const sum = parts.join(', ');
   return item.floored
     ? // A link stops at 10%, a port's own Agriculture at 100% (RB-0019, RB-0028).
-      `${sum}; raised to ${economyPercent(item.value)}, the least ${item.value < 1 ? 'a link can be' : 'a port starts with'}`
+      `${sum}; raised to ${economyPercent(item.value)}, the least ${item.value < 1 ? 'a build can add' : 'a port starts with'}`
     : sum;
 }
 
-/** What "the link" is, where the full sums speak of it. */
-export const LINK_WORDS =
-  'The "link" is what a facility gives to a port on the same body.';
-
 /** What the first part of each kind of number is. */
 export const BASE_WORDS = {
-  way: 'for the link',
+  way: 'for the build itself',
   port: 'from the body',
 } as const;
 
@@ -494,9 +481,9 @@ export function systemGroundWords(room: EconomyCardRoom): string {
       : 'nothing to land on among its known bodies';
   const has = `${all ? 'the whole system has' : 'the bodies known so far have'} room for ${groundTotalWords(room)}`;
   if (room.landable_bodies === 1)
-    return `${has}, all on the one landable body (predicted)`;
+    return `${has}, all on the one landable body: our guess`;
   const each = room.ground_slots / room.landable_bodies;
-  return `${has} in total, across ${figure(room.landable_bodies)} landable bodies (${each < 1 ? 'fewer than 1' : `about ${figure(Math.round(each))}`} each, predicted)`;
+  return `${has} in total, across ${figure(room.landable_bodies)} landable bodies (${each < 1 ? 'fewer than 1' : `about ${figure(Math.round(each))}`} each): our guess`;
 }
 
 /** "81 or more ground builds": the system's, all its bodies together. */
@@ -548,7 +535,7 @@ export function landableWords(room: EconomyCardRoom): string {
     return room.bodies_known === 1
       ? 'It cannot be landed on.'
       : 'None of them can be landed on.';
-  return `${sentence(systemGroundWords(room))} The prediction is this site's; the game is the only sure source.`;
+  return `${sentence(systemGroundWords(room))} Count them in the game.`;
 }
 
 /** What put a system below the one before it, where the rules call them equal. */
@@ -583,18 +570,19 @@ type Asked = Readonly<{ economies: readonly string[]; order: string }>;
 /** The results' heading. */
 export function economyHeading(asked: Asked, nearName: string | null): string {
   const named = economiesLabel(asked.economies);
-  if (nearName) return named ? `${named} near ${nearName}` : `Near ${nearName}`;
-  return named ? `Best for ${named}` : 'Most room to build';
+  if (!named) return nearName ? `Near ${nearName}` : 'Most ground to build on';
+  return `${named}${nearName ? ` near ${nearName}` : ''}: ${
+    asked.economies.length === 1 && asked.order !== 'purest'
+      ? 'highest number'
+      : 'cleanest market'
+  }`;
 }
 
-/** How an answer's systems are ordered, in a few words. */
+/** How an answer's systems are ordered, in a few words: nothing where the heading
+ * has said it. */
 export function orderWords(asked: Asked): string {
-  const named = economiesLabel(asked.economies);
-  if (asked.economies.length > 1) return `best body for ${named} first`;
-  if (asked.economies.length === 1)
-    return asked.order === 'purest'
-      ? `${named} ports with the fewest third economies first`
-      : `strongest ${named} body first`;
+  if (asked.economies.length > 1) return 'one body for both';
+  if (asked.economies.length === 1) return '';
   return asked.order === 'nearest'
     ? 'nearest first'
     : 'most ground slots first';
@@ -619,14 +607,15 @@ export function scopeWords(asked: {
   claimable?: boolean;
 }): string {
   const order = orderWords(asked);
+  const then = order && ` · ${order}`;
   const only = asked.claimable ? ' · only what can be claimed now' : '';
   if (asked.near)
-    return `Within ${figure(asked.near.radius)} ly of ${asked.near.name}${only} · ${order}`;
+    return `Within ${figure(asked.near.radius)} ly of ${asked.near.name}${only}${then}`;
   const reach = `Up to ${figure(asked.reach)} ly from where people live${only}`;
-  if (asked.depth === null) return `${reach} · ${order}`;
+  if (asked.depth === null) return `${reach}${then}`;
   const filters = asked.filtered ? ', then your body filters' : '';
   return asked.economies.length
-    ? `${reach} · the best ${figure(asked.depth)} for ${economiesLabel(asked.economies)}${filters} · ${order}`
+    ? `${reach} · the best ${figure(asked.depth)} for ${economiesLabel(asked.economies)}${filters}${then}`
     : `${reach} · the ${figure(asked.depth)} systems with the most ground slots${filters}`;
 }
 
@@ -643,8 +632,8 @@ export function keyWords(
     asked === 0
       ? 'Each result names its strongest economies, and the body where each does best.'
       : asked === 1
-        ? 'Each result names the body where the economy does best.'
-        : 'Each result names the one body that suits both economies best.';
+        ? 'Each result names the body to build at, and what a port there is from day one.'
+        : 'Each result names one body for both economies.';
   const slots = asked > 1 ? 'the economy is given' : 'it has';
   return `${names} "Up to" is what a port there starts with, plus a facility on every ground slot ${slots}. Your first port's place is fixed by the game: the flag in the system map.`;
 }
@@ -738,17 +727,22 @@ export const HOW_TO_READ: readonly { lead: string; words: string }[] = [
   {
     lead: 'The gauge',
     words:
-      'is how far the economy can be built up there ("up to"). With no economy chosen, or where every result comes to the same, it is the ground slots in the system.',
+      'is how strong the economy gets with every ground slot of that body built. With no economy chosen, or where every result comes to the same, it is the ground slots in the whole system.',
   },
   {
     lead: 'The words.',
     words:
-      'In colour, the economy; then the body to build at, and what else a port there would have.',
+      'The economy, the body to build at, and what a port there is from day one. Green: it is what you asked for at once. Amber: it starts as something else.',
   },
   {
-    lead: 'The bars',
+    lead: 'The blocks',
     words:
-      'compare the results on this page. The pale one is how far the body is from where you arrive: shorter is better.',
+      'on the first result: what the port starts with, then one for each build on the ground.',
+  },
+  {
+    lead: 'The order.',
+    words:
+      'Where two results are level, what each build adds, how clean the market is and how many bodies are known decide.',
   },
   {
     // Named as the key on each result is: "Press it" did not say what.
@@ -803,6 +797,8 @@ export function summaryPlaces(
       continue;
     }
     const upTo = pick.numbers[0]?.ground_part ?? 0;
+    // "High Tech up to 0%" is no reason to go anywhere.
+    if (upTo <= 0) continue;
     const previous = here?.items[here.items.length - 1];
     if (here && previous && pick.level_with_previous && previous.upTo === upTo)
       here.items[here.items.length - 1] = {
@@ -840,11 +836,11 @@ export function summaryWords(
  * the picker's words. (tests/test_find_card.py checks that none is missing.)
  */
 export const PICKER_HELP = {
-  pair: 'Find looks for one body that suits both, with the fewest other economies at its port.',
+  pair: 'Find looks for one body that suits both, with the cleanest market.',
   nearest:
-    'Find looks for the body that suits it best. With any economy, it lists the nearest systems.',
+    'What the port is to sell. With any economy, Find lists the nearest systems.',
   ground_slots:
-    'Find looks for the body that suits it best. With any economy, it lists the systems with the most ground slots.',
+    'What the port is to sell. With any economy, Find lists the systems with the most ground to build on.',
 } as const;
 
 // -- "Why here?": its answer in short ------------------------------------------------------------
@@ -940,7 +936,7 @@ export function buildWords(
   return [
     ground.length ? `${port}, and put ${inWords(ground, 'and')}.` : `${port}.`,
     ...(without.length && pick.body.ground_slots == null
-      ? ['Its ground slots could not be predicted, so none is counted.']
+      ? ['We could not guess its ground slots, so none is counted.']
       : without.map(
           (numbers) =>
             `${noSlotWords(numbers.economy)}${numbers.port_starts_with > 0 ? ': it is only what the port starts with' : ''}.`,
@@ -1105,7 +1101,7 @@ export function watchOut(pick: EconomyCardPick): WhyPoint[] {
   if (body.is_landable === true && body.ground_slots == null)
     points.push({
       key: 'slots',
-      words: 'Its ground slots could not be predicted: none is counted.',
+      words: 'We could not guess its ground slots: none is counted.',
       ofBody: true,
     });
   const old = oldScanWords({
@@ -1152,10 +1148,23 @@ const UNKNOWN_BRIEF: Readonly<Record<string, string>> = {
   tidal_lock: 'Tidal lock is not known. Locked would be worse for farms.',
 };
 
-/** A rule as "Why here?" lists it. */
-export function ruleWords(rule: EconomyRule): string {
-  const pages = pagesWords(rule.pages?.length ? rule.pages : null);
-  return `${ruleSaid(rule).statement}${pages ? ` (guide ${pages})` : ''}`;
+/** Where the numbers come from, in one sentence, with the pages of the rules that one
+ * card rests on: "pages 49 to 52 and 72". Empty where none of them has a page. */
+export function sourceWords(rules: readonly EconomyRule[]): string {
+  const pages = [
+    ...new Set(rules.flatMap((rule) => rule.pages ?? [])),
+  ].toSorted((one, other) => one - other);
+  if (!pages.length) return '';
+  const runs: [number, number][] = [];
+  for (const page of pages) {
+    const last = runs.at(-1);
+    if (last && page === last[1] + 1) last[1] = page;
+    else runs.push([page, page]);
+  }
+  const named = runs.map(([from, to]) =>
+    from === to ? `${from}` : `${from} to ${to}`,
+  );
+  return `The rules are from players' Colonisation Mega Guide, ${pages.length === 1 ? 'page' : 'pages'} ${inWords(named, 'and')}.`;
 }
 
 /** "body 16 i" for "HD 52057 16 i" of HD 52057, and "star A" for its stars, which

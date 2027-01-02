@@ -266,10 +266,14 @@ describe('"Why here?"', () => {
           oneBody &&
             picks.some((pick) => pick.numbers[0].ground_slots_used > 0),
         );
-        // What a number means is said once.
+        // What a number means stands where it is added up, and not on opening.
         expect(why.querySelectorAll('[data-why-number]')).toHaveLength(
-          picks.length ? 1 : 0,
+          picks.length,
         );
+        expect(onOpening(why)).not.toContain(NUMBER_WORDS);
+        // What a port there is from day one is right under what to build.
+        for (const verdict of why.querySelectorAll('[data-why-verdict]'))
+          expect(verdict.nextElementSibling).toHaveAttribute('data-port-start');
         // Short: at most 240 words an economy or pair, names counted too.
         expect(
           onOpening(why).match(/[^\s]*[\p{L}\d][^\s]*/gu)!.length /
@@ -335,49 +339,34 @@ describe('"Why here?"', () => {
     expect([first(), first(false), first(true)]).toEqual([true, true, false]);
   });
 
-  it('lists each rule the card cites once, in words, with its guide pages', () => {
+  it('says where the rules are from, with every page a cited one has, and no rule by its name', () => {
     for (const answer of answers)
       for (const system of answer.results) {
         const { why } = show(system, answer.economy);
-        const cited = new Set<string>();
-        for (const pick of system.card!.picks) {
-          for (const numbers of pick.numbers) {
-            for (const way of numbers.ways)
-              for (const id of way.rule_ids) cited.add(id);
-            for (const id of numbers.port_start?.rule_ids ?? []) cited.add(id);
-          }
-          for (const other of pick.also_at_that_port)
-            for (const id of other.rule_ids) cited.add(id);
-        }
-        // A system with no body to build on cites nothing, and lists nothing.
-        expect(cited.size > 0).toBe(system.card!.picks.length > 0);
-        if (cited.size === 0) {
-          expect(why.querySelector('.why-rules')).toBeNull();
-          cleanup();
-          continue;
-        }
-        const listed = [...why.querySelectorAll('[data-why-rule]')];
-        const ids = listed.map((rule) => rule.getAttribute('data-why-rule')!);
-        expect(new Set(ids).size).toBe(ids.length);
-        // Every rule a number cites is there, and the answer explains it.
-        for (const id of cited) expect(ids).toContain(id);
-        listed.forEach((rule, index) => {
-          const explained = answer.economy.rules[ids[index]];
-          // Each is headed by its id: the rules name each other by them.
-          expect(
-            said(rule).startsWith(
-              `${ids[index]} · ${ruleSaid(explained).title}.`,
-            ),
-          ).toBe(true);
-          expect(said(rule)).toContain(ruleSaid(explained).statement);
-          if (explained.pages?.length)
-            expect(said(rule)).toContain(
-              `(guide p. ${explained.pages.join(', ')})`,
-            );
-        });
-        expect(said(why.querySelector('.why-rules summary'))).toBe(
-          `The rules behind these numbers (${ids.length})`,
+        const pages = new Set<number>();
+        for (const pick of system.card!.picks)
+          for (const id of [
+            ...pick.numbers.flatMap((numbers) => [
+              ...numbers.ways.flatMap((way) => way.rule_ids),
+              ...(numbers.port_start?.rule_ids ?? []),
+            ]),
+            ...pick.also_at_that_port.flatMap((other) => other.rule_ids),
+          ])
+            for (const page of answer.economy.rules[id].pages ?? [])
+              pages.add(page);
+        const source = why.querySelector('[data-why-source]');
+        // A system with no body to build on rests on no rule.
+        expect(source !== null).toBe(system.card!.picks.length > 0);
+        // "pages 49 to 52 and 72": each page is in one of the runs.
+        const runs = [...said(source).matchAll(/(\d+)(?: to (\d+))?/gu)].map(
+          ([, from, to]) => [Number(from), Number(to ?? from)],
         );
+        for (const page of pages)
+          expect(
+            runs.some(([from, to]) => from <= page && page <= to),
+            `page ${page}`,
+          ).toBe(true);
+        expect(said(why)).not.toMatch(/RB-\d/u);
         cleanup();
       }
   });
@@ -547,7 +536,7 @@ describe('"Why here?" checked by hand', () => {
       for (const system of answer.results) {
         const { why } = show(system, answer.economy);
         const text = said(why);
-        // "That is 80% for the link, +40% for …": after what it comes to.
+        // "That is 80% for the build itself, +40% for …": after what it comes to.
         for (const [, comes, sum] of text.matchAll(
           /(\d+%)\. That is ((?:[^.;]|\.(?=\d))+?)[.;]/gu,
         )) {
@@ -613,7 +602,7 @@ describe('"Why here?" checked by hand', () => {
     );
     // The game's count of its bodies is not on record: 59 are known.
     expect(said(why.querySelector('[data-why-room]'))).toContain(
-      'The bodies known so far have room for 54 ground builds in total, across 41 landable bodies (about 1 each, predicted).',
+      'The bodies known so far have room for 54 ground builds in total, across 41 landable bodies (about 1 each): our guess.',
     );
   });
 
@@ -630,8 +619,8 @@ describe('"Why here?" checked by hand', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(said(why.querySelector('h3'))).toBe('Refinery at body 16 i');
     expect(lines(why, '[data-way]')).toEqual([
-      'On the ground: 120%. That is 80% for the link, +40% for major or pristine reserves in the system. Built as: Refinery hub.',
-      'A small port nested in orbit beside the main one: 80%. That is 40% for the link, +40% for major or pristine reserves in the system. A small port passes its economy on to the main one.',
+      'On the ground: 120%. That is 80% for the build itself, +40% for major or pristine reserves in the system. Built as: Refinery hub.',
+      'A small port nested in orbit beside the main one: 80%. That is 40% for the build itself, +40% for major or pristine reserves in the system. A small port passes its economy on to the main one.',
     ]);
     const text = said(why.querySelector('[data-why-economy="Refinery"]'));
     expect(text).toContain(
@@ -651,38 +640,29 @@ describe('"Why here?" checked by hand', () => {
       'No signals are on record for body 16 i: either it has none, or nobody has scanned it. The galaxy data cannot tell which. Biological and geological signals add economies to a port there and change what some facilities add, so scan it before you build.',
     );
     expect(said(why.querySelector('[data-why-room]'))).toBe(
-      "Room in the whole system: 81 or more ground builds, all bodies together Body 16 i has room for 7 or more ground builds (predicted). All 51 bodies known. The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range.",
+      'Room in the whole system: 81 or more ground builds, all bodies together Body 16 i has room for 7 or more ground builds: our guess, count them in the game. All 51 bodies known. The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each): our guess. Count them in the game. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range.',
     );
     // What "port starts with" is true of, with the guide's page.
     expect(said(why.querySelector('[data-why-colony-port]'))).toBe(
       '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with its own economy alone. The body can still add to it or take from it.',
     );
-    // The rules, each headed by the id the others name it by.
-    expect(lines(why, '[data-why-rule] strong')).toEqual([
-      'RB-0010 · Base inheritable economies by local body.',
-      'RB-0012 · Body economies and modifiers do not stack.',
-      'RB-0015 · Strong link base strength by facility tier.',
-      'RB-0017 · Strong links form only on the same body.',
-      'RB-0018 · Strong link modifiers by economy.',
-      'RB-0019 · Strong link modifier size: plus or minus 40%, applied per link, floor 10%.',
-      'RB-0020 · Several ports on one body: which port receives the links.',
-      'RB-0027 · Bodies that cannot carry geological or biological overrides.',
-      "RB-0028 · Modifiers also apply to a port's own economies.",
-    ]);
+    expect(said(why.querySelector('[data-why-source]'))).toMatch(
+      /^The rules are from players' Colonisation Mega Guide, pages [\d, toand]+\.$/u,
+    );
   });
 
   it('Refinery at a glance: all that is said on opening', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(onOpening(why)).toBe(
-      `Refinery at body 16 i Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. Your first port goes where the game's flag stands: see the system map. If that is not body 16 i, build this one second. Body 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 140% 100% from the body +40% rich reserves + 7 ground builds on this body × 120% 80% before bonuses +40% rich reserves = up to 980% ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
+      `Refinery at body 16 i Build your port at body 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. A Refinery port from day one, a clean market Your first port goes where the game's flag stands: see the system map. If that is not body 16 i, build this one second. Body 16 i has room for 7 or more ground builds: our guess, count them in the game. Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. How the 980% adds up More about this body and port Room in the whole system: 81 or more ground builds, all bodies together ${said(why.querySelector('[data-why-source]'))}`,
     );
   });
 
   it('Agriculture where the port has two more economies', () => {
     const why = whyOf('agriculture-near-sol', 'HIP 40136');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 80%. That is 40% for the link, +40% for biological signals on the body. Built as: Space farm.',
-      'On the ground: 120%. That is 80% for the link, +40% for biological signals on the body. Built as: large agriculture settlement.',
+      'In orbit: 80%. That is 40% for the build itself, +40% for biological signals on the body. Built as: Space farm.',
+      'On the ground: 120%. That is 80% for the build itself, +40% for biological signals on the body. Built as: large agriculture settlement.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
       'Extraction 140%. That is 100% from the body, +40% for major or pristine reserves in the system. It would sit second, which does no harm.',
@@ -720,7 +700,7 @@ describe('"Why here?" checked by hand', () => {
       "Up to 620%: the port's 140%, plus 4 × 120% for a facility on its share of the ground slots at body 2 (4).",
     );
     expect(lines(why, '[data-why-economy="Industrial"] [data-way]')[0]).toBe(
-      'On the ground: 120%. That is 80% for the link, +40% for major or pristine reserves in the system. Built as: Industrial hub or large industrial settlement.',
+      'On the ground: 120%. That is 80% for the build itself, +40% for major or pristine reserves in the system. Built as: Industrial hub or large industrial settlement.',
     );
   });
 
@@ -763,7 +743,7 @@ describe('"Why here?" checked by hand', () => {
     // nothing to land on its "up to" is 0.0, which is not all there is.
     const hightech = said(why.querySelector('[data-why-economy="HighTech"]'));
     expect(hightech).toContain(
-      'In orbit: 80%. That is 80% for the link. Built as: Medical installation or Research station.',
+      'In orbit: 80%. That is 80% for the build itself. Built as: Medical installation or Research station.',
     );
     expect(hightech).toContain(
       'A port here starts with 0%. This body does not give a port High Tech; facilities bring it.',
@@ -779,7 +759,7 @@ describe('"Why here?" checked by hand', () => {
   it('a water world: four bonuses, each with its page, and what big ports hold there', () => {
     const why = whyOf('tourism-purest-band', 'Eol Prou PX-U e2-1579');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 240%. That is 80% for the link, +40% for a black hole in the system, +40% for orbiting a water world, +40% for a white dwarf in the system, +40% for a neutron star in the system. Built as: Space bar or Tourist installation.',
+      'In orbit: 240%. That is 80% for the build itself, +40% for a black hole in the system, +40% for orbiting a water world, +40% for a white dwarf in the system, +40% for a neutron star in the system. Built as: Space bar or Tourist installation.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
       'Agriculture 140%. That is 100% from the body, +40% for orbiting a water world. It would sit second, which does no harm.',
@@ -792,7 +772,7 @@ describe('"Why here?" checked by hand', () => {
   it('a system with bodies nobody has found yet', () => {
     const why = whyOf('agriculture-near-colonia', 'Eol Prou WY-P c6-0');
     expect(said(why.querySelector('[data-why-room]'))).toContain(
-      "51 of 56 bodies known. The bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted). The prediction is this site's; the game is the only sure source.",
+      '51 of 56 bodies known. The bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each): our guess. Count them in the game.',
     );
   });
 

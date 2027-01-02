@@ -284,7 +284,7 @@ describe('comparison panel', () => {
     await waitFor(() => expect(row).toHaveTextContent('Somebody lives here'));
     expect(
       within(row).getByRole('button', {
-        name: 'Not yet: at least 8 claims in a row',
+        name: 'Too far to claim: 7+ colonies first',
       }),
     ).toBeInTheDocument();
     expect(getCanClaim).toHaveBeenCalledOnce();
@@ -296,7 +296,7 @@ describe('comparison panel', () => {
     // Only the links to other sites are under it all.
     expect(labels.at(-1)).toBe('Elsewhere');
     expect((await readCsv()).split('\r\n')[1]).toBe(
-      '"Can I claim it?","Somebody lives here","Not yet: at least 8 claims in a row, nearest seller 114 ly away"',
+      '"Can I claim it?","Somebody lives here","Too far to claim: 7+ colonies first, nearest seller 114 ly away"',
     );
   });
 
@@ -622,13 +622,13 @@ describe('comparison panel', () => {
       props: { asked: { economies: ['Extraction'], order: 'purest' } },
     });
     await waitFor(() =>
-      expect(metricRow(/^Extraction, purest$/)).toHaveTextContent(
+      expect(metricRow(/^Extraction, cleanest market$/)).toHaveTextContent(
         '740% at body 7',
       ),
     );
     expect(lastAsked()).toEqual({ economies: ['Extraction'], order: 'purest' });
     const chosen = screen.getByRole('combobox', { name: 'Compare for' });
-    expect(chosen).toHaveDisplayValue('Extraction, purest');
+    expect(chosen).toHaveDisplayValue('Extraction, cleanest market');
     await fireEvent.change(chosen, { target: { value: 'Extraction' } });
     await waitFor(() =>
       expect(metricRow(/^Extraction$/)).toHaveTextContent('999% at body 6'),
@@ -677,7 +677,7 @@ describe('comparison panel', () => {
       { timeout: 3_000 },
     );
     expect(within(economy).getAllByRole('cell')[0]).toHaveTextContent(
-      'No facts kept',
+      'We have no economy figures for this one',
     );
     const calls = vi.mocked(getSystemEconomies).mock.calls.length;
     answerRecorded();

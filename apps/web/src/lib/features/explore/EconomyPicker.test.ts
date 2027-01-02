@@ -116,8 +116,12 @@ describe('the economy picker', () => {
   it('offers Strongest and Purest for one economy, one click apart', async () => {
     const { onchange, rerender } = picker(['Refinery']);
     const group = screen.getByRole('group', { name: 'Which systems first' });
-    const strongest = within(group).getByRole('button', { name: 'Strongest' });
-    const purest = within(group).getByRole('button', { name: 'Purest' });
+    const strongest = within(group).getByRole('button', {
+      name: 'Highest number',
+    });
+    const purest = within(group).getByRole('button', {
+      name: 'Cleanest market',
+    });
     expect(strongest).toHaveAttribute('aria-pressed', 'true');
     expect(purest).toHaveAttribute('aria-pressed', 'false');
     expect(await help('Show first')).toBe(GLOSSARY['show-first'].says);

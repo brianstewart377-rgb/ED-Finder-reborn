@@ -60,6 +60,10 @@
       .map((place) => ({ place, by: runBy(place, now, $followedFactions) }))
       .sort((one, other) => Number(other.by.yours) - Number(one.by.yours)),
   );
+  /** So many before "Show all": in the bubble there can be twenty. */
+  const FIRST_FEW = 3;
+  let all = $state(false);
+  const shown = $derived(all ? others : others.slice(0, FIRST_FEW));
   const first = $derived(runBy(here, now, $followedFactions));
   const more = $derived(answer.data?.more ?? 0);
 </script>
@@ -99,7 +103,7 @@
 </span>
 {#if others.length}
   <span class="quiet others-head" id={`others-${system}`}
-    >Also in reach, the nearest of each faction</span
+    >Whoever runs the station will run your colony. Others in reach:</span
   >
   <span
     class="others"
@@ -107,7 +111,7 @@
     aria-labelledby={`others-${system}`}
     data-claim-others
   >
-    {#each others as { place, by }, at (at)}
+    {#each shown as { place, by }, at (at)}
       {@const { seller: other } = place}
       {@const name = other.system_name ?? `System ${other.system_id64}`}
       {@const near = other.system_id64 === seller.system_id64}
@@ -151,7 +155,11 @@
       </span>
     {/each}
   </span>
-  {#if more > 0}<span class="quiet">And {figure(more)} more.</span>{/if}
+  {#if others.length > shown.length}<button
+      type="button"
+      class="all"
+      onclick={() => (all = true)}>Show all {figure(others.length)}</button
+    >{:else if more > 0}<span class="quiet">And {figure(more)} more.</span>{/if}
 {/if}
 
 <style>
@@ -181,6 +189,18 @@
   .others strong {
     color: var(--title);
     font-size: 0.85rem;
+  }
+  .all {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    font-size: 0.82rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    cursor: pointer;
   }
   .others .yours strong {
     color: var(--ok);

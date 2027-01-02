@@ -92,6 +92,8 @@ export const SAVED_ROW = 'Saved on';
 export const NOTE_ROW = 'Your note';
 export const STRONGEST_ROW = 'Strongest economy';
 const LOADING = 'Loading…';
+/** Said once for a system, and not in each of its rows. */
+const NO_FIGURES = 'We have no economy figures for this one';
 
 function finite(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -405,7 +407,7 @@ function economyRows(
     return known.state === 'loading'
       ? LOADING
       : known.state === 'unknown'
-        ? 'No facts kept'
+        ? NO_FIGURES
         : UNKNOWN;
   };
   /** Of one of the seven economies, by itself; or, with none, what is looked
@@ -469,7 +471,7 @@ function economyRows(
     const byItsCard = needsItsCard(looking) && isAsked(economy);
     const row = numeric(
       byItsCard && !pair
-        ? `${economyLabel(economy)}, purest`
+        ? `${economyLabel(economy)}, cleanest market`
         : economyLabel(economy),
       (entry) => upTo(entry, economy),
       (value, entry) => {
@@ -553,7 +555,7 @@ function economyRows(
               (other) =>
                 `${economyLabel(other.economy)} ${economyPercent(other.value)}`,
             )
-            .join(', ') || 'Nothing: pure'
+            .join(', ') || 'Nothing: a clean market'
         );
       }),
     ];
@@ -591,7 +593,7 @@ function economyRows(
       better,
     ),
   ).map((row) => ({ ...row, asSaved: true as const }));
-  return [
+  const rows = [
     ...chosen,
     ...distanceRow(entries, from, numeric),
     numeric(
@@ -637,7 +639,20 @@ function economyRows(
     ...ECONOMY_NAMES.filter((economy) => !asked.includes(economy)).map(
       (economy) => ({ ...economyRow(economy), aside: true as const }),
     ),
-  ].filter(known);
+  ];
+  const said = new Set<number>();
+  return rows
+    .map((row) => ({
+      ...row,
+      cells: row.cells.map((cell, at) => {
+        if (cell.display !== NO_FIGURES || !said.has(at)) {
+          if (cell.display === NO_FIGURES) said.add(at);
+          return cell;
+        }
+        return { ...cell, display: '', csvValue: '' };
+      }),
+    }))
+    .filter(known);
 }
 
 /** From where the searches were made, when that was one place for all of them;

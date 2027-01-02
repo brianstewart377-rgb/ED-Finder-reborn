@@ -11,20 +11,12 @@
   import Badge from '$lib/components/kit/Badge.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
-  import StatBar from '$lib/components/kit/StatBar.svelte';
   import type { ClaimLine } from '$lib/features/claims/can-claim';
   import CanClaim from '$lib/features/claims/CanClaim.svelte';
-  import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import EconomySummary from './EconomySummary.svelte';
   import FigureRow from './FigureRow.svelte';
-  import {
-    arrivalOf,
-    barsOf,
-    dialsOf,
-    SLOTS,
-    type PageFigures,
-  } from './result-figures';
+  import { dialsOf, factsOf, SLOTS, type PageFigures } from './result-figures';
   import { starClassLabel } from './star-label';
   import StrengthBar from './StrengthBar.svelte';
   import SystemTile from './SystemTile.svelte';
@@ -89,14 +81,13 @@
       : (system.main_star_type ?? '').replace(/ star$/iu, ''),
   );
   const dials = $derived(dialsOf(system, context, page, best));
-  const bars = $derived(barsOf(system, page, page.bySlots));
   const only = $derived(
     system.card?.picks.length === 1 && system.card.picks[0].numbers.length === 1
       ? system.card.picks[0].numbers[0]
       : null,
   );
-  // The best one has the same figures large, but for the gauge's own.
-  const figures = $derived(barsOf(system, page, dials[0]?.label === SLOTS));
+  // What the gauge says is not said again beside it.
+  const facts = $derived(factsOf(system, dials[0]?.label === SLOTS));
 </script>
 
 {#snippet mine()}
@@ -117,6 +108,7 @@
     {best}
     {picked}
     {number}
+    level={best || context.order === 'nearest' ? 2 : 3}
     class="result-tile"
   >
     {#snippet under()}
@@ -147,23 +139,28 @@
     {/snippet}
     {#if best}
       <div class="marks">
-        <CanClaim line={claim} {name} whole /><LongFlight
-          ls={arrivalOf(system)}
-        />
+        <CanClaim line={claim} {name} whole />
       </div>
       <EconomySummary {system} {context} explain />
       {@render mine()}
-      {#if only}<StrengthBar numbers={only} />{/if}
-      <FigureRow {figures} />
+      {#if only}<div class="blocks"><StrengthBar numbers={only} /></div>{/if}
+      <FigureRow figures={facts} />
     {:else}
       <div class="stack">
         <div class="marks">
-          <CanClaim line={claim} {name} /><LongFlight ls={arrivalOf(system)} />
+          <CanClaim line={claim} {name} />
         </div>
         <div class="screen">
           <EconomySummary {system} {context} />
           {@render mine()}
-          {#each bars as bar (bar.label)}<StatBar {...bar} />{/each}
+          <dl class="facts">
+            {#each facts as fact (fact.label)}
+              <div class:care={fact.care}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.text}</dd>
+              </div>
+            {/each}
+          </dl>
         </div>
       </div>
     {/if}
@@ -233,9 +230,9 @@
     align-items: center;
     gap: 0.3rem 0.5rem;
   }
-  /* In a narrow card, whether it can be claimed is mostly two rows of words,
-     and "A long flight in" a row of its own under it. They have that room before
-     the answer is there: the systems below would sink as it comes. */
+  /* In a narrow card, whether it can be claimed is mostly two rows of words. They
+     have that room before the answer is there: the systems below would sink as it
+     comes. */
   .best .marks {
     container: claim-line / inline-size;
   }
@@ -256,6 +253,17 @@
     gap: 0.5rem;
     min-width: 0;
     height: 100%;
+  }
+  .blocks {
+    display: grid;
+    gap: 0.35rem;
+  }
+  /* On a phone the whole of the first system is on the first screen: these are in
+     "Why here?" too. */
+  @container found (max-width: 40rem) {
+    .blocks {
+      display: none;
+    }
   }
   .counted {
     margin: 0;
@@ -279,7 +287,6 @@
     }
   }
   .screen {
-    --stat-bar-name: 7.2rem;
     display: grid;
     align-content: start;
     gap: 0.35rem;
@@ -289,8 +296,28 @@
     background: var(--well-face);
     box-shadow: var(--shadow-well);
   }
-  .screen > :global([data-economy-summary]) {
-    margin-bottom: 0.15rem;
+  .facts {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+  .facts dt {
+    color: var(--text-muted);
+  }
+  .facts dd {
+    margin: 0;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .facts .care :is(dt, dd) {
+    color: var(--warn);
   }
   /* The whole card presses "Why here?"; what else is on it stays its own. */
   .economy-result :global(.result-tile) {

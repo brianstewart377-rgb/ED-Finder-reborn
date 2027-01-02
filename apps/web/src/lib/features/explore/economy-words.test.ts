@@ -1,6 +1,10 @@
 import { economyPercent } from '$lib/features/plan/economy-presentation';
 import { describe, expect, it } from 'vitest';
-import type { EconomyCardPick, EconomySystem } from '$lib/api/client';
+import type {
+  EconomyCardPick,
+  EconomyRule,
+  EconomySystem,
+} from '$lib/api/client';
 import {
   hd52057,
   RECORDED_NAMES,
@@ -43,7 +47,6 @@ import {
   orderWords,
   otherBrief,
   outOfStepWords,
-  pagesWords,
   placeWords,
   populationWords,
   reserveRangeWords,
@@ -52,6 +55,7 @@ import {
   scopeWords,
   signalsWords,
   signedPercent,
+  sourceWords,
   SPECIALISED_PORT_WORDS,
   summaryPlaces,
   systemGroundWords,
@@ -106,14 +110,20 @@ describe('numbers and lists, as the guide writes them', () => {
     expect(economiesLabel(['HighTech', 'Tourism'])).toBe('High Tech + Tourism');
   });
 
-  it('names guide pages, and nothing where there are none', () => {
-    expect(pagesWords([56])).toBe('p. 56');
-    expect(pagesWords([88, 93])).toBe('p. 88, 93');
-    expect([pagesWords([]), pagesWords(null), pagesWords(undefined)]).toEqual([
-      '',
-      '',
-      '',
-    ]);
+  it('says where the rules are from, each page once, and nothing without pages', () => {
+    const rule = (id: string, pages: number[] | null) =>
+      ({ id, title: '', statement: '', pages }) as unknown as EconomyRule;
+    expect(
+      sourceWords([
+        rule('RB-0015', [50, 49]),
+        rule('RB-0018', [72, 51, 50]),
+        rule('RB-0012', null),
+      ]),
+    ).toBe(
+      "The rules are from players' Colonisation Mega Guide, pages 49 to 51 and 72.",
+    );
+    expect(sourceWords([rule('RB-0012', [56])])).toContain('Guide, page 56.');
+    expect(sourceWords([rule('RB-0012', null)])).toBe('');
   });
 });
 
@@ -145,10 +155,10 @@ describe('bodies', () => {
       ground_slots_at_limit: false,
     } as const;
     expect(groundSlotsWords(body)).toBe(
-      'Sol 9 has room for 3 ground builds (predicted)',
+      'Sol 9 has room for 3 ground builds: our guess, count them in the game',
     );
     expect(groundSlotsWords({ ...body, ground_slots: 1 })).toBe(
-      'Sol 9 has room for 1 ground build (predicted)',
+      'Sol 9 has room for 1 ground build: our guess, count them in the game',
     );
     // The slot rule stops at 7; the guide says a few bodies have more.
     expect(
@@ -157,9 +167,11 @@ describe('bodies', () => {
         ground_slots: 7,
         ground_slots_at_limit: true,
       }),
-    ).toBe('Sol 9 has room for 7 or more ground builds (predicted)');
+    ).toBe(
+      'Sol 9 has room for 7 or more ground builds: our guess, count them in the game',
+    );
     expect(groundSlotsWords({ ...body, ground_slots: null })).toBe(
-      'room for ground builds at Sol 9 not predicted',
+      'not known how much room for ground builds Sol 9 has: count it in the game',
     );
     expect(groundSlotsWords({ ...body, is_landable: false })).toBe(
       'Sol 9 has nothing to land on',
@@ -178,7 +190,7 @@ describe('bodies', () => {
       // The body is named beside every number.
       expect(words).toContain(pick.body.name);
       expect(words.replace(pick.body.name, 'It')).toMatch(
-        /^(It has room for \d+( or more)? ground builds? \(predicted\)|It has nothing to land on|room for ground builds at It not predicted|not known whether It can be landed on)$/u,
+        /^(It has room for \d+( or more)? ground builds?: our guess, count them in the game|It has nothing to land on|not known how much room for ground builds It has: count it in the game|not known whether It can be landed on)$/u,
       );
     }
   });
@@ -254,14 +266,14 @@ describe('how a number is made up', () => {
       for (const numbers of pick.numbers)
         for (const way of numbers.ways) {
           ways += 1;
-          const sum = itemSum(way, 'for the link');
+          const sum = itemSum(way, 'for the build itself');
           expect(
-            sum.startsWith(`${economyPercent(way.base)} for the link`),
+            sum.startsWith(`${economyPercent(way.base)} for the build itself`),
           ).toBe(true);
           for (const modifier of way.modifiers)
             expect(sum).toContain(modifierWords(modifier));
-          // Raised to the least a link can be: the words say so.
-          expect(sum.includes('the least a link can be')).toBe(way.floored);
+          // Raised to the least a build can add: the words say so.
+          expect(sum.includes('the least a build can add')).toBe(way.floored);
           if (!way.floored)
             expect(
               way.base + way.modifiers.reduce((all, one) => all + one.delta, 0),
@@ -624,8 +636,8 @@ describe("the system's room, and its place in the list", () => {
             ? /^nothing to land on in the system$/u
             : /^nothing to land on among its known bodies$/u
           : all
-            ? /^the whole system has room for [\d,]+( or more)? ground builds?(, all on the one landable body \(predicted\)| in total, across \d+ landable bodies \((about \d+|fewer than 1) each, predicted\))$/u
-            : /^the bodies known so far have room for [\d,]+( or more)? ground builds?(, all on the one landable body \(predicted\)| in total, across \d+ landable bodies \((about \d+|fewer than 1) each, predicted\))$/u,
+            ? /^the whole system has room for [\d,]+( or more)? ground builds?(, all on the one landable body: our guess| in total, across \d+ landable bodies \((about \d+|fewer than 1) each\): our guess)$/u
+            : /^the bodies known so far have room for [\d,]+( or more)? ground builds?(, all on the one landable body: our guess| in total, across \d+ landable bodies \((about \d+|fewer than 1) each\): our guess)$/u,
       );
       const orbital = orbitalWords(room);
       if (room.orbital_slots)
@@ -643,27 +655,27 @@ describe("the system's room, and its place in the list", () => {
   it('says of a system only what its known bodies can tell', () => {
     // Every body known: HD 52057, 51 of 51.
     expect(roomLines(roomOf('HD 52057'))).toEqual([
-      'On the ground: the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted).',
+      'On the ground: the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each): our guess.',
       'In orbit: probably 58 to 77 orbital slots across these 51 bodies. Check each body in the game.',
     ]);
     expect(landableWords(roomOf('HD 52057'))).toBe(
-      "The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source.",
+      'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each): our guess. Count them in the game.',
     );
     // Five bodies nobody has found yet: Eol Prou WY-P c6-0, 51 of 56.
     const partly = roomOf('Eol Prou WY-P c6-0');
     expect(roomLines(partly)).toEqual([
-      'On the ground: the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted).',
+      'On the ground: the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each): our guess.',
       'In orbit: probably 58 to 77 orbital slots across these 51 bodies. Check each body in the game.',
       'Only 51 of its 56 bodies are known, so it may be better than this.',
     ]);
     expect(landableWords(partly)).toBe(
-      "The bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted). The prediction is this site's; the game is the only sure source.",
+      'The bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each): our guess. Count them in the game.',
     );
     // The game's count is not on record: Eol Prou NH-V d2-183, 44 known.
     const uncounted = roomOf('Eol Prou NH-V d2-183');
     expect(uncounted.bodies_total).toBeNull();
     expect(roomLines(uncounted)).toEqual([
-      'On the ground: the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each, predicted).',
+      'On the ground: the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each): our guess.',
       'In orbit: probably 50 to 67 orbital slots across these 44 bodies. Check each body in the game.',
     ]);
     // Two stars and nothing else: Charick Drift, 2 of 2.
@@ -687,7 +699,7 @@ describe("the system's room, and its place in the list", () => {
       'Only 1 of its 9 bodies is known, so it may be better than this.',
     ]);
     expect(landableWords({ ...one, landable_bodies: 1, ground_slots: 3 })).toBe(
-      "The whole system has room for 3 ground builds, all on the one landable body (predicted). The prediction is this site's; the game is the only sure source.",
+      'The whole system has room for 3 ground builds, all on the one landable body: our guess. Count them in the game.',
     );
     expect(
       systemGroundWords({
@@ -697,18 +709,18 @@ describe("the system's room, and its place in the list", () => {
         ground_slots_at_limit: true,
       }),
     ).toBe(
-      'the whole system has room for 7 or more ground builds, all on the one landable body (predicted)',
+      'the whole system has room for 7 or more ground builds, all on the one landable body: our guess',
     );
     expect(
       systemGroundWords({ ...one, landable_bodies: 1, ground_slots: 1 }),
     ).toBe(
-      'the whole system has room for 1 ground build, all on the one landable body (predicted)',
+      'the whole system has room for 1 ground build, all on the one landable body: our guess',
     );
     // Fewer slots than bodies: no average of nought.
     expect(
       systemGroundWords({ ...one, landable_bodies: 3, ground_slots: 2 }),
     ).toBe(
-      'the whole system has room for 2 ground builds in total, across 3 landable bodies (fewer than 1 each, predicted)',
+      'the whole system has room for 2 ground builds in total, across 3 landable bodies (fewer than 1 each): our guess',
     );
   });
 
@@ -743,25 +755,31 @@ describe('the search, in words', () => {
   it('heads the results by what was asked for and where', () => {
     const one = { economies: ['Refinery'], order: 'strongest' };
     const pair = { economies: ['HighTech', 'Tourism'], order: 'pair' };
-    expect(economyHeading(one, 'Sol')).toBe('Refinery near Sol');
-    expect(economyHeading(pair, 'Sol')).toBe('High Tech + Tourism near Sol');
+    expect(economyHeading(one, 'Sol')).toBe(
+      'Refinery near Sol: highest number',
+    );
+    expect(economyHeading(pair, 'Sol')).toBe(
+      'High Tech + Tourism near Sol: cleanest market',
+    );
     expect(economyHeading({ economies: [], order: 'nearest' }, 'Sol')).toBe(
       'Near Sol',
     );
-    expect(economyHeading(one, null)).toBe('Best for Refinery');
-    expect(economyHeading(pair, null)).toBe('Best for High Tech + Tourism');
+    expect(economyHeading(one, null)).toBe('Refinery: highest number');
+    expect(economyHeading(pair, null)).toBe(
+      'High Tech + Tourism: cleanest market',
+    );
     expect(economyHeading({ economies: [], order: 'ground_slots' }, null)).toBe(
-      'Most room to build',
+      'Most ground to build on',
     );
   });
 
   it('says above the results what each card names and what "up to" counts', () => {
     expect(keyWords({ economies: ['Refinery'] })).toBe(
-      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
+      'Each result names the body to build at, and what a port there is from day one. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
     // A pair is built at one body, and its ground slots are shared out.
     expect(keyWords({ economies: ['Industrial', 'Refinery'] })).toBe(
-      'Each result names the one body that suits both economies best. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given. Your first port\'s place is fixed by the game: the flag in the system map.',
+      'Each result names one body for both economies. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
     expect(keyWords({ economies: [] })).toBe(
       'Each result names its strongest economies, and the body where each does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
@@ -769,15 +787,16 @@ describe('the search, in words', () => {
   });
 
   it('says how the systems are ordered', () => {
+    // The heading has said it of one economy, and of a pair.
     expect(orderWords({ economies: ['Refinery'], order: 'strongest' })).toBe(
-      'strongest Refinery body first',
+      '',
     );
     // Purest is the fewest economies in third place or lower. A second one
     // does no harm, so a port with one is level with a pure market: of the
     // ten recorded Refinery results in that order, none is a pure market.
-    expect(orderWords({ economies: ['Refinery'], order: 'purest' })).toBe(
-      'Refinery ports with the fewest third economies first',
-    );
+    expect(
+      economyHeading({ economies: ['Refinery'], order: 'purest' }, null),
+    ).toBe('Refinery: cleanest market');
     const purest = recorded('refinery-purest-near-sol');
     expect(
       purest.results.map((system) =>
@@ -786,7 +805,7 @@ describe('the search, in words', () => {
     ).toEqual(Array.from({ length: 10 }, () => ['second']));
     expect(
       orderWords({ economies: ['HighTech', 'Tourism'], order: 'pair' }),
-    ).toBe('best body for High Tech + Tourism first');
+    ).toBe('one body for both');
     expect(orderWords({ economies: [], order: 'nearest' })).toBe(
       'nearest first',
     );
@@ -807,19 +826,19 @@ describe('the search, in words', () => {
         depth: null,
         filtered: true,
       }),
-    ).toBe('Within 250 ly of Sol · strongest Refinery body first');
+    ).toBe('Within 250 ly of Sol');
     // Across the band, the list's depth is said once an answer has given it.
     expect(scopeWords({ ...refinery, ...band, depth: null })).toBe(
-      'Up to 250 ly from where people live · strongest Refinery body first',
+      'Up to 250 ly from where people live',
     );
     expect(scopeWords({ ...refinery, ...band })).toBe(
-      'Up to 250 ly from where people live · the best 20,000 for Refinery · strongest Refinery body first',
+      'Up to 250 ly from where people live · the best 20,000 for Refinery',
     );
     // Body filters thin the list after it is read: said, where they are on.
     expect(
       scopeWords({ ...refinery, ...band, reach: 500, filtered: true }),
     ).toBe(
-      'Up to 500 ly from where people live · the best 20,000 for Refinery, then your body filters · strongest Refinery body first',
+      'Up to 500 ly from where people live · the best 20,000 for Refinery, then your body filters',
     );
     expect(
       scopeWords({
@@ -907,9 +926,7 @@ describe('the search, in words', () => {
         depth: null,
         filtered: false,
       }),
-    ).toBe(
-      'Within 100 ly of Sol · only what can be claimed now · strongest Refinery body first',
-    );
+    ).toBe('Within 100 ly of Sol · only what can be claimed now');
     expect(
       scopeWords({
         ...refinery,
@@ -919,7 +936,7 @@ describe('the search, in words', () => {
         filtered: false,
       }),
     ).toBe(
-      'Up to 250 ly from where people live · only what can be claimed now · the best 20,000 for Refinery · strongest Refinery body first',
+      'Up to 250 ly from where people live · only what can be claimed now · the best 20,000 for Refinery',
     );
     expect(emptyWords({ ...refinery, ...sol(100), filtered: false })).toBe(
       'No system within 100 ly of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
@@ -1026,7 +1043,8 @@ describe('the search, in words', () => {
     expect(HOW_TO_READ.map((point) => point.lead)).toEqual([
       'The gauge',
       'The words.',
-      'The bars',
+      'The blocks',
+      'The order.',
       '“Why here?”',
       'A dotted line',
     ]);
@@ -1105,9 +1123,7 @@ describe('"Why here?" in short', () => {
         ...unknown,
         body: { ...unknown.body, ground_slots: null },
       }),
-    ).toBe(
-      `${port}. Its ground slots could not be predicted, so none is counted.`,
-    );
+    ).toBe(`${port}. We could not guess its ground slots, so none is counted.`);
     for (const pick of picks) expect(buildWords(pick)).not.toMatch(/ on 0 /u);
   });
 
@@ -1194,7 +1210,7 @@ describe('"Why here?" in short', () => {
         unknowns: [],
         body: { ...pick.body, ground_slots: null },
       }).map((each) => each.words),
-    ).toEqual(['Its ground slots could not be predicted: none is counted.']);
+    ).toEqual(['We could not guess its ground slots: none is counted.']);
     const [old] = watchOut({
       ...pick,
       unknowns: [],
