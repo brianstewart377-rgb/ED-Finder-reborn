@@ -1,6 +1,8 @@
 // What goes first on the Mining page and what is said of the others, over real
 // systems: what a power holds within 25 ly of Tau Bootis, as Spansh had it on
 // 1 January 2027.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MiningPlaces } from '$lib/api/client';
 import coreAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-core.json';
@@ -378,6 +380,18 @@ describe('how a system stands', () => {
       'Whether it is hard pressed is not known: both ends are shown',
       'Ours',
     ]);
+  });
+  it('is said in the words of the EDMC plugin', () => {
+    const plugin = readFileSync(
+      resolve(process.cwd(), '../edmc-plugin/EDFinder/edfinder_mining.py'),
+      'utf8',
+    );
+    for (const [said] of [
+      at('attacked', 20_000, 20_000),
+      at('quiet'),
+      at('quiet', 0),
+    ])
+      expect(plugin).toContain(`"${said}."`);
   });
   it('is no lead where nothing was done at all', () => {
     expect(at('quiet', 0)).toEqual([
