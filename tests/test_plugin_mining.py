@@ -420,12 +420,12 @@ def test_how_a_system_stands_by_the_same_rule_as_on_the_page(done_for, against, 
     (30_000, 0, "All 50 t: 9.1 M, about 2,200 merits", "Well ahead this week: likely pays least. 1 merit for 4,100 credits."),
     # Nothing was done for it either: it is ahead of nobody.
     (0, 0, "All 50 t: 9.1 M, about 2,200 merits", "Nothing done for it or against it this week: likely pays least. 1 merit for 4,100 credits."),
-    (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
-    (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
-    (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
+    (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
+    (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
+    (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
     (0, 10_000, "All 50 t: 9.1 M, about 3,500 merits", "Hard pressed this week: likely pays best. 1 merit for 2,560 credits."),
-    (30_000, 14_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
-    (None, None, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
+    (30_000, 14_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
+    (None, None, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "1 merit for 2,560 credits if hard pressed this week, 4,100 if well ahead."),
 ])
 def test_what_is_shown_of_each(tmp_path, done_for, against, total, basis):
     market(tmp_path)

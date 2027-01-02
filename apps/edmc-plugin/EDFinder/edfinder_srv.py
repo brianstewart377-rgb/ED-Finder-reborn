@@ -87,8 +87,8 @@ FULL_KNOWN = {"combat_multicrew_srv_01": SCORPION_FULL}
 # is low at the same share of its own.
 LOW_TONNES, RED_TONNES = 0.22, 0.05
 LOW_USUAL, RED_USUAL = LOW_TONNES / SCORPION_FULL, RED_TONNES / SCORPION_FULL
-LOW_WORDS = "Low under, %% of a tank (empty: %d)" % round(LOW_USUAL * 100)
-RED_WORDS = "Nearly gone under, %% (empty: %d)" % round(RED_USUAL * 100)
+WHEN_WORDS = "Warn me at {} % fuel, and in red at {} %"
+LOW_SHOWN, RED_SHOWN = str(round(LOW_USUAL * 100)), str(round(RED_USUAL * 100))
 
 # Of Status.json's "Flags" and "Flags2", as Frontier's journal manual numbers them.
 SHIELDS_UP, IN_SHIP, IN_FIGHTER, IN_SRV = 1 << 3, 1 << 24, 1 << 25, 1 << 26

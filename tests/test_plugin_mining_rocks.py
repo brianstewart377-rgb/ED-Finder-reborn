@@ -324,6 +324,6 @@ def test_the_panel_while_they_mine(over_it):  # noqa: F811
 def test_the_guide_tells_of_it():
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
     part = guide[guide.index("### Mining for merits"):guide.index("### Before your SRV runs out of fuel")]
-    for said in ("**While you mine**", "**Rocks worth mining**", "Platinum 25, core", "**none**", "five minutes", "ten minutes", "**Your hold is full**"):
+    for said in ("**While you mine**", "**Tell me about a rock with**", "Platinum 25, core", "**none**", "five minutes", "ten minutes", "**Your hold is full**"):
         assert said in part, said
-    assert mining.ROCKS_WORDS.startswith("Rocks worth mining, %") and mining.ROCKS_USUAL in mining.ROCKS_WORDS
+    assert mining.ROCKS_WORDS == "Tell me about a rock with: {} (number: the least % of it, or none)"

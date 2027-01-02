@@ -119,7 +119,7 @@ SHOWN_SECONDS = 300.0
 # The goods whose share of a rock is worth a word, and from how many per cent, as the member typed them; and a rock with a
 # core. Kept on this PC.
 ROCKS_SETTING, ROCKS_USUAL, NO_ROCKS = "edfinder_mining_rocks", "Platinum 25, core", "none"
-ROCKS_WORDS = "Rocks worth mining, % (empty: {}; or {})".format(ROCKS_USUAL, NO_ROCKS)
+ROCKS_WORDS = "Tell me about a rock with: {} (number: the least % of it, or none)"
 A_CORE = "core"
 A_ROCK = re.compile(r"(.*?[^\W\d_])\s*(\d{1,3}(?:[.,]\d+)?)\s*%?")
 # What miners keep: the goods that ED-Finder's Mining page has (shared_contracts/mined_goods.py), by the game's names.
@@ -395,8 +395,9 @@ def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tup
     if own is not None:
         return (own, own), ("By your own sales %s: 1 merit for %s credits." % ("here" if there is not None else "in systems like this", "{:,}".format(own)),)
     if kind == BETWEEN and (ends := (own_rate(visits, ATTACKED), own_rate(visits, CALM))) != (None, None):
-        low, high = sorted((ends[0] or RATES[ATTACKED], ends[1] or RATES[CALM]))
-        return (low, high), ("Whether it is hard pressed is not known: 1 merit for {:,} to {:,} credits, by your own sales.".format(low, high),)
+        pressed, ahead = ends[0] or RATES[ATTACKED], ends[1] or RATES[CALM]
+        low, high = sorted((pressed, ahead))
+        return (low, high), ("%s By your own sales." % EITHER.format(pressed, ahead),)
     if why == WEAKENS:
         return (0, 0), ("How many is not known: nobody has measured it for another power's system.",)
     if why == WINS:
@@ -404,13 +405,15 @@ def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tup
     state = here.under_attack(now)
     if state is None:
         return (RATES[ATTACKED], RATES[CALM]), (
-            "Whether it is hard pressed is not known: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
+            EITHER.format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
     # With nothing done for it either it is ahead of nobody: so it is wherever nothing happens.
     said = "Hard pressed this week: likely pays best." if state == ATTACKED else (
         "Well ahead this week: likely pays least." if here.done_for else "Nothing done for it or against it this week: likely pays least.")
     return (RATES[state], RATES[state]), ("{} 1 merit for {:,} credits.".format(said, RATES[state]), FROM_ONE)
 
 
+# Where it is not known how the system stands: what it is in either case.
+EITHER = "1 merit for {:,} credits if hard pressed this week, {:,} if well ahead."
 FROM_ONE = "Measured in one member's sales."
 
 

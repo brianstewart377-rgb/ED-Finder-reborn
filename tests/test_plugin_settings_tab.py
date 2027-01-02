@@ -88,9 +88,10 @@ class Menu(Thing):
 
 class Over:
     """Stands in for what draws over the game: only whether an overlay plugin is there."""
-    solid_words = "How solid the panels are, % (empty: 80)"
+    solid_words, solid_usual = "Panel background: {} %", "80"
 
     def __init__(self, there: bool):
+        self.typed = ""
         self.is_there, self.ticked, self.begun = there, True, False
         # The second panel, which starts unticked.
         self.way = types.SimpleNamespace(ticked=lambda: False)
@@ -105,10 +106,10 @@ class Over:
         self.ticked = on
 
     def solid_typed(self):
-        return ""
+        return self.typed
 
     def choose_solid(self, typed):
-        return None
+        self.typed = typed
 
     def state(self):
         return ""
@@ -196,7 +197,7 @@ def test_the_srvs_box_has_its_row_to_itself_and_its_figures_are_set_in_under_its
         if overlay else "In EDMC's main window. Nothing is sent.")
     assert plugin.DRAW_HERE.startswith("Draw what to do here") and len(line.words) <= 102, "one row: EDMC's settings do not scroll"
     assert figures.kind == "Frame" and set_in(figures)
-    assert [one.words for one in figures.inside if one.kind == "Label"] == [page.SRV_LOW, page.SRV_RED]
+    assert [one.words for one in figures.inside if one.kind == "Label"] == ["Warn me at", "% fuel, and in red at", "%"]
     assert [one.options["textvariable"] for one in figures.inside if one.kind == "EntryMenu"] == [
         frame.ui["srv_low_var"], frame.ui["srv_red_var"]]
     # It is the last thing of the tab, and the tab says nothing of an SRV where there is no warning.
@@ -205,14 +206,52 @@ def test_the_srvs_box_has_its_row_to_itself_and_its_figures_are_set_in_under_its
 
 def test_the_planets_figure_stands_at_the_edge_and_says_what_it_is_about(tab):
     frame = tab()
-    small = next(one for one in frame.inside if one.kind == "Frame" and any(inner.words == plugin.SMALL_UNDER for inner in one.inside))
-    assert plugin.SMALL_UNDER.startswith("Planets: call a kind of life small under")
+    small, by_map = (next(one for one in frame.inside if one.kind == "Frame" and one.inside[0].words == words)
+                     for words in ("Grey out life that pays less than", "Tell me to map a planet from"))
     # Not set in under "Copy the next system's name", of which it is no part: it begins where the boxes begin.
     copy = next(one for one in boxes(frame) if one.words == plugin.COPY_NEXT)
     assert small.at["padx"] == copy.at["padx"] == 10 and small.at["row"] == copy.at["row"] + 2
-    # The figure for a map stands right under it, in the same columns.
-    assert [(one.words, one.at["row"]) for one in small.inside if one.kind == "Label"] == [(plugin.SMALL_UNDER, 0), (plugin.MAP_FROM, 1)]
-    assert [one.options["textvariable"] for one in small.inside if one.kind == "EntryMenu"] == [frame.ui["small_var"], frame.ui["map_var"]]
+    # The figure for a map stands right under it. Each box stands in its own sentence.
+    assert by_map.at["padx"] == 10 and by_map.at["row"] == small.at["row"] + 1
+    for line, name, after in ((small, "small_var", "million (bonus counted). 0: never"), (by_map, "map_var", "million. 0: never")):
+        assert sorted(one.at["column"] for one in line.inside) == [0, 1, 2]
+        (typed,) = [one for one in line.inside if one.kind == "EntryMenu"]
+        assert typed.options["textvariable"] is frame.ui[name] and typed.at["column"] == 1
+        assert next(one.words for one in line.inside if one.at["column"] == 2) == after
+
+
+FIGURES = (("small_var", "40", "25"), ("map_var", "2", "3"), ("solid_var", "80", "30"), ("rocks_var", "Platinum 25, core", "Osmium 30"),
+           ("srv_low_var", "49", "60"), ("srv_red_var", "11", "20"))
+
+
+def test_the_usual_figure_stands_in_each_box_and_is_kept_as_nothing_typed(tab):
+    """So that a later change of the usual one reaches who never chose another."""
+    def kept(frame):
+        return [plugin.SmallChoice(lambda: frame.config).typed(), plugin.MapChoice(lambda: frame.config).typed(), plugin.wiring._over.typed,
+                plugin.wiring._mining.rocks_typed(), plugin.wiring._srv.low_typed(), plugin.wiring._srv.red_typed()]
+    frame = tab(True)
+    assert [(name, frame.ui[name].get()) for name, _, _ in FIGURES] == [(name, usual) for name, usual, _ in FIGURES]
+    page.prefs_changed("Test Commander One", False)
+    assert kept(frame) == [""] * 6
+    # Another is kept, and stands there the next time; the usual one typed again is nothing typed.
+    for name, _, other in FIGURES:
+        frame.ui[name].set(other)
+    page.prefs_changed("Test Commander One", False)
+    assert kept(frame) == [other for _, _, other in FIGURES]
+    frame.ui["rocks_var"].set(" platinum 25, CORE ")
+    for name, usual, _ in FIGURES:
+        if name != "rocks_var":
+            frame.ui[name].set(f" {usual} ")
+    rocks = frame.ui["rocks_var"]
+    page.prefs_changed("Test Commander One", False)
+    assert kept(frame) == [""] * 6 and rocks.get() == "Platinum 25, core"
+    # 0 and none are choices of their own.
+    for name, never in (("small_var", "0"), ("map_var", "0"), ("rocks_var", "none")):
+        frame.ui[name].set(never)
+    page.prefs_changed("Test Commander One", False)
+    assert kept(frame)[:2] == ["0", "0"] and kept(frame)[3] == "none"
+    frame = tab()
+    assert [frame.ui[name].get() for name in ("small_var", "map_var", "rocks_var")] == ["0", "0", "none"]
 
 
 def test_without_an_overlay_the_line_about_one_stands_by_itself_at_the_edge(tab):
@@ -234,7 +273,8 @@ def test_the_box_about_mining_starts_ticked_and_ok_keeps_what_they_choose(tab, o
     assert frame.ui["mining_var"].get() == 1 and plugin.wiring._mining.on()
     # What a rock is worth a word for stands under it, set in.
     (rocks,) = rows(frame)[box.at["row"] + 2]
-    assert rocks.kind == "Frame" and set_in(rocks) and rocks.inside[0].words == page.ROCKS_WORDS and rocks.inside[1].options["textvariable"] is frame.ui["rocks_var"]
+    assert rocks.kind == "Frame" and set_in(rocks) and [one.words for one in rocks.inside if one.kind == "Label"] == ["Tell me about a rock with:", "(number: the least % of it, or none)"]
+    assert next(one for one in rocks.inside if one.kind == "EntryMenu").options["textvariable"] is frame.ui["rocks_var"]
     frame.ui["rocks_var"].set("Osmium 30, nonsense")
     frame.ui["mining_var"].set(0)
     typed = frame.ui["rocks_var"]

@@ -167,7 +167,7 @@ SEND_MINED_MEANS = (
     "it. What you sell while EDMC is closed is sent when you next start EDMC, up to 14 days later. To send what is from before you ticked this, press Save and "
     "then \"Send past journals\". To stop, untick this and press Save: nothing more is sent, and what was sent stays until you delete it on "
     "the Mining page. Your credits, your merits in all, and whatever else you buy or sell are not sent.")
-SEND_MINED_SHORT = "Sends what you sold of what you mined, where, where you mined it, its merits, your power and rank, and how the system stood."
+SEND_MINED_SHORT = "Sends each sale of what you mined: tons and credits, where sold, where mined, merits, your power and rank, and how the system stood."
 SHOW_TARGET = "Show my next exobiology target"
 SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you for the life you choose beside it, from ED-Finder's own list. Needs "
@@ -190,7 +190,7 @@ COPY_NEXT_SHORT = (
     "When nothing is left where you are, when you send a stop, and when the galaxy map opens: your next stop, or else your next target.")
 DRAW_HERE_SHORT = "Planets, samples, your carrier's clock, the next system, and short notes at the top."
 DRAW_WAY_SHORT = (
-    "Needs EDMCModernOverlay, and the box above or the tracker's ticked. Gone on foot, in the SRV, and with a game panel or map open.")
+    "Needs EDMCModernOverlay, and the box above or the tracker's ticked. It hides on foot, in the SRV, and while a panel or map is open.")
 WHAT_IS_SENT = "What is sent, in full"
 ONLY_YOU = "Only you can see what is sent, signed in to ED-Finder."
 SAVE = "Save"
@@ -246,7 +246,8 @@ class CopyChoice:
 # In millions, with the first-time bonus: what a member found worth the walk on a planet with
 # several kinds, and the most that can be typed.
 SMALL_USUAL, SMALL_MAX = 40, 500
-SMALL_UNDER = "Planets: call a kind of life small under, M with the bonus (empty: %d, 0: none)" % SMALL_USUAL
+# In the tab the box stands where the {} is, with the usual figure in it.
+SMALL_UNDER = "Grey out life that pays less than {} million (bonus counted). 0: never"
 
 
 class SmallChoice:
@@ -272,7 +273,7 @@ class SmallChoice:
 # What is worth mapping from here on, in millions: an Earth-like, and a terraformable water world. At 1 the
 # ammonia worlds and every other terraformable planet are named too.
 MAP_USUAL, MAP_MAX = 2, 50
-MAP_FROM = "Planets: say that a map is worth it from, M (empty: %d, 0: never)" % MAP_USUAL
+MAP_FROM = "Tell me to map a planet from {} million. 0: never"
 
 
 class MapChoice:
