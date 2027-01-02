@@ -15,7 +15,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([`pi-move.md`](pi-move.md)). The Pi looks after itself: the galaxy twice a
   day, who lives where and what stations sell each night, small backups each
   night and a full one on Sundays, and an email when a job fails or says nothing.
-  Migrations to `068` are in (`051` was not needed); `070` comes with the next build, and `069` is not written yet. A
+  Migrations to `068` are in (`051` was not needed), and `070`; `069` is not written. A
   new build goes in with one command, `deploy/update.py`, which first says what is new and changes nothing.
 - **The plan's order has changed.** The move, the map and Find came first, then
   Haul (moved up on 25 November), then Plan, which was brought up to Raven
@@ -24,9 +24,9 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **On the Pi since the evening of 1 January 2027:** build `6dea1659`, with the rulebook release
-  `cre-knowledge-v0.5.0+edfinder.4`. The Account page hands out plugin 0.25.5.
-  Everything from #890 on is on `main` and comes with the next build: Mining, plugin 0.26.0 and two mends of the Map.
+- **On the Pi since the morning of 2 January 2027:** build `4442dd72`, with the rulebook release
+  `cre-knowledge-v0.5.0+edfinder.4` and everything up to #901. The Account page hands out plugin 0.26.0.
+  #902, "Help my power", is on `main` and comes with the next build.
 
 ## What each page does today
 
@@ -39,7 +39,7 @@ underneath, Exobiology alongside, and BGS to come.
 | Build | The systems being worked on first, a card for each, the others a line each; the saved systems, which can be claimed now, and where the next colony could be: a key to Find for whichever commander has no first port to finish, by name where there are two. Every card ends in Haul and Plan. For all commanders or one, with how many people live there and how that has grown since it was first counted | [plan](history/plan.md) |
 | Build: Plan | The planner, which can start from what already stands in a colony: bodies, slots, points, build order, economies, stats, cargo, what needs attention. It finds out itself on which body most of what stands is. "Work it out for me" proposes layouts for a good, an economy or a stat, and "What could this body have?" the best for one body; it may take down a build that you name and tick. How many people the system will have when full. It says what a port will sell, and beside a finished one what it really became. One key at its head for how the bodies are shown, one box for the news from the game. The first plan begins with what Find advised, and says what each first port takes. It names the next build that can be started. It follows the game, goes to and from Raven Colonial, and is kept on the account | [plan](history/plan.md) |
 | Build: Haul | What is still to buy first, for the system it was opened from or, one press away, for every ticked build in any system; then what each build still needs, from the game's own list, and what was just brought; what your carriers hold; where to buy it in the fewest stops that are as near, with a line where fewer would do further away, also shared out between two commanders so that nothing is bought twice, by last night's file or by what a player saw there since, whichever is newer, what sold out minutes ago left out, long flights counted in. The stops stand in the order of the shortest way from where the one who shops is, there and back counted by the ship's hold, with the light years from stop to stop. They are sent to EDMC one at a time, in that order, and a list that is sent keeps it; the last is their own carrier where it is within the distance searched, unless it is known to have no room for what is still to buy, else the building site, with the reason said; where both are possible, a switch picks the building site for that one list; a trip you are on waits and is back afterwards. How far a carrier's fuel goes and who sells more; what each carrier loads next, and what one load can finish, said first at the top where it finishes the build, with the plan's next build or two put on the same load in one press where they fit whole, or the room it leaves filled for the next site on asking; shopping for a build that is only planned, and what comes next. A build can be shared with a friend. A finished build and a claim given up leave by themselves, and a build not read for two weeks is no longer counted, here or on the Map, the System page and in Plan | [haul](history/haul.md) |
-| Mining | Where a full hold of what you mine pays the most merits of the power you are pledged to. One answer first: the ring to mine in, the station to sell at, what to keep and about how many merits that gives, with why; then the next best by what is different about each, the nearest among them. A free system is weighed against the power's own, which stay first unless the free one promises at least a quarter more and is no less sure. Lasers, core or both. Each figure has a small disc: seen in the game, worked out, or a guess; a system of the power's own that is hard pressed this week likely pays best and one that is well ahead likely least, and where that is not known, as on the first day of the powers' week, both ends are shown. It says how old the price and the power's figures are, whether the station wants the whole hold, and, where nothing is near, how far it looked and the nearest within 100 ly that pays. The power and the mining ship's hold are asked once for each commander and kept in this browser; the place and the jump range come from the plugin and the journals. From there to the map, to EDMC or to the clipboard; for a free system EDMC gets both stops, the mine and where to sell, and the stop to mine at says which goods to keep. Where goods must be mined to count is the players' rule: Frontier has never written it down | [README](../README.md) |
+| Mining | Where a full hold of what you mine pays the most merits of the power you are pledged to. One answer first: the ring to mine in, the station to sell at, what to keep and about how many merits that gives, with why; then the next best by what is different about each, the nearest among them. A free system is weighed against the power's own, which stay first unless the free one promises at least a quarter more and is no less sure. Or, one press away, where a hold helps the power most: which of its own systems is short of its level, close to the next or keeps it by little; which free one is nearest to being won, in full holds; and which of another power's has the least left, with no figure of merits, as nobody has measured one, and without those where a Stronghold Carrier was seen. Lasers, core or both. Each figure has a small disc: seen in the game, worked out, or a guess; a system of the power's own that is hard pressed this week likely pays best and one that is well ahead likely least, and where that is not known, as on the first day of the powers' week, both ends are shown. It says how old the price and the power's figures are, whether the station wants the whole hold, and, where nothing is near, how far it looked and the nearest within 100 ly that pays. The power and the mining ship's hold are asked once for each commander and kept in this browser; the place and the jump range come from the plugin and the journals. From there to the map, to EDMC or to the clipboard; for a free system EDMC gets both stops, the mine and where to sell, and the stop to mine at says which goods to keep. Where goods must be mined to count is the players' rule: Frontier has never written it down | [README](../README.md) |
 | Exobiology | Planets near whichever commander is flying (where no system of that one's is known, Exobiology, Now, the Map and the System page say whose is missing and what to do, and go back to the other commander's place by themselves once nobody plays; saved systems and Compare measure from the other commander, by name, and from Sol only where no commander's place is known; a planned trip says nothing of it) where high-value life is likely, or Stratum Tectonicas alone, or only what would be new in their codex, best first, also on the map: the measured chance, what to look for, one pair of figures for what it pays (without and with the first-time bonus, the same as in EDMC), how far out it is, and how likely nobody has walked there yet. An hour counts a landing as 27 minutes. While you are in the next target's system its name is not offered to copy or send: the large key is "Done here", and one press leads to what lives there. At a later system of the list with something worth a landing the large card is about that one, and the list stays as it is. "Fly these tonight" makes them the evening's trip without the poor ones (a chance under 1 in 6; one press takes them along), and the page, Home and the Map then go along with it; what is sampled goes off by itself, and a system you sampled in and left is not offered again for what is only likely there, only for what a map names, your own map too. Your own scans come before any estimate. Systems nobody has reported, and those known by name only, near where you are, to add to a trip or fly in one evening. Life you flew past and never sampled, each to add to a trip or send to EDMC. My codex: which species, colours, stars and planets you have found in which of the 42 regions, with players' pictures, what others have reported, where on the planet an entry was reported, and where to go for one you have not found. Done and Skip are the same on every device and in EDMC. The nearest place to sell, your own carrier among them, your own ports first if you like. My samples: what you would lose by dying, as of when, whose journals end when, and what is not sure because some are missing, by the game's own count of samples sold where the plugin sends it; "I sold or lost it all" for what the site could not see; after a death, what it took and on which planets, each system one press from EDMC or a trip, for two weeks or until it is sampled again, after another death the newest is open and each earlier one is a line that opens, and one line on Home that day; what could not be worked out in time is said, without a figure; an Earth-like's scan and map are counted by the players' sum as a planet that can be terraformed, which no sale of a member's has shown yet; income by month | [journals](history/exobiology-and-journals.md) |
 | Account | Frontier sign-in (30 days without a visit, 90 at most), where you are signed in and a key to end one, messages on your phone ("your carrier can jump again", "your claim runs out"), journals, the plugin itself, and Your PCs: a key for each, and what each of them sends of which commander. All that is yours in one file. For the owner: members and invites | [haul](history/haul.md) |
 | EDMC plugin | Sends builds and carriers. Each of these only if its box is ticked: exploration, where you are, where your carrier is, your next target, for the same two choices as the page. What was flown while EDMC was closed goes at its next start. In the system you are in it says which planet first, what lives there and what is left, what was sampled on another PC or on an earlier visit among it, sold or lost as it is, and which kinds are small and not worth the walk, also over the game, and it can copy the next system's name when you are done. A small window beside the game, or lines drawn over it, show what is still needed, planned builds among it, and the next stop with a key to copy its name. With EDMCModernOverlay both are panels over the game, which let the game show through, with the samples taken, what they pay, the carrier's clock, what is unsold on board, the nearest place to sell it and short notes. It says what this PC sends and what it does not, and when more came from elsewhere, with a button to do the same here. It counts down to a carrier's jump and to when it can jump again, and says when the carrier's bank runs out (worked out on that PC and never sent). EDMC's window has what you do now on top; the system's name opens its page here; the next stop, or without a trip the next target, is ready to paste when the galaxy map opens, and a name the member copied since they arrived is left alone. The jumps to either are counted from the route plotted in the game, once that ends there. It says when the fuel does not last until the next star on that route that gives some, when a sampled planet is about to be left unfinished while the drive still charges, and, on one quiet line, a planet nobody has mapped whose map alone pays 2 million or more (the member's own limit). It remembers the last 20 systems when you come back to one. Back in a system where a death took samples, it says so on arriving, with what they pay. A second panel, for who ticks its box, stands on the left: where next and what you carry, while the right one says what to do here. It warns before the SRV runs out of fuel, and says whether you have what it takes to make some. Each commander has stops of their own. Nothing of the game's beta is sent, by what its journal says and not by its file's name; a line that cannot be read costs only itself. To who is pledged to a power and mines it shows how the hold fills and which rocks are worth it by their own limits, and says as they dock whether the hold gives merits there, why not and where it would, and about how many, and after a sale what it gave; its own rates are learnt from the member's sales and kept on the PC: nothing of that is sent | [haul](history/haul.md), [journals](history/exobiology-and-journals.md) |
@@ -58,7 +58,12 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 ## Being built now
 
-Nothing is half done: everything built so far is on `main`; what was built up to #889 is on the Pi. On 26 and 27 December the whole site was walked
+Now: "My runs" on the Mining page, which goes by a member's own sales in the place of our figures (the plugin sends
+them, 0.27.0, with a box of its own that starts unticked; migration `071`); the System page saying where to build what,
+with a body to choose for each economy; Find in plain words, opening on the cleanest markets and with only what can
+be claimed now; and plainer words on Now, Exobiology, Build, Plan and Mining. All else that was built is on `main`.
+
+On 26 and 27 December the whole site was walked
 through page by page, as an explorer, a colonist, a hauler and a newly invited friend, and mended where it was in
 the way; the parts were joined up; the plugin went from 0.21.0 to 0.25.2, and to 0.25.5 since. Messages on a member's phone came last; no real
 phone has had one yet. The nightly work and the listener now
@@ -87,19 +92,19 @@ the order of the shortest way, and the list its end at the carrier (#882, #884, 
 
 **Mining for merits** came on the same evening: what stations pay for 20 mined goods and how much they want (#891,
 migration `070`), the page (#894), and in the plugin what a hold gives before a sale (#890), what it gave after
-one (#892) and how it fills while mining (#893). A walk through all of it gave #898 to #900. Two faults of the Map, seen on the Pi, were mended too (#895): what is still
+one (#892) and how it fills while mining (#893). A walk through all of it gave #898 to #900, and on 2 January came "Help my power" (#902). Two faults of the Map, seen on the Pi, were mended too (#895): what is still
 to buy is now Haul's own figure, and all of a view is in the picture.
 
 ## Next, in this order
 
-1. **The next build**, with migration `070`, after a fresh backup. It adds one empty table and three empty columns
-   and reads and writes no row; the build and the migration are safe in either order. Until the first nightly run
-   after it the Mining page has no prices. After that run, the look that stands in #891: about 100,000 stations and
-   35 MB are expected.
-2. **Plugin 0.25.5 on every PC.** On each, a member who ticked "Send
-   my exploration" before presses Save once, so that the game's count of samples sold, and its note that a jump was boosted, are sent too;
-   one notice in EDMC's window asks for it. Nobody
-   has run it in EDMC, in the game, with a real second PC or with the real overlay program yet.
+**New features are paused** (the owner, 2 January 2027), once what is being built now is in. The work after that is to
+make better what is there: what members find in use, mining above all; every page again with a player's eyes; the small
+faults below; speed on the Pi. Ideas wait in a list of their own, further down.
+
+1. **The next build**, with #902 and what is being built now. Migration `071` needs a fresh backup first.
+2. **Plugin 0.26.0 on every PC.** A member who ticked "Send my exploration" before 0.25.5 presses Save once, so that the
+   game's count of samples sold, and its note that a jump was boosted, are sent too; one notice in EDMC's window asks
+   for it. None of 0.25.5 or 0.26.0 has been tried by us in the game, with a real second PC or over the game on Windows.
 3. **The refill of Find's facts**, for the rulebook release `edfinder.4`: it began by itself with the first
    nightly run after the build went live, takes about fourteen runs of two hours, so about a week, and Find
    answers all the while. On 1 January more than half was done. It should end in the first week of January. `galaxy_update.py status` says how far it is. Going back to an older build would
@@ -118,28 +123,13 @@ to buy is now Haul's own figure, and all of a view is in the picture.
    would fly them; a list that ends at one's own carrier, in EDMC, between two loads and after the carrier has
    jumped, and one whose carrier has no room; the Map's Hauling with two carriers, one of them about to jump; what the card of a neutron star and of a
    white dwarf says of their jets, which goes by the players' wiki; and the Map's views on
-   a real phone. With the next build: a run by laser to the first place the Mining page names, what it pays and what is in the
+   a real phone. And of Mining: a run by laser to the first place the Mining page names, what it pays and what is in the
    hold against what the page said; one hold sold in a free system, for which nobody has a measured figure, with both stops in EDMC: the
    galaxy map, opened at the mine, should have the name of the system to sell in ready to paste; a few
    tons that were on a carrier; and of plugin 0.26.0 the panel while mining, a good sale,
-   a port in the wrong system, and a game started again with a full hold.
-5. **The rest of Mining.** "Help my power": which system of the power's own needs it most and which free one is
-   nearest to being won. For weakening another power's system there is no honest figure, as nobody has published what is
-   taken off there. Then "My runs": the page goes by a member's own sales and no longer by guesses. For that the
-   plugin sends each sale of mined goods, with a box of its own that starts unticked, to which the owner
-   agreed on 1 January, and it needs a table, whose design he sees first. Later perhaps: the places as numbers on the map. Mining on a planet's
-   surface stays out: the site has no data on it.
-6. **The question for the Pi on quiet areas.** The first-time bonus may be nearly sure wherever few planets
-   near by have been mapped, whatever a planet weighs. A read-only question, tried in CI, asks the listener's
-   own rows on the Pi whether that holds. Only if its answer supports the rule: a small nightly table,
-   `v3_state.walk_area` (migration `069`, not written yet; the owner agreed to it on 28 December on that
-   condition), with one row for each cube of space, 100 ly a side, that says how many planets with air were
-   checked there and how many of them had been mapped or walked on. No uploader and no system is in it.
-7. **What its use shows.** Much was built in a few days; some evenings of flying with it will say what is in the way.
-
-**Small things left from the check of the sums**, none of them in anybody's way: the comment the database
-holds on the column `landable_count` (migration `033`) still says "copied from the search row", and only a
-later migration can change it.
+   a port in the wrong system, and a game started again with a full hold. With the next build: one of "Hold ours" before
+   and after a full hold, how many points it moved for how many merits (the page guesses 4 merits a point); and a sale at
+   the power's own Stronghold Carrier, of which nobody knows whether it counts.
 
 **The tests and the calendar.** Main was green on 1 January 2027 by the real clock. The journey "all that is
 theirs is downloaded by itself", which failed once with the clock moved ahead, was never wrong by the calendar:
@@ -165,14 +155,65 @@ and the two moments were weeks apart. Every web test and journey now starts on o
 - **To measure on the Pi:** Where to buy with the surface ports in; an Exobiology
   search at 100 ly; the live feed's rows a day, a week after `042`; the Map's
   count of bodies for the systems a member has been in; "What a claim opens"; the
-  Map's Colonies with many systems to ask about; My samples after a death; and, with the
-  next build, the Mining page round Sol at 50 and at 100 ly.
+  Map's Colonies with many systems to ask about; My samples after a death; the
+  Mining page round Sol at 50 and at 100 ly, and its "Weaken another" at 100; and after the first night
+  with `070` the look that stands in #891 (about 100,000 stations and 35 MB are expected).
 - **Old branches on GitHub** can go, and only the owner may delete them: `samples-sold-elsewhere`,
   `still-to-deliver` and every one that begins with `try-suite-`.
 
 - **Small words and ways:** "ground" or "surface" slots; "Primary Port" or "first port"; fewer questions in Plan
   where Undo brings it back; a key that copies the invitation with a few lines of text; whether members may see that
   another has planned the same system.
+
+## Ideas for later
+
+Nothing here is promised, and none is begun while new features are paused. The best gain stands first. What waits only
+for a yes is in the list above.
+
+- **Is a planet still unwalked, where few have been?** In quiet parts of space the first-time bonus may be nearly sure,
+  whatever a planet weighs. Needs: the read-only question for the Pi, which is ready; only if its answer agrees, a small
+  nightly table (`v3_state.walk_area`, migration `069`, to which the owner agreed on 28 December on that condition).
+- **Which stars of a plotted route are worth a stop**, said in EDMC. Needs: a yes to sending the systems of the route.
+- **What a station pays for mined goods, on the System page.** Then any station says whether it is
+  worth flying there with a hold. Needs: only the page, the prices are kept.
+- **Tons an hour, the length of a run and its ring in "My runs"**: which ring really pays. Needs: a yes to sending and
+  keeping more.
+- **What your colonies cannot do yet**: "none of your ports buys samples", "they sell 14 of 22 goods". Needs: a look on
+  the Pi at how much of it is known.
+- **The bodies you choose on the System page, handed to Plan**, so that they are not put in twice. Needs: the new System page in use first.
+- **One stop for several things missing in your codex**, and not a trip for each. Needs: a count first, whether there are such systems.
+- **Where to mine, as numbers on the Map**, with how far a power reaches from its own systems: the
+  places beside each other at a glance. Needs: nothing new.
+- **Your own marks at a ring**: good rocks, overlapping hotspots, pirates. No public record has them. Needs: a table.
+- **How many tons a rock of 34% gives**, from your own last rocks, in EDMC: whether to stay at it. Needs: only the
+  plugin, and nothing is sent.
+- **Who of two commanders buys at which stop, on the Map.** It stands in Haul only. Needs: a sign that is not told apart
+  by colour alone.
+- **Your note's mark on Now, Build and Haul**, as on Find and the Map, so that no note is
+  forgotten. Needs: nothing new.
+- **A mining target for several members together**, so that their holds go to one system. Needs: a shared table, and a word on what members see of each other.
+- **How far to the next exobiology rank**, in EDMC after a sale. Needs: only the plugin, and
+  nothing is sent.
+- **The line between your colonies as it really was**, and not guessed from the dates. Needs: a column for the
+  station where each claim was bought, and a yes to keeping it.
+- **Now at once on a phone**: the last answers, "as of 21:40", while the new ones come. Needs: to measure the wait first.
+- **The right body for more stations in orbit** (about 1 in 10 cannot be told). Needs: a column in the galaxy tables.
+- **Mining on a planet's surface.** Needs: data, which the site has none of.
+
+## Small faults known
+
+- The flight log shows a day as whole where the search for missing time took too long.
+- A jump from journals uploaded on the Account page comes without the game's note that it was boosted.
+- "Pads: 8 large, 13 medium, 6 small" can change at a starport from one docking to the next.
+- Your year has no link of its own but around New Year; else only Go to finds it.
+- Plan, signed out: "Sign in, with the button above", in a panel that has no button.
+- EDMC: at a planet where a death took samples the name of a long kind is cut; and one where something was sold, and
+  nothing lost, has no sum before it is mapped.
+- EDMC: the SRV's warning can say "About 0% of a tank of fuel left".
+- EDMC, while mining: every rock with a core gives a note, to who mines by laser too, until they take "core" out of
+  the box; and void opals give none where the game leaves out their written name.
+- The database's own comment on `landable_count` (migration `033`) still says "copied from the search row". The next
+  migration that is written anyway can mend it.
 
 ## Housekeeping on the Pi
 
@@ -196,7 +237,7 @@ layer or an Almanac of our own; a Windows program like SRV Survey.
 **Proposed to drop** (22 December; say so if one should stay): an error tracker
 and a health page (the hourly look at the site, the drives and the heat does their job); a full restore test every week; a
 slice of the real database and replays for the tests; where members are, on the
-map; fleet carriers as sellers; the live feed's market messages; a squadron's
+map; fleet carriers as sellers; a squadron's
 carrier in Haul; the stored air pressure's unit (it is put right where it is read).
 
 ## Rules learnt the hard way
