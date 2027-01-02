@@ -79,7 +79,7 @@ def test_the_real_run_goes_with_what_the_box_names_and_nothing_else():
         "at": line["timestamp"], "good": line["Type"], "nth": 1, "tons": line["Count"], "credits": line["TotalSale"], "system": 1, "market": 1,
         "station": "Example Port", "docked_at": DOCKED["timestamp"], "came_from": "mined", "mined_in": 1, "merits": merits, "power": US,
         "rank": 12, "holder": US, "state": "Stronghold", "done_for": ARRIVED["PowerplayStateReinforcement"],
-        "done_against": ARRIVED["PowerplayStateUndermining"], "seen_at": sales[0]["seen_at"]} for line, merits in zip(SALES, GAVE, strict=True)]
+        "done_against": ARRIVED["PowerplayStateUndermining"], "progress": 0.4, "seen_at": sales[0]["seen_at"]} for line, merits in zip(SALES, GAVE, strict=True)]
     # Not the balance of merits, which stands in the same lines.
     assert str(PLEDGED["Merits"]) not in json.dumps(body) and not any(str(line.get("TotalMerits")) in json.dumps(body) for line in RUN if "TotalMerits" in line)
     assert one.told[-1].startswith("Sent ") and not one.out.mined.waiting
@@ -422,10 +422,11 @@ def test_the_box_the_guide_and_the_page_name_all_that_is_sent():
     part = guide[guide.index("## Send your mining sales"):guide.index("## Your carrier's bank")]
     for words in (plugin.SEND_MINED_MEANS, part):
         for said in ("when you arrived in the system", "docked and", "the good, the tons and the credits", "the station and its system", "the system you mined it in", "why that is not known",
-                     "the merits it gave", "your rank in it", "how the system stood when you arrived", "who holds it", "done for it and against it", "Only you can see",
+                     "the merits it gave", "your rank in it", "how the system stood when you arrived", "who holds it, how strongly, how far it is to its next level", "done for it and against it", "Only you can see",
                      "up to 14 days later", "before you ticked", "Send past journals", "untick", "until you delete it on the Mining page", "Your credits, your merits in all"):
             assert said in words, said
     assert (plugin.SEND_MINED, plugin.SEND_MINED_MEANS) in plugin.in_full() and "**%s**" % plugin.SEND_MINED in part
     page = (PLUGIN.parents[2] / "web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
     assert "name: '%s'" % plugin.SEND_MINED in page
     assert "when you arrived in the system, docked and sold, the good, the tons and the credits" in page
+    assert "who holds it, how strongly, how far it is to its next level, and what was done for it and against it that week" in page
