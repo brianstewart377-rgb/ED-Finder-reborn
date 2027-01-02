@@ -458,6 +458,8 @@ def pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> di
         "unknowns": _unknowns(economies, inputs, body.body_ref),
         # Only with no economy asked for (``build_card``).
         "level_with_previous": None,
+        # Only of a search for one economy (``build_card``).
+        "system_page": None,
     }
 
 
