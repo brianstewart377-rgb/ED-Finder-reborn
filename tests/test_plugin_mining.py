@@ -687,11 +687,11 @@ def test_nothing_runs_out_of_the_panel_and_no_word_is_cut(tmp_path, figures):
 def test_the_guide_and_the_settings_tell_of_it_and_of_no_members_own_places():
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
     part = guide[guide.index("### Mining for merits"):guide.index("### Before your SRV runs out of fuel")]
-    for said in ("**No merits for this hold**", "**Merits: yes**", "**Merits: not known**", "players say", "Nothing of it is sent", "1 merit for 2,560 credits",
+    for said in ("**No merits for this hold**", "**Merits: yes**", "**Merits: not known**", "players say", "Nothing is sent for it", "1 merit for 2,560 credits",
                  "4,100", "2,150", "within 20 ly", "30 ly", "14 days", "starts ticked"):
         assert said in part, said
-    assert "Nothing of it is sent" in mining.MINING_MEANS
-    # None of what it reads is among what is sent.
+    assert "This box sends nothing" in mining.MINING_MEANS
+    # None of what it reads is among what is sent with the builds or the exploration.
     assert not {"MiningRefined", "ProspectedAsteroid", "Powerplay", "PowerplayMerits", "MarketSell"} & (plugin.KINDS | set(plugin.EXPLORED) | plugin.CARRIER_WHERE)
 
 

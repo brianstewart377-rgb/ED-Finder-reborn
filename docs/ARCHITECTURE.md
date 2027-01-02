@@ -45,6 +45,9 @@ jobs to the backups, is in `README.md`; why it came to be so is in
   "My samples" has 15 seconds for the whole answer, and its searches for missing time
   5 seconds together, the newest death first (`exobiology/missing_time.py`): after one that
   ran out of time it makes no more, and the page says what is not known.
+- A member's own mining sales (`mining_sales.py`) are read when they are asked for too: at most
+  10,000 rows of one member, the most that is kept, in 5 seconds. Their rates are worked out from
+  those each time and kept nowhere, so that a rule that changes changes older runs as well.
 - Reading what is stored, for the one system asked about, is no exception either.
   "What a claim opens" (`edfinder_api/claim_opens.py`) reads the 1 to 8 cells of
   Find's facts that a claim's reach touches, by their index: 5 seconds at most,

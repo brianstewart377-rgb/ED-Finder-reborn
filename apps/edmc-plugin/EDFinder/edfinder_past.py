@@ -49,6 +49,10 @@ def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None
         tell("Past journals queued: %s events from %d files" % ("{:,}".format(count), len(files)))
         sender.wake.set()
         queue_past_exploration(files, sender, tell)
+        if sender.mined is not None and sender.mining is not None:
+            sales = sender.mined.read_past(files, sender.mining)
+            if sales:
+                tell("Past mining sales queued: %s" % "{:,}".format(sales))
         return count
     finally:
         sender.past_is_read()

@@ -56,6 +56,10 @@ key and what you have ticked are in EDMC's settings and not in that folder, so t
 stay. The **ED-Finder** tab gives the plugin's version. If a file is missing, EDMC's
 main window says so, and nothing is sent.
 
+New in version 0.27.0: a new box, **Send my mining sales to ED-Finder**. It is empty until you tick it, and with it empty
+nothing more is sent than before. With it ticked, what you sell of what you mined goes to your ED-Finder account, for your own
+runs and your own rate on the Mining page (**Send your mining sales**, below).
+
 New in version 0.26.0: nothing more is sent. If you are pledged to a power and mine, the plugin shows how your
 hold fills, which rocks are worth it by your own limits, and says as you dock whether your hold gives merits there, why not and where it would, and about how many, and after a sale what
 it gave (**Mining for merits**, below). Its box in the **ED-Finder** tab starts ticked.
@@ -605,7 +609,7 @@ counts those by the system you were in. When EDMC starts it reads the journals o
 mined longer ago is not known, nor what you mined on another PC, unless it is the very same tons of the same good that this PC
 last saw in your hold. At each start of the game its own list of your hold is held beside the count.
 
-Nothing of it is sent, and ED-Finder is asked nothing for it. Its box, **Mining for merits**, is in the **ED-Finder** tab. It starts ticked, as it
+Nothing is sent for it, and ED-Finder is asked nothing. Its box, **Mining for merits**, is in the **ED-Finder** tab. It starts ticked, as it
 says nothing to who is not pledged or has not mined. It is silent at building sites too, where you deliver.
 
 ### Before your SRV runs out of fuel
@@ -952,6 +956,28 @@ That goes from the moment you ticked the box; for what is from before that there
 **Send past journals**. The plugin keeps in EDMC's settings on this PC how much of each
 journal file ED-Finder has taken, so a line is not sent again and again.
 
+## Send your mining sales
+
+Tick **Send my mining sales to ED-Finder** in the **ED-Finder** tab and press **Save**. It starts empty, and each PC has its own.
+From then on each sale of something you mined goes to your ED-Finder account, if you are pledged to a power:
+
+- when you docked and when you sold;
+- the good, the tons and the credits;
+- the station and its system;
+- the system you mined it in, or why that is not known: it was on a carrier, in another ship of yours, or came from several places;
+- the merits it gave;
+- your power, and your rank in it;
+- how the system stood when you arrived, by the game's own line: who holds it, how strongly, and what was done for it and against it
+  that week. Your own rate goes by that.
+
+They go about a quarter of a minute after your last sale, or as you leave the station. What you sell while EDMC is closed goes
+when you next start EDMC, up to 14 days later. What you sold before you ticked the box goes only if you press **Send past
+journals** after it. The same sale from two PCs is kept once.
+
+Only you can see them, signed in to ED-Finder. To stop, untick the box and press **Save**: nothing more is sent, and what was
+sent stays until you delete it on the Mining page. Your credits, your merits in all, and whatever else you buy or sell are not
+sent. The box works without **Mining for merits** ticked too: that one is only for what is shown on this PC.
+
 ## Your carrier's bank
 
 A line that this PC works out from what the game writes. **It is not sent**, not even to ED-Finder:
@@ -1031,9 +1057,11 @@ to sell them. With a box empty: the question whether another PC of yours sends t
 If you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 
+With **Send my mining sales to ED-Finder** ticked: each sale of something you mined, as said above.
+
 **Never sent:** your credits and loans, your carrier's bank balance, prices and
 crew, your ship and what is fitted to it, your cargo, what you buy or sell and
-for how much, what you deliver, and your name.
+for how much (but for what you mined, with the box for that ticked), what you deliver, and your name.
 
 Before version 0.8.1 the plugin sent some of these lines whole, the carrier's
 status with its bank balance among them, and some that ED-Finder never used:
@@ -1043,7 +1071,7 @@ says, and kept nothing else of them. There is nothing to clean up.
 A docking names the system because Haul needs it to know which site you are at.
 At your own fleet carrier it tells ED-Finder where the carrier is too. Which
 system you are in otherwise, where your carrier is when you are not docked at
-it, and your exploration, are sent only if you switch them on, as above.
+it, your exploration, and your mining sales are sent only if you switch them on, as above.
 
 Nothing is sent from the game's beta or alpha. The plugin knows one by what its
 journal says: the game's version in the journal's first line, or in the line the

@@ -123,7 +123,8 @@ it uses:
 - edfinder_unsold.py: what the samples on board would pay, and where to sell them;
 - edfinder_srv.py: the warning before an SRV runs out of fuel: never sent;
 - edfinder_way.py: what the second panel over the game goes by: never sent;
-- edfinder_mining.py: whether what you mined gives merits where you dock: never sent;
+- edfinder_mining.py: whether what you mined gives merits where you dock, and what a sale gave;
+- edfinder_mined.py: sending those sales, for who has ticked the box for it;
 - edfinder_choices.py: the settings kept, the boxes and their words;
 - edfinder_sending.py: the queue and the sending of it, and the plugin's version;
 - edfinder_follow.py: reading the journals as the game writes them;
@@ -184,7 +185,7 @@ def _own_file(name: str) -> Any:
 
 # The files nothing works without, each after those it uses: it finds them loaded.
 NEEDED = ("edfinder_journal", "edfinder_panels", "edfinder_watcher", "edfinder_choices", "edfinder_maps", "edfinder_life", "edfinder_planets", "edfinder_carriers", "edfinder_bank",
-          "edfinder_unsold", "edfinder_srv", "edfinder_way", "edfinder_mining", "edfinder_sending",
+          "edfinder_unsold", "edfinder_srv", "edfinder_way", "edfinder_mining", "edfinder_sending", "edfinder_mined",
           "edfinder_follow", "edfinder_past", "edfinder_missed", "edfinder_flight", "edfinder_target", "edfinder_this_pc", "edfinder_wiring", "edfinder_window",
           "edfinder_settings_page")
 # After the first that is not there, no other is tried.
@@ -200,6 +201,7 @@ if WHOLE:
     from edfinder_follow import FOLLOW_RECENT_SECONDS, Follower
     from edfinder_journal import _capi_time, fleet_carrier_event
     from edfinder_life import KIND_NAMES, Life
+    from edfinder_mined import MinedSales
     from edfinder_mining import Mining
     from edfinder_missed import Missed, Taken
     from edfinder_sending import VERSION, Sender, safe_address  # noqa: F401 - EDMC shows a plugin's VERSION
@@ -212,7 +214,7 @@ if WHOLE:
     from edfinder_window import _arrived, _at_the_map, _say_not_sent, _show_fuel, _show_newer, _show_site, _show_srv, _stops_changed
     from edfinder_wiring import (
         _ask, _ask_route, _ask_tracker, _carrier_choice, _choice, _config, _explore_choice, _journal_folder, _last_fid,
-        _life_changed, _map_choice, _mining_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
+        _life_changed, _map_choice, _mined_choice, _mining_changed, _post, _settings, _small_choice, _target_changed, _target_choice, _tell, _unread)
 
 # These the rest works without.
 tracker = _own_file("tracker")
@@ -261,6 +263,8 @@ def plugin_start3(plugin_dir: str) -> str:
                             unread=_unread(), kept=Taken(_config))
     wiring._sender.carriers = wiring._carriers
     wiring._sender.mining = wiring._mining
+    wiring._sender.mined = MinedSales(_mined_choice())
+    wiring._mining.on_sales = wiring._sender.mined.add
     wiring._banks = wiring._sender.banks = Banks(_config)
     if _explore_choice().on():
         wiring._sender.kept.begin(time.time())

@@ -31,6 +31,7 @@ export const KINDS = [
   'plans',
   'notes',
   'pcs',
+  'mined',
 ] as const;
 /** Who of theirs is playing is no counter: it can change by time going on alone.
  * The site says it as a text, which is compared in the same way. */

@@ -59,7 +59,8 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 ## Being built now
 
 Now: "My runs" on the Mining page, which goes by a member's own sales in the place of our figures (the plugin sends
-them, 0.27.0, with a box of its own that starts unticked; migration `071`); the System page saying where to build what,
+them, 0.27.0, with a box of its own that starts unticked; migration `071`), of which the plugin's and the site's half is
+written and the page's comes next; the System page saying where to build what,
 with a body to choose for each economy; Find in plain words, opening on the cleanest markets and with only what can
 be claimed now; and plainer words on Now, Exobiology, Build, Plan and Mining. All else that was built is on `main`.
 

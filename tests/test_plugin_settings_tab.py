@@ -176,7 +176,7 @@ def test_no_row_is_longer_than_the_longest_was_before_the_srvs_box_came(tab, ove
 def test_every_box_has_one_plain_line_under_it_set_in(tab, overlay):
     frame = tab(overlay)
     laid = rows(frame)
-    assert len(boxes(frame)) == (9 if overlay else 7)
+    assert len(boxes(frame)) == (10 if overlay else 8)
     for box in boxes(frame):
         under = laid.get(box.at["row"] + 1, [])
         assert len(under) == 1 and under[0].kind == "Label" and set_in(under[0]), box.words
@@ -242,8 +242,26 @@ def test_the_box_about_mining_starts_ticked_and_ok_keeps_what_they_choose(tab, o
     assert typed.get() == "Osmium 30", "with the settings still open it shows what counts"
     assert not plugin.wiring._mining.on() and tab(overlay).ui["mining_var"].get() == 0
     assert frame.ui["rocks_var"].get() == plugin.wiring._mining.rocks_typed() == "Osmium 30"
-    # What it shows, and that nothing of it is sent, stands with the rest in full.
-    assert "Nothing of it is sent" in page.MINING_MEANS
+    # What it shows, and that this box sends nothing, stands with the rest in full.
+    assert "This box sends nothing" in page.MINING_MEANS
+
+
+@pytest.mark.parametrize("overlay", [False, True])
+def test_the_box_that_sends_mining_sales_is_empty_until_it_is_ticked_and_is_not_the_other_one(tab, overlay):
+    frame = tab(overlay)
+    above, box = (next(one for one in boxes(frame) if one.words == words) for words in (page.MINING_BOX, plugin.SEND_MINED))
+    (line,) = rows(frame)[box.at["row"] + 1]
+    assert line.words == plugin.SEND_MINED_SHORT and box.at["row"] == above.at["row"] + 3
+    assert frame.ui["mined_var"].get() == 0 and frame.ui["mining_var"].get() == 1
+    page.prefs_changed("Test Commander One", False)
+    assert not plugin._mined_choice().on()
+    frame.ui["mined_var"].set(1)
+    frame.ui["mining_var"].set(0)
+    page.prefs_changed("Test Commander One", False)
+    assert plugin._mined_choice().on() and tab(overlay).ui["mined_var"].get() == 1
+    frame.ui["mined_var"].set(0)
+    page.prefs_changed("Test Commander One", False)
+    assert not plugin._mined_choice().on()
 
 
 @pytest.mark.parametrize("overlay", [False, True])

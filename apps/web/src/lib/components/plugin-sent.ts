@@ -72,7 +72,7 @@ export const SENT_IF_USED: readonly Sent[] = [
 ];
 
 export const NEVER_SENT =
-  "your credits and loans, your carrier's bank balance, prices and crew, your ship and what is fitted to it, your cargo, what you buy or sell and for how much, what you deliver, and your name.";
+  "your credits and loans, your carrier's bank balance, prices and crew, your ship and what is fitted to it, your cargo, what you buy or sell and for how much (but for what you mined, with the box for that ticked), what you deliver, and your name.";
 
 export interface Box {
   /** Its words in EDMC's settings. */
@@ -108,4 +108,11 @@ export const BOXES: readonly Box[] = [
     sent: "The carrier's number, its system and the time, and the jumps you ask for or call off. The site keeps only the latest. A squadron's carrier is never sent.",
   },
   SEND_EXPLORATION,
+  {
+    name: 'Send my mining sales to ED-Finder',
+    sends:
+      'what you sell of what you mined, and the merits it gave, while you are pledged to a power.',
+    gives: 'Mining can show your own runs, and go by your own rate.',
+    sent: 'Of each such sale: when you docked and sold, the good, the tons and the credits, the station and its system, the system you mined it in or why that is not known, the merits, your power and your rank in it, and how the system stood that week by the game’s own line. What you sell while EDMC is closed comes when you next start it, up to 14 days later. Only you can see it. It stays until you delete it on the Mining page, or your account is deleted.',
+  },
 ];

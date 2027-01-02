@@ -499,6 +499,19 @@
       "backup_deletion_ledger_behavior": "Only the latest mark on a thing is kept; backups expire under the nightly retention."
     },
     {
+      "data_class": "Sales of mined goods",
+      "schema": "v3_private",
+      "relation": "mining_sale",
+      "relation_fq": "v3_private.mining_sale",
+      "logical_domain": "What a member sold of what they mined while pledged to a power, line by line: the good, the tons, the credits, the station and its system, when they docked and sold, the system it was mined in or why that is not known, the merits it gave, their power and rank, and how the system stood that week by the game's own line. Sent by the EDMC plugin only while the member has chosen to",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id; journal_fid names the commander.",
+      "export_behavior": "Include every sale with all that is kept of it.",
+      "delete_withdraw_behavior": "Delete the member's rows when they delete their runs on the Mining page; the rows go with the account (ON DELETE CASCADE). Of each member the newest 10,000 are kept. Unticking the box in the plugin stops the sending and deletes nothing.",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Backups hold the rows of their day and expire under the nightly retention; after a restore the member deletes them again."
+    },
+    {
       "data_class": "The phones a member wants messages on",
       "schema": "v3_private",
       "relation": "member_phone",
