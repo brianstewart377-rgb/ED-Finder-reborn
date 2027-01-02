@@ -324,17 +324,31 @@
   const isAt = $derived(
     own && isLately(own, where.now) ? own.system.id64 : null,
   );
-  /** The systems, best first for what is not marked. How far they are now does
-   * not change that: it goes by the way from where it was looked for. */
-  const ranking = $derived(
+  /** The systems, best first for what is not marked, and from where they are now:
+   * the figure on a card is for the way from there, and the list goes by it. So the
+   * order is another only once they are in another system. */
+  const byPay = $derived(
     bestFirst(
-      (answer?.stops ?? []).map((stop) => ({
+      (measured?.stops ?? []).map((stop) => ({
         stop,
         open: openPlanets(stop, marks),
       })),
       marks,
       isAt,
     ),
+  );
+  /** The one they copied the name of stays in front while they fly there. Another
+   * one on the way may be better by then, and their route is plotted. */
+  const headed = $derived(
+    moved &&
+      begun?.headed &&
+      leftToDo.has(begun.headed) &&
+      byPay[0] !== begun.headed
+      ? begun.headed
+      : null,
+  );
+  const ranking = $derived(
+    headed ? [headed, ...byPay.filter((id64) => id64 !== headed)] : byPay,
   );
   // Each system with its planets that are neither marked nor sampled, as a trip
   // for those alone.
@@ -566,7 +580,11 @@
     ({ answer, now, start, filled, follows, species, order } = list);
     goByCodexOf(list);
     const whose = list.begun.fid;
-    begun = { ...where.choose(whose), pressed: true };
+    begun = {
+      ...where.choose(whose),
+      pressed: true,
+      headed: list.begun.headed,
+    };
     if (where.picked && where.picked !== whose) where.pick(whose);
     everyRow = false;
     opened = null;
@@ -920,11 +938,31 @@
     begun = { ...(begun ?? NOBODYS), pressed: true };
     useTargets();
   }
+  /** They copied its name, and fly there. */
+  function headFor(id64: string): void {
+    begun = { ...(begun ?? NOBODYS), pressed: true, headed: id64 };
+    remember();
+  }
+  /** That, of a name copied on a card: with its key or by hand. */
+  function noticeCopy({ type, target }: Event): void {
+    if (!(target instanceof Element)) return;
+    if (type !== 'copy' && !target.closest('.copy-text')) return;
+    const id64 =
+      target.closest<HTMLElement>('[data-stop]')?.dataset.stop ??
+      (target.closest('[data-testid="exo-next"]')
+        ? leads?.stop.system.id64
+        : undefined);
+    if (id64) headFor(id64);
+  }
   function noticeUse(box: HTMLElement): () => void {
     const kinds = ['click', 'copy'] as const;
-    for (const kind of kinds) box.addEventListener(kind, use, true);
+    const noticed = (event: Event): void => {
+      use();
+      noticeCopy(event);
+    };
+    for (const kind of kinds) box.addEventListener(kind, noticed, true);
     return () => {
-      for (const kind of kinds) box.removeEventListener(kind, use, true);
+      for (const kind of kinds) box.removeEventListener(kind, noticed, true);
     };
   }
 
@@ -1161,6 +1199,7 @@
               whose={listCodex}
               after={afterIt?.stop ?? null}
               note={leads && myNotes.of(leads.stop.system.id64)}
+              oncopied={headFor}
               onmark={markPlanets}
               onundo={(planets) => markPlanets(planets, null)}
               {skipMeans}
@@ -1239,9 +1278,11 @@
                 : order
                   ? 'The way with the fewest jumps'
                   : hourly
-                    ? hereFirst
-                      ? 'Where you are first, then most credits an hour'
-                      : `Most credits an hour first${measured === answer ? '' : `, from ${answer.start.name}`}`
+                    ? headed
+                      ? 'The one you copied first, then most credits an hour'
+                      : hereFirst
+                        ? 'Where you are first, then most credits an hour'
+                        : `Most credits an hour first${measured && measured !== answer ? `, from ${measured.start.name}` : ''}`
                     : 'Best first'}
             </h2>
             <Term
