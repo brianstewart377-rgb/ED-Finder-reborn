@@ -388,7 +388,8 @@ def test_a_sale_in_a_free_system_is_kept_as_one(tmp_path):
     market(tmp_path)
     one.say(system(6, "Lave", 9.0, **FREE), DOCKED, OPENED)
     one.one.look()
-    assert one.lines()[-1] == "By your own sales in systems like this: 1 merit for 2,000 credits."
+    # Measured now, and no more the least it can be.
+    assert one.lines()[1:] == ["All 5 t: 1.1 M, about 550 merits", "By your own sales in systems like this: 1 merit for 2,000 credits."]
 
 
 def test_little_or_mixed_teaches_nothing_and_the_newest_forty_are_kept():
