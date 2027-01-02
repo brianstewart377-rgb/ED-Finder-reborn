@@ -55,6 +55,27 @@ export const PRICE_HOLDS_AT = 4;
  * is only Exploited does not count. */
 export const REACH_LY = { Fortified: 20, Stronghold: 30 } as const;
 
+/** The points between one level of a system and the next: a held one stands at the part
+ * of it that `control_progress` says, with this week's work in it. Stronghold: MEASURED,
+ * two systems seen twice in one day, whose progress moved by exactly the week's points
+ * over 1,000,000 (Spansh, 1 and 2 January 2027); Exploited: one system, 350,000 to within
+ * what the rounding allows. Fortified: two players' guides that agree on all three
+ * (newp.io, 23 December 2026, and edpowerplay.com). Inara's guide of 2024 has 333,333. */
+export const LEVEL_POINTS = {
+  Exploited: 350_000,
+  Fortified: 650_000,
+  Stronghold: 1_000_000,
+} as const;
+/** The points that win a free system, on a Thursday, for the power that has the most.
+ * Inara's guide (28 December 2024) and newp.io; and MEASURED: 56 shares of it, of real
+ * systems, all come to a whole number of points this way (1 January 2027). */
+export const POINTS_TO_WIN = 120_000;
+/** Merits for one point, before Frontier's percentages: players counted 2.6 when
+ * strengthening and 4.2 in a free system in June 2025, when that was 35% off and 5% on,
+ * and Inara's guide says 4. So what is taken off is the member's, and the same credits
+ * move any system as far. A GUESS as far as today goes: no sale has shown it since. */
+export const MERITS_A_POINT = 4;
+
 /** Tons an hour with lasers. A GUESS, with no source: until they type their own. */
 export const LASER_TONS_AN_HOUR = 110;
 

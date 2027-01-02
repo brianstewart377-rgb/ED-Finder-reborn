@@ -1,0 +1,266 @@
+{
+  "ready": true,
+  "filled_at": "2027-01-01T04:21:00Z",
+  "near": { "id64": "2282607383274", "name": "Col 285 Sector LJ-G c11-8" },
+  "power": "Pranav Antal",
+  "goal": "ours",
+  "how": "laser",
+  "reach_ly": 1,
+  "counts": {
+    "held": 1,
+    "with_buyer": 1,
+    "with_ring": 1,
+    "free": 0,
+    "free_with_buyer": 0,
+    "free_with_mine": 0
+  },
+  "more": false,
+  "held": [
+    {
+      "system": {
+        "id64": "2282607383274",
+        "name": "Col 285 Sector LJ-G c11-8",
+        "x": -167.5625,
+        "y": 34.21875,
+        "z": 123.1875
+      },
+      "distance_ly": 0.0,
+      "state": "Exploited",
+      "power": "Pranav Antal",
+      "control_progress": -0.00691148626356153,
+      "reinforcement": 0,
+      "undermining": 65673,
+      "power_seen_at": "2027-01-01T23:22:50Z",
+      "rings": [
+        {
+          "name": "Col 285 Sector LJ-G c11-8 3 B Ring",
+          "body": "Col 285 Sector LJ-G c11-8 3",
+          "type": "Icy",
+          "reserve": "Pristine",
+          "arrival_ls": 589.100404,
+          "mapped": true,
+          "hotspots": [
+            { "good": "alexandrite", "count": 4 },
+            { "good": "opal", "count": 3 },
+            { "good": "tritium", "count": 3 },
+            { "good": "grandidierite", "count": 1 },
+            { "good": "lowtemperaturediamond", "count": 1 }
+          ]
+        },
+        {
+          "name": "Col 285 Sector LJ-G c11-8 5 A Ring",
+          "body": "Col 285 Sector LJ-G c11-8 5",
+          "type": "Icy",
+          "reserve": "Pristine",
+          "arrival_ls": 974.319355,
+          "mapped": true,
+          "hotspots": [
+            { "good": "bromellite", "count": 3 },
+            { "good": "grandidierite", "count": 2 },
+            { "good": "lowtemperaturediamond", "count": 2 },
+            { "good": "alexandrite", "count": 1 },
+            { "good": "opal", "count": 1 }
+          ]
+        },
+        {
+          "name": "Col 285 Sector LJ-G c11-8 6 B Ring",
+          "body": "Col 285 Sector LJ-G c11-8 6",
+          "type": "Icy",
+          "reserve": "Pristine",
+          "arrival_ls": 1331.060846,
+          "mapped": true,
+          "hotspots": [
+            { "good": "grandidierite", "count": 1 },
+            { "good": "lowtemperaturediamond", "count": 1 },
+            { "good": "tritium", "count": 1 }
+          ]
+        },
+        {
+          "name": "Col 285 Sector LJ-G c11-8 1 A Ring",
+          "body": "Col 285 Sector LJ-G c11-8 1",
+          "type": "Metal Rich",
+          "reserve": "Pristine",
+          "arrival_ls": 387.218605,
+          "mapped": false,
+          "hotspots": []
+        },
+        {
+          "name": "Col 285 Sector LJ-G c11-8 2 A Ring",
+          "body": "Col 285 Sector LJ-G c11-8 2",
+          "type": "Rocky",
+          "reserve": "Pristine",
+          "arrival_ls": 532.553787,
+          "mapped": false,
+          "hotspots": []
+        },
+        {
+          "name": "Col 285 Sector LJ-G c11-8 3 A Ring",
+          "body": "Col 285 Sector LJ-G c11-8 3",
+          "type": "Rocky",
+          "reserve": "Pristine",
+          "arrival_ls": 589.100404,
+          "mapped": false,
+          "hotspots": []
+        },
+        {
+          "name": "Col 285 Sector LJ-G c11-8 7 A Ring",
+          "body": "Col 285 Sector LJ-G c11-8 7",
+          "type": "Icy",
+          "reserve": "Pristine",
+          "arrival_ls": 1321.409692,
+          "mapped": false,
+          "hotspots": []
+        },
+        {
+          "name": "Col 285 Sector LJ-G c11-8 6 A Ring",
+          "body": "Col 285 Sector LJ-G c11-8 6",
+          "type": "Rocky",
+          "reserve": "Pristine",
+          "arrival_ls": 1331.060846,
+          "mapped": false,
+          "hotspots": []
+        }
+      ],
+      "ports": [
+        {
+          "market_id": "4213977347",
+          "name": "Henry City",
+          "type": "Planetary Outpost",
+          "pad": "L",
+          "arrival_ls": 589.866831,
+          "settlement": false,
+          "seen_at": "2026-12-29T07:16:20Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 204680,
+              "demand": 223
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 179085,
+              "demand": 54
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 139435,
+              "demand": 222
+            },
+            {
+              "good": "lowtemperaturediamond",
+              "name": "Low Temperature Diamonds",
+              "sell_price": 76039,
+              "demand": 2900
+            },
+            {
+              "good": "painite",
+              "name": "Painite",
+              "sell_price": 61435,
+              "demand": 7702
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 61161,
+              "demand": 24694
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 49512,
+              "demand": 284965
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 30849,
+              "demand": 8586
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 26108,
+              "demand": 158447
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8747,
+              "demand": 248988
+            }
+          ]
+        },
+        {
+          "market_id": "4227034883",
+          "name": "Ptack Gateway",
+          "type": "Asteroid base",
+          "pad": "L",
+          "arrival_ls": 4.669866,
+          "settlement": false,
+          "seen_at": "2027-01-01T23:27:00Z",
+          "goods": [
+            {
+              "good": "monazite",
+              "name": "Monazite",
+              "sell_price": 382025,
+              "demand": 30
+            },
+            {
+              "good": "rhodplumsite",
+              "name": "Rhodplumsite",
+              "sell_price": 179085,
+              "demand": 12
+            },
+            {
+              "good": "opal",
+              "name": "Void Opal",
+              "sell_price": 139435,
+              "demand": 49
+            },
+            {
+              "good": "tritium",
+              "name": "Tritium",
+              "sell_price": 56894,
+              "demand": 138
+            },
+            {
+              "good": "platinum",
+              "name": "Platinum",
+              "sell_price": 56423,
+              "demand": 436
+            },
+            {
+              "good": "osmium",
+              "name": "Osmium",
+              "sell_price": 49512,
+              "demand": 5517
+            },
+            {
+              "good": "samarium",
+              "name": "Samarium",
+              "sell_price": 36551,
+              "demand": 2793
+            },
+            {
+              "good": "bromellite",
+              "name": "Bromellite",
+              "sell_price": 30849,
+              "demand": 4389
+            },
+            {
+              "good": "praseodymium",
+              "name": "Praseodymium",
+              "sell_price": 8747,
+              "demand": 4389
+            }
+          ]
+        }
+      ],
+      "carrier_seen_at": null
+    }
+  ],
+  "free": []
+}

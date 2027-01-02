@@ -27,7 +27,7 @@ export const WAYS: Readonly<Record<MiningWay, string>> = {
   core: 'Core',
   all: 'All',
 };
-const MINER: Readonly<Record<MiningWay, string>> = {
+export const MINER: Readonly<Record<MiningWay, string>> = {
   laser: 'a laser miner',
   core: 'a core miner',
   all: 'a miner',
@@ -35,8 +35,9 @@ const MINER: Readonly<Record<MiningWay, string>> = {
 
 /** "Ring A of planet 5", "Ring B of Saturn". */
 export function ringName({ name, body }: MiningRing, system: string): string {
+  // A planet with a name of its own keeps its number in its rings' names.
+  const letter = /\s(\S+) Ring$/u.exec(name)?.[1];
   const ring = name.startsWith(body) ? name.slice(body.length).trim() : name;
-  const letter = /^(\S+) Ring$/u.exec(ring)?.[1];
   const planet = body.startsWith(`${system} `)
     ? `planet ${body.slice(system.length + 1)}`
     : body === system
@@ -85,10 +86,12 @@ export const lsWords = (ls: number | null): string =>
   ls === null ? 'Distance from the star not known' : `${figure(ls, 0)} ls out`;
 
 /** "your power's Stronghold", "your power's Fortified system". */
-export const holdsWords = (state: string): string =>
-  state === 'Stronghold'
-    ? "your power's Stronghold"
-    : `your power's ${state} system`;
+export const holdsWords = (
+  state: string,
+  /** Another power whose it is. */
+  theirs: string | null = null,
+): string =>
+  `${theirs ? `${theirs}'s` : "your power's"} ${state === 'Stronghold' ? state : `${state} system`}`;
 
 const weekday = new Intl.DateTimeFormat(LANGUAGE, {
   weekday: 'long',
@@ -285,7 +288,7 @@ export function ranOut(
   how: MiningWay,
 ): [number, string][] {
   const own = trips.filter(({ free }) => !free);
-  const steps: [number, string][] = [
+  return toTheFirstNone([
     [
       counts.held,
       `${counts.held === 1 ? 'system here belongs' : 'systems here belong'} to ${power}.`,
@@ -300,13 +303,17 @@ export function ranOut(
       own.filter(({ out }) => out !== 'little').length,
       `of those ports want at least ${figure(hold / 4, 0)} t. You bring ${figure(hold)} t.`,
     ],
-  ];
-  // After the first that has none there is nothing more to count.
+  ]);
+}
+/** After the first that has none there is nothing more to count. */
+export function toTheFirstNone(steps: [number, string][]): [number, string][] {
   const end = steps.findIndex(([count]) => count === 0);
   return end < 0 ? steps : steps.slice(0, end + 1);
 }
 
 const WHY_OUT = {
+  carrier: (n: number) =>
+    `${counted(n, 'Stronghold')} where a Stronghold Carrier of theirs was seen`,
   little: (n: number) =>
     `${counted(n, 'place')} where less than a quarter of your hold is wanted`,
   far: (n: number) => `${figure(n)} over 100,000 ls from the star`,
@@ -314,14 +321,17 @@ const WHY_OUT = {
 } as const;
 /** "Left out: 6 places where ..., 2 settlements on the ground." */
 export function leftOut(out: readonly Trip[]): string {
-  const parts = (['little', 'far', 'settlement'] as const).flatMap((why) => {
-    const count = out.filter((trip) => trip.out === why).length;
-    return count ? [WHY_OUT[why](count)] : [];
-  });
+  const parts = (['little', 'far', 'settlement', 'carrier'] as const).flatMap(
+    (why) => {
+      const count = out.filter((trip) => trip.out === why).length;
+      return count ? [WHY_OUT[why](count)] : [];
+    },
+  );
   return `Left out: ${parts.join(', ')}.`;
 }
 
 const ONLY_OUT = {
+  carrier: 'Only Strongholds with a Stronghold Carrier of theirs',
   little: 'No port here wants a quarter of your hold',
   far: 'Only places over 100,000 ls from the star',
   settlement: 'Only settlements on the ground',
@@ -332,6 +342,8 @@ export function whyNothing(
   { out, hidden }: Pick<Listed, 'out' | 'hidden'>,
   how: MiningWay,
   reach: number,
+  /** What there is none of, where it is not about merits. */
+  none = 'pays merits',
 ): string {
   if (out.length) {
     const why = new Set(out.map((trip) => trip.out!));
@@ -342,7 +354,7 @@ export function whyNothing(
     return hidden.length === 1
       ? 'You said no to the only place'
       : `You said no to all ${figure(hidden.length)} places`;
-  return `No place within ${reach} ly pays merits for ${MINER[how]}`;
+  return `No place within ${reach} ly ${none} for ${MINER[how]}`;
 }
 
 /** Why there is no list. An old site does not know the address at all. */

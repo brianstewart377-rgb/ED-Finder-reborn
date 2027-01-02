@@ -17,6 +17,8 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { whosePlace } from '$lib/features/last-seen/whose-place';
 import type { MiningChoices } from '$lib/persistence/storage';
 import coreAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-core.json';
+import shortAnswer from '../../../../cypress/fixtures/journeys/mining/short-of-its-level.json';
+import weakenAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-weaken.json';
 import laserAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-laser.json';
 import MiningBoard from './MiningBoardTestHost.svelte';
 import { rememberLook } from './last-look';
@@ -36,6 +38,8 @@ vi.mock('$lib/auth/auth', async () => {
 
 const laser = laserAnswer as MiningPlaces;
 const core = coreAnswer as MiningPlaces;
+const weaken = weakenAnswer as MiningPlaces;
+const short = shortAnswer as MiningPlaces;
 const NOW = new Date('2027-01-01T22:30:00Z');
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getMiningPlaces);
@@ -167,6 +171,7 @@ describe('the first visit', () => {
       pad: 'L',
       hold: 192,
       how: 'laser',
+      goal: 'ours',
     });
     expect(kept().ships['']).toMatchObject({
       power: 'Edmund Mahon',
@@ -245,6 +250,21 @@ describe('the answer', () => {
     const card = within(await best());
     expect(card.getByText(/^The ring is depleted/u)).toBeVisible();
     expect(card.queryByText(/an hour/u)).toBeNull();
+  });
+  it('says what is not known of a sale at a Stronghold Carrier', async () => {
+    keep({ '': SHIP });
+    const [one] = laser.held.filter(({ system }) => system.name === 'Belobog');
+    asked.mockResolvedValue({
+      ...laser,
+      free: [],
+      held: [
+        { ...one, ports: [{ ...one.ports[0], name: 'Stronghold Carrier' }] },
+      ],
+    });
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent(
+      'Whether a sale at a Stronghold Carrier brings merits is not known',
+    );
   });
   it('makes another one the first, and goes back', async () => {
     keep({ '': SHIP });
@@ -543,6 +563,174 @@ describe('a page that is left open', () => {
     );
     // What goes first is as it was.
     expect(card).toHaveAccessibleName('Best for you now: Belobog');
+  });
+});
+
+describe('help my power', () => {
+  beforeEach(() => {
+    keep({ '': SHIP });
+    asked.mockImplementation(async ({ goal }) =>
+      goal === 'weaken' ? weaken : laser,
+    );
+  });
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+
+  it('has its own order, and asks nothing anew for the same systems', async () => {
+    render(MiningBoard);
+    await best();
+    expect(screen.queryByRole('button', { name: 'Hold ours' })).toBeNull();
+    await press('Help my power');
+    expect(await best()).toHaveAccessibleName(
+      'First for your power: keeps its level by little: 59 Virginis',
+    );
+    expect(
+      within(await best()).getByText(/^31,406 points keep it/u),
+    ).toBeVisible();
+    // What it pays is said all the same.
+    expect(within(await best()).getAllByText('5,000')).toHaveLength(2);
+    expect(screen.queryByTestId('ours-or-free')).toBeNull();
+    expect(screen.getAllByTestId('next-mine')[0]).toHaveTextContent(
+      /CN Bootis.*0 for, 0 against.*A full hold: about 1,900 to 3,000 merits\./u,
+    );
+    await press('Take a free one');
+    expect(await best()).toHaveAccessibleName(
+      'Nearest of those we lead in: Ross 1047: LHS 2661',
+    );
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(kept().goal).toBe('take');
+    await press('Merits for me');
+    expect(await best()).toHaveAccessibleName('Best for you now: Belobog');
+  });
+  it('asks for the other powers’ systems, and gives no figure of merits', async () => {
+    keep({ '': SHIP }, { goal: 'weaken' });
+    // All of them as if nothing had been done against them this week.
+    asked.mockResolvedValue({
+      ...weaken,
+      held: weaken.held.map((place) => ({ ...place, undermining: 0 })),
+    });
+    render(MiningBoard);
+    const card = await best();
+    expect(question().goal).toBe('weaken');
+    expect(card).toHaveTextContent("Nakato Kaine's Fortified system");
+    expect(card).toHaveTextContent('Merits for a full hold not known');
+    expect(card).toHaveTextContent('Credits a ton');
+    expect(card).toHaveTextContent('107,894');
+    expect(card).not.toHaveTextContent(/an hour|likely pays|may pay more/u);
+    for (const tile of screen.getAllByTestId('next-mine'))
+      expect(tile).not.toHaveTextContent('merits');
+    expect(screen.getByTestId('mining-foot')).toHaveTextContent(
+      '1 Stronghold where a Stronghold Carrier of theirs was seen',
+    );
+    expect(
+      await axe.run(document.body, {
+        rules: {
+          'color-contrast': { enabled: false },
+          region: { enabled: false },
+        },
+      }),
+    ).toMatchObject({ violations: [] });
+  });
+  it('never calls another power’s system ours: no answer, or the one that was asked for', async () => {
+    keep({ '': SHIP }, { goal: 'weaken' });
+    render(MiningBoard);
+    await best();
+    // Nothing can be asked with an empty box.
+    const empty = async (value: string) => {
+      const hold = screen.getByLabelText(/^Hold, t/u);
+      await fireEvent.input(hold, { target: { value } });
+    };
+    await empty('');
+    await press('Hold ours');
+    expect(screen.queryByTestId('best-mine')).toBeNull();
+    expect(screen.getByTestId('mining-before')).toBeVisible();
+    expect(asked).toHaveBeenCalledTimes(1);
+    await type('Hold, t', '192');
+    expect(await best()).toHaveTextContent("your power's Stronghold");
+    expect(question().goal).toBe('ours');
+    // And the other way.
+    await empty('');
+    await press('Weaken another');
+    expect(screen.queryByTestId('best-mine')).toBeNull();
+    await type('Hold, t', '192');
+    expect(await best()).toHaveTextContent("Nakato Kaine's Fortified system");
+  });
+  it('goes along with what is chosen in another tab', async () => {
+    keep({ '': SHIP }, { goal: 'weaken' });
+    render(MiningBoard);
+    await best();
+    const elsewhere = async (change: object) => {
+      const value = JSON.stringify({ ...kept(), ...change });
+      localStorage.setItem(KEY, value);
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: KEY,
+          newValue: value,
+          storageArea: localStorage,
+        }),
+      );
+      await waitFor(async () => expect(await best()).toBeVisible());
+    };
+    await elsewhere({ goal: 'hold' });
+    expect(question().goal).toBe('ours');
+    expect(await best()).toHaveTextContent('59 Virginis');
+    await elsewhere({ goal: 'weaken' });
+    expect(await best()).toHaveTextContent('not known');
+    await elsewhere({ ships: { '': { ...SHIP, power: 'Yuri Grom' } } });
+    expect(question().power).toBe('Yuri Grom');
+  });
+  it('says what there is none of, and looks further out for that', async () => {
+    keep({ '': SHIP }, { goal: 'weaken' });
+    asked.mockImplementation(async ({ reach }) =>
+      reach === 50
+        ? { ...weaken, held: [], counts: { ...weaken.counts, with_ring: 0 } }
+        : weaken,
+    );
+    render(MiningBoard);
+    const none = await screen.findByTestId('mining-nothing');
+    expect(none).toHaveTextContent(
+      'No place within 50 ly helps to weaken another power for a laser miner',
+    );
+    expect(none).toHaveTextContent('25 systems here belong to another power.');
+    await waitFor(() =>
+      expect(none).toHaveTextContent(
+        /The nearest further out: Wolf 433, 15\.4 ly, 1 jump\.$/u,
+      ),
+    );
+  });
+});
+
+describe('a page that is open over Thursday’s change', () => {
+  it('works it out again once, and says so', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(NOW);
+    keep({ '': SHIP }, { how: 'core' });
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent('about: 192 t for 98.7 M credits');
+    vi.setSystemTime(Date.parse('2027-01-07T06:59:00Z'));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(screen.queryByTestId('mining-turned')).toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(screen.getByTestId('mining-turned')).toHaveTextContent(
+      'from last week now',
+    );
+    // One figure until then, and both ends from then on.
+    expect(await best()).toHaveTextContent('24,100 to 38,600');
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+  it('tells of no Thursday that is over', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(NOW);
+    keep({ '': SHIP }, { goal: 'hold' });
+    asked.mockResolvedValue(short);
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent(/likely free again on Thursday/u);
+    vi.setSystemTime(Date.parse('2027-01-07T07:05:00Z'));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await best()).not.toHaveTextContent(/on Thursday|to keep it/u);
+    expect(await best()).toHaveAccessibleName(
+      "Not seen since this week's change: Col 285 Sector LJ-G c11-8",
+    );
   });
 });
 

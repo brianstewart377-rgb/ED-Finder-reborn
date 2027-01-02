@@ -37,8 +37,10 @@ function aMemberWhoMines(): void {
     ),
   });
   cy.intercept('GET', '/api/v1/mining/places*', (request) => {
-    const how = String(request.query.how);
-    request.reply({ fixture: `journeys/mining/near-tau-bootis-${how}.json` });
+    const { how, goal } = request.query;
+    request.reply({
+      fixture: `journeys/mining/near-tau-bootis-${goal === 'weaken' ? goal : how}.json`,
+    });
   }).as('places');
   cy.clock(THAT_EVENING, ['Date']);
   visit('/mining');
@@ -56,6 +58,7 @@ function theyAreAskedOnce(): void {
     pad: 'L',
     hold: '192',
     how: 'laser',
+    goal: 'ours',
   });
 }
 
@@ -175,4 +178,31 @@ describe('Mining for merits', () => {
     });
     nothingScrollsSideways();
   });
+
+  for (const [width, look] of [
+    [1568, 'hud'],
+    [390, 'steel'],
+  ] as const)
+    it(`says where a hold helps the power, ${width} wide`, () => {
+      cy.viewport(width, 900);
+      aMemberWhoMines();
+      theyAreAskedOnce();
+      cy.document().then((page) => {
+        page.documentElement.dataset.look = look;
+      });
+      const best = '[data-testid="best-mine"]';
+      cy.contains('button', 'Help my power').focus().click();
+      cy.get(best).contains('First for your power: keeps its level by little');
+      cy.get(best).contains('h2', '59 Virginis');
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.contains('button', 'Take a free one').click();
+      cy.get(best).contains('Nearest of those we lead in: Ross 1047');
+      cy.contains('button', 'Weaken another').click();
+      cy.wait('@places').its('request.query.goal').should('equal', 'weaken');
+      cy.get(best).contains('not known');
+      cy.get(best).contains('points to take off');
+      cy.checkA11y();
+      nothingScrollsSideways();
+    });
 });

@@ -6396,6 +6396,10 @@ export type MiningPlace = {
      */
     rings: Array<MiningRing>;
     /**
+     * Carrier Seen At
+     */
+    carrier_seen_at?: string | null;
+    /**
      * Ports
      */
     ports: Array<MiningPort>;
