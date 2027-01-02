@@ -300,11 +300,13 @@ def test_one_that_cannot_be_kept_costs_the_others_nothing(site):
 def test_nobody_gets_another_members_and_only_a_linked_commanders_are_taken(site):
     async def scenario(at):
         await at.kept(the_run())
-        await at.kept(a_run(1, credits=9_999_999), who="theirs")
+        await at.kept(a_run(rate=2_777), who="theirs")
         mine, theirs = await at.ask(RUNS), await at.ask(RUNS, who="theirs")
         assert (mine["all"]["sales"], theirs["all"]["sales"]) == (7, 1)
-        assert theirs["runs"][0]["credits"] == 9_999_999 and "9999999" not in str(mine)
-        assert [len((await at.ask(RATES, who=who))["rates"]) for who in ("mine", "theirs")] == [1, 1]
+        assert theirs["runs"][0]["credits"] == 2_777_000 and "2777" not in str(mine)
+        # The rate of each is that of their own one run.
+        for who, runs in (("mine", mine), ("theirs", theirs)):
+            assert [(one["credits_a_merit"], one["runs"]) for one in (await at.ask(RATES, who=who))["rates"]] == [(runs["runs"][0]["credits_a_merit"], 1)]
         refused = [(await at.send(the_run(), fid=THEIR_FID)).status_code, (await at.send(the_run(), fid="F1")).status_code,
                    (await at.send(the_run(), key="edfp_nobodys")).status_code]
         nobody = [(await at.client.request(how, address)).status_code for how, address in (("GET", RUNS), ("GET", RATES), ("DELETE", RUNS))]
