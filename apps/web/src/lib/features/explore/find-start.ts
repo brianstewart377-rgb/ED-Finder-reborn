@@ -1,5 +1,5 @@
-// What Find starts with where nobody has said otherwise: the cleaner markets first, as
-// the System page has it, and only what can be claimed now. What a member chose
+// What Find starts with where nobody has said otherwise: the cleaner markets first, in
+// the spirit of the System page, and only what can be claimed now. What a member chose
 // themselves last time comes before that.
 //
 // It is for a search that is begun, and no more. An address says all of its search: one
