@@ -200,7 +200,7 @@ describe('What a visitor does', () => {
     });
     cy.contains('a', 'Or open Find without a system').click();
     cy.location('pathname').should('eq', '/find');
-    cy.location('search').should('eq', '?by=economy');
+    cy.location('search').should('eq', '?by=economy&claimable=now');
     cy.contains('h1', 'Find a system to build in').should('be.visible');
     cy.get('select[aria-label="Economy"]').should('have.value', '');
     cy.contains(
@@ -848,6 +848,48 @@ describe('What a visitor does', () => {
         .invoke('text')
         .should('match', /It would sit second, which does no harm\.\s*$/u);
     });
+  });
+
+  // What a search begins with: clean markets, and what can be claimed today. What
+  // they choose themselves comes first the next time, and a link stays as it was sent.
+  it('begins with the cleanest markets that can be claimed, and with their own choice after that', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    const asked = (order: string, claimable: boolean) =>
+      cy
+        .wait('@economy')
+        .its('request.body')
+        .should((body) => {
+          expect([body.order, body.claimable ?? false]).to.deep.equal([
+            order,
+            claimable,
+          ]);
+        });
+    visit('/find?by=economy');
+    cy.get('[data-claimable-switch]').should('be.checked');
+    searchNearSol();
+    cy.wait('@economy');
+    cy.get('select[aria-label="Economy"]').select('Refinery');
+    asked('purest', true);
+    cy.contains('h1', 'Refinery near Sol: cleanest market');
+
+    cy.contains('button', 'Highest number').click();
+    asked('strongest', true);
+    cy.get('[data-claimable-switch]').uncheck();
+    asked('strongest', false);
+    visit('/find?by=economy');
+    cy.contains('h1', 'Find a system to build in');
+    cy.get('[data-claimable-switch]').should('not.be.checked');
+    searchNearSol();
+    cy.wait('@economy');
+    cy.get('select[aria-label="Economy"]').select('Refinery');
+    asked('strongest', false);
+
+    visit(
+      `/find?page_size=10&by=economy&economy=Refinery&order=purest&near=${SOL}&claimable=now`,
+    );
+    asked('purest', true);
+    cy.get('[data-claimable-switch]').should('be.checked');
   });
 
   it('sees its results on the map, looks at one, and comes back to the list as it was', () => {
