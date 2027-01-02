@@ -26,6 +26,8 @@ vi.mock('$lib/api/client', async () => ({
   getMiningPlaces: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   autocompleteSystems: vi.fn(),
+  getMyRoute: vi.fn(),
+  sendMyRoute: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -80,6 +82,20 @@ const kept = (): MiningChoices => JSON.parse(localStorage.getItem(KEY)!);
 const best = () => screen.findByTestId('best-mine');
 const question = () => asked.mock.calls.at(-1)![0];
 
+/** What the site has of the stops sent to EDMC. */
+const stops = (routes: api.MyRoute[]) =>
+  ({
+    ready: true,
+    routes,
+    commanders: [],
+    soldOut: [],
+    canWait: [],
+  }) as unknown as Awaited<ReturnType<typeof api.sendMyRoute>>;
+const sentStops = () =>
+  vi
+    .mocked(api.sendMyRoute)
+    .mock.lastCall![1].stops.map(({ system, words }) => [system, words]);
+
 /** The site is asked again where they are, once the last answer has aged. */
 async function aNewerPlaceComes(): Promise<void> {
   const times = lastSeen.mock.calls.length;
@@ -107,6 +123,20 @@ beforeEach(() => {
     user: { account_id: 'an-account' } as AuthState['user'],
   });
   lastSeen.mockResolvedValue(seenIn());
+  vi.mocked(api.getMyRoute).mockResolvedValue(stops([]));
+  vi.mocked(api.sendMyRoute).mockImplementation(
+    async (_account, { stops: sent }) =>
+      stops([
+        {
+          route_id: '1',
+          sent_at: NOW.toISOString(),
+          kind: 'trip',
+          commander: null,
+          done: 0,
+          stops: [...sent],
+        },
+      ]),
+  );
   asked.mockImplementation(async ({ how }) => (how === 'core' ? core : laser));
 });
 afterEach(() => {
@@ -233,7 +263,9 @@ describe('the answer', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Show the free one' }),
     );
-    expect(within(await best()).getByText('Ross 1047')).toBeVisible();
+    expect(
+      within(await best()).getByRole('heading', { name: 'Ross 1047' }),
+    ).toBeVisible();
     expect(within(await best()).getByText(/within the 30 that/u)).toBeVisible();
   });
   it('warns where nobody has seen the mine since this week began', async () => {
@@ -254,6 +286,68 @@ describe('the answer', () => {
     const line = card.getByText(/seen on Tuesday, before this week's change/u);
     expect(line).toHaveTextContent('whether it still counts is not known');
     expect(line.closest('li')).toHaveClass('care');
+  });
+  it('sends the one stop where they sell where they mine', async () => {
+    keep({ '': SHIP });
+    render(MiningBoard);
+    const card = within(await best());
+    await fireEvent.click(
+      await card.findByRole('button', { name: /^Next stop in EDMC/u }),
+    );
+    await waitFor(() => expect(api.sendMyRoute).toHaveBeenCalled());
+    expect(sentStops()).toEqual([
+      ['Belobog', expect.stringMatching(/^Mine: .*Sell: al-Haytham City$/u)],
+    ]);
+    expect(card.queryByText(/Both stops/u)).toBeNull();
+  });
+  it('sends both stops of a free one, and its name can be copied as well', async () => {
+    const copied = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: copied },
+    });
+    keep({ '': SHIP });
+    render(MiningBoard);
+    await best();
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Show the free one' }),
+    );
+    const card = within(await best());
+    await fireEvent.click(card.getByRole('button', { name: 'Copy Ross 1047' }));
+    expect(copied).toHaveBeenLastCalledWith('Ross 1047');
+    const key = await card.findByRole('button', {
+      name: /^Both stops in EDMC/u,
+    });
+    expect(key).toHaveAccessibleName(/, then Ross 1047$/u);
+    await fireEvent.click(key);
+    await waitFor(() => expect(api.sendMyRoute).toHaveBeenCalled());
+    const [mine, sell, ...rest] = sentStops();
+    expect(rest).toEqual([]);
+    expect(mine[1]).toMatch(/^Mine: .*\. Keep: .*\. Sell in Ross 1047$/u);
+    expect(sell).toEqual(['Ross 1047', expect.stringMatching(/^Sell at /u)]);
+    expect(await card.findByText('Next in EDMC')).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+  it('claims of a free one only what the page can know of their sales', async () => {
+    keep({ '': SHIP });
+    const { container } = render(MiningBoard);
+    await best();
+    const weighed = within(await screen.findByTestId('ours-or-free'));
+    expect(
+      weighed.getByText(/EDMC shows what your own sales gave/u),
+    ).toHaveTextContent('This page does not know them.');
+    await fireEvent.click(
+      weighed.getByRole('button', { name: 'Show the free one' }),
+    );
+    expect(within(await best()).getByText(/^\S* ?Worked out, not measured/u));
+    expect(container.innerHTML).not.toMatch(/no sale has shown/iu);
+    expect(container.innerHTML).toContain('no sale that this page knows of');
+  });
+  it('warns of a carrier, whoever has only one commander', async () => {
+    keep({ '': SHIP });
+    render(MiningBoard);
+    expect(within(await best()).getByText('Not onto a carrier:')).toBeVisible();
+    expect(screen.queryByTestId('two-of-you')).toBeNull();
   });
   it('takes one off that they say no to, and puts it back', async () => {
     keep({ '': SHIP });

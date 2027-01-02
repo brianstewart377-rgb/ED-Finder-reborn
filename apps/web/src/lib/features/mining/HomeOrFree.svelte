@@ -7,7 +7,7 @@
   import type { Trip } from './order';
   import { CREDITS_A_MERIT, CREDITS_A_MERIT_FREE, MORE_CREDITS } from './rates';
   import Sure from './Sure.svelte';
-  import { meritWords, standsShort, whichOne } from './words';
+  import { meritWords, NO_SALE, standsShort, whichOne } from './words';
 
   let {
     ours,
@@ -71,7 +71,7 @@
         <Sure
           after="credits."
           how="guess"
-          words="Worked out from Frontier's percentages. No sale has shown it yet."
+          words={`Worked out from Frontier's percentages: ${NO_SALE}.`}
         />
       </p>
     </section>
@@ -82,6 +82,10 @@
       >{other.free ? 'Show the free one' : 'Show ours'}</Key
     >
   </div>
+  <p class="own">
+    EDMC shows what your own sales gave, from plugin 0.26.0 on. This page does
+    not know them.
+  </p>
 </Panel>
 
 <style>
@@ -118,6 +122,11 @@
     font-family: var(--font-hud);
     font-size: 1.6rem;
     line-height: 1.15;
+  }
+  .own {
+    margin-top: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.82rem;
   }
   .so {
     display: flex;

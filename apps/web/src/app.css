@@ -1031,7 +1031,7 @@ h2 {
   }
 }
 /* One row still, with no room for this. */
-@media (67.5rem < width <= 77.5rem) {
+@media (68.75rem < width <= 77.5rem) {
   .workspace-header .sign-in-rest {
     position: absolute;
     width: 1px;
@@ -1042,7 +1042,7 @@ h2 {
   }
 }
 /* Two rows: the logo, the look and the account, then the menu. */
-@media (max-width: 67.5rem) {
+@media (max-width: 68.75rem) {
   .workspace-header {
     flex-wrap: wrap;
     padding: 1.05rem 1.6rem 0.75rem;

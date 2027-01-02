@@ -29,6 +29,9 @@ export interface Trip {
   ring: MiningRing;
   port: MiningPort;
   load: Load;
+  /** The other way to fill the hold in that ring for that port, lasers or a core, where both
+   * would do: only where they said that they mine by all of them. */
+  orElse: { load: Load; merits: Merits } | null;
   stands: Stands;
   merits: Merits;
   /** Its prices are older than a week. */
@@ -68,6 +71,7 @@ function tripsOf(
         ring,
         port,
         load,
+        orElse: null,
         stands,
         merits: meritsFor(load.credits, stands),
         reachOpen: free !== null && isLastWeeks(mine.power_seen_at, now),
@@ -109,6 +113,29 @@ const best = (one: Trip, other: Trip): number =>
   one.mine.distance_ly - other.mine.distance_ly ||
   (one.ring.arrival_ls ?? 0) - (other.ring.arrival_ls ?? 0);
 
+/** Of a system's trips the one to show. A core pays more than lasers for the same good, as
+ * the whole hold is that, and nothing here says that it takes longer: where lasers would do
+ * for it, they are shown. Whatever is shown, the other way is said beside it. */
+function theOne(trips: readonly Trip[]): Trip[] {
+  const [top] = trips.toSorted(best);
+  if (!top) return [];
+  const otherWay = trips
+    .filter(
+      ({ ring, port, load, out }) =>
+        ring === top.ring &&
+        port === top.port &&
+        load.core !== top.load.core &&
+        out === null,
+    )
+    .toSorted(best);
+  const same = otherWay.find(
+    ({ load }) => load.goods[0].good === top.load.goods[0].good,
+  );
+  if (top.load.core && same) return [{ ...same, orElse: top }];
+  // Of a core beside lasers, only the one of the same good.
+  return [{ ...top, orElse: (top.load.core ? otherWay[0] : same) ?? null }];
+}
+
 /** The best trip of each system, in their order, those that are left out last. */
 export function everyTrip(
   answer: MiningPlaces,
@@ -127,9 +154,7 @@ export function everyTrip(
       ),
     ),
   ];
-  return each
-    .flatMap((trips) => trips.toSorted(best).slice(0, 1))
-    .toSorted(best);
+  return each.flatMap(theOne).toSorted(best);
 }
 
 /** THE RULE of what goes first: the power's own system, unless a free one promises at

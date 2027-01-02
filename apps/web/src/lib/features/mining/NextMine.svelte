@@ -72,7 +72,7 @@
       <p>
         {trip.load.goods.map(({ name }) => name).join(', ')}{trip.load.core
           ? ', core'
-          : ''}
+          : ''}{trip.orElse?.load.core ? ', laser or core' : ''}
       </p>
       <p class:care={!trip.load.holds}>
         {trip.port.name}: wants {figure(main.wanted)} t{trip.load.holds

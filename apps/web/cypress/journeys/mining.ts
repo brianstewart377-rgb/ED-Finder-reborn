@@ -112,6 +112,34 @@ describe('Mining for merits', () => {
     }
     cy.reload();
     cy.get('[data-testid="best-mine"]').contains('h2', 'LHS 2661');
+    // The seven keys, the look and two names: in one row or in two, and nothing in the
+    // header lies over its neighbour.
+    for (const look of ['hud', 'steel'])
+      for (const width of [1_079, 1_085, 1_095, 1_101, 1_240]) {
+        cy.viewport(width, 800);
+        cy.document().then((page) => {
+          page.documentElement.dataset.look = look;
+        });
+        cy.get('.workspace-header').should(($header) => {
+          const parts = [...$header[0].children].filter((part) =>
+            part.checkVisibility(),
+          );
+          expect(parts.length).to.be.greaterThan(3);
+          for (const [at, one] of parts.entries())
+            for (const other of parts.slice(at + 1)) {
+              const [a, b] = [one, other].map((part) =>
+                part.getBoundingClientRect(),
+              );
+              const over =
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+              expect(
+                over,
+                `${width} wide, ${look}: "${one.textContent?.trim()}" over "${other.textContent?.trim()}"`,
+              ).to.equal(false);
+            }
+        });
+      }
   });
 
   it('has the answer on the first screen of a phone', () => {

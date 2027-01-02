@@ -10,7 +10,7 @@
     level = 2,
   }: {
     name: string;
-    level?: 1 | 2 | 3;
+    level?: 1 | 2 | 3 | 4;
   } = $props();
 </script>
 
@@ -31,12 +31,14 @@
   .level-1 {
     font-size: clamp(1.6rem, 2.4vw, 2.15rem);
   }
-  .level-3 {
+  .level-3,
+  .level-4 {
     font-size: var(--name-size, 1.1rem);
   }
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     display: inline;
     margin: 0;
     color: var(--name);

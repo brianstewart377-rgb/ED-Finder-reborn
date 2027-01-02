@@ -15,10 +15,6 @@
       mined.
     </li>
     {#if trip}<li><b>Mining together:</b> {twoHolds(trip)}</li>{/if}
-    <li>
-      <b>Not onto a carrier.</b> Players say that goods which were on one give no
-      merits. It is good for fuel and repairs near the ring.
-    </li>
   </ul>
 </Panel>
 

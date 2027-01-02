@@ -4,6 +4,12 @@ import { describe, expect, it } from 'vitest';
 import life from '../../../../api/src/edfinder_api/exobiology/rules.json';
 import { CLAIM_REACH_LY } from '$lib/features/claims/can-claim';
 import { LONG_FLIGHT_LS } from '$lib/features/haul/haul';
+import {
+  ATTACKED_AT_LEAST,
+  ATTACKED_FROM,
+  QUIET_BELOW,
+  REACH_LY,
+} from '$lib/features/mining/rates';
 import { HOW_SURE } from '$lib/features/plan/population';
 import { figure } from './figures';
 import {
@@ -65,6 +71,14 @@ describe('the glossary', () => {
       `At ${HOW_SURE.withinTen} of ${HOW_SURE.colonies} real colonies this was within 10%`,
     );
 
+    expect(says('stronghold')).toContain(`within ${REACH_LY.Stronghold} ly`);
+    expect(says('fortified')).toContain(`within ${REACH_LY.Fortified} ly`);
+    expect(Object.keys(REACH_LY)).not.toContain('Exploited');
+    expect([ATTACKED_FROM, QUIET_BELOW]).toEqual([0.5, 0.1]);
+    expect(says('under-attack')).toContain(
+      `From half and ${figure(ATTACKED_AT_LEAST)} points we call it under attack, below a tenth quiet`,
+    );
+
     expect(life.bonus.multiplier).toBe(5);
     // The dearest there is, as an example that a member will meet.
     const dearest = Math.max(...life.species.map((one) => one.value_cr)) / 1e6;
@@ -96,6 +110,7 @@ describe('the glossary', () => {
       ['/build/plan', 'plan'],
       ['/build/haul', 'haul'],
       ['/exobiology', 'exobiology'],
+      ['/mining', 'mining'],
       ['/account', null],
       ['/builder', null],
     ] as const)
