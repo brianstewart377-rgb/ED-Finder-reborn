@@ -7,6 +7,7 @@ import {
   holdsFor,
   NEAR_HOLDS,
   needOf,
+  weakeningPays,
   type HelpGoal,
   type Kind,
   type Need,
@@ -112,7 +113,7 @@ function ofHeld(trip: Trip, need: Need, theirs: boolean): Line[] {
   if (points !== null && points < 0 && !theirs)
     lines.push({
       good: holdsFor(-points, trip) <= NEAR_HOLDS,
-      text: `${holds(-points, trip)} to keep it`,
+      text: `${holds(-points, trip)} to keep it, if no more is done against it`,
       how: 'guess',
       words: A_POINT,
     });
@@ -244,7 +245,8 @@ export function helpShort(trip: Trip, goal: HelpGoal, now: number): string {
   if (stale) return "Seen before this week's change.";
   if (points === null) return `${NOT_KNOWN}.`;
   if (goal === 'hold') {
-    if (points < 0) return `${holds(-points, trip)} to keep it ${state}.`;
+    if (points < 0)
+      return `${holds(-points, trip)} to keep it ${state}, if no more is done against it.`;
     if (kind === 'behindhand' && loss !== null)
       return `${holds(loss, trip)} of yours ${holdsFor(loss, trip) === 1 ? 'makes' : 'make'} up for that.`;
     if ((kind === 'near' || kind === 'rising') && short !== null)
@@ -278,10 +280,13 @@ export function helpTile(trip: Trip, goal: HelpGoal, now: number): HelpTile {
         ? Math.round((points / POINTS_TO_WIN) * 100)
         : null,
     short: helpShort(trip, goal, now),
-    merits: goal !== 'weaken',
+    merits: goal !== 'weaken' || weakeningPays(trip),
   };
 }
 
+/** What may make it another figure than that of their own sales. */
+export const MAY_PAY_LESS =
+  'A strong system, and one far from your own, pay less, players say.';
 /** What is said in the place of the merits where nobody has measured them. */
 export const NO_FIGURE =
   'Frontier adds 15% for weakening. A strong system, and one far from your own, pay less, players say: how much, nobody has published.';

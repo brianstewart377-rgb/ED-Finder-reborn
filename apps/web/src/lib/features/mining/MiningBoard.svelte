@@ -11,20 +11,20 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import {
     getMiningPlaces,
+    getMyMiningRates,
     type AutocompleteSystem,
     type MiningPad,
     type MiningPlaces,
     type MiningWay,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
-  import { isTyping } from '$lib/api/while-open';
+  import { isTyping, whileOpen } from '$lib/api/while-open';
   import { auth } from '$lib/auth/auth';
   import SignInKey from '$lib/components/SignInKey.svelte';
   import SiteAway from '$lib/components/SiteAway.svelte';
   import Field from '$lib/components/kit/Field.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Nothing from '$lib/components/kit/Nothing.svelte';
-  import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import Select from '$lib/components/kit/Select.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
@@ -43,7 +43,7 @@
   import HomeOrFree from './HomeOrFree.svelte';
   import { lastLook, rememberLook, type Asked } from './last-look';
   import NextMine from './NextMine.svelte';
-  import { helpOrder } from './help';
+  import { helpOrder, weakeningPays } from './help';
   import {
     firstLabel,
     GOALS,
@@ -56,6 +56,7 @@
     NO_FIGURE,
     NOTHING,
   } from './help-words';
+  import { ownRates } from './my-rates';
   import {
     difference,
     everyTrip,
@@ -209,15 +210,23 @@
   );
   /** What is asked is what they have chosen. Where the two part (a box is empty, or
    * they chose another in another tab) no answer is shown: another power's system would
-   * be called ours. */
+   * be called ours, and a list of cores would stand under "Laser". */
   const fits = $derived(
-    asked !== null && asked.goal === wanted && asked.power === ship.power,
+    asked !== null &&
+      asked.goal === wanted &&
+      asked.power === ship.power &&
+      asked.how === $choices.value.how &&
+      asked.reach === $choices.value.within,
   );
   $effect(() => {
     if (!asked || fits) return;
     untrack(() => {
       picked = null;
-      if (!look(false)) asked = null;
+      // What they were told is wrong in the boxes still is.
+      const told = problems;
+      if (look(false)) return;
+      asked = null;
+      problems = told;
     });
   });
 
@@ -321,7 +330,16 @@
     how,
     goal,
   });
-  const answer = $derived(fits ? places.data : undefined);
+  /** What their own sales gave: the page waits for it, as it can change what goes first.
+   * Where the site cannot say, it goes by its own figures. */
+  const myRates = createQuery(() => ({
+    queryKey: queryKeys.myMiningRates(account ?? ''),
+    queryFn: ({ signal }: { signal: AbortSignal }) => getMyMiningRates(signal),
+    enabled: $auth.authenticated && account !== undefined,
+    ...whileOpen({ mined: 0 }),
+    retry: 0,
+  }));
+  const answer = $derived(fits && !myRates.isPending ? places.data : undefined);
   /** What goes first stays as it was when the answer came; how long ago a thing was
    * seen goes on, as the page is left open beside the game. */
   const now = $derived(places.dataUpdatedAt || Date.now());
@@ -333,7 +351,8 @@
   /** What they do for their power; null where it is merits for themselves. */
   const helps = $derived(goal === 'me' ? null : goal);
   const tripsIn = (found: MiningPlaces, by: Asked, at: number): Trip[] => {
-    const each = everyTrip(found, by.hold, by.how, at);
+    const own = ownRates(myRates.data, by.power);
+    const each = everyTrip(found, by.hold, by.how, at, own);
     return helps ? helpOrder(each, helps, at) : each;
   };
   const trips = $derived(answer && asked ? tripsIn(answer, asked, asOf) : []);
@@ -413,13 +432,6 @@
     if (picked === trip.id) picked = null;
   };
 </script>
-
-<PageHeader
-  title="Mining"
-  facts={helps
-    ? 'Where a full hold of what you mine helps your power most.'
-    : 'Where a full hold of what you mine pays the most merits.'}
-/>
 
 {#snippet lookAgain()}
   <Key type="submit" disabled={places.isFetching}
@@ -712,7 +724,10 @@
         help={helps
           ? {
               lines: helpLines(shown.first, helps, asOf),
-              noFigure: helps === 'weaken' ? NO_FIGURE : null,
+              noFigure:
+                helps === 'weaken' && !weakeningPays(shown.first)
+                  ? NO_FIGURE
+                  : null,
             }
           : undefined}
         onback={picked === shown.first.id ? () => (picked = null) : undefined}
@@ -792,7 +807,7 @@
             )} ly, {counted(
               jumpsTo(nearestThatPays.mine.distance_ly, asked!.rangeLy),
               'jump',
-            )}.{#if helps !== 'weaken'}
+            )}.{#if helps !== 'weaken' || weakeningPays(nearestThatPays)}
               {nearestThatPays.load.holds ? 'About' : 'Up to'}
               {meritWords(nearestThatPays.merits)} merits for a full hold.{/if}{/if}
         {/snippet}

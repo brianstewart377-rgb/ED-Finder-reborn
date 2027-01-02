@@ -8,14 +8,16 @@ import type {
   MiningSource,
   MiningWay,
 } from '$lib/api/client';
-import { CREDITS_A_MERIT } from './rates';
+import { NO_RATES, type OwnRates } from './my-rates';
 import {
   isLastWeeks,
   loadsOf,
   meritsFor,
+  ratesFor,
   standsOf,
   type Load,
   type Merits,
+  type Rate,
   type Stands,
 } from './sum';
 
@@ -37,6 +39,9 @@ export interface Trip {
    * would do: only where they said that they mine by all of them. */
   orElse: { load: Load; merits: Merits } | null;
   stands: Stands;
+  /** What its merits are worked out with. In another power's system without a sale of
+   * their own there it is no figure to show: only to weigh one good against another. */
+  rates: readonly Rate[];
   merits: Merits;
   /** Its prices are older than a week. */
   old: boolean;
@@ -52,7 +57,8 @@ export const OLD_AFTER_DAYS = 7;
 /** Further from the star than this is an evening's flight of its own. */
 export const FAR_LS = 100_000;
 /** A free system goes first only where it promises so many times what the power's own
- * gives: its figure is worked out, and the other is measured. */
+ * gives: its figure is worked out, and the other is measured. By the member's own sales in
+ * free ones it is the same: one run is one run. */
 export const FREE_FIRST_FROM = 1.25;
 
 const middle = ([low, high]: Merits): number => (low + high) / 2;
@@ -64,8 +70,20 @@ function tripsOf(
   hold: number,
   how: MiningWay,
   now: number,
+  /** The power they are pledged to. */
+  power: string,
+  own: OwnRates,
 ): Trip[] {
   const stands = free ? 'free' : standsOf(mine, now);
+  const sold = (free ?? mine).system.id64;
+  const anothers =
+    !free && mine.power !== power ? own('anothers', sold) : undefined;
+  const rates: readonly Rate[] =
+    anothers === undefined
+      ? ratesFor(stands, sold, own)
+      : anothers === null
+        ? ratesFor(stands)
+        : [{ of: 'anothers', credits: anothers.credits, own: anothers }];
   return mine.rings.flatMap((ring) =>
     ports.flatMap((port) =>
       loadsOf(ring, port, hold, how).map((load): Trip => ({
@@ -77,7 +95,8 @@ function tripsOf(
         load,
         orElse: null,
         stands,
-        merits: meritsFor(load.credits, stands),
+        rates,
+        merits: meritsFor(load.credits, rates),
         reachOpen: free !== null && isLastWeeks(mine.power_seen_at, now),
         old: !(now - Date.parse(port.seen_at) <= OLD_AFTER_DAYS * DAY_MS),
         out: port.settlement
@@ -102,9 +121,9 @@ export const atCarrier = ({ port }: Trip): boolean =>
 export const isUnsure = (trip: Trip): boolean =>
   trip.old || !trip.load.holds || trip.reachOpen || atCarrier(trip);
 const behind = (trip: Trip): number => Number(isUnsure(trip));
-/** To compare by. What a free system promises is a guess, and counts for less. */
-const worth = ({ merits, free }: Trip): number =>
-  free ? merits[0] / FREE_FIRST_FROM : middle(merits);
+/** To compare by. A free system counts for less, by the same rule. */
+const worth = (trip: Trip): number =>
+  trip.free ? trip.merits[0] / FREE_FIRST_FROM : middle(trip.merits);
 
 /** Of two rings that pay the same, the one that fills the hold sooner. */
 const RESERVES = ['Pristine', 'Major', 'Common', 'Low', 'Depleted'];
@@ -151,15 +170,17 @@ export function everyTrip(
   hold: number,
   how: MiningWay,
   now: number,
+  own: OwnRates = NO_RATES,
 ): Trip[] {
+  const { power } = answer;
   const each = [
     ...answer.held.map((place) =>
-      tripsOf(place, null, place.ports, hold, how, now),
+      tripsOf(place, null, place.ports, hold, how, now, power, own),
     ),
     // Of a free system one trip, whichever of the mines round it that is from.
     ...answer.free.map((free) =>
       free.mines.flatMap((mine) =>
-        tripsOf(mine, free, free.ports, hold, how, now),
+        tripsOf(mine, free, free.ports, hold, how, now, power, own),
       ),
     ),
   ];
@@ -282,8 +303,11 @@ export function difference(
 export const jumpsTo = (ly: number, rangeLy: number): number =>
   Math.ceil(ly / rangeLy);
 
-/** Merits for a ton: each end of them. */
-export const aTon = (price: number, stands: Stands): number | null =>
-  stands === 'attacked' || stands === 'quiet'
-    ? price / CREDITS_A_MERIT[stands]
-    : null;
+/** Merits for a ton, where that is one measured figure. */
+export const aTon = (
+  price: number,
+  [rate, ...more]: readonly Rate[],
+): number | null =>
+  more.length || (rate.of === 'free' && !rate.own)
+    ? null
+    : price / rate.credits;
