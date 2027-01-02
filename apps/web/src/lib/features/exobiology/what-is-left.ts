@@ -4,6 +4,7 @@
 // `with_only` and `in_order`), and the plugin's window goes by them too.
 import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
 import type { ExobiologyMark } from '$lib/persistence/storage';
+import { isWorthALanding } from './poor-ones';
 
 /** The surest first. */
 export const SURE = ['known', 'possible', 'not_counted'] as const;
@@ -70,10 +71,15 @@ type Listed = Readonly<{
   open: readonly ExobiologyTarget[];
 }>;
 
+/** One that they are in comes before another that is less than this much better an
+ * hour: nobody flies off for 1 in 100. */
+export const WORTH_LEAVING = 1.05;
+
 /** The numbers of the systems, best first for what is left of each. With
  * nothing marked it is the site's own order. The system they are in keeps its
  * place, as the way there is behind them; where that is not known, one where
- * they have marked a planet done does. */
+ * they have marked a planet done does. And it goes before those that are hardly
+ * better (`WORTH_LEAVING`), where anything there is worth a landing. */
 export function bestFirst(
   stops: readonly Listed[],
   marks: Readonly<Record<string, ExobiologyMark>>,
@@ -88,6 +94,7 @@ export function bestFirst(
       : withOnly(stop, open);
     return {
       id64: stop.system.id64,
+      worth: open.some(isWorthALanding),
       by: [
         stop.targets.some(notSampled) ? 0 : 1,
         SURE.indexOf(evidence),
@@ -96,12 +103,21 @@ export function bestFirst(
     };
   });
   // Of two alike, the one that the site has first.
-  return placed
-    .toSorted(
-      (one, other) =>
-        one.by
-          .map((figure, at) => figure - other.by[at])
-          .find((more) => more !== 0) ?? 0,
-    )
-    .map(({ id64 }) => id64);
+  const inOrder = placed.toSorted(
+    (one, other) =>
+      one.by
+        .map((figure, at) => figure - other.by[at])
+        .find((more) => more !== 0) ?? 0,
+  );
+  const at = inOrder.findIndex(({ id64, worth }) => id64 === here && worth);
+  if (at > 0) {
+    const [own] = inOrder.splice(at, 1);
+    const [done, sure, perHour] = own.by;
+    const before = inOrder.findIndex(
+      ({ by }) =>
+        by[0] === done && by[1] === sure && by[2] > perHour * WORTH_LEAVING,
+    );
+    inOrder.splice(before < 0 ? at : Math.min(at, before), 0, own);
+  }
+  return inOrder.map(({ id64 }) => id64);
 }

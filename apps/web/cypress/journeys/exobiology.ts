@@ -246,7 +246,7 @@ describe('What a member does on the Exobiology page', () => {
           bodies: [],
         }),
       );
-      cy.contains('button', 'First 10 in a good order').click();
+      cy.contains('button', 'First 10 with the fewest jumps').click();
       cy.get('[data-testid=exo-order-said]').should(
         'contain.text',
         '10 stops, ',
@@ -317,7 +317,7 @@ describe('What a member does on the Exobiology page', () => {
       nothingScrollsSideways();
       // The list is as it was left.
       cy.contains('a', 'Back to Exobiology').click();
-      cy.contains('h2', 'In a good order').should('be.visible');
+      cy.contains('h2', 'The way with the fewest jumps').should('be.visible');
       cy.get('@targets.all').should('have.length', 1);
     });
   }
@@ -335,7 +335,7 @@ describe('What a member does on the Exobiology page', () => {
         .contains(/Added to Exobiology, \d+ \p{L}+\./u)
         .parent()
         .should('contain.text', 'Undo');
-      cy.contains('button', 'First 10 in a good order').click();
+      cy.contains('button', 'First 10 with the fewest jumps').click();
       // The one that is in already is counted out.
       cy.contains('button', 'Add these 10 to trip').click();
       cy.contains('[data-added-to-trip]', '9 added to Exobiology, ');
@@ -944,7 +944,7 @@ describe('What a member does on the Exobiology page', () => {
         // In this view: Targets, which is hidden by now, may have found a list for
         // where they are by itself, and it has a key of the same name.
         cy.get('#exo-view-unreported')
-          .contains('button', 'First 10 in a good order')
+          .contains('button', 'First 10 with the fewest jumps')
           .click();
         cy.get('#exo-view-unreported').contains(
           '[role=status]',

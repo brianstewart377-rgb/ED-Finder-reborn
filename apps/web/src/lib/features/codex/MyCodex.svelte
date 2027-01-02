@@ -178,7 +178,9 @@
     const one = known.regions.get(id);
     return [
       one?.entries.size ? `${figure(one.entries.size)} found` : 'None found',
-      one?.reported.size ? `${figure(one.reported.size)} more reported` : '',
+      one?.reported.size
+        ? `${figure(one.reported.size)} more found by others`
+        : '',
     ]
       .filter(Boolean)
       .join(', ');
@@ -350,8 +352,8 @@
               {kind !== LIFE
                 ? 'found'
                 : count.found === 1
-                  ? 'colour'
-                  : 'colours'}</span
+                  ? 'colour found'
+                  : 'colours found'}</span
             >
             {#if kind === LIFE}
               <span><strong>{figure(count.species)}</strong> species</span>
@@ -364,7 +366,7 @@
             {/if}
             {#if others}
               <span
-                ><strong>{figure(count.reported)}</strong> more reported</span
+                ><strong>{figure(count.reported)}</strong> more found by others</span
               >
             {/if}
           </p>

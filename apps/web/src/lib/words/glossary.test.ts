@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import life from '../../../../api/src/edfinder_api/exobiology/rules.json';
 import { CLAIM_REACH_LY } from '$lib/features/claims/can-claim';
+import { LIKELY_FROM, MAYBE_FROM } from '$lib/features/exobiology/exobiology';
 import { LONG_FLIGHT_LS } from '$lib/features/haul/haul';
 import {
   ATTACKED_AT_LEAST,
@@ -70,6 +71,10 @@ describe('the glossary', () => {
     expect(says('people-when-full')).toContain(
       `At ${HOW_SURE.withinTen} of ${HOW_SURE.colonies} real colonies this was within 10%`,
     );
+
+    expect([LIKELY_FROM, MAYBE_FROM]).toEqual([8, 4]);
+    expect(says('not-walked-on')).toContain('eight or more');
+    expect(says('not-walked-on')).toContain('Maybe: four to seven.');
 
     expect(says('stronghold')).toContain(`within ${REACH_LY.Stronghold} ly`);
     expect(says('fortified')).toContain(`within ${REACH_LY.Fortified} ly`);

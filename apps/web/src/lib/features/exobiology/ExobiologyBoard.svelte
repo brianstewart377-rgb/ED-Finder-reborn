@@ -13,6 +13,7 @@
   // With two commanders a list belongs to the one it was found for, whoever
   // else is seen meanwhile. When it goes over to the other one is one rule, in
   // last-seen.ts (`goneBy`).
+  import { aboutHowLong } from './selling';
   import { GLOSSARY } from '$lib/words/glossary';
   import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import {
@@ -69,7 +70,6 @@
   import CodexMark from './CodexMark.svelte';
   import { pickedOne, type Whose } from './codex-mark';
   import {
-    IF_ALL_THERE,
     betterFurtherOut,
     canLookFurther,
     bonusBadge,
@@ -87,16 +87,15 @@
     leadingStops,
     lifeText,
     lookedTo,
-    millions,
     noneLine,
     offTheList,
     onDay,
     openPlanets,
-    payFigures,
+    bonusReason,
     payRange,
     perHour,
-    planetPay,
     sameForAll,
+    stopPays,
     searchedLine,
     shortBody,
     showLeftOut,
@@ -462,6 +461,15 @@
       waiting.flatMap(({ open }) => open),
       now,
     ),
+  );
+  /** There is a pay for each hour, and the list goes by it. */
+  const hourly = $derived(
+    waiting.some(({ stop, open }) => perHour(stop, open)),
+  );
+  /** The one they are in leads, though another is a little better an hour. */
+  const hereFirst = $derived(
+    waiting[0]?.stop.system.id64 === isAt &&
+      (waiting[1]?.stop.cr_per_hour ?? 0) > waiting[0].stop.cr_per_hour,
   );
   const lead = $derived(leadingStops(waiting));
   /** There is a list on the page, and not in its place what else there is to say. */
@@ -1194,7 +1202,7 @@
         </p>
         {#if same}
           <p data-testid="exo-same-bonus">
-            <Term of="not-walked-on" label={`${same}, each of these`} />
+            <Term of="not-walked-on" label={`${same}, for each of these`} />
           </p>
         {/if}
         {#if sampledUpTo && answer.total > 0}
@@ -1228,16 +1236,22 @@
               {onTrip
                 ? 'Your trip first'
                 : order
-                  ? 'In a good order'
-                  : 'Best first'}
+                  ? 'The way with the fewest jumps'
+                  : hourly
+                    ? hereFirst
+                      ? 'Where you are first, then most credits an hour'
+                      : `Most credits an hour first${measured === answer ? '' : `, from ${answer.start.name}`}`
+                    : 'Best first'}
             </h2>
             <Term
               of="chance"
               help={oneSpecies
                 ? undefined
-                : 'The big figure is for the one named first.'}
+                : 'The dial is for the surest planet there, and for the life named first on it.'}
             />
+            {#if hourly}<Term of="an-hour" />{/if}
             <Term of="on-average" />
+            <Term of="if-there" />
             {#if !same}<Term of="not-walked-on" />
               {#if answer.walks_recorded}<Term of="walked-on" />{/if}{/if}
           </div>
@@ -1246,8 +1260,8 @@
               {#if canOrder && !onTrip}
                 <Key onclick={putInOrder} data-testid="exo-order"
                   >{order
-                    ? 'Best first again'
-                    : `First ${Math.min(IN_ORDER, waiting.length)} in a good order`}</Key
+                    ? 'Back to the best first'
+                    : `First ${Math.min(IN_ORDER, waiting.length)} with the fewest jumps`}</Key
                 >
               {/if}
               {#if account}
@@ -1300,20 +1314,16 @@
           {/if}
           <FoundList
             bind:element={list}
-            aria-label={`${totalLine(answer)}, ${onTrip ? 'your trip first' : order ? 'in a good order' : 'best first'}`}
+            aria-label={`${totalLine(answer)}, ${onTrip ? 'your trip first' : order ? 'the way with the fewest jumps' : 'best first'}`}
             data-testid="exo-table"
           >
             {#each rows as { stop, open } (stop.system.id64)}
               {@const planets = showMarked ? stop.targets : open}
               {@const alone =
                 stop.targets.length === 1 ? stop.targets[0] : null}
-              {@const [pay, ...more] = payFigures(
+              {@const { hour, sums, minutes } = stopPays(
                 stop,
                 open.length ? open : stop.targets,
-              ).filter(
-                // One planet's own line has it already.
-                ({ label }, at) =>
-                  at === 0 || label !== IF_ALL_THERE || planets.length > 1,
               )}
               <li data-testid="exo-stop" data-stop={stop.system.id64}>
                 <SystemTile
@@ -1334,7 +1344,6 @@
                       <div class="planet">
                         {@render planetName(stop, alone)}
                         {@render bonus(alone)}
-                        <span class="pay alone">{planetPay(alone)}</span>
                       </div>
                     {:else}
                       <p class="trip">
@@ -1351,21 +1360,21 @@
                         >
                           {@render planetName(stop, target)}
                           {@render chance(target)}
-                          <span class="pay">{planetPay(target)}</span>
                           {@render bonus(target)}
                         </div>
                       {/each}
                     {/if}
                   </div>
                   <p class="worth">
-                    <strong>{pay.text}</strong>
-                    <span
+                    <!-- Large is what the list is sorted by. -->
+                    <strong>{hour ?? sums[0].text}</strong>
+                    <span>{hour ? 'an hour' : sums[0].label}</span>
+                    <span class="sums"
                       >{[
-                        pay.label,
-                        ...more.map(({ text, label }) => `${text} ${label}`),
-                        ...(perHour(stop, open)
-                          ? [`${millions(stop.cr_per_hour, 0)} an hour`]
-                          : []),
+                        ...(hour ? sums : sums.slice(1)).map(
+                          ({ text, label }) => `${text} ${label}`,
+                        ),
+                        ...(minutes ? [`in ${aboutHowLong(minutes)}`] : []),
                       ]
                         .join(', ')
                         // A figure and its unit stay on one line. The words after
@@ -1500,7 +1509,7 @@
   {#if !target.sampled_at}
     {#if !same}
       {@const badge = bonusBadge(target, now)}
-      <span class="bonus"
+      <span class="bonus" title={bonusReason(target)}
         ><Badge tone={TONES[badge.tone]}>{badge.text}</Badge></span
       >
     {/if}
@@ -1680,13 +1689,9 @@
     color: var(--warn);
     font-size: 0.78rem;
   }
-  .chance,
-  .pay {
+  .chance {
     font-variant-numeric: tabular-nums;
     font-weight: 650;
-  }
-  .pay.alone {
-    flex-basis: 100%;
   }
   .exo-open {
     padding: 0;
@@ -1725,6 +1730,9 @@
   .far {
     display: block;
     font-size: 0.85rem;
+  }
+  .sums {
+    display: block;
   }
   .worth strong {
     margin-right: 0.3rem;

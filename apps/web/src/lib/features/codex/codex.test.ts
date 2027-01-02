@@ -470,7 +470,7 @@ describe('the page', () => {
     const image = newest.querySelector('img')!;
     expect(image.src).toContain('-small.webp');
     expect(text(screen.getByTestId('codex-counts'))).toMatch(
-      /^1 colour 1 species/u,
+      /^1 colour found 1 species/u,
     );
     await fireEvent.error(image);
     expect(newest.querySelector('img')).toBeNull();
@@ -654,7 +654,7 @@ describe('the page', () => {
     await open();
     await fireEvent.click(screen.getByTestId('codex-kind-guardian'));
     expect(text(screen.getByTestId('codex-counts'))).toContain(
-      '1 more reported',
+      '1 more found by others',
     );
     await fireEvent.click(shows('Reported too'));
     expect(groups()).toHaveLength(1);

@@ -113,21 +113,28 @@ export function notWalkedOn({ bonus }: Pick<OfTheBonus, 'bonus'>): number {
   return 10 - Math.min(9, Math.max(1, Math.round(walked * 10)));
 }
 
-/** Whether nobody has walked there yet, which is what the first-time bonus hangs
- * on: what a player saw, or else how often it is so on planets like it. */
+/** Of ten planets like it, so many that nobody has walked on. */
+export const LIKELY_FROM = 8;
+export const MAYBE_FROM = 4;
+
+/** Whether it still pays five times as much, the first-time bonus. That hangs on
+ * whether nobody has walked there yet: what a player saw, or else how often it is
+ * so on planets like it, which is in the tip (`bonusReason`). */
 export function bonusBadge(target: OfTheBonus, now: Date): BonusBadge {
   const { state, seen_at, visited_since } = target.walked;
-  if (state === 'yes') return { text: 'Walked on', tone: 'poor' };
+  if (state === 'yes') return { text: '5 x pay: probably gone', tone: 'poor' };
   if (state === 'no' && !visited_since)
     return {
-      text: `Not walked on${seen_at ? `, seen ${daysAgo(seen_at, now)}` : ''}`,
+      text: seen_at
+        ? `5 x pay: nobody had walked here ${daysAgo(seen_at, now)}`
+        : '5 x pay: nobody has walked here',
       tone: target.bonus.chance >= 0.9 ? 'good' : 'fair',
     };
   const ofTen = notWalkedOn(target);
-  return {
-    text: `Not walked on: ${ofTen} in 10`,
-    tone: ofTen >= 8 ? 'good' : ofTen >= 4 ? 'fair' : 'poor',
-  };
+  // In the glossary too, which a test holds to these.
+  if (ofTen >= LIKELY_FROM) return { text: '5 x pay: likely', tone: 'good' };
+  if (ofTen >= MAYBE_FROM) return { text: '5 x pay: maybe', tone: 'fair' };
+  return { text: '5 x pay: unlikely', tone: 'poor' };
 }
 
 /** The one thing to say of all of these, where that is an estimate and the same
@@ -140,7 +147,10 @@ export function sameForAll(
   const [first] = said;
   return targets.length > 2 &&
     said.size === 1 &&
-    first.startsWith('Not walked on:')
+    targets.every(
+      ({ walked: { state, visited_since } }) =>
+        state === 'unknown' || (state === 'no' && visited_since),
+    )
     ? first
     : null;
 }
@@ -553,6 +563,31 @@ export const IF_ALL_THERE = 'with the bonus if all of it is there';
  * planet's own line, and in EDMC, together. */
 export const allWithBonus = (planets: readonly ExobiologyTarget[]): number =>
   planets.reduce((sum, one) => sum + paysOf(one).most_with_bonus_cr, 0);
+
+/** The same on a page, where there is no room for that and a tip beside it. */
+export const AT_BEST = 'at best';
+
+/** What a stop pays as its card has it. First what the list goes by, where there is
+ * one; then the two sums, and the time that the first is made of. Each planet's own
+ * sums are in its panel. */
+export function stopPays(
+  stop: ExobiologyStop,
+  planets: readonly ExobiologyTarget[],
+): {
+  hour: string | null;
+  sums: { text: string; label: string }[];
+  minutes: number | null;
+} {
+  const known = perHour(stop, planets);
+  return {
+    hour: known ? millions(stop.cr_per_hour, 0) : null,
+    sums: payFigures(stop, planets).map(({ text, label }) => ({
+      text,
+      label: label === IF_ALL_THERE ? AT_BEST : label,
+    })),
+    minutes: known ? stop.minutes : null,
+  };
+}
 
 /** What a stop pays, as figures with what each is: 37 M "on average", which has the
  * chance of it all in it, and 104 M "with the bonus if all of it is there". */

@@ -1125,9 +1125,7 @@ describe('the front page of a member', () => {
     render(HomeNow);
     const target = await screen.findByTestId('now-target');
     expect(target).toHaveTextContent('on average');
-    const [, all] = target.textContent!.match(
-      /(\d+) M with the bonus if all of it is there/u,
-    )!;
+    const [, all] = target.textContent!.match(/(\d+) M at best/u)!;
     // As the planet's own line has it, and EDMC.
     expect(Number(all)).toBe(
       Math.round(
