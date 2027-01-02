@@ -6,7 +6,6 @@
     economyColour,
     economyPercent,
     economyRuleIds,
-    economyTotal,
     economyWords,
     pastWhatTheGameShows,
     stopsWords,
@@ -27,7 +26,7 @@
     onwhy: (selection: EconomyWhySelection) => void;
     /** The port's economies in a snapshot of this view, to compare with. */
     then?: EconomyV1[] | null;
-    /** Says on the total what it means, where nothing beside the bar does
+    /** Says what a per cent is here, where nothing beside the bar does
      * (a build's card; Port economies says it once for all its bars). */
     explain?: boolean;
   };
@@ -52,7 +51,6 @@
     view === 'now' ? PLAN_WORDS.now : PLAN_WORDS.afterThePlan,
   );
   const economies = $derived(view === 'now' ? now : after);
-  const total = $derived(economyTotal(economies));
   const shifts = $derived(then ? economyShifts(economies, then) : []);
   /** What the port had in the snapshot and has no more. */
   const lost = $derived(
@@ -86,13 +84,8 @@
 >
   <div class="economy-head">
     <h4 id={`${id}-label`}>{label}</h4>
-    {#if economies.length && Math.abs(total - 1) > 1e-9}<span
-        class="muted"
-        data-economy-total-note
-        >{#if explain}<Term
-            label={`${economyPercent(total)} in all`}
-            of="economy-percent"
-          />{:else}{economyPercent(total)} in all{/if}</span
+    {#if explain && economies.length}<span class="muted"
+        ><Term of="economy-percent" label="how strong" /></span
       >{/if}
   </div>
   {#if economies.length === 0}

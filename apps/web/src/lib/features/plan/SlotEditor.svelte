@@ -19,7 +19,7 @@
     disabled?: boolean;
     hidden?: boolean;
     /** Says in words where a surface count comes from. Off in the body list,
-     * where a small mark does (a pencil, or ~ for our guess): "What the marks
+     * where a small mark does (a pencil, or "about" for our guess): "What the marks
      * mean" says once what each is. */
     sourceWords?: boolean;
     onchange: (value: number | null) => void;
@@ -69,6 +69,10 @@
   const keepWords = $derived(
     kept === 0 ? 'none' : kept === most ? 'all' : `${kept}`,
   );
+  /** As the box shows them: a guess is said in words, not by a sign for one. */
+  const figures = $derived(
+    guessed ? `${used} of about ${value}` : `${used}/${value ?? '?'}`,
+  );
   /** The tooltip: the figures in words. */
   const said = $derived(
     disabled
@@ -76,11 +80,11 @@
       : `${slotLabel} slots on ${label}: ${used} used, ${value ?? 'unknown'} total${overCapacity ? ', over capacity' : ''}${kept ? `, ${keepWords} left empty` : ''}`,
   );
   /** Its spoken name begins with the figures as the box shows them (WCAG
-   * 2.5.3); that they are our guess, or what is not known, comes after it. */
+   * 2.5.3); where a guess comes from, or what is not known, comes after it. */
   const spoken = $derived(
     disabled
       ? `0 ${kind} slots on ${label}`
-      : `${value === null ? used : `${used}/${value}`} ${kind} slots used on ${label}${overCapacity ? ', over capacity' : ''}${kept ? `, ${keepWords} left empty` : ''}`,
+      : `${value === null ? used : figures} ${kind} slots used on ${label}${overCapacity ? ', over capacity' : ''}${kept ? `, ${keepWords} left empty` : ''}`,
   );
   const more = $derived(
     disabled
@@ -199,8 +203,7 @@
     onclick={toggle}
   >
     <PlanIcon {kind} />
-    <strong
-      >{disabled ? '0' : `${used}/${guessed ? '~' : ''}${value ?? '?'}`}</strong
+    <strong>{disabled ? '0' : figures}</strong
     >{#if showSource && !guessed}<Pencil
         size={8}
         aria-hidden="true"

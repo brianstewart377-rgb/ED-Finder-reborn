@@ -11,6 +11,7 @@ draws them was looked at by hand, with its version 0.9.2; the game was not there
 """
 from __future__ import annotations
 
+import re
 import types
 
 import pytest
@@ -156,7 +157,7 @@ def test_the_ground_lets_half_of_the_game_through_unless_they_typed_how_solid_it
         flying.here.choose_solid(typed)
         assert (flying.choices.kept(over.SOLID_SETTING), grounds()) == (kept, {fill}), typed
     flying.here.choose_solid("30")
-    assert flying.build.solid() == 30 and "empty: 50" in flying.here.solid_words
+    assert flying.build.solid() == 30 and (flying.here.solid_words, flying.here.solid_usual) == ("Panel background: {} % (0 see-through, 100 solid)", "50")
     # The words and the other boxes are as they were: only the ground lets the game through.
     drawn = panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0, 30)
     assert drawn["x-b00"].fill == "#4c0b0e13" and drawn["x-b01"].fill == panels.ORANGE
@@ -172,7 +173,7 @@ def test_the_ground_lets_half_of_the_game_through_unless_they_typed_how_solid_it
     # From 80 on the whole ground is that dark, and there are none.
     assert not [one for one in panels.system_panel(panels.EXAMPLE).drawn("x-", 0, 0, 85).values() if isinstance(one, panels.Box) and one.fill == "#cc0b0e13"]
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
-    assert "**How solid the panel is**" in guide and "empty is 50" in guide
+    assert "**Panel background** below the box changes that" in guide and "50 stands there to begin with" in guide
 
 
 def test_the_example_shows_every_part_and_fits_under_its_lowest_place():
@@ -855,20 +856,20 @@ def test_a_refusal_is_one_line_that_says_what_was_sent_and_the_example_waits_for
     assert flying.here.one_round() == over.LOOK_EVERY_SECONDS and "Stratum Tectonicas" in words(flying.screen)
     # Nothing went wrong in a whole round: Settings says when it was sent instead.
     flying.look()
-    assert flying.here.state().startswith("Sent to the overlay at ") and ": 80 pieces. " in flying.here.state()
+    assert re.fullmatch(r"Drawn at \d\d:\d\d\. Nothing to see\? Type !ovr status in the game's chat", flying.here.state())
 
 
 def test_settings_say_which_of_ours_the_member_switched_off_in_the_overlay(flying, tmp_path):
     """The real one (0.9.2) then drops what it is sent, and tells the sender nothing."""
     flying.look()
-    assert flying.here.state().startswith("Sent to the overlay at ")
+    assert flying.here.state().startswith("Drawn at ")
     (tmp_path / "overlay_groupings.user.json").write_text(
         '{"_plugin_group_state": {"enabled": {"Here": false, "Note": false, "Tracker": true, "Somebody Else": false}}}', encoding="utf-8")
     assert flying.here.state() == ('EDMCModernOverlay has "Here" and "Note" switched off, so it draws none of it. '
                                    "To switch it on, type !ovr on in the game's chat")
     for kept in ("not json", '{"_plugin_group_state": []}', '{"_plugin_group_state": {"enabled": {"Here": "no"}}}'):
         (tmp_path / "overlay_groupings.user.json").write_text(kept, encoding="utf-8")
-        assert flying.here.state().startswith("Sent to the overlay at ")
+        assert flying.here.state().startswith("Drawn at ")
 
 
 def test_settings_say_that_the_overlay_takes_nothing_and_that_edmc_does_not_see_the_game(flying, monkeypatch):
@@ -879,7 +880,7 @@ def test_settings_say_that_the_overlay_takes_nothing_and_that_edmc_does_not_see_
     flying.screen.takes = True
     flying.look(over.AGAIN_SECONDS)
     flying.look()
-    assert flying.here.state().startswith("Sent to the overlay at ")
+    assert flying.here.state().startswith("Drawn at ")
     for one in (flying.here, flying.build):
         monkeypatch.setattr(one, "running", lambda: False)
     flying.look()
@@ -930,10 +931,10 @@ def test_the_limit_for_a_small_kind_is_a_box_that_ok_keeps_on_this_pc(monkeypatc
     ui["small_var"] = Box("a lot")
     page.prefs_changed("Test Pilot", False)
     assert config.saved[plugin.SMALL_SETTING] == "" and shown[-1] == 40_000_000
-    # Its words say what an empty box means, and the guide tells of it; nothing of it is among what is sent.
+    # The guide tells of it; nothing of it is among what is sent.
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
-    assert plugin.SMALL_UNDER == "Planets: call a kind of life small under, M with the bonus (empty: 40, 0: none)"
-    assert "**Planets: call a kind of life small under**" in guide and "less than 40 M with the bonus" in guide
+    assert plugin.SMALL_UNDER == "Grey out life that pays less than {} million (bonus counted). 0: never"
+    assert "**Grey out life that pays less than**" in guide and "less than 40 M with the bonus" in guide
     assert "nothing is sent for it" in guide and not any("small" in words for _, words in plugin.in_full())
 
 
@@ -982,12 +983,14 @@ def test_save_does_what_ok_does_and_says_what_is_ticked(monkeypatch):
 
 def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_press_away():
     full = dict(plugin.in_full())
-    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 8
+    assert full["Always"] == plugin.ALWAYS_SENT and len(full) == 9
     for kind in ("jumps", "boost", "scans", "mapping", "samples", "codex entries", "sales of scans and samples", "deaths"):
         assert kind in plugin.SEND_EXPLORATION_SHORT and kind in full[plugin.SEND_EXPLORATION], kind
     # And the game's own count, in few words here and in full there.
     assert plugin.SEND_EXPLORATION_SHORT.endswith("samples ever sold, ships ever lost.")
     assert "how many samples you have ever sold, what they paid, and how many ships you have lost" in full[plugin.SEND_EXPLORATION]
+    for kind in ("each sale", "tons", "credits", "where sold and mined", "merits", "power and rank", "how the system stood"):
+        assert kind in plugin.SEND_MINED_SHORT, kind
     assert "Nothing else of that line is sent: not your money, fines or crimes." in full[plugin.SEND_EXPLORATION]
     # As long as they are, OK went below the screen: a line or two for each box.
     for name in ("TELL_PLACE", "TELL_CARRIER", "SEND_EXPLORATION", "SHOW_TARGET", "COPY_NEXT", "DRAW_HERE", "DRAW_WAY"):
@@ -1024,6 +1027,6 @@ def test_no_line_leaves_open_what_it_counts():
     folder = plugin.Path(plugin.__file__).parent
     said = [(path.name, node.value) for path in sorted(folder.glob("*.py")) for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and len(node.value) < 200]
-    # Settings have room for more, and a docstring is not said.
-    open_ends = [one for one in said if re.search(r"%d more\s*$|%d in %d(?! chance)|\b(which|good|little here)$|else %s", one[1])]
+    # Settings have room for more, and a docstring is not said. One word alone is no line: it is the name of a field.
+    open_ends = [one for one in said if " " in one[1].strip() and re.search(r"%d more\s*$|%d in %d(?! chance)|\b(which|good|little here)$|else %s", one[1])]
     assert open_ends == []

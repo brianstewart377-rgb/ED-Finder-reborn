@@ -306,18 +306,18 @@ describe('the experimental weighting of the system stats', () => {
   }
   const shown = (container: HTMLElement) =>
     statRows(container).map((row) => row.shown);
-  it('is on by default, marked Experimental, and says what is not confirmed', async () => {
+  it('is on by default, marked as our guess, and says what is not confirmed', async () => {
     const { container, rerender } = withRealCheck(
       weightedEvaluation(),
       'after_plan',
     );
     const box = screen.getByRole('checkbox', { name: NAME });
     expect(box).toBeChecked();
-    expect(screen.getByText('Experimental')).toBeVisible();
+    expect(screen.getByText('Our guess')).toBeVisible();
     expect(box).toHaveAccessibleDescription(
-      "Experimental The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.",
+      "Our guess The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.",
     );
-    expect(await helpFor('Experimental')).toBe(
+    expect(await helpFor('Our guess')).toBe(
       `${GLOSSARY.experimental.says} Turn this off under About these figures.`,
     );
     expect(box.closest('details')!.querySelector('summary')).toHaveTextContent(
@@ -381,7 +381,7 @@ describe('the experimental weighting of the system stats', () => {
     const { container } = withRealCheck(realEvaluation(), 'after_plan');
     expect(shown(container)).toEqual(PLAIN);
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByText('Experimental')).toBeNull();
+    expect(screen.queryByText('Our guess')).toBeNull();
     expect(await helpFor('System stats')).toMatch(
       /^All your builds added up\./,
     );
@@ -485,7 +485,7 @@ describe('needs attention', () => {
       );
     expect(lines[0].querySelector('.attention-mark')).toHaveTextContent('⚠');
     expect(lines[0]).toHaveTextContent(
-      /^⚠\uFE0E The plan is short of 3 Tier 3 points\.$/,
+      /^⚠\uFE0E The whole plan is 3 Tier 3 points short\. Add 3 more Tier 2 builds to earn them; a large settlement counts as 2\.$/,
     );
     expect(lines[11]).toHaveTextContent(
       'More than five sites are under construction. RB-0007',

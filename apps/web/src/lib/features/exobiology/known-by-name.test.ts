@@ -154,6 +154,10 @@ it('lists them with how far each is, the best first, and says what that means', 
   expect(starOnCard({ ...FIRST, letter: 'd' })).toBe(
     'Look for an orange (K) or yellow-white (F) star',
   );
+  // 95 of 1,958, as the tip has it.
+  expect(starOnCard({ ...FIRST, letter: 'b' })).toBe(
+    `A long shot: about 1 in ${Math.floor(1958 / 95)}, any star`,
+  );
   expect(starOnCard({ ...FIRST, letter: null })).toBeNull();
   expect(names()).toEqual(KNOWN.systems.slice(0, 15).map(({ name }) => name));
   expect(rows()[0]).toHaveTextContent(

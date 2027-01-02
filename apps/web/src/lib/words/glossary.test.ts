@@ -12,6 +12,8 @@ import {
   REACH_LY,
 } from '$lib/features/mining/rates';
 import { HOW_SURE } from '$lib/features/plan/population';
+import { SHIPYARD_FROM } from '$lib/features/plan/stats-presentation';
+import { STRONGER } from '$lib/features/plan/stronger-here';
 import { figure } from './figures';
 import {
   GLOSSARY,
@@ -54,6 +56,30 @@ describe('the glossary', () => {
     expect(says('weak-link')).toContain(
       `by ${percent(rule('RB-0016').weak as number)} each`,
     );
+    expect(says('tech-level')).toContain(`about ${SHIPYARD_FROM}`);
+    // What a sign on a body in Plan is good for.
+    type Boosts = {
+      economies: Record<string, { boosts: { condition: string }[] }>;
+    };
+    const { economies } = rule('RB-0018') as Boosts;
+    for (const [what, condition] of [
+      ['volcanism', 'on_or_orbiting_body_with_volcanism'],
+      ['geologicals', 'on_or_orbiting_body_with_geologicals'],
+      ['organics', 'on_or_orbiting_body_with_organics'],
+      ['terraformable', 'on_or_orbiting_terraformable_body'],
+    ] as const)
+      expect(
+        STRONGER[what]
+          .replace(/ (is|are) stronger here\.$/u, '')
+          .split(/, | and /u),
+      ).toEqual(
+        Object.entries(economies)
+          .filter(([, { boosts }]) =>
+            boosts.some((one) => one.condition === condition),
+          )
+          .map(([name]) => (name === 'HighTech' ? 'High Tech' : name))
+          .toSorted(),
+      );
     const ports = rule('RB-0003') as Record<
       'T2' | 'T3',
       { first_five: number[] }

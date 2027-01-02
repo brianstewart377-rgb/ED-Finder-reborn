@@ -1895,7 +1895,8 @@ def test_it_starts_works_and_stops_with_edmc(edmc, monkeypatch, tmp_path):
         assert mined is whole.wiring._sender.mining and mined.on_note == whole.wiring._over.note and mined.fid == MY_FID
         assert mined.each[MY_FID].berth is not None and mined.folder() == tmp_path / "journals"
         assert mined.evening_from == whole.wiring._evenings.began and mined.sent_for == whole.wiring._route.words_in
-
+        # What is sold of it goes to what sends, which asks the member's own box.
+        assert mined.on_sales == whole.wiring._sender.mined.add and not whole.wiring._sender.mined.choice.on()
         # The hold of the game's beta is another.
         whole.journal_entry("Test Commander One", True, None, None, depot(), {"FID": OTHER_FID, "Cargo": {"platinum": 9}})
         assert mined.fid == MY_FID and OTHER_FID not in mined.counted

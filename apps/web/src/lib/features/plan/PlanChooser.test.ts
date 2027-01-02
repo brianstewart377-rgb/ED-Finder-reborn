@@ -32,7 +32,6 @@ import axe from 'axe-core';
 import type { PlanBodiesV1, PlanEvaluationV1 } from '$lib/api';
 import { plannerToRecord, toPlanRequest } from './model';
 import { leaveOut } from './new-site';
-import { STAT_ROWS, signedStat } from './stats-presentation';
 import real from './__fixtures__/plan-propose-real.json';
 import stats from './__fixtures__/plan-stats-real.json';
 import weighted from './__fixtures__/plan-stats-weighted-real.json';
@@ -171,6 +170,8 @@ describe('choosing the system to plan', () => {
         projects: {
           free: planFor(free.system_id64, 'LHS 1047'),
           theirs: planFor(TWO_SITE_SYSTEM, 'Theirs'),
+          // 20 builds of this one are finished: it is a colony already.
+          standing: realRecord(),
         },
       },
     });
@@ -690,19 +691,25 @@ describe('choosing the system to plan', () => {
     } as unknown as PlanEvaluationV1);
     render(PlanChooser);
     const card = await cardOf(REAL_SYSTEM);
-    const wealth = await vi.waitFor(() => {
-      const row = card.querySelector('[data-card-stat=wealth]');
+    const tech = await vi.waitFor(() => {
+      const row = card.querySelector('[data-card-stat=tech_level]');
       expect(row).not.toBeNull();
       return row!;
     });
-    expect(wealth).toHaveTextContent('+33');
+    expect(tech).toHaveTextContent(
+      `Tech level ${Math.round(weighted.stats_weighted.now.tech_level)}:`,
+    );
     planStatsWeighting.set('off');
-    await vi.waitFor(() => expect(wealth).toHaveTextContent('+44'));
+    await vi.waitFor(() =>
+      expect(tech).toHaveTextContent(
+        `Tech level ${Math.round(stats.evaluation.stats.now.tech_level)}:`,
+      ),
+    );
     // One answer holds both: nothing is asked again.
     expect(api.evaluateV3Plan).toHaveBeenCalledOnce();
   });
 
-  it('shows the points and the five stats now for a plan kept in this browser, to a visitor too', async () => {
+  it('shows the points, and the two stats that matter, now for a plan kept in this browser, to a visitor too', async () => {
     keep(realRecord());
     sign(false);
     render(PlanChooser);
@@ -716,22 +723,18 @@ describe('choosing the system to plan', () => {
         /T2\s+\+1\s+so far\s+T3\s+−12\s+short/,
       ),
     );
-    const now = stats.evaluation.stats.now;
-    for (const [key, name] of STAT_ROWS) {
-      const row = card.querySelector(`[data-card-stat=${key}]`)!;
-      expect(row).toHaveTextContent(name);
-      expect(row).toHaveTextContent(signedStat(now[key]));
-      // Its needle leans the way of the figure.
-      expect(
-        Math.sign(
-          Number(
-            row
-              .querySelector<HTMLElement>('.kit-gauge')!
-              .style.getPropertyValue('--v'),
-          ),
-        ),
-      ).toBe(Math.sign(now[key]));
-    }
+    // The two stats that do something, with what: no dials, no decimals.
+    const { security, tech_level } = stats.evaluation.stats.now;
+    expect(security).toBeLessThan(-0.5);
+    expect(tech_level).toBeGreaterThan(35);
+    expect(
+      [...card.querySelectorAll('[data-card-stat]')].map((row) =>
+        row.textContent!.replace(/\s+/gu, ' ').trim(),
+      ),
+    ).toEqual([
+      `Security \u2212${Math.abs(Math.round(security))}: below zero. A security station raises it`,
+      `Tech level ${Math.round(tech_level)}: enough for a shipyard (players say about 35)`,
+    ]);
     expect(card.querySelector('[data-card-no-plan]')).toBeNull();
     // Every system shown has a plan, so nothing is said of any that has not.
     expect(screen.queryByTestId('plan-no-plan')).toBeNull();
@@ -739,10 +742,17 @@ describe('choosing the system to plan', () => {
     expect(card).toHaveTextContent('40% finished');
     // What Plan's own list has, in a few words.
     const attention = card.querySelector('[data-card-attention]')!;
-    expect(attention).toHaveTextContent(
-      'The system is short of 12 Tier 3 points now.',
+    // Waiting for points is no fault of the plan: not in red, and how to get them.
+    expect(attention.querySelector('.kit-badge')).toHaveTextContent(
+      '6 planned builds wait for points',
     );
-    expect(attention).toHaveTextContent(/\d+ need attention/);
+    expect(
+      [...attention.querySelectorAll('p')].map((line) => line.textContent),
+    ).toEqual([
+      '4 for Tier 2 points: finish more Tier 1 builds',
+      '2 for Tier 3 points: finish more Tier 2 builds',
+    ]);
+    expect(attention.querySelector('.kit-badge.bad')).toBeNull();
     expect(api.evaluateV3Plan).toHaveBeenCalledOnce();
     expect(vi.mocked(api.evaluateV3Plan).mock.calls[0][0]).toEqual(
       toPlanRequest(realModel(), bodies),
