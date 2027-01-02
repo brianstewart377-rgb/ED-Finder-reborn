@@ -1,0 +1,64 @@
+{
+  "ready": true,
+  "rates": [
+    {
+      "power": "Edmund Mahon",
+      "stood": "hard-pressed",
+      "credits_a_merit": 2480,
+      "least": 2480,
+      "most": 2520,
+      "runs": 2,
+      "newest_at": "2027-01-01T18:05:00Z"
+    },
+    {
+      "power": "Edmund Mahon",
+      "stood": "well-ahead",
+      "credits_a_merit": 3950,
+      "least": 3950,
+      "most": 3950,
+      "runs": 1,
+      "newest_at": "2026-12-30T20:41:00Z"
+    },
+    {
+      "power": "Edmund Mahon",
+      "stood": "free",
+      "credits_a_merit": 2000,
+      "least": 2000,
+      "most": 2000,
+      "runs": 1,
+      "newest_at": "2026-12-29T19:12:00Z"
+    }
+  ],
+  "here": [
+    {
+      "power": "Edmund Mahon",
+      "stood": "hard-pressed",
+      "credits_a_merit": 2480,
+      "least": 2480,
+      "most": 2520,
+      "runs": 2,
+      "newest_at": "2027-01-01T18:05:00Z",
+      "system_id64": "2965431650667"
+    },
+    {
+      "power": "Edmund Mahon",
+      "stood": "well-ahead",
+      "credits_a_merit": 3950,
+      "least": 3950,
+      "most": 3950,
+      "runs": 1,
+      "newest_at": "2026-12-30T20:41:00Z",
+      "system_id64": "16063848981929"
+    },
+    {
+      "power": "Edmund Mahon",
+      "stood": "free",
+      "credits_a_merit": 2000,
+      "least": 2000,
+      "most": 2000,
+      "runs": 1,
+      "newest_at": "2026-12-29T19:12:00Z",
+      "system_id64": "7268024395185"
+    }
+  ]
+}

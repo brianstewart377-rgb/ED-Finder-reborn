@@ -13,6 +13,7 @@ import {
   isLastWeeks,
   loadsOf,
   meritsFor,
+  ratesFor,
   standsOf,
   weekBegan,
 } from './sum';
@@ -51,9 +52,9 @@ const tons = (load: ReturnType<typeof loadsOf>[number]) =>
 
 describe('the credits for one merit', () => {
   it('are the two that were measured, and both where it is not known which', () => {
-    expect(creditsAMerit('attacked')).toEqual([2_560, 2_560]);
-    expect(creditsAMerit('quiet')).toEqual([4_100, 4_100]);
-    expect(creditsAMerit('unknown')).toEqual([4_100, 2_560]);
+    expect(creditsAMerit(ratesFor('attacked'))).toEqual([2_560, 2_560]);
+    expect(creditsAMerit(ratesFor('quiet'))).toEqual([4_100, 4_100]);
+    expect(creditsAMerit(ratesFor('unknown'))).toEqual([4_100, 2_560]);
   });
   it("lie as far apart as Frontier's own two ends, one after the other", () => {
     const { attacked, quiet } = CREDITS_A_MERIT;
@@ -68,12 +69,16 @@ describe('the credits for one merit', () => {
       expect(
         CREDITS_A_MERIT[how] * (1 + STRENGTHENING) * (1 + SLIDE[how]),
       ).toBeCloseTo(CREDITS_A_MERIT_FREE, -2);
-    expect(creditsAMerit('free')).toEqual([2_150, 2_150]);
+    expect(creditsAMerit(ratesFor('free'))).toEqual([2_150, 2_150]);
   });
   it('give merits to the nearest hundred, the least first', () => {
-    expect(meritsFor(51_456_000, 'attacked')).toEqual([20_100, 20_100]);
-    expect(meritsFor(51_456_000, 'unknown')).toEqual([12_600, 20_100]);
-    expect(meritsFor(51_456_000, 'free')).toEqual([23_900, 23_900]);
+    expect(meritsFor(51_456_000, ratesFor('attacked'))).toEqual([
+      20_100, 20_100,
+    ]);
+    expect(meritsFor(51_456_000, ratesFor('unknown'))).toEqual([
+      12_600, 20_100,
+    ]);
+    expect(meritsFor(51_456_000, ratesFor('free'))).toEqual([23_900, 23_900]);
   });
 });
 

@@ -17,6 +17,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { whosePlace } from '$lib/features/last-seen/whose-place';
 import type { MiningChoices } from '$lib/persistence/storage';
 import coreAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-core.json';
+import ratesAnswer from '../../../../cypress/fixtures/journeys/mining/my-rates.json';
 import shortAnswer from '../../../../cypress/fixtures/journeys/mining/short-of-its-level.json';
 import weakenAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-weaken.json';
 import laserAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-laser.json';
@@ -26,6 +27,9 @@ import { rememberLook } from './last-look';
 vi.mock('$lib/api/client', async () => ({
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getMiningPlaces: vi.fn(),
+  getMyMiningRates: vi.fn(),
+  getMyMiningRuns: vi.fn(),
+  deleteMyMiningRuns: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   autocompleteSystems: vi.fn(),
   getMyRoute: vi.fn(),
@@ -40,10 +44,12 @@ const laser = laserAnswer as MiningPlaces;
 const core = coreAnswer as MiningPlaces;
 const weaken = weakenAnswer as MiningPlaces;
 const short = shortAnswer as MiningPlaces;
+const ownRate = (ratesAnswer as api.MyMiningRates).rates[0];
 const NOW = new Date('2027-01-01T22:30:00Z');
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getMiningPlaces);
 const lastSeen = vi.mocked(api.getExobiologyLastSeen);
+const myRates = vi.mocked(api.getMyMiningRates);
 const KEY = 'ed-finder:mining:v1:an-account';
 const TAU = { id64: '1006909786475', name: 'Tau Bootis' };
 
@@ -127,6 +133,7 @@ beforeEach(() => {
     user: { account_id: 'an-account' } as AuthState['user'],
   });
   lastSeen.mockResolvedValue(seenIn());
+  myRates.mockResolvedValue({ ready: true, rates: [], here: [] });
   vi.mocked(api.getMyRoute).mockResolvedValue(stops([]));
   vi.mocked(api.sendMyRoute).mockImplementation(
     async (_account, { stops: sent }) =>
@@ -236,6 +243,26 @@ describe('the answer', () => {
     // Of core mining no tons an hour are made up.
     expect(card.queryByText(/an hour/u)).toBeNull();
     expect(screen.queryByTestId('ours-or-free')).toBeNull();
+  });
+  it('says what players know of a hotspot, for lasers at one alone', async () => {
+    const said = /no list of resource extraction sites/u;
+    const shows = async (answer: MiningPlaces, how = 'laser') => {
+      rememberLook(null);
+      keep({ '': SHIP }, { how });
+      asked.mockResolvedValue(answer);
+      const { unmount } = render(MiningBoard);
+      const shown = said.test((await best()).textContent!);
+      unmount();
+      return shown;
+    };
+    expect(await shows(laser)).toBe(true);
+    expect(await shows(core, 'core')).toBe(false);
+    // The same rings, as if nobody had found a hotspot in them.
+    const held = laser.held.map((place) => ({
+      ...place,
+      rings: place.rings.map((ring) => ({ ...ring, hotspots: [] })),
+    }));
+    expect(await shows({ ...laser, held, free: [] })).toBe(false);
   });
   it('guesses no tons an hour for a ring with little left', async () => {
     keep({ '': SHIP });
@@ -354,8 +381,12 @@ describe('the answer', () => {
     await best();
     const weighed = within(await screen.findByTestId('ours-or-free'));
     expect(
-      weighed.getByText(/EDMC shows what your own sales gave/u),
-    ).toHaveTextContent('This page does not know them.');
+      weighed.getByText(/These are our figures, not yours/u),
+    ).toBeVisible();
+    expect(weighed.getByRole('link', { name: 'My runs' })).toHaveAttribute(
+      'href',
+      '/mining?view=runs',
+    );
     await fireEvent.click(
       weighed.getByRole('button', { name: 'Show the free one' }),
     );
@@ -447,6 +478,49 @@ describe('the answer', () => {
       within(await best()).getByText(/an hour, at 55 t an hour/u),
     ).toBeVisible();
   });
+});
+
+describe('their own rates', () => {
+  beforeEach(() => {
+    keep({ '': SHIP });
+    myRates.mockResolvedValue(ratesAnswer as api.MyMiningRates);
+  });
+  it('stand in the place of ours, and are said to be theirs', async () => {
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent(
+      'One merit for 3,950 credits if it is well ahead, or 2,480 if it is hard pressed: from your own sales.',
+    );
+    const weighed = screen.getByTestId('ours-or-free');
+    expect(weighed).toHaveTextContent(
+      'One merit for 2,000 credits: from your own sales here, 1 run.',
+    );
+    expect(weighed).not.toHaveTextContent(/2,560|4,100|2,150|our figures/u);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Show the free one' }),
+    );
+    expect(await best()).not.toHaveTextContent('not measured');
+    expect(await best()).not.toHaveTextContent('may pay more for mining');
+    expect(await best()).toHaveTextContent('Merits a ton');
+  });
+  it('are waited for, as they can change what goes first', async () => {
+    let say!: (rates: api.MyMiningRates) => void;
+    myRates.mockReturnValue(new Promise((done) => (say = done)));
+    render(MiningBoard);
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done, 30));
+    expect(screen.queryByTestId('best-mine')).toBeNull();
+    say(ratesAnswer as api.MyMiningRates);
+    await best();
+  });
+  it.each([404, 503])(
+    'are ours where the site cannot say: %i',
+    async (status) => {
+      myRates.mockRejectedValue(new ApiError(status, '/my-rates', {}));
+      render(MiningBoard);
+      expect(await best()).not.toHaveTextContent('your own sales');
+      expect(await best()).toHaveTextContent('8,100 to 13,000');
+    },
+  );
 });
 
 describe('two commanders', () => {
@@ -678,6 +752,40 @@ describe('help my power', () => {
     expect(await best()).toHaveTextContent('not known');
     await elsewhere({ ships: { '': { ...SHIP, power: 'Yuri Grom' } } });
     expect(question().power).toBe('Yuri Grom');
+    await elsewhere({ goal: 'hold', how: 'core' });
+    await waitFor(() => expect(question().how).toBe('core'));
+    await elsewhere({ goal: 'hold', within: 100 });
+    await waitFor(() => expect(question().reach).toBe(100));
+  });
+  it('shows no lasers under Core where nothing can be asked, and keeps what is wrong', async () => {
+    render(MiningBoard);
+    await best();
+    await type('Hold, t', '2.5');
+    await press('Core');
+    expect(screen.queryByTestId('best-mine')).toBeNull();
+    expect(screen.getByText('Type whole tons, from 1 to 2,000.')).toBeVisible();
+    await type('Hold, t', '192');
+    await best();
+    expect(question().how).toBe('core');
+  });
+  it('says what weakening pays once they have sold in one', async () => {
+    keep({ '': SHIP }, { goal: 'weaken' });
+    myRates.mockResolvedValue({
+      ready: true,
+      rates: [{ ...ownRate, stood: 'anothers', credits_a_merit: 2_000 }],
+      here: [],
+    });
+    render(MiningBoard);
+    const card = await best();
+    expect(card).toHaveTextContent(
+      'One merit for 2,000 credits: from your own sales, 2 runs.',
+    );
+    expect(card).not.toHaveTextContent(/not known: Frontier|hard pressed/u);
+    expect(card).toHaveTextContent('Merits a ton');
+    expect(card.innerHTML).toContain('far from your own, pay less');
+    expect(screen.getAllByTestId('next-mine')[0]).toHaveTextContent(
+      /A full hold: (about|up to) [\d,]+ merits\./u,
+    );
   });
   it('says what there is none of, and looks further out for that', async () => {
     keep({ '': SHIP }, { goal: 'weaken' });

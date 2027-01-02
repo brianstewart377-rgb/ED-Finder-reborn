@@ -64,6 +64,13 @@ export const queryKeys = {
       how,
       goal,
     ] as const,
+  /** What the account's own mining runs gave, and its own rates. */
+  myMining: (accountId: string) =>
+    [...queryKeys.auth(), accountId, 'my-mining'] as const,
+  myMiningRuns: (accountId: string) =>
+    [...queryKeys.myMining(accountId), 'runs'] as const,
+  myMiningRates: (accountId: string) =>
+    [...queryKeys.myMining(accountId), 'rates'] as const,
   /** What the account has not sold yet, by its journals. */
   mySamples: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'my-samples'] as const,

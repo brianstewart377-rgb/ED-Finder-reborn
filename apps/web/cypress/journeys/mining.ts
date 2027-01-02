@@ -15,13 +15,26 @@ import {
 // The answers played back (fixtures/journeys/mining) are real systems, rings and
 // prices: what a power holds within 25 ly of Tau Bootis and the free systems it
 // works on, as Spansh had them on the evening of 1 January 2027, a Friday. The
-// member is made up, and so is their having been there.
+// member is made up, and so is their having been there. So are their runs (my-*.json):
+// real systems, stations and prices, and sales that nobody made.
 // ---------------------------------------------------------------------------
 
 const THAT_EVENING = Date.UTC(2027, 0, 1, 22, 30);
 const TAU = { id64: '1006909786475', name: 'Tau Bootis' };
 
-function aMemberWhoMines(): void {
+const NO_RUNS = {
+  ready: true,
+  all: { runs: 0, sales: 0, tons: 0, credits: 0, merits: 0 },
+  runs: [],
+  older: null,
+};
+
+function aMemberWhoMines(
+  { sends, address }: { sends: boolean; address: string } = {
+    sends: false,
+    address: '/mining',
+  },
+): void {
   aSignedOutVisitor();
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/haul/session-member.json',
@@ -42,8 +55,25 @@ function aMemberWhoMines(): void {
       fixture: `journeys/mining/near-tau-bootis-${goal === 'weaken' ? goal : how}.json`,
     });
   }).as('places');
+  // Until they let the plugin send their sales the site knows of none.
+  cy.intercept(
+    'GET',
+    '/api/v1/mining/my-rates',
+    sends
+      ? { fixture: 'journeys/mining/my-rates.json' }
+      : { body: { ready: true, rates: [], here: [] } },
+  );
+  cy.intercept('GET', '/api/v1/mining/my-runs*', (request) => {
+    request.reply(
+      sends
+        ? {
+            fixture: `journeys/mining/my-runs${request.query.before ? '-older' : ''}.json`,
+          }
+        : { body: NO_RUNS },
+    );
+  });
   cy.clock(THAT_EVENING, ['Date']);
-  visit('/mining');
+  visit(address);
 }
 
 /** The first visit's two questions, by the keyboard. */
@@ -205,4 +235,48 @@ describe('Mining for merits', () => {
       cy.checkA11y();
       nothingScrollsSideways();
     });
+
+  it('has their own runs, goes by what those gave, and deletes them', () => {
+    cy.viewport(390, 844);
+    aMemberWhoMines({ sends: true, address: '/mining?view=runs' });
+    cy.get('[data-testid="last-run"]').contains('16,632');
+    cy.get('[data-testid="runs-before"]').within(() => {
+      cy.contains('summary', 'Meliae').click();
+      cy.contains('th', 'Palladium').should('be.visible');
+      cy.contains('button', 'Show older ones').click();
+      cy.get('summary').should('have.length', 4);
+    });
+    cy.injectAxe();
+    for (const look of ['hud', 'steel']) {
+      cy.document().then((page) => {
+        page.documentElement.dataset.look = look;
+      });
+      cy.checkA11y();
+    }
+    nothingScrollsSideways();
+
+    // The sum goes by their own rates.
+    cy.contains('button', 'Where to mine').click();
+    cy.location('search').should('equal', '');
+    theyAreAskedOnce();
+    cy.get('[data-testid="best-mine"]').contains('from your own sales');
+
+    cy.contains('button', 'My runs').click();
+    cy.location('search').should('equal', '?view=runs');
+    cy.intercept('DELETE', '/api/v1/mining/my-runs', { statusCode: 204 }).as(
+      'deleted',
+    );
+    cy.contains('button', 'Delete my runs').click();
+    cy.get('[data-testid="ask"]').contains('button', 'Keep it').click();
+    cy.get('[data-testid="last-run"]').should('be.visible');
+    cy.contains('button', 'Delete my runs').click();
+    cy.intercept('GET', '/api/v1/mining/my-runs*', { body: NO_RUNS });
+    cy.get('[data-testid="ask"]').contains('button', 'Delete them').click();
+    cy.wait('@deleted');
+    cy.contains('Your runs are deleted.');
+    cy.get('[data-testid="runs-none"]').contains(
+      'Send my mining sales to ED-Finder',
+    );
+    cy.checkA11y();
+  });
 });

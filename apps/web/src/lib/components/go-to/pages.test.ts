@@ -27,7 +27,7 @@ describe('the pages that "Go to" lists', () => {
       ),
     ].map(([, id, label]) => [label, `/exobiology?view=${id}`]);
     expect(
-      PAGES.filter(({ href }) => href.includes('?view=')).map(
+      PAGES.filter(({ href }) => href.startsWith('/exobiology?view=')).map(
         ({ name, href }) => [name, href],
       ),
     ).toEqual(
@@ -36,6 +36,15 @@ describe('the pages that "Go to" lists', () => {
         label === 'Targets' ? 'Exobiology' : label,
         href,
       ]),
+    );
+  });
+
+  it('name the other view that Mining has', () => {
+    expect(source('lib/features/mining/MiningViews.svelte')).toContain(
+      "{ value: 'runs', text: 'My runs' }",
+    );
+    expect(PAGES.find(({ name }) => name === 'My runs')?.href).toBe(
+      '/mining?view=runs',
     );
   });
 
@@ -59,7 +68,7 @@ describe('the pages that "Go to" lists', () => {
   it.each([
     ['', PAGES.map(({ name }) => name)],
     ['hau', ['Haul', 'Where to buy']],
-    ['MY', ['My samples', 'My codex']],
+    ['MY', ['My runs', 'My samples', 'My codex']],
     // By name first, then by another word for it.
     ['f', ['Find', 'Flight log', 'Factions', 'Flown past', 'Now']],
     ['where buy', ['Where to buy']],
