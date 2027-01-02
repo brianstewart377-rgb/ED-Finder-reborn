@@ -15,6 +15,8 @@ export type Begun = Chosen &
   Readonly<{
     /** Something on it has been pressed, or they have flown to one of it. */
     pressed: boolean;
+    /** The system whose name they copied last, by its number: they fly there. */
+    headed?: string;
   }>;
 
 export type LastSearch = Readonly<{

@@ -106,6 +106,21 @@ const names = () =>
     .getAllByTestId('exo-row')
     .map((row) => within(row).getByRole('heading').textContent);
 
+/** The large figure of each card: credits an hour, in millions. */
+const hours = () =>
+  screen
+    .getAllByTestId('exo-row')
+    .map((row) =>
+      Number.parseInt(row.querySelector('.worth strong')!.textContent!, 10),
+    );
+const fallsFrom = (place: number) => {
+  const shown = hours().slice(place);
+  expect(shown.length).toBeGreaterThan(5);
+  expect(shown).toEqual(shown.toSorted((one, other) => other - one));
+};
+const heading = (name: string) =>
+  expect(screen.getByRole('heading', { name })).toBeVisible();
+
 const choice = () => screen.getByTestId('whose-place');
 const said = () =>
   within(choice())
@@ -302,17 +317,50 @@ it('leads with the system they are in, wherever it stands in the list, and then 
   expect(
     within(card()).getByRole('heading', { name: third.system.name }),
   ).toBeVisible();
-  // The list stays as it is, and so does the next one of the front page.
-  expect(names()).toEqual(before);
-  expect(order()).toEqual(kept);
+  // The list goes by what stands on its cards, which is from there now; and the
+  // next one of the front page is the page's.
+  expect(names()[0]).toBe(third.system.name);
+  expect(names().toSorted()).toEqual(before.toSorted());
+  // Two others are a little better from there, by less than 5%.
+  fallsFrom(1);
+  heading('Where you are first, then most credits an hour');
+  expect(order()).not.toEqual(kept);
+  expect(order()![0]).toBe(third.system.id64);
+  const next = names()[1];
   await fireEvent.click(screen.getByTestId('exo-go'));
-  await screen.findByText(
-    `Done with ${third.system.name}. Copied ${FIRST.system.name}.`,
-  );
+  await screen.findByText(`Done with ${third.system.name}. Copied ${next}.`);
   expect(card()).toHaveTextContent('Next target');
-  expect(
-    within(card()).getByRole('heading', { name: FIRST.system.name }),
-  ).toBeVisible();
+  expect(within(card()).getByRole('heading', { name: next! })).toBeVisible();
+});
+
+it('keeps the one they copied in front while they fly there, and says so', async () => {
+  await open();
+  const fourth = real.stops[3].system;
+  const [best] = names();
+  heading('Most credits an hour first');
+  // Its name, from its own card further down. Nothing moves under the finger.
+  const before = names();
+  await fireEvent.click(
+    screen.getByRole('button', { name: `Copy ${fourth.name}` }),
+  );
+  expect(names()).toEqual(before);
+  lastSeen.mockResolvedValue(seen(BETWEEN));
+  await lookAgain(5);
+  await waitFor(() => expect(line()).toHaveTextContent('Between Stars'));
+  heading('The one you copied first, then most credits an hour');
+  expect(names()[0]).toBe(fourth.name);
+  expect(card()).toHaveTextContent(fourth.name);
+  fallsFrom(1);
+  expect(targets()).toHaveLength(1);
+  // Also after a look at another page.
+  cleanup();
+  await open();
+  await waitFor(() => expect(names()[0]).toBe(fourth.name));
+  // Skipped, it leads no more.
+  await fireEvent.click(within(card()).getByRole('button', { name: 'Skip' }));
+  heading('Most credits an hour first, from Between Stars');
+  expect(names()[0]).toBe(best);
+  fallsFrom(0);
 });
 
 it('does not stop them at one of the list where they would most likely find nothing', async () => {
@@ -643,7 +691,12 @@ it.each([true, false])(
     );
     await open();
     const before = names();
-    if (pressed) await fireEvent.click(screen.getByTestId('exo-go'));
+    // They fly to the fourth of it.
+    const fourth = real.stops[3].system.name;
+    if (pressed)
+      await fireEvent.click(
+        screen.getByRole('button', { name: `Copy ${fourth}` }),
+      );
     lastSeen.mockImplementation(changedOver('Two'));
     await lookAgain(0.5);
     await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
@@ -676,7 +729,10 @@ it.each([true, false])(
     // One flies again, and is left again.
     lastSeen.mockImplementation(changedOver('One', FIRST.system));
     await lookAgain(5);
-    expect(names()).toEqual(before);
+    // The same list, by what it pays from there, and still to the fourth first.
+    expect(names().toSorted()).toEqual(before.toSorted());
+    expect(names()[0]).toBe(fourth);
+    fallsFrom(1);
     lastSeen.mockImplementation(changedOver('Two', FIRST.system));
     await lookAgain(5);
     await waitFor(() => expect(targets()).toHaveLength(3));

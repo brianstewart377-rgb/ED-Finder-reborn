@@ -43,6 +43,7 @@
     whose = null,
     after,
     note,
+    oncopied,
     onmark,
     onundo,
     onwhy,
@@ -68,6 +69,8 @@
     after: ExobiologyStop | null;
     /** The member's own bookmark or note on it. */
     note?: SystemNote;
+    /** Its name is in the game, or on its way there: they fly to it. */
+    oncopied?: (id64: string) => void;
     onmark: (planets: readonly ExobiologyTarget[], as: ExobiologyMark) => void;
     onundo: (planets: readonly ExobiologyTarget[]) => void;
     /** Asks for the panel about a planet. */
@@ -131,6 +134,7 @@
     // The button moves on even where copying is refused: the name is on the
     // line, to copy by hand.
     copiedId = which.system.id64;
+    oncopied?.(which.system.id64);
     try {
       await navigator.clipboard.writeText(which.system.name);
       return `Copied ${which.system.name}.`;
