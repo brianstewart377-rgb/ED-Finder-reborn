@@ -80,7 +80,8 @@
   }: {
     system: Pick<EconomySystem, 'id64' | 'level_with_previous' | 'card'> &
       Partial<Pick<EconomySystem, 'name'>>;
-    context: Pick<EconomyFindContext, 'facts' | 'rules'>;
+    context: Pick<EconomyFindContext, 'facts' | 'rules'> &
+      Partial<Pick<EconomyFindContext, 'order'>>;
     /** False on a system's own page, where there is no list to have a
      *  place in: what is said of its place is left out. */
     inList?: boolean;
@@ -285,7 +286,7 @@
   <PortStartLine
     start={portStart(pick)}
     explain={position === 0}
-    other={otherBody(pick, system.name ?? null)}
+    other={otherBody(pick, system.name ?? null, context.order)}
   />
   {#if position === 0 && !portsStand}
     <p class="why-first" data-why-first-port>

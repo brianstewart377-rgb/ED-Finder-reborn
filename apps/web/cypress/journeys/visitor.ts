@@ -718,9 +718,9 @@ describe('What a visitor does', () => {
     // A word on the card that is explained is itself to press, and opens no
     // panel: Cypress presses nothing that something else lies over.
     cy.get(`li[data-system-result="${HD_52057}"]`)
-      .contains('button.term-word', 'a clean market')
+      .contains('button.term-word', 'Clean')
       .click();
-    cy.contains('[role=tooltip]', 'A port here gets this economy');
+    cy.contains('[role=tooltip]', 'A port here sells Refinery goods');
     cy.get('[role=dialog]:visible').should('not.exist');
     cy.get('body').type('{esc}');
     cy.get('[role=tooltip]').should('not.exist');
@@ -822,11 +822,11 @@ describe('What a visitor does', () => {
     );
 
     // One click to the other order: the fewest economies below second place.
-    cy.contains('button', 'Cleanest market').click();
+    cy.contains('button', 'Cleaner markets').click();
     cy.wait('@economy');
-    cy.contains('h1', 'Refinery near Sol: cleanest market');
+    cy.contains('h1', 'Refinery near Sol: cleaner markets first');
     cy.location('search').should('include', 'order=purest');
-    cy.contains('button', 'Cleanest market').should(
+    cy.contains('button', 'Cleaner markets').should(
       'have.attr',
       'aria-pressed',
       'true',
@@ -963,13 +963,14 @@ describe('What a visitor does', () => {
     cy.get('select[aria-label="Together with"]').select('Industrial');
     cy.wait('@economy');
 
-    cy.contains('h1', 'Industrial + Refinery near Sol: cleanest market').should(
-      'be.visible',
-    );
+    cy.contains(
+      'h1',
+      'Industrial + Refinery near Sol: cleaner markets first',
+    ).should('be.visible');
     cy.contains('Within 250 ly of Sol · one body for both');
     cy.location('search').should('include', 'economy=Industrial+Refinery');
     // A pair has one order of its own.
-    cy.contains('button', 'Cleanest market').should('not.exist');
+    cy.contains('button', 'Cleaner markets').should('not.exist');
     // The guide says what a pair's result names.
     cy.contains('button', 'How to read a result').click();
     cy.contains(

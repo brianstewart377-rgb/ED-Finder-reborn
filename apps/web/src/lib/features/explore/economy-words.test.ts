@@ -730,14 +730,14 @@ describe('the search, in words', () => {
       'Refinery near Sol: highest number',
     );
     expect(economyHeading(pair, 'Sol')).toBe(
-      'High Tech + Tourism near Sol: cleanest market',
+      'High Tech + Tourism near Sol: cleaner markets first',
     );
     expect(economyHeading({ economies: [], order: 'nearest' }, 'Sol')).toBe(
       'Near Sol',
     );
     expect(economyHeading(one, null)).toBe('Refinery: highest number');
     expect(economyHeading(pair, null)).toBe(
-      'High Tech + Tourism: cleanest market',
+      'High Tech + Tourism: cleaner markets first',
     );
     expect(economyHeading({ economies: [], order: 'ground_slots' }, null)).toBe(
       'Most ground to build on',
@@ -767,7 +767,7 @@ describe('the search, in words', () => {
     // ten recorded Refinery results in that order, none is a pure market.
     expect(
       economyHeading({ economies: ['Refinery'], order: 'purest' }, null),
-    ).toBe('Refinery: cleanest market');
+    ).toBe('Refinery: cleaner markets first');
     const purest = recorded('refinery-purest-near-sol');
     expect(
       purest.results.map((system) =>

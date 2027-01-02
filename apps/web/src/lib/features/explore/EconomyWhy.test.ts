@@ -676,7 +676,9 @@ describe('"Why here?" checked by hand', () => {
         expect(
           [...container.querySelectorAll('[data-other-body]')].map(said),
         ).toEqual(
-          system_page ? ['No other economy at body 7, with room for 5.'] : [],
+          system_page
+            ? ['Or build at body 7: no other economy, room for 5.']
+            : [],
         );
         cleanup();
       }

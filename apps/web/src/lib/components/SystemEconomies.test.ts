@@ -263,7 +263,7 @@ describe("Inspect's economies", () => {
         'by=economy&economy=Extraction&order=purest',
         { economies: ['Extraction'], order: 'purest' },
         hd52057('purest'),
-        'You looked for the cleanest market: Extraction up to 740% at HD 52057 7.',
+        'You looked for cleaner markets: Extraction up to 740% at HD 52057 7.',
       ],
     ] as const) {
       cleanup();
