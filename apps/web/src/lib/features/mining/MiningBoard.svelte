@@ -69,8 +69,8 @@
   import { weekBegan } from './sum';
   import TwoOfYou from './TwoOfYou.svelte';
   import {
+    holdWords,
     leftOut,
-    meritWords,
     ranOut,
     WAYS,
     whyNoPlaces,
@@ -810,8 +810,7 @@
               jumpsTo(nearestThatPays.mine.distance_ly, asked!.rangeLy),
               'jump',
             )}.{#if helps !== 'weaken' || weakeningPays(nearestThatPays)}
-              {nearestThatPays.load.holds ? 'About' : 'Up to'}
-              {meritWords(nearestThatPays.merits)} merits for a full hold.{/if}{/if}
+              {holdWords(nearestThatPays)}{/if}{/if}
         {/snippet}
       </Nothing>
       {@render foot()}

@@ -14,105 +14,166 @@ import { helpOrder, weakeningPays } from './help';
 import { helpTile } from './help-words';
 import { ownRates } from './my-rates';
 import { aTon, everyTrip, freeGoesFirst, listed, type Trip } from './order';
-import { meritsFor, ratesFor } from './sum';
-import { ownWords, whichOne } from './words';
+import { creditsAMerit, isOwn, ratesFor, type Stands } from './sum';
+import { mayPayLess, ownWords, whichOne } from './words';
 
 const laser = laserAnswer as MiningPlaces;
 const mine = ratesAnswer as MyMiningRates;
 const NOW = Date.parse('2027-01-01T22:30:00Z');
 const HOLD = 192;
 const MAHON = 'Edmund Mahon';
-const own = ownRates(mine, MAHON);
+const own = ownRates(mine, MAHON, 'F1000001');
+const LHS = '2965431650667';
+
+const of = { power: MAHON, runs: 3, newest_at: '2027-01-01T18:05:00Z' };
 const rate = (
   stood: MiningRate['stood'],
-  credits: number,
-  more: Partial<MiningRate> = {},
+  credits_a_merit: number,
 ): MiningRate => ({
-  power: MAHON,
+  ...of,
   stood,
-  credits_a_merit: credits,
-  least: credits,
-  most: credits,
-  runs: 3,
-  newest_at: '2027-01-01T18:05:00Z',
+  credits_a_merit,
+  least: credits_a_merit,
+  most: credits_a_merit,
+});
+const here = (
+  stood: MiningRateHere['stood'],
+  credits: number,
+  more: Partial<MiningRateHere> = {},
+): MiningRateHere => ({
+  ...rate('usual', credits),
+  stood,
+  system_id64: LHS,
   ...more,
 });
-const only = (...rates: MiningRate[]) => ownRates({ rates, here: [] }, MAHON);
-const trips = (
-  rates = own,
-  answer: MiningPlaces = laser,
-): Record<string, Trip> =>
+const ranked = (rank: number, fid = 'F1000001') => ({
+  power: MAHON,
+  journal_fid: fid,
+  rank,
+  at: '2027-01-01T18:05:00Z',
+});
+const only = (...rates: MiningRate[]) => ownRates({ rates }, MAHON);
+const trips = (rates = own, answer = laser): Record<string, Trip> =>
   Object.fromEntries(
     everyTrip(answer, HOLD, 'laser', NOW, rates).map((trip) => [
       (trip.free ?? trip.mine).system.name,
       trip,
     ]),
   );
-const LHS = '2965431650667';
 
 describe('a member’s own rate', () => {
-  it('is the one for how the system stands, and for their power alone', () => {
-    expect(own('attacked', 'another')).toEqual({
-      credits: 2_480,
-      runs: 2,
+  it('is for their power alone', () => {
+    expect(own.elsewhere('usual')).toEqual({
+      credits: 2_520,
+      runs: 3,
       here: false,
     });
-    expect(own('quiet', 'another')?.credits).toBe(3_950);
-    expect(own('anothers', 'another')).toBeNull();
-    expect(ownRates(mine, 'Yuri Grom')('attacked', LHS)).toBeNull();
-    expect(ownRates(undefined, MAHON)('attacked', LHS)).toBeNull();
-  });
-  it('is what they sold in that system before the rest, where it stood the same', () => {
-    const here = (
-      stood: MiningRate['stood'],
-      credits: number,
-      more: Partial<MiningRateHere> = {},
-    ): MiningRateHere => ({
-      ...rate(stood, credits),
-      system_id64: LHS,
-      ...more,
+    expect(own.here('own', LHS)).toEqual({
+      credits: 2_501,
+      runs: 3,
+      here: true,
     });
-    const of = ownRates(
+    const another = ownRates(mine, 'Yuri Grom', 'F1000001');
+    expect(another.elsewhere('usual')).toBeNull();
+    expect(another.here('own', LHS)).toBeNull();
+    expect(another.high).toBeNull();
+  });
+  it('is never nothing: it is divided by', () => {
+    expect(only(rate('free', 0)).elsewhere('free')).toBeNull();
+  });
+  it('goes by the rank of the one it is for', () => {
+    const ranks = [ranked(12), ranked(85, 'F1000002')];
+    const high = (fid: string | null) => ownRates({ ranks }, MAHON, fid).high;
+    expect(high('F1000001')).toBe(false);
+    expect(high('F1000002')).toBe(true);
+    expect(high('F1000003')).toBeNull();
+    // Of two of them it is not known which: then it may pay less.
+    expect(high(null)).toBe(true);
+  });
+  it('comes with an older site without any rank', () => {
+    expect(ownRates({ rates: [], here: [] }, MAHON).high).toBeNull();
+    expect(ownRates(undefined, MAHON).high).toBeNull();
+  });
+});
+
+describe('what a sale goes by', () => {
+  const EACH = [
+    rate('usual', 2_500),
+    rate('high-rank', 4_000),
+    rate('far-past', 4_200),
+  ];
+  const by = (stands: Stands, rank: number | null, system = 'another') =>
+    creditsAMerit(
+      ratesFor(
+        stands,
+        system,
+        ownRates(
+          {
+            rates: EACH,
+            here: [here('own', 2_450)],
+            ranks: rank === null ? [] : [ranked(rank)],
+          },
+          MAHON,
+        ),
+      ),
+    );
+  it('is first what they got in that very system, however it stands', () => {
+    for (const stands of ['near', 'past', 'far', 'unknown'] as const)
+      for (const rank of [20, 85, null])
+        expect(by(stands, rank, LHS)).toEqual([2_450, 2_450]);
+  });
+  it('is then what they got in others like it, and else our figures', () => {
+    expect(by('near', 20)).toEqual([2_500, 2_500]);
+    expect(by('near', null)).toEqual([2_500, 2_500]);
+    expect(by('near', 85)).toEqual([4_000, 4_000]);
+    expect(by('far', 85)).toEqual([4_200, 4_200]);
+    for (const [stands, rank] of [
+      ['past', 20],
+      ['past', 85],
+      ['far', 20],
+      ['unknown', 20],
+      ['unknown', 85],
+    ] as const)
+      expect(by(stands, rank), `${stands} ${rank}`).toEqual([4_100, 2_560]);
+  });
+  it('is not what they got there under another power, or as another’s', () => {
+    const rates = ownRates(
       {
-        rates: [rate('hard-pressed', 2_500), rate('well-ahead', 4_000)],
         here: [
-          here('hard-pressed', 9_999, { power: 'Yuri Grom' }),
-          here('hard-pressed', 2_450),
-          here('hard-pressed', 9_999, { system_id64: '1' }),
+          here('own', 9_999, { power: 'Yuri Grom' }),
+          here('anothers', 9_999),
+          here('own', 9_999, { system_id64: '1' }),
         ],
       },
       MAHON,
     );
-    expect(of('attacked', LHS)).toMatchObject({ credits: 2_450, here: true });
-    expect(of('attacked', '2')).toMatchObject({ credits: 2_500, here: false });
-    expect(of('quiet', LHS)).toMatchObject({ credits: 4_000, here: false });
+    expect(isOwn(ratesFor('near', LHS, rates))).toBe(false);
   });
-  it('is never nothing: it is divided by', () => {
-    expect(only(rate('free', 0))('free', LHS)).toBeNull();
+  it('leaves nothing to say of a level or a rank', () => {
+    const [trip] = everyTrip(
+      {
+        ...laser,
+        free: [],
+        held: laser.held
+          .filter(({ system }) => system.id64 === LHS)
+          .map((one) => ({ ...one, control_progress: 3.4 })),
+      },
+      HOLD,
+      'laser',
+      NOW,
+      own,
+    );
+    expect(trip.stands).toBe('far');
+    expect(mayPayLess(trip)).toBe('');
   });
 });
 
-describe('the sum', () => {
-  it('goes by their rate where they have one, and by ours for the other end', () => {
-    const ours = trips(undefined);
-    const theirs = trips(only(rate('hard-pressed', 2_400)));
-    expect(theirs['LHS 2661'].merits).toEqual(
-      meritsFor(ours['LHS 2661'].load.credits, [
-        { of: 'attacked', credits: 2_400, own: null },
-      ]),
-    );
-    expect(theirs.Belobog.rates.map(({ credits }) => credits)).toEqual([
-      4_100, 2_400,
-    ]);
-    expect(theirs.Belobog.merits[0]).toBe(
-      meritsFor(ours.Belobog.load.credits, ratesFor('quiet'))[0],
-    );
-    expect(aTon(4_800, theirs['LHS 2661'].rates)).toBe(2);
-    expect(aTon(4_800, theirs.Belobog.rates)).toBeNull();
-  });
+describe('the order', () => {
   it('has a figure for a ton of a free one only from their own sales', () => {
     expect(aTon(4_000, ratesFor('free'))).toBeNull();
-    expect(aTon(4_000, ratesFor('free', LHS, own))).toBe(2);
+    expect(aTon(4_000, ratesFor('free', 'another', own))).toBe(2);
+    expect(aTon(4_100, ratesFor('past'))).toBeNull();
+    expect(aTon(5_120, ratesFor('near'))).toBe(2);
   });
   it('keeps the quarter for a free one, also once they have sold in one', () => {
     const sure = (trip: Trip, merits: number): Trip => ({
@@ -127,32 +188,34 @@ describe('the sum', () => {
         sure(trips(rates).Meliae, 10_000),
         sure(trips(rates)['Ross 1047'], free),
       );
-    expect(goes(only(), 12_400)).toBe(false);
-    expect(goes(only(), 12_500)).toBe(true);
-    expect(goes(own, 12_400)).toBe(false);
-    expect(goes(own, 12_500)).toBe(true);
+    for (const rates of [only(), own]) {
+      expect(goes(rates, 12_400)).toBe(false);
+      expect(goes(rates, 12_500)).toBe(true);
+    }
   });
   it('puts first what gives the most by their rates', () => {
     const first = (rates?: typeof own) =>
       listed(everyTrip(laser, HOLD, 'laser', NOW, rates)).first!.mine.system
         .name;
     expect(first()).toBe('Belobog');
-    // Theirs is worth less where it is well ahead, as Belobog may be.
-    expect(first(only(rate('well-ahead', 40_000)))).toBe('LHS 2661');
+    // In LHS 2661 they got twice as many as usual.
+    expect(first(ownRates({ here: [here('own', 1_200)] }, MAHON))).toBe(
+      'LHS 2661',
+    );
   });
 });
 
 describe('another power’s system', () => {
   const weaken = weakenAnswer as MiningPlaces;
-  const of = (rates: typeof own) =>
+  const all = (rates: typeof own) =>
     helpOrder(everyTrip(weaken, HOLD, 'laser', NOW, rates), 'weaken', NOW);
   it('has a figure only from their own sales in one', () => {
-    for (const trip of of(own)) {
+    for (const trip of all(own)) {
       expect(weakeningPays(trip)).toBe(false);
       expect(helpTile(trip, 'weaken', NOW).merits).toBe(false);
       expect(ownWords(trip.rates)).toBe('');
     }
-    for (const trip of of(only(rate('anothers', 2_000)))) {
+    for (const trip of all(only(rate('anothers', 2_000)))) {
       const seen = Boolean(trip.mine.carrier_seen_at);
       expect(weakeningPays(trip)).toBe(!seen);
       expect(helpTile(trip, 'weaken', NOW).merits).toBe(!seen);
@@ -165,30 +228,20 @@ describe('another power’s system', () => {
 
 describe('whose sales a figure is from', () => {
   it('is said with how many runs', () => {
-    expect(ownWords(ratesFor('attacked'))).toBe('');
-    expect(ownWords(ratesFor('unknown'))).toBe('');
-    expect(ownWords(ratesFor('attacked', LHS, own))).toBe(
-      'One merit for 2,480 credits: from your own sales here, 2 runs.',
+    expect(ownWords(ratesFor('near'))).toBe('');
+    expect(ownWords(ratesFor('past'))).toBe('');
+    expect(ownWords(ratesFor('near', LHS, own))).toBe(
+      'One merit for 2,501 credits: from your own sales here, 3 runs.',
     );
-    expect(ownWords(ratesFor('quiet', 'another', own))).toBe(
-      'One merit for 3,950 credits: from your own sales, 1 run.',
-    );
-  });
-  it('is said of each end, where it is not known how the system stands', () => {
-    expect(ownWords(ratesFor('unknown', LHS, own))).toBe(
-      'One merit for 3,950 credits if it is well ahead, or 2,480 if it is hard pressed: from your own sales.',
-    );
-    expect(
-      ownWords(ratesFor('unknown', LHS, only(rate('well-ahead', 3_950)))),
-    ).toBe(
-      'One merit for 3,950 credits if it is well ahead: from your own sales, 3 runs. If it is hard pressed, 2,560: our figure.',
+    expect(ownWords(ratesFor('free', 'another', own))).toBe(
+      'One merit for 2,000 credits: from your own sales, 1 run.',
     );
   });
-  it('makes a free system no longer a guess', () => {
-    const of = (rates: typeof own, free: number, ours = 10_000) => {
+  it('makes of a free system something measured', () => {
+    const which = (rates: typeof own, free: number) => {
       const each = trips(rates);
       return whichOne(
-        { ...each.Meliae, merits: [ours, ours] },
+        { ...each.Meliae, merits: [10_000, 10_000] },
         {
           ...each['Ross 1047'],
           merits: [free, free],
@@ -197,18 +250,19 @@ describe('whose sales a figure is from', () => {
         },
       );
     };
-    const first = of(own, 13_000);
+    const first = which(own, 13_000);
     expect(first.say).toBe('Sell in the free one.');
     expect(first.why).toMatch(
-      /^It pays at least 30% more merits.*That is from your own sales in free ones\.$/u,
+      /^It gives at least 30% more merits.*That is from your own sales in free ones\.$/u,
     );
-    const less = of(own, 12_000);
+    const less = which(own, 12_000);
     expect(less.say).toBe('Sell in ours.');
     expect(less.why).toMatch(
-      /^The free system pays 20% more merits.*It goes first here only from a quarter more\.$/u,
+      /^The free system gives 20% more merits.*It goes first here only from a quarter more\.$/u,
     );
-    expect(of(own, 9_000).why).toMatch(/^The free system pays no more merits/u);
-    expect(of(only(), 12_000).say).toBe('Sell in ours.');
-    expect(of(only(), 12_000).why).toContain('worked out');
+    expect(which(own, 9_000).why).toMatch(
+      /^The free system gives no more merits/u,
+    );
+    expect(which(only(), 13_000).why).toContain('That is not measured.');
   });
 });

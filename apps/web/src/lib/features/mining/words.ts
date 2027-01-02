@@ -173,9 +173,14 @@ export function fullHold(
   if (floor) return holds ? `at least ${figure(low)}` : 'not measured';
   return holds ? `about ${meritWords([low, high])}` : `up to ${figure(high)}`;
 }
-export const holdOf = ({ merits, load, rates }: Trip): string =>
+const holdOf = ({ merits, load, rates }: Trip): string =>
   fullHold(merits, load.holds, isFloor(rates));
 
+/** In a sentence, where there is no large figure. */
+export const holdWords = (trip: Trip): string =>
+  isFloor(trip.rates) && !trip.load.holds
+    ? 'What a full hold gives is not measured.'
+    : `A full hold: ${holdOf(trip)} merits.`;
 /** The same round a figure in large letters: before it, itself, and after it. */
 export function bigMerits(
   trip: Pick<Trip, 'merits' | 'load' | 'rates'>,

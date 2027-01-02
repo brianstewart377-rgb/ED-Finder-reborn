@@ -10,7 +10,7 @@
   import { isFloor } from './sum';
   import {
     bigMerits,
-    holdOf,
+    holdWords,
     lsWords,
     mayPayLess,
     padWords,
@@ -91,11 +91,7 @@
         {#if trip.free}<p>
             Sold in {trip.free.system.name}, which is free.
           </p>{/if}
-        {#if help.merits}<p>
-            {isFloor(trip.rates) && !trip.load.holds
-              ? 'What a full hold gives is not measured.'
-              : `A full hold: ${holdOf(trip)} merits.`}
-          </p>{/if}
+        {#if help.merits}<p>{holdWords(trip)}</p>{/if}
       {:else}<p class="big">
           {big[0]}<strong>{big[1]}</strong>{big[2]}
         </p>

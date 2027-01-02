@@ -62,7 +62,7 @@
             words="Inara's guide says so, for mined goods sold in this power's own systems. Whether it brings merits too is not known."
           />{/if}.
       </p>
-<p>
+      <p>
         {#if own}{own}{:else}One merit for {figure(cheap)}{dear === cheap
             ? ''
             : ` to ${figure(dear)}`}
@@ -75,8 +75,12 @@
         {@render big(free)}
       </p>
       <p>{millions(free.load.credits)} credits.</p>
-<p>
-        {#if ownFree}{ownFree}{:else if isFloor(free.rates)}<Sure after="Nobody has measured it" how="guess" words={AT_LEAST} />. {PLAYERS_REPORT}{/if}
+      <p>
+        {#if ownFree}{ownFree}{:else if isFloor(free.rates)}<Sure
+            after="Nobody has measured it"
+            how="guess"
+            words={AT_LEAST}
+          />. {PLAYERS_REPORT}{/if}
       </p>
     </section>
   </div>

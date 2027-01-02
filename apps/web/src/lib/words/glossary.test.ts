@@ -5,12 +5,7 @@ import life from '../../../../api/src/edfinder_api/exobiology/rules.json';
 import { CLAIM_REACH_LY } from '$lib/features/claims/can-claim';
 import { LIKELY_FROM, MAYBE_FROM } from '$lib/features/exobiology/exobiology';
 import { LONG_FLIGHT_LS } from '$lib/features/haul/haul';
-import {
-  ATTACKED_AT_LEAST,
-  ATTACKED_FROM,
-  QUIET_BELOW,
-  REACH_LY,
-} from '$lib/features/mining/rates';
+import { CREDITS_A_MERIT, REACH_LY } from '$lib/features/mining/rates';
 import { HOW_SURE } from '$lib/features/plan/population';
 import { SHIPYARD_FROM } from '$lib/features/plan/stats-presentation';
 import { STRONGER } from '$lib/features/plan/stronger-here';
@@ -105,9 +100,8 @@ describe('the glossary', () => {
     expect(says('stronghold')).toContain(`within ${REACH_LY.Stronghold} ly`);
     expect(says('fortified')).toContain(`within ${REACH_LY.Fortified} ly`);
     expect(Object.keys(REACH_LY)).not.toContain('Exploited');
-    expect([ATTACKED_FROM, QUIET_BELOW]).toEqual([0.5, 0.1]);
-    expect(says('hard-pressed')).toContain(
-      `From half and ${figure(ATTACKED_AT_LEAST)} points: hard pressed. Below a tenth: well ahead.`,
+    expect(says('past-its-level')).toContain(
+      `${figure(CREDITS_A_MERIT.less)} credits for a merit in place of ${figure(CREDITS_A_MERIT.usual)}`,
     );
 
     expect(life.bonus.multiplier).toBe(5);
