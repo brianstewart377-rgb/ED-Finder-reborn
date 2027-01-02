@@ -99,9 +99,9 @@ describe('commander slot editor', () => {
     expect(container.querySelector('.slot-source')).not.toBeVisible();
     expect(button).toHaveAccessibleDescription('entered by you');
     expect(button.title).toMatch(/\(entered by you\)$/);
-    // Our guess: ~ before the total, and no pencil.
+    // Our guess: said as one, and no pencil.
     await rerender({ source: 'predicted' });
-    expect(button).toHaveTextContent(/1\/~3$/);
+    expect(button).toHaveTextContent(/1 of about 3$/);
     expect(button.querySelector('.slot-pencil')).toBeNull();
     expect(button).toHaveAccessibleDescription('our guess');
     expect(button.title).toMatch(/\(our guess\)$/);
@@ -169,10 +169,9 @@ describe('commander slot editor', () => {
     expect(box).toHaveTextContent('1/?');
     expect(box).toHaveAccessibleName('1 orbital slots used on A 1');
     expect(box).toHaveAccessibleDescription('total unknown');
-    // A guess is told by its own words, not by the sign for one.
     await rerender({ kind: 'surface', value: 3, source: 'predicted' });
-    expect(box).toHaveTextContent('1/~3');
-    expect(box).toHaveAccessibleName('1/3 surface slots used on A 1');
+    expect(box).toHaveTextContent('1 of about 3');
+    expect(box).toHaveAccessibleName('1 of about 3 surface slots used on A 1');
     expect(box).toHaveAccessibleDescription('our guess');
     await rerender({ used: 0, value: null, disabled: true });
     expect(box).toHaveAccessibleName('0 surface slots on A 1');

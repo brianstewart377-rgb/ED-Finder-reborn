@@ -634,7 +634,7 @@
   {/if}
   {#if evaluation}<details class="summary-about">
       <summary>About these figures</summary>
-      <!-- A choice made once, kept in this browser: the word Experimental
+      <!-- A choice made once, kept in this browser: the words "Our guess"
            beside System stats says while it is on. -->
       {#if weightedStats}<div class="stats-weighting">
           <div class="stats-weighting-choice">

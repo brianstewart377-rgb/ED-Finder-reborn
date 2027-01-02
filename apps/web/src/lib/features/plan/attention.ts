@@ -65,6 +65,68 @@ const BLOCKING: readonly (readonly [Reason, string])[] = [
   ['BELT_ASTEROID_BASE_ONLY', 'On a belt, which takes only an asteroid base:'],
 ];
 
+/** What the lines about points that are missing have in front of their key. */
+const SHORT = 'short-';
+
+/** How many points are missing, and what brings them: a finished Tier 1 build
+ * gives one Tier 2 point, and a finished Tier 2 build one Tier 3 point, a large
+ * settlement two (the glossary's T2 and T3). */
+function shortWords(
+  short: number,
+  tier: 't2' | 't3',
+  view: 'now' | 'after_plan',
+): string {
+  const them = short === 1 ? 'it' : 'them';
+  const builds = plural(
+    short,
+    `more Tier ${tier === 't2' ? 1 : 2} build`,
+    `more Tier ${tier === 't2' ? 1 : 2} builds`,
+  );
+  return `${view === 'now' ? '' : 'The whole plan is '}${plural(
+    short,
+    `Tier ${tier[1]} point`,
+    `Tier ${tier[1]} points`,
+  )} short. ${view === 'now' ? 'Finish' : 'Add'} ${builds} to earn ${them}${
+    tier === 't3' ? '; a large settlement counts as 2' : ''
+  }.`;
+}
+
+/** Of a system's card: what only waits for points, which the next builds bring,
+ * apart from what the member has to put right. */
+export function apartFromPoints(items: readonly AttentionItem[]): {
+  /** How many planned builds wait for points. */
+  waiting: number;
+  /** How to get them, a line for each tier: how many wait for it and what brings
+   * it, or how many points are missing where no build waits. */
+  how: string[];
+  rest: AttentionItem[];
+} {
+  const waits = (item: AttentionItem) =>
+    item.key.startsWith('blocked-INSUFFICIENT_');
+  const isShort = (item: AttentionItem) => item.key.startsWith(SHORT);
+  const how = (['t2', 't3'] as const).flatMap((tier): string[] => {
+    const wait = items.find(
+      ({ key }) => key === `blocked-INSUFFICIENT_${tier.toUpperCase()}`,
+    );
+    if (wait)
+      return [`${attentionCount([wait])} for ${POINTS_COME_FROM[tier]}`];
+    const short = items.find(({ key }) => key === `${SHORT}${tier}`);
+    return short ? [short.message] : [];
+  });
+  return {
+    waiting: attentionCount(items.filter(waits)),
+    how,
+    rest: items.filter((item) => !waits(item) && !isShort(item)),
+  };
+}
+
+/** What brings the points of a tier: a Tier 3 port is paid with what Tier 2
+ * builds bring, and those with what Tier 1 builds bring. */
+const POINTS_COME_FROM = {
+  t2: 'Tier 2 points: finish more Tier 1 builds',
+  t3: 'Tier 3 points: finish more Tier 2 builds',
+} as const;
+
 /** What a step is waiting to be told before it can be checked. */
 const MISSING_INFORMATION: readonly (readonly [Reason, string])[] = [
   ['NOT_PLACED', 'Not placed on a body:'],
@@ -212,19 +274,7 @@ export function attentionItems({
   for (const tier of ['t2', 't3'] as const) {
     const balance = totals?.[tier] ?? 0;
     if (balance >= 0) continue;
-    const points = plural(
-      -balance,
-      `Tier ${tier[1]} point`,
-      `Tier ${tier[1]} points`,
-    );
-    add(
-      `short-${tier}`,
-      view === 'now'
-        ? `The system is short of ${points} now.`
-        : `The plan is short of ${points}.`,
-      [],
-      true,
-    );
+    add(`${SHORT}${tier}`, shortWords(-balance, tier, view), [], true);
   }
 
   const missing = missingPrerequisites(evaluation?.steps ?? [], facilityById);

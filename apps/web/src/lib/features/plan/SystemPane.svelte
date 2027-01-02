@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, type ComponentProps } from 'svelte';
   import {
     isTopmostPopout,
     registerPopout,
@@ -48,6 +48,7 @@
     planTiling,
   } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
+  import { STRONGER } from './stronger-here';
   import SlotEditor from './SlotEditor.svelte';
   import { keptFree, type KeptFree } from './kept-free';
   import FacilityPicker from './FacilityPicker.svelte';
@@ -330,16 +331,21 @@
   function lifecycleLabel(state: string): string {
     return state === 'RETIRED' ? 'retired' : 'missing from the latest data';
   }
-  type Feature = { marker: string; label: string; icon?: 'landable' | 'rings' };
+  type Feature = {
+    /** What stands beside the sign: how many; of a belt, the word itself. */
+    marker: string;
+    label: string;
+    icon?: ComponentProps<typeof PlanIcon>['kind'];
+  };
   function features(location: PlannerLocation): Feature[] {
     if (location.belt)
       return [location.belt.ring_type, location.belt.reserve]
         .filter((item): item is string => !!item)
-        .map((label) => ({ marker: label[0], label }));
+        .map((label) => ({ marker: label.toLowerCase(), label }));
     const body = location.body!;
-    return [
-      // Drawn marks: an "L" is the picker's large pad, and a ring from a
-      // font is an "i" in some browsers.
+    const found: (Feature | null)[] = [
+      // Drawn signs: a letter says nothing, and "L" is the picker's large pad.
+      // What a sign is good for stands in its tip (the rulebook's RB-0018).
       body.is_landable === true
         ? { marker: '', label: 'Landable', icon: 'landable' as const }
         : null,
@@ -348,27 +354,42 @@
         : null,
       body.geological_signals
         ? {
-            marker: `G${body.geological_signals}`,
-            label: `Geological ${body.geological_signals}`,
+            marker: String(body.geological_signals),
+            label: `Geological signals: ${body.geological_signals}. ${STRONGER.geologicals}`,
+            icon: 'geology' as const,
           }
         : null,
       body.biological_signals
         ? {
-            marker: `B${body.biological_signals}`,
-            label: `Biological ${body.biological_signals}`,
+            marker: String(body.biological_signals),
+            label: `Biological signals: ${body.biological_signals}. ${STRONGER.organics}`,
+            icon: 'life' as const,
           }
         : null,
       body.volcanism && body.volcanism.toLowerCase() !== 'no volcanism'
-        ? { marker: 'V', label: `Volcanism: ${body.volcanism}` }
+        ? {
+            marker: '',
+            label: `Volcanism: ${body.volcanism}. ${STRONGER.volcanism}`,
+            icon: 'volcanism' as const,
+          }
         : null,
       body.terraforming_state &&
       body.terraforming_state.toLowerCase() !== 'not terraformable'
-        ? { marker: 'T', label: `Terraformable: ${body.terraforming_state}` }
+        ? {
+            marker: '',
+            label: `Terraformable: ${body.terraforming_state}. ${STRONGER.terraformable}`,
+            icon: 'terraforming' as const,
+          }
         : null,
       body.atmosphere && body.atmosphere.toLowerCase() !== 'no atmosphere'
-        ? { marker: 'A', label: `Atmosphere: ${body.atmosphere}` }
+        ? {
+            marker: '',
+            label: `Atmosphere: ${body.atmosphere}`,
+            icon: 'atmosphere' as const,
+          }
         : null,
-    ].filter((item): item is Feature => !!item);
+    ];
+    return found.filter((item) => item !== null);
   }
   const shortName = (location: PlannerLocation): string =>
     placeName(location, systemName);
@@ -599,7 +620,7 @@
         aria-label={feature.label}
         >{#if feature.icon}<PlanIcon
             kind={feature.icon}
-          />{:else}{feature.marker}{/if}</span
+          />{/if}{feature.marker}</span
       >{/each}
   </div>
 {/snippet}
@@ -1355,6 +1376,8 @@
   }
   .body-feature {
     display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
     color: var(--text-on-plate);
     font-size: 0.75rem;
     font-weight: 650;

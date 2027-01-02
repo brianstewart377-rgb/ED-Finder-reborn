@@ -138,27 +138,6 @@
       plan now.
     </p>
   {/if}
-  {#if currentEvaluation && grouped}
-    {#if grouped.unknown.length > 0}
-      <details class="economy-unknowns" data-economy-unknowns>
-        <summary>
-          Some facts about this system's bodies are not known ({grouped.unknownTotal}
-          {grouped.unknownTotal === 1 ? 'note' : 'notes'})
-        </summary>
-        <p class="muted">The figures are worked out without them.</p>
-        <ul aria-label="Facts not known">
-          {#each grouped.unknown as line (line.message)}
-            <li>
-              {line.message}
-              {#if line.count > 1}<span class="muted"
-                  >({line.count} bodies)</span
-                >{/if}
-            </li>
-          {/each}
-        </ul>
-      </details>
-    {/if}
-  {/if}
   {#if bodies.economy_facts_generation_id == null}
     <p class="muted">This system's economy data is not available yet.</p>
   {:else if !currentEvaluation}
@@ -268,6 +247,28 @@
         {/each}
       </ul>
     </details>
+  {/if}
+  <!-- Last: what is not known is no help in reading the bars. -->
+  {#if currentEvaluation && grouped}
+    {#if grouped.unknown.length > 0}
+      <details class="economy-unknowns" data-economy-unknowns>
+        <summary>
+          Some facts about this system's bodies are not known ({grouped.unknownTotal}
+          {grouped.unknownTotal === 1 ? 'note' : 'notes'})
+        </summary>
+        <p class="muted">The figures are worked out without them.</p>
+        <ul aria-label="Facts not known">
+          {#each grouped.unknown as line (line.message)}
+            <li>
+              {line.message}
+              {#if line.count > 1}<span class="muted"
+                  >({line.count} bodies)</span
+                >{/if}
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {/if}
   {/if}
 </section>
 
