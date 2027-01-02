@@ -70,6 +70,20 @@ def ranked(facts: Sequence[BodyFacts], economy: str) -> list[BodyFacts]:
                   key=lambda body: order_key(body, economy), reverse=True)
 
 
+def why_first(first: BodyFacts, body: BodyFacts, economy: str) -> str:
+    """What the body this page names first has over the one a search named: two
+    pages never name two bodies without saying why. In the words of a search's
+    reader, so what they would notice first comes first, and not in the order of
+    ``order_key``."""
+    if len(others(first, economy)) < len(others(body, economy)):
+        return "cleaner"
+    if first.ground_adds.get(economy, 0.0) > body.ground_adds.get(economy, 0.0):
+        return "each_build"
+    if first.ground_slots > body.ground_slots:
+        return "room"
+    return "better_company" if _at_odds(first, economy) < _at_odds(body, economy) else "starts_with_it"
+
+
 def is_good(body: BodyFacts, economy: str) -> bool:
     """Whether the guide would send a player here, and not only the lack of
     anything better: room, and a market with at most one other economy or a

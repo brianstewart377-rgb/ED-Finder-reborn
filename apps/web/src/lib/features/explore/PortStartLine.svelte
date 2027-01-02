@@ -7,9 +7,12 @@
 
   let {
     start,
+    other = null,
     explain = false,
   }: {
     start: PortStart;
+    /** What the body has that the system's own page names first. */
+    other?: string | null;
     /** "A clean market" says what it means. */
     explain?: boolean;
   } = $props();
@@ -30,8 +33,15 @@
         />{:else}a clean market{/if}{/if}</span
   >
 </p>
+{#if other}<p class="other" data-other-body>{other}</p>{/if}
 
 <style>
+  .other {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
   .port-start {
     display: flex;
     gap: 0.4rem;

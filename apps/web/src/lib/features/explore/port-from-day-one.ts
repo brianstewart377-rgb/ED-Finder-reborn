@@ -14,6 +14,7 @@ import type {
 } from '$lib/api/client';
 import { economyPercent } from '$lib/features/plan/economy-presentation';
 import { inARow } from '$lib/words/in-a-row';
+import { shortBodyName } from '$lib/features/plan/locations';
 import { economyLabel } from './economy-words';
 
 type Numbers = Pick<
@@ -60,6 +61,27 @@ export interface PortStart {
   readonly words: string;
   /** And nothing else comes with it. */
   readonly clean?: boolean;
+}
+
+/** What the body has that the system's own page names first, where it is another one:
+ * a search goes by how its orders are stored, and two pages never name two bodies
+ * without saying why. */
+export function otherBody(
+  pick: Pick<EconomyCardPick, 'numbers' | 'system_page'>,
+  system: string | null,
+): string | null {
+  const other = pick.system_page;
+  if (!other) return null;
+  const body = `body ${system ? shortBodyName(other.name, system) : other.name}`;
+  const builds = `${other.ground_slots}${other.ground_slots_at_limit ? ' or more' : ''}`;
+  const withRoom = other.ground_slots ? `, with room for ${builds}` : '';
+  return {
+    cleaner: `A cleaner market at ${body}${withRoom}.`,
+    each_build: `Each build adds more at ${body}${withRoom}.`,
+    room: `More room at ${body}: for ${builds} builds.`,
+    better_company: `Less gets in the way at ${body}${withRoom}.`,
+    starts_with_it: `A port at ${body} starts with more ${economyLabel(pick.numbers[0].economy)}.`,
+  }[other.why];
 }
 
 /** The line on a result: null where no economy was asked for. */

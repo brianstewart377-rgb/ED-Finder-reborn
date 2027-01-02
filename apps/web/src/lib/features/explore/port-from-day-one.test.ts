@@ -2,7 +2,7 @@
 // That the sum is the planner's own: tests/test_find_port_start.py.
 import { describe, expect, it } from 'vitest';
 import { recorded } from './economy-fixtures';
-import { buildsToLead, nth, portStart } from './port-from-day-one';
+import { buildsToLead, nth, otherBody, portStart } from './port-from-day-one';
 
 const pickOf = (answer: ReturnType<typeof recorded>, name: string) =>
   answer.results.find((row) => row.name === name)!.card!.picks[0];
@@ -68,6 +68,56 @@ describe('a port from day one', () => {
     expect(portStart(pickOf(pair, 'Col 285 Sector OC-V d2-86')).words).toBe(
       'Starts as Industrial 140%. Refinery comes from your first Refinery build there.',
     );
+  });
+});
+
+// What the planner answers for HD 52057: tests/test_where_to_build.py has the same.
+describe("the body the system's own page names first", () => {
+  const pick = pickOf(band, 'HD 52057');
+  const said = (
+    why:
+      'cleaner' | 'each_build' | 'room' | 'better_company' | 'starts_with_it',
+    ground_slots = 7,
+    ground_slots_at_limit = true,
+  ) =>
+    otherBody(
+      {
+        ...pick,
+        system_page: {
+          name: 'HD 52057 16 i',
+          ground_slots,
+          ground_slots_at_limit,
+          why,
+        },
+      },
+      'HD 52057',
+    );
+
+  it('is said with why it is another one, and how many builds it has room for', () => {
+    expect(said('cleaner')).toBe(
+      'A cleaner market at body 16 i, with room for 7 or more.',
+    );
+    expect(said('each_build', 5, false)).toBe(
+      'Each build adds more at body 16 i, with room for 5.',
+    );
+    expect(said('room', 5, false)).toBe(
+      'More room at body 16 i: for 5 builds.',
+    );
+    expect(said('better_company')).toBe(
+      'Less gets in the way at body 16 i, with room for 7 or more.',
+    );
+    expect(said('starts_with_it')).toBe(
+      'A port at body 16 i starts with more Refinery.',
+    );
+  });
+
+  it('has no room to speak of where all there is goes in orbit', () => {
+    expect(said('cleaner', 0, false)).toBe('A cleaner market at body 16 i.');
+  });
+
+  it('is not said where it is the same one', () => {
+    expect(otherBody({ ...pick, system_page: null }, 'HD 52057')).toBeNull();
+    expect(otherBody(pick, 'HD 52057')).toBeNull();
   });
 });
 

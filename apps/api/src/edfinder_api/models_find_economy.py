@@ -239,6 +239,17 @@ class CardPopulation(BaseModel):
     people: int
 
 
+class CardSystemPage(BaseModel):
+    """The body the system's own page names first, and what it has over the
+    search's."""
+    model_config = ConfigDict(extra='forbid')
+
+    name:         str
+    ground_slots: int
+    ground_slots_at_limit: bool
+    why: Literal['cleaner', 'each_build', 'room', 'better_company', 'starts_with_it']
+
+
 class CardPick(BaseModel):
     """One body, for one economy or for a pair."""
     model_config = ConfigDict(extra='forbid')
@@ -260,6 +271,9 @@ class CardPick(BaseModel):
     # With no economy asked for: this economy stands level with the one
     # shown before it.
     level_with_previous: Optional[bool] = None
+    # Of a search for one economy: where the system's own page names another
+    # body for it.
+    system_page: Optional[CardSystemPage] = None
 
 
 class CardOrbitalSlots(BaseModel):

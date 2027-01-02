@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { portStart } from './port-from-day-one';
+  import { otherBody, portStart } from './port-from-day-one';
   import PortStartLine from './PortStartLine.svelte';
   import StrengthBar from './StrengthBar.svelte';
   import type {
@@ -282,7 +282,11 @@
     {buildWords(pick)}
     {reasonWords(pick)}
   </p>
-  <PortStartLine start={portStart(pick)} explain={position === 0} />
+  <PortStartLine
+    start={portStart(pick)}
+    explain={position === 0}
+    other={otherBody(pick, system.name ?? null)}
+  />
   {#if position === 0 && !portsStand}
     <p class="why-first" data-why-first-port>
       Your first port goes where the game's flag stands: see the system map. If
