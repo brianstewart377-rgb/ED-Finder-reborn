@@ -36,8 +36,9 @@ export const isLastWeeks = (seenAt: string | null, now: number): boolean =>
   seenAt === null || !(Date.parse(seenAt) >= weekBegan(now));
 
 /** What is done for a system begins at nothing when the week does (so it was in 42 of 43
- * sightings of its first 12 hours). What was seen on the first day can say that it is
- * hard pressed, and never that it is well ahead: too little of the week has gone. */
+ * sightings of its first 12 hours). What is done against it does not, in the
+ * stronger ones. So of what was seen on the first day the share of the two says nothing,
+ * either way, and no sale of a first day is known. */
 const isFirstDays = (seenAt: string | null): boolean => {
   const then = Date.parse(seenAt ?? '');
   return then - weekBegan(then) < DAY_MS;
@@ -55,10 +56,14 @@ export function standsOf(
   now: number,
 ): Exclude<Stands, 'free'> {
   const { reinforcement: gained, undermining: lost } = of;
-  if (gained === null || lost === null || isLastWeeks(of.power_seen_at, now))
+  if (
+    gained === null ||
+    lost === null ||
+    isLastWeeks(of.power_seen_at, now) ||
+    isFirstDays(of.power_seen_at)
+  )
     return 'unknown';
-  if (lost === 0 || lost < gained * QUIET_BELOW)
-    return isFirstDays(of.power_seen_at) ? 'unknown' : 'quiet';
+  if (lost === 0 || lost < gained * QUIET_BELOW) return 'quiet';
   return lost >= ATTACKED_AT_LEAST && lost >= gained * ATTACKED_FROM
     ? 'attacked'
     : 'unknown';

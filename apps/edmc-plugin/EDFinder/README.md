@@ -585,10 +585,11 @@ thing's merits that fit by chance, just after a sale that gave none.
 **About how many.** Merits follow the credits of the sale, whatever the good. Your own power's system gives 1 merit for 2,560 credits
 while it is hard pressed, and 1 merit for 4,100 credits while it is well ahead. Both were measured in a member's own sales (38 sales, 2026).
 **Hard pressed** means that at least half as much was done against the system this week as for it, and at least 10,000 points; **well
-ahead**, less than a tenth. It does not mean that somebody attacks: in a strong system most of it is the game's own charge at the turn
-of the week. Why the one pays more is not known. Frontier writes that it goes by what was done against the system lately. Under about 14,000 points nothing was measured. Anything else is not known, and then it
+ahead**, less than a tenth. Where nothing was done for it or against it, it says **Nothing done for it or against it this
+week**, which pays like well ahead. None of it means that somebody attacks: what stands against a strong system is likely for a large part the game's own charge
+at the turn of the week. Why the one pays more is not known. Frontier writes that it goes by what was done against the system in the last 24 hours. Under about 14,000 points nothing was measured. Anything else is not known, and then it
 shows both ends. What is done for a system begins at nothing when the week changes, on Thursdays at 7:00 UTC: what was seen in the 24 hours
-after that is never called well ahead. ED-Finder's Mining page goes by the same rule. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
+after that says neither, and both ends are shown. ED-Finder's Mining page goes by the same rule. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
 measured. For another power's system nobody has measured it, so there is no figure. If the market wants less of your
 most valuable good than you bring, only what it wants is counted: **at most 8,500 merits**, and it names the good. Less than four times
 what you bring, and the price drops as you sell, players say: then too it says **at most**.

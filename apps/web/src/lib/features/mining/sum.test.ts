@@ -92,12 +92,14 @@ describe('how a system stands', () => {
     [0, 9_999, '2027-01-01T21:48:52Z', 'unknown'],
     [null, null, '2027-01-01T21:48:52Z', 'unknown'],
     [0, 0, '2026-12-31T06:59:00Z', 'unknown'],
-    // The week's first day: nothing against it says nothing, and much against it does.
+    // The week's first day says nothing, either way.
     [0, 0, '2026-12-31T07:01:00Z', 'unknown'],
     [0, 0, '2027-01-01T06:59:59Z', 'unknown'],
     [0, 0, '2027-01-01T07:00:00Z', 'quiet'],
     [20_000, 1_999, '2026-12-31T19:00:00Z', 'unknown'],
-    [20_000, 10_000, '2026-12-31T19:00:00Z', 'attacked'],
+    [20_000, 10_000, '2026-12-31T19:00:00Z', 'unknown'],
+    [0, 21_541, '2027-01-01T06:59:59Z', 'unknown'],
+    [0, 21_541, '2027-01-01T07:00:00Z', 'attacked'],
   ])(
     '%i for it and %i against it, seen %s: %s',
     (reinforcement, undermining, power_seen_at, stands) =>

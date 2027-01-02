@@ -289,10 +289,10 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
     assert again.lines()[-1] == "By your own sales here: 1 merit for 2,500 credits."
 
 
-def test_what_is_sold_on_the_weeks_first_day_is_never_kept_as_quiet(tmp_path):
-    """What was done for the system begins at nothing on Thursday: nothing against it says little then."""
+def test_what_is_sold_on_the_weeks_first_day_is_kept_as_neither(tmp_path):
+    """What was done for the system begins at nothing on Thursday: the share of what is for and against it says nothing then."""
     change = mining.seconds_of("2026-03-05T07:00:00Z")
-    for hours, kept, said in ((12, None, "Whether it is hard pressed is not known"), (25, "quiet", "Well ahead this week: likely pays least")):
+    for hours, kept, said in ((12, None, "Whether it is hard pressed is not known"), (25, "quiet", "Nothing done for it or against it this week: likely pays least")):
         config = FakeConfig()
         one = Told(folder=tmp_path, config=config)
         one.now[0] = change + hours * 3600
@@ -305,11 +305,12 @@ def test_what_is_sold_on_the_weeks_first_day_is_never_kept_as_quiet(tmp_path):
         one.say(sold(tons=20), gained(1_562 if hours == 12 else 976), LEFT)
         found = json.loads(config.saved.get(mining.SALES_SETTING, "[]"))
         assert [visit[2] for visit in found] == ([kept] if kept else []), hours
-    # Much against it on that day says that it is hard pressed.
-    one = Told()
-    one.now[0] = change + 3600
-    one.say(commander(MY_FID), system(), PLEDGED).mined(platinum=20).say(DOCKED, sold(tons=20), gained(1_562), LEFT)
-    assert json.loads(one.config.saved[mining.SALES_SETTING])[0][2] == "attacked"
+    # Nor as hard pressed: against a strong system something stands from the first hour on.
+    for hours, kept in ((1, []), (25, ["attacked"])):
+        one = Told()
+        one.now[0] = change + hours * 3600
+        one.say(commander(MY_FID), system(), PLEDGED).mined(platinum=20).say(DOCKED, sold(tons=20), gained(1_562), LEFT)
+        assert [visit[2] for visit in json.loads(one.config.saved.get(mining.SALES_SETTING, "[]"))] == kept
 
 
 def test_where_it_is_not_known_how_a_system_stands_nothing_is_learnt_and_a_sale_at_either_rate_is_known():

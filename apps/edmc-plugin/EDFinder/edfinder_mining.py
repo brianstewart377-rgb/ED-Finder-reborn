@@ -76,8 +76,9 @@ MINING_MEANS = (
 # A free system: worked out from those two and not measured, by Frontier's own percentages: 35% off for strengthening (Update 3, 30 April 2025), and then 30% on top or 20% off by how
 # much was done against the system (Update 3.4, 3 July 2025): 2,560 x 0.65 x 1.30 and 4,100 x 0.65 x 0.80.
 # Weakening another power's system: nobody has measured it since, so there is no figure.
-# The first two are names in the code alone. What is done against a strong system is for the most part the game's own charge at
-# the turn of the week and no rival's work (411 sightings in a member's journals, 2026), so no word a member reads speaks of an attack.
+# The first two are names in the code alone. What stands against a strong system is likely the game's own charge at the turn of the
+# week for a large part: within a day of it something stood against 12 of 13 Fortified systems and none of 35 Exploited ones, and in
+# Strongholds the figure stands still for days (411 sightings in a member's journals, 2026). So no word a member reads speaks of an attack.
 ATTACKED, CALM, FREE = "attacked", "quiet", "free"
 RATES = {ATTACKED: 2_560, CALM: 4_100, FREE: 2_150}
 # Of what was done for the system this week, by the game's own two figures on arriving: this much done against it, and
@@ -92,8 +93,8 @@ FREE_STATES = ("Unoccupied", "Contested")
 # Thursdays at 7 in the morning, UTC, the game settles the week: seconds of the first one after the 1st of January 1970, which was a Thursday.
 TURNS, A_WEEK = 7 * 3600.0, 7 * 86_400.0
 # After it what is done for a system begins at nothing (so it was in 42 of 43 sightings of the first 12 hours), and what is
-# done against it at nothing in the weaker ones and not in stronger ones. So what was seen on the first day can say that a
-# system is hard pressed, and never that it is well ahead: too little of the week has gone.
+# done against it at nothing in the weaker ones and not in stronger ones. So the share of the two says nothing of what was
+# seen on the first day, either way, and no sale of a first day is known.
 FIRST_DAY = 86_400.0
 # A market that wants less than so many times the tons pays less for the last of them, players say.
 WANTS_TIMES = 4
@@ -181,12 +182,12 @@ class Where(NamedTuple):
         return self.holder is not None and not self.free()
 
     def under_attack(self, now: float) -> Optional[str]:
-        """ATTACKED or CALM; None for what lies between, where the game did not say, for what is of the week before, and for what
-        would be well ahead but was seen on the week's first day."""
-        if self.done_for is None or self.done_against is None or not self.still(now):
+        """ATTACKED or CALM; None for what lies between, where the game did not say, and for what is of the week before or was seen
+        on this one's first day."""
+        if self.done_for is None or self.done_against is None or not self.still(now) or (self.seen - TURNS) % A_WEEK < FIRST_DAY:
             return None
         if self.done_against == 0 or self.done_against < self.done_for * QUIET_UNDER:
-            return CALM if (self.seen - TURNS) % A_WEEK >= FIRST_DAY else None
+            return CALM
         return ATTACKED if self.done_against >= max(ATTACKED_AT_LEAST, self.done_for * ATTACKED_FROM) else None
 
     def far_from(self, other: "Where") -> Optional[float]:
@@ -399,7 +400,9 @@ def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tup
     if state is None:
         return (RATES[ATTACKED], RATES[CALM]), (
             "Whether it is hard pressed is not known: 1 merit for {:,} to {:,} credits.".format(RATES[ATTACKED], RATES[CALM]), FROM_ONE)
-    said = "Hard pressed this week: likely pays best." if state == ATTACKED else "Well ahead this week: likely pays least."
+    # With nothing done for it either it is ahead of nobody: so it is wherever nothing happens.
+    said = "Hard pressed this week: likely pays best." if state == ATTACKED else (
+        "Well ahead this week: likely pays least." if here.done_for else "Nothing done for it or against it this week: likely pays least.")
     return (RATES[state], RATES[state]), ("{} 1 merit for {:,} credits.".format(said, RATES[state]), FROM_ONE)
 
 

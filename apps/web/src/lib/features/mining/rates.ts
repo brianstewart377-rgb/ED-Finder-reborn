@@ -11,10 +11,11 @@
  * 4,100 is 1.6 times 2,560, as 1.30 is of 0.80 (SLIDE below), but why is not known: one
  * system paid the best rate while nothing new was done against it for days.
  *
- * `attacked` and `quiet` are names in the code alone. What is done against a strong
- * system is for the most part the game's own charge at the turn of the week, and no
- * rival's work (411 sightings in a member's journals, 2026). So the page says "hard
- * pressed" and "well ahead", and nowhere that anybody attacks. */
+ * `attacked` and `quiet` are names in the code alone. What stands against a strong
+ * system is likely for a large part the game's own charge at the turn of the week:
+ * within a day of it something stood against 12 of 13 Fortified systems and none of 35
+ * Exploited ones, and in Strongholds the figure stands still for days (411 sightings
+ * in a member's journals, 2026). So nowhere is it said that anybody attacks. */
 export const CREDITS_A_MERIT = { attacked: 2_560, quiet: 4_100 } as const;
 
 /** Of a sale that strengthens a system of the power's own, this is taken off.

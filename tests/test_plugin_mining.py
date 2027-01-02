@@ -400,12 +400,14 @@ def test_the_figure_for_the_real_run_is_what_the_real_run_gave(tmp_path):
     (0, 9_999, "2027-01-01T21:48:52Z", None),
     (None, None, "2027-01-01T21:48:52Z", None),
     (0, 0, "2026-12-31T06:59:00Z", None),
-    # The week's first day: nothing against it says nothing, and much against it does.
+    # The week's first day says nothing, either way.
     (0, 0, "2026-12-31T07:01:00Z", None),
     (0, 0, "2027-01-01T06:59:59Z", None),
     (0, 0, "2027-01-01T07:00:00Z", "quiet"),
     (20_000, 1_999, "2026-12-31T19:00:00Z", None),
-    (20_000, 10_000, "2026-12-31T19:00:00Z", "attacked"),
+    (20_000, 10_000, "2026-12-31T19:00:00Z", None),
+    (0, 21_541, "2027-01-01T06:59:59Z", None),
+    (0, 21_541, "2027-01-01T07:00:00Z", "attacked"),
 ])
 def test_how_a_system_stands_by_the_same_rule_as_on_the_page(done_for, against, seen, stands):
     here = mining.where_of({**ARRIVED, "timestamp": seen, "PowerplayStateReinforcement": done_for, "PowerplayStateUndermining": against})
@@ -415,7 +417,9 @@ def test_how_a_system_stands_by_the_same_rule_as_on_the_page(done_for, against, 
 @pytest.mark.parametrize("done_for, against, total, basis", [
     (30_000, 15_000, "All 50 t: 9.1 M, about 3,500 merits", "Hard pressed this week: likely pays best. 1 merit for 2,560 credits."),
     (30_000, 2_999, "All 50 t: 9.1 M, about 2,200 merits", "Well ahead this week: likely pays least. 1 merit for 4,100 credits."),
-    (0, 0, "All 50 t: 9.1 M, about 2,200 merits", "Well ahead this week: likely pays least. 1 merit for 4,100 credits."),
+    (30_000, 0, "All 50 t: 9.1 M, about 2,200 merits", "Well ahead this week: likely pays least. 1 merit for 4,100 credits."),
+    # Nothing was done for it either: it is ahead of nobody.
+    (0, 0, "All 50 t: 9.1 M, about 2,200 merits", "Nothing done for it or against it this week: likely pays least. 1 merit for 4,100 credits."),
     (30_000, 3_000, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
     (0, 75, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
     (0, 9_999, "All 50 t: 9.1 M, 2,200 to 3,500 merits", "Whether it is hard pressed is not known: 1 merit for 2,560 to 4,100 credits."),
@@ -692,7 +696,7 @@ def test_the_guide_and_the_settings_tell_of_it_and_of_no_members_own_places():
 
 
 def test_no_word_a_member_reads_says_that_anybody_attacks(tmp_path):
-    """What is done against a strong system is for the most part the game's own charge at the turn of the week."""
+    """What is done against a strong system is likely for a large part the game's own charge at the turn of the week."""
     market(tmp_path)
     for against in (30_000, 5_000, 0):
         said = " ".join(with_the_market(tmp_path, {"osmium": 50}, PowerplayStateUndermining=against).lines())
@@ -700,4 +704,4 @@ def test_no_word_a_member_reads_says_that_anybody_attacks(tmp_path):
     assert "attack" not in (mining.MINING_BOX + mining.MINING_MEANS + mining.ROCKS_WORDS).lower()
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
     part = guide[guide.index("### Mining for merits"):guide.index("### Before your SRV runs out of fuel")]
-    assert "It does not mean that somebody attacks" in part and part.lower().count("attack") == 1 and "quiet" not in part
+    assert "None of it means that somebody attacks" in part and "likely for a large part the game's own charge" in part and part.lower().count("attack") == 1 and "quiet" not in part
