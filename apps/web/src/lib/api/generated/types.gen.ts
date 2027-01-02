@@ -270,6 +270,10 @@ export type BuildBody = {
      */
     body_class?: string | null;
     /**
+     * Is Moon
+     */
+    is_moon: boolean;
+    /**
      * Ground Slots
      */
     ground_slots: number;

@@ -16,12 +16,15 @@ export interface World {
   readonly moons: readonly World[];
 }
 
-/** The bodies that stand by themselves: a pair's two, not the pair. */
+/** The bodies that stand by themselves, each once: a pair's two, not the pair. */
 export function standing(nodes: readonly MapNode[]): MapNode[] {
-  return nodes.flatMap((node) =>
+  const all = nodes.flatMap((node) =>
     node.type === 'barycentre'
       ? standing([...node.members, ...node.children])
       : [node],
+  );
+  return all.filter(
+    (node, at) => all.findIndex(({ id }) => id === node.id) === at,
   );
 }
 
@@ -109,7 +112,7 @@ export function worldWords(world: World): string {
     `${lookOf(node).words}${node.ringWords ? ` with ${/^rings?:?\\b|^\\d/u.test(node.ringWords) ? '' : 'an '}${node.ringWords}` : ''}`,
     ...(moons.length
       ? [
-          `${moons.length} ${moons.length === 1 ? 'moon' : 'moons'}, ${able === moons.length ? (able === 1 ? 'to land on' : 'all to land on') : able ? `${able} to land on` : 'none to land on'}`,
+          `${moons.length} ${node.type === 'star' ? (moons.length === 1 ? 'body round it' : 'bodies round it') : moons.length === 1 ? 'moon' : 'moons'}, ${able === moons.length ? (able === 1 ? 'to land on' : 'all to land on') : able ? `${able} to land on` : 'none to land on'}`,
         ]
       : []),
     ...(room.length

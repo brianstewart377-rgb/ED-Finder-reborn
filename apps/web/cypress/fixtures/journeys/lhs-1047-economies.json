@@ -462,6 +462,7 @@
         "name": "LHS 1047",
         "kind": "other_star",
         "body_class": "M (Red dwarf) Star",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -481,6 +482,7 @@
         "name": "LHS 1047 1",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [

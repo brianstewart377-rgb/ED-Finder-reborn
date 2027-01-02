@@ -10,6 +10,7 @@
   import { economyLabel, upToWords } from '$lib/features/explore/economy-words';
   import { createSystemEconomies } from '$lib/features/explore/system-economies.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { bodyTitle, rowsOf } from '$lib/features/explore/where-to-build';
   import {
     allCounted,
     countedSlots,
@@ -25,7 +26,6 @@
   import { lookOf, rgb1 } from '$lib/system-map/draw';
   import { drawnRadius } from '$lib/system-map/layout';
   import type { MapNode, MapTree } from '$lib/system-map/tree';
-  import BodyName from './BodyName.svelte';
   import Badge from './kit/Badge.svelte';
   import {
     inGameOrder,
@@ -74,11 +74,9 @@
   const where = $derived(economies.data?.where ?? null);
   /** What the system is best for, and at which body: the first row of the table. */
   const best = $derived.by(() => {
-    const [first] = where?.economies ?? [];
-    const [place] = first?.places ?? [];
-    const body = where?.bodies.find((one) => one.id === place?.body);
-    return first && place && body
-      ? { economy: first.economy, body, upTo: place.up_to }
+    const [row] = where ? rowsOf(where, []) : [];
+    return row?.body && row.place
+      ? { economy: row.economy, body: row.body, upTo: row.place.up_to }
       : null;
   });
   /** Between words, for who hears them. */
@@ -200,7 +198,7 @@
             style:--economy-colour={economyColour(best.economy)}
             >{economyLabel(best.economy)}</span
           >
-          at <BodyName name={best.body.name} system={detail.name} />
+          at {bodyTitle(best.body, detail.name)}
           {#if best.body.starts_with.every((one) => one.economy === best.economy)}<Badge
               tone="good"><Term of="pure" label="clean" /></Badge
             >{/if}
@@ -374,12 +372,12 @@
       In the game's order, out from the star.
       {#if room?.ground_slots}<span
           ><b>7 builds</b>: so many fit on its ground{some.moons
-            ? ', its moons counted in'
+            ? ', and on what goes round it'
             : ''}.</span
         >{/if}
       {#if some.moons}<span
-          ><i class="dot land"></i>a moon to land on,
-          <i class="dot"></i>one that is not.</span
+          >Small ones go round it: <i class="dot land"></i>you can land there,
+          <i class="dot"></i>you cannot.</span
         >{/if}
       {#if some.life}<span
           ><Sprout aria-hidden="true" size={14} />life there.</span

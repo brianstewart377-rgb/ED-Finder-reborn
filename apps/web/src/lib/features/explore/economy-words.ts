@@ -301,14 +301,6 @@ export function marksWords(
   return parts.join('; ');
 }
 
-/** The same, short, for a card's one line. */
-const COLOUR_BRIEF: Readonly<Record<CompatibilityColour, string>> = {
-  green: 'highly compatible',
-  yellow: 'compatible',
-  orange: 'its goods not sure',
-  red: 'its goods not sure',
-};
-
 /**
  * Where another economy would sit at the port, and what that means: the
  * rest of a sentence that starts "It ".
@@ -334,24 +326,6 @@ export const PLACE_WORDS: Readonly<
   second_or_lower: 'second or lower',
   third_or_lower: 'third or lower',
 };
-
-/** The short form for a card: "Industrial 100% (third or lower, its goods not sure)". */
-export function otherBrief(other: EconomyCardOtherEconomy): string {
-  const where = PLACE_WORDS[other.place] ?? other.place.replaceAll('_', ' ');
-  const worst = other.place === 'second' ? null : worstColour(other);
-  const mark = !worst
-    ? ''
-    : other.place === 'second_or_lower'
-      ? `; ${COLOUR_BRIEF[worst]} if lower`
-      : `, ${COLOUR_BRIEF[worst]}`;
-  return `${economyLabel(other.economy)} ${economyPercent(other.value)} (${where}${mark})`;
-}
-
-/** What a card says when a port there starts with nothing else. */
-export const nothingElseWords = (pick: Pick<EconomyCardPick, 'economies'>) =>
-  pick.economies.length > 1
-    ? 'Nothing else at that port: a pure pair.'
-    : 'Nothing else at that port: a pure market.';
 
 // -- what is not known, and what to take care with ------------------------------------------
 
@@ -519,18 +493,17 @@ export const bodiesKnownWords = (room: EconomyCardRoom): string =>
 export const bodiesMissing = (room: EconomyCardRoom): boolean =>
   room.bodies_total != null && room.bodies_total > room.bodies_known;
 
-/**
- * The system's room under its Economies, one thing a line (the page puts
- * "Room:" and its help above them): the ground, the orbit with what to do
- * about it, and whether bodies are missing.
- */
+/** The system's room under "Where to build what", in one line; and another where
+ * bodies are missing. */
 export function roomLines(room: EconomyCardRoom): string[] {
   const orbit = room.orbital_slots
-    ? `In orbit: probably ${figure(room.orbital_slots.low)} to ${figure(room.orbital_slots.high)} orbital slots across these ${figure(room.bodies_known)} bodies. Check each body in the game.`
-    : `In orbit: cannot be said, as fewer than ${room.orbital_min_bodies} bodies are known. Count the orbital slots in the game.`;
+    ? `${figure(room.orbital_slots.low)} to ${figure(room.orbital_slots.high)} in orbit`
+    : 'too few bodies known to say how many in orbit';
+  const ground = room.ground_slots
+    ? `${room.ground_slots_at_limit ? '' : 'About '}${groundTotalWords(room).replace(/ ground (builds?)$/u, ' $1')} on the ground`
+    : 'Nothing to build on the ground';
   return [
-    `On the ground: ${systemGroundWords(room)}.`,
-    orbit,
+    `${ground}, ${orbit}: count them in the game.`,
     ...(bodiesMissing(room)
       ? [
           `Only ${figure(room.bodies_known)} of its ${figure(room.bodies_total ?? 0)} bodies ${room.bodies_known === 1 ? 'is' : 'are'} known, so it may be better than this.`,
@@ -726,10 +699,6 @@ export function emptyWords(asked: {
  * tapped). Plain words, and nothing the numbers do not show.
  */
 export const HELP = {
-  each_facility_adds:
-    "What one facility of this economy adds to a port on this body. It is the game's own number: the link, plus the body's bonuses and minus its penalties.",
-  port_starts_with:
-    'What a colony port here starts with, before anything else is built. A body that does not give a port this economy starts it at 0%; facilities then bring it.',
   room: 'How much there is to build on in the whole system, not at one body: the ground slots predicted on all its landable bodies, added up, and a likely range of orbital slots.',
 } as const;
 

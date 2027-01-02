@@ -30,7 +30,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from edfinder_api.cpe.body_facts import ECONOMIES, GROUND, BodyFacts, best_facilities, best_tiers, body_reasons
-from edfinder_api.find_card import GROUND_SLOTS_LIMIT, compatibility, pick, warnings_of
+from edfinder_api.find_card import GROUND_SLOTS_LIMIT, STAR_KINDS, compatibility, pick, warnings_of
 from edfinder_api.find_inputs import PlannerInputs, facts_for, landable
 
 # Fewer than this is no place for an economy, if there is another.
@@ -98,12 +98,15 @@ def _in_orbit(economy: str, facts: Sequence[BodyFacts], inputs: PlannerInputs) -
 
 def _body(body: BodyFacts, inputs: PlannerInputs) -> dict[str, Any]:
     row = inputs.rows[body.body_ref]
+    kinds = {one.body_ref: one.kind for one in inputs.bodies}
     galaxy = next(one for one in inputs.bodies if one.body_ref == body.body_ref)
     return {
         "id": body.body_ref,
         "name": row["name"],
         "kind": body.kind,
         "body_class": row["body_class"],
+        # It goes round a planet, and not round a star.
+        "is_moon": (above := kinds.get(galaxy.parent_ref)) is not None and above not in STAR_KINDS,
         "ground_slots": body.ground_slots,
         "ground_slots_at_limit": body.body_ref not in inputs.counted and body.ground_slots >= GROUND_SLOTS_LIMIT,
         "starts_with": [{"economy": name, "value": value} for name, value in sorted(

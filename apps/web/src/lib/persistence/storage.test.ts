@@ -85,6 +85,7 @@ describe('persistence compatibility', () => {
       'ed-finder:screen-on:v1',
       'ed-finder:brought-over:v1',
       'ed-finder:saved-free:v1',
+      'ed-finder:taken-bodies:v1',
       'ed-finder:commander-shown:v1',
       'ed-finder:old-journals-note:v1',
       'ed-finder:claim-marks:v1',

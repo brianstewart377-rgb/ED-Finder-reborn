@@ -30,10 +30,12 @@
   } from '$lib/features/explore/navigation';
   import { createSystemEconomies } from '$lib/features/explore/system-economies.svelte';
   import { mapHref } from '$lib/features/map/map-href';
-  import { planHereQuery } from '$lib/features/plan/find-advice';
+  import { rowsOf, takenNow } from '$lib/features/explore/where-to-build';
+  import { planHereQuery, planRowQuery } from '$lib/features/plan/find-advice';
   import NextInEdmc from '$lib/features/route/NextInEdmc.svelte';
   import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { rememberSystem } from '$lib/persistence/recent-systems';
+  import { takenBodies } from '$lib/persistence/taken-bodies';
   import SystemLookUp from './SystemLookUp.svelte';
 
   const rawSystem = $derived(page.url.searchParams.get('system'));
@@ -97,11 +99,21 @@
   const nearHref = $derived(systemId ? searchNearHref(systemId) : null);
 
   // What Find advises here goes along to an empty plan, as from Find itself: for
-  // the economy that was looked for, or else the one it is strongest in.
+  // the economy that was looked for, or else what it is best for.
   const facts = createSystemEconomies(() => systemId ?? ('' as Id64), {
     watch: true,
   });
   const planHref = $derived.by((): string => {
+    // Looked for nothing in particular: the first row of "Where to build what", which
+    // is a body they chose there, if they did.
+    if (facts.data && !mine.planned && !lookedFor(from).economies.length)
+      return `/build/plan?${planRowQuery(
+        systemId ?? '',
+        rowsOf(
+          facts.data.where,
+          takenNow([], $takenBodies.value[systemId ?? ''] ?? {}),
+        )[0],
+      )}`;
     const picks =
       facts.data && !mine.planned
         ? picksFor(facts.data, lookedFor(from))

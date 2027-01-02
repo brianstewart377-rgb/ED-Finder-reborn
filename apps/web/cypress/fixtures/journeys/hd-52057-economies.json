@@ -1161,6 +1161,7 @@
         "name": "HD 52057",
         "kind": "other_star",
         "body_class": "B (Blue-White) Star",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1180,6 +1181,7 @@
         "name": "HD 52057 1",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1211,6 +1213,7 @@
         "name": "HD 52057 2",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1242,6 +1245,7 @@
         "name": "HD 52057 3",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1273,6 +1277,7 @@
         "name": "HD 52057 3 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1292,6 +1297,7 @@
         "name": "HD 52057 4",
         "kind": "gas_giant",
         "body_class": "Class III gas giant",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1319,6 +1325,7 @@
         "name": "HD 52057 4 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1338,6 +1345,7 @@
         "name": "HD 52057 4 b",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1357,6 +1365,7 @@
         "name": "HD 52057 4 c",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1376,6 +1385,7 @@
         "name": "HD 52057 4 d",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1395,6 +1405,7 @@
         "name": "HD 52057 5",
         "kind": "gas_giant",
         "body_class": "Class III gas giant",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1422,6 +1433,7 @@
         "name": "HD 52057 6",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 6,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1453,6 +1465,7 @@
         "name": "HD 52057 7",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 5,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1472,6 +1485,7 @@
         "name": "HD 52057 7 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1491,6 +1505,7 @@
         "name": "HD 52057 8",
         "kind": "gas_giant",
         "body_class": "Class III gas giant",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1518,6 +1533,7 @@
         "name": "HD 52057 8 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1537,6 +1553,7 @@
         "name": "HD 52057 9",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 6,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1568,6 +1585,7 @@
         "name": "HD 52057 10",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1587,6 +1605,7 @@
         "name": "HD 52057 11",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1606,6 +1625,7 @@
         "name": "HD 52057 12",
         "kind": "brown_dwarf",
         "body_class": "Y (Brown dwarf) Star",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1629,6 +1649,7 @@
         "name": "HD 52057 12 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1664,6 +1685,7 @@
         "name": "HD 52057 12 b",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1683,6 +1705,7 @@
         "name": "HD 52057 12 c",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1702,6 +1725,7 @@
         "name": "HD 52057 12 d",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1721,6 +1745,7 @@
         "name": "HD 52057 12 e",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1740,6 +1765,7 @@
         "name": "HD 52057 13",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1759,6 +1785,7 @@
         "name": "HD 52057 14",
         "kind": "brown_dwarf",
         "body_class": "Y (Brown dwarf) Star",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1782,6 +1809,7 @@
         "name": "HD 52057 14 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1801,6 +1829,7 @@
         "name": "HD 52057 14 b",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1820,6 +1849,7 @@
         "name": "HD 52057 14 c",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1839,6 +1869,7 @@
         "name": "HD 52057 14 d",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1874,6 +1905,7 @@
         "name": "HD 52057 14 e",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1909,6 +1941,7 @@
         "name": "HD 52057 14 f",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1928,6 +1961,7 @@
         "name": "HD 52057 14 g",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 4,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1955,6 +1989,7 @@
         "name": "HD 52057 14 g a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1990,6 +2025,7 @@
         "name": "HD 52057 14 h",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2013,6 +2049,7 @@
         "name": "HD 52057 15",
         "kind": "brown_dwarf",
         "body_class": "L (Brown dwarf) Star",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2032,6 +2069,7 @@
         "name": "HD 52057 15 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2059,6 +2097,7 @@
         "name": "HD 52057 15 b",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2086,6 +2125,7 @@
         "name": "HD 52057 15 c",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2105,6 +2145,7 @@
         "name": "HD 52057 16",
         "kind": "brown_dwarf",
         "body_class": "L (Brown dwarf) Star",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2128,6 +2169,7 @@
         "name": "HD 52057 16 a",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2163,6 +2205,7 @@
         "name": "HD 52057 16 b",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2198,6 +2241,7 @@
         "name": "HD 52057 16 c",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2233,6 +2277,7 @@
         "name": "HD 52057 16 d",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 4,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2260,6 +2305,7 @@
         "name": "HD 52057 16 e",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2279,6 +2325,7 @@
         "name": "HD 52057 16 f",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2298,6 +2345,7 @@
         "name": "HD 52057 16 g",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2317,6 +2365,7 @@
         "name": "HD 52057 16 h",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -2336,6 +2385,7 @@
         "name": "HD 52057 16 i",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 7,
         "ground_slots_at_limit": true,
         "starts_with": [
@@ -2355,6 +2405,7 @@
         "name": "HD 52057 16 j",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 5,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -7364,6 +7415,7 @@
             "name": "HD 52057",
             "kind": "other_star",
             "body_class": "B (Blue-White) Star",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7383,6 +7435,7 @@
             "name": "HD 52057 1",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7414,6 +7467,7 @@
             "name": "HD 52057 2",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7445,6 +7499,7 @@
             "name": "HD 52057 3",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7476,6 +7531,7 @@
             "name": "HD 52057 3 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7495,6 +7551,7 @@
             "name": "HD 52057 4",
             "kind": "gas_giant",
             "body_class": "Class III gas giant",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7522,6 +7579,7 @@
             "name": "HD 52057 4 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 1,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7541,6 +7599,7 @@
             "name": "HD 52057 4 b",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7560,6 +7619,7 @@
             "name": "HD 52057 4 c",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 1,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7579,6 +7639,7 @@
             "name": "HD 52057 4 d",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 1,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7598,6 +7659,7 @@
             "name": "HD 52057 5",
             "kind": "gas_giant",
             "body_class": "Class III gas giant",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7625,6 +7687,7 @@
             "name": "HD 52057 6",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 6,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7656,6 +7719,7 @@
             "name": "HD 52057 7",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 5,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7675,6 +7739,7 @@
             "name": "HD 52057 7 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7694,6 +7759,7 @@
             "name": "HD 52057 8",
             "kind": "gas_giant",
             "body_class": "Class III gas giant",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7721,6 +7787,7 @@
             "name": "HD 52057 8 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7740,6 +7807,7 @@
             "name": "HD 52057 9",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 6,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7771,6 +7839,7 @@
             "name": "HD 52057 10",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7790,6 +7859,7 @@
             "name": "HD 52057 11",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7809,6 +7879,7 @@
             "name": "HD 52057 12",
             "kind": "brown_dwarf",
             "body_class": "Y (Brown dwarf) Star",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7832,6 +7903,7 @@
             "name": "HD 52057 12 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7867,6 +7939,7 @@
             "name": "HD 52057 12 b",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 1,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7886,6 +7959,7 @@
             "name": "HD 52057 12 c",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 1,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7905,6 +7979,7 @@
             "name": "HD 52057 12 d",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 1,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7924,6 +7999,7 @@
             "name": "HD 52057 12 e",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 1,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7943,6 +8019,7 @@
             "name": "HD 52057 13",
             "kind": "high_metal_content_world",
             "body_class": "High metal content world",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7962,6 +8039,7 @@
             "name": "HD 52057 14",
             "kind": "brown_dwarf",
             "body_class": "Y (Brown dwarf) Star",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -7985,6 +8063,7 @@
             "name": "HD 52057 14 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8004,6 +8083,7 @@
             "name": "HD 52057 14 b",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8023,6 +8103,7 @@
             "name": "HD 52057 14 c",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8042,6 +8123,7 @@
             "name": "HD 52057 14 d",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 3,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8077,6 +8159,7 @@
             "name": "HD 52057 14 e",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 3,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8112,6 +8195,7 @@
             "name": "HD 52057 14 f",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8131,6 +8215,7 @@
             "name": "HD 52057 14 g",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 4,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8158,6 +8243,7 @@
             "name": "HD 52057 14 g a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": true,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8193,6 +8279,7 @@
             "name": "HD 52057 14 h",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8216,6 +8303,7 @@
             "name": "HD 52057 15",
             "kind": "brown_dwarf",
             "body_class": "L (Brown dwarf) Star",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8235,6 +8323,7 @@
             "name": "HD 52057 15 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 3,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8262,6 +8351,7 @@
             "name": "HD 52057 15 b",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 3,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8289,6 +8379,7 @@
             "name": "HD 52057 15 c",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8308,6 +8399,7 @@
             "name": "HD 52057 16",
             "kind": "brown_dwarf",
             "body_class": "L (Brown dwarf) Star",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8331,6 +8423,7 @@
             "name": "HD 52057 16 a",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 3,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8366,6 +8459,7 @@
             "name": "HD 52057 16 b",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 3,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8401,6 +8495,7 @@
             "name": "HD 52057 16 c",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 3,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8436,6 +8531,7 @@
             "name": "HD 52057 16 d",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 4,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8463,6 +8559,7 @@
             "name": "HD 52057 16 e",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8482,6 +8579,7 @@
             "name": "HD 52057 16 f",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8501,6 +8599,7 @@
             "name": "HD 52057 16 g",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8520,6 +8619,7 @@
             "name": "HD 52057 16 h",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 0,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8539,6 +8639,7 @@
             "name": "HD 52057 16 i",
             "kind": "rocky_body",
             "body_class": "Rocky body",
+            "is_moon": false,
             "ground_slots": 2,
             "ground_slots_at_limit": false,
             "starts_with": [
@@ -8558,6 +8659,7 @@
             "name": "HD 52057 16 j",
             "kind": "icy_body",
             "body_class": "Icy body",
+            "is_moon": false,
             "ground_slots": 5,
             "ground_slots_at_limit": false,
             "starts_with": [

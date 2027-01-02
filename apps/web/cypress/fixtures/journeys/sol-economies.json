@@ -880,6 +880,7 @@
         "name": "Sol",
         "kind": "other_star",
         "body_class": "G (White-Yellow) Star",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -903,6 +904,7 @@
         "name": "Mercury",
         "kind": "metal_rich_body",
         "body_class": "Metal-rich body",
+        "is_moon": false,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -922,6 +924,7 @@
         "name": "Venus",
         "kind": "high_metal_content_world",
         "body_class": "High metal content world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -941,6 +944,7 @@
         "name": "Earth",
         "kind": "earth_like_world",
         "body_class": "Earth-like world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -972,6 +976,7 @@
         "name": "Moon",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -991,6 +996,7 @@
         "name": "Mars",
         "kind": "earth_like_world",
         "body_class": "Earth-like world",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1022,6 +1028,7 @@
         "name": "Jupiter",
         "kind": "gas_giant",
         "body_class": "Class I gas giant",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1049,6 +1056,7 @@
         "name": "Io",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1068,6 +1076,7 @@
         "name": "Europa",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 3,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1091,6 +1100,7 @@
         "name": "Ganymede",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1110,6 +1120,7 @@
         "name": "Callisto",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1129,6 +1140,7 @@
         "name": "Saturn",
         "kind": "gas_giant",
         "body_class": "Class I gas giant",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1156,6 +1168,7 @@
         "name": "Enceladus",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1179,6 +1192,7 @@
         "name": "Tethys",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1202,6 +1216,7 @@
         "name": "Dione",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1225,6 +1240,7 @@
         "name": "Rhea",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1244,6 +1260,7 @@
         "name": "Titan",
         "kind": "rocky_ice_body",
         "body_class": "Rocky Ice world",
+        "is_moon": true,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1267,6 +1284,7 @@
         "name": "Iapetus",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1286,6 +1304,7 @@
         "name": "Uranus",
         "kind": "gas_giant",
         "body_class": "Class I gas giant",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1313,6 +1332,7 @@
         "name": "Ariel",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1332,6 +1352,7 @@
         "name": "Umbriel",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1351,6 +1372,7 @@
         "name": "Titania",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1370,6 +1392,7 @@
         "name": "Oberon",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1389,6 +1412,7 @@
         "name": "Neptune",
         "kind": "gas_giant",
         "body_class": "Class I gas giant",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1416,6 +1440,7 @@
         "name": "Triton",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1435,6 +1460,7 @@
         "name": "Pluto",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 0,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1454,6 +1480,7 @@
         "name": "Charon",
         "kind": "rocky_body",
         "body_class": "Rocky body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1473,6 +1500,7 @@
         "name": "90482 Orcus",
         "kind": "rocky_ice_body",
         "body_class": "Rocky Ice world",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1496,6 +1524,7 @@
         "name": "Vanth",
         "kind": "rocky_ice_body",
         "body_class": "Rocky Ice world",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1519,6 +1548,7 @@
         "name": "(307261) 2002 MS4",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1538,6 +1568,7 @@
         "name": "Salacia",
         "kind": "rocky_ice_body",
         "body_class": "Rocky Ice world",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1561,6 +1592,7 @@
         "name": "Actaea",
         "kind": "rocky_ice_body",
         "body_class": "Rocky Ice world",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1588,6 +1620,7 @@
         "name": "Haumea",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1607,6 +1640,7 @@
         "name": "Hi'iaka",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1626,6 +1660,7 @@
         "name": "Quaoar",
         "kind": "rocky_ice_body",
         "body_class": "Rocky Ice world",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1649,6 +1684,7 @@
         "name": "Makemake",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1668,6 +1704,7 @@
         "name": "(225088) 2007 OR10",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1687,6 +1724,7 @@
         "name": "Eris",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1706,6 +1744,7 @@
         "name": "Sedna",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 1,
         "ground_slots_at_limit": false,
         "starts_with": [
@@ -1725,6 +1764,7 @@
         "name": "Persephone",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": false,
         "ground_slots": 5,
         "ground_slots_at_limit": false,
         "starts_with": [

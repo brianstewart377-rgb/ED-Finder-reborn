@@ -11,9 +11,18 @@ import type {
   EconomyName,
   WhereToBuild,
 } from '$lib/api/client';
-import { economyPercent } from '$lib/features/plan/economy-presentation';
+import {
+  asTheGameShows,
+  economyPercent,
+} from '$lib/features/plan/economy-presentation';
+import { shortBodyName } from '$lib/features/plan/locations';
 import { inARow } from '$lib/words/in-a-row';
-import { conditionBrief, economyLabel } from './economy-words';
+import {
+  conditionBrief,
+  economyLabel,
+  isStar,
+  upToWords,
+} from './economy-words';
 
 /** A body given to an economy: by the member here, or by what they have. */
 export interface Taken {
@@ -26,7 +35,8 @@ export interface Taken {
 export interface Row {
   readonly economy: EconomyName;
   readonly of: BuildEconomy;
-  /** The body named, and what the API says of it for this economy. A body their
+  /** The body named, and what the API says of it for this economy: none once all
+   * are in use. A body their
    * plan uses can be one with no ground: then there is no place. */
   readonly body: BuildBody | null;
   readonly place: BuildPlace | null;
@@ -35,6 +45,8 @@ export interface Row {
   readonly alsoAt: readonly BuildBody[];
   /** The other economies taken at the same body: a mixed market on purpose. */
   readonly shares: readonly EconomyName[];
+  /** The other economies it suits better than the body they have. */
+  readonly alsoGoodFor: readonly EconomyName[];
 }
 
 /** What is taken: what they have, but where they chose otherwise here. */
@@ -50,36 +62,173 @@ export function takenNow(
   ];
 }
 
-/** A row for each economy: the taken ones first, and for the others the best of
- * the bodies nobody has taken. */
-export function rowsOf(where: WhereToBuild, taken: readonly Taken[]): Row[] {
+/** Whether the body itself speaks for the economy, and not only its room: a port
+ * there starts as it, or something there helps each build. */
+const suits = (body: BuildBody, economy: EconomyName, place: BuildPlace) =>
+  place.good &&
+  (place.helped_by.length > 0 ||
+    body.starts_with.some((one) => one.economy === economy));
+
+interface Choice {
+  readonly body: string;
+  /** What is lost against the best body there is for it: 0 is that body. */
+  readonly cost: number;
+}
+/** A worse market, or less help, weighs as much as three tenths of the strength. */
+const A_STEP_DOWN = 0.3;
+
+/**
+ * One body for each economy and no body twice, so that as little as can be is lost
+ * in all; as many economies as can be get one. Each way to hand out the bodies
+ * seen so far is kept once for each set of economies served: at most 128.
+ */
+function handOut(
+  wanted: ReadonlyMap<EconomyName, readonly Choice[]>,
+): Map<EconomyName, string> {
+  const names = [...wanted.keys()];
+  const bodies = new Set([...wanted.values()].flat().map((one) => one.body));
+  type Way = { cost: number; given: Map<EconomyName, string> };
+  let ways = new Map<number, Way>([[0, { cost: 0, given: new Map() }]]);
+  for (const body of bodies) {
+    const next = new Map(ways);
+    for (const [served, way] of ways)
+      names.forEach((name, at) => {
+        const choice = wanted.get(name)!.find((one) => one.body === body);
+        if (!choice || served & (1 << at)) return;
+        const then = served | (1 << at);
+        const cost = way.cost + choice.cost;
+        if (cost < (next.get(then)?.cost ?? Infinity))
+          next.set(then, { cost, given: new Map(way.given).set(name, body) });
+      });
+    ways = next;
+  }
+  return [...ways.values()].toSorted(
+    (one, other) => other.given.size - one.given.size || one.cost - other.cost,
+  )[0].given;
+}
+
+/**
+ * A row for each economy, no body named twice: the ones in use first, then what
+ * the system is best for. What is left goes to the economies it suits first, and
+ * only then to those that take a body for its room. `first` is the economy they
+ * came here for from a search: it chooses before all others.
+ */
+export function rowsOf(
+  where: WhereToBuild,
+  taken: readonly Taken[],
+  first?: EconomyName,
+): Row[] {
   const body = (id: string | undefined) =>
     where.bodies.find((one) => one.id === id) ?? null;
   const gone = new Set(taken.map((one) => one.body));
-  const rows = where.economies.map((of): Row => {
-    const mine = taken.filter(
-      (one) => one.economy === of.economy && body(one.body),
+  const mineOf = (economy: EconomyName) =>
+    taken.filter((one) => one.economy === economy && body(one.body));
+  const open = where.economies.filter(
+    (one) => !mineOf(one.economy).length && one.places.length,
+  );
+
+  /** What each body would cost an economy, of those still free. */
+  const choices = (
+    of: BuildEconomy,
+    only: (place: BuildPlace) => boolean,
+  ): Choice[] => {
+    const best = of.places[0].up_to || 1;
+    const seen: string[] = [];
+    return of.places.flatMap((place) => {
+      const kind = [
+        place.good,
+        beside(body(place.body)!, of.economy).length,
+        place.helped_by.length,
+      ].join();
+      if (!seen.includes(kind)) seen.push(kind);
+      return gone.has(place.body) || !only(place)
+        ? []
+        : [
+            {
+              body: place.body,
+              cost:
+                seen.indexOf(kind) * A_STEP_DOWN +
+                Math.max(0, 1 - place.up_to / best),
+            },
+          ];
+    });
+  };
+  const given = new Map<EconomyName, string>();
+  const give = (only: (of: BuildEconomy, place: BuildPlace) => boolean) => {
+    const wanted = new Map(
+      open
+        .filter((of) => !given.has(of.economy))
+        .map((of) => [of.economy, choices(of, (place) => only(of, place))]),
     );
-    const named =
-      mine[0]?.body ?? of.places.find((place) => !gone.has(place.body))?.body;
+    for (const [economy, id] of handOut(wanted)) {
+      given.set(economy, id);
+      gone.add(id);
+    }
+  };
+  give((of) => of.economy === first);
+  give((of, place) => suits(body(place.body)!, of.economy, place));
+  give((_, place) => place.good);
+  give(() => true);
+
+  const rows = where.economies.map((of): Row => {
+    const { economy } = of;
+    const mine = mineOf(economy);
+    const named = mine[0]?.body ?? given.get(economy);
+    const here = body(named);
     return {
-      economy: of.economy,
+      economy,
       of,
-      body: body(named),
+      body: here,
       place: of.places.find((place) => place.body === named) ?? null,
       taken: mine[0] ?? null,
       alsoAt: mine.slice(1).map((one) => body(one.body)!),
       shares: mine[0]
         ? taken
-            .filter((one) => one.body === named && one.economy !== of.economy)
+            .filter((one) => one.body === named && one.economy !== economy)
+            .map((one) => one.economy)
+        : [],
+      alsoGoodFor: here
+        ? where.economies
+            .filter((one) => {
+              if (one.economy === economy) return false;
+              const places = one.places.map((place) => place.body);
+              const at = places.indexOf(here.id);
+              const its = places.indexOf(
+                mineOf(one.economy)[0]?.body ?? given.get(one.economy) ?? '',
+              );
+              return (
+                at >= 0 &&
+                (its < 0 || at < its) &&
+                suits(here, one.economy, one.places[at])
+              );
+            })
             .map((one) => one.economy)
         : [],
     };
   });
-  return [
-    ...rows.filter((row) => row.taken),
-    ...rows.filter((row) => !row.taken),
+  const rank = (row: Row) => [
+    row.taken ? 0 : 1,
+    row.place?.good ? 0 : 1,
+    row.body ? beside(row.body, row.economy).length : 9,
+    -(row.place?.up_to ?? 0),
   ];
+  return rows.toSorted((one, other) => {
+    const [mine, its] = [rank(one), rank(other)];
+    return mine.reduce((found, step, at) => found || step - its[at], 0);
+  });
+}
+
+/** For an economy no body is left for: the best of those that have another, and
+ * which that is. */
+export function couldShare(
+  row: Row,
+  rows: readonly Row[],
+): { body: string; with: EconomyName[] } | null {
+  const [place] = row.of.places;
+  const others = rows.filter(({ body }) => body && body.id === place?.body);
+  return !row.body && others.length
+    ? { body: place.body, with: others.map(({ economy }) => economy) }
+    : null;
 }
 
 /** What a port there starts with beside the economy, the strongest first. */
@@ -170,7 +319,7 @@ export function whyWords(row: Pick<Row, 'body' | 'place' | 'economy'>): string {
         ]
       : []),
     ...(starts && !helps.length
-      ? [`its ports start with ${economyLabel(economy)}`]
+      ? [`a port here starts as ${economyLabel(economy)}`]
       : []),
     helps.length || starts ? room : `chosen only for its ${room}`,
   ];
@@ -198,36 +347,53 @@ export function cleanerWords(
 /** The guide's other way, with nothing on the ground. */
 export const inOrbitWords = (economy: EconomyName, name: string): string =>
   economy === 'Military'
-    ? `Or in orbit round the star ${name}, if it has 3 slots or more there`
+    ? `Or in orbit round ${name.startsWith('Star ') ? name : `the star ${name}`}, if it has 3 slots or more there`
     : `Or in orbit round ${name}, an ammonia world, if it has many slots there`;
 
-/** The highest number any body could reach for it, where that is another one. */
-export function mostElsewhere(
+/** How strong the economy gets with every ground slot of the body filled: a word
+ * for it, and where more could be had. */
+export function strengthOf(
   row: Row,
-): { body: string; up_to: number } | null {
-  const most = row.of.places.reduce<BuildPlace | null>(
-    (best, place) => (place.up_to > (best?.up_to ?? 0) ? place : best),
-    null,
+  nameOf: (id: string) => string,
+): { word: 'Strong' | 'Fair' | 'Weak'; share: number; help: string } | null {
+  if (!row.place) return null;
+  const { up_to } = row.place;
+  const word = up_to >= STRONG ? 'Strong' : up_to >= FAIR ? 'Fair' : 'Weak';
+  const most = row.of.places.reduce(
+    (best, place) => (place.up_to > best.up_to ? place : best),
+    row.place,
   );
-  return most &&
-    most.body !== row.body?.id &&
-    most.up_to > (row.place?.up_to ?? 0)
-    ? { body: most.body, up_to: most.up_to }
-    : null;
+  return {
+    word,
+    share: asTheGameShows(up_to) / 10,
+    help: [
+      `${upToWords(up_to)} with every ground slot filled; the game stops at 999%.`,
+      ...(most.up_to > up_to
+        ? [`${nameOf(most.body)} could reach ${upToWords(most.up_to)}.`]
+        : []),
+    ].join(' '),
+  };
+}
+/** What the words stand for; the heading's help says them too. */
+const STRONG = 6;
+const FAIR = 3;
+export const STRENGTH_HELP = `How strong the economy gets in your port with every ground slot there filled. Strong is ${economyPercent(STRONG)} or more, weak is under ${economyPercent(FAIR)}. More people and builds in orbit come on top.`;
+
+/** "Moon 16 i", "Planet 7", "Star B"; one with a name of its own has that. */
+export function bodyTitle(
+  body: Pick<BuildBody, 'name' | 'kind' | 'is_moon'>,
+  system: string,
+): string {
+  const short = system ? shortBodyName(body.name, system) : body.name;
+  if (short === body.name) return short;
+  return `${isStar(body) ? 'Star' : body.is_moon ? 'Moon' : 'Planet'} ${short}`;
 }
 
-/** "16 i comes first for 4 of them": a body has one main economy only. */
-export function severalWords(
-  rows: readonly Row[],
-  short: (body: BuildBody) => string,
-): string | null {
-  const counts = new Map<BuildBody, number>();
-  for (const { taken, body } of rows)
-    if (!taken && body) counts.set(body, (counts.get(body) ?? 0) + 1);
-  const several = [...counts].filter(([, times]) => times > 1);
-  if (!several.length) return null;
-  const named = inARow(
-    several.map(([body, times]) => `${short(body)} comes first for ${times}`),
-  );
-  return `${named}. A body can have only one main economy: take it for one, and the others move to their next best.`;
-}
+/** What to take care of, in a few words; the tooltip has the rest. */
+const CARE: Readonly<Record<BuildPlace['warnings'][number], string>> = {
+  orbit_drift_star: 'Orbits can drift',
+  orbit_drift_pair: 'One of a pair',
+  planetary_farm_port_bug: 'Keep its port in orbit',
+};
+export const careWords = (warning: BuildPlace['warnings'][number]): string =>
+  CARE[warning] ?? 'Take care';

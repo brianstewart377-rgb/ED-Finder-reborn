@@ -480,6 +480,7 @@ class BuildBody(BaseModel):
     name:       str
     kind:       BodyKind
     body_class: Optional[str] = None
+    is_moon:    bool
     # Predicted, or the member's own count where the question has one; 0 where
     # nothing can stand on the ground.
     ground_slots:          int

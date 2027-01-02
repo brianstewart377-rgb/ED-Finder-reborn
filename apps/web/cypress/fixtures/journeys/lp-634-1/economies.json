@@ -633,6 +633,7 @@
         "name": "LP 634-1 1 a",
         "kind": "icy_body",
         "body_class": "Icy body",
+        "is_moon": true,
         "ground_slots": 2,
         "ground_slots_at_limit": false,
         "starts_with": [

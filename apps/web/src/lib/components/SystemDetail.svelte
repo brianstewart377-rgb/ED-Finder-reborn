@@ -906,7 +906,6 @@
       </div>
       <SystemEconomies
         name={detail.data.name}
-        lived={lived !== null}
         portsStand={(lived?.finished ?? 0) > 0}
         standing={portsFor(seen?.ports ?? [], mapTree)}
         active={tab === 'overview'}

@@ -37,11 +37,9 @@ import {
   LEVEL_WORDS,
   marksWords,
   modifierWords,
-  nothingElseWords,
   orbitalWords,
   PICKER_HELP,
   orderWords,
-  otherBrief,
   outOfStepWords,
   pagesWords,
   placeWords,
@@ -414,24 +412,12 @@ describe("the port's other economies", () => {
   it('says where each would sit, and marks only those lower than second', () => {
     expect(others.length).toBeGreaterThan(0);
     for (const other of others) {
-      const brief = otherBrief(other);
       const words = placeWords(other);
-      expect(
-        brief.startsWith(
-          `${economiesLabel([other.economy])} ${economyPercent(other.value)} (`,
-        ),
-      ).toBe(true);
       if (other.place === 'second') {
         // The top two of a port always get on: no mark, no colour.
         expect(other.marks).toEqual([]);
-        expect(brief.endsWith('(second)')).toBe(true);
         expect(words).toBe('would sit second, which does no harm');
       } else {
-        expect(brief).toContain(
-          other.place === 'second_or_lower'
-            ? 'second or lower'
-            : 'third or lower',
-        );
         const worst = worstColour(other);
         for (const mark of other.marks)
           if (mark.colour) expect(words).toContain(COLOUR_WORDS[mark.colour]);
@@ -473,15 +459,6 @@ describe("the port's other economies", () => {
       'a little at odds with',
       'at odds with',
     ]);
-  });
-
-  it('calls a port with nothing else a pure market, or a pure pair', () => {
-    expect(nothingElseWords({ economies: ['Refinery'] })).toBe(
-      'Nothing else at that port: a pure market.',
-    );
-    expect(nothingElseWords({ economies: ['HighTech', 'Tourism'] })).toBe(
-      'Nothing else at that port: a pure pair.',
-    );
   });
 });
 
@@ -643,8 +620,7 @@ describe("the system's room, and its place in the list", () => {
   it('says of a system only what its known bodies can tell', () => {
     // Every body known: HD 52057, 51 of 51.
     expect(roomLines(roomOf('HD 52057'))).toEqual([
-      'On the ground: the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted).',
-      'In orbit: probably 58 to 77 orbital slots across these 51 bodies. Check each body in the game.',
+      '81 or more builds on the ground, 58 to 77 in orbit: count them in the game.',
     ]);
     expect(landableWords(roomOf('HD 52057'))).toBe(
       "The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source.",
@@ -652,8 +628,7 @@ describe("the system's room, and its place in the list", () => {
     // Five bodies nobody has found yet: Eol Prou WY-P c6-0, 51 of 56.
     const partly = roomOf('Eol Prou WY-P c6-0');
     expect(roomLines(partly)).toEqual([
-      'On the ground: the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted).',
-      'In orbit: probably 58 to 77 orbital slots across these 51 bodies. Check each body in the game.',
+      'About 87 builds on the ground, 58 to 77 in orbit: count them in the game.',
       'Only 51 of its 56 bodies are known, so it may be better than this.',
     ]);
     expect(landableWords(partly)).toBe(
@@ -663,14 +638,11 @@ describe("the system's room, and its place in the list", () => {
     const uncounted = roomOf('Eol Prou NH-V d2-183');
     expect(uncounted.bodies_total).toBeNull();
     expect(roomLines(uncounted)).toEqual([
-      'On the ground: the bodies known so far have room for 46 ground builds in total, across 22 landable bodies (about 2 each, predicted).',
-      'In orbit: probably 50 to 67 orbital slots across these 44 bodies. Check each body in the game.',
+      'About 46 builds on the ground, 50 to 67 in orbit: count them in the game.',
     ]);
     // Two stars and nothing else: Charick Drift, 2 of 2.
-    // The orbit is one line of its own: what is known, and what to do.
     expect(roomLines(roomOf('Charick Drift'))).toEqual([
-      'On the ground: nothing to land on in the system.',
-      'In orbit: cannot be said, as fewer than 7 bodies are known. Count the orbital slots in the game.',
+      'Nothing to build on the ground, too few bodies known to say how many in orbit: count them in the game.',
     ]);
     expect(landableWords(roomOf('Charick Drift'))).toBe(
       'None of them can be landed on.',
@@ -682,8 +654,7 @@ describe("the system's room, and its place in the list", () => {
     // yet, and then given ground.
     const one = roomOf('EE Leonis');
     expect(roomLines({ ...one, bodies_total: 9 })).toEqual([
-      'On the ground: nothing to land on among its known bodies.',
-      'In orbit: cannot be said, as fewer than 7 bodies are known. Count the orbital slots in the game.',
+      'Nothing to build on the ground, too few bodies known to say how many in orbit: count them in the game.',
       'Only 1 of its 9 bodies is known, so it may be better than this.',
     ]);
     expect(landableWords({ ...one, landable_bodies: 1, ground_slots: 3 })).toBe(
@@ -1011,11 +982,7 @@ describe('the search, in words', () => {
   });
 
   it('has plain help for each word a result uses, and a short guide', () => {
-    expect(Object.keys(HELP).sort()).toEqual([
-      'each_facility_adds',
-      'port_starts_with',
-      'room',
-    ]);
+    expect(Object.keys(HELP)).toEqual(['room']);
     for (const words of [
       ...Object.values(HELP),
       ...Object.values(PICKER_HELP),

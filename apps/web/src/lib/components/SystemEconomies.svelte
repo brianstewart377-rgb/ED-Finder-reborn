@@ -6,7 +6,6 @@
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import {
     bodyKindWords,
-    bodyOfThis,
     economyLabel,
     inWords,
     reserveRows,
@@ -14,7 +13,6 @@
     summaryWords,
     unknownNames,
     unknownLines,
-    upToWords,
     warningWords,
     HELP,
   } from '$lib/features/explore/economy-words';
@@ -31,12 +29,15 @@
   import Term from '$lib/features/explore/Term.svelte';
   import {
     cleanerWords,
+    couldShare,
     inOrbitWords,
     marketOf,
-    mostElsewhere,
+    bodyTitle,
+    careWords,
+    strengthOf,
+    STRENGTH_HELP,
     roomOf,
     rowsOf,
-    severalWords,
     takenNow,
     whyWords,
     type Row,
@@ -50,7 +51,6 @@
   import { shortBodyName } from '$lib/features/plan/locations';
   import { colonyProjects } from '$lib/persistence/stores';
   import { chooseBodies, takenBodies } from '$lib/persistence/taken-bodies';
-  import BodyName from './BodyName.svelte';
   import Key from './kit/Key.svelte';
   import type { FactsSourceState } from './source-freshness';
 
@@ -65,7 +65,6 @@
     headingId,
     name = '',
     active = true,
-    lived = false,
     portsStand = false,
     standing = [],
     onSourceChange,
@@ -75,8 +74,6 @@
     /** The system's: its bodies are "body 1 a". */
     name?: string;
     active?: boolean;
-    /** People live there: it is what could be, and not what is. */
-    lived?: boolean;
     /** Its first port has long been built. */
     portsStand?: boolean;
     /** The bodies its ports stand at, and what each is for. */
@@ -116,8 +113,11 @@
   );
   const chosen = $derived($takenBodies.value[id64] ?? {});
   const taken = $derived(takenNow(has, chosen));
-  const rows = $derived(where ? rowsOf(where, taken) : []);
-  const several = $derived(severalWords(rows, shortOf));
+  // What they came here for chooses its body first, as Find names it.
+  const wanted = $derived(
+    looking.economies.length === 1 ? looking.economies[0] : undefined,
+  );
+  const rows = $derived(where ? rowsOf(where, taken, wanted) : []);
   function take(economy: EconomyName, body: string): void {
     chooseBodies(id64, { ...chosen, [economy]: body });
   }
@@ -135,6 +135,7 @@
   }
   const TAKEN_WORDS = { plan: 'In your plan', port: 'Its port stands' };
 
+  const titleOf = (body: BuildBody): string => bodyTitle(body, name);
   const bodyOf = (id: string) => where!.bodies.find((one) => one.id === id)!;
 
   /** Every other body for an economy, the best first: the free ones, and then
@@ -175,15 +176,6 @@
       reserveRows(where?.picks ?? []),
     ),
   );
-  /** What to take care of at the body of a row. */
-  const careOf = ({ place, body }: Row): string =>
-    place && body
-      ? [
-          ...new Set(
-            place.warnings.map((warning) => warningWords(warning, { body })),
-          ),
-        ].join(' ')
-      : '';
   /** How the numbers of the rows are made up: of those at their first body. */
   const explained = $derived(
     (where?.picks ?? []).filter((pick) =>
@@ -264,9 +256,9 @@
     {#if rows.length}
       <div class="lead">
         <p>
-          The best body for each economy: a clean market first, then room to
-          build. Take the ones you want, and the others show what is best
-          without them.
+          Each economy on a body of its own, the one that suits it best. Press
+          Use on those you want, and the others are worked out again without
+          them.
         </p>
         {#if Object.keys(chosen).length}
           <Key onclick={() => chooseBodies(id64, {})} data-economies-again
@@ -274,7 +266,6 @@
           >
         {/if}
       </div>
-      {#if several}<p class="note" data-economies-several>{several}</p>{/if}
     {/if}
     <table class="economies" aria-labelledby={`${headingId}-economies`}>
       <thead>
@@ -287,17 +278,18 @@
               help="What a port there sells. A planet gives every port at it some economies of its own, wanted or not. The fewer there are beside the one you want, the cleaner the market."
             /></th
           >
-          <th scope="col"><Term of="up-to" label="Up to" /></th>
-          <th scope="col"><span class="whole">Take it</span></th>
+          <th scope="col"
+            ><Term label="Strength if filled" help={STRENGTH_HELP} /></th
+          >
+          <th scope="col"><span class="whole">Use it</span></th>
         </tr>
       </thead>
       <tbody>
         {#each rows as row (row.economy)}
           {@const { economy, body } = row}
           {@const label = economyLabel(economy)}
-          {@const care = careOf(row)}
+          {@const strength = strengthOf(row, (id) => titleOf(bodyOf(id)))}
           {@const others = othersOf(row)}
-          {@const most = mostElsewhere(row)}
           <tr
             data-economy-row={economy}
             data-taken={row.taken ? '' : undefined}
@@ -307,7 +299,7 @@
               {#if row.taken}<span class="small" data-taken-from
                   >{row.taken.from
                     ? TAKEN_WORDS[row.taken.from]
-                    : 'You took it'}</span
+                    : 'You chose this'}</span
                 >{/if}
             </th>
             {#if body}
@@ -320,18 +312,28 @@
               <td class="where">
                 {#if !row.taken && !row.place?.good}<span
                     class="small"
-                    data-least-bad>Nothing good left. Least bad:</span
+                    data-least-bad>Nothing good left. The least bad:</span
                   >{/if}
-                <strong class="body-name"
-                  ><BodyName name={body.name} system={name} /></strong
-                >
+                <strong class="body-name">{titleOf(body)}</strong>
                 <span class="body-kind">{bodyKindWords(body)}</span>
                 <span class="small"
-                  ><span data-why>{whyWords(row)}</span>{#if care}.
+                  ><span data-why>{whyWords(row)}</span
+                  >{#each row.place?.warnings ?? [] as warning (warning)}.
                     <span data-economies-warning
-                      ><Term label="Take care" help={care} /></span
-                    >{/if}</span
+                      ><Term
+                        label={careWords(warning)}
+                        help={warningWords(warning, { body })}
+                      /></span
+                    >{/each}</span
                 >
+                {#if row.alsoGoodFor.length && !row.shares.length}<span
+                    class="small"
+                    data-also-good
+                    >Also good for {inWords(
+                      row.alsoGoodFor.map(economyLabel),
+                      'and',
+                    )}</span
+                  >{/if}
                 {#if row.shares.length}<span class="small" data-shares
                     >Shared with {inWords(row.shares.map(economyLabel), 'and')}:
                     one mixed market</span
@@ -344,7 +346,7 @@
                     data-in-orbit
                     >{inOrbitWords(
                       economy,
-                      bodyOfThis(bodyOf(row.of.in_orbit).name, name),
+                      titleOf(bodyOf(row.of.in_orbit)),
                     )}</span
                   >{/if}
               </td>
@@ -352,30 +354,34 @@
                 <Term label={market.words} help={market.help} />
                 {#if cleaner}<span class="small">{cleaner}</span>{/if}
               </td>
-              <td class="up-to">
-                {#if row.place}<strong>{upToWords(row.place.up_to)}</strong
-                  >{/if}
-                {#if most}<span class="small" data-most
-                    >{shortOf(bodyOf(most.body))} reaches {upToWords(
-                      most.up_to,
-                    )}</span
-                  >{/if}
+              <td class="strength">
+                {#if strength}
+                  <span class="bar" style:--share={strength.share}></span>
+                  <Term label={strength.word} help={strength.help} />
+                {/if}
               </td>
             {:else}
-              <td colspan="3" class="unsuited">No body is left for it.</td>
+              {@const share = couldShare(row, rows)}
+              <td colspan="3" class="unsuited" data-no-ground>
+                No ground is left for it.
+                {#if share}It could share {titleOf(bodyOf(share.body))} with {inWords(
+                    share.with.map(economyLabel),
+                    'and',
+                  )}.{/if}
+              </td>
             {/if}
             <td class="keys">
               {#if row.taken}
                 <Key
                   onclick={() => letGo(economy)}
-                  aria-label={`Let go of ${body ? shortOf(body) : 'it'} for ${label}`}
-                  >Let go</Key
+                  aria-label={`Stop using ${body ? shortOf(body) : 'it'} for ${label}`}
+                  >Stop using</Key
                 >
               {:else if body}
                 <Key
                   onclick={() => take(economy, body.id)}
-                  aria-label={`Take ${shortOf(body)} for ${label}`}
-                  >Take {shortOf(body)}</Key
+                  aria-label={`Use ${shortOf(body)} for ${label}`}
+                  >Use {shortOf(body)}</Key
                 >
               {/if}
               {#if others.free.length + others.gone.length}
@@ -425,17 +431,14 @@
       </ul>
     {/if}
     <div class="room" data-economies-room>
-      <p><Term label="Room" help={HELP.room} />:</p>
-      <ul class="lines">
-        {#each roomLines(card.room) as line (line)}<li>{line}</li>{/each}
-        {#if mine}
-          <li>
-            {mine}.{counted?.ground.bodies
-              ? ' The numbers above go by your count.'
-              : ''}
-          </li>
-        {/if}
-      </ul>
+      <p>
+        <Term label="Room in the whole system" help={HELP.room} />: {roomLines(
+          card.room,
+        ).join(' ')}
+        {#if mine}{mine}.{counted?.ground.bodies
+            ? ' All of this goes by your count.'
+            : ''}{/if}
+      </p>
     </div>
     {#if explained.length}
       <details class="how" data-economies-how>
@@ -573,14 +576,19 @@
   .market[data-market='mixed']::before {
     background: var(--warn);
   }
-  .up-to {
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
+  .strength {
     white-space: nowrap;
   }
-  .up-to strong {
-    color: var(--text);
-    font-weight: 600;
+  .bar {
+    display: inline-block;
+    width: 5.5rem;
+    height: 0.56rem;
+    margin-right: 0.5rem;
+    border-radius: var(--bar-radius);
+    background:
+      var(--bar-face) 0 / calc(var(--share, 0) * 100%) 100% no-repeat,
+      var(--bar-rest);
+    mask-image: var(--bar-cut);
   }
   .keys {
     width: 15.5rem;
@@ -647,9 +655,11 @@
     .market {
       grid-area: market;
     }
-    .up-to {
+    .strength {
       grid-area: up;
-      text-align: right;
+    }
+    .bar {
+      width: 4rem;
     }
     .keys {
       display: grid;
