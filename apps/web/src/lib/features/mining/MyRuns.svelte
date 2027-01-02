@@ -347,7 +347,9 @@
               </div>{/if}
             <p class="all">
               In all: {counted(answer.all.runs, 'run')},
-              <b>{figure(answer.all.merits)}</b> merits.
+              {answer.all.merits_not_known ? 'at least ' : ''}<b
+                >{figure(answer.all.merits)}</b
+              > merits.
             </p>
           {:else}<p class="under">This is your first one here.</p>{/if}
         </Panel>

@@ -293,7 +293,8 @@ SELECT journal_fid, market_id, docked_at, sold_at, system_id64, credits, merits,
 """
 ALL_SQL: Final = """
 SELECT count(*) AS sales, count(DISTINCT (docked_at, journal_fid, market_id)) AS runs, coalesce(sum(tons), 0)::bigint AS tons,
-       coalesce(sum(credits), 0)::bigint AS credits, coalesce(sum(merits), 0)::bigint AS merits
+       coalesce(sum(credits), 0)::bigint AS credits, coalesce(sum(merits), 0)::bigint AS merits,
+       count(*) FILTER (WHERE merits IS NULL) AS merits_not_known
   FROM v3_private.mining_sale WHERE owner_account_id = $1
 """
 NAMES_SQL: Final = "SELECT id64, name FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"

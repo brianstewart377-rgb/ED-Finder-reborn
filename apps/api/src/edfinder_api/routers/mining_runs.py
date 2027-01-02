@@ -88,6 +88,8 @@ class MiningTotals(_Model):
     tons: int
     credits: int
     merits: int
+    # Of so many sales it is not known what they gave: ``merits`` is then the least.
+    merits_not_known: int = 0
 
 
 class MyMiningRuns(_Model):

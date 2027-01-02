@@ -6927,6 +6927,10 @@ export type MiningTotals = {
      * Merits
      */
     merits: number;
+    /**
+     * Merits Not Known
+     */
+    merits_not_known?: number;
 };
 
 /**
