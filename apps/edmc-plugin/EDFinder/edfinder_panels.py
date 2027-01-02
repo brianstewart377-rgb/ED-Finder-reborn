@@ -280,7 +280,8 @@ class Digging(NamedTuple):
 
     def lines(self) -> "list[str]":
         """As ``Mined.lines``."""
-        said = ["%s %s" % (right, left.lower()) if left == "Limpets left" else ": ".join(one for one in (left, right) if one) for left, right, _ in self.rows]
+        said = ["%s %s" % (right, left.lower()) if left == "Limpets left" else (" " if left.startswith(("Rock", "and ")) else ": ").join(
+            one for one in (left, right) if one) for left, right, _ in self.rows]
         return ["%s. %s." % (self.title, ". ".join(said)) if said else "%s." % self.title, self.merits[0]]
 
 

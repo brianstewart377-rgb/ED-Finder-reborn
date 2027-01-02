@@ -1093,6 +1093,16 @@ def test_a_trip_moves_on_when_they_have_been_in_the_system_and_left(tripper, jum
     assert tripper.lines() == []
 
 
+def test_who_mines_at_a_stop_is_told_its_words_and_nobody_anywhere_else(tripper, pilot):
+    here, there = (int(stop["system_id64"]) for stop in TRIP[:2])
+    tripper.line("FSDJump", SystemAddress=here)
+    assert tripper.route.words_in(here) == TRIP[0]["words"] and tripper.route.words_in(there) == ""
+    tripper.line("FSDJump", SystemAddress=there)
+    assert tripper.route.words_in(here) == ""
+    # A list to buy at is no trip.
+    assert all(pilot.route.words_in(number) == "" for number in (here, there))
+
+
 def test_the_system_after_the_one_they_are_at_for_the_clipboard(tripper):
     assert tripper.route.trips_next() == "Achenar"
     tripper.line("FSDJump", SystemAddress=ACHENAR)
