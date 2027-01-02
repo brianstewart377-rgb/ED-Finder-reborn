@@ -691,7 +691,12 @@ it.each([true, false])(
     );
     await open();
     const before = names();
-    if (pressed) await fireEvent.click(screen.getByTestId('exo-go'));
+    // They fly to the fourth of it.
+    const fourth = real.stops[3].system.name;
+    if (pressed)
+      await fireEvent.click(
+        screen.getByRole('button', { name: `Copy ${fourth}` }),
+      );
     lastSeen.mockImplementation(changedOver('Two'));
     await lookAgain(0.5);
     await waitFor(() => expect(targets()).toEqual([real.start.id64, '4242']));
@@ -724,9 +729,10 @@ it.each([true, false])(
     // One flies again, and is left again.
     lastSeen.mockImplementation(changedOver('One', FIRST.system));
     await lookAgain(5);
-    // The same list, by what it pays from there.
+    // The same list, by what it pays from there, and still to the fourth first.
     expect(names().toSorted()).toEqual(before.toSorted());
-    fallsFrom(0);
+    expect(names()[0]).toBe(fourth);
+    fallsFrom(1);
     lastSeen.mockImplementation(changedOver('Two', FIRST.system));
     await lookAgain(5);
     await waitFor(() => expect(targets()).toHaveLength(3));
