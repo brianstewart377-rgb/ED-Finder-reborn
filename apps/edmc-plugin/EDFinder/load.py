@@ -240,6 +240,7 @@ def plugin_start3(plugin_dir: str) -> str:
                                     wants_elsewhere=wiring._this_pc.asks)
         wiring._route.on_change = _stops_changed
         wiring._route.on_carriers = wiring._carriers.told
+        wiring._mining.sent_for = wiring._route.words_in
         wiring._route.on_unsold = wiring._unsold.told
         wiring._route.on_elsewhere = wiring._this_pc.told
     if tracker is not None:

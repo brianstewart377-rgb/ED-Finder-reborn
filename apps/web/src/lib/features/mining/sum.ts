@@ -23,7 +23,8 @@ import {
 /** How it goes for a system this week: `free` is one that nobody holds. */
 export type Stands = 'attacked' | 'quiet' | 'unknown' | 'free';
 
-const WEEK_MS = 7 * 24 * 3_600_000;
+const DAY_MS = 24 * 3_600_000;
+const WEEK_MS = 7 * DAY_MS;
 /** A Thursday, 07:00 by the game's clock: the week's work starts again then
  * (players' rule). */
 const A_CHANGE = Date.UTC(2026, 11, 31, 7);
@@ -34,8 +35,17 @@ export const weekBegan = (now: number): number =>
 export const isLastWeeks = (seenAt: string | null, now: number): boolean =>
   seenAt === null || !(Date.parse(seenAt) >= weekBegan(now));
 
+/** Both figures begin at nothing when the week does. What was seen on its first day can
+ * say an attack, and never that it is quiet: Frontier goes by the last 24 hours, most
+ * of which were before. */
+const isFirstDays = (seenAt: string | null): boolean => {
+  const then = Date.parse(seenAt ?? '');
+  return then - weekBegan(then) < DAY_MS;
+};
+
 /** Whether it is under attack, by the week's figures. Between the two, or where they
- * are from last week, that is not known, and both ends are shown. */
+ * are from last week, that is not known, and both ends are shown. The EDMC plugin has
+ * the same rule (edfinder_mining.py, under_attack). */
 export function standsOf(
   of: Readonly<{
     reinforcement: number | null;
@@ -47,7 +57,8 @@ export function standsOf(
   const { reinforcement: gained, undermining: lost } = of;
   if (gained === null || lost === null || isLastWeeks(of.power_seen_at, now))
     return 'unknown';
-  if (lost === 0 || lost < gained * QUIET_BELOW) return 'quiet';
+  if (lost === 0 || lost < gained * QUIET_BELOW)
+    return isFirstDays(of.power_seen_at) ? 'unknown' : 'quiet';
   return lost >= ATTACKED_AT_LEAST && lost >= gained * ATTACKED_FROM
     ? 'attacked'
     : 'unknown';

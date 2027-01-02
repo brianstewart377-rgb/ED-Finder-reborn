@@ -4,8 +4,8 @@ A colonisation helper for Elite Dangerous, built for one invite-only group of
 10–20 commanders (usually 2–3 online at once), served from a Raspberry Pi at
 home.
 
-The journey is **Find → System → Plan → Haul**, with the galaxy map, Exobiology and
-the factions of members' systems beside it. The front page, **Now**, leads with what
+The journey is **Find → System → Plan → Haul**, with the galaxy map, Mining,
+Exobiology and the factions of members' systems beside it. The front page, **Now**, leads with what
 the member is doing. The full plan is in
 [`docs/plan-2026-11-08.pdf`](docs/plan-2026-11-08.pdf). What is built, what is
 being built now and what comes next is in [`docs/roadmap.md`](docs/roadmap.md);
@@ -24,7 +24,7 @@ reference: its history, PRs and research stay there.
 |---|---|
 | `apps/web` | The app: SvelteKit 2, Svelte 5, TypeScript. Almanac's Galaxy-Map draws the galaxy map and Cosmos draws the System Map. |
 | `apps/api` | The API: Python 3.14, FastAPI, asyncpg. |
-| `apps/importer` | The nightly work: reads Spansh's files into PostgreSQL and keeps what Find and Haul go by. It ships inside the API image. |
+| `apps/importer` | The nightly work: reads Spansh's files into PostgreSQL and keeps what Find, Haul and Mining go by. It ships inside the API image. |
 | `apps/eddn_v3` | The live EDDN listener: what players see at stations, on planets and in members' systems. Running on the Pi since 14 November 2026. |
 | `apps/edmc-plugin` | The plugin for EDMC that members install on their own PCs, with a README and a licence of its own. |
 | `packages` | Shared TypeScript: how the web app asks the API, and what it reads out of journals. |
@@ -235,7 +235,7 @@ reaches back far enough (see "Which file" below) and applies it:
 | `check` | Downloads the file and says what would change. Read only: the database is not touched. |
 | `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. It then writes the Find rows of the systems on the waiting list, either way (the Find-row update). Only where a machine's own `deploy.conf` says `EDFINDER_GALAXY_SCORES=off` is that left out: the run then says so every time, and from the third night of it the run counts as failed. |
 | `status` | Shows the last update, how many systems are on the waiting list, whether the Find-row update is switched on, how far Find's facts for each system have got (migration `031`), when Find's lists across the band were last written (migration `033`), whether Haul's markets read their file to its end, which file each run takes, and the file on disk. |
-| `markets` | Keeps what stations sell for Haul (migration `034`), from the stations file that the state refresh has downloaded, and the histories of the factions and the population. It runs straight after the state refresh and stops at `EDFINDER_MARKETS_STOP_AT` (04:15 UTC unless set); the next night carries on. |
+| `markets` | Keeps what stations sell for Haul (migration `034`) and what they pay for mined goods (migration `070`), from the stations file that the state refresh has downloaded, and the histories of the factions and the population. It runs straight after the state refresh and stops at `EDFINDER_MARKETS_STOP_AT` (04:15 UTC unless set); the next night carries on. |
 | `check-find-rows` | Builds the Find row of systems within 500 ly taken at random from the galaxy tables alone, and compares each with the row stored. Read only. |
 | `score` | The Find-row update: writes the Find rows of the systems on the waiting list. Needs no file. |
 | `reach` | Works out afresh which systems are within 500 ly and 250 ly of an inhabited system. Needs migration `028` (the Pi). |
@@ -1113,7 +1113,7 @@ shared packages' own checks (the `web` job in `.github/workflows/tests.yml`).
 
 The browser journeys (`apps/web/cypress/journeys`) are what a
 visitor or a member does, start to finish, in a real browser: finding a system
-and reading its page, planning, hauling, exobiology, the map, a phone's menu,
+and reading its page, planning, hauling, mining, exobiology, the map, a phone's menu,
 signing in and out. Every pull request runs them in Chrome and in Firefox (the
 `journeys` job) and keeps a video. The API's answers are played back from
 files of real answers the live site gave (`apps/web/cypress/fixtures/journeys`),
