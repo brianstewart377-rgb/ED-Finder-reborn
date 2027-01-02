@@ -732,8 +732,8 @@ describe('choosing the system to plan', () => {
         row.textContent!.replace(/\s+/gu, ' ').trim(),
       ),
     ).toEqual([
-      `Security \u2212${Math.abs(Math.round(security))}: below zero. A security installation raises it`,
-      `Tech level ${Math.round(tech_level)}: enough for a shipyard, players say (about 35)`,
+      `Security \u2212${Math.abs(Math.round(security))}: below zero. A security station raises it`,
+      `Tech level ${Math.round(tech_level)}: enough for a shipyard (players say about 35)`,
     ]);
     expect(card.querySelector('[data-card-no-plan]')).toBeNull();
     // Every system shown has a plan, so nothing is said of any that has not.

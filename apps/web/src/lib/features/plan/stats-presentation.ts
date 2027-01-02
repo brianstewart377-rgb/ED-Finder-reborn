@@ -75,7 +75,7 @@ export function statsInWords(stats: PlanStats): {
       figure: signedStat(security),
       says:
         security < 0
-          ? 'below zero. A security installation raises it'
+          ? 'below zero. A security station raises it'
           : 'not below zero',
     },
     {
@@ -84,8 +84,8 @@ export function statsInWords(stats: PlanStats): {
       figure: signedStat(tech).replace('+', ''),
       says:
         tech >= SHIPYARD_FROM
-          ? `enough for a shipyard, players say (about ${SHIPYARD_FROM})`
-          : `a shipyard needs about ${SHIPYARD_FROM}, players say`,
+          ? `enough for a shipyard (players say about ${SHIPYARD_FROM})`
+          : `a shipyard needs more (players say about ${SHIPYARD_FROM})`,
     },
   ];
 }

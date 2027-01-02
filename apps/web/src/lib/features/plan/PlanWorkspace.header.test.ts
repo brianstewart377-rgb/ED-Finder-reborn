@@ -762,8 +762,17 @@ it(
   'says in the title whether the system can be claimed, until it is theirs',
   async () => {
     signIn(true);
-    const first = await openPage();
     const header = () => document.querySelector<HTMLElement>('.plan-header')!;
+    // 20 of its builds are finished: it is a colony, and nothing is asked.
+    const standing = await openPage();
+    expect(header().querySelector('[data-can-claim]')).toBeNull();
+    expect(api.getCanClaim).not.toHaveBeenCalled();
+    standing.unmount();
+    seed({
+      ...model,
+      sites: model.sites.map((site) => ({ ...site, status: 'planned' })),
+    });
+    const first = await openPage();
     expect(
       await within(header()).findByRole('button', {
         name: 'You can claim it now',
