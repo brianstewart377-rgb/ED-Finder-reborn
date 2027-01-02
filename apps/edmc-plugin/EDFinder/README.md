@@ -961,7 +961,7 @@ journal file ED-Finder has taken, so a line is not sent again and again.
 Tick **Send my mining sales to ED-Finder** in the **ED-Finder** tab and press **Save**. It starts empty, and each PC has its own.
 From then on each sale of something you mined goes to your ED-Finder account, if you are pledged to a power:
 
-- when you docked and when you sold;
+- when you arrived in the system, when you docked and when you sold;
 - the good, the tons and the credits;
 - the station and its system;
 - the system you mined it in, or why that is not known: it was on a carrier, in another ship of yours, or came from several places;

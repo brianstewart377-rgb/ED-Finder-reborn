@@ -29,13 +29,18 @@ plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 # EDMC's settings do not scroll, and OK is at the foot of them, below the tallest plugin's
-# tab: this one stays short, and has a Save of its own at the top.
+# tab: this one stays short, and has a Save of its own at the top. Where it is higher than the screen
+# has room for all the same, it scrolls (_that_scrolls).
 WIDE = 700
+# What else stands on the screen: EDMC's row of tabs and its OK, the window's title and Windows' task bar.
+AROUND = 190
+# How far one step of the wheel goes, and the least that is shown of the tab.
+STEP, LEAST = 40, 300
 # Where the stops are asked for (route.py): with the key alone it says whether that is right.
 STOPS_ADDRESS = "/api/v1/plugin/route"
 # The one plain line under the SRV's box, with an overlay plugin there and without one.
 SRV_SHORT = "In EDMC's main window. Nothing is sent."
-# In one row, by the first words of that box: EDMC's settings do not scroll.
+# In one row, by the first words of that box.
 SRV_SHORT_OVER = "In EDMC's main window and over the game, also with \"Draw what to do here\" unticked. Nothing is sent."
 # The SRV's box in the line that says what was saved: its own first words, which have no comma in them.
 SRV_SAVED = SRV_WARN.split(",")[0]
@@ -57,15 +62,79 @@ def _tidy_up(_event: Any = None) -> None:
         frame.after(1000, gc.collect)
 
 
+def _wheel(event: Any) -> int:
+    """How many steps down: Windows says 120 for one step up, and X has a button for each way."""
+    if event.num in (4, 5):
+        return -1 if event.num == 4 else 1
+    return -round(event.delta / 120) or (-1 if event.delta > 0 else 1)
+
+
+def _that_scrolls(parent: Any, fill: Any) -> Any:
+    """A frame that holds what ``fill`` makes in it. As high as that, and no higher than the screen has room for: then there is a
+    bar beside it and the wheel moves it. With letters half as large again and an overlay OK stood below a screen of 1,080."""
+    import tkinter as tk
+    from tkinter import ttk
+    import myNotebook as nb  # EDMC's
+    outer = nb.Frame(parent)
+    outer.columnconfigure(0, weight=1)
+    outer.rowconfigure(0, weight=1)
+    ground = ttk.Style().lookup(outer.cget("style") or outer.winfo_class(), "background")
+    canvas = tk.Canvas(outer, highlightthickness=0, borderwidth=0, yscrollincrement=1, **({"background": ground} if ground else {}))
+    canvas.grid(row=0, column=0, sticky=tk.NSEW)
+    bar = ttk.Scrollbar(outer, orient=tk.VERTICAL, command=canvas.yview)
+    canvas.configure(yscrollcommand=bar.set)
+    frame = fill(canvas)
+    inside = canvas.create_window(0, 0, window=frame, anchor=tk.NW)
+    room = max(scaled(outer, LEAST), outer.winfo_screenheight() - scaled(outer, AROUND))
+
+    def fit(_event: Any = None) -> None:
+        """Again whenever a line in it grows, or EDMC's window does."""
+        wide, high = frame.winfo_reqwidth(), frame.winfo_reqheight()
+        canvas.configure(width=wide, height=min(high, room), scrollregion=(0, 0, wide, high))
+        shown = canvas.winfo_height() if canvas.winfo_ismapped() else min(high, room)
+        canvas.itemconfigure(inside, width=max(wide, canvas.winfo_width()), height=max(high, shown))
+        if high > shown:
+            bar.grid(row=0, column=1, sticky=tk.NS)
+        else:
+            bar.grid_remove()
+            canvas.yview_moveto(0)
+
+    def roll(event: Any) -> None:
+        if bar.winfo_ismapped():
+            canvas.yview_scroll(_wheel(event) * scaled(outer, STEP), tk.UNITS)
+
+    def told(widget: Any) -> None:
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            widget.bind(event, roll, add="+")
+        for one in widget.winfo_children():
+            told(one)
+    told(canvas)
+    frame.bind("<Configure>", fit, add="+")
+    canvas.bind("<Configure>", fit, add="+")
+    fit()
+    return outer
+
+
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
+    def fill(inside: Any) -> Any:
+        return _the_tab(inside, cmdr, is_beta)
+    try:
+        tab = _that_scrolls(parent, fill)
+    except Exception as failure:  # noqa: BLE001 - a tab that does not scroll is better than none
+        logger.info("ED-Finder: the settings cannot scroll here: %r", failure)
+        tab = fill(parent)
+    # EDMC makes every plugin's tab when its settings open, and OK is for all of them: this one has been looked at once it comes on
+    # the screen. Asked of the outermost: what is in the part that scrolls counts as shown from the start.
+    _ui["tab_seen"] = False
+    tab.bind("<Map>", lambda _event: _ui.update(tab_seen=True))
+    return tab
+
+
+def _the_tab(parent: Any, cmdr: str, is_beta: bool) -> Any:
     import tkinter as tk
     import myNotebook as nb  # EDMC's
     frame, wide = nb.Frame(parent), scaled(parent, WIDE)
     frame.columnconfigure(1, weight=1)
-    # EDMC makes every plugin's tab when its settings open, and OK is for all of them:
-    # this one has been looked at once it comes on the screen.
-    _ui["tab_seen"] = False
-    frame.bind("<Map>", lambda _event: _ui.update(tab_seen=True))
     frame.bind("<Destroy>", _tidy_up)
     key, site = _settings()
     _ui["key_var"] = tk.StringVar(value=key)

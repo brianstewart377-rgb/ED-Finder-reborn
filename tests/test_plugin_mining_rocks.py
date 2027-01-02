@@ -326,4 +326,4 @@ def test_the_guide_tells_of_it():
     part = guide[guide.index("### Mining for merits"):guide.index("### Before your SRV runs out of fuel")]
     for said in ("**While you mine**", "**Tell me about a rock with**", "Platinum 25, core", "**none**", "five minutes", "ten minutes", "**Your hold is full**"):
         assert said in part, said
-    assert mining.ROCKS_WORDS == "Tell me about a rock with: {} (number: the least % of it, or none)"
+    assert mining.ROCKS_WORDS == "Tell me about a rock with: {} (25: at least 25% of it. none: never)"

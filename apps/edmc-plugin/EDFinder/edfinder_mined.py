@@ -20,7 +20,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
-from edfinder_choices import MinedChoice
+from edfinder_choices import MinedChoice, utc
+from edfinder_journal import seconds_of
 from edfinder_mining import past_sales
 from edfinder_sending import (
     NO_SUCH_ADDRESS_SECONDS, NOT_LINKED, RETRY_AFTER_MAX_SECONDS, RETRY_SECONDS, RETRY_STATUSES, VERSION)
@@ -61,11 +62,11 @@ class MinedSales:
     def add(self, fid: str, sales: "Iterable[dict]", past: bool = False) -> None:
         if not self.wanted():
             return
-        since = self.choice.since(fid)
         with self.lock:
             for sale in sales:
                 key = (fid, sale["at"], sale["good"], sale["nth"])
-                if self.known.get(key) == sale or (not past and key not in self.known and sale["at"] < since):
+                # With "Send past journals" all goes: also what has gone this evening, as they may have deleted it there since.
+                if not past and (self.known.get(key) == sale or (key not in self.known and self.choice.over(fid, sale["at"]))):
                     continue
                 self.waiting[key] = sale
                 if past:
@@ -104,9 +105,10 @@ class MinedSales:
                     self.known[key] = sale
             left = [key[1] for key in self.waiting if key[0] == fid]
         if taken:
-            newest = max(key[1] for key in sent)
-            # Where an older one still waits only so far as that.
-            self.choice.taken(fid, min([newest, *left]))
+            # Up to the newest that it has had; where an older one still waits, or one of the same second, up to the second before that.
+            newest = max(key[1] for key in self.known if key[0] == fid)
+            waits = seconds_of(min(left)) if left and min(left) <= newest else None
+            self.choice.taken(fid, newest if waits is None else utc(waits - 1))
 
     def send(self, sender: "Sender", key: str, site: str) -> None:
         """One batch, if one is due."""

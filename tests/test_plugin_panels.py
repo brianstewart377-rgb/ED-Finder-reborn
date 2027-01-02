@@ -989,7 +989,7 @@ def test_the_short_words_name_every_kind_that_is_sent_and_the_full_ones_are_a_pr
     # And the game's own count, in few words here and in full there.
     assert plugin.SEND_EXPLORATION_SHORT.endswith("samples ever sold, ships ever lost.")
     assert "how many samples you have ever sold, what they paid, and how many ships you have lost" in full[plugin.SEND_EXPLORATION]
-    for kind in ("each sale of what you mined", "tons and credits", "where sold", "where mined", "merits", "your power and rank", "how the system stood"):
+    for kind in ("each sale", "tons", "credits", "where sold and mined", "merits", "power and rank", "how the system stood"):
         assert kind in plugin.SEND_MINED_SHORT, kind
     assert "Nothing else of that line is sent: not your money, fines or crimes." in full[plugin.SEND_EXPLORATION]
     # As long as they are, OK went below the screen: a line or two for each box.

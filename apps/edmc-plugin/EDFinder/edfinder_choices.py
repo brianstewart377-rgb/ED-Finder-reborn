@@ -160,14 +160,14 @@ LEFT_OUT = (
 NEWER_LINE = "A newer plugin is out: %s"
 SEND_MINED = "Send my mining sales to ED-Finder"
 SEND_MINED_MEANS = (
-    "Sends each sale of something you mined, for every commander you play on this PC, while you are pledged to a power: when you docked "
-    "and sold, the good, the tons and the credits, the station and its system, the system you mined it in or why that is not known, the "
+    "Sends each sale of something you mined, for every commander you play on this PC, while you are pledged to a power: when you arrived "
+    "in the system, docked and sold, the good, the tons and the credits, the station and its system, the system you mined it in or why that is not known, the "
     "merits it gave, your power and your rank in it, and how the system stood when you arrived, by the game's own line: who holds it, how "
     "strongly, and what was done for it and against it that week. ED-Finder's Mining page shows your runs from it and your own rate. Only you can see "
     "it. What you sell while EDMC is closed is sent when you next start EDMC, up to 14 days later. To send what is from before you ticked this, press Save and "
     "then \"Send past journals\". To stop, untick this and press Save: nothing more is sent, and what was sent stays until you delete it on "
     "the Mining page. Your credits, your merits in all, and whatever else you buy or sell are not sent.")
-SEND_MINED_SHORT = "Sends each sale of what you mined: tons and credits, where sold, where mined, merits, your power and rank, and how the system stood."
+SEND_MINED_SHORT = "Sends each sale: tons, credits, where sold and mined, merits, power and rank, how the system stood."
 SHOW_TARGET = "Show my next exobiology target"
 SHOW_TARGET_MEANS = (
     "In EDMC's main window: the best system near you for the life you choose beside it, from ED-Finder's own list. Needs "
@@ -448,12 +448,14 @@ class MinedChoice:
         self.config().set(MINED_TAKEN_SETTING, json.dumps({"since": since, "taken": {}}))
         return since, {}
 
-    def since(self, fid: str) -> str:
-        """From when on this commander's sales are to be sent, as the game writes a time."""
+    def over(self, fid: str, at: str) -> bool:
+        """Whether a sale of that moment goes by itself no more: it is from before the tick, or ED-Finder has had it. What it had
+        is never sent again by itself, or a run that the member deleted there would come back at the next start of EDMC."""
         since, taken = self._kept()
-        return max(since, str(taken.get(fid, "")))
+        return at < since or at <= str(taken.get(fid, ""))
 
     def taken(self, fid: str, until: str) -> None:
+        """ED-Finder has had all of this commander's up to that second, and those of that second."""
         since, taken = self._kept()
         if until > str(taken.get(fid, "")):
             self.config().set(MINED_TAKEN_SETTING, json.dumps({"since": since, "taken": {**taken, fid: until}}))

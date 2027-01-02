@@ -168,14 +168,56 @@ def test_after_a_start_of_edmc_only_what_is_new_goes():
     again = Sending(config=one.config)
     at_sea(again, **{sale["Type"]: sale["Count"] for sale in SALES})
     played(again, FROM_DOCKING).say(LEAVES)
-    # Of the second up to which the site has them all, in case two were sold in it: the site keeps it once.
-    assert [sale["good"] for sale in again.sent()] == [SALES[-1]["Type"]]
+    # Nothing, not even the last one: who deleted it on the site would have it back.
+    assert len(again.one.visits) == 1 and again.sent() == [] and not again.out.mined.waiting
+    # A later one goes.
+    again.say(ARRIVED, *({"event": "MiningRefined", "Type": "$platinum_name;", "Type_Localised": "Platinum"} for _ in range(10)))
+    assert [sale["good"] for sale in again.sells(sold(), gained(781)).sent()] == ["platinum"]
     # Another commander's are not held back by it.
     other = Sending(config=one.config)
     other.now[0] = NOW - 100
     other.say(commander(OTHER_FID), loaded(OTHER_FID), ARRIVED, PLEDGED, fid=OTHER_FID)
     other.say(*({"event": "MiningRefined", "Type": "$platinum_name;", "Type_Localised": "Platinum"} for _ in range(10)), DOCKED, sold(), gained(781), LEAVES, fid=OTHER_FID)
     assert [(body["fid"], len(body["sales"])) for _, body, _ in (other.sent(), other.site.posted)[1]] == [(OTHER_FID, 1)]
+
+
+def test_what_went_this_evening_goes_again_only_with_send_past_journals():
+    """Who deleted their runs on the site has them back with that key, as the page says, and with nothing else."""
+    one = real()
+    sales = one.sent()
+    one.out.mined.add(MY_FID, sales)
+    assert one.sent() == sales
+    one.out.mined.add(MY_FID, sales, past=True)
+    assert one.sent() == [*sales, *sales]
+
+
+def test_of_two_sold_in_one_second_the_one_that_has_not_gone_goes_after_a_start():
+    sale = real().sent()[0]
+    two = [{**sale, "at": plugin.utc(NOW), "nth": nth} for nth in (1, 2)]
+    one = Sending()
+    one.out.mined.add(MY_FID, two)
+    one.out.mined.done_with(MY_FID, {(MY_FID, two[0]["at"], two[0]["good"], 1): two[0]}, taken=True)
+    again = Sending(config=one.config)
+    again.out.mined.add(MY_FID, two)
+    assert again.sent() == two, "the site keeps the first one once"
+    last = Sending(config=one.config)
+    last.out.mined.add(MY_FID, two)
+    assert last.sent() == []
+
+
+def test_what_went_before_an_older_one_did_is_not_sent_again_after_a_start():
+    """The newest is on its way as "Send past journals" puts the older ones there."""
+    sale = real().sent()[0]
+    old, new = ({**sale, "at": plugin.utc(at_)} for at_ in (NOW - 90 * 86_400, NOW))
+    one = Sending()
+    one.out.mined.add(MY_FID, [new])
+    fid, batch = one.out.mined.batch()
+    one.out.mined.add(MY_FID, [old], past=True)
+    one.out.mined.done_with(fid, batch, taken=True)
+    assert one.sent() == [old]
+    again = Sending(config=one.config)
+    again.out.mined.add(MY_FID, [new])
+    assert again.sent() == []
 
 
 def test_it_goes_while_docked_once_no_more_is_sold_and_again_only_where_more_is_known():
@@ -368,8 +410,8 @@ def test_what_became_known_while_a_batch_was_on_its_way_goes_after_it():
     one.out.post = meanwhile
     one.out.one_round()
     assert [sale["merits"] for sale in one.out.mined.waiting.values()] == [999]
-    # Nothing newer than it counts as taken until it is gone too.
-    assert json.loads(one.config.get_str(plugin.MINED_TAKEN_SETTING))["taken"] == {MY_FID: SALES[0]["timestamp"]}
+    # Nothing from its second on counts as taken until it is gone too.
+    assert json.loads(one.config.get_str(plugin.MINED_TAKEN_SETTING))["taken"] == {MY_FID: plugin.utc(mining.seconds_of(SALES[0]["timestamp"]) - 1)}
 
 
 # -- the words -------------------------------------------------------------------------------------
@@ -379,10 +421,11 @@ def test_the_box_the_guide_and_the_page_name_all_that_is_sent():
     guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
     part = guide[guide.index("## Send your mining sales"):guide.index("## Your carrier's bank")]
     for words in (plugin.SEND_MINED_MEANS, part):
-        for said in ("when you docked and", "the good, the tons and the credits", "the station and its system", "the system you mined it in", "why that is not known",
+        for said in ("when you arrived in the system", "docked and", "the good, the tons and the credits", "the station and its system", "the system you mined it in", "why that is not known",
                      "the merits it gave", "your rank in it", "how the system stood when you arrived", "who holds it", "done for it and against it", "Only you can see",
                      "up to 14 days later", "before you ticked", "Send past journals", "untick", "until you delete it on the Mining page", "Your credits, your merits in all"):
             assert said in words, said
     assert (plugin.SEND_MINED, plugin.SEND_MINED_MEANS) in plugin.in_full() and "**%s**" % plugin.SEND_MINED in part
     page = (PLUGIN.parents[2] / "web/src/lib/components/plugin-sent.ts").read_text(encoding="utf-8")
     assert "name: '%s'" % plugin.SEND_MINED in page
+    assert "when you arrived in the system, docked and sold, the good, the tons and the credits" in page

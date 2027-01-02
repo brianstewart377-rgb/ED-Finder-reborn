@@ -119,7 +119,7 @@ SHOWN_SECONDS = 300.0
 # The goods whose share of a rock is worth a word, and from how many per cent, as the member typed them; and a rock with a
 # core. Kept on this PC.
 ROCKS_SETTING, ROCKS_USUAL, NO_ROCKS = "edfinder_mining_rocks", "Platinum 25, core", "none"
-ROCKS_WORDS = "Tell me about a rock with: {} (number: the least % of it, or none)"
+ROCKS_WORDS = "Tell me about a rock with: {} (25: at least 25% of it. none: never)"
 A_CORE = "core"
 A_ROCK = re.compile(r"(.*?[^\W\d_])\s*(\d{1,3}(?:[.,]\d+)?)\s*%?")
 # What miners keep: the goods that ED-Finder's Mining page has (shared_contracts/mined_goods.py), by the game's names.
