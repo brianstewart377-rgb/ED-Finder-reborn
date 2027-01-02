@@ -126,7 +126,7 @@ describe("Inspect's economies", () => {
     });
     await fireEvent.click(market);
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'Your High Tech goods are on sale all the same',
+      'Once its ground is filled, your High Tech goods are on sale all the same',
     );
   });
 
@@ -305,6 +305,9 @@ describe("Inspect's economies", () => {
     // No landable body: no body suits Refinery.
     const rows = rowsOf(await table(LHS_1047, lhs1047()));
     expect(rows.at(-1)).toEqual(['Refinery', 'No body here suits it.']);
+    // There never was any ground: nothing is said to be gone.
+    expect(rows.flat().join(' ')).toContain('No body is left for it.');
+    expect(rows.flat().join(' ')).not.toMatch(/ground/u);
   });
 
   it('explains its column headings, and says in a line what room there is', async () => {
@@ -358,7 +361,9 @@ describe("Inspect's economies", () => {
       'an Agriculture port sells beer',
     );
     expect(
-      rowOf(found, 'HighTech').getByRole('button', { name: 'One of a pair' }),
+      rowOf(found, 'HighTech').getByRole('button', {
+        name: 'Its orbits can drift',
+      }),
     ).toBeInTheDocument();
   });
 

@@ -420,7 +420,7 @@ describe('What a visitor does', () => {
       ]);
       for (const row of rows.slice(1))
         expect(row[1]).to.equal(
-          'No ground is left for it. It could share Moon 1 a with Industrial.',
+          'No body is left for it. It could share Moon 1 a with Industrial.',
         );
     });
     // Used for something else, it is no longer Industrial's; and back again.

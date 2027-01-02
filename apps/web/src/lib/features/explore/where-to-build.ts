@@ -270,8 +270,12 @@ export function marketOf(
   // (docs/development/what-ports-sell.md); those of a third may be missing.
   const safe =
     upTo !== null && all.filter((one) => one.value >= upTo).length < 2;
+  // With nothing built yet two others can be ahead of it: then it takes builds.
+  const start =
+    body.starts_with.find((one) => one.economy === economy)?.value ?? 0;
+  const behind = all.filter((one) => one.value >= start).length > 1;
   const then = safe
-    ? `Your ${mine} goods are on sale all the same: a port sells the goods of its two strongest economies.${
+    ? `${behind ? 'Once its ground is filled, your' : 'Your'} ${mine} goods are on sale all the same: a port sells the goods of its two strongest economies.${
         sold.length > 1 ? ' Goods of the weaker ones may be missing.' : ''
       }`
     : `With so little room, ${mine} stays weaker than these, and its goods may be missing.`;
@@ -321,7 +325,11 @@ export function whyWords(row: Pick<Row, 'body' | 'place' | 'economy'>): string {
     ...(starts && !helps.length
       ? [`a port here starts as ${economyLabel(economy)}`]
       : []),
-    helps.length || starts ? room : `chosen only for its ${room}`,
+    helps.length || starts
+      ? room
+      : body.ground_slots
+        ? `chosen only for its ${room}`
+        : `nothing here helps it, ${room}`,
   ];
   const words = parts.join(', ');
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
@@ -391,8 +399,8 @@ export function bodyTitle(
 
 /** What to take care of, in a few words; the tooltip has the rest. */
 const CARE: Readonly<Record<BuildPlace['warnings'][number], string>> = {
-  orbit_drift_star: 'Orbits can drift',
-  orbit_drift_pair: 'One of a pair',
+  orbit_drift_star: 'Its orbits can drift',
+  orbit_drift_pair: 'Its orbits can drift',
   planetary_farm_port_bug: 'Keep its port in orbit',
 };
 export const careWords = (warning: BuildPlace['warnings'][number]): string =>

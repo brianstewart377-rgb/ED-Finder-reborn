@@ -362,8 +362,8 @@
               </td>
             {:else}
               {@const share = couldShare(row, rows)}
-              <td colspan="3" class="unsuited" data-no-ground>
-                No ground is left for it.
+              <td colspan="3" class="unsuited" data-no-body>
+                No body is left for it.
                 {#if share}It could share {titleOf(bodyOf(share.body))} with {inWords(
                     share.with.map(economyLabel),
                     'and',

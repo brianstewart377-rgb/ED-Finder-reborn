@@ -174,6 +174,8 @@ describe('what a market will be like', () => {
     expect(mixed.help).toContain(
       'Your Extraction goods are on sale all the same',
     );
+    // It starts ahead of both, so that is so from the first day.
+    expect(mixed.help).not.toContain('Once its ground is filled');
     expect(mixed.help).toContain('Goods of the weaker ones may be missing');
     const words = JSON.stringify(mixed);
     expect(words).not.toMatch(/third or lower|second|not sure/u);
@@ -186,6 +188,18 @@ describe('what a market will be like', () => {
     );
     expect(marketOf(bodyOf('6'), 'Military', 1.6).help).toContain(
       'on sale all the same',
+    );
+  });
+
+  it('promises goods only once the ground is filled, where two others start ahead', () => {
+    // 15 a starts a port with Extraction 180%, and Industrial and Refinery level.
+    const { help } = marketOf(bodyOf('15 a'), 'Industrial', 5);
+    expect(help).toContain(
+      'Once its ground is filled, your Industrial goods are on sale all the same',
+    );
+    // With one other alone it is second from its first build.
+    expect(marketOf(bodyOf('16 i'), 'Agriculture', 8.4).help).toContain(
+      'Your Agriculture goods are on sale all the same',
     );
   });
 
@@ -215,6 +229,16 @@ describe('why a body, and how strong', () => {
     );
     expect(why('Industrial', [use('Industrial', '7')])).toBe(
       'Chosen only for its room for 5',
+    );
+  });
+
+  it('says nothing of room where a body has no ground', () => {
+    // LHS 1047: nothing to land on. Its star is picked for Extraction.
+    const lhs = recordedSystemEconomies('lhs-1047-economies.json').where;
+    const star = lhs.bodies.find(({ kind }) => kind === 'other_star')!;
+    const rows = rowsOf(lhs, [{ economy: 'Extraction', body: star.id }]);
+    expect(whyWords(rowOf(rows, 'Extraction'))).toBe(
+      'Nothing here helps it, orbit only',
     );
   });
 
