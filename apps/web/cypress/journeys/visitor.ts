@@ -414,7 +414,7 @@ describe('What a visitor does', () => {
       expect(rows).to.have.length(7);
       expect(rows[0]!.slice(0, 4)).to.deep.equal([
         'Industrial',
-        'Moon 1 a Icy body A port here starts as Industrial, room for 2',
+        'Moon 1 a Icy body A port here starts as Industrial, room for 2 Also good for Tourism',
         'Clean',
         'Weak',
       ]);

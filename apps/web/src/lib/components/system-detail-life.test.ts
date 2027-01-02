@@ -157,9 +157,9 @@ describe('what lives in a system, on its page', () => {
     it('puts Life before the notes where nobody lives and something is left', async () => {
       render(SystemDetailTestHost, { props: { id64 } });
       await screen.findByTestId('system-life');
-      await screen.findByRole('heading', { name: 'Economies' });
+      await screen.findByRole('heading', { name: 'Where to build what' });
       expect(before('Your notes')).toBe(true);
-      expect(before('Economies')).toBe(true);
+      expect(before('Where to build what')).toBe(true);
       expect(screen.getAllByTestId('system-life')).toHaveLength(1);
     });
 
@@ -170,16 +170,16 @@ describe('what lives in a system, on its page', () => {
       });
       render(SystemDetailTestHost, { props: { id64 } });
       await screen.findByTestId('system-life');
-      await screen.findByRole('heading', { name: 'Economies' });
-      expect(before('Economies')).toBe(false);
+      await screen.findByRole('heading', { name: 'Where to build what' });
+      expect(before('Where to build what')).toBe(false);
       cleanup();
       queryClient.clear();
       phone = false;
       vi.mocked(api.getExobiologySystem).mockResolvedValue(LIFE);
       render(SystemDetailTestHost, { props: { id64 } });
       await screen.findByTestId('system-life');
-      await screen.findByRole('heading', { name: 'Economies' });
-      expect(before('Economies')).toBe(false);
+      await screen.findByRole('heading', { name: 'Where to build what' });
+      expect(before('Where to build what')).toBe(false);
     });
 
     it('keeps it where it is when the last kind is sampled with the page open', async () => {
@@ -194,8 +194,8 @@ describe('what lives in a system, on its page', () => {
       queryClient.clear();
       render(SystemDetailTestHost, { props: { id64 } });
       await screen.findByText(/all sampled by you/u);
-      await screen.findByRole('heading', { name: 'Economies' });
-      expect(before('Economies')).toBe(false);
+      await screen.findByRole('heading', { name: 'Where to build what' });
+      expect(before('Where to build what')).toBe(false);
     });
 
     it('goes to Life for a link that ends in #life, once', async () => {
@@ -213,7 +213,7 @@ describe('what lives in a system, on its page', () => {
     it('goes nowhere without it', async () => {
       render(SystemDetailTestHost, { props: { id64 } });
       await screen.findByTestId('system-life');
-      await screen.findByRole('heading', { name: 'Economies' });
+      await screen.findByRole('heading', { name: 'Where to build what' });
       expect(toView).not.toHaveBeenCalled();
     });
   });
