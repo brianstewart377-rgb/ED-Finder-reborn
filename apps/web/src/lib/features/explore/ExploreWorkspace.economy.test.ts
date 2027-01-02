@@ -239,7 +239,7 @@ describe('Find by economy on the Explore page', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'System results' })).toBeNull();
     expect(api.findByEconomy).not.toHaveBeenCalled();
-    expect(address()).toBe('?by=economy');
+    expect(address()).toBe('?by=economy&claimable=now');
   });
 
   it('opens on an older address, one saved before the colony types went', async () => {
@@ -250,7 +250,7 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.queryByRole('combobox', { name: 'Colony type' }),
     ).not.toBeInTheDocument();
-    await waitFor(() => expect(address()).toBe('?by=economy'));
+    await waitFor(() => expect(address()).toBe('?by=economy&claimable=now'));
     expect(api.findByEconomy).not.toHaveBeenCalled();
   });
 
@@ -1195,11 +1195,18 @@ describe('Find by economy on the Explore page', () => {
     );
     await waitFor(() =>
       expect(asked()).toEqual([
-        { scope: 'band', economies: [], reach_ly: 250, size: 50, from: 0 },
+        {
+          scope: 'band',
+          economies: [],
+          reach_ly: 250,
+          claimable: true,
+          size: 50,
+          from: 0,
+        },
       ]),
     );
     // The address is the same: what was asked for is kept with the visit.
-    expect(address()).toBe('?by=economy');
+    expect(address()).toBe('?by=economy&claimable=now');
     expect(mockedPage.state.finderRequested).toBe(true);
     expect(
       screen.queryByRole('button', {
@@ -1286,7 +1293,7 @@ describe('Find by economy on the Explore page', () => {
 
   it('says so about an address option it could not use', async () => {
     open('by=economy&economy=Mining');
-    await waitFor(() => expect(address()).toBe('?by=economy'));
+    await waitFor(() => expect(address()).toBe('?by=economy&claimable=now'));
     expect(
       await screen.findByText(
         'A part of this link was not understood, and is left out.',

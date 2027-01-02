@@ -162,7 +162,7 @@ describe('the first page and what stands round it', () => {
     await fireEvent.submit(findForm());
     // Find by economy, and the system is selected too, so the map shows it.
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/find?by=economy&near=9007199254740993&selected=9007199254740993',
+      '/find?by=economy&near=9007199254740993&claimable=now&selected=9007199254740993',
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -175,7 +175,7 @@ describe('the first page and what stands round it', () => {
     });
     await fireEvent.submit(findForm());
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/find?by=economy&economy=HighTech&near=9007199254740993&selected=9007199254740993',
+      '/find?by=economy&economy=HighTech&order=purest&near=9007199254740993&claimable=now&selected=9007199254740993',
     );
   });
 
@@ -215,7 +215,7 @@ describe('the first page and what stands round it', () => {
     await chooseReferenceSystem();
     await fireEvent.submit(findForm());
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/find?by=economy&near=9007199254740993&selected=9007199254740993',
+      '/find?by=economy&near=9007199254740993&claimable=now&selected=9007199254740993',
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -284,7 +284,7 @@ describe('the first page and what stands round it', () => {
     await chooseReferenceSystem();
     await fireEvent.submit(findForm());
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/find?by=economy&near=9007199254740993&selected=9007199254740993',
+      '/find?by=economy&near=9007199254740993&claimable=now&selected=9007199254740993',
     );
     // Signed out again: the store is the whole file's.
     mockedGetAuthSession.mockResolvedValue({

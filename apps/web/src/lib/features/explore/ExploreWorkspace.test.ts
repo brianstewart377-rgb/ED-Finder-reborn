@@ -356,6 +356,7 @@ describe('ExploreWorkspace search intent', () => {
       reference_coords: { x: 10, y: 20, z: 30 },
       radius_ly: 250,
       reach_ly: 250,
+      claimable: true,
       size: 50,
       from: 0,
     });
@@ -464,7 +465,9 @@ describe('ExploreWorkspace results, paging and selection', () => {
       await screen.findByText(
         'A part of this link was not understood, and is left out.',
       );
-      expect(mockedPage.url.search).toBe(`?${asFindWritesIt('by=economy')}`);
+      expect(mockedPage.url.search).toBe(
+        `?${asFindWritesIt('by=economy&claimable=now')}`,
+      );
       expect(screen.getByText(emptyResultsPrompt)).toBeInTheDocument();
       expect(api.findByEconomy).not.toHaveBeenCalled();
     },
