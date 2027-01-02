@@ -59,11 +59,11 @@ def the_run(**changed) -> list[dict]:
     return [{**sale, **changed} for sale in _the_run()]
 
 
-def a_run(days: float = 0.0, *, sales: int = 1, rate: int = 2_560, credits: int = 2_560_000, **changed) -> list[dict]:
+def a_run(days: float = 0.0, *, sales: int = 1, rate: int = 2_560, **changed) -> list[dict]:
     """One run on another day, of so many sales of platinum."""
     docked = NOON + timedelta(days=days)
     return [{**_the_run()[1], "docked_at": stamp(docked), "seen_at": stamp(docked - timedelta(hours=1)),
-             "at": stamp(docked + timedelta(seconds=60 + number)), "credits": credits, "merits": round(credits / rate), **changed}
+             "at": stamp(docked + timedelta(seconds=60 + number)), "credits": rate * 1_000, "merits": 1_000, **changed}
             for number in range(sales)]
 
 
