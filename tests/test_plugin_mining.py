@@ -400,7 +400,12 @@ def test_the_figure_for_the_real_run_is_what_the_real_run_gave(tmp_path):
     (0, 9_999, "2027-01-01T21:48:52Z", None),
     (None, None, "2027-01-01T21:48:52Z", None),
     (0, 0, "2026-12-31T06:59:00Z", None),
-    (0, 0, "2026-12-31T07:01:00Z", "quiet"),
+    # The week's first day: nothing against it says nothing, and an attack is one.
+    (0, 0, "2026-12-31T07:01:00Z", None),
+    (0, 0, "2027-01-01T06:59:59Z", None),
+    (0, 0, "2027-01-01T07:00:00Z", "quiet"),
+    (20_000, 1_999, "2026-12-31T19:00:00Z", None),
+    (20_000, 10_000, "2026-12-31T19:00:00Z", "attacked"),
 ])
 def test_how_a_system_stands_by_the_same_rule_as_on_the_page(done_for, against, seen, stands):
     here = mining.where_of({**ARRIVED, "timestamp": seen, "PowerplayStateReinforcement": done_for, "PowerplayStateUndermining": against})
@@ -432,15 +437,42 @@ def test_a_free_systems_figure_is_worked_out_and_says_so(tmp_path):
     assert one.lines()[1:] == ["All 50 t: 9.1 M, about 4,200 merits", "A free system: 1 merit for about 2,150 credits. Worked out, not measured."]
 
 
-def test_a_market_that_wants_little_or_does_not_buy_it_says_so(tmp_path):
-    osmium = next(sale for sale in SALES if sale["Type"] == "osmium")
-    market(tmp_path, {**osmium, "wants": 199})
-    one = with_the_market(tmp_path, {"osmium": 50, "gold": 9})
-    said = one.one.told()
-    assert [("%s %s" % row[:2], row.figure, row.wants, row.little) for row in said.rows] == [("Osmium 50 t", "3,500", "199 t", True), ("Gold 9 t", "", "not bought", True)]
-    assert one.lines()[1] == "All 50 t: 9.1 M, about 3,500 merits" and "It wants less than 4 times your load: the price may drop, players say." in one.lines()[2]
-    market(tmp_path, {**osmium, "wants": 200})
-    assert not with_the_market(tmp_path, {"osmium": 50}).one.told().rows[0].little
+def figures(folder, wants, mined, **power):
+    """What is said of a hold where the market wants so many tons of each good."""
+    market(folder, *({**next(sale for sale in SALES if sale["Type"] == good), "wants": tons} for good, tons in wants.items()))
+    said = with_the_market(folder, mined, **power).one.told()
+    return [("%s %s" % row[:2], row.figure, row.wants, row.little) for row in said.rows], said.total, said.basis[0]
+
+
+def test_no_more_tons_count_than_the_market_wants_as_on_the_page(tmp_path):
+    # Four times what they bring: the price holds.
+    assert figures(tmp_path, {"osmium": 200}, {"osmium": 50}) == (
+        [("Osmium 50 t", "3,500", "200 t", False)], ("All 50 t: 9.1 M", "about 3,500 merits"), "Under attack: likely pays best. 1 merit for 2,560 credits.")
+    # Less: at most.
+    assert figures(tmp_path, {"osmium": 199}, {"osmium": 50}) == (
+        [("Osmium 50 t", "3,500", "199 t", True)], ("All 50 t: 9.1 M", "at most 3,500 merits"),
+        "It wants 199 t and you bring 50 t of osmium: the price drops as you sell, players say.")
+    # Less than they bring: no more than that is counted. 181,493 a ton.
+    assert figures(tmp_path, {"osmium": 20}, {"osmium": 50}) == (
+        [("Osmium 50 t", "1,400", "20 t", True)], ("20 of 50 t: 3.6 M", "at most 1,400 merits"), "It wants only 20 of your 50 t of osmium: the rest is not counted.")
+    # Both ends of it, where it is not known how the system stands.
+    assert figures(tmp_path, {"osmium": 20}, {"osmium": 50}, PowerplayStateUndermining=5_000)[1] == ("20 of 50 t: 3.6 M", "at most 890 to 1,400 merits")
+
+
+def test_where_only_a_small_part_is_short_it_says_what_the_page_says(tmp_path):
+    """The good that gives the most has its price, so it is "about"; the small one is red in its row, and no line warns of the whole."""
+    rows, total, basis = figures(tmp_path, {"osmium": 200, "gold": 40}, {"osmium": 50, "gold": 12})
+    assert rows[1] == ("Gold 12 t", "260", "40 t", False) and total == ("All 62 t: 9.7 M", "about 3,800 merits") and basis.startswith("Under attack")
+    rows, total, basis = figures(tmp_path, {"osmium": 200, "gold": 5}, {"osmium": 50, "gold": 12})
+    assert rows[1] == ("Gold 12 t", "110", "5 t", True) and total == ("55 of 62 t: 9.4 M", "about 3,700 merits") and basis.startswith("Under attack")
+
+
+def test_what_it_does_not_buy_and_what_it_sells_itself_is_not_counted(tmp_path):
+    rows, total, _ = figures(tmp_path, {"osmium": 200}, {"osmium": 50, "gold": 9})
+    assert rows[1] == ("Gold 9 t", "", "not bought", True) and total == ("50 of 59 t: 9.1 M", "about 3,500 merits")
+    # The game writes that it wants 1 t of what the station sells itself.
+    for wants in (0, 1):
+        assert figures(tmp_path, {"osmium": wants}, {"osmium": 50}) == ([("Osmium 50 t", "", "not wanted", True)], None, "It does not want your osmium.")
 
 
 def test_the_markets_file_is_read_again_while_the_game_writes_it_and_never_anothers(tmp_path):

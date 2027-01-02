@@ -88,6 +88,9 @@ REACHES_NOWHERE = ("Exploited",)
 FREE_STATES = ("Unoccupied", "Contested")
 # Thursdays at 7 in the morning, UTC, the game settles the week: seconds of the first one after the 1st of January 1970, which was a Thursday.
 TURNS, A_WEEK = 7 * 3600.0, 7 * 86_400.0
+# After it both figures of the week begin at nothing. So what was seen on the first day says an attack where it is one, and
+# never that it is quiet: Frontier goes by the last 24 hours, most of which were before.
+FIRST_DAY = 86_400.0
 # A market that wants less than so many times the tons pays less for the last of them, players say.
 WANTS_TIMES = 4
 
@@ -112,6 +115,14 @@ ROCKS_SETTING, ROCKS_USUAL, NO_ROCKS = "edfinder_mining_rocks", "Platinum 25, co
 ROCKS_WORDS = "Rocks worth mining, % (empty: {}; or {})".format(ROCKS_USUAL, NO_ROCKS)
 A_CORE = "core"
 A_ROCK = re.compile(r"(.*?[^\W\d_])\s*(\d{1,3}(?:[.,]\d+)?)\s*%?")
+# What miners keep: the goods that ED-Finder's Mining page has (shared_contracts/mined_goods.py), by the game's names.
+MINERS_KEEP = frozenset(("alexandrite", "benitoite", "bertrandite", "bromellite", "gold", "grandidierite", "lowtemperaturediamond", "monazite",
+                  "musgravite", "opal", "osmium", "painite", "palladium", "platinum", "praseodymium", "rhodplumsite", "samarium",
+                  "serendibite", "silver", "tritium"))
+# From how many per cent of the good that the page sent them for, where they typed no figure of their own for it. Ours, as the 25 of platinum.
+CAME_FROM = 25.0
+# In the words of the stop that the page puts next in EDMC: what to keep, the best first. Up to the end or the next part.
+KEEP = re.compile(r"(?:^|\. )Keep: ([^.]+)")
 # Tons an hour are counted over the last so many seconds, once there were so many seconds and tons to count.
 RATE_OVER, RATE_AFTER, RATE_TONS = 15 * 60.0, 5 * 60.0, 5
 # They stopped mining: so long without a rock or a ton.
@@ -166,11 +177,12 @@ class Where(NamedTuple):
         return self.holder is not None and not self.free()
 
     def under_attack(self, now: float) -> Optional[str]:
-        """ATTACKED or CALM; None for what lies between, where the game did not say, and for what is of the week before."""
+        """ATTACKED or CALM; None for what lies between, where the game did not say, for what is of the week before, and for what
+        would be quiet but was seen on the week's first day."""
         if self.done_for is None or self.done_against is None or not self.still(now):
             return None
         if self.done_against == 0 or self.done_against < self.done_for * QUIET_UNDER:
-            return CALM
+            return CALM if (self.seen - TURNS) % A_WEEK >= FIRST_DAY else None
         return ATTACKED if self.done_against >= max(ATTACKED_AT_LEAST, self.done_for * ATTACKED_FROM) else None
 
     def far_from(self, other: "Where") -> Optional[float]:
@@ -317,7 +329,8 @@ def pays_where(mined_in: Where, here: Where, power: str, now: float) -> str:
     return "It pays in %s%s%s." % (mined_in.name, ", %.1f ly from here" % far if far is not None else "", free)
 
 
-# A visit to a system that another power holds; and one of their own that is neither under attack nor quiet.
+# A visit to a system that another power holds; and one of their own of which it is not known whether it is under attack. That one
+# teaches nothing: it may be either.
 WEAKENED, BETWEEN = "another's", "between"
 
 
@@ -355,11 +368,20 @@ def own_rate(visits: "list[Visit]", kind: str) -> Optional[int]:
     return min(rates[(len(rates) - 1) // 2:len(rates) // 2 + 1], key=lambda rate: apart(rate, RATES.get(kind, RATES[FREE])))
 
 
+def usual_rate(visits: "list[Visit]", kind: str) -> "tuple[int, bool]":
+    """What a sale of that kind is held beside, and whether anybody saw it: their own, or the measured one. Where it is not known
+    which of the two measured ones it is, the middle of them."""
+    own = own_rate(visits, kind)
+    if own is None and kind == BETWEEN:
+        return round(math.sqrt(RATES[ATTACKED] * RATES[CALM])), True
+    return own or RATES.get(kind, RATES[FREE]), own is not None or kind in MEASURED
+
+
 def rates_here(why: str, here: Where, visits: "list[Visit]", now: float) -> "tuple[tuple[int, int], tuple[str, ...]]":
     """Credits for one merit, the fewest and the most, and the words for where that is from. (0, 0): no figure."""
     kind = kind_of(why, here, now)
-    there = own_rate([one for one in visits if one.system == here.number], kind)
-    own = there if there is not None else own_rate(visits, kind)
+    there = own_rate([one for one in visits if one.system == here.number], kind) if kind != BETWEEN else None
+    own = there if there is not None or kind == BETWEEN else own_rate(visits, kind)
     if own is not None:
         return (own, own), ("By your own sales %s: 1 merit for %s credits." % ("here" if there is not None else "in systems like this", "{:,}".format(own)),)
     if kind == BETWEEN and (ends := (own_rate(visits, ATTACKED), own_rate(visits, CALM))) != (None, None):
@@ -386,13 +408,14 @@ def about(merits: float) -> str:
     return "{:,}".format(int(merits / step + 0.5) * step)
 
 
-def about_so_many(credits_: int, rates: "tuple[int, int]") -> str:
-    """"about 20,100 merits", "12,200 to 19,900 merits"; nothing without a figure."""
+def about_so_many(credits_: int, rates: "tuple[int, int]", at_most: bool = False) -> str:
+    """"about 20,100 merits", "12,200 to 19,900 merits", "at most 8,500 merits"; nothing without a figure."""
     fewest, most = rates
     if not fewest or not credits_:
         return ""
     low, high = about(credits_ / most), about(credits_ / fewest)
-    return "about %s merits" % low if low == high else "%s to %s merits" % (low, high)
+    most_ = "at most " if at_most else "" if low != high else "about "
+    return "%s%s merits" % (most_, low if low == high else "%s to %s" % (low, high))
 
 
 def in_credits(number: int) -> str:
@@ -443,9 +466,9 @@ class Run:
             else:
                 self.astray.append((at, merits))
 
-    def came_with(self, sale: Sale) -> int:
-        """The merits of lines that came in time for this sale and fit no sale."""
-        return sum(merits for at, merits in self.astray if 0 <= at - sale.at <= MERITS_WITHIN)
+    def came_with(self, sales: "list[Sale]") -> int:
+        """The merits of lines that came in time for one of these and fit no sale."""
+        return sum(merits for at, merits in self.astray if any(0 <= at - sale.at <= MERITS_WITHIN for sale in sales))
 
     def _at(self, rate: float) -> "list[Optional[int]]":
         out: "list[Optional[int]]" = [None] * len(self.sales)
@@ -466,20 +489,34 @@ class Run:
         return sum(sale.credits for sale in self.sales if sale.merits)
 
     def visit(self) -> Optional[Visit]:
-        clean = [sale for sale in self.sales if sale.clean and sale.merits]
+        clean, kind = [sale for sale in self.sales if sale.clean and sale.merits], kind_of(self.why, self.here, self.at)
         credits_, merits = sum(sale.credits for sale in clean), sum(sale.merits or 0 for sale in clean)
-        return Visit(self.at, self.here.number, kind_of(self.why, self.here, self.at), credits_, merits, len(clean)) if credits_ >= TELLS_FROM else None
+        return Visit(self.at, self.here.number, kind, credits_, merits, len(clean)) if credits_ >= TELLS_FROM and kind != BETWEEN else None
+
+
+def keeps(words: str) -> "list[str]":
+    """The goods that the words of a stop say to keep, the best first."""
+    # What stands behind " · " is a note of their own.
+    found = KEEP.search(words.partition(" · ")[0])
+    return [one.strip() for one in found.group(1).split(",") if one.strip()] if found is not None else []
 
 
 class Rocks(NamedTuple):
-    """What a rock is worth a word for: from how many per cent of each good, by the letters of its name, and whether a core is."""
+    """What a rock is worth a word for: from how many per cent of each good, by the letters of its name, and whether a core is.
+    ``came``: the good that the page sent them for, where they have typed no limit for it."""
     least: "dict[str, float]"
     core: bool
+    came: str = ""
 
     def found(self, name: str) -> Optional[float]:
         """The limit for a good with this name. A few letters less or more, as for "Void Opals", are the same good."""
-        name = letters_of(name)
-        return next((least for typed, least in self.least.items() if typed.startswith(name) or name.startswith(typed)), None) if len(name) > 3 else None
+        return next((least for typed, least in self.least.items() if same_good(typed, name)), None)
+
+
+def same_good(typed: str, name: str) -> bool:
+    """``typed`` in letters alone."""
+    name = letters_of(name)
+    return len(name) > 3 and len(typed) > 3 and (typed.startswith(name) or name.startswith(typed))
 
 
 def letters_of(name: str) -> str:
@@ -501,24 +538,32 @@ def as_rocks(text: str) -> "tuple[Rocks, str]":
 
 
 class Rock(NamedTuple):
-    """The last one that a prospector limpet read. ``goods``: those of the member's list, with their share and limit, the best against its limit first."""
+    """The last one that a prospector limpet read. ``goods``: those of the member's list, with their share and limit, the best against its limit first;
+    ``other``: of the rest that of which there is most, one that miners keep before all others, and whether it is one of those; ``came``: as in ``Rocks``."""
     goods: "tuple[tuple[str, float, float], ...]"
     core: str
     made_of: Any
+    other: "Optional[tuple[str, float, bool]]" = None
+    came: str = ""
 
     def over(self) -> "list[tuple[str, float, float]]":
         return [one for one in self.goods if one[1] >= one[2]]
 
 
 def rock_of(entry: dict, rocks: Rocks) -> Rock:
-    goods = []
+    goods, others = [], []
     for one in _dicts(entry.get("Materials")):
-        names = [name for name in (one.get("Name_Localised"), one.get("Name")) if isinstance(name, str) and name]
+        names = [name for name in (one.get("Name_Localised"), one.get("Name")) if isinstance(name, str) and letters_of(name)]
         share, least = one.get("Proportion"), next((found for found in map(rocks.found, names) if found is not None), None)
-        if least is not None and isinstance(share, (int, float)) and not isinstance(share, bool):
+        if not names or not isinstance(share, (int, float)) or isinstance(share, bool):
+            continue
+        if least is not None:
             goods.append((names[0], float(share), least))
+        else:
+            others.append((names[0], float(share), good_of(names[-1]) in MINERS_KEEP))
     core = next((name for name in (entry.get("MotherlodeMaterial_Localised"), entry.get("MotherlodeMaterial")) if isinstance(name, str) and name), "")
-    return Rock(tuple(sorted(goods, key=lambda one: -one[1] / one[2])), core if rocks.core else "", (entry.get("Materials"), entry.get("MotherlodeMaterial")))
+    return Rock(tuple(sorted(goods, key=lambda one: -one[1] / one[2])), core if rocks.core else "", (entry.get("Materials"), entry.get("MotherlodeMaterial")),
+                max(others, key=lambda one: (one[2], one[1]), default=None), rocks.came)
 
 
 def percent(share: float) -> str:
@@ -579,7 +624,7 @@ class Miner:
         self.dig: Optional[Dig] = None
         self.rocks: "Callable[[], Rocks]" = lambda: as_rocks(ROCKS_USUAL)[0]
         # Of a kind the usual rate, and whether anybody measured that.
-        self.usual: "Callable[[str], tuple[int, bool]]" = lambda kind: (RATES.get(kind, RATES[FREE]), kind in MEASURED)
+        self.usual: "Callable[[str], tuple[int, bool]]" = lambda kind: usual_rate([], kind)
 
     # -- the game's lines
 
@@ -865,20 +910,38 @@ def _with_figures(miner: Miner, found: "dict[str, list[tuple[Any, int, Verdict]]
         return mined._replace(basis=("Open the market here to see about how many.",))
     rates, basis = rates_here(why, here, visits, miner.newest)
     paying = {good: sum(tons for _, tons, verdict in of_one if verdict.what == PAYS) for good, of_one in found.items()}
-    rows, credits_, sold, little = [], 0, 0, False
+    rows, credits_, sold, demand = [], 0, 0, ""
     for good in sorted((good for good in paying if paying[good]), key=lambda good: -paying[good] * miner.market.get(good, (0, 0))[0]):  # type: ignore[union-attr]
         pays, wants = miner.market.get(good, (0, 0))
+        main = not rows
         name = (miner.goods.get(good, good.capitalize()), t(paying[good]))
         if not pays:
             rows.append(MinedRow(*name, "", "not bought", True))
             continue
-        worth = pays * paying[good]
-        credits_, sold, short = credits_ + worth, sold + paying[good], wants < WANTS_TIMES * paying[good]
-        little = little or short
-        rows.append(MinedRow(*name, about(worth / rates[0]) if rates[0] and rates[0] == rates[1] else in_credits(worth), t(wants), short))
-    total = ("All %s: %s" % (t(sold), in_credits(credits_)), about_so_many(credits_, rates)) if credits_ else None
+        # Of 1 t it wants nothing: the game writes that for what the station sells itself. No more tons count than are wanted.
+        taken = min(paying[good], wants) if wants > 1 else 0
+        worth = pays * taken
+        credits_, sold = credits_ + worth, sold + taken
+        if main:
+            demand = short_of(name[0], paying[good], wants)
+        rows.append(MinedRow(*name, "" if not taken else about(worth / rates[0]) if rates[0] and rates[0] == rates[1] else in_credits(worth),
+                             t(wants) if taken else "not wanted", taken < paying[good] or bool(main and demand)))
+    brought = sum(paying.values())
+    tons = "All %s" % t(sold) if sold == brought else "%s of %s" % ("{:,}".format(sold), t(brought))
+    total = ("%s: %s" % (tons, in_credits(credits_)), about_so_many(credits_, rates, bool(demand))) if credits_ else None
     return mined._replace(heads=("In your hold", "Merits" if rates[0] and rates[0] == rates[1] else "Credits", "It wants"), rows=tuple(rows), total=total,
-                          basis=(*(("It wants less than %d times your load: the price may drop, players say." % WANTS_TIMES,) if little else ()), *basis))
+                          basis=(*((demand,) if demand else ()), *(basis if credits_ else ())))
+
+
+def short_of(name: str, tons: int, wants: int) -> str:
+    """Where the market wants too little of what gives the most: as ED-Finder's page says it. Nothing where the price holds."""
+    if wants <= 1:
+        return "It does not want your %s." % name.lower()
+    if wants < tons:
+        return "It wants only {:,} of your {} of {}: the rest is not counted.".format(wants, t(tons), name.lower())
+    if wants < WANTS_TIMES * tons:
+        return "It wants {} and you bring {} of {}: the price drops as you sell, players say.".format(t(wants), t(tons), name.lower())
+    return ""
 
 
 def from_here(here: Where, power: str) -> "tuple[str, str]":
@@ -909,13 +972,23 @@ def while_mining(miner: Miner, counted: "Optional[dict[str, int]]", room: Option
     if counted is not None:
         limpets = counted.get(LIMPETS, 0)
         rows.append(("Limpets left" if limpets else "No limpets left", "{:,}".format(limpets) if limpets else "", RED if limpets <= FEW_LIMPETS else WHITE))
-    if dig.rock is not None and (dig.rock.goods or dig.rock.core):
-        over = dig.rock.over()
-        said = "Core: %s" % dig.rock.core if dig.rock.core else "%s %s" % (dig.rock.goods[0][0], percent(dig.rock.goods[0][1]))
-        rows.append(("Last rock", said, GREEN if over or dig.rock.core else QUIET))
-    elif dig.rock is not None:
-        rows.append(("Last rock", "none of your goods", QUIET))
+    if dig.rock is not None:
+        rows += rock_rows(dig.rock)
     return Digging(title, full, min(1.0, held / room) if room else None, tuple(rows), from_here(here, miner.power))
+
+
+def rock_rows(rock: Rock) -> "list[tuple[str, str, str]]":
+    """What the last rock holds: the member's own good, green from its limit on, and below it what miners keep and there is more of.
+    Where it has none of theirs, what it has most of: never that there is nothing in it."""
+    if rock.core:
+        return [("Last rock: core of %s" % rock.core, "", GREEN)]
+    rows = []
+    if rock.goods:
+        name, share, least = rock.goods[0]
+        rows.append(("Last rock: %s" % name, percent(share), GREEN if share >= least else QUIET))
+    if rock.other is not None and (not rows or (rock.other[2] and rock.other[1] > rock.goods[0][1] and not rock.over())):
+        rows.append(("%s %s" % ("and" if rows else "Last rock:", rock.other[0]), percent(rock.other[1]), QUIET))
+    return rows
 
 
 def note_of(rock: Rock) -> Optional[Note]:
@@ -924,6 +997,8 @@ def note_of(rock: Rock) -> Optional[Note]:
         return Note("Core: %s" % rock.core, ", ".join(["A rock to crack open", *("%s %s" % (name, percent(share)) for name, share, _ in over)]), GREEN)
     if not over:
         return None
+    if len(over) == 1 and same_good(rock.came, over[0][0]):
+        return Note("%s %s" % (over[0][0], percent(over[0][1])), "What you came for, and %g%% or more of it" % CAME_FROM, GREEN)
     return Note(", ".join("%s %s" % (name, percent(share)) for name, share, _ in over),
                 "Above your %s" % (", ".join("%g%%" % least for _, _, least in over)), GREEN)
 
@@ -943,13 +1018,13 @@ def after_a_sale(miner: Miner, now: float, evening_from: float) -> Optional[Mine
         return None
     merits, paid = run.merits(), run.paid()
     waits = [sale for sale in run.sales if sale.merits is None and now - sale.at <= MERITS_WITHIN]
-    unclear = [sale for sale in run.sales if sale.merits is None and sale not in waits and run.came_with(sale)]
+    unclear = [sale for sale in run.sales if sale.merits is None and sale not in waits and run.came_with([sale])]
     rows = tuple(MinedRow(sale.name, t(sale.tons), *(("{:,}".format(sale.merits), a_ton(sale.merits, sale.tons)) if sale.merits
                           else ("", "waiting") if sale in waits else ("", "not clear") if sale in unclear else ("", "none came", True))) for sale in run.sales)
     tons = "%s for %s credits." % (t(sum(sale.tons for sale in run.sales)), in_credits(sum(sale.credits for sale in run.sales)))
     said = [tons, "1 merit for {:,} credits.".format(round(paid / merits))] if merits else [tons]
     if unclear:
-        said.append("{:,} merits came at that moment. Whether for the sale is not known.".format(sum(run.came_with(sale) for sale in unclear[:1])))
+        said.append("{:,} merits came at that moment. Whether for the sale is not known.".format(run.came_with(unclear)))
     if any(sale.none and sale.merits for sale in run.sales):
         said.append("Players say that such a sale gives none. This one did.")
     earlier = {at: many for at, many in miner.runs.items() if at >= evening_from and many and at != run.at}
@@ -980,6 +1055,8 @@ class Mining:
         self.to_read: "Optional[tuple[str, int, int]]" = None
         # The window was told that something changed and has not looked yet.
         self.told_it = False
+        # The words of the next stop in EDMC, where it is one of a trip and they are in the system with this number (route.py).
+        self.sent_for: "Callable[[int], str]" = lambda number: ""
         # When this evening began for a commander (edfinder_way.py).
         self.evening_from: "Callable[[str], float]" = lambda fid: float("inf")
         # What their own sales gave, the oldest first. Every commander's teach all: nothing says that the rate goes by who sells.
@@ -1001,14 +1078,13 @@ class Mining:
             self.config().set(SALES_SETTING, json.dumps([list(one) for one in visits]))
 
     def _usual(self, kind: str) -> "tuple[int, bool]":
-        own = own_rate(self.visits, kind)
-        return own or RATES.get(kind, RATES[FREE]), own is not None or kind in MEASURED
+        return usual_rate(self.visits, kind)
 
     def _miner(self, fid: str) -> Miner:
         if fid not in self.each:
             self.each[fid] = miner = Miner()
             miner.on_visit = self._keep
-            miner.rocks = self.rocks
+            miner.rocks = lambda: self.rocks(miner.here)
             miner.usual = self._usual
         return self.each[fid]
 
@@ -1020,9 +1096,17 @@ class Mining:
     def rocks_typed(self) -> str:
         return self.config().get_str(ROCKS_SETTING) or ""
 
-    def rocks(self) -> Rocks:
+    def rocks(self, here: Optional[Where] = None) -> Rocks:
+        """Their own limits; and in the system that the page sent them to, the good that it sent them for."""
         typed = self.rocks_typed()
-        return as_rocks(typed or ROCKS_USUAL)[0] if typed != NO_ROCKS else Rocks({}, False)
+        if typed == NO_ROCKS:
+            return Rocks({}, False)
+        rocks = as_rocks(typed or ROCKS_USUAL)[0]
+        kept = keeps(self.sent_for(here.number)) if here is not None else []
+        if not kept or rocks.found(kept[0]) is not None:
+            return rocks
+        came = letters_of(kept[0])
+        return rocks._replace(least={**rocks.least, came: CAME_FROM}, came=came)
 
     def choose_rocks(self, text: str) -> None:
         """Only what can be used is kept: the box then shows what counts. Empty, and with nothing that can be used, the usual counts."""

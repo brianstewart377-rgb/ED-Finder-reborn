@@ -154,6 +154,12 @@ def test_a_line_that_is_one_sales_leaves_nothing_open_for_the_other():
     assert [row[2] for row in rows(one)] == ["78 a ton", "none came"]
 
 
+def test_two_sales_that_are_not_clear_name_all_that_came():
+    one = started().mined(platinum=20).say(DOCKED, sold(), gained(100), sold(), gained(110))
+    one.now[0] += 10
+    assert "210 merits came at that moment" in one.lines()[0] and [row[2] for row in rows(one)] == ["not clear", "not clear"]
+
+
 def test_a_second_note_says_only_what_is_new():
     one = started().mined(platinum=30).say(DOCKED, sold(), gained(781))
     for merits in (781, None):
@@ -279,6 +285,39 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
     again.say(*({"event": "MiningRefined", "Type": "$platinum_name;"} for _ in range(5)), DOCKED, OPENED, fid=OTHER_FID)
     again.one.look()
     assert again.lines()[-1] == "By your own sales here: 1 merit for 2,500 credits."
+
+
+def test_what_is_sold_on_the_weeks_first_day_is_never_kept_as_quiet(tmp_path):
+    """An attack of Wednesday evening still counts on Thursday, where both figures of the week stand at nothing again."""
+    change = mining.seconds_of("2026-03-05T07:00:00Z")
+    for hours, kept, said in ((12, None, "Whether it is under attack is not known"), (25, "quiet", "Quiet: likely pays least")):
+        config = FakeConfig()
+        one = Told(folder=tmp_path, config=config)
+        one.now[0] = change + hours * 3600
+        new_week = system(PowerplayStateReinforcement=0, PowerplayStateUndermining=0)
+        one.say(commander(MY_FID), loaded(MY_FID), new_week, PLEDGED).mined(platinum=20).say(DOCKED)
+        market(tmp_path)
+        one.say(OPENED)
+        one.one.look()
+        assert said in one.lines()[-1]
+        one.say(sold(tons=20), gained(1_562 if hours == 12 else 976), LEFT)
+        found = json.loads(config.saved.get(mining.SALES_SETTING, "[]"))
+        assert [visit[2] for visit in found] == ([kept] if kept else []), hours
+    # An attack of that day is one.
+    one = Told()
+    one.now[0] = change + 3600
+    one.say(commander(MY_FID), system(), PLEDGED).mined(platinum=20).say(DOCKED, sold(tons=20), gained(1_562), LEFT)
+    assert json.loads(one.config.saved[mining.SALES_SETTING])[0][2] == "attacked"
+
+
+def test_where_it_is_not_known_how_a_system_stands_nothing_is_learnt_and_a_sale_at_either_rate_is_known():
+    between = system(PowerplayStateUndermining=75, PowerplayStateReinforcement=0)
+    for merits, said in ((1_562, "1,562"), (976, "976"), (200, "")):
+        one = started().say(between).mined(platinum=20).say(DOCKED, sold(tons=20), gained(merits))
+        assert rows(one)[0][1] == said
+        one.say(LEFT)
+        assert mining.SALES_SETTING not in one.config.saved
+    assert mining.usual_rate([], mining.BETWEEN) == (3_240, True)
 
 
 def test_the_middle_one_of_the_newest_visits_counts_and_one_odd_visit_changes_little():

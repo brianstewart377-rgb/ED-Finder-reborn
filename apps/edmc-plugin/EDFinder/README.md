@@ -548,8 +548,10 @@ quarter of an hour, and are said once there are five minutes to count. A short n
 
 A rock that has enough of a good you look for has a short note too: **Platinum 34%**, "Above your 25%". You type
 what that is in the **ED-Finder** tab, beside **Rocks worth mining**: "Platinum 25, Osmium 30, core", say. With
-the box empty it is "Platinum 25, core": **core** is any rock to crack open. With **none** there is no note. Every other rock is only in the
-panel, in grey.
+the box empty it is "Platinum 25, core": **core** is any rock to crack open. With **none** there is no note. If you are at a
+stop that ED-Finder's **Mining** page sent you to, and the stop says what to keep there, the first good of that list counts as well, from 25% unless
+you typed a figure for it. Every other rock is only in the panel, in grey: with your good's share, and what else is in it
+that miners keep.
 
 When you dock with goods that you mined, the plugin says whether selling
 them there gives merits. It says so in a few lines in EDMC's main window and, with **Draw what to do here over the game** ticked, in the
@@ -584,13 +586,15 @@ thing's merits that fit by chance, just after a sale that gave none.
 while it is under attack, and 1 merit for 4,100 credits while it is quiet. Both were measured in a member's own sales (38 sales, 2026).
 Under attack means that at least half as much was done against the system this week as for it, and at least 10,000 points; quiet, less
 than a tenth. Under about 14,000 points nothing was measured. Anything else is not known, and then it
-shows both ends. ED-Finder's Mining page goes by the same rule. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
-measured. For another power's system nobody has measured it, so there is no figure. If the market wants less than four
-times your load, the price may drop as you sell.
+shows both ends. Both figures begin at nothing when the week changes, on Thursdays at 7:00 UTC: what was seen in the 24 hours after
+that is never called quiet. ED-Finder's Mining page goes by the same rule. For a free system it is about 2,150 credits: worked out from those two and Frontier's own percentages, and not
+measured. For another power's system nobody has measured it, so there is no figure. If the market wants less of your
+most valuable good than you bring, only what it wants is counted: **at most 8,500 merits**, and it names the good. Less than four times
+what you bring, and the price drops as you sell, players say: then too it says **at most**.
 
 **Your own sales** take the place of those figures from the first one on: then it says **By your own sales here**, or **in systems like this**:
 yours under attack, yours quiet, a free one, another power's. It goes by the middle one of your newest five visits, so that one
-odd visit changes little. At its first start the plugin reads them from the journals of the last 14 days.
+odd visit changes little. A visit to a system of yours of which it is not known whether it is under attack teaches it nothing. At its first start the plugin reads them from the journals of the last 14 days.
 What your newest 40 visits gave is kept in EDMC's settings on this PC: the time, the system's number, which of the four it was, the
 credits, the merits and the number of sales.
 
