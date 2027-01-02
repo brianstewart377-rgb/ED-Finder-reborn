@@ -9,7 +9,7 @@ it('has every file of journeys in the one that Cypress runs', () => {
   const folder = resolve(process.cwd(), 'cypress');
   const all = readFileSync(resolve(folder, 'e2e/journeys.cy.ts'), 'utf8');
   const journeys = readdirSync(resolve(folder, 'journeys')).filter((name) =>
-    /^describe\(/mu.test(
+    /^\s*describe\(/mu.test(
       readFileSync(resolve(folder, 'journeys', name), 'utf8'),
     ),
   );
