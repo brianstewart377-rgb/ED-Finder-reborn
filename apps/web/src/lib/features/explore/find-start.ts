@@ -1,4 +1,4 @@
-// What Find starts with where nobody has said otherwise: the cleanest market first, as
+// What Find starts with where nobody has said otherwise: the cleaner markets first, as
 // the System page has it, and only what can be claimed now. What a member chose
 // themselves last time comes before that.
 //

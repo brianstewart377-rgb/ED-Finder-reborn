@@ -897,7 +897,7 @@ describe('Find by economy on the Explore page', () => {
         ).getByRole('button', { name: economy }),
       );
 
-    it('starts with the cleanest market and what can be claimed now', async () => {
+    it('starts with the cleaner markets and what can be claimed now', async () => {
       open('by=economy');
       await waitFor(() => expect(box()).toBeChecked());
       // No step of its own: Back leaves Find.
@@ -912,7 +912,7 @@ describe('Find by economy on the Explore page', () => {
         ),
       );
       expect(
-        screen.getByRole('button', { name: 'Cleanest market' }),
+        screen.getByRole('button', { name: 'Cleaner markets' }),
       ).toHaveAttribute('aria-pressed', 'true');
       // A pair has one order; the first economy alone starts again with it.
       const second = screen.getByRole('combobox', { name: 'Together with' });
@@ -976,7 +976,7 @@ describe('Find by economy on the Explore page', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'Refinery: cleanest market',
+        name: 'Refinery: cleaner markets first',
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Economy' })).toHaveValue(

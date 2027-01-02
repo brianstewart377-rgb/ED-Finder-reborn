@@ -852,8 +852,14 @@ describe('What a visitor does', () => {
 
   // What a search begins with: clean markets, and what can be claimed today. What
   // they choose themselves comes first the next time, and a link stays as it was sent.
-  it('begins with the cleanest markets that can be claimed, and with their own choice after that', () => {
-    findByEconomyAnswers();
+  it('begins with the cleaner markets that can be claimed, and with their own choice after that', () => {
+    // Fifty to a page, as Find opens: the recorded ten stand for them.
+    cy.intercept('POST', '/api/find/economy', ({ body, reply }) => {
+      const where = body.scope === 'near' ? 'near-sol' : 'band';
+      reply({
+        fixture: `journeys/economy-${body.economies.length ? 'refinery' : 'none'}-${where}.json`,
+      });
+    }).as('economy');
     suggestionsForSol();
     const asked = (order: string, claimable: boolean) =>
       cy
@@ -871,7 +877,7 @@ describe('What a visitor does', () => {
     cy.wait('@economy');
     cy.get('select[aria-label="Economy"]').select('Refinery');
     asked('purest', true);
-    cy.contains('h1', 'Refinery near Sol: cleanest market');
+    cy.contains('h1', 'Refinery near Sol: cleaner markets first');
 
     cy.contains('button', 'Highest number').click();
     asked('strongest', true);
@@ -885,9 +891,7 @@ describe('What a visitor does', () => {
     cy.get('select[aria-label="Economy"]').select('Refinery');
     asked('strongest', false);
 
-    visit(
-      `/find?page_size=10&by=economy&economy=Refinery&order=purest&near=${SOL}&claimable=now`,
-    );
+    visit('/find?by=economy&economy=Refinery&order=purest&claimable=now');
     asked('purest', true);
     cy.get('[data-claimable-switch]').should('be.checked');
   });

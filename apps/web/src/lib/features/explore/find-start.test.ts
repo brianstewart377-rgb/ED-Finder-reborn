@@ -7,7 +7,7 @@ import { parseExploreSearchParams } from './search-state';
 
 beforeEach(() => localStorage.clear());
 
-it('starts with the cleanest market and what can be claimed, until they choose', () => {
+it('starts with the cleaner markets and what can be claimed, until they choose', () => {
   expect(findStart()).toEqual({ order: 'purest', claimable: true });
   chooseStart({ claimable: false });
   expect(findStart()).toEqual({ order: 'purest', claimable: false });
