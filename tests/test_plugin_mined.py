@@ -106,12 +106,13 @@ def test_what_was_sold_before_the_tick_goes_only_with_send_past_journals(tmp_pat
     one.one.look_back([path])
     assert one.sent() == [] and len(one.one.visits) == 1
     visits, miners = list(one.one.visits), dict(one.one.each)
+    one.config.set(mining.SALES_SETTING, "")
     told = []
     plugin.queue_past_journals(tmp_path, one.out, told.append)
     sales = one.sent()
     assert len(sales) == len(SALES) and [sale["merits"] for sale in sales] == GAVE and "Past mining sales queued: %d" % len(SALES) in told
     # What is known of now is not touched by reading the past.
-    assert one.one.visits == visits and one.one.each == miners
+    assert one.one.visits == visits and one.one.each == miners and one.config.get_str(mining.SALES_SETTING) == ""
     # Pressed again it all goes again: the site keeps each once.
     one.out.mined.known = {}
     plugin.queue_past_journals(tmp_path, one.out, told.append)
@@ -285,14 +286,14 @@ def _run(one, **more):
     ((503, 40), "ED-Finder cannot take your mining sales now; will try again", 40),
     (404, "This ED-Finder cannot take your mining sales yet", plugin.NO_SUCH_ADDRESS_SECONDS)])
 def test_what_cannot_be_sent_waits_and_goes_later(answer, said, wait):
-    one = real()
+    one = real(clock=[1_000.0])
     one.site.answers = [answer]
     one.out.one_round()
     assert one.told == [said] and len(one.out.mined.waiting) == len(SALES) and one.out.stuck() == len(SALES)
-    one.time[0] = wait - 1
+    one.time[0] = 1_000 + wait - 1
     one.out.one_round()
     assert len(one.site.posted) == 1
-    one.time[0] = wait
+    one.time[0] = 1_000 + wait
     one.out.one_round()
     assert len(one.site.posted) == 2 and not one.out.mined.waiting and one.out.stuck() == 0
     # The same failure a second time is not said again; once the site is back nothing waits on.
@@ -344,6 +345,16 @@ def test_many_go_in_parts_the_oldest_first_and_only_what_has_gone_is_taken_for_s
     assert one.sent() == many[:mined.SALES_AT_ONCE]
     assert json.loads(one.config.get_str(plugin.MINED_TAKEN_SETTING))["taken"] == {MY_FID: many[mined.SALES_AT_ONCE - 1]["at"]}
     assert one.sent() == many and [len(body["sales"]) for _, body, _ in one.site.posted] == [mined.SALES_AT_ONCE, 5]
+
+
+def test_what_more_is_known_of_a_sale_that_has_gone_goes_after_it_and_two_commanders_go_apart():
+    one = real()
+    first = one.sent()[0]
+    one.out.mined.add(MY_FID, [first, {**first, "merits": 999}])
+    one.out.mined.add(OTHER_FID, [first])
+    one.sent()
+    one.sent()
+    assert [(body["fid"], [sale["merits"] for sale in body["sales"]]) for _, body, _ in one.site.posted[1:]] == [(MY_FID, [999]), (OTHER_FID, [first["merits"]])]
 
 
 def test_what_became_known_while_a_batch_was_on_its_way_goes_after_it():

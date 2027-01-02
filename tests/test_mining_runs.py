@@ -95,7 +95,7 @@ def as_row(sale: dict) -> dict:
 
 @pytest.mark.parametrize("done_for, against", [(30_000, 30_000), (30_000, 2_000), (30_000, 9_000), (30_000, 0), (0, 0), (100_000, 49_999), (15_000, 9_999),
                                                (None, 5), (5, None), (30_000, 15_000), (100_000, 10_000), (100_001, 10_000)])
-@pytest.mark.parametrize("seen", [timedelta(hours=1), timedelta(days=5), timedelta(days=6), timedelta(days=7), None])
+@pytest.mark.parametrize("seen", [timedelta(hours=1), timedelta(hours=36), timedelta(days=5), timedelta(days=6), timedelta(days=7), None])
 @pytest.mark.parametrize("holder, state", [("Example Power", "Stronghold"), ("Other Power 1", "Fortified"), (None, "Unoccupied"), ("Example Power", "Contested")])
 def test_how_a_system_stood_is_by_the_plugins_own_rule(done_for, against, seen, holder, state):
     """On arriving just before the docking, and up to a week before: on the week's first day, and in the week before."""
