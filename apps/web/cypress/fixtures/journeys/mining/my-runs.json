@@ -5,7 +5,7 @@
     "sales": 13,
     "tons": 718,
     "credits": 155691480,
-    "merits": 49430,
+    "merits": 54228,
     "merits_not_known": 1
   },
   "runs": [
@@ -21,9 +21,10 @@
       "station": "The Silver Lining",
       "power": "Edmund Mahon",
       "rank": 12,
-      "stood": "hard-pressed",
+      "stood": "own",
       "holder": "Edmund Mahon",
       "state": "Stronghold",
+      "progress": 0.721253,
       "done_for": 27385,
       "done_against": 119532,
       "tons": 192,
@@ -97,16 +98,17 @@
       "market_id": "3228972032",
       "station": "Whitson Hub",
       "power": "Edmund Mahon",
-      "rank": 12,
-      "stood": "well-ahead",
+      "rank": 31,
+      "stood": "own",
       "holder": "Edmund Mahon",
       "state": "Stronghold",
+      "progress": 0.095,
       "done_for": 5100,
       "done_against": 0,
       "tons": 180,
       "credits": 34526390,
-      "merits": 8741,
-      "credits_a_merit": 3950,
+      "merits": 13539,
+      "credits_a_merit": 2550,
       "sales": [
         {
           "at": "2026-12-30T20:41:10Z",
@@ -120,7 +122,7 @@
             "id64": "16063848981929",
             "name": "Meliae"
           },
-          "merits": 6728
+          "merits": 10422
         },
         {
           "at": "2026-12-30T20:41:16Z",
@@ -134,7 +136,7 @@
             "id64": "16063848981929",
             "name": "Meliae"
           },
-          "merits": 1572
+          "merits": 2435
         },
         {
           "at": "2026-12-30T20:41:22Z",
@@ -148,7 +150,7 @@
             "id64": "16063848981929",
             "name": "Meliae"
           },
-          "merits": 299
+          "merits": 463
         },
         {
           "at": "2026-12-30T20:41:28Z",
@@ -162,7 +164,7 @@
             "id64": "16063848981929",
             "name": "Meliae"
           },
-          "merits": 142
+          "merits": 219
         }
       ]
     },
@@ -181,6 +183,7 @@
       "stood": "free",
       "holder": null,
       "state": "Unoccupied",
+      "progress": null,
       "done_for": null,
       "done_against": null,
       "tons": 64,
@@ -215,10 +218,11 @@
       "market_id": "4213682435",
       "station": "Crackrock Cavern",
       "power": "Edmund Mahon",
-      "rank": 12,
-      "stood": "not-known",
+      "rank": 31,
+      "stood": "own",
       "holder": "Edmund Mahon",
       "state": "Stronghold",
+      "progress": null,
       "done_for": null,
       "done_against": null,
       "tons": 102,

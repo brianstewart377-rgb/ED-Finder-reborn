@@ -133,7 +133,7 @@ beforeEach(() => {
     user: { account_id: 'an-account' } as AuthState['user'],
   });
   lastSeen.mockResolvedValue(seenIn());
-  myRates.mockResolvedValue({ ready: true, rates: [], here: [] });
+  myRates.mockResolvedValue({ ready: true, rates: [], here: [], ranks: [] });
   vi.mocked(api.getMyRoute).mockResolvedValue(stops([]));
   vi.mocked(api.sendMyRoute).mockImplementation(
     async (_account, { stops: sent }) =>
@@ -211,18 +211,18 @@ describe('the first visit', () => {
 });
 
 describe('the answer', () => {
-  it('is one place, with both ends where it is not known how it stands', async () => {
+  it('is one place, with one figure of what it pays', async () => {
     keep({ '': SHIP });
     render(MiningBoard);
     const card = within(await best());
     expect(screen.getByTestId('best-mine')).toHaveTextContent(
-      'Merits for a full hold about 8,100 to 13,000',
+      'Merits, full hold 13,000 13,000 about: 192 t for 33.2 M credits',
     );
     expect(card.getByText('Ring A of planet 6')).toBeVisible();
     expect(card.getByText('al-Haytham City')).toBeVisible();
     expect(card.getByText(/^1 jump · 14\.5 ly/u)).toBeVisible();
     expect(
-      card.getByText(/^Whether it is hard pressed is not known: it may pay/u),
+      card.getByText('Counted for a rank below 85: yours is not known here'),
     ).toBeVisible();
     // Only a guess is marked, and in words: no discs with a key at the foot.
     const whole = screen.getByTestId('best-mine');
@@ -251,7 +251,71 @@ describe('the answer', () => {
       }),
     ).toMatchObject({ violations: [] });
   });
-  it('is one figure where the week says that it is hard pressed', async () => {
+  it('has both ends where the system may pay less, and says why', async () => {
+    keep({ '': SHIP });
+    asked.mockResolvedValue({
+      ...laser,
+      free: [],
+      held: laser.held
+        .filter(({ system }) => system.name === 'Belobog')
+        .map((place) => ({ ...place, control_progress: 3.4 })),
+    });
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent(
+      'Merits for a full hold about 8,100 to 13,000',
+    );
+    expect(await best()).toHaveTextContent('Past its level: may pay less');
+    // From 3 times its level on the rank makes the difference, and before that none.
+    expect(await best()).toHaveTextContent('yours is not known here');
+    cleanup();
+    rememberLook(null);
+    const { held, ...rest } = await asked.mock.results[0].value;
+    asked.mockResolvedValue({
+      ...rest,
+      held: held.map((place: object) => ({ ...place, control_progress: 1.5 })),
+    });
+    render(MiningBoard);
+    expect(await best()).toHaveTextContent('Past its level: may pay less');
+    expect(await best()).not.toHaveTextContent('yours is not known');
+  });
+  it('calls one place best, and no other by anything', async () => {
+    // LHS 2661 had more done against it than for it, and others nothing at all.
+    keep({ '': SHIP });
+    render(MiningBoard);
+    expect(await best()).toHaveAccessibleName('Best for you now: Belobog');
+    expect(document.body.textContent?.match(/\bbest\b/giu)).toEqual(['Best']);
+    expect(document.body).not.toHaveTextContent(
+      /pays (best|least)|hard pressed|well ahead/iu,
+    );
+  });
+  it('does not read as if a free one had been measured', async () => {
+    keep({ '': SHIP });
+    // A price of today, and a port that wants enough.
+    asked.mockResolvedValue({
+      ...laser,
+      held: [],
+      free: laser.free.map((one) => ({
+        ...one,
+        mines: one.mines.map((mine) => ({
+          ...mine,
+          power_seen_at: '2027-01-01T20:00:00Z',
+        })),
+        ports: one.ports.map((port) => ({
+          ...port,
+          seen_at: '2027-01-01T20:00:00Z',
+          goods: port.goods.map((good) => ({ ...good, demand: 90_000 })),
+        })),
+      })),
+    });
+    render(MiningBoard);
+    const sum = await screen.findByTestId('mining-not-measured');
+    expect(sum).toHaveTextContent(
+      /^Merits for a full hold: not measured at least [\d,]+ 192 t for [\d.]+ M credits\. Players report about twice as many merits as at home for the same credits\. \(our guess/u,
+    );
+    expect(await best()).not.toHaveTextContent(/an hour|worked out|rank/u);
+    expect(await best()).toHaveTextContent('Credits a ton');
+  });
+  it('is one figure for a core too', async () => {
     keep({ '': SHIP }, { how: 'core' });
     render(MiningBoard);
     const card = within(await best());
@@ -412,9 +476,11 @@ describe('the answer', () => {
       within(sum).getByRole('button', { name: 'our guess' }),
     );
     expect(within(sum).getByRole('tooltip')).toHaveTextContent(
-      'no sale that this page knows of',
+      'Nobody we know of has measured',
     );
-    expect(container.innerHTML).not.toMatch(/no sale has shown/iu);
+    // Its port wants little: then not even a least is known.
+    expect(sum).toHaveTextContent('Merits for a full hold not measured');
+    expect(container.innerHTML).not.toMatch(/no sale has shown|promises/iu);
   });
   it('warns of a carrier, whoever has only one commander', async () => {
     keep({ '': SHIP });
@@ -510,13 +576,15 @@ describe('their own rates', () => {
   it('stand in the place of ours, and are said to be theirs', async () => {
     render(MiningBoard);
     expect(await best()).toHaveTextContent(
-      'One merit for 3,950 credits if it is well ahead, or 2,480 if it is hard pressed: from your own sales.',
+      'One merit for 2,520 credits: from your own sales, 3 runs.',
     );
     const weighed = screen.getByTestId('ours-or-free');
     expect(weighed).toHaveTextContent(
       'One merit for 2,000 credits: from your own sales here, 1 run.',
     );
-    expect(weighed).not.toHaveTextContent(/2,560|4,100|2,150|our figures/u);
+    expect(weighed).not.toHaveTextContent(/2,560|4,100|2,200|our figures/u);
+    // Their rank is known, and low.
+    expect(await best()).not.toHaveTextContent('rank');
     await fireEvent.click(
       screen.getByRole('button', { name: 'Show the free one' }),
     );
@@ -540,7 +608,7 @@ describe('their own rates', () => {
       myRates.mockRejectedValue(new ApiError(status, '/my-rates', {}));
       render(MiningBoard);
       expect(await best()).not.toHaveTextContent('your own sales');
-      expect(await best()).toHaveTextContent('about 8,100 to 13,000');
+      expect(await best()).toHaveTextContent('Merits, full hold 13,000');
     },
   );
 });
@@ -684,10 +752,18 @@ describe('help my power', () => {
       within(await best()).getByText(/^31,406 points in reserve/u),
     ).toBeVisible();
     // What it pays is said all the same.
-    expect(within(await best()).getAllByText('5,000')).toHaveLength(2);
+    expect(within(await best()).getByText('7,900')).toBeInTheDocument();
+    // One line is the store of points, with this week's work in it, and one that work: the
+    // two do not speak against each other, and neither says what it pays.
+    expect(await best()).toHaveTextContent(
+      /31,406 points in reserve, this week's work in it: .*This week 6 points for it and none against/u,
+    );
+    expect(await best()).not.toHaveTextContent(
+      /pays (best|least)|well ahead|hard pressed/iu,
+    );
     expect(screen.queryByTestId('ours-or-free')).toBeNull();
     expect(screen.getAllByTestId('next-mine')[0]).toHaveTextContent(
-      /CN Bootis.*Nobody has touched it this week\..*A full hold: about 1,900 to 3,000 merits\./u,
+      /CN Bootis.*Nobody has touched it this week\..*A full hold: about 3,000 merits\./u,
     );
     await press('Take a free one');
     expect(await best()).toHaveAccessibleName(
@@ -796,13 +872,14 @@ describe('help my power', () => {
       ready: true,
       rates: [{ ...ownRate, stood: 'anothers', credits_a_merit: 2_000 }],
       here: [],
+      ranks: [],
     });
     render(MiningBoard);
     const card = await best();
     expect(card).toHaveTextContent(
-      'One merit for 2,000 credits: from your own sales, 2 runs.',
+      'One merit for 2,000 credits: from your own sales, 3 runs.',
     );
-    expect(card).not.toHaveTextContent(/not known: Frontier|hard pressed/u);
+    expect(card).not.toHaveTextContent(/not known: Frontier|rank/u);
     expect(card).toHaveTextContent('Merits a ton');
     await fireEvent.click(
       within(card).getByRole('button', { name: 'worked out' }),
@@ -849,8 +926,9 @@ describe('a page that is open over Thursday’s change', () => {
     expect(screen.getByTestId('mining-turned')).toHaveTextContent(
       'from last week now',
     );
-    // One figure until then, and both ends from then on.
-    expect(await best()).toHaveTextContent('about 24,100 to 38,600');
+    // What it pays has nothing to do with the week.
+    expect(await best()).toHaveTextContent('about: 192 t for 98.7 M credits');
+    expect(await best()).toHaveTextContent("before this week's change");
     expect(asked).toHaveBeenCalledTimes(1);
   });
   it('tells of no Thursday that is over', async () => {

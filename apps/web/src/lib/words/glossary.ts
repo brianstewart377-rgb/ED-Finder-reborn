@@ -351,9 +351,9 @@ export const GLOSSARY = {
     'How much is left in the rocks of a ring: pristine is the most, then major, common, low and depleted. With less in the rocks, the hold likely takes longer to fill.',
     'mining',
   ),
-  'hard-pressed': entry(
-    'Hard pressed, well ahead',
-    'How much was done against the system this week, set against what was done for it. From half and 10,000 points: hard pressed. Below a tenth: well ahead. The lines are our guess. It need not be a rival’s work.',
+  'past-its-level': entry(
+    'Past its level',
+    'A system with more points than its level holds. In the one we know, a member of a high rank paid 4,100 credits for a merit in place of 2,560. Whether it was the level or the rank, nobody knows.',
     'mining',
   ),
 

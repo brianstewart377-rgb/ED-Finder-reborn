@@ -2,14 +2,11 @@
 // them on 1 January 2027.
 import { describe, expect, it } from 'vitest';
 import type { MiningPort, MiningRing } from '$lib/api/client';
-import {
-  CREDITS_A_MERIT,
-  CREDITS_A_MERIT_FREE,
-  SLIDE,
-  STRENGTHENING,
-} from './rates';
+import { ownRates } from './my-rates';
+import { CREDITS_A_MERIT, PUT_ON_AT_MOST, STRENGTHENING } from './rates';
 import {
   creditsAMerit,
+  isFloor,
   isLastWeeks,
   loadsOf,
   meritsFor,
@@ -50,77 +47,85 @@ const port = (
 const tons = (load: ReturnType<typeof loadsOf>[number]) =>
   Object.fromEntries(load.goods.map((good) => [good.good, good.tons]));
 
+/** What is known of the rank alone, and no sale of their own. */
+const ofRank = (rank: number | null) =>
+  ownRates(
+    rank === null
+      ? { rates: [], here: [] }
+      : {
+          ranks: [
+            {
+              power: 'Edmund Mahon',
+              journal_fid: 'F1000001',
+              rank,
+              at: '2027-01-01T18:05:00Z',
+            },
+          ],
+        },
+    'Edmund Mahon',
+    'F1000001',
+  );
+
 describe('the credits for one merit', () => {
-  it('are the two that were measured, and both where it is not known which', () => {
-    expect(creditsAMerit(ratesFor('attacked'))).toEqual([2_560, 2_560]);
-    expect(creditsAMerit(ratesFor('quiet'))).toEqual([4_100, 4_100]);
-    expect(creditsAMerit(ratesFor('unknown'))).toEqual([4_100, 2_560]);
-  });
-  it("lie as far apart as Frontier's own two ends, one after the other", () => {
-    const { attacked, quiet } = CREDITS_A_MERIT;
-    expect(quiet / attacked).toBeCloseTo(
-      (1 + SLIDE.attacked) / (1 + SLIDE.quiet),
-      1,
-    );
-  });
-  it('are worked out for a free system, from either of them alike', () => {
-    expect(CREDITS_A_MERIT_FREE).toBe(2_150);
-    for (const how of ['attacked', 'quiet'] as const)
+  const USUAL = [2_560, 2_560];
+  const BOTH = [4_100, 2_560];
+  const LESS = [4_100, 4_100];
+  const RANKS = [20, 84, 85, 104, null];
+  // The plugin's own test has the same 35 cases (tests/test_plugin_mining.py).
+  it.each([
+    [0.2, [USUAL, USUAL, BOTH, BOTH, USUAL]],
+    [0.99, [USUAL, USUAL, BOTH, BOTH, USUAL]],
+    [1, [BOTH, BOTH, BOTH, BOTH, BOTH]],
+    [2.99, [BOTH, BOTH, BOTH, BOTH, BOTH]],
+    [3, [BOTH, BOTH, LESS, LESS, BOTH]],
+    [3.7, [BOTH, BOTH, LESS, LESS, BOTH]],
+    [null, [BOTH, BOTH, BOTH, BOTH, BOTH]],
+  ])(
+    'go by the progress %s and the rank: 20, 84, 85, 104, not known',
+    (control_progress, each) =>
       expect(
-        CREDITS_A_MERIT[how] * (1 + STRENGTHENING) * (1 + SLIDE[how]),
-      ).toBeCloseTo(CREDITS_A_MERIT_FREE, -2);
-    expect(creditsAMerit(ratesFor('free'))).toEqual([2_150, 2_150]);
+        RANKS.map((rank) =>
+          creditsAMerit(
+            ratesFor(standsOf({ control_progress }), '1', ofRank(rank)),
+          ),
+        ),
+      ).toEqual(each),
+  );
+  it('are the usual just short of its level, and not known by what cannot be', () => {
+    const by = (control_progress: number) =>
+      creditsAMerit(ratesFor(standsOf({ control_progress })));
+    expect(by(-0.0069)).toEqual(USUAL);
+    // The huge number that the game writes for one below 0, not put right.
+    expect(by(12_271.297)).toEqual(BOTH);
+  });
+  it('have only a floor in a free system: Frontier’s percentages at their worst', () => {
+    const worst = (1 + STRENGTHENING) * (1 + PUT_ON_AT_MOST);
+    for (const [rank, home, least] of [
+      [null, CREDITS_A_MERIT.usual, 2_200],
+      [84, CREDITS_A_MERIT.usual, 2_200],
+      [85, CREDITS_A_MERIT.less, 3_500],
+    ] as const) {
+      const rates = ratesFor('free', '1', ofRank(rank));
+      expect(isFloor(rates)).toBe(true);
+      expect(rates[0].credits).toBe(least);
+      // Never more merits than they come to.
+      expect(least).toBeGreaterThanOrEqual(home * worst);
+      expect(least - home * worst).toBeLessThan(100);
+    }
   });
   it('give merits to the nearest hundred, the least first', () => {
-    expect(meritsFor(51_456_000, ratesFor('attacked'))).toEqual([
-      20_100, 20_100,
-    ]);
-    expect(meritsFor(51_456_000, ratesFor('unknown'))).toEqual([
-      12_600, 20_100,
-    ]);
-    expect(meritsFor(51_456_000, ratesFor('free'))).toEqual([23_900, 23_900]);
+    expect(meritsFor(51_456_000, ratesFor('near'))).toEqual([20_100, 20_100]);
+    expect(meritsFor(51_456_000, ratesFor('past'))).toEqual([12_600, 20_100]);
+  });
+  it('give no more than the least where that is all that is known', () => {
+    expect(meritsFor(51_456_000, ratesFor('free'))).toEqual([23_300, 23_300]);
+    expect(meritsFor(219_900, ratesFor('free'))).toEqual([0, 0]);
   });
 });
 
-describe('how a system stands', () => {
+describe('the powers’ week', () => {
   // A Friday.
   const now = Date.parse('2027-01-01T22:30:00Z');
-  // The plugin's own test has the same cases, one for one: the two say the same of a
-  // system (tests/test_plugin_mining.py).
-  it.each([
-    [0, 0, '2027-01-01T21:48:52Z', 'quiet'],
-    [20_000, 1_999, '2027-01-01T21:48:52Z', 'quiet'],
-    [20_000, 2_000, '2027-01-01T21:48:52Z', 'unknown'],
-    [27_385, 119_532, '2027-01-01T21:48:52Z', 'attacked'],
-    [20_000, 10_000, '2027-01-01T21:48:52Z', 'attacked'],
-    [20_001, 10_000, '2027-01-01T21:48:52Z', 'unknown'],
-    [0, 9_999, '2027-01-01T21:48:52Z', 'unknown'],
-    [null, null, '2027-01-01T21:48:52Z', 'unknown'],
-    [0, 0, '2026-12-31T06:59:00Z', 'unknown'],
-    // The week's first day says nothing, either way.
-    [0, 0, '2026-12-31T07:01:00Z', 'unknown'],
-    [0, 0, '2027-01-01T06:59:59Z', 'unknown'],
-    [0, 0, '2027-01-01T07:00:00Z', 'quiet'],
-    [20_000, 1_999, '2026-12-31T19:00:00Z', 'unknown'],
-    [20_000, 10_000, '2026-12-31T19:00:00Z', 'unknown'],
-    [0, 21_541, '2027-01-01T06:59:59Z', 'unknown'],
-    [0, 21_541, '2027-01-01T07:00:00Z', 'attacked'],
-  ])(
-    '%i for it and %i against it, seen %s: %s',
-    (reinforcement, undermining, power_seen_at, stands) =>
-      expect(standsOf({ reinforcement, undermining, power_seen_at }, now)).toBe(
-        stands,
-      ),
-  );
-  it('says nothing by a large number alone, or where nobody says when', () => {
-    const week = (
-      reinforcement: number,
-      undermining: number,
-      power_seen_at: string | null = '2027-01-01T21:48:52Z',
-    ) => standsOf({ reinforcement, undermining, power_seen_at }, now);
-    expect(week(3_000_000, 250_000)).toBe('quiet');
-    expect(week(0, 0, null)).toBe('unknown');
-  });
   it('goes by weeks that begin on a Thursday at 07:00', () => {
     const began = (at: string) =>
       new Date(weekBegan(Date.parse(at))).toISOString();

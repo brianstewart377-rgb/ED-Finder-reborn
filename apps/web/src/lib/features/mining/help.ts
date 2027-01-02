@@ -5,12 +5,12 @@
 import type { MiningGoal } from '$lib/persistence/storage';
 import { isUnsure, type Trip } from './order';
 import {
-  CREDITS_A_MERIT_FREE,
+  CREDITS_A_MERIT,
   LEVEL_POINTS,
   MERITS_A_POINT,
   POINTS_TO_WIN,
 } from './rates';
-import { isLastWeeks } from './sum';
+import { isLastWeeks, isOwn, isProgress } from './sum';
 
 /** How a system of the power's own stands, the neediest first. */
 export const NEEDS = [
@@ -72,7 +72,7 @@ export interface Need {
 
 /** So many holds are an evening or three. */
 export const NEAR_HOLDS = 5;
-/** A loss is one from this on. OURS, as ATTACKED_AT_LEAST in rates.ts. */
+/** A loss is one from this on. OURS, a guess. */
 export const LOSS_FROM = 10_000;
 /** Less than this either way is about even. */
 export const EVEN = LOSS_FROM / 10;
@@ -84,21 +84,10 @@ export const CLOSE_BEHIND = 0.8;
 
 /** What a hold brings the power, in points. */
 export const pointsOf = (credits: number): number =>
-  credits / CREDITS_A_MERIT_FREE / MERITS_A_POINT;
+  credits / CREDITS_A_MERIT.usual / MERITS_A_POINT;
 /** And how many full holds so many points are. */
 export const holdsFor = (points: number, trip: Trip): number =>
   Math.max(1, Math.ceil(points / pointsOf(trip.load.credits)));
-
-/** THE RULE of what a system's progress can be. Below 0 is real: it is short of its
- * level. The game writes that as a huge number, its points taken from 2 to the power of
- * 32, and Spansh's file has it as a number below 0: seven systems of the whole galaxy on
- * 2 January 2027, all Exploited, each a clean figure of six decimals once 12,271.335 is
- * put back. What is a whole level below, or the huge number itself, says nothing. Above 1
- * there is no end to speak of: Strongholds of 3 to 5 are real. */
-const LEAST_PROGRESS = -1;
-const MOST_PROGRESS = 100;
-const isProgress = (progress: number | null): progress is number =>
-  progress !== null && progress >= LEAST_PROGRESS && progress <= MOST_PROGRESS;
 
 /** One that is held: by the power, or by another one. */
 function level(trip: Trip, now: number) {
@@ -194,7 +183,7 @@ export const needOf = (trip: Trip, goal: HelpGoal, now: number): Need =>
 /** Of another power's system: what it pays is known only where they have sold in one
  * themselves, and not where that power's Stronghold Carrier was seen. */
 export const weakeningPays = ({ rates, mine }: Trip): boolean =>
-  rates[0].of === 'anothers' && !mine.carrier_seen_at;
+  isOwn(rates) && !mine.carrier_seen_at;
 
 const PLACES: Readonly<Record<HelpGoal, readonly Kind[]>> = {
   hold: NEEDS,

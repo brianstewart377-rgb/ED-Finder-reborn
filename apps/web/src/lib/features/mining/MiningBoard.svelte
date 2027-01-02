@@ -69,8 +69,8 @@
   import { weekBegan } from './sum';
   import TwoOfYou from './TwoOfYou.svelte';
   import {
+    holdWords,
     leftOut,
-    meritWords,
     ranOut,
     WAYS,
     whyNoPlaces,
@@ -351,7 +351,7 @@
   /** What they do for their power; null where it is merits for themselves. */
   const helps = $derived(goal === 'me' ? null : goal);
   const tripsIn = (found: MiningPlaces, by: Asked, at: number): Trip[] => {
-    const own = ownRates(myRates.data, by.power);
+    const own = ownRates(myRates.data, by.power, by.fid);
     const each = everyTrip(found, by.hold, by.how, at, own);
     return helps ? helpOrder(each, helps, at) : each;
   };
@@ -720,6 +720,8 @@
         rate={asked.rate}
         power={asked.power}
         commander={asked.fid}
+        rankNotKnown={ownRates(myRates.data, asked.power, asked.fid).high ===
+          null}
         now={clock}
         help={helps
           ? {
@@ -746,9 +748,9 @@
         <h2 class="then">
           {helps
             ? 'Where else your hold helps'
-            : 'The next best, and what is different'}
+            : 'Other places, and what is different about each'}
         </h2>
-        <FoundList aria-label="The next best places">
+        <FoundList aria-label="Other places">
           {#each few as trip, at (trip.id)}<NextMine
               {trip}
               number={at + 2}
@@ -808,8 +810,7 @@
               jumpsTo(nearestThatPays.mine.distance_ly, asked!.rangeLy),
               'jump',
             )}.{#if helps !== 'weaken' || weakeningPays(nearestThatPays)}
-              {nearestThatPays.load.holds ? 'About' : 'Up to'}
-              {meritWords(nearestThatPays.merits)} merits for a full hold.{/if}{/if}
+              {holdWords(nearestThatPays)}{/if}{/if}
         {/snippet}
       </Nothing>
       {@render foot()}

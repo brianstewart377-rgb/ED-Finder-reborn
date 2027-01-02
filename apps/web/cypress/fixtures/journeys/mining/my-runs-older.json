@@ -5,7 +5,7 @@
     "sales": 13,
     "tons": 718,
     "credits": 155691480,
-    "merits": 49430,
+    "merits": 54228,
     "merits_not_known": 1
   },
   "runs": [
@@ -21,9 +21,10 @@
       "station": "The Silver Lining",
       "power": "Edmund Mahon",
       "rank": 12,
-      "stood": "hard-pressed",
+      "stood": "own",
       "holder": "Edmund Mahon",
       "state": "Stronghold",
+      "progress": 0.69,
       "done_for": 21000,
       "done_against": 88000,
       "tons": 180,

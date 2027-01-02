@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { MiningPlaces } from '$lib/api/client';
 import coreAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-core.json';
 import laserAnswer from '../../../../cypress/fixtures/journeys/mining/near-tau-bootis-laser.json';
+import { ownRates } from './my-rates';
 import {
   difference,
   everyTrip,
@@ -19,8 +20,8 @@ import {
 import {
   asStops,
   demandWords,
-  howItStands,
   leftOut,
+  mayPayLess,
   meritWords,
   powerSeen,
   reachWords,
@@ -55,9 +56,9 @@ describe('the order of the places', () => {
     expect(new Set(trips.map(({ id }) => id)).size).toBe(trips.length);
     expect(names(listed(trips).next).slice(0, 4)).toEqual([
       'LHS 2661',
-      'LHS 2764a',
-      'Bolg',
       '59 Virginis',
+      'LHS 2764a',
+      'Meliae',
     ]);
     expect(names([listed(trips).first!])).toEqual(['Belobog']);
   });
@@ -207,7 +208,7 @@ describe('the order of the places', () => {
     const { first, next } = listed(trips);
     expect(names(theFew(next, first!, 3))).toEqual([
       'LHS 2661',
-      'LHS 2764a',
+      '59 Virginis',
       'LHS 350',
     ]);
     expect(theFew(next.slice(0, 2), first!, 3)).toEqual(next.slice(0, 2));
@@ -222,7 +223,7 @@ describe('ours or a free one', () => {
   const pays = (
     us: [number, number],
     them: number,
-    stands: Trip['stands'] = us[0] === us[1] ? 'quiet' : 'unknown',
+    stands: Trip['stands'] = us[0] === us[1] ? 'near' : 'past',
   ) =>
     [
       like(ours, { merits: us, stands }),
@@ -311,7 +312,7 @@ describe('ours or a free one', () => {
           })),
         free: laser.free.map((one) => ({
           ...one,
-          ports: one.ports.map((port) => ({ ...port, ...sells(60_000) })),
+          ports: one.ports.map((port) => ({ ...port, ...sells(90_000) })),
           mines: one.mines.map((mine) => ({
             ...mine,
             power_seen_at: '2027-01-01T20:00:00Z',
@@ -333,19 +334,31 @@ describe('ours or a free one', () => {
       const { say, why } = whichOne(...pays(...of));
       return `${say} ${why}`;
     };
-    expect(say([10_000, 10_000], 20_000)).toMatch(
-      /^Sell in the free one\. It promises at least 2 times as many merits, and 23\.8 M fewer credits\. .*no sale that this page knows of has shown it yet/u,
+    expect(say([10_000, 10_000], 20_000)).toBe(
+      'Sell in the free one. It should give at least 2 times as many merits, and 23.8 M fewer credits. That is not measured. Players report about twice as many merits as at home for the same credits.',
     );
-    expect(say([10_000, 10_000], 11_000)).toMatch(
-      /^Sell in ours\. The free system promises 10% more merits/u,
+  });
+  it('never says as known what nobody has measured', () => {
+    const why = (them: number, credits: number, best = 10_000) =>
+      whichOne(
+        like(ours, { merits: [best, best] }),
+        like(free, {
+          merits: [them, them],
+          load: { ...free.load, credits },
+        }),
+      ).why;
+    // Twice as many as at home for so many credits would be 15,600.
+    expect(why(11_000, 20_000_000)).toMatch(
+      /^The free system may give more merits, .*: at least 10% more merits, and by what players report 56% more merits\. It goes first here only from a quarter more that is sure\.$/u,
     );
-    expect(say([8_000, 13_000], 14_000)).toMatch(
-      /^Sell in ours\. If ours is well ahead, the free system promises 75% more merits.* If it is hard pressed, only 8% more merits\./u,
+    expect(why(9_000, 20_000_000)).toContain(
+      ': how many is not measured, and by what',
     );
-    expect(say([8_000, 13_000], 12_000)).toMatch(/hard pressed, no more\./u);
-    expect(say([10_000, 10_000], 9_000)).toBe(
-      'Sell in ours. The free system promises no more merits, and 23.8 M fewer credits.',
+    expect(why(4_200, 9_400_000)).toMatch(
+      /^The free system gives no more merits even by what players report/u,
     );
+    for (const text of [why(11_000, 20_000_000), why(9_000, 20_000_000)])
+      expect(text).not.toMatch(/promises|worked out/u);
   });
 });
 
@@ -392,53 +405,62 @@ describe('for who mines by all of them', () => {
 });
 
 describe('how a system stands', () => {
-  const at = (
-    stands: Trip['stands'],
-    reinforcement: number | null = 5_000,
-    undermining: number | null = 0,
-  ): string[] => {
-    const one = named('Belobog');
-    const trip = like(one, {
-      stands,
-      mine: { ...one.mine, reinforcement, undermining },
-    });
-    return [howItStands(trip), standsShort(trip)];
+  /** Belobog at another progress, for a member of that rank. */
+  const at = (control_progress: number | null, rank = 12) => {
+    const held = laser.held
+      .filter(({ system }) => system.name === 'Belobog')
+      .map((one) => ({ ...one, control_progress }));
+    const ranks = [
+      { power: laser.power, journal_fid: 'F1000001', rank, at: '' },
+    ];
+    return everyTrip(
+      { ...laser, free: [], held },
+      HOLD,
+      'laser',
+      NOW,
+      ownRates({ ranks }, laser.power),
+    )[0];
   };
-  it('is said as how the week went, and never as an attack', () => {
-    expect(at('attacked', 20_000, 20_000)).toEqual([
-      'Hard pressed this week: likely pays best',
-      'Ours, hard pressed',
+  it('is said only where it may pay less, and by what', () => {
+    expect([0.25, 1, 3, null].map((far) => mayPayLess(at(far)))).toEqual([
+      '',
+      'Past its level: may pay less',
+      'Past its level: may pay less',
+      'How strongly it is held is not known: may pay less',
     ]);
-    expect(at('quiet')).toEqual([
-      'Well ahead this week: likely pays least',
-      'Ours, well ahead',
+    expect([0.25, 1, 3, null].map((far) => mayPayLess(at(far, 85)))).toEqual([
+      'At rank 85 and more it may pay less',
+      'Past its level: may pay less',
+      'Far past its level, and your rank is 85 or more: paid less in the one we know',
+      'How strongly it is held is not known: may pay less',
     ]);
-    expect(at('unknown')).toEqual([
-      'Whether it is hard pressed is not known: it may pay anything from least to best',
+    expect([0.25, 1, 3].map((far) => standsShort(at(far)))).toEqual([
       'Ours',
+      'Ours, past its level',
+      'Ours, far past its level',
     ]);
   });
-  it('is no word of what was done where the page has those figures', () => {
-    // Belobog has 153 points against it and 78 for it: they are known, and lie between
-    // the two. What is not known is which it is.
-    const belobog = named('Belobog');
-    expect(belobog.mine).toMatchObject({ undermining: 153, reinforcement: 78 });
-    expect(belobog.stands).toBe('unknown');
-    expect(howItStands(belobog)).toMatch(
-      /^Whether it is hard pressed is not known/u,
+  it('has nothing to do with what was done for it and against it', () => {
+    const one = laser.held.find(({ system }) => system.name === 'Belobog')!;
+    const merits = [
+      [0, 0],
+      [87_000, 0],
+      [20_000, 20_000],
+      [0, 119_532],
+    ].map(
+      ([reinforcement, undermining]) =>
+        everyTrip(
+          {
+            ...laser,
+            free: [],
+            held: [{ ...one, reinforcement, undermining }],
+          },
+          HOLD,
+          'laser',
+          NOW,
+        )[0].merits,
     );
-    expect(howItStands(belobog)).not.toMatch(/done/u);
-  });
-  it('is not called well ahead beside what it needs, where nothing is against it', () => {
-    const one = named('Belobog');
-    const quiet = like(one, {
-      stands: 'quiet',
-      mine: { ...one.mine, reinforcement: 6, undermining: 0 },
-    });
-    expect(howItStands(quiet, true)).toBe(
-      'Nothing against it this week: likely pays least',
-    );
-    expect(howItStands(quiet)).toBe('Well ahead this week: likely pays least');
+    expect(new Set(merits.map(String)).size).toBe(1);
   });
   it('has the most alone after "up to", where the port wants too little', () => {
     const { load } = named('Belobog');
@@ -449,7 +471,7 @@ describe('how a system stands', () => {
     expect(ofTrip({ merits, load: { ...load, holds: false } })).toBe('13,000');
   });
   it('is marked as a guess only where its words do not say so', () => {
-    expect(saysGuess('Hard pressed this week: likely pays best')).toBe(true);
+    expect(saysGuess('Past its level: may pay less')).toBe(true);
     expect(saysGuess('Edmund Mahon may pay more for mining')).toBe(true);
     expect(saysGuess('Your hold adds about 2,400 points')).toBe(false);
   });
@@ -458,18 +480,10 @@ describe('how a system stands', () => {
       resolve(process.cwd(), '../edmc-plugin/EDFinder/edfinder_mining.py'),
       'utf8',
     );
-    for (const [said] of [
-      at('attacked', 20_000, 20_000),
-      at('quiet'),
-      at('quiet', 0),
-    ])
-      expect(plugin).toContain(`"${said}."`);
-  });
-  it('is no lead where nothing was done at all', () => {
-    expect(at('quiet', 0)).toEqual([
-      'Nothing done for it or against it this week: likely pays least',
-      'Ours, nothing done there',
-    ]);
+    for (const said of [at(1), at(3, 85), at(null), at(0.25, 85)].map(
+      mayPayLess,
+    ))
+      expect(plugin).toContain(`"${said}"`);
   });
 });
 
@@ -482,7 +496,6 @@ describe('what is different', () => {
       'Nearest: you are in it',
     );
     expect(of(named('LHS 350'))).toBe('Nearest');
-    expect(of(named('LHS 2661'))).toBe('Hard pressed');
     expect(of(named('59 Virginis'))).toBe('Nearer, and pays less');
     expect(of(named('Meliae'))).toBe('Pays less');
     expect(of(named('Ross 1047'))).toBe('Least sure: an old price');
