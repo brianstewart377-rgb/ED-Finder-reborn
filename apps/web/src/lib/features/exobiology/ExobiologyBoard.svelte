@@ -1367,9 +1367,10 @@
                           ? [`${millions(stop.cr_per_hour, 0)} an hour`]
                           : []),
                       ]
-                        // A figure and its unit stay on one line.
-                        .map((part) => part.replaceAll(' ', '\u00a0'))
-                        .join(', ')}</span
+                        .join(', ')
+                        // A figure and its unit stay on one line. The words after
+                        // them do not, or they run off a phone with larger text.
+                        .replaceAll(/(?<=\d) (?=M\b)/gu, '\u00a0')}</span
                     >
                   </p>
                   {#snippet actions()}

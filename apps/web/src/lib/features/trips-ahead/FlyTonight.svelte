@@ -148,4 +148,10 @@
   .key {
     display: contents;
   }
+  /* Long words for a key: on two lines on a phone with larger text. */
+  .key > :global(.kit-key) {
+    max-width: 100%;
+    padding-block: 0.3rem;
+    white-space: normal;
+  }
 </style>
