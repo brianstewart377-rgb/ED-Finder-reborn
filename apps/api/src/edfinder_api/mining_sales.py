@@ -204,6 +204,7 @@ class Taught:
     """What one run says of the rate."""
     at: datetime
     system: int
+    power: str
     stood: Stood
     credits: int
     merits: int
@@ -222,7 +223,7 @@ def taught(sales: Sequence[Text]) -> Optional[Taught]:
     credits_, merits = sum(sale["credits"] for sale in clean), sum(sale["merits"] for sale in clean)
     if how == NOT_KNOWN or credits_ < TELLS_FROM:
         return None
-    return Taught(sales[0]["docked_at"], sales[0]["system_id64"], how, credits_, merits, len(clean))
+    return Taught(sales[0]["docked_at"], sales[0]["system_id64"], sales[0]["power"], how, credits_, merits, len(clean))
 
 
 def _apart(one: float, other: float) -> float:
@@ -231,6 +232,8 @@ def _apart(one: float, other: float) -> float:
 
 @dataclass(frozen=True)
 class Rate:
+    # Under which power it was learnt: what a power favours is its own.
+    power: str
     stood: Stood
     credits_a_merit: int
     # Of the runs that were counted.
@@ -240,22 +243,23 @@ class Rate:
     newest_at: datetime
 
 
-def rate_of(runs: Iterable[Taught], how: Stood) -> Optional[Rate]:
-    """The middle one of the newest runs of that kind; of two in the middle the one nearer to the usual. A single sale with no
+def rate_of(runs: Iterable[Taught], power: str, how: Stood) -> Optional[Rate]:
+    """The middle one of the newest runs of that kind for that power; of two in the middle the one nearer to the usual. A single sale with no
     other run beside it is not gone by where it is far from what was measured: another thing's merits can have come with it."""
-    newest = sorted((one for one in runs if one.stood == how), key=lambda one: one.at)[-RUNS_COUNTED:]
+    newest = sorted((one for one in runs if (one.power, one.stood) == (power, how)), key=lambda one: one.at)[-RUNS_COUNTED:]
     if not newest or (len(newest) == 1 and newest[0].sales < 2 and how in MEASURED and _apart(newest[0].rate, USUAL[how]) > ALONE_WITHIN):
         return None
     rates = sorted(one.rate for one in newest)
     middle = min(rates[(len(rates) - 1) // 2:len(rates) // 2 + 1], key=lambda rate: _apart(rate, USUAL.get(how, USUAL[FREE])))
-    return Rate(how, middle, rates[0], rates[-1], len(rates), newest[-1].at)
+    return Rate(power, how, middle, rates[0], rates[-1], len(rates), newest[-1].at)
 
 
 KINDS: Final[tuple[Stood, ...]] = (PRESSED, AHEAD, FREE, ANOTHERS)
 
 
 def rates_of(runs: Sequence[Taught]) -> list[Rate]:
-    return [found for how in KINDS if (found := rate_of(runs, how)) is not None]
+    return [found for power in sorted({one.power for one in runs}) for how in KINDS
+            if (found := rate_of(runs, power, how)) is not None]
 
 
 # -- what is asked -------------------------------------------------------------------------------
@@ -329,7 +333,7 @@ class Here:
 
 
 async def my_rates(conn: asyncpg.Connection, account_id: uuid.UUID) -> tuple[list[Rate], list[Here]]:
-    """By how the system stood, and the same for each system they sold in, the newest first."""
+    """By the power and how the system stood, and the same for each system they sold in, the newest first."""
     runs = [one for one in map(taught, in_runs(await conn.fetch(TAUGHT_SQL, account_id))) if one is not None]
     here = [Here(system, rate) for system in {one.system for one in runs} for rate in rates_of([one for one in runs if one.system == system])]
     return rates_of(runs), sorted(here, key=lambda one: (one.rate.newest_at, one.system), reverse=True)

@@ -41,8 +41,8 @@ from tests.test_plugin_mining_sales import GAVE  # noqa: E402
 MIGRATION = Path(__file__).resolve().parents[1] / "sql/v3/migrations/071_v3_mining_sale.sql"
 SEND, RUNS, RATES = "/api/v1/plugin/mining", "/api/v1/mining/my-runs", "/api/v1/mining/my-rates"
 SOL = 10477373803
-# A Wednesday in the middle of the powers' week.
-NOON = datetime(2026, 3, 4, 12, tzinfo=timezone.utc)
+# A Saturday in the middle of the powers' week, which began on the 5th.
+NOON = datetime(2026, 3, 7, 12, tzinfo=timezone.utc)
 
 
 def stamp(moment: datetime) -> str:
@@ -75,7 +75,7 @@ def a_run(days: float = 0.0, *, sales: int = 1, rate: int = 2_560, credits: int 
     ({"nth": 0}, "nth: "), ({"tons": 0}, "tons: "), ({"tons": True}, "tons: "), ({"credits": -1}, "credits: "), ({"credits": 1.5}, "credits: "),
     ({"system": 2**63}, "system: "), ({"station": ""}, "station: "), ({"station": "a\0b"}, "station: "), ({"merits": -1}, "merits: "),
     ({"came_from": "stolen"}, "came_from: "), ({"mined_in": None}, "does not go with"), ({"came_from": "carrier"}, "does not go with"),
-    ({"docked_at": "2026-03-05T12:00:00Z"}, "times cannot be right"), ({"at": "1999-03-05T12:00:00Z", "docked_at": "1999-03-05T12:00:00Z"}, "times cannot be right"),
+    ({"docked_at": "2026-03-15T12:00:00Z"}, "times cannot be right"), ({"at": "1999-03-05T12:00:00Z", "docked_at": "1999-03-05T12:00:00Z"}, "times cannot be right"),
     ({"at": stamp(datetime.now(timezone.utc) + timedelta(days=3))}, "ahead of the site's clock"), ({"balance": 7}, "balance: "), ({"power": None}, "power: ")], ids=str)
 def test_what_cannot_be_kept_says_why(change, why):
     with pytest.raises(ValueError, match=re.escape(why)):
@@ -120,9 +120,10 @@ def test_the_figures_of_the_rule_are_the_plugins_own():
 @pytest.mark.parametrize("kind, word", [("attacked", "hard-pressed"), ("quiet", "well-ahead"), ("free", "free"), ("another's", "anothers")])
 @pytest.mark.parametrize("sales", [1, 2])
 def test_a_members_own_rate_is_the_one_the_plugin_goes_by(rates, kind, word, sales):
-    runs = [mining_sales.Taught(NOON + timedelta(days=number), 1, word, rate * 1_000, 1_000, sales) for number, rate in enumerate(rates)]
+    runs = [mining_sales.Taught(NOON + timedelta(days=number), 1, "Example Power", word, rate * 1_000, 1_000, sales) for number, rate in enumerate(rates)]
     visits = [mining.Visit(float(number), 1, kind, rate * 1_000, 1_000, sales) for number, rate in enumerate(rates)]
-    found = mining_sales.rate_of([*runs, mining_sales.Taught(NOON, 1, "anothers" if word == "free" else "free", 5, 5, 2)], word)
+    found = mining_sales.rate_of([*runs, mining_sales.Taught(NOON, 1, "Example Power", "anothers" if word == "free" else "free", 5, 5, 2),
+                                  *(mining_sales.Taught(NOON + timedelta(days=99), 1, "Other Power 1", word, 5, 5, 2) for _ in range(5))], "Example Power", word)
     assert (found.credits_a_merit if found else None) == mining.own_rate(visits, kind)
     if found:
         counted = rates[-mining.VISITS_COUNTED:]
@@ -143,7 +144,7 @@ def test_the_migration_creates_one_table_with_an_index_and_touches_no_row():
     code = "\n".join(line.split("--", 1)[0] for line in text.splitlines())
     statements = [" ".join(part.split())[:26] for part in re.sub(r"'(?:[^']|'')*'", "''", code).split(";") if part.strip()]
     assert statements == ["BEGIN", "SET LOCAL lock_timeout = '", "CREATE TABLE IF NOT EXISTS", "CREATE INDEX IF NOT EXISTS", "COMMENT ON TABLE v3_privat",
-                          "COMMENT ON INDEX v3_priva", "COMMIT"]
+                          "COMMENT ON INDEX v3_privat", "COMMIT"]
     assert re.findall(r"\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP|ALTER|SELECT)\b", code) == ["DELETE"] and "ON DELETE CASCADE" in code
 
 
@@ -241,13 +242,13 @@ def test_the_real_run_comes_back_as_it_was_sold(site):
     run, = runs["runs"]
     sales = run.pop("sales")
     del run["commander"]
-    assert run == {"docked_at": "2026-03-02T13:37:42Z", "system": {"id64": str(SOL), "name": "Sol"}, "market_id": "1", "station": "Example Port",
+    assert run == {"docked_at": "2026-03-02T13:37:42Z", "journal_fid": MY_FID, "system": {"id64": str(SOL), "name": "Sol"}, "market_id": "1", "station": "Example Port",
                    "power": "Example Power", "rank": 12, "stood": "hard-pressed", "holder": "Example Power", "state": "Stronghold", "done_for": 30_000,
                    "done_against": 30_000, "tons": tons, "credits": credits_, "merits": merits, "credits_a_merit": round(credits_ / merits)}
     assert [(one["at"], one["good"], one["tons"], one["credits"], one["price"], one["merits"], one["came_from"], one["mined_in"]) for one in sales] == [
         (line["timestamp"], line["Type"], line["Count"], line["TotalSale"], line["SellPrice"], gave, "mined", {"id64": str(SOL), "name": "Sol"})
         for line, gave in zip(SALES, GAVE, strict=True)]
-    rate = {"stood": "hard-pressed", "credits_a_merit": round(credits_ / merits), "least": round(credits_ / merits), "most": round(credits_ / merits),
+    rate = {"power": "Example Power", "stood": "hard-pressed", "credits_a_merit": round(credits_ / merits), "least": round(credits_ / merits), "most": round(credits_ / merits),
             "runs": 1, "newest_at": "2026-03-02T13:37:42Z"}
     assert rates == {"ready": True, "rates": [rate], "here": [{**rate, "system_id64": str(SOL)}]}
 
@@ -331,8 +332,8 @@ def test_the_runs_come_in_parts_and_two_commanders_docked_at_one_moment_stay_tog
             if before is None:
                 return parts
     first = site(scenario)
-    assert [[(day, many) for day, many, _ in part] for part in first] == [[("07", 2), ("06", 2)], [("05", 2), ("05", 1)], [("04", 2)]] \
-        or [[(day, many) for day, many, _ in part] for part in first] == [[("07", 2), ("06", 2)], [("05", 1), ("05", 2)], [("04", 2)]]
+    assert [[(day, many) for day, many, _ in part] for part in first] == [[("10", 2), ("09", 2)], [("08", 2), ("08", 1)], [("07", 2)]] \
+        or [[(day, many) for day, many, _ in part] for part in first] == [[("10", 2), ("09", 2)], [("08", 1), ("08", 2)], [("07", 2)]]
     assert "Test Commander Two" in {who for part in first for _, _, who in part}
 
 
@@ -342,19 +343,24 @@ def test_the_rates_are_by_how_the_system_stood_and_for_each_system(site):
     free, other = {"holder": None, "state": "Unoccupied", "system": 2}, {"holder": "Other Power 1", "system": 3, "mined_in": 3}
 
     async def scenario(at):
-        for day, rate, kind in ((0, 2_600, pressed), (1, 2_500, pressed), (-1, 9_000, pressed), (0, 4_000, ahead), (1, 4_200, {**ahead, "system": 2, "mined_in": 2}),
-                                (0, 1_500, free), (0, 2_000, other), (-2, 9_999, {"done_against": 5_000})):
-            await at.kept(a_run(day + (0.01 if kind is not pressed else 0) + (0.01 if kind is other else 0), sales=2, rate=rate, **kind))
+        for number, (day, rate, kind) in enumerate(((0, 2_600, pressed), (1, 2_500, pressed), (-1, 9_000, pressed), (0, 4_000, ahead), (1, 4_300, {**ahead, "system": 2, "mined_in": 2}),
+                                (0, 1_500, free), (0, 1_700, {"power": "Other Power 1", "holder": "Other Power 1"}), (0, 2_000, other), (-2, 9_999, {"done_against": 5_000}))):
+            # No two at one moment: those would be one run.
+            await at.kept(a_run(day + number / 100, sales=2, rate=rate, **kind))
         # Arrived on the week's first day, Thursday at 7 until Friday at 7: it is not known how it stood, and teaches nothing.
         thursday = datetime(2026, 3, 5, 7, tzinfo=timezone.utc)
         for seen in (thursday, thursday + timedelta(hours=23), thursday - timedelta(hours=1)):
             await at.kept(a_run(1.9, sales=2, rate=77, seen_at=stamp(seen), docked_at=stamp(thursday + timedelta(hours=24 + seen.hour)), at=stamp(thursday + timedelta(hours=49 + seen.hour))))
         return await at.ask(RATES)
     told = site(scenario)
+    # What was learnt while pledged to another power stands by itself.
+    for part in ("rates", "here"):
+        assert [(one["stood"], one["credits_a_merit"]) for one in told[part] if one["power"] == "Other Power 1"] == [("hard-pressed", 1_700)]
+        told[part] = [one for one in told[part] if one["power"] == "Example Power"]
     assert {one["stood"]: (one["credits_a_merit"], one["runs"]) for one in told["rates"]} == {
         "hard-pressed": (2_600, 3), "well-ahead": (4_000, 2), "free": (1_500, 1), "anothers": (2_000, 1)}
     assert {(one["system_id64"], one["stood"]): one["credits_a_merit"] for one in told["here"]} == {
-        ("1", "hard-pressed"): 2_600, ("1", "well-ahead"): 4_000, ("2", "well-ahead"): 4_200, ("2", "free"): 1_500, ("3", "anothers"): 2_000}
+        ("1", "hard-pressed"): 2_600, ("1", "well-ahead"): 4_000, ("2", "well-ahead"): 4_300, ("2", "free"): 1_500, ("3", "anothers"): 2_000}
     newest = [one["newest_at"] for one in told["here"]]
     assert newest == sorted(newest, reverse=True)
 
@@ -369,7 +375,7 @@ def test_of_each_member_the_newest_so_many_stay(site, monkeypatch):
             await at.kept(a_run(day))
         mine, theirs = await at.ask(RUNS), await at.ask(RUNS, who="theirs")
         return [run["docked_at"][8:10] for run in mine["runs"]], theirs["all"]["sales"]
-    assert site(scenario) == (["09", "08", "07"], 1)
+    assert site(scenario) == (["12", "11", "10"], 1)
 
 
 @pytest.mark.db

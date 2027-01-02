@@ -6615,6 +6615,10 @@ export type MiningPort = {
  */
 export type MiningRate = {
     /**
+     * Power
+     */
+    power: string;
+    /**
      * Stood
      */
     stood: 'hard-pressed' | 'well-ahead' | 'free' | 'anothers';
@@ -6644,6 +6648,10 @@ export type MiningRate = {
  * MiningRateHere
  */
 export type MiningRateHere = {
+    /**
+     * Power
+     */
+    power: string;
     /**
      * Stood
      */
@@ -6718,6 +6726,10 @@ export type MiningRun = {
      * Docked At
      */
     docked_at: string;
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
     /**
      * Commander
      */

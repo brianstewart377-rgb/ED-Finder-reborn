@@ -396,8 +396,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     # stops a member has sent to EDMC, 057 what a member marks, 059 the trips
     # they are planning, 060 a list of stops for each commander and 063 what each
     # of a member's PCs sends.
-    assert about["tables"] == 50 and about["schemas"] == ["v3_identity", "v3_private"]
-    assert "50 tables" in said
+    assert about["tables"] == 51 and about["schemas"] == ["v3_identity", "v3_private"]
+    assert "51 tables" in said
     # What the listener has gathered: the station sightings and, since 042, the
     # three about planets, since 055 when each station was last seen and since 061
     # what it had in stock, and since 062 who runs members' systems. One table more there is filled by migration 030.
@@ -621,7 +621,7 @@ def test_a_backup_that_is_not_what_was_written_is_no_backup(kit, capsys, monkeyp
         # A small backup's tables are counted as it is read. Where the changed byte lies,
         # which moves with every new table, decides whether one of them is missing from
         # that count or the file cannot be read: either is a right refusal.
-        refusals.append("FAILED: the backup holds 49 tables, and the database has 50 there")
+        refusals.append("FAILED: the backup holds 50 tables, and the database has 51 there")
     assert code == 1 and any(one in said for one in refusals), said
     assert noticed and not any(noticed)
     assert kit.names(kind) == []
@@ -890,7 +890,7 @@ def test_the_list_of_drives_is_read_for_the_backup_folder_only(tmp_path):
 def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
-    assert "The small backup: 50 tables (v3_identity, v3_private)." in said and "READY." in said
+    assert "The small backup: 51 tables (v3_identity, v3_private)." in said and "READY." in said
     assert "And in it, what the listener has gathered: 7 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)

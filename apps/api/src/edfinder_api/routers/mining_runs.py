@@ -59,7 +59,8 @@ class MiningRun(_Model):
     """What one commander sold in one docking."""
 
     docked_at: datetime
-    # By name; None where the site has none for them.
+    # By the journal's number, and by name; None where the site has none for them.
+    journal_fid: str
     commander: str | None
     system: MinedIn
     market_id: str
@@ -100,6 +101,8 @@ class MyMiningRuns(_Model):
 
 
 class MiningRate(_Model):
+    # The power they were pledged to: a rate learnt under one says nothing of another.
+    power: str
     stood: Literal["hard-pressed", "well-ahead", "free", "anothers"]
     # The middle one of the newest runs, and the least and the most of them.
     credits_a_merit: int = Field(ge=0)
@@ -115,7 +118,7 @@ class MiningRateHere(MiningRate):
 
 class MyMiningRates(_Model):
     ready: bool
-    # By how the system stood. One that is not here they have no sure sale of.
+    # By the power and how the system stood. One that is not here they have no sure sale of.
     rates: list[MiningRate]
     # The same in each system they sold in, the newest first: it goes before the one above there.
     here: list[MiningRateHere]
@@ -133,7 +136,7 @@ def _run(sales: list[mining_sales.Text], names: dict[int, str]) -> MiningRun:
     paid = [sale for sale in sales if sale["merits"]]
     merits = sum(sale["merits"] for sale in paid)
     return MiningRun(
-        docked_at=first["docked_at"], commander=first["commander"],
+        docked_at=first["docked_at"], journal_fid=first["journal_fid"], commander=first["commander"],
         system=MinedIn(id64=str(first["system_id64"]), name=names.get(first["system_id64"])),
         market_id=str(first["market_id"]), station=first["station_name"], power=first["power"],
         rank=max((sale["power_rank"] for sale in sales if sale["power_rank"] is not None), default=None),
@@ -190,7 +193,7 @@ async def get_my_mining_rates(request: Request, response: Response,
     response.headers.update(PRIVATE)
 
     def said(rate: mining_sales.Rate) -> dict[str, Any]:
-        return {"stood": rate.stood, "credits_a_merit": rate.credits_a_merit, "least": rate.least, "most": rate.most, "runs": rate.runs,
+        return {"power": rate.power, "stood": rate.stood, "credits_a_merit": rate.credits_a_merit, "least": rate.least, "most": rate.most, "runs": rate.runs,
                 "newest_at": rate.newest_at}
 
     async def ask(conn: asyncpg.Connection) -> MyMiningRates:
