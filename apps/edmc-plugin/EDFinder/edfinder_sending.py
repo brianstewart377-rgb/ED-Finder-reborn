@@ -28,10 +28,11 @@ if TYPE_CHECKING:
     from edfinder_bank import Banks
     from edfinder_carriers import Carriers
     from edfinder_life import Life
+    from edfinder_mined import MinedSales
     from edfinder_missed import Taken
     from edfinder_target import NextTarget
 
-VERSION = "0.26.0"
+VERSION = "0.27.0"
 _VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
@@ -267,8 +268,9 @@ class Sender:
         self.carriers: "Optional[Carriers]" = None
         # And how long the bank of each lasts, for this PC alone.
         self.banks: "Optional[Banks]" = None
-        # edfinder_mining.py's, told every line of the one who plays: nothing of it is sent.
+        # edfinder_mining.py's, told every line of the one who plays; and what of it is sent, where the member has chosen that.
         self.mining: Any = None
+        self.mined: "Optional[MinedSales]" = None
         self.explored: "deque[Exploration]" = deque()
         # A batch on its way: sent again as it was until the site has answered.
         self.explore_batch: Optional[ExplorationBatch] = None
@@ -314,8 +316,11 @@ class Sender:
     def stuck(self) -> int:
         """How many lines wait because they could not be sent; 0 while all goes as it should."""
         if self.held or self.key_refused or self.failures or self.explore_failures:
-            return len(self.items) + len(self.explored)
-        return 0
+            return len(self.items) + len(self.explored) + self.mined_left()
+        return self.mined_left() if self.mined is not None and self.mined.failures else 0
+
+    def mined_left(self) -> int:
+        return len(self.mined.waiting) if self.mined is not None else 0
 
     # Called from EDMC's main thread, or from the past-journals thread.
     def add(self, fid: str, event: dict, docked: Optional[dict]) -> None:
@@ -337,6 +342,8 @@ class Sender:
         self.places_told = {}
         self.exploring()
         self.telling_carrier()
+        if self.mined is not None:
+            self.mined.wanted()
         self.site_is_back()
 
     def site_is_back(self) -> None:
@@ -345,6 +352,8 @@ class Sender:
         self.place_not_before = self.explore_not_before = 0.0
         self.place_problem = self.explore_problem = None
         self.explore_no_address = False
+        if self.mined is not None:
+            self.mined.site_is_back()
         self.again.set()
         self.wake.set()
 
@@ -438,6 +447,8 @@ class Sender:
             number, line = self.past_last
             if (self.items and self.items[0][0] <= number) or any(one is line for one in self.explored):
                 return
+            if self.mined is not None and self.mined.past:
+                return
             self.past_last = None
         text = "Done: %s new line%s sent" % ("{:,}".format(self.past_new), "" if self.past_new == 1 else "s")
         left = self.past_left
@@ -504,7 +515,7 @@ class Sender:
         key, site = self.settings()
         with self.lock:
             waiting = list(self.items)
-        if not waiting and not self.places_waiting() and not self.exploration_due():
+        if not waiting and not self.places_waiting() and not self.exploration_due() and not self.mined_due():
             return
         if not key or self.key_refused or not safe_address(site):
             # Kept until the key (or the address) is put right, and said, so
@@ -518,6 +529,11 @@ class Sender:
         if self.send_events(waiting, key, site):
             self.send_places(key, site)
             self.send_exploration(key, site)
+            if self.mined is not None:
+                self.mined.send(self, key, site)
+
+    def mined_due(self) -> bool:
+        return self.mined is not None and self.mined.due(self.clock())
 
     def exploration_wait(self) -> Optional[float]:
         """The seconds until a batch of exploration is to go; None when there
@@ -680,7 +696,7 @@ class Sender:
     def went(self) -> str:
         """What the window says when something was taken: "All sent 22:41" while every box is ticked and
         nothing waits, else "Sent 22:41"; and of past journals how much is still to go."""
-        waiting = len(self.items) + len(self.explored)
+        waiting = len(self.items) + len(self.explored) + self.mined_left()
         if waiting and (self.reading_past or self.past_last is not None):
             return "Sending past journals: %s line%s to go" % ("{:,}".format(waiting), "" if waiting == 1 else "s")
         everything = all(box is not None and box.on() for box in (self.choice, self.explore, self.carrier))

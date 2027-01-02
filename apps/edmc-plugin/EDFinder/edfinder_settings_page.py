@@ -14,28 +14,33 @@ from typing import Any
 
 import edfinder_wiring as wiring
 from edfinder_choices import (
-    COPY_NEXT, COPY_NEXT_SHORT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_SHORT, DRAW_WAY, DRAW_WAY_SHORT, KEY_SETTING, LOOK_FOR, MAP_FROM,
-    NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
-    SITE_SETTING, SMALL_UNDER, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
-from edfinder_mining import MINING_BOX, MINING_MEANS, ROCKS_WORDS
+    COPY_NEXT, COPY_NEXT_SHORT, DISTANCE_MAX, DISTANCE_SETTING, DISTANCE_USUAL, DRAW_HERE, DRAW_HERE_SHORT, DRAW_WAY, DRAW_WAY_SHORT, KEY_SETTING, LOOK_FOR, MAP_FROM, MAP_USUAL,
+    NEWER_LINE, NO_OVERLAY, ONLY_YOU, RANGE_SETTING, SAVE, SEND_EXPLORATION, SEND_EXPLORATION_SHORT, SEND_MINED, SEND_MINED_SHORT, SHOW_TARGET, SHOW_TARGET_SHORT,
+    SITE_SETTING, SMALL_UNDER, SMALL_USUAL, TELL_CARRIER, TELL_CARRIER_SHORT, TELL_PLACE, TELL_PLACE_SHORT, WHAT_IS_SENT, in_full)
+from edfinder_mining import MINING_BOX, MINING_MEANS, ROCKS_USUAL, ROCKS_WORDS
 from edfinder_sending import ADDRESS, VERSION, safe_address
-from edfinder_srv import LOW_WORDS as SRV_LOW, RED_WORDS as SRV_RED, WARN as SRV_WARN
+from edfinder_srv import LOW_SHOWN as SRV_LOW, RED_SHOWN as SRV_RED, WARN as SRV_WARN, WHEN_WORDS as SRV_WHEN
 from edfinder_window import _open_account_page, _queue_past_journals, _say_in_prefs, _show_planets, _show_this_pc, explore_chosen
 from edfinder_wiring import (
     DEFAULT_SITE, _carrier_choice, _choice, _config, _copy_choice, _explore_choice, _last_fid, _post, _settings,
-    _map_choice, _small_choice, _target_choice, _taken, _tell, _ui, scaled)
+    _map_choice, _mined_choice, _small_choice, _target_choice, _taken, _tell, _ui, scaled)
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 
 # EDMC's settings do not scroll, and OK is at the foot of them, below the tallest plugin's
-# tab: this one stays short, and has a Save of its own at the top.
+# tab: this one stays short, and has a Save of its own at the top. Where it is higher than the screen
+# has room for all the same, it scrolls (_that_scrolls).
 WIDE = 700
+# What else stands on the screen: EDMC's row of tabs and its OK, the window's title and Windows' task bar.
+AROUND = 190
+# How far one step of the wheel goes, and the least that is shown of the tab.
+STEP, LEAST = 40, 300
 # Where the stops are asked for (route.py): with the key alone it says whether that is right.
 STOPS_ADDRESS = "/api/v1/plugin/route"
 # The one plain line under the SRV's box, with an overlay plugin there and without one.
 SRV_SHORT = "In EDMC's main window. Nothing is sent."
-# In one row, by the first words of that box: EDMC's settings do not scroll.
+# In one row, by the first words of that box.
 SRV_SHORT_OVER = "In EDMC's main window and over the game, also with \"Draw what to do here\" unticked. Nothing is sent."
 # The SRV's box in the line that says what was saved: its own first words, which have no comma in them.
 SRV_SAVED = SRV_WARN.split(",")[0]
@@ -45,7 +50,7 @@ MINING_SHORT_OVER = "In EDMC's main window, and over the game with \"Draw what t
 # Every box of the tab, in its order, with its words in "Saved ... Ticked:" (_save_all). A test holds
 # that every box of the tab is here (tests/test_plugin_settings_tab.py).
 BOXES = {"place_var": TELL_PLACE, "carrier_var": TELL_CARRIER, "explore_var": SEND_EXPLORATION, "target_var": SHOW_TARGET,
-         "copy_var": COPY_NEXT, "over_var": DRAW_HERE, "way_var": DRAW_WAY.split(":")[0], "mining_var": MINING_BOX.split(":")[0], "srv_var": SRV_SAVED}
+         "copy_var": COPY_NEXT, "over_var": DRAW_HERE, "way_var": DRAW_WAY.split(":")[0], "mining_var": MINING_BOX.split(":")[0], "mined_var": SEND_MINED, "srv_var": SRV_SAVED}
 
 
 def _tidy_up(_event: Any = None) -> None:
@@ -57,15 +62,79 @@ def _tidy_up(_event: Any = None) -> None:
         frame.after(1000, gc.collect)
 
 
+def _wheel(event: Any) -> int:
+    """How many steps down: Windows says 120 for one step up, and X has a button for each way."""
+    if event.num in (4, 5):
+        return -1 if event.num == 4 else 1
+    return -round(event.delta / 120) or (-1 if event.delta > 0 else 1)
+
+
+def _that_scrolls(parent: Any, fill: Any) -> Any:
+    """A frame that holds what ``fill`` makes in it. As high as that, and no higher than the screen has room for: then there is a
+    bar beside it and the wheel moves it. With letters half as large again and an overlay OK stood below a screen of 1,080."""
+    import tkinter as tk
+    from tkinter import ttk
+    import myNotebook as nb  # EDMC's
+    outer = nb.Frame(parent)
+    outer.columnconfigure(0, weight=1)
+    outer.rowconfigure(0, weight=1)
+    ground = ttk.Style().lookup(outer.cget("style") or outer.winfo_class(), "background")
+    canvas = tk.Canvas(outer, highlightthickness=0, borderwidth=0, yscrollincrement=1, **({"background": ground} if ground else {}))
+    canvas.grid(row=0, column=0, sticky=tk.NSEW)
+    bar = ttk.Scrollbar(outer, orient=tk.VERTICAL, command=canvas.yview)
+    canvas.configure(yscrollcommand=bar.set)
+    frame = fill(canvas)
+    inside = canvas.create_window(0, 0, window=frame, anchor=tk.NW)
+    room = max(scaled(outer, LEAST), outer.winfo_screenheight() - scaled(outer, AROUND))
+
+    def fit(_event: Any = None) -> None:
+        """Again whenever a line in it grows, or EDMC's window does."""
+        wide, high = frame.winfo_reqwidth(), frame.winfo_reqheight()
+        canvas.configure(width=wide, height=min(high, room), scrollregion=(0, 0, wide, high))
+        shown = canvas.winfo_height() if canvas.winfo_ismapped() else min(high, room)
+        canvas.itemconfigure(inside, width=max(wide, canvas.winfo_width()), height=max(high, shown))
+        if high > shown:
+            bar.grid(row=0, column=1, sticky=tk.NS)
+        else:
+            bar.grid_remove()
+            canvas.yview_moveto(0)
+
+    def roll(event: Any) -> None:
+        if bar.winfo_ismapped():
+            canvas.yview_scroll(_wheel(event) * scaled(outer, STEP), tk.UNITS)
+
+    def told(widget: Any) -> None:
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            widget.bind(event, roll, add="+")
+        for one in widget.winfo_children():
+            told(one)
+    told(canvas)
+    frame.bind("<Configure>", fit, add="+")
+    canvas.bind("<Configure>", fit, add="+")
+    fit()
+    return outer
+
+
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
+    def fill(inside: Any) -> Any:
+        return _the_tab(inside, cmdr, is_beta)
+    try:
+        tab = _that_scrolls(parent, fill)
+    except Exception as failure:  # noqa: BLE001 - a tab that does not scroll is better than none
+        logger.info("ED-Finder: the settings cannot scroll here: %r", failure)
+        tab = fill(parent)
+    # EDMC makes every plugin's tab when its settings open, and OK is for all of them: this one has been looked at once it comes on
+    # the screen. Asked of the outermost: what is in the part that scrolls counts as shown from the start.
+    _ui["tab_seen"] = False
+    tab.bind("<Map>", lambda _event: _ui.update(tab_seen=True))
+    return tab
+
+
+def _the_tab(parent: Any, cmdr: str, is_beta: bool) -> Any:
     import tkinter as tk
     import myNotebook as nb  # EDMC's
     frame, wide = nb.Frame(parent), scaled(parent, WIDE)
     frame.columnconfigure(1, weight=1)
-    # EDMC makes every plugin's tab when its settings open, and OK is for all of them:
-    # this one has been looked at once it comes on the screen.
-    _ui["tab_seen"] = False
-    frame.bind("<Map>", lambda _event: _ui.update(tab_seen=True))
     frame.bind("<Destroy>", _tidy_up)
     key, site = _settings()
     _ui["key_var"] = tk.StringVar(value=key)
@@ -96,6 +165,18 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         _ui[name] = tk.IntVar(value=1 if on else 0)
         nb.Checkbutton(frame, text=text, variable=_ui[name]).grid(row=row, column=0, columnspan=across, sticky=tk.W, padx=10, pady=(3, 0))
 
+    def figures(row: int, words: str, *boxes: "tuple[str, str, str]", padx: Any = 10, width: int = 7) -> None:
+        """One line with a box at each {} of the words. ``boxes``: the name of each, what they typed, and the usual, which stands there
+        where they typed nothing."""
+        line = nb.Frame(frame)
+        line.grid(row=row, column=0, columnspan=2, sticky=tk.W, padx=padx, pady=(3, 0))
+        for number, part in enumerate(words.split("{}")):
+            if number:
+                name, typed, usual = boxes[number - 1]
+                _ui[name] = tk.StringVar(value=typed or usual)
+                nb.EntryMenu(line, textvariable=_ui[name], width=width).grid(row=0, column=2 * number - 1, sticky=tk.W, padx=4)
+            nb.Label(line, text=part.strip()).grid(row=0, column=2 * number, sticky=tk.W)
+
     box(5, "place_var", TELL_PLACE, _choice().on())
     means(6, TELL_PLACE_SHORT)
     box(7, "carrier_var", TELL_CARRIER, _carrier_choice().on())
@@ -123,65 +204,53 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     means(15, COPY_NEXT_SHORT)
     # For the planets in EDMC's window and over the game: it sends nothing. It is no part of the copying
     # above it, so it begins at the edge as the boxes do, and says what it is about.
-    _ui["small_var"] = tk.StringVar(value=_small_choice().typed())
-    small = nb.Frame(frame)
-    small.grid(row=16, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
-    nb.Label(small, text=SMALL_UNDER).grid(row=0, column=0, sticky=tk.W)
-    nb.EntryMenu(small, textvariable=_ui["small_var"], width=7).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
-    _ui["map_var"] = tk.StringVar(value=_map_choice().typed())
-    nb.Label(small, text=MAP_FROM).grid(row=1, column=0, sticky=tk.W)
-    nb.EntryMenu(small, textvariable=_ui["map_var"], width=7).grid(row=1, column=1, sticky=tk.W, padx=(6, 0))
+    figures(16, SMALL_UNDER, ("small_var", _small_choice().typed(), str(SMALL_USUAL)))
+    figures(17, MAP_FROM, ("map_var", _map_choice().typed(), str(MAP_USUAL)))
     _ui["over_var"] = None
     if wiring._over is not None and wiring._over.there():
-        box(17, "over_var", DRAW_HERE, wiring._over.on(), 1)
+        box(18, "over_var", DRAW_HERE, wiring._over.on(), 1)
         where = nb.Button(frame, text="Where on the screen", command=lambda: _where_on_the_screen(where))
-        where.grid(row=17, column=1, sticky=tk.W, padx=10, pady=(3, 0))
+        where.grid(row=18, column=1, sticky=tk.W, padx=10, pady=(3, 0))
     if _ui["over_var"] is None:
         # No box is above it: it stands at the edge, by itself, and not as if it were about the planets' figure.
         nb.Label(frame, text=NO_OVERLAY, justify=tk.LEFT, wraplength=wide).grid(
-            row=18, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+            row=19, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     else:
-        means(18, DRAW_HERE_SHORT)
+        means(19, DRAW_HERE_SHORT)
     _ui["solid_var"] = None
     if _ui["over_var"] is not None:
         # For EDMCModernOverlay's panels: the older overlay has plain lines and no ground.
-        _ui["solid_var"] = tk.StringVar(value=wiring._over.solid_typed())
-        solid = nb.Frame(frame)
-        solid.grid(row=19, column=0, columnspan=2, sticky=tk.W, padx=(30, 10), pady=(3, 0))
-        nb.Label(solid, text=wiring._over.solid_words).grid(row=0, column=0, sticky=tk.W)
-        nb.EntryMenu(solid, textvariable=_ui["solid_var"], width=7).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+        figures(20, wiring._over.solid_words, ("solid_var", wiring._over.solid_typed(), wiring._over.solid_usual), padx=(30, 10))
         # What stands in the way of the panel, or when it was last sent: so that nobody has to read EDMC's log.
         state = nb.Label(frame, text="", justify=tk.LEFT, wraplength=wide)
-        state.grid(row=20, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
+        state.grid(row=21, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
         _say_over(state)
     _ui["way_var"] = None
     if _ui["over_var"] is not None and wiring._over.way is not None:
-        box(21, "way_var", DRAW_WAY, wiring._over.way.ticked())
-        means(22, DRAW_WAY_SHORT)
-    _ui["mining_var"] = None
+        box(22, "way_var", DRAW_WAY, wiring._over.way.ticked())
+        means(23, DRAW_WAY_SHORT)
+    _ui["mining_var"] = _ui["mined_var"] = None
     if wiring._mining is not None:
-        box(23, "mining_var", MINING_BOX, wiring._mining.on())
-        means(24, MINING_SHORT if _ui["over_var"] is None else MINING_SHORT_OVER)
-        _ui["rocks_var"] = tk.StringVar(value=wiring._mining.rocks_typed())
-        rocks = nb.Frame(frame)
-        rocks.grid(row=25, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
-        nb.Label(rocks, text=ROCKS_WORDS).grid(row=0, column=0, sticky=tk.W)
-        nb.EntryMenu(rocks, textvariable=_ui["rocks_var"], width=30).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+        box(24, "mining_var", MINING_BOX, wiring._mining.on())
+        means(25, MINING_SHORT if _ui["over_var"] is None else MINING_SHORT_OVER)
+        figures(26, ROCKS_WORDS, ("rocks_var", wiring._mining.rocks_typed(), ROCKS_USUAL), padx=(30, 10), width=24)
+        # A box of its own: what is said on this PC needs none of it sent.
+        box(27, "mined_var", SEND_MINED, _mined_choice().on())
+        means(28, SEND_MINED_SHORT)
     _ui["srv_var"] = None
     if wiring._srv is not None:
         # On this PC only, and with or without an overlay: EDMC's window says it too. Its two figures are
         # on a row of their own, set in: beside the box they made the settings 1,052 pixels wide.
-        box(26, "srv_var", SRV_WARN, wiring._srv.on())
-        means(27, SRV_SHORT if _ui["over_var"] is None else SRV_SHORT_OVER)
-        _ui["srv_low_var"] = tk.StringVar(value=wiring._srv.low_typed())
-        low = nb.Frame(frame)
-        low.grid(row=28, column=0, columnspan=2, sticky=tk.W, padx=(30, 10))
-        nb.Label(low, text=SRV_LOW).grid(row=0, column=0, sticky=tk.W)
-        nb.EntryMenu(low, textvariable=_ui["srv_low_var"], width=5).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
-        _ui["srv_red_var"] = tk.StringVar(value=wiring._srv.red_typed())
-        nb.Label(low, text=SRV_RED).grid(row=0, column=2, sticky=tk.W, padx=(12, 0))
-        nb.EntryMenu(low, textvariable=_ui["srv_red_var"], width=5).grid(row=0, column=3, sticky=tk.W, padx=(6, 0))
+        box(29, "srv_var", SRV_WARN, wiring._srv.on())
+        means(30, SRV_SHORT if _ui["over_var"] is None else SRV_SHORT_OVER)
+        figures(31, SRV_WHEN, ("srv_low_var", wiring._srv.low_typed(), SRV_LOW), ("srv_red_var", wiring._srv.red_typed(), SRV_RED), padx=(30, 10), width=5)
     return frame
+
+
+def _typed(name: str, usual: str) -> str:
+    """What they typed in a box with a figure: nothing where the usual one stands there, so that a later change of ours reaches them."""
+    text = _ui[name].get().strip()
+    return "" if text.casefold() == usual.casefold() else text
 
 
 OVER_STATE_EVERY_MS = 1000
@@ -272,9 +341,9 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         _copy_choice().choose(bool(_ui["copy_var"].get()))
     if _ui.get("map_var") is not None:
         # Before the planets are shown again below.
-        _map_choice().choose(_ui["map_var"].get())
+        _map_choice().choose(_typed("map_var", str(MAP_USUAL)))
     if _ui.get("small_var") is not None:
-        _small_choice().choose(_ui["small_var"].get())
+        _small_choice().choose(_typed("small_var", str(SMALL_USUAL)))
         # The planets in the window say it at once; those over the game when they are next drawn.
         _show_planets()
     if _ui.get("over_var") is not None and bool(_ui["over_var"].get()) != wiring._over.on():
@@ -283,14 +352,14 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
     if _ui.get("way_var") is not None and bool(_ui["way_var"].get()) != wiring._over.way.ticked():
         wiring._over.way.choose(bool(_ui["way_var"].get()))
     if _ui.get("solid_var") is not None and wiring._over is not None:
-        wiring._over.choose_solid(_ui["solid_var"].get())
+        wiring._over.choose_solid(_typed("solid_var", wiring._over.solid_usual))
     if _ui.get("mining_var") is not None and wiring._mining is not None:
         wiring._mining.choose(bool(_ui["mining_var"].get()))
-        wiring._mining.choose_rocks(_ui["rocks_var"].get())
+        wiring._mining.choose_rocks(_typed("rocks_var", ROCKS_USUAL))
         # What of it can be used is what stays in the box.
-        _ui["rocks_var"].set(wiring._mining.rocks_typed())
+        _ui["rocks_var"].set(wiring._mining.rocks_typed() or ROCKS_USUAL)
     if _ui.get("srv_var") is not None and wiring._srv is not None:
-        wiring._srv.choose(bool(_ui["srv_var"].get()), _ui["srv_low_var"].get(), _ui["srv_red_var"].get())
+        wiring._srv.choose(bool(_ui["srv_var"].get()), _typed("srv_low_var", SRV_LOW), _typed("srv_red_var", SRV_RED))
         if wiring._over is not None and wiring._over.begun:
             # Its warning is drawn over the game with "Draw what to do here" unticked too.
             wiring._over.begin()
@@ -298,6 +367,8 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
         _choice().choose(bool(_ui["place_var"].get()))
     if _ui.get("carrier_var") is not None:
         _carrier_choice().choose(bool(_ui["carrier_var"].get()))
+    if _ui.get("mined_var") is not None:
+        _mined_choice().choose(bool(_ui["mined_var"].get()))
     if _ui.get("explore_var") is not None:
         explore_chosen(bool(_ui["explore_var"].get()), seen=bool(_ui.get("tab_seen")))
     if _ui.get("target_var") is not None:

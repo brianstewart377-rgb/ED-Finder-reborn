@@ -139,8 +139,8 @@ def test_with_the_boxes_empty_a_scorpion_is_low_at_0_22_and_nearly_gone_at_0_05(
     assert car.now().kind == srv.LOW
     car.say(status(tonnes=0.05))
     assert car.now().kind == srv.NEARLY
-    # The settings say which shares count while a box is empty: these two readings, of 0.45.
-    assert srv.LOW_WORDS == "Low under, % of a tank (empty: 49)" and srv.RED_WORDS == "Nearly gone under, % (empty: 11)"
+    # The settings show which shares count while nothing is typed: these two readings, of 0.45.
+    assert (srv.LOW_SHOWN, srv.RED_SHOWN) == ("49", "11") and srv.WHEN_WORDS == "Warn me at {} % fuel, and in red at {} %"
 
 
 def test_the_count_when_the_shields_drop_goes_by_the_same_0_05(car):

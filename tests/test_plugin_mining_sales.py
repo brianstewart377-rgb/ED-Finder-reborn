@@ -274,7 +274,7 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
     # Nothing is known yet of a quiet one, and between the two their own stands beside the measured one.
     assert foretold(tmp_path, one, quiet)[1].startswith("Well ahead this week: likely pays least. 1 merit for 4,100 credits.")
     between = system(6, "Lave", 9.0, PowerplayStateUndermining=5_000)
-    assert foretold(tmp_path, one, between)[1] == "Whether it is hard pressed is not known: 1 merit for 2,500 to 4,100 credits, by your own sales."
+    assert foretold(tmp_path, one, between)[1] == "1 merit for 2,500 credits if hard pressed this week, 4,100 if well ahead. By your own sales."
     sells(one, quiet, 500)
     sells(one, other, 1_000)
     assert foretold(tmp_path, one, quiet)[1] == "By your own sales here: 1 merit for 4,000 credits."
@@ -292,7 +292,7 @@ def test_their_own_sales_take_the_place_of_the_measured_figures(tmp_path):
 def test_what_is_sold_on_the_weeks_first_day_is_kept_as_neither(tmp_path):
     """What was done for the system begins at nothing on Thursday: the share of what is for and against it says nothing then."""
     change = mining.seconds_of("2026-03-05T07:00:00Z")
-    for hours, kept, said in ((12, None, "Whether it is hard pressed is not known"), (25, "quiet", "Nothing done for it or against it this week: likely pays least")):
+    for hours, kept, said in ((12, None, "if hard pressed this week, 4,100 if well ahead"), (25, "quiet", "Nothing done for it or against it this week: likely pays least")):
         config = FakeConfig()
         one = Told(folder=tmp_path, config=config)
         one.now[0] = change + hours * 3600

@@ -70,7 +70,7 @@ YES, NO = "yes", "no"
 # How much of the game a panel's ground hides, of a hundred, as the member typed it; nothing for the
 # plugin's own figure. Kept on this PC like the rest, and sent nowhere.
 SOLID_SETTING = "edfinder_over_solid"
-SOLID_WORDS = "How solid the panel is, %% (empty: %d, 0: dark behind the words only, 100: hides the game)" % panels.SOLID_USUAL
+SOLID_WORDS = "Panel background: {} % (0 see-through, 100 solid)"
 LEFT, RIGHT = "left", "right"
 
 # The overlay's canvas, whatever size the game's window has.
@@ -135,7 +135,7 @@ NOT_WORKED_OUT = "ED-Finder could not work out the panel: %s"
 SWITCHED_OFF = "EDMCModernOverlay has %s switched off, so it draws none of it. To switch it on, type !ovr on in the game's chat"
 NO_GAME = "EDMC does not see the game running. Nothing is drawn until it does"
 NOT_RUNNING = "EDMCModernOverlay says that it is not running. Close EDMC and start it again"
-SENT = "Sent to the overlay at %s: %d pieces. If you see none of them, type !ovr status in the game's chat"
+SENT = "Drawn at %s. Nothing to see? Type !ovr status in the game's chat"
 NEEDS_THE_FIRST = "The second panel comes only with \"Draw what to do here over the game\" ticked, or the tracker's \"Draw it over the game\""
 NOT_SENT_YET = "Nothing has been sent to the overlay yet"
 MOVED = re.compile(r"(-?\d{1,2}),(-?\d{1,2})\Z")
@@ -366,7 +366,7 @@ class OverGame:
 
     on_setting, side_setting, moved_setting = ON_SETTING, SIDE_SETTING, MOVED_SETTING
     prefix, a_place, side_usual = PREFIX, Place, LEFT
-    solid_words = SOLID_WORDS
+    solid_words, solid_usual = SOLID_WORDS, str(panels.SOLID_USUAL)
 
     def __init__(self, tracker: Any, there: Callable[[], bool] = found, running: Callable[[], bool] = game_running,
                  clock: Callable[[], float] = time.monotonic):
@@ -839,8 +839,7 @@ class HereOverGame(OverGame):
         sent = [one.sent for one in drawing if one.sent is not None]
         if not sent:
             return NOT_SENT_YET
-        count, at = max(sent, key=lambda one: one[1])
-        return SENT % (at[:5], count)
+        return SENT % max(at for _, at in sent)[:5]
 
     def example(self) -> bool:
         return self.clock() < self.example_until
