@@ -10,7 +10,6 @@ import type {
 } from '$lib/api/client';
 import { NO_RATES, type OwnRates } from './my-rates';
 import {
-  isOwn,
   isLastWeeks,
   loadsOf,
   meritsFor,
@@ -58,12 +57,9 @@ export const OLD_AFTER_DAYS = 7;
 /** Further from the star than this is an evening's flight of its own. */
 export const FAR_LS = 100_000;
 /** A free system goes first only where it promises so many times what the power's own
- * gives: its figure is worked out, and the other is measured. */
+ * gives: its figure is worked out, and the other is measured. By the member's own sales in
+ * free ones it is the same: one run is one run. */
 export const FREE_FIRST_FROM = 1.25;
-/** Once they have sold in one, both are measured: then it goes first where it gives more. */
-export const OWN_FREE_FIRST_FROM = 1.01;
-const freeFrom = ({ rates }: Trip): number =>
-  isOwn(rates) ? OWN_FREE_FIRST_FROM : FREE_FIRST_FROM;
 
 const middle = ([low, high]: Merits): number => (low + high) / 2;
 
@@ -125,10 +121,9 @@ export const atCarrier = ({ port }: Trip): boolean =>
 export const isUnsure = (trip: Trip): boolean =>
   trip.old || !trip.load.holds || trip.reachOpen || atCarrier(trip);
 const behind = (trip: Trip): number => Number(isUnsure(trip));
-/** To compare by. What a free system promises is a guess, and counts for less, until
- * they have sold in one. */
+/** To compare by. A free system counts for less, by the same rule. */
 const worth = (trip: Trip): number =>
-  trip.free ? trip.merits[0] / freeFrom(trip) : middle(trip.merits);
+  trip.free ? trip.merits[0] / FREE_FIRST_FROM : middle(trip.merits);
 
 /** Of two rings that pay the same, the one that fills the hold sooner. */
 const RESERVES = ['Pristine', 'Major', 'Common', 'Low', 'Depleted'];
@@ -193,8 +188,7 @@ export function everyTrip(
 }
 
 /** THE RULE of what goes first: the power's own system, unless a free one promises at
- * least a quarter more merits than that can give at the best, or by their own sales in
- * free ones gives more. One that is not sure never
+ * least a quarter more merits than that can give at the best. One that is not sure never
  * passes one of ours that is, for all it promises. */
 export const freeGoesFirst = (
   ours: Trip | undefined,
@@ -202,7 +196,7 @@ export const freeGoesFirst = (
 ): boolean =>
   free !== undefined &&
   (ours === undefined ||
-    (free.merits[0] >= ours.merits[1] * freeFrom(free) &&
+    (free.merits[0] >= ours.merits[1] * FREE_FIRST_FROM &&
       standsBehind(free) <= standsBehind(ours)));
 
 /** Shown on asking, as it is left out: behind all the others. */

@@ -114,7 +114,7 @@ describe('the sum', () => {
     expect(aTon(4_000, ratesFor('free'))).toBeNull();
     expect(aTon(4_000, ratesFor('free', LHS, own))).toBe(2);
   });
-  it('lets a free one go first for any more merits, once they have sold in one', () => {
+  it('keeps the quarter for a free one, also once they have sold in one', () => {
     const sure = (trip: Trip, merits: number): Trip => ({
       ...trip,
       merits: [merits, merits],
@@ -128,9 +128,9 @@ describe('the sum', () => {
         sure(trips(rates)['Ross 1047'], free),
       );
     expect(goes(only(), 12_400)).toBe(false);
-    expect(goes(own, 12_400)).toBe(true);
-    expect(goes(own, 10_100)).toBe(true);
-    expect(goes(own, 10_000)).toBe(false);
+    expect(goes(only(), 12_500)).toBe(true);
+    expect(goes(own, 12_400)).toBe(false);
+    expect(goes(own, 12_500)).toBe(true);
   });
   it('puts first what gives the most by their rates', () => {
     const first = (rates?: typeof own) =>
@@ -197,10 +197,15 @@ describe('whose sales a figure is from', () => {
         },
       );
     };
-    const first = of(own, 12_000);
+    const first = of(own, 13_000);
     expect(first.say).toBe('Sell in the free one.');
     expect(first.why).toMatch(
-      /^It pays at least 20% more merits.*That is from your own sales in free ones\.$/u,
+      /^It pays at least 30% more merits.*That is from your own sales in free ones\.$/u,
+    );
+    const less = of(own, 12_000);
+    expect(less.say).toBe('Sell in ours.');
+    expect(less.why).toMatch(
+      /^The free system pays 20% more merits.*It goes first here only from a quarter more\.$/u,
     );
     expect(of(own, 9_000).why).toMatch(/^The free system pays no more merits/u);
     expect(of(only(), 12_000).say).toBe('Sell in ours.');

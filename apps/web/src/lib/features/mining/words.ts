@@ -12,7 +12,6 @@ import { counted, figure, LANGUAGE, millions } from '$lib/words/figures';
 import {
   FREE_FIRST_FROM,
   freeGoesFirst,
-  OWN_FREE_FIRST_FROM,
   type Listed,
   type Trip,
 } from './order';
@@ -288,7 +287,7 @@ export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
       why: `It ${promises} at least ${moreMerits(atBest)}${money}. ${own ? 'That is from your own sales in free ones.' : `That is worked out: ${NO_SALE}.`}`,
     };
   // By the merits alone it would go first.
-  if (atBest >= (own ? OWN_FREE_FIRST_FROM : FREE_FIRST_FROM))
+  if (atBest >= FREE_FIRST_FROM)
     return {
       say: 'Sell in ours.',
       why: `The free system ${promises} at least ${moreMerits(atBest)}${money}, but ${whyUnsure(free)}.`,
@@ -301,7 +300,7 @@ export function whichOne(ours: Trip, free: Trip): { say: string; why: string } {
   return {
     say: 'Sell in ours.',
     why: moreMerits(atBest)
-      ? `The free system promises ${moreMerits(atBest)}${money}. It goes first here only from a quarter more: its figure is worked out, and ${NO_SALE}.`
+      ? `The free system ${promises} ${moreMerits(atBest)}${money}. It goes first here only from a quarter more${own ? '' : `: its figure is worked out, and ${NO_SALE}`}.`
       : `The free system ${promises} no more merits${money}.`,
   };
 }
