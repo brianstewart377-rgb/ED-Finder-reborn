@@ -5,7 +5,8 @@
     "sales": 13,
     "tons": 718,
     "credits": 155691480,
-    "merits": 49430
+    "merits": 49430,
+    "merits_not_known": 1
   },
   "runs": [
     {

@@ -238,7 +238,7 @@ def test_the_real_run_comes_back_as_it_was_sold(site):
         return await at.ask(RUNS), await at.ask(RATES)
     runs, rates = site(scenario)
     credits_, merits, tons = (sum(each) for each in ([one["TotalSale"] for one in SALES], GAVE, [one["Count"] for one in SALES]))
-    assert runs["ready"] and runs["older"] is None and runs["all"] == {"runs": 1, "sales": 7, "tons": tons, "credits": credits_, "merits": merits}
+    assert runs["ready"] and runs["older"] is None and runs["all"] == {"runs": 1, "sales": 7, "tons": tons, "credits": credits_, "merits": merits, "merits_not_known": 0}
     run, = runs["runs"]
     sales = run.pop("sales")
     del run["commander"]
@@ -267,10 +267,13 @@ def test_it_is_kept_once_from_two_pcs_and_late_and_as_what_is_known_of_it(site):
             first = run["sales"][0]
             told.append((kept, len(run["sales"]), first["came_from"], first["mined_in"] and first["mined_in"]["id64"], first["merits"], run["rank"]))
         await sent(**blind, merits=None)
+        # Of none of the seven it is known what they gave, which is not that they gave none.
+        assert ((await at.ask(RUNS))["all"]["merits_not_known"], (await at.ask(RUNS))["all"]["merits"]) == (7, 0)
         before = changes.count(MINE, changes.MINED)
         await sent(**blind, merits=None)
         assert changes.count(MINE, changes.MINED) == before, "nothing was new"
         await sent(**blind, merits=0)
+        assert (await at.ask(RUNS))["all"]["merits_not_known"] == 0
         await sent(**blind, merits=None)
         await sent(merits=5)
         await sent(**blind, merits=0)

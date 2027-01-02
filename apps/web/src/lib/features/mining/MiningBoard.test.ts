@@ -221,7 +221,24 @@ describe('the answer', () => {
     expect(card.getByText('Ring A of planet 6')).toBeVisible();
     expect(card.getByText('al-Haytham City')).toBeVisible();
     expect(card.getByText(/^1 jump · 14\.5 ly/u)).toBeVisible();
-    expect(card.getByText(/both ends are/u)).toBeVisible();
+    expect(
+      card.getByText(/^Whether it is hard pressed is not known: it may pay/u),
+    ).toBeVisible();
+    // Only a guess is marked, and in words: no discs with a key at the foot.
+    const whole = screen.getByTestId('best-mine');
+    expect(whole).toHaveTextContent('In the hold (our guess)');
+    expect(whole).not.toHaveTextContent('seen in the game');
+    // What says so itself is not marked a second time.
+    expect(whole.querySelector('.why')).not.toHaveTextContent('our guess');
+    // A tick says that something is right: not beside what is only said of a power.
+    expect(
+      card
+        .getByText('Edmund Mahon may pay more for mining: not counted here')
+        .closest('li')!
+        .querySelector('svg'),
+    ).toBeNull();
+    // Figures that are only compared have no orange bar (docs/look.md).
+    expect(whole.querySelector('table i')).toBeNull();
     const weighed = within(screen.getByTestId('ours-or-free'));
     expect(weighed.getByText('Sell in ours.')).toBeVisible();
     expect(screen.getAllByTestId('next-mine')).toHaveLength(3);
@@ -390,9 +407,14 @@ describe('the answer', () => {
     await fireEvent.click(
       weighed.getByRole('button', { name: 'Show the free one' }),
     );
-    expect(within(await best()).getByText(/^\S* ?Worked out, not measured/u));
+    const sum = (await best()).querySelector<HTMLElement>('.sum')!;
+    await fireEvent.click(
+      within(sum).getByRole('button', { name: 'our guess' }),
+    );
+    expect(within(sum).getByRole('tooltip')).toHaveTextContent(
+      'no sale that this page knows of',
+    );
     expect(container.innerHTML).not.toMatch(/no sale has shown/iu);
-    expect(container.innerHTML).toContain('no sale that this page knows of');
   });
   it('warns of a carrier, whoever has only one commander', async () => {
     keep({ '': SHIP });
@@ -518,7 +540,7 @@ describe('their own rates', () => {
       myRates.mockRejectedValue(new ApiError(status, '/my-rates', {}));
       render(MiningBoard);
       expect(await best()).not.toHaveTextContent('your own sales');
-      expect(await best()).toHaveTextContent('8,100 to 13,000');
+      expect(await best()).toHaveTextContent('about 8,100 to 13,000');
     },
   );
 });
@@ -656,16 +678,16 @@ describe('help my power', () => {
     expect(screen.queryByRole('button', { name: 'Hold ours' })).toBeNull();
     await press('Help my power');
     expect(await best()).toHaveAccessibleName(
-      'First for your power: keeps its level by little: 59 Virginis',
+      'Nothing against it this week, but little in reserve: 59 Virginis',
     );
     expect(
-      within(await best()).getByText(/^31,406 points keep it/u),
+      within(await best()).getByText(/^31,406 points in reserve/u),
     ).toBeVisible();
     // What it pays is said all the same.
     expect(within(await best()).getAllByText('5,000')).toHaveLength(2);
     expect(screen.queryByTestId('ours-or-free')).toBeNull();
     expect(screen.getAllByTestId('next-mine')[0]).toHaveTextContent(
-      /CN Bootis.*0 for, 0 against.*A full hold: about 1,900 to 3,000 merits\./u,
+      /CN Bootis.*Nobody has touched it this week\..*A full hold: about 1,900 to 3,000 merits\./u,
     );
     await press('Take a free one');
     expect(await best()).toHaveAccessibleName(
@@ -782,7 +804,12 @@ describe('help my power', () => {
     );
     expect(card).not.toHaveTextContent(/not known: Frontier|hard pressed/u);
     expect(card).toHaveTextContent('Merits a ton');
-    expect(card.innerHTML).toContain('far from your own, pay less');
+    await fireEvent.click(
+      within(card).getByRole('button', { name: 'worked out' }),
+    );
+    expect(within(card).getByRole('tooltip')).toHaveTextContent(
+      'far from your own, pay less',
+    );
     expect(screen.getAllByTestId('next-mine')[0]).toHaveTextContent(
       /A full hold: (about|up to) [\d,]+ merits\./u,
     );
@@ -823,7 +850,7 @@ describe('a page that is open over Thursday’s change', () => {
       'from last week now',
     );
     // One figure until then, and both ends from then on.
-    expect(await best()).toHaveTextContent('24,100 to 38,600');
+    expect(await best()).toHaveTextContent('about 24,100 to 38,600');
     expect(asked).toHaveBeenCalledTimes(1);
   });
   it('tells of no Thursday that is over', async () => {

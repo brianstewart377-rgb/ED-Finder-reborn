@@ -7,7 +7,14 @@
   import type { HelpTile } from './help-words';
   import { jumpsTo, type Trip } from './order';
   import RingedPlanet from './RingedPlanet.svelte';
-  import { howItStands, inShort, lsWords, meritWords, padWords } from './words';
+  import {
+    fullHold,
+    howItStands,
+    inShort,
+    lsWords,
+    ofTrip,
+    padWords,
+  } from './words';
 
   let {
     trip,
@@ -70,8 +77,11 @@
         {#if help.way !== null}<p class="big">
             <strong>{figure(help.way)}%</strong> of the way
           </p>
+        {:else if help.week && help.week.done + help.week.against === 0}<p>
+            Nobody has touched it this week.
+          </p>
         {:else if help.week}<p class="big">
-            <strong>{figure(help.week.done)}</strong> for,
+            <strong>{figure(help.week.done)}</strong> points for it,
             <strong class:bad={help.week.against > help.week.done}
               >{figure(help.week.against)}</strong
             > against
@@ -81,13 +91,10 @@
             Sold in {trip.free.system.name}, which is free.
           </p>{/if}
         {#if help.merits}<p>
-            A full hold: {trip.load.holds ? 'about' : 'up to'}
-            {meritWords(trip.merits)} merits.
+            A full hold: {fullHold(trip.merits, trip.load.holds)} merits.
           </p>{/if}
       {:else}<p class="big">
-          {trip.load.holds ? '' : 'up to '}<strong
-            >{meritWords(trip.merits)}</strong
-          > merits
+          {trip.load.holds ? '' : 'up to '}<strong>{ofTrip(trip)}</strong> merits
         </p>
         <p>{against}</p>{/if}
       <p>

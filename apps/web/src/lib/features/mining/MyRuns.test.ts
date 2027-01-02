@@ -97,6 +97,28 @@ describe('My runs', () => {
       'Painitehad been on a carrier8 t0.8 Mnone',
     ]);
   });
+  it('says at least, where of some of it the merits are not known', async () => {
+    const [first] = runs.runs;
+    const [, ...rest] = first.sales;
+    theRuns.mockResolvedValue({
+      ...runs,
+      all: { ...runs.all, merits_not_known: 0 },
+      runs: [
+        {
+          ...first,
+          merits: 1_870,
+          sales: [{ ...first.sales[0], merits: null }, ...rest],
+        },
+        ...runs.runs.slice(1),
+      ],
+    });
+    show();
+    expect(await screen.findByTestId('last-run')).toHaveTextContent(
+      /Merits, at least\s*1,870/u,
+    );
+    // And of all of them only where it is so.
+    expect(document.body).toHaveTextContent('In all: 5 runs, 49,430 merits.');
+  });
   it('says not known, and no figure, where no merits are known of any of it', async () => {
     const sales = (merits: number | null) =>
       runs.runs[0].sales.map((sale) => ({ ...sale, merits }));
@@ -143,7 +165,8 @@ describe('My runs', () => {
     expect(before).toHaveTextContent(
       'Sold at Crackrock Cavern. Whether it was hard pressed is not known.',
     );
-    expect(before).toHaveTextContent('In all: 5 runs, 49,430 merits.');
+    // Of one sale it is not known what it gave.
+    expect(before).toHaveTextContent('In all: 5 runs, at least 49,430 merits.');
     await fireEvent.click(
       within(before).getByRole('button', { name: 'Show older ones' }),
     );

@@ -7,6 +7,7 @@ import {
   holdsFor,
   NEAR_HOLDS,
   needOf,
+  pointsOf,
   weakeningPays,
   type HelpGoal,
   type Kind,
@@ -14,6 +15,7 @@ import {
 } from './help';
 import type { Trip } from './order';
 import { LEVEL_POINTS, POINTS_TO_WIN, REACH_LY } from './rates';
+import { toHundreds } from './sum';
 import type { HowSure } from './Sure.svelte';
 import { MINER, ranOut, toTheFirstNone } from './words';
 
@@ -31,7 +33,7 @@ const KINDS: Readonly<
 > = {
   falling: 'Short of keeping its level',
   near: 'Close to its next level',
-  thin: 'Keeps its level by little',
+  thin: 'Little in reserve',
   behindhand: 'Less was done for it than against it',
   rising: 'Its next level is some way off',
   safe: 'A Stronghold, well held',
@@ -68,6 +70,9 @@ export function firstLabel(trip: Trip, goal: HelpGoal, now: number): string {
   if (trip.free)
     return `${kind === 'ahead' ? 'Nearest of those we lead in' : words}: ${trip.free.system.name}`;
   if (goal === 'weaken' || kind === 'old' || kind === 'unknown') return words;
+  // Nobody works against it: it is the first of these, and in no danger by that.
+  if (kind === 'thin' && trip.mine.undermining === 0)
+    return 'Nothing against it this week, but little in reserve';
   const what = `${NEEDY.includes(kind) ? 'First for your power' : 'None of these is in need'}: ${lower(words)}`;
   return trip.stands === 'attacked' ? `${what}, and likely pays best` : what;
 }
@@ -83,10 +88,16 @@ const BELOW = {
 } as const;
 const ABOVE = { Exploited: 'Fortified', Fortified: 'Stronghold' } as const;
 
+/** What was done there this week. */
+const weekWords = (done: number, against: number): string =>
+  done + against === 0
+    ? 'Nobody has touched it this week'
+    : `This week ${figure(done)} points for it and ${against ? figure(against) : 'none'} against`;
+
 const levelWords = (points: number, state: keyof typeof BELOW): string =>
   points < 0
     ? `${figure(-points)} points short of keeping its level: likely ${BELOW[state]} on Thursday if nothing is done for it`
-    : `${figure(points)} points keep it ${state}: without them it is ${BELOW[state]}`;
+    : `${figure(points)} points in reserve: without them it is ${BELOW[state]}`;
 
 function ofHeld(trip: Trip, need: Need, theirs: boolean): Line[] {
   const { points, loss, short, kind, stale } = need;
@@ -117,10 +128,18 @@ function ofHeld(trip: Trip, need: Need, theirs: boolean): Line[] {
       how: 'guess',
       words: A_POINT,
     });
+  // What he can do about it: a hold has hundreds to thousands of points.
+  if (kind === 'thin' && !theirs)
+    lines.push({
+      good: true,
+      text: `Your hold adds about ${figure(toHundreds(pointsOf(trip.load.credits)))} points`,
+      how: 'guess',
+      words: A_POINT,
+    });
   if (loss !== null)
     lines.push({
       good: theirs ? loss >= EVEN : loss < EVEN,
-      text: `This week ${figure(reinforcement ?? 0)} points for it and ${figure(undermining ?? 0)} against`,
+      text: weekWords(reinforcement ?? 0, undermining ?? 0),
       how: 'seen',
       words:
         'In a strong system much of what is against it is likely the game’s own charge at the turn of the week. Who did the rest is not known.',

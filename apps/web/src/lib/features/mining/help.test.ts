@@ -220,8 +220,18 @@ describe('one of ours', () => {
       'Bolg',
       'LHS 2661',
     ]);
+    // Nobody works against it: no word of danger, and what a hold does for it.
+    expect(hold[0].mine.undermining).toBe(0);
     expect(firstLabel(hold[0], 'hold', NOW)).toBe(
-      'First for your power: keeps its level by little',
+      'Nothing against it this week, but little in reserve',
+    );
+    expect(said(hold[0])[1]).toMatch(/^Your hold adds about [\d,]+ points$/u);
+    const pressed = {
+      ...hold[0],
+      mine: { ...hold[0].mine, undermining: 900 },
+    };
+    expect(firstLabel(pressed, 'hold', NOW)).toBe(
+      'First for your power: little in reserve',
     );
     expect(firstLabel(named('LHS 2661'), 'hold', NOW)).toBe(
       'First for your power: less was done for it than against it, and likely pays best',
@@ -232,7 +242,7 @@ describe('one of ours', () => {
   });
   it('says what was done, and never by whom', () => {
     expect(said(named('LHS 2661'))).toEqual([
-      '721,253 points keep it Stronghold: without them it is only Fortified',
+      '721,253 points in reserve: without them it is only Fortified',
       'This week 27,385 points for it and 119,532 against',
       '38 full holds of yours make up for that',
     ]);
@@ -247,7 +257,7 @@ describe('one of ours', () => {
     expect(said(held('Exploited', -0.01))).toEqual([
       '3,500 points short of keeping its level: likely free again on Thursday if nothing is done for it',
       '4 full holds to keep it, if no more is done against it',
-      'This week 0 points for it and 0 against',
+      'Nobody has touched it this week',
     ]);
     expect(said(held('Fortified', 0.995)).at(-1)).toBe(
       '4 full holds to Stronghold: then it reaches 30 ly',
@@ -272,7 +282,9 @@ describe('one of ours', () => {
     expect(short(named('LHS 2661'))).toBe(
       '38 full holds of yours make up for that.',
     );
-    expect(short(held('Stronghold', 0.02))).toMatch(/^20,000 points keep it/u);
+    expect(short(held('Stronghold', 0.02))).toMatch(
+      /^20,000 points in reserve/u,
+    );
     expect(short(held('Fortified', null))).toContain('not known');
   });
 });

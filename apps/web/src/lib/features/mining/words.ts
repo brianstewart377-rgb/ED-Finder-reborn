@@ -22,6 +22,13 @@ import { isLastWeeks, isOwn, type Merits, type Rate, type Stands } from './sum';
 export const meritWords = ([low, high]: Merits): string =>
   low === high ? figure(low) : `${figure(low)} to ${figure(high)}`;
 
+/** The same after "up to", where the port wants too little: the most alone. */
+export const ofTrip = ({
+  merits,
+  load,
+}: Pick<Trip, 'merits' | 'load'>): string =>
+  load.holds ? meritWords(merits) : figure(merits[1]);
+
 export const WAYS: Readonly<Record<MiningWay, string>> = {
   laser: 'Laser',
   core: 'Core',
@@ -76,7 +83,7 @@ export function wayToMine({ load, orElse }: Trip): string {
   if (!orElse) return way;
   return orElse.load.core
     ? `${way}, or core`
-    : `${way}, or laser for ${orElse.load.goods[0].name.toLowerCase()}: ${orElse.load.holds ? '' : 'up to '}${meritWords(orElse.merits)} merits`;
+    : `${way}, or laser for ${orElse.load.goods[0].name.toLowerCase()}: ${orElse.load.holds ? '' : 'up to '}${ofTrip(orElse)} merits`;
 }
 
 const PADS = { S: 'Small pad', M: 'Medium pad', L: 'Large pad' } as const;
@@ -145,20 +152,34 @@ const whyUnsure = ({ old, load, reachOpen }: Trip): string =>
 const HOW_IT_STANDS: Readonly<Record<Exclude<Stands, 'free'>, string>> = {
   attacked: 'Hard pressed this week: likely pays best',
   quiet: 'Well ahead this week: likely pays least',
-  unknown: 'Whether it is hard pressed is not known: both ends are shown',
+  unknown:
+    'Whether it is hard pressed is not known: it may pay anything from least to best',
 };
 
 /** Nothing was done there this week, for it or against it: that is no lead. */
 const nothingDone = ({ stands, mine }: Trip): boolean =>
   stands === 'quiet' && !mine.reinforcement;
 
-/** How one of ours stands this week, in a line. */
-export const howItStands = (trip: Trip): string =>
+/** "about 8,100", "about 8,100 to 13,000" where it is not known how the system stands,
+ * and "up to 8,100", the most of it, where the port wants too little. */
+export function fullHold([low, high]: Trip['merits'], holds: boolean): string {
+  return holds ? `about ${meritWords([low, high])}` : `up to ${figure(high)}`;
+}
+
+/** What a line says is a guess where its own words do not say so already. */
+export const saysGuess = (text: string): boolean =>
+  /\b(likely|may|not known)\b/u.test(text);
+
+/** How one of ours stands this week, in a line. `help`: beside what it needs. */
+export const howItStands = (trip: Trip, help = false): string =>
   trip.stands === 'free'
     ? ''
     : nothingDone(trip)
       ? 'Nothing done for it or against it this week: likely pays least'
-      : HOW_IT_STANDS[trip.stands];
+      : // Beside "little in reserve", "well ahead" reads as the opposite.
+        help && trip.stands === 'quiet' && !trip.mine.undermining
+        ? 'Nothing against it this week: likely pays least'
+        : HOW_IT_STANDS[trip.stands];
 
 /** In two or three words, before a figure. */
 export const inShort = (trip: Trip): string =>

@@ -222,7 +222,9 @@ describe('Mining for merits', () => {
       });
       const best = '[data-testid="best-mine"]';
       cy.contains('button', 'Help my power').focus().click();
-      cy.get(best).contains('First for your power: keeps its level by little');
+      cy.get(best).contains(
+        'Nothing against it this week, but little in reserve',
+      );
       cy.get(best).contains('h2', '59 Virginis');
       cy.injectAxe();
       cy.checkA11y();

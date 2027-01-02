@@ -21,11 +21,11 @@
   import {
     asStops,
     demandWords,
+    fullHold,
     holdsWords,
     isPoor,
     howItStands,
     lsWords,
-    meritWords,
     NO_SALE,
     ownWords,
     padWords,
@@ -33,6 +33,7 @@
     reachWords,
     ringFacts,
     ringName,
+    saysGuess,
     spotWords,
     wayToMine,
   } from './words';
@@ -84,7 +85,6 @@
       ? 'You are here'
       : `${counted(jumpsTo(trip.mine.distance_ly, rangeLy), 'jump')} · ${figure(trip.mine.distance_ly, 1)} ly`,
   );
-  const top = $derived(Math.max(...load.goods.map(({ price }) => price)));
   const demand = $derived(demandWords(trip));
   // Of core mining, a poor ring, and away from a hotspot, nobody has a figure for the tons an hour,
   // and none is made up.
@@ -148,17 +148,23 @@
 </script>
 
 {#snippet line(good: boolean, text: string, how: HowSure, words?: string)}
-  {@const at = text.lastIndexOf(' ')}
   <li class={good ? 'good' : 'care'}>
     {#if good}<Check size={16} aria-hidden="true" />{:else}<TriangleAlert
         size={16}
         aria-hidden="true"
       />{/if}
-    <span
-      >{text.slice(0, at)}
-      <Sure after={text.slice(at + 1)} {how} {words} /></span
-    >
+    {@render said(text, how, words)}
   </li>
+{/snippet}
+<!-- Why it is that sure is in the tip, also for the keyboard (kit/Hints.svelte).
+     Of a guess that says so. -->
+{#snippet said(text: string, how: HowSure, words?: string)}
+  {#if how === 'guess' && !saysGuess(text)}<span
+      >{text} <Sure {how} {words} /></span
+    >{:else if words}<!-- svelte-ignore a11y_no_noninteractive_tabindex --><span
+      tabindex="0"
+      title={words}>{text}</span
+    >{:else}<span>{text}</span>{/if}
 {/snippet}
 
 <article
@@ -212,7 +218,6 @@
       <thead>
         <tr>
           <th scope="col">Good</th>
-          <td aria-hidden="true"></td>
           <th scope="col"
             >{aTon(1, rates) === null || noFigure
               ? 'Credits a ton'
@@ -231,9 +236,6 @@
         {#each load.goods as good (good.good)}
           <tr>
             <th scope="row">{good.name}</th>
-            <td class="bar" aria-hidden="true"
-              ><i style:--v={good.price / top}><b></b></i></td
-            >
             <td class="fig"
               >{figure(
                 (noFigure ? null : aTon(good.price, rates)) ?? good.price,
@@ -266,9 +268,7 @@
       </div>
     {:else if known && !guessed}
       <div class="sum">
-        <span class="how-sure"
-          ><Sure how="worked" words={howWorkedOut} /> worked out</span
-        >
+        <span class="how-sure"><Sure how="worked" words={howWorkedOut} /></span>
         <BigNumber
           label="Merits, full hold"
           value={merits[0]}
@@ -279,27 +279,28 @@
     {:else}
       <div class="sum unknown cut-key">
         <span>Merits for a full hold</span>
-        <strong
-          ><i>{demand.good ? 'about' : 'up to'}</i>
-          {meritWords(merits)}</strong
-        >
+        <strong>{fullHold(merits, demand.good)}</strong>
         <small
-          ><Sure how={guessed ? 'guess' : 'worked'} words={howWorkedOut} />
-          {guessed ? 'Worked out, not measured: ' : ''}{figure(hold)} t for {millions(
-            load.credits,
-          )} credits</small
+          >{figure(hold)} t for {millions(load.credits)} credits{guessed
+            ? ''
+            : ','}
+          <Sure
+            how={guessed ? 'guess' : 'worked'}
+            words={howWorkedOut}
+          /></small
         >
       </div>
     {/if}
     {#if own}<p class="own" data-testid="mining-own-rate">{own}</p>{/if}
     {#if hourly && perHour !== null}
       <p class="hour">
-        <Sure
-          how="guess"
-          words={rate
-            ? 'With the tons an hour that you typed.'
-            : 'Nobody has a figure for the tons a laser miner fills in an hour. You can type your own.'}
-        /> about {meritWords(hourly)} an hour, at {figure(perHour)} t an hour
+        {fullHold([hourly[0], hourly[1]], demand.good)} an hour, at {figure(
+          perHour,
+        )} t an hour{rate ? ', as you typed' : ''}
+        {#if !rate}<Sure
+            how="guess"
+            words="Nobody has a figure for the tons a laser miner fills in an hour. You can type your own."
+          />{/if}
       </p>
     {/if}
     <ul class="why">
@@ -326,7 +327,7 @@
       {:else if stands !== 'free' && !theirs}
         {@render line(
           stands === 'attacked',
-          howItStands(trip),
+          howItStands(trip, help !== undefined),
           'guess',
           `Frontier writes that it goes by what was done against the system in the last 24 hours. Measured in one member's sales. In a strong system much of it is likely the game's own charge, and no rival's work. Here only the week is known: ${theWeek}.`,
         )}
@@ -356,12 +357,14 @@
         powerSeen(seenAt, now, free?.system.name),
         'seen',
       )}
-      {#if MAY_FAVOUR_MINING.includes(power) && !noFigure && !own}{@render line(
-          true,
-          `${power} may pay more for mining: not counted here`,
-          'guess',
-          'Lists that players keep name mining as one of the kinds of work this power favours. That would be about half as many merits again.',
-        )}{/if}
+      {#if MAY_FAVOUR_MINING.includes(power) && !noFigure && !own}<!-- Nothing is right or wrong about it: no tick. -->
+        <li class="plain">
+          {@render said(
+            `${power} may pay more for mining: not counted here`,
+            'guess',
+            'Lists that players keep name mining as one of the kinds of work this power favours. That would be about half as many merits again.',
+          )}
+        </li>{/if}
     </ul>
   </div>
 
@@ -395,15 +398,10 @@
       >Not this one</Key
     >
   </div>
-  <p class="not-known">
-    <span class="key"><Sure how="seen" /> seen in the game</span>
-    <span class="key"><Sure how="worked" /> worked out</span>
-    <span class="key"><Sure how="guess" /> a guess</span>
-    {#if load.hotspots && !load.core}<span class="rest"
-        >We have no list of resource extraction sites. One near the hotspot's
-        centre fills the hold faster, players say.</span
-      >{/if}
-  </p>
+  {#if load.hotspots && !load.core}<p class="not-known">
+      We have no list of resource extraction sites. One near the hotspot's
+      centre fills the hold faster, players say.
+    </p>{/if}
 </article>
 
 <style>
@@ -549,20 +547,6 @@
     font-weight: 650;
     text-align: left;
   }
-  .bar i {
-    display: block;
-    height: 0.5rem;
-    overflow: hidden;
-    border-radius: var(--bar-radius);
-    background: var(--bar-rest);
-    mask-image: var(--bar-cut);
-  }
-  .bar b {
-    display: block;
-    width: calc(var(--v) * 100%);
-    height: 100%;
-    background: var(--bar-face);
-  }
   .fig {
     width: 7rem;
     color: var(--neon);
@@ -621,10 +605,6 @@
     font-size: 1.75rem;
     line-height: 1.1;
   }
-  .unknown i {
-    font-size: 1.05rem;
-    font-style: normal;
-  }
   .unknown small {
     color: var(--text);
     font-size: 0.85rem;
@@ -647,6 +627,9 @@
     flex: none;
     margin-top: 0.12rem;
     color: var(--ok);
+  }
+  .why .plain {
+    color: var(--text-muted);
   }
   .why .care :global(svg.lucide) {
     color: var(--warn);
@@ -675,9 +658,6 @@
     border-top: 1px solid var(--line);
     color: var(--text-muted);
     font-size: 0.8rem;
-  }
-  .rest {
-    margin-left: auto;
   }
   @container found (max-width: 52rem) {
     .best-mine {
@@ -731,10 +711,6 @@
       --big-number-size: 2.7rem;
       gap: 0.7rem;
     }
-    .bar,
-    thead td {
-      display: none;
-    }
     .acts > :global(.main) {
       flex: 1 1 100%;
     }
@@ -753,9 +729,6 @@
     }
     .acts > :global(.next-in-edmc > .kit-key) {
       flex: 1 1 auto;
-    }
-    .rest {
-      margin-left: 0;
     }
     tbody th {
       width: 5.6rem;
