@@ -51,7 +51,7 @@ function aMembers(notices: PlanNotice[] = []): void {
 describe('where the plans are kept', () => {
   it('says so for a browser and for an account, and what is not saved yet', async () => {
     render(PlanAccountTestHost);
-    expect(page()).toContain('Kept in this browser');
+    expect(page()).toContain('Only on this device');
     expect(document.querySelector('.plan-account-notice')).toBeNull();
     cleanup();
     aMembers();

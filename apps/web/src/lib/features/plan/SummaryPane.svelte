@@ -280,9 +280,7 @@
       {value}
       format={signedPoints}
       towards={next}
-      note={value < 0
-        ? `${-value} short. Next port ${next}`
-        : `Next port ${next}`}
+      note={`${view === 'now' ? 'Built so far' : 'When all is built'}${value < 0 ? `: ${-value} short` : ''}. Next port ${next}`}
     />
     {#if then}<SnapshotChange
         change={figureChange(value, then.evaluation[view][`t${tier}`])}
@@ -634,7 +632,7 @@
   {/if}
   {#if evaluation}<details class="summary-about">
       <summary>About these figures</summary>
-      <!-- A choice made once, kept in this browser: the word Experimental
+      <!-- A choice made once, kept in this browser: the words "Our guess"
            beside System stats says while it is on. -->
       {#if weightedStats}<div class="stats-weighting">
           <div class="stats-weighting-choice">

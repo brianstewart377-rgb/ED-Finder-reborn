@@ -13,6 +13,7 @@
   } from './body-colours';
   import { Lock, Pencil } from '@lucide/svelte';
   import PlanIcon from './PlanIcon.svelte';
+  import { STRONGER } from './stronger-here';
   import { resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
 
@@ -93,10 +94,10 @@
       <dd>You leave free slots here empty</dd>
     </div>
     <div>
-      <dt>0/~2</dt>
+      <dt>0 of about 2</dt>
       <dd>
-        A ~ before a surface total: our guess from the body. Choose it to enter
-        the number Architect Mode shows instead.
+        Surface slots that are our guess from the body. Choose it to enter the
+        number Architect Mode shows instead.
       </dd>
     </div>
     <div>
@@ -108,16 +109,24 @@
       <dd>Landable</dd>
     </div>
     <div>
-      <dt>A</dt>
+      <dt>
+        <PlanIcon kind="atmosphere" /><span class="plan-sr-only">Cloud</span>
+      </dt>
       <dd>Has an atmosphere</dd>
     </div>
     <div>
-      <dt>V</dt>
-      <dd>Volcanism</dd>
+      <dt>
+        <PlanIcon kind="volcanism" /><span class="plan-sr-only">Volcano</span>
+      </dt>
+      <dd>Volcanism. {STRONGER.volcanism}</dd>
     </div>
     <div>
-      <dt>T</dt>
-      <dd>Terraformable</dd>
+      <dt>
+        <PlanIcon kind="terraforming" /><span class="plan-sr-only"
+          >Plant coming up</span
+        >
+      </dt>
+      <dd>Terraformable. {STRONGER.terraformable}</dd>
     </div>
     <div>
       <dt>
@@ -126,8 +135,16 @@
       <dd>Rings</dd>
     </div>
     <div>
-      <dt>G2, B1</dt>
-      <dd>Geological and biological signals, and how many</dd>
+      <dt>
+        <PlanIcon kind="geology" /><span class="plan-sr-only">Rock</span>2
+      </dt>
+      <dd>Geological signals, and how many. {STRONGER.geologicals}</dd>
+    </div>
+    <div>
+      <dt>
+        <PlanIcon kind="life" /><span class="plan-sr-only">Leaf</span>1
+      </dt>
+      <dd>Biological signals, and how many. {STRONGER.organics}</dd>
     </div>
     <!-- The colours take the key's whole width: there are many of them. -->
     <div class="key-body-colours">

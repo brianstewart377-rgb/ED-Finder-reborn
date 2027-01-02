@@ -1393,7 +1393,7 @@ describe('What a visitor does', () => {
       cy.reload();
       cy.get(`${moon} [data-slot-kind=surface]`)
         .should('have.attr', 'aria-label')
-        .and('contain', '0/1 surface slots used on')
+        .and('contain', '0 of about 1 surface slots used on')
         .and('contain', 'all left empty');
     });
 
@@ -1573,7 +1573,7 @@ describe('What a visitor does', () => {
     // A tooltip is read on a phone with a tap, and nothing runs off the side.
     cy.get('#plan-tool-summary').click();
     cy.get('#plan-panel-summary').within(() => {
-      cy.contains('button', 'Experimental').click();
+      cy.contains('button', 'Our guess').click();
       cy.contains('[role=tooltip]', 'by Frontier’s figures').should(
         'be.visible',
       );

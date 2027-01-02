@@ -23,7 +23,12 @@
   import { percentDone } from '$lib/features/haul/haul';
   import { dayWords } from '$lib/features/ports/ports';
   import { planStatsWeighting } from '$lib/persistence/stores';
-  import { attentionCount, attentionItems, attentionLine } from './attention';
+  import {
+    apartFromPoints,
+    attentionCount,
+    attentionItems,
+    attentionLine,
+  } from './attention';
   import { signedPoints } from './header';
   import { sitesLeftOut } from './new-site';
   import { planKey } from './history';
@@ -37,7 +42,7 @@
   } from './overview';
   import PlanIcon from './PlanIcon.svelte';
   import { askPolitely } from './polite-queue';
-  import { STAT_ROWS, signedStat, statScale } from './stats-presentation';
+  import { statsInWords } from './stats-presentation';
 
   let {
     system,
@@ -131,8 +136,7 @@
     ($planStatsWeighting.value !== 'off' ? checked?.stats_weighted : null) ??
       checked?.stats,
   );
-  const stats = $derived(answer?.now);
-  const scale = $derived(answer ? statScale(answer) : 0);
+  const stats = $derived(answer ? statsInWords(answer.now) : []);
   // What Plan's own list says needs the member, without the names, which need
   // the catalogue: each thing in a few words with how many builds it is about.
   const attention = $derived(
@@ -154,7 +158,9 @@
   const outside = $derived(
     system.notInPlan.filter((market) => !leftOut.includes(market)).length,
   );
-  const needing = $derived(attentionCount(attention) + outside);
+  /** Points come by building on: that is no fault in the plan. */
+  const { waiting, short, rest } = $derived(apartFromPoints(attention));
+  const needing = $derived(attentionCount(rest) + outside);
   /** What is said of it, in lines. */
   const lines = $derived([
     ...(outside > 0
@@ -164,7 +170,7 @@
             : `${outside} of your sites here are not in the plan`,
         ]
       : []),
-    ...attention.map(attentionLine),
+    ...rest.map(attentionLine),
   ]);
   const finished = $derived(plan ? finishedShare(system.counts) : null);
 
@@ -375,28 +381,30 @@
                   and {lines.length - NAMED} more in the plan
                 </li>{/if}
             </ul>
-          {:else}
+          {/if}
+          {#if waiting}
+            <Badge
+              >{waiting === 1
+                ? '1 planned build waits'
+                : `${waiting} planned builds wait`} for points</Badge
+            >
+          {:else if !needing && !short.length}
             <Badge tone="good">Nothing needs attention</Badge>
           {/if}
+          {#each short as line (line)}<p>{line}</p>{/each}
         </div>
-        {#if stats}<dl
-            class="card-stats"
+        <!-- The two that do something in the game. The other three are in Plan:
+             nobody has shown what they change. -->
+        {#if stats.length}<ul
+            class="card-says"
             aria-label="System stats, built so far"
           >
-            {#each STAT_ROWS as [key, name] (key)}
-              <div data-card-stat={key}>
-                <dt>{name}</dt>
-                <dd>
-                  <Gauge
-                    kind="balance"
-                    value={stats[key]}
-                    max={scale}
-                    text={signedStat(stats[key])}
-                  />
-                </dd>
-              </div>
+            {#each stats as { key, means, figure, says } (key)}
+              <li data-card-stat={key}>
+                <Term of={means} /> <strong>{figure}</strong>: {says}
+              </li>
             {/each}
-          </dl>{/if}
+          </ul>{/if}
       {:else if figures.isError}
         <p class="card-muted" data-card-problem>
           {refused
@@ -691,10 +699,17 @@
   .card-muted {
     color: var(--text-muted);
   }
+  .card-attention {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .card-attention > :is(ul, p) {
+    flex-basis: 100%;
+  }
   .card-attention ul {
     display: grid;
     gap: 0.2rem;
-    margin-top: 0.4rem;
     line-height: 1.4;
   }
   .card-keys {
@@ -715,30 +730,14 @@
   }
   /* The five stats on small instruments, all on one scale. */
   /* The two long names have a little more room than the rest. */
-  .card-stats {
-    --gauge-size: 3.5rem;
+  .card-says {
     display: grid;
-    grid-template-columns:
-      repeat(3, minmax(0, 1fr)) minmax(0, 1.12fr)
-      minmax(0, 1.3fr);
     gap: 0.2rem;
     margin: 0;
-  }
-  .card-stats > div {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
-  }
-  .card-stats dt {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    line-height: 1.2;
-    text-align: center;
-  }
-  .card-stats dd {
-    display: grid;
-    justify-items: center;
-    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.82rem;
+    line-height: 1.45;
   }
   /* The "?" of T2 and T3 stays beside them. */
   .card-tier > span {

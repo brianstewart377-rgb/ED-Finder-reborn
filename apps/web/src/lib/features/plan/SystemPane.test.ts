@@ -120,13 +120,14 @@ describe('the key to the marks', () => {
       '0/2',
       'Pencil',
       'Lock',
-      '0/~2',
+      '0 of about 2',
       'Arrow down to the ground',
-      'A',
-      'V',
-      'T',
+      'Cloud',
+      'Volcano',
+      'Plant coming up',
       'Ring mark',
-      'G2, B1',
+      'Rock2',
+      'Leaf1',
       'Coloured circle',
       '2',
       '★',
@@ -160,9 +161,9 @@ describe('surface slot sources', () => {
       });
       renderSystem(fixture);
       const surface = screen.getByRole('button', {
-        name: `0/${count} surface slots used on Compact Test System A 1`,
+        name: `0 of about ${count} surface slots used on Compact Test System A 1`,
       });
-      expect(surface).toHaveTextContent(`0/~${count}`);
+      expect(surface).toHaveTextContent(`0 of about ${count}`);
       expect(surface).toHaveAccessibleDescription('our guess');
       expect(
         screen.getByRole('button', {
@@ -199,7 +200,7 @@ describe('surface slot sources', () => {
     );
     expect(onslot).toHaveBeenLastCalledWith('2', 'surface', null);
     await rerender({ model: setSlotCount(model, '2', 'surface', null) });
-    expect(surface).toHaveTextContent('0/~5');
+    expect(surface).toHaveTextContent('0 of about 5');
     expect(surface).toHaveAccessibleDescription('our guess');
     expect(screen.getByLabelText('Surface slot total')).toHaveTextContent('5');
     expect(

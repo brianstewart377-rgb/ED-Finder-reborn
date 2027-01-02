@@ -306,18 +306,18 @@ describe('the experimental weighting of the system stats', () => {
   }
   const shown = (container: HTMLElement) =>
     statRows(container).map((row) => row.shown);
-  it('is on by default, marked Experimental, and says what is not confirmed', async () => {
+  it('is on by default, marked as our guess, and says what is not confirmed', async () => {
     const { container, rerender } = withRealCheck(
       weightedEvaluation(),
       'after_plan',
     );
     const box = screen.getByRole('checkbox', { name: NAME });
     expect(box).toBeChecked();
-    expect(screen.getByText('Experimental')).toBeVisible();
+    expect(screen.getByText('Our guess')).toBeVisible();
     expect(box).toHaveAccessibleDescription(
-      "Experimental The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.",
+      "Our guess The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.",
     );
-    expect(await helpFor('Experimental')).toBe(
+    expect(await helpFor('Our guess')).toBe(
       `${GLOSSARY.experimental.says} Turn this off under About these figures.`,
     );
     expect(box.closest('details')!.querySelector('summary')).toHaveTextContent(
@@ -381,7 +381,7 @@ describe('the experimental weighting of the system stats', () => {
     const { container } = withRealCheck(realEvaluation(), 'after_plan');
     expect(shown(container)).toEqual(PLAIN);
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByText('Experimental')).toBeNull();
+    expect(screen.queryByText('Our guess')).toBeNull();
     expect(await helpFor('System stats')).toMatch(
       /^All your builds added up\./,
     );
@@ -485,7 +485,7 @@ describe('needs attention', () => {
       );
     expect(lines[0].querySelector('.attention-mark')).toHaveTextContent('⚠');
     expect(lines[0]).toHaveTextContent(
-      /^⚠\uFE0E The plan is short of 3 Tier 3 points\.$/,
+      /^⚠\uFE0E The whole plan is 3 Tier 3 points short\. Add 3 more Tier 2 builds to earn them; a large settlement counts as 2\.$/,
     );
     expect(lines[11]).toHaveTextContent(
       'More than five sites are under construction. RB-0007',
@@ -683,14 +683,25 @@ describe('the points, the port costs and the counts', () => {
             .querySelector(`[data-summary-tier="${tier}"]`)!
             .querySelector('small')!.textContent,
       );
-    expect(notes()).toEqual(['Next port 5', 'Next port 12']);
+    // And what the points are of: +6 here beside "12 short" on the system's card
+    // read as one of the two being wrong.
+    expect(notes()).toEqual([
+      'When all is built. Next port 5',
+      'When all is built. Next port 12',
+    ]);
     await rerender({ view: 'now' });
-    expect(notes()).toEqual(['Next port 3', 'Next port 6']);
+    expect(notes()).toEqual([
+      'Built so far. Next port 3',
+      'Built so far. Next port 6',
+    ]);
     // An older release of the site does not send today's price.
     await rerender({
       evaluation: { ...evaluation, next_port_cost_now: undefined },
     });
-    expect(notes()).toEqual(['Next port 5', 'Next port 12']);
+    expect(notes()).toEqual([
+      'Built so far. Next port 5',
+      'Built so far. Next port 12',
+    ]);
   });
 
   it('says under each tier what its next port costs, and counts the steps by how they stand', () => {
@@ -702,7 +713,10 @@ describe('the points, the port costs and the counts', () => {
             .querySelector(`[data-summary-tier="${tier}"]`)!
             .querySelector('small')!.textContent,
       ),
-    ).toEqual(['Next port 7', 'Next port 18']);
+    ).toEqual([
+      'When all is built. Next port 7',
+      'When all is built. Next port 18',
+    ]);
     expect(
       container
         .querySelector('.summary-results')

@@ -108,7 +108,7 @@ describe('what needs attention', () => {
     const evaluation = check(realCheck.evaluation);
     // Now: 1 Tier 2 point and -12 Tier 3; after the plan: 5 and 6.
     expect(lines(items(realModel(), evaluation, 'now'))[0]).toEqual([
-      'The system is short of 12 Tier 3 points now.',
+      '12 Tier 3 points short. Finish 12 more Tier 2 builds to earn them; a large settlement counts as 2.',
       [],
     ]);
     expect(
@@ -116,7 +116,7 @@ describe('what needs attention', () => {
     ).not.toContain('short-t3');
     const broken = check(changedPlans.broken.evaluation);
     expect(lines(items(changedModel('broken'), broken))[0]).toEqual([
-      'The plan is short of 3 Tier 3 points.',
+      'The whole plan is 3 Tier 3 points short. Add 3 more Tier 2 builds to earn them; a large settlement counts as 2.',
       [],
     ]);
   });
@@ -126,8 +126,14 @@ describe('what needs attention', () => {
     const evaluation = check(realCheck.evaluation);
     evaluation.after_plan = { t2: -1, t3: -2 };
     expect(lines(items(realModel(), evaluation)).slice(0, 2)).toEqual([
-      ['The plan is short of 1 Tier 2 point.', []],
-      ['The plan is short of 2 Tier 3 points.', []],
+      [
+        'The whole plan is 1 Tier 2 point short. Add 1 more Tier 1 build to earn it.',
+        [],
+      ],
+      [
+        'The whole plan is 2 Tier 3 points short. Add 2 more Tier 2 builds to earn them; a large settlement counts as 2.',
+        [],
+      ],
     ]);
   });
 
@@ -137,7 +143,10 @@ describe('what needs attention', () => {
       check(changedPlans.broken.evaluation),
     );
     expect(lines(list)).toEqual([
-      ['The plan is short of 3 Tier 3 points.', []],
+      [
+        'The whole plan is 3 Tier 3 points short. Add 3 more Tier 2 builds to earn them; a large settlement counts as 2.',
+        [],
+      ],
       ['Needs more Tier 2 points:', ['47 Asteroid base (3 short)']],
       [
         'Needs more Tier 3 points:',
