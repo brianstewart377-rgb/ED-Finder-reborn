@@ -283,6 +283,7 @@ SELECT sale.journal_fid, {", ".join("sale." + column for column in COLUMNS)}, go
   LEFT JOIN v3_vocab.commodity good ON good.symbol = sale.good
  ORDER BY sale.docked_at DESC, sale.journal_fid, sale.market_id, sale.sold_at, sale.good, sale.nth
 """
+OLDER_SQL: Final = "SELECT EXISTS (SELECT 1 FROM v3_private.mining_sale WHERE owner_account_id = $1 AND docked_at < $2)"
 # What the rates need of every sale there is: at most KEPT_MOST rows.
 TAUGHT_SQL: Final = """
 SELECT journal_fid, market_id, docked_at, sold_at, system_id64, credits, merits, mined_in, power, holder, power_state, done_for, done_against, seen_at
@@ -315,14 +316,12 @@ class Runs:
 
 
 async def my_runs(conn: asyncpg.Connection, schema: str, account_id: uuid.UUID, before: Optional[datetime], most: int) -> Runs:
-    rows = await conn.fetch(RUNS_SQL, account_id, before, most + 1)
-    runs = in_runs(rows)
-    # Those of one second stay together: the next question begins before the last one's.
-    last = runs[most - 1][0]["docked_at"] if len(runs) > most else None
-    shown = [run for run in runs if last is None or run[0]["docked_at"] >= last]
-    systems = {number for run in shown for sale in run for number in (sale["system_id64"], sale["mined_in"]) if number is not None}
+    runs = in_runs(await conn.fetch(RUNS_SQL, account_id, before, most))
+    # Those of one second are all here: the next question begins before it.
+    more = bool(runs) and await conn.fetchval(OLDER_SQL, account_id, runs[-1][0]["docked_at"])
+    systems = {number for run in runs for sale in run for number in (sale["system_id64"], sale["mined_in"]) if number is not None}
     names = {row["id64"]: row["name"] for row in await conn.fetch(NAMES_SQL.format(schema=schema), sorted(systems))} if systems else {}
-    return Runs(shown, len(shown) < len(runs), await conn.fetchrow(ALL_SQL, account_id), names)
+    return Runs(runs, more, await conn.fetchrow(ALL_SQL, account_id), names)
 
 
 @dataclass(frozen=True)

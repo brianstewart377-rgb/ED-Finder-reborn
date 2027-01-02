@@ -275,6 +275,12 @@ def test_it_is_kept_once_from_two_pcs_and_late_and_as_what_is_known_of_it(site):
         await sent(merits=5)
         await sent(**blind, merits=0)
         await sent(merits=7, mined_in=2)
+        # Each of two PCs knows something: what one knew is not lost with what the other adds.
+        for day, one, other in ((20, {"merits": None}, {**blind, "merits": 8}), (21, {**blind, "merits": 8}, {"merits": None}), (22, {**blind, "merits": 8}, {"merits": 0})):
+            await at.kept(a_run(day - 20, good="gold", **one))
+            await at.kept(a_run(day - 20, good="gold", **other))
+        for run in (await at.ask(RUNS))["runs"][:3]:
+            assert [(sale["came_from"], sale["mined_in"]["id64"], sale["merits"]) for sale in run["sales"]] == [("mined", "1", 8)]
         # Twice in one call is once.
         assert await at.kept([*a_run(), *a_run()]) == 1
         return told
@@ -304,6 +310,8 @@ def test_nobody_gets_another_members_and_only_a_linked_commanders_are_taken(site
         mine, theirs = await at.ask(RUNS), await at.ask(RUNS, who="theirs")
         assert (mine["all"]["sales"], theirs["all"]["sales"]) == (7, 1)
         assert theirs["runs"][0]["credits"] == 2_777_000 and "2777" not in str(mine)
+        # Another member's newer run does not stand in the place of theirs.
+        assert len((await at.ask(RUNS, most=1))["runs"]) == 1 and mine["older"] is theirs["older"] is None
         # The rate of each is that of their own one run.
         for who, runs in (("mine", mine), ("theirs", theirs)):
             assert [(one["credits_a_merit"], one["runs"]) for one in (await at.ask(RATES, who=who))["rates"]] == [(runs["runs"][0]["credits_a_merit"], 1)]
@@ -325,18 +333,24 @@ def test_the_runs_come_in_parts_and_two_commanders_docked_at_one_moment_stay_tog
         for day in (0, 1, 2, 3):
             await at.kept(a_run(day, sales=2))
         await at.kept(a_run(1), fid=SECOND_FID)
-        parts, before = [], None
-        while True:
-            told = await at.ask(RUNS, most=2, **({"before": before} if before else {}))
-            parts.append([(run["docked_at"][8:10], len(run["sales"]), run["commander"]) for run in told["runs"]])
-            before = told["older"]
-            assert told["all"]["runs"] == 5
-            if before is None:
-                return parts
+        found = {}
+        for most in (1, 2, 50):
+            parts, before = [], None
+            while True:
+                told = await at.ask(RUNS, most=most, **({"before": before} if before else {}))
+                parts.append(sorted((run["docked_at"][8:10], run["journal_fid"], len(run["sales"]), run["commander"]) for run in told["runs"]))
+                before = told["older"]
+                assert told["all"]["runs"] == 5
+                if before is None:
+                    break
+            found[most] = parts
+        return found
     first = site(scenario)
-    assert [[(day, many) for day, many, _ in part] for part in first] == [[("10", 2), ("09", 2)], [("08", 2), ("08", 1)], [("07", 2)]] \
-        or [[(day, many) for day, many, _ in part] for part in first] == [[("10", 2), ("09", 2)], [("08", 1), ("08", 2)], [("07", 2)]]
-    assert "Test Commander Two" in {who for part in first for _, _, who in part}
+    assert {most: [[(day, fid, many) for day, fid, many, _ in part] for part in parts] for most, parts in first.items()} == {
+        1: [[("10", MY_FID, 2)], [("09", MY_FID, 2)], [("08", MY_FID, 2), ("08", SECOND_FID, 1)], [("07", MY_FID, 2)]],
+        2: [[("09", MY_FID, 2), ("10", MY_FID, 2)], [("08", MY_FID, 2), ("08", SECOND_FID, 1)], [("07", MY_FID, 2)]],
+        50: [[("07", MY_FID, 2), ("08", MY_FID, 2), ("08", SECOND_FID, 1), ("09", MY_FID, 2), ("10", MY_FID, 2)]]}
+    assert "Test Commander Two" in {who for part in first[50] for *_, who in part}
 
 
 @pytest.mark.db
@@ -372,7 +386,7 @@ def test_of_each_member_the_newest_so_many_stay(site, monkeypatch):
     monkeypatch.setattr(mining_sales, "KEPT_MOST", 3)
 
     async def scenario(at):
-        await at.kept(a_run(0), who="theirs")
+        await at.kept(a_run(9), who="theirs")
         for day in (5, 1, 4, 2, 3):
             await at.kept(a_run(day))
         mine, theirs = await at.ask(RUNS), await at.ask(RUNS, who="theirs")
