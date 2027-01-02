@@ -64,6 +64,14 @@ export function inFull(amount: number): { figure: string; unit: string } {
   return { figure, unit: millions ? 'million credits' : 'credits' };
 }
 
+/** "Not sold yet", "not sold, as far as we know", or "still not sold on 21 December,
+ * 20:00": without "still" that would be a day on which nothing was sold. `old` is
+ * what as-of.ts says of a figure that is not today's. */
+export const notSold = (old: string | null): string =>
+  old === null
+    ? 'not sold yet'
+    : `${/^ on /u.test(old) ? 'still ' : ''}not sold${old}`;
+
 /** How fresh it is, and what that means. `now`: the time, where the figures are
  * today's. */
 export function freshLine(

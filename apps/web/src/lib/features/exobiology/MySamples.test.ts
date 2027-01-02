@@ -520,7 +520,7 @@ describe('a figure that is not today’s', () => {
     expect(headings()[0]).toContain('As far as we know');
     expect(said('exo-lose')).not.toContain('If you die now');
     expect(since()).toHaveTextContent(
-      'Nothing heard of Second Pilot since 30 November, 12:30. Sold or lost since? Send the missing flights',
+      'We have no flights of Second Pilot since 30 November, 12:30. Sold or lost since? Send the missing flights',
     );
     expect(
       screen.getByRole('heading', {

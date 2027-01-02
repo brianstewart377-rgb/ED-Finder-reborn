@@ -504,7 +504,7 @@ describe('the front page of a member', () => {
     // Of two commanders whose journals end apart.
     expect(unsold).toHaveTextContent('Not sold, as far as we know');
     expect(unsold).toHaveTextContent(
-      'Nothing heard of Second Pilot since 30 November, 12:30. Sold or lost since? Send the missing flights',
+      'We have no flights of Second Pilot since 30 November, 12:30. Sold or lost since? Send the missing flights',
     );
     expect(unsold).toHaveTextContent('120 million credits');
     expect(unsold).toHaveTextContent('117 M in samples, 3.0 M in scans');
@@ -688,7 +688,7 @@ describe('the front page of a member', () => {
     });
     render(HomeNow);
     const unsold = await screen.findByTestId('now-unsold');
-    expect(unsold).toHaveTextContent('Not sold on 21 December, 20:00');
+    expect(unsold).toHaveTextContent('Still not sold on 21 December, 20:00');
     expect(unsold).toHaveTextContent(
       '13 older samples may be sold or lost: part of your journals is missing.',
     );

@@ -9,6 +9,7 @@
     olderInShort,
     inFull,
     moreThanTheSum,
+    notSold,
   } from '$lib/features/exobiology/my-samples';
   import { NOT_CHECKED_SHORT } from '$lib/features/exobiology/lost';
   import NothingKey from '$lib/features/exobiology/NothingKey.svelte';
@@ -57,7 +58,9 @@
   );
   const title = $derived(
     `${
-      nothing ? 'Nothing on board' : `Not sold${old ?? ' yet'}`
+      nothing
+        ? 'Nothing on board'
+        : notSold(old).replace(/^./u, (first) => first.toUpperCase())
     }${name ? `: ${name}` : ''}`,
   );
   const sum = $derived(inFull(holding.total_cr));

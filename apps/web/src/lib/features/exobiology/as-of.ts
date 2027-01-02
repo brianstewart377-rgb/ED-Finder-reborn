@@ -305,7 +305,7 @@ export function whoseEnd(asOf: AsOf | null, now: Date): string | null {
   if (!asOf.apart && asOf.ends.length > 1) return null;
   const each = asOf.ends.map(
     ({ whose, at }, place) =>
-      `${place === 0 ? 'Nothing heard of' : 'of'} ${whose} since ${atTime(at, now)}`,
+      `${place === 0 ? 'We have no flights of' : 'of'} ${whose} since ${atTime(at, now)}`,
   );
   return `${inARow(each)}.`;
 }

@@ -276,7 +276,7 @@ describe('above the target list', () => {
     render(ExobiologyViews);
     await waitFor(() =>
       expect(text('exo-at-risk')).toMatch(
-        /^120 million credits not sold, as far as we know Nothing heard of Second Pilot since 30 November, 12:30\. Sold or lost since\? Send the missing flights Nearest place to sell/u,
+        /^120 million credits not sold, as far as we know We have no flights of Second Pilot since 30 November, 12:30\. Sold or lost since\? Send the missing flights Nearest place to sell/u,
       ),
     );
     await fireEvent.click(
@@ -294,6 +294,13 @@ describe('above the target list', () => {
       sum: '120 million credits not sold yet',
       nearest: null,
     });
+    // Of a day that is past: not that nothing was sold on it.
+    expect(atRiskLine(TOGETHER, null, ' on 21 December, 20:00')!.sum).toBe(
+      '120 million credits still not sold on 21 December, 20:00',
+    );
+    expect(atRiskLine(TOGETHER, null, ', as far as we know')!.sum).toBe(
+      '120 million credits not sold, as far as we know',
+    );
   });
 
   it('says "at least" where something on board is not in the sum, as Home does', () => {

@@ -461,7 +461,18 @@ describe('with two commanders', () => {
     });
     expect(onBoard(mostly, NOW)).toBe(', as far as we know');
     expect(whoseEnd(mostly, NOW)).toBe(
-      'Nothing heard of Test Pilot since 22 December, 15:03.',
+      'We have no flights of Test Pilot since 22 December, 15:03.',
+    );
+    // Their plugin reached the site since, and sends none of it: it was heard of
+    // them, and what is missing is their flights. The line says no more than that.
+    const heard = together(
+      { read_to: '2026-12-22T15:03:00Z', total_cr: 301_900_000 },
+      { read_to: '2026-12-20T17:17:00Z', total_cr: 30_000 },
+      ago(0),
+    );
+    expect(heard.notSent).toBe(true);
+    expect(whoseEnd(heard, NOW)).toBe(
+      'We have no flights of Test Pilot since 22 December, 15:03.',
     );
     // Both have a part worth a word: the largest first.
     const both = together(
@@ -469,7 +480,7 @@ describe('with two commanders', () => {
       { read_to: '2026-12-20T17:17:00Z', total_cr: 60_000_000 },
     );
     expect(whoseEnd(both, NOW)).toBe(
-      'Nothing heard of Second Pilot since 20 December, 17:17 and of Test Pilot since 22 December, 15:03.',
+      'We have no flights of Second Pilot since 20 December, 17:17 and of Test Pilot since 22 December, 15:03.',
     );
     expect(both.whose).toBe('Second Pilot');
     // Nor do a few old scans make today's figure an old one.
@@ -502,7 +513,7 @@ describe('with two commanders', () => {
         ),
         NOW,
       ),
-    ).toBe('Nothing heard of Second Pilot since 20 December, 17:17.');
+    ).toBe('We have no flights of Second Pilot since 20 December, 17:17.');
   });
 
   it('does not name one whose journals are of today', () => {

@@ -15,7 +15,7 @@ import { ago } from '$lib/words/ago';
 import { figure } from '$lib/words/figures';
 import { onDay } from './exobiology';
 import { leg } from './good-order';
-import { inFull, moreThanTheSum } from './my-samples';
+import { inFull, moreThanTheSum, notSold } from './my-samples';
 
 /** So much is worth a word where the member looks for more: about what one
  * planet with Stratum Tectonicas pays without the first-time bonus. */
@@ -204,7 +204,7 @@ export function atRiskLine(
 ): { sum: string; nearest: string | null } | null {
   if (!holding || holding.total_cr < MUCH_AT_RISK) return null;
   const { figure, unit } = inFull(holding.total_cr);
-  const sum = `${moreThanTheSum(holding) ? 'At least ' : ''}${figure} ${unit} not sold${old ?? ' yet'}`;
+  const sum = `${moreThanTheSum(holding) ? 'At least ' : ''}${figure} ${unit} ${notSold(old)}`;
   if (!where?.last_seen.system) return { sum, nearest: null };
   const mostly =
     holding.samples_cr * 2 >= holding.total_cr ? where.samples : where.scans;
