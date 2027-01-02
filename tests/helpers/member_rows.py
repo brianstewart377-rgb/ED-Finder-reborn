@@ -203,10 +203,10 @@ ROWS: list[tuple[str, str, tuple]] = [
      "VALUES (%s, %s, %s, %s)", (TWO, FIDS[TWO], SOL, WHEN)),
     ("v3_private.mining_sale",
      "INSERT INTO v3_private.mining_sale (owner_account_id, journal_fid, sold_at, good, nth, tons, credits, system_id64, market_id, "
-     "station_name, docked_at, came_from, mined_in, merits, power, power_rank, holder, power_state, done_for, done_against, seen_at) "
+     "station_name, docked_at, came_from, mined_in, merits, power, power_rank, holder, power_state, done_for, done_against, progress, seen_at) "
      "VALUES (%s, %s, %s, 'platinum', 1, 180, 41000000, %s, %s, %s, %s, 'mined', %s, 16016, 'Example Power', 12, 'Example Power', "
-     "'Stronghold', 30000, 20000, %s), (%s, %s, %s, 'osmium', 1, 9, 1800000, %s, %s, 'Example Port', %s, 'carrier', NULL, NULL, "
-     "'Other Power', NULL, NULL, NULL, NULL, NULL, NULL)",
+     "'Stronghold', 30000, 20000, 0.4, %s), (%s, %s, %s, 'osmium', 1, 9, 1800000, %s, %s, 'Example Port', %s, 'carrier', NULL, NULL, "
+     "'Other Power', NULL, NULL, NULL, NULL, NULL, NULL, NULL)",
      (ONE, FIDS[ONE], LATER, SOL, MARKET, AWKWARD, WHEN, SOL, WHEN, TWO, FIDS[TWO], LATER, ACHENAR, MARKET, WHEN)),
     ("v3_private.system_note",
      "INSERT INTO v3_private.system_note (owner_account_id, system_id64, bookmarked, note, changed_at) "

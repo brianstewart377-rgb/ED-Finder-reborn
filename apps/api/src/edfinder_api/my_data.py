@@ -133,7 +133,7 @@ PARTS: Final[tuple[Part, ...]] = (
     Part("mining_sales", "What you sold of what you mined while pledged to a power, and the merits it gave.", "v3_private.mining_sale",
          (COMMANDER, "t.journal_fid", "t.sold_at", "t.good", "t.nth", "t.tons", "t.credits", SYSTEM, ID64, "t.market_id", "t.station_name",
           "t.docked_at", "t.came_from", "t.mined_in::text AS mined_in", "t.merits", "t.power", "t.power_rank", "t.holder",
-          "t.power_state", "t.done_for", "t.done_against", "t.seen_at", "t.received_at"),
+          "t.power_state", "t.done_for", "t.done_against", "t.progress", "t.seen_at", "t.received_at"),
          ("t.journal_fid", "t.sold_at", "t.good", "t.nth")),
     Part("claims", "The systems you claimed.", "v3_private.haul_system_claim",
          ("t.system_name AS system", ID64, COMMANDER, "t.journal_fid", "t.claimed_at", "t.released_at", "t.received_at"),

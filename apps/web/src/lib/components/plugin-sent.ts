@@ -97,7 +97,7 @@ export const SEND_MINING: Box = {
   sends:
     'what you sell of what you mined, and the merits it gave, while you are pledged to a power.',
   gives: 'Mining can show your own runs, and go by your own rate.',
-  sent: 'Of each such sale: when you arrived in the system, docked and sold, the good, the tons and the credits, the station and its system, the system you mined it in or why that is not known, the merits, your power and your rank in it, and how the system stood that week by the game’s own line. What you sell while EDMC is closed comes when you next start it, up to 14 days later. Only you can see it. It stays until you delete it on the Mining page, or your account is deleted.',
+  sent: 'Of each such sale: when you arrived in the system, docked and sold, the good, the tons and the credits, the station and its system, the system you mined it in or why that is not known, the merits, your power and your rank in it, and how the system stood by the game’s own line: who holds it, how strongly, how far it is to its next level, and what was done for it and against it that week. What you sell while EDMC is closed comes when you next start it, up to 14 days later. Only you can see it. It stays until you delete it on the Mining page, or your account is deleted.',
 };
 
 /** The boxes in the plugin's settings. All are off until ticked. */

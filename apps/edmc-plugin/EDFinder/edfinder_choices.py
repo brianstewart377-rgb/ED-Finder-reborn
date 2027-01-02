@@ -163,7 +163,7 @@ SEND_MINED_MEANS = (
     "Sends each sale of something you mined, for every commander you play on this PC, while you are pledged to a power: when you arrived "
     "in the system, docked and sold, the good, the tons and the credits, the station and its system, the system you mined it in or why that is not known, the "
     "merits it gave, your power and your rank in it, and how the system stood when you arrived, by the game's own line: who holds it, how "
-    "strongly, and what was done for it and against it that week. ED-Finder's Mining page shows your runs from it and your own rate. Only you can see "
+    "strongly, how far it is to its next level, and what was done for it and against it that week. ED-Finder's Mining page shows your runs from it and your own rate. Only you can see "
     "it. What you sell while EDMC is closed is sent when you next start EDMC, up to 14 days later. To send what is from before you ticked this, press Save and "
     "then \"Send past journals\". To stop, untick this and press Save: nothing more is sent, and what was sent stays until you delete it on "
     "the Mining page. Your credits, your merits in all, and whatever else you buy or sell are not sent.")
