@@ -186,6 +186,11 @@ def test_the_slots_a_member_counted_move_the_order(hd):
     assert first(counted, "Refinery")["body"] != ref["16 i"]
     body = next(one for one in counted["bodies"] if one["id"] == ref["16 i"])
     assert (body["ground_slots"], body["ground_slots_at_limit"]) == (1, False)
+    # Seven predicted may be more; seven counted are seven.
+    for answer, or_more in ((where_to_build(inputs), True),
+                            (where_to_build(with_counts(inputs, {ref["16 i"]: 7})), False)):
+        body = next(one for one in answer["bodies"] if one["id"] == ref["16 i"])
+        assert (body["ground_slots"], body["ground_slots_at_limit"]) == (7, or_more)
 
 
 def test_good_is_what_the_guide_would_send_a_player_to(hd):

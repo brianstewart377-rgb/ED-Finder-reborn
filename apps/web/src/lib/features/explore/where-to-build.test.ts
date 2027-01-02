@@ -73,6 +73,8 @@ describe('which body each economy is built on', () => {
     expect(rowOf(rowsOf(where, []), 'Refinery').alsoGoodFor).toEqual([
       'Agriculture',
     ]);
+    // Nor is 7 a said to be good for Refinery, which has a better one.
+    expect(rowOf(rowsOf(where, []), 'Military').alsoGoodFor).toEqual([]);
     // With 16 i given to farms, the next Refinery is a small one.
     const other = rowOf(
       rowsOf(where, [use('Agriculture', '16 i')]),
